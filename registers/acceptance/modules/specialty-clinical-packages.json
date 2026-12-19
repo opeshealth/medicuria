@@ -1306,7 +1306,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. 2026-12-19 drawing 18 wiring, unverified: the eight clinic registers enrol, sign the assessment, record treatment and follow-up, close and transfer through the existing M17 commands (gate unchanged). Not seen in a browser.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/specialty-clinical-packages.json",
     "extractedItems": 69,

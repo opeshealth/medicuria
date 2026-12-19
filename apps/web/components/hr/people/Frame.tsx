@@ -22,7 +22,9 @@ import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
 
-export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"file";req?:boolean;opts?:[string,string][];hint?:string};
+export type FormField={k:string;label:string;type:"text"|"area"|"date"|"number"|"select"|"staff"|"dept"|"file";req?:boolean;opts?:[string,string][];hint?:string;
+ /** shown but not editable (a value another path owns, such as the grade) */
+ readOnly?:boolean};
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
  run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void};
@@ -113,7 +115,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
       {f.type==="dept"&&org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
      </select>:
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
-     <input type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} maxLength={200}/>}
+     <input type={f.type==="date"?"date":f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}

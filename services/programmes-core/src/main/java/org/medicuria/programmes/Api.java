@@ -44,6 +44,8 @@ public class Api {
  @GetMapping("/policies") public ResponseEntity<Map<String,Object>> policies(@AuthenticationPrincipal Jwt j){return ok(g.policies(actor(j)));}
  @PostMapping("/policies") public ResponseEntity<Object> policyCreate(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.PolicyRequest b,@AuthenticationPrincipal Jwt j){return out(g.createPolicy(actor(j),key(k),req(b)));}
  @PostMapping("/policies/{id}/decision") public ResponseEntity<Object> policyDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.Decision b,@AuthenticationPrincipal Jwt j){return out(g.decidePolicy(actor(j),key(k),id,req(b)));}
+ @PostMapping("/policies/{id}/resume") public ResponseEntity<Object> policyResume(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.Revise b,@AuthenticationPrincipal Jwt j){return out(g.resumePolicy(actor(j),key(k),id,req(b)));}
+ @PostMapping("/mappings/{id}/revision") public ResponseEntity<Object> mappingRevise(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.Revise b,@AuthenticationPrincipal Jwt j){return out(g.reviseMapping(actor(j),key(k),id,req(b)));}
  @PostMapping("/policies/{id}/stop") public ResponseEntity<Object> policyStop(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.Decision b,@AuthenticationPrincipal Jwt j){return out(g.stopPolicy(actor(j),key(k),id,req(b)));}
  // ---- X-F-P03
  @GetMapping("/mappings") public ResponseEntity<Map<String,Object>> mappings(@AuthenticationPrincipal Jwt j){return ok(g.mappings(actor(j)));}
@@ -70,6 +72,7 @@ public class Api {
  @PostMapping("/report-routes") public ResponseEntity<Object> routePropose(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.RouteRequest b,@AuthenticationPrincipal Jwt j){return out(g.proposeRoute(actor(j),key(k),req(b)));}
  @PostMapping("/report-routes/{id}/decision") public ResponseEntity<Object> routeDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.Decision b,@AuthenticationPrincipal Jwt j){return out(g.decideRoute(actor(j),key(k),id,req(b)));}
  // ---- X-F-P08
+ @GetMapping("/identity-links/counts") public ResponseEntity<Map<String,Object>> linkCounts(@AuthenticationPrincipal Jwt j){return ok(g.linkCounts(actor(j)));}
  @GetMapping("/identity-links") public ResponseEntity<Map<String,Object>> links(@RequestParam(required=false)UUID patient,@AuthenticationPrincipal Jwt j){return ok(g.links(actor(j),patient));}
  @PostMapping("/identity-links") public ResponseEntity<Object> linkPropose(@RequestHeader(value=K,required=false)String k,@RequestBody Governance.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(g.proposeLink(actor(j),key(k),req(b)));}
  @PostMapping("/identity-links/{id}/decision") public ResponseEntity<Object> linkDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Governance.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(g.decideLink(actor(j),key(k),id,req(b)));}
@@ -165,5 +168,15 @@ public class Api {
  @PostMapping("/registers/{register}") public ResponseEntity<Object> registerCreate(@PathVariable String register,@RequestHeader(value=K,required=false)String k,@RequestBody Registers.RegisterEntry b,@AuthenticationPrincipal Jwt j){return out(reg.create(actor(j),key(k),register,req(b)));}
  @GetMapping("/registers/{register}/{id}") public ResponseEntity<Map<String,Object>> registerRecord(@PathVariable String register,@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(reg.history(actor(j),register,id));}
  @PostMapping("/registers/{register}/{id}/{step}") public ResponseEntity<Object> registerStep(@PathVariable String register,@PathVariable UUID id,@PathVariable String step,@RequestHeader(value=K,required=false)String k,@RequestBody Registers.RegisterStep b,@AuthenticationPrincipal Jwt j){return out(reg.step(actor(j),key(k),register,id,step,req(b)));}
+ // ---- Drawn sign-off steps and corrections on MAL care links and interventions (DrawnSteps, V100). The source records are never changed here.
+ @org.springframework.beans.factory.annotation.Autowired private DrawnSteps drawn;
+ @GetMapping("/drawn/{screen}") public ResponseEntity<Map<String,Object>> drawnList(@PathVariable String screen,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(drawn.list(actor(j),screen,page,size));}
+ @GetMapping("/drawn/{screen}/{id}") public ResponseEntity<Map<String,Object>> drawnHistory(@PathVariable String screen,@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(drawn.history(actor(j),screen,id));}
+ @PostMapping("/drawn/{screen}/{id}/corrections") public ResponseEntity<Object> drawnCorrect(@PathVariable String screen,@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody DrawnSteps.Correction b,@AuthenticationPrincipal Jwt j){return out(drawn.correct(actor(j),key(k),screen,id,req(b)));}
+ // ---- Drawn steps on computed or owner-module rows (KeyedSteps, V103): the row is named by its key in the body.
+ @org.springframework.beans.factory.annotation.Autowired private KeyedSteps keyed;
+ @GetMapping("/keyed/{screen}") public ResponseEntity<Map<String,Object>> keyedList(@PathVariable String screen,@AuthenticationPrincipal Jwt j){return ok(keyed.list(actor(j),screen));}
+ @PostMapping("/keyed/{screen}/{step}") public ResponseEntity<Object> keyedStep(@PathVariable String screen,@PathVariable String step,@RequestHeader(value=K,required=false)String k,@RequestBody KeyedSteps.KeyedStep b,@AuthenticationPrincipal Jwt j){return out(keyed.step(actor(j),key(k),screen,step,req(b)));}
+ @PostMapping("/drawn/{screen}/{id}/{step}") public ResponseEntity<Object> drawnStep(@PathVariable String screen,@PathVariable UUID id,@PathVariable String step,@RequestHeader(value=K,required=false)String k,@RequestBody DrawnSteps.DrawnStep b,@AuthenticationPrincipal Jwt j){return out(drawn.step(actor(j),key(k),screen,id,step,req(b)));}
  @GetMapping("/uhc/access-report") public ResponseEntity<Map<String,Object>> uhcAccessReport(@RequestParam(required=false)Integer months,@RequestParam(required=false)String zone,@AuthenticationPrincipal Jwt j){return ok(reg.accessReport(actor(j),months,zone));}
 }

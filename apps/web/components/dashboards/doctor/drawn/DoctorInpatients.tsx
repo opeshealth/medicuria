@@ -333,7 +333,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   <div className={cx.end}/>
   {drawer?.kind==="stay"&&<Drawer title={where(drawer.v)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
-   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,"—"],[t.nurse,"—"]]}/><span className={cx.why}>{t.noDetail}</span>
+   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,<LatestVitals key="v" patientId={drawer.v.patientId} encounterId={drawer.v.encounterId} lang={lang}/>],[t.nurse,"—"]]}/>
    <div className={cx.gap10}/>
    <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} value={noteText} onChange={e=>setNoteText(e.target.value)}/></Field>
    {showTask&&<><div className={cx.gap10}/>
@@ -486,3 +486,20 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
  </Drawer>;
 }
 export default DoctorInpatients;
+
+/** The latest vital signs of a stay, one read per measure from the longitudinal record (the chart's own read); "—" when none or not readable. */
+const VITAL_CODES=[["BP_SYSTOLIC","BP"],["BP_DIASTOLIC",""],["HEART_RATE","HR"],["BODY_TEMPERATURE","T"],["SPO2","SpO₂"]] as const;
+function LatestVitals({patientId,encounterId}:{patientId:string;encounterId:string;lang:Lang}){
+ const [line,setLine]=useState<string|null>(null);
+ useEffect(()=>{
+  const c=new AbortController();
+  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId)+"/observations?limit=1&code=";
+  void Promise.all(VITAL_CODES.map(([code])=>fetch(base+code,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
+   .then(r=>r.ok?r.json():null).then((b:{data?:{observations?:{value?:unknown;unit?:unknown}[]}}|null)=>{const o=b?.data?.observations?.[0];return o&&typeof o.value==="string"?{v:o.value,u:typeof o.unit==="string"?o.unit:""}:null;}).catch(()=>null)))
+   .then(v=>{if(c.signal.aborted)return;const [sys,dia,hr,temp,spo2]=v;const parts:string[]=[];
+    if(sys)parts.push("BP "+sys.v+(dia?"/"+dia.v:"")+" "+sys.u);if(hr)parts.push("HR "+hr.v+" "+hr.u);if(temp)parts.push("T "+temp.v+" "+temp.u);if(spo2)parts.push("SpO₂ "+spo2.v+spo2.u);
+    setLine(parts.length?parts.join(" · "):"—");});
+  return()=>c.abort();
+ },[patientId,encounterId]);
+ return <>{line??"…"}</>;
+}

@@ -318,8 +318,9 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  for(const w of ["Take next arrival","Find patient","Resume","Alert emergency nurse","To confirm","At cashier","In the queue","Appointments left","Arrivals today",
   "Waiting at the desk","Next appointments","Self check-in","Arrivals by hour","How they came","Queue by service","Arrivals, last 7 days","Latest activity"])assert.ok(t.includes(w),w);
  // Drawn actions with no service yet stay in place, switched off, and say so; the 7-day history has no read yet.
- assert.equal((html.match(/data-not-available/g)||[]).length,3,"Alert emergency nurse, last 7 days, handover notes");
- assert.match(t,/Not available yet|Not connected: no service for this yet/);assert.match(t,/Handover notes: not available yet\./);
+ // The emergency nurse alert (M37) and the 7-day arrivals read are now connected; only handover notes have no service.
+ assert.equal((html.match(/data-not-available/g)||[]).length,1,"handover notes");
+ assert.match(t,/Handover notes: not available yet\./);
  // Before the arrivals read answers, no count is printed as zero.
  assert.doesNotMatch(html,/data-reception-count="1"[^>]*>(?:(?!<\/(?:a|div|button|li)>).)*<b>0<\/b>/s);
  assert.match(html,/href="\/workforce\?desk=patients"[^>]*data-reception-action="find"|data-reception-action="find"[^>]*href="\/workforce\?desk=patients"/,"Find patient opens the drawn Patients search");

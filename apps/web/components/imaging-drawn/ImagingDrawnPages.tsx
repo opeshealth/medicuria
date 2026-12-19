@@ -32,7 +32,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
-import {FormDialog} from "../drawn-work/DrawnKit";
+import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {ChartExtras,DrawnBtn,HomeExtras,JumpBtn,PRINT_WHY,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
 import {CRIT,IMAGING_PAGES,MISSING,MODALITY,PRIORITY,PRIORITY_TONE,SPEC_TEXT,STATUS,STATUS_TONE,T,TITLES,imagingHref,type Drawn,type ImagingPage,type ImagingText,type Pri} from "./imaging-drawn-text";
@@ -331,7 +331,7 @@ function NewOrder(){
 
 function Patients(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].patients;
- const {lists,gate,load}=useImaging(["requests"]);
+ const {lists,gate,load}=useImaging(["requests","dose"]);
  const orders=lists.requests?lists.requests.map(fromRow):null;
  const people=useMemo(()=>{if(!orders)return null;const m=new Map<string,Ord[]>();orders.forEach(o=>m.set(o.patientId,[...(m.get(o.patientId)??[]),o]));return [...m];},[orders]);
  const identities=usePatientIdentities((people??[]).map(([id])=>id));
@@ -355,7 +355,10 @@ function Patients(){
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   {/* Drawing order: the patient list first; the per-patient cards follow it (visual pass 19 Dec). */}
-  <PatientExtras lang={lang}/>
+  <PatientExtras lang={lang} patient={n&&shown.length===1?(()=>{const [id,os]=shown[0];const dose=lists.dose?lists.dose.filter(d=>d.patientId===id):null;
+   return {name:identities[id]?.name??"—",number:recordNumber(id),sexAge:(sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded)+(identities[id]?.age!=null?" · "+identities[id]!.age:""),
+    orders:os.map(o=>({id:o.id,acc:o.acc,exam:o.exam,status:STATUS[lang][o.st],at:o.at,href:openHref(o)})),
+    radiating:dose?dose.filter(d=>d.modalityCode!=="US").length:null,ultrasound:dose?dose.filter(d=>d.modalityCode==="US").length:null};})():null}/>
  </ImagingShell>;
 }
 
@@ -559,7 +562,7 @@ function MaintenancePage(){
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
    </div>
    <aside className={cx(css.card,css.side)} aria-label={t.updateRecord}>{picked?<>
-    <h2>{picked.title}</h2><p>{picked.machineName??"—"} · {picked.kind==="QC_CHECK"?t.qcCheck:t.workOrder}</p>
+    <h2>{picked.kind==="QC_CHECK"?t.qcCheck+(lang==="fr"?" : ":": ")+picked.title:picked.title}</h2><p>{picked.machineName??"—"} · {picked.kind==="QC_CHECK"?t.qcCheck:t.workOrder}</p>
     <dl className={css.kv}>
      <div><dt>{t.stateLabel}</dt><dd>{stateLabel(picked.stateCode,lang)}</dd></div>
      <div><dt>{t.resultValue}</dt><dd>{picked.resultValue||"—"}</dd></div>
@@ -747,6 +750,15 @@ function PaymentPage(){
     <GoButton href={recordPath("imagingRequest",picked.o.id)??screenPath("M12-S01")} icon={Eye} label={t.open}/>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
+  {/* Drawn chart "Value of orders by payment status": the finance tariff price of each order read here, summed per M19 clearance state.
+      An order without a tariff price is left out, never counted as zero money. */}
+  {payRows&&<Card id="pay-value" icon={ChartColumn} title={lang==="fr"?"Valeur des demandes par état du paiement":"Value of orders by payment status"}>{(()=>{
+   const m=new Map<string,number>();
+   for(const r of all){const line=(tariffs?.lines??[]).find(x=>x.sourceCode===r.o.procedureCode);const d=line?decimalsFor(decimals,line.currency):null;
+    if(!line||line.minor===null||d===null)continue;
+    const k=(r.clearance?stateLabel(r.clearance.state,lang):r.account?t.notRead:t.noAccountLine)+" ("+line.currency+")";m.set(k,(m.get(k)??0)+line.minor/10**d);}
+   const data=[...m.entries()];
+   return data.length?<Bars label={lang==="fr"?"Valeur des demandes par état du paiement":"Value of orders by payment status"} data={data}/>:<Line>{lang==="fr"?"Aucune demande avec un prix au tarif.":"No order with a tariff price."}</Line>;})()}</Card>}
  </ImagingShell>;
 }
 
@@ -793,7 +805,7 @@ function ApprovalsPage(){
       </span>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
-  <Card id="approvals-draft" icon={FilePen} title={t.draftNew}><ConfigDraftForm lang={lang} t={t} onDone={()=>void load()}/></Card>
+  <Card id="approvals-draft" icon={FilePen} title={lang==="fr"?"Rédiger une version de configuration":"Draft a configuration version"}><ConfigDraftForm lang={lang} t={t} onDone={()=>void load()}/></Card>
  </ImagingShell>;
 }
 function AuditPage(){
@@ -821,7 +833,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();
@@ -843,7 +855,7 @@ function SettingsPage(){
   {settings===undefined?<Line>{t.loading}</Line>
    :settings===null?unreadLine(lang,t,()=>void load())
    :<>
-   <SettingsExtras lang={lang}/>
+   <SettingsExtras lang={lang} values={settings}/>
    <Card id="set-workflow" icon={Settings} title={t.workflowRules}>
     <dl className={css.kv}>
      <div><dt>{t.currentVersion}</dt><dd>{settings.version}</dd></div>
@@ -995,7 +1007,7 @@ function Registers(){
 
 function Reports(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].reports;
- const {lists,gate,load}=useImaging(["requests","audit","repeats","dose","alerts","screening"]);
+ const {lists,gate,load}=useImaging(["requests","audit","repeats","dose","alerts","screening","maintenance"]);
  const staff=useStaffNames();
  const {tariffs}=useTariffs();
  const [tab,setTab]=useState(t.reportTabs[0]);
@@ -1058,6 +1070,10 @@ function Reports(){
     <Card id="rep-exam" icon={ChartColumn} title={t.ordersByExam}><Bars label={t.ordersByExam} data={count(orders,o=>o.exam)}/></Card>
     <Card id="rep-mod" icon={ChartColumn} title={t.ordersByModality}><Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/></Card>
     <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}><Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/></Card>
+    {/* Drawn "Quality checks": the QC records of the maintenance register (GET worklists/maintenance-records), counted by result. */}
+    <Card id="rep-qc" icon={Wrench} title={lang==="fr"?"Contrôles qualité":"Quality checks"}>{lists.maintenance?(()=>{const qc=lists.maintenance.filter(r=>r.kind==="QC_CHECK");
+     return qc.length?<Bars label={lang==="fr"?"Contrôles qualité":"Quality checks"} data={count(qc,r=>stateLabel(r.stateCode,lang))}/>:<Line>{lang==="fr"?"Aucune ligne.":"No rows."}</Line>;})()
+     :<Line>{lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    </div>}
  </ImagingShell>;
 }
@@ -1117,7 +1133,12 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const {lists,gate,load}=useImaging(["requests","screening","acquisition","verification","alerts","audit"]);
  const orders=useMemo(()=>lists.requests?withAlerts(lists.requests.map(fromRow),lists):null,[lists]);
  const work=useMemo(()=>orders?byPriority(orders.filter(o=>nextStep(o,role,t,t.notBuilt))).sort((a,b)=>Number(b.crit==="Not communicated")-Number(a.crit==="Not communicated")):null,[orders,role,t]);
- const identities=usePatientIdentities((work??[]).map(o=>o.patientId));
+ const identities=usePatientIdentities((orders??[]).map(o=>o.patientId));
+ // Drawn "Find a patient or order": the orders this session may read, matched on name, patient number, order number or examination.
+ const [findOpen,setFindOpen]=useState(false),[found,setFound]=useState<{q:string;hits:Ord[]}|null>(null);
+ const runFind=(q:string)=>{const n=q.trim().toLowerCase();if(!n)return lang==="fr"?"Saisissez un nom ou un numéro.":"Type a name or a number.";
+  if(!orders)return lang==="fr"?"La liste des demandes n'a pas pu être lue.":"The order list could not be read.";
+  setFound({q:q.trim(),hits:orders.filter(o=>[o.acc,o.exam,recordNumber(o.patientId),identities[o.patientId]?.name??""].join(" ").toLowerCase().includes(n))});setFindOpen(false);return null;};
  const facilityZone=useFacilityProfile().timeZone;
  const today=useMemo(()=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone||undefined}).format(new Date()),[lang,facilityZone]);
  if(gate!=="open")return <ImagingShell><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
@@ -1133,10 +1154,20 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={firstStep.screen?()=>carry(first.id):undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled title={t.nothingForYou}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
-   <Link className={cx("button-secondary",css.big)} href={imagingHref("registers")}><Search aria-hidden="true"/>{t.find}</Link>
+   <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFindOpen(true)}><Search aria-hidden="true"/>{t.find}</button>
    <button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>
   </div>
   {critOpen&&<div className={css.crit} role="alert"><TriangleAlert aria-hidden="true"/>{t.critWaiting}<GoButton row href={imagingHref("critical-findings")} icon={Eye} label={t.open}/></div>}
+  {findOpen&&<FormDialog title={lang==="fr"?"Trouver un patient ou une demande":"Find a patient or order"} lang={lang} ok={t.find} close={lang==="fr"?"Fermer":"Close"}
+   fields={[{name:"q",label:lang==="fr"?"Nom, numéro du patient ou numéro de demande":"Name, patient number or order number",required:true}]}
+   onSubmit={v=>runFind(v.q??"")} onClose={()=>setFindOpen(false)}/>}
+  {found&&<DrawnDialog wide label={(lang==="fr"?"Résultats pour « ":"Results for “")+found.q+(lang==="fr"?" »":"”")} onClose={()=>setFound(null)}>
+   <div className="ch"><h2>{(lang==="fr"?"Résultats pour « ":"Results for “")+found.q+(lang==="fr"?" »":"”")}</h2></div>
+   {found.hits.length===0?<p>{lang==="fr"?"Aucune demande ne correspond.":"No order matches."}</p>
+    :<Table caption={t.find} cols={[t.patient,t.exam,t.status,""]} rows={found.hits.slice(0,50).map(o=>({key:o.id,cells:[<Who key="w" o={o} who={identities[o.patientId]} lang={lang}/>,
+     <span key="e">{o.exam}<small className={css.sub}>{o.acc}</small></span>,<Pill key="s" tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>,
+     <GoButton key="o" row href={recordPath("imagingRequest",o.id)??screenPath("M12-S01")} icon={Eye} label={t.open}/>]}))}/>}
+  </DrawnDialog>}
   <HomeExtras lang={lang}/>
   <Tiles label={t.myQueue} items={HOME_QUEUES[role].map(p=>({key:p,icon:PAGE_ICON[p],label:TITLES[lang][p][0],value:counts[p]??"—",href:imagingHref(p)}))}/>
   <div className={css.split}>

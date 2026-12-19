@@ -39,7 +39,37 @@ public class FacilitySettings {
   // onboarding practice); cash pay is allowed (common for casual staff in Cameroon); grades have steps 0 to 12 (the drawn grid).
   SettingSpec.number("bank_layout_requires_bank_test","A bank file layout can be put into use only after it was tested with the bank (1 = yes, 0 = no)","Un format de fichier bancaire n’est mis en service qu’après un test avec la banque (1 = oui, 0 = non)",1,0,1),
   SettingSpec.number("cash_payment_allowed","Staff may be paid in cash (1 = yes, 0 = no)","Le personnel peut être payé en espèces (1 = oui, 0 = non)",1,0,1),
-  SettingSpec.number("pay_grade_max_step","Highest step in a salary grade","Échelon le plus élevé d’un grade",12,0,40));
+  // Owner decision 2026-12-19: HR sees everything on the staff file, occupational-health details included (each read is audited).
+  SettingSpec.number("hr_occupational_health_visible_to_hr","HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited","Les lecteurs RH voient aussi les dossiers confidentiels et la santé au travail (1 = oui, 0 = non) ; chaque lecture est tracée",1,0,1),
+  // Staff directory (2-doctor.html Team & roster "Phone"): the WORK phone of each person is shown to signed-in staff. Default on (owner 2026-12-19);
+  // a hospital may switch it off. Personal numbers are never in the directory.
+  SettingSpec.number("staff_work_phone_in_directory","Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown","Afficher le téléphone professionnel de chacun dans l’annuaire du personnel (1 = oui, 0 = non) ; les numéros personnels ne sont jamais affichés",1,0,1),
+  SettingSpec.number("pay_grade_max_step","Highest step in a salary grade","Échelon le plus élevé d’un grade",12,0,40),
+  // V830 overtime bands (Cameroon practice: night 22:00-06:00, weekly bands of 8 hours); the band rates are in the overtime-rates register
+  SettingSpec.number("overtime_night_start_hour","Hour night overtime starts (0-23, hospital time)","Heure de début des heures supplémentaires de nuit (0-23)",22,0,23),
+  SettingSpec.number("overtime_night_end_hour","Hour night overtime ends (0-23, hospital time)","Heure de fin des heures supplémentaires de nuit (0-23)",6,0,23),
+  SettingSpec.number("overtime_first_band_hours","Overtime hours a week paid at the first band rate","Heures supplémentaires par semaine au taux de la première tranche",8,0,60),
+  SettingSpec.number("overtime_next_band_hours","Overtime hours a week paid at the next band rate","Heures supplémentaires par semaine au taux de la tranche suivante",8,0,60),
+  // V761+ drawing 11 settings page, declarations and printouts (registers/facility-settings.d/payroll-printouts.json)
+  SettingSpec.number("declaration_filing_two_person","A second person must record the filing of a CNPS or tax declaration (1 = yes, 0 = no)","Une seconde personne doit noter le dépôt d’une déclaration CNPS ou fiscale (1 = oui, 0 = non)",0,0,1),
+  SettingSpec.number("pay_run_approval_steps","Approval steps for a payroll run (2 = officer and director, 3 = officer, accountant and director)","Étapes d’approbation d’une paie (2 = gestionnaire et directeur, 3 = gestionnaire, comptable et directeur)",3,2,3),
+  SettingSpec.number("pay_bank_transfer_enabled","Pay by bank transfer file (1 = yes, 0 = no)","Payer par fichier de virement (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("pay_mobile_money_enabled","Pay by mobile money file (1 = yes, 0 = no); a file only, no live link","Payer par fichier mobile money (1 = oui, 0 = non) ; fichier seulement",1,0,1),
+  SettingSpec.number("pay_hours_per_month","Hours in a working month","Heures dans un mois de travail",173,1,744),
+  SettingSpec.number("cnps_pension_employee_bp","CNPS pension, employee share, in hundredths of a percent","Pension CNPS, part salariale, en centièmes de pour cent",420,0,10000),
+  SettingSpec.number("cnps_pension_employer_bp","CNPS pension, employer share, in hundredths of a percent","Pension CNPS, part patronale, en centièmes de pour cent",420,0,10000),
+  SettingSpec.number("cnps_family_employer_bp","CNPS family allowances, employer, in hundredths of a percent","Prestations familiales CNPS, employeur, en centièmes de pour cent",700,0,10000),
+  SettingSpec.number("cnps_accident_employer_bp","CNPS work accident risk, employer, in hundredths of a percent","Risques professionnels CNPS, employeur, en centièmes de pour cent",175,0,10000),
+  SettingSpec.number("cnps_ceiling","Monthly salary ceiling for CNPS pension contributions","Plafond mensuel de salaire pour la pension CNPS",750000,0,100000000),
+  SettingSpec.text("pay_currency","Payroll currency (ISO code)","Devise de la paie (code ISO)","XAF",3,3,"[A-Z]{3}"),
+  SettingSpec.text("payslip_language","Payslip language: EN, FR or BOTH","Langue du bulletin : EN, FR ou BOTH","BOTH",2,4,"EN|FR|BOTH"),
+  SettingSpec.text("acct_salaries","Account for gross salaries (SYSCOHADA)","Compte des rémunérations brutes (SYSCOHADA)","661",2,10,"[0-9]{2,10}"),
+  SettingSpec.text("acct_employer_charges","Account for employer social charges (SYSCOHADA)","Compte des charges sociales patronales (SYSCOHADA)","664",2,10,"[0-9]{2,10}"),
+  SettingSpec.text("acct_staff_payable","Account for net pay owed to staff (SYSCOHADA)","Compte du net dû au personnel (SYSCOHADA)","422",2,10,"[0-9]{2,10}"),
+  SettingSpec.text("acct_social_bodies","Account for CNPS owed (SYSCOHADA)","Compte de la CNPS due (SYSCOHADA)","431",2,10,"[0-9]{2,10}"),
+  SettingSpec.text("acct_tax_withheld","Account for taxes withheld on pay (SYSCOHADA)","Compte des impôts retenus sur salaires (SYSCOHADA)","447",2,10,"[0-9]{2,10}"),
+  SettingSpec.text("cnps_component_codes","Payslip codes counted on the CNPS return (comma separated)","Codes du bulletin comptés dans la déclaration CNPS (séparés par des virgules)","CNPS,CNPS_PV,CNPS_EMP,CNPS_PF,CNPS_AT",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"),
+  SettingSpec.text("tax_component_codes","Payslip codes counted on the tax return, DIPE (comma separated)","Codes du bulletin comptés dans la DIPE (séparés par des virgules)","IRPP,CAC,CFC,FNE,RAV,TDL",2,200,"[A-Z0-9_]{1,32}(,[A-Z0-9_]{1,32})*"));
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

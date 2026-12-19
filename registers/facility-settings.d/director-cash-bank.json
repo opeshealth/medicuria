@@ -1,0 +1,36 @@
+[
+ {
+  "key": "cash_bank_account_prefixes",
+  "module": "M19",
+  "labelEn": "Ledger account prefixes counted as cash and bank",
+  "labelFr": "Préfixes des comptes du grand livre comptés comme caisse et banque",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "52",
+    "en": "Banks",
+    "fr": "Banques"
+   },
+   {
+    "code": "57",
+    "en": "Cash",
+    "fr": "Caisse"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "SYSCOHADA (OHADA chart of accounts): class 52 banks, class 57 cash. Read by BillingService.cashAndBank for the director's Cash and bank figure (drawing 12-director). A hospital on another chart lists its own prefixes.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cash_bank_account_prefixes.value"
+  },
+  "allowed": "Account code prefixes, 2 to 12 characters"
+ }
+]

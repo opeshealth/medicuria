@@ -58,7 +58,8 @@ const measurementSourceTypes=new Set(["DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_
 const interpretations=new Set(["UNAVAILABLE","NOT_EVALUATED","NO_CRITICAL_LIMIT_BREACHED","CRITICAL_LOW","CRITICAL_HIGH"]);
 const validMeasurement=(x,withLineage)=>interpretations.has(x?.interpretation)&&keys(x,withLineage?
  ["id","code","value","unit","measuredAt","status","replaces","sourceType","verifier","device","interpretation"]:
- ["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation"])&&
+ ("author" in Object(x)?["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation","author"]:["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation"]))&&
+ (withLineage||!("author" in Object(x))||x.author===null||validUuid(x.author))&&
  validUuid(x.id)&&validText(x.code,128,false)&&validText(x.value,256,false)&&
  validText(x.unit,64,false)&&validTime(x.measuredAt)&&measurementStatuses.has(x.status)&&
  (x.replaces===null||validUuid(x.replaces))&&measurementSourceTypes.has(x.sourceType)&&

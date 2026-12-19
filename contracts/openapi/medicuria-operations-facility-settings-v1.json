@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria operations facility settings",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Per-facility settings of M21, M22, M23, M25 and M27. No saved value means the shipped default. Engineering contract; no clinical, financial or regulatory approval is implied."
   },
   "servers": [
@@ -47,7 +47,8 @@
                 "M22",
                 "M23",
                 "M25",
-                "M27"
+                "M27",
+                "M15"
               ]
             }
           }
@@ -101,7 +102,8 @@
                 "M22",
                 "M23",
                 "M25",
-                "M27"
+                "M27",
+                "M15"
               ]
             }
           },
@@ -167,6 +169,94 @@
                 }
               }
             }
+          }
+        },
+        "description": "For a two-person module (M15, V656) the change is recorded as a proposal and applied only when another holder of <module>:configure approves it; a second open proposal for the same setting is refused (setting_proposal_open)."
+      }
+    },
+    "/api/v1/operations/{module}/facility-settings/proposals/{proposalId}/decision": {
+      "post": {
+        "operationId": "FacilitySettingsApi_decide",
+        "summary": "Approve or reject a proposed change (two-person modules)",
+        "tags": [
+          "FacilitySettingsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "FacilitySettingsApi",
+        "x-required-permission": "<module>:configure, never the proposer",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M15"
+              ]
+            }
+          },
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approve",
+                  "commandId"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Required (3 or more characters) to reject"
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settings in force and the proposals."
+          },
+          "400": {
+            "description": "invalid_setting_value or idempotency_key_required."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "capability_denied or second_person_required."
+          },
+          "404": {
+            "description": "Unknown proposal."
+          },
+          "409": {
+            "description": "stale_version or setting_already_decided."
           }
         }
       }

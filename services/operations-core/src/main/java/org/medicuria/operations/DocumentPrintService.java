@@ -139,7 +139,7 @@ public final class DocumentPrintService {
  }
 
  // ------------------------------------------------------------------ archive and print (M31-S06)
- private static final String ARCHIVE="SELECT i.id,i.fields->>'title' title,i.status,i.version,v.document_version,v.language,"+
+ private static final String ARCHIVE="SELECT i.id,i.fields->>'title' title,i.fields->>'patientRef' patient_ref,i.status,i.version,v.document_version,v.language,"+
   "v.retention_code,v.render_version,v.content_digest,v.signature_ref,v.actor_id signed_by,v.occurred_at signed_at,"+
   "c.retention_period_months,c.status retention_status,c.review_basis_ref,"+
   "v.occurred_at+make_interval(months=>c.retention_period_months) retention_review_at,"+
@@ -182,6 +182,8 @@ public final class DocumentPrintService {
  private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r){
   var out=new LinkedHashMap<String,Object>();
   out.put("itemId",r.get("id").toString());out.put("title",r.get("title"));out.put("status",r.get("status"));
+  // The patient record the document is about (opaque M01 id), when the document was written for a patient (drawing 21 archive column).
+  out.put("patientRef",r.get("patient_ref"));
   out.put("itemVersion",r.get("version"));out.put("documentVersion",r.get("document_version"));out.put("language",r.get("language"));
   out.put("contentDigest",r.get("content_digest"));out.put("signatureRef",r.get("signature_ref"));
   out.put("signedAt",r.get("signed_at")==null?null:instant(r.get("signed_at")).toString());
@@ -205,6 +207,28 @@ public final class DocumentPrintService {
   if(limit<1||limit>100||offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_limit");
   return store.scoped(actor,()->jdbc.queryForList(ARCHIVE+"AND (?::text IS NULL OR i.status=?) ORDER BY i.created_at DESC,i.id LIMIT ? OFFSET ?",
    actor.cell(),actor.facility(),status,status,limit,offset).stream().map(r->view(actor,r)).toList());
+ }
+ /**
+  * Prints recorded in a window of at most 36 hours (the caller's facility day), counts only: this person's own prints by document title
+  * ("from this desk") and the facility total. No patient data, no content. m31:read.
+  */
+ public Map<String,Object> printSummary(OperationWorkflow.Actor actor,java.time.Instant from,java.time.Instant to){
+  actor.require("m31:read");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toHours()>36)throw new WorkflowViolation("invalid_window");
+  return store.scoped(actor,()->{
+   var mine=new LinkedHashMap<String,Object>();long mineTotal=0;
+   for(var r:jdbc.queryForList("SELECT COALESCE(NULLIF(i.fields->>'title',''),'—') AS title,count(*) AS n FROM medicuria_operations.document_print_events e "+
+     "JOIN medicuria_operations.items i ON i.cell_id=e.cell_id AND i.facility_id=e.facility_id AND i.id=e.item_id "+
+     "WHERE e.cell_id=? AND e.facility_id=? AND e.actor_id=? AND e.printed_at>=? AND e.printed_at<? GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 12",
+     actor.cell(),actor.facility(),actor.actor(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to))){
+    long n=((Number)r.get("n")).longValue();mine.put((String)r.get("title"),n);mineTotal+=n;
+   }
+   Long all=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_events WHERE cell_id=? AND facility_id=? AND printed_at>=? AND printed_at<?",
+    Long.class,actor.cell(),actor.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to));
+   var out=new LinkedHashMap<String,Object>();
+   out.put("from",from.toString());out.put("to",to.toString());out.put("mineByTitle",mine);out.put("mineTotal",mineTotal);out.put("facilityTotal",all==null?0:all);
+   return out;
+  });
  }
  public Map<String,Object> document(OperationWorkflow.Actor actor,UUID id){
   actor.require("m31:read");

@@ -1187,8 +1187,14 @@ public final class StockOfficeService {
   });
  }
  /** Signed count report: a second person signs a reviewed count; the counter can never sign. */
- public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,UUID commandId){
+ public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,UUID commandId){return signCount(a,countId,null,null,commandId);}
+ /** Sign-off with the reason drawn on "Approve count" (V900): code from the hospital's adjustment reasons, kept with the signature. */
+ public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,String reasonCode,String reason,UUID commandId){
   a.require("m22:adjust");
+  String rc=reasonCode==null||reasonCode.isBlank()?null:reasonCode.strip();
+  if(rc!=null&&!rc.matches("[A-Z0-9_]{1,40}"))throw new WorkflowViolation("invalid_count_signoff");
+  String rs=reason==null||reason.isBlank()?null:reason.strip();
+  if(rs!=null&&(rs.length()>2000||rs.chars().anyMatch(ch->ch<32&&ch!='\n')))throw new WorkflowViolation("invalid_count_signoff");
   if(countId==null||commandId==null)throw new WorkflowViolation("invalid_count_signoff");
   return store.scoped(a,()->{
    var rows=jdbc.queryForList("SELECT state,requested_by,signed_by FROM medicuria_operations.stock_counts "
@@ -1201,8 +1207,8 @@ public final class StockOfficeService {
    }
    if(!"REVIEWED".equals(c.get("state")))throw new WorkflowViolation("count_review_required");
    if(a.actor().equals(c.get("requested_by")))throw new WorkflowViolation("maker_checker_denied");
-   jdbc.update("UPDATE medicuria_operations.stock_counts SET signed_by=?,signed_at=clock_timestamp() WHERE count_id=?",
-    a.actor(),countId);
+   jdbc.update("UPDATE medicuria_operations.stock_counts SET signed_by=?,signed_at=clock_timestamp(),sign_reason_code=?,sign_reason=? WHERE count_id=?",
+    a.actor(),rc,rs,countId);
    audit(a,"M22",null,"COUNT_SIGNED",commandId,"count-sign|"+countId);
    return countSignView(countId);
   });

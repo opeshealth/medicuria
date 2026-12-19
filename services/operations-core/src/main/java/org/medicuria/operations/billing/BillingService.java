@@ -404,6 +404,21 @@ public class BillingService implements BillingLedgerPort {
  }
 
  // ------------------------------------------------------------------ ledger reads
+ /** Cash and bank balances: ledger accounts whose code starts with a prefix of the cash_bank_account_prefixes setting (default SYSCOHADA
+  *  52 and 57), debit less credit per account and currency. m19:read, or m19:cash_bank_read (director overview, read only, no patient data). */
+ public List<Map<String,Object>> cashAndBank(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m19:read"))a.require("m19:cash_bank_read");
+  return core.scoped(a,()->{
+   java.util.Set<String> prefixes=org.medicuria.operations.FacilitySettings.codes(core.jdbc,a.cell(),a.facility(),"M19","cash_bank_account_prefixes");
+   if(prefixes.isEmpty())return List.<Map<String,Object>>of();
+   String[] arr=prefixes.toArray(String[]::new);
+   return core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,sum(l.debit_minor)-sum(l.credit_minor) AS \"balanceMinor\" "+
+    "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
+    "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
+    "WHERE l.cell_id=? AND l.facility_id=? AND EXISTS(SELECT 1 FROM unnest(?::text[]) p WHERE l.account_code LIKE p||'%') "+
+    "GROUP BY j.currency,l.account_code,x.name ORDER BY j.currency,l.account_code",a.cell(),a.facility(),arr);
+  });
+ }
  public List<Map<String,Object>> trialBalance(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT j.currency,l.account_code AS \"accountCode\",x.name,x.account_type AS \"accountType\",sum(l.debit_minor) AS \"debitMinor\",sum(l.credit_minor) AS \"creditMinor\" "+
@@ -612,7 +627,7 @@ public class BillingService implements BillingLedgerPort {
   */
  public Map<String,Object> requestWholeBillDiscount(Cmd c,UUID accountId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
-  Body b=Body.of(raw,"discountMinor","basisRef");
+  Body b=Body.of(raw,"discountMinor","basisRef","reasonCode");
   return core.command(c,BillingCore.fingerprint("account.discount.request","id",accountId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> acc=account(a,accountId,true);
    if(!"OPEN".equals(acc.get("status")))throw BillingException.conflict("account_closed");
@@ -626,6 +641,12 @@ public class BillingService implements BillingLedgerPort {
    for(Map<String,Object> ch:charges){long g=Math.multiplyExact(((Number)ch.get("quantity")).longValue(),((Number)ch.get("unit_price_minor")).longValue());grosses.add(g);totalGross+=g;}
    if(disc>=totalGross)throw BillingException.conflict("discount_exceeds_charge");
    String basis=b.text("basisRef",160);
+   // Drawn "Reason": a coded reason from the M19 setting discount_reasons, kept in front of what supports it.
+   if(raw.get("reasonCode")!=null){
+    String code=String.valueOf(raw.get("reasonCode"));
+    if(!org.medicuria.operations.FacilitySettings.codes(core.jdbc,a.cell(),a.facility(),"M19","discount_reasons").contains(code))throw BillingException.bad("invalid_reasonCode");
+    basis=(code+": "+basis);if(basis.length()>160)basis=basis.substring(0,160);
+   }
    List<Map<String,Object>> out=new ArrayList<>();long given=0;
    for(int i=0;i<charges.size();i++){
     Map<String,Object> ch=charges.get(i);

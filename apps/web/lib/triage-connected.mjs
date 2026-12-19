@@ -31,6 +31,7 @@ export const TRIAGE_ACTIONS=Object.freeze({
  REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
  REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
  REASSESSMENT_DOCUMENTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text"},
+ REASSESSMENT_SEND_TO:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text"},
  CLINICIAN_PRIORITY_REVISED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text",rationale:true},
  REASSESSMENT_COMPLETED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
  CLINICIAN_ASSIGNMENT:{cap:"triage:handover",screens:["M03-S05"],shape:"reference"},

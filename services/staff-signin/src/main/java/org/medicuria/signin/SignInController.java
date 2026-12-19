@@ -57,6 +57,11 @@ class SignInController {
   @GetMapping("/internal/screen-lock-settings")
   void screenLockSettings(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::screenLockSettings); }
 
+  @GetMapping("/internal/sessions-valid-after")
+  void sessionsValidAfter(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::sessionsValidAfter); }
+  @GetMapping("/internal/sign-ins")
+  void signIns(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::signIns); }
+
   @GetMapping("/healthz")
   void health(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::health); }
 

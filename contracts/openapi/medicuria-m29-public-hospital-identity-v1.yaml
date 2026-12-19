@@ -1,0 +1,44 @@
+openapi: 3.1.0
+info:
+  title: M29 public hospital identity
+  version: 1.0.0
+  description: >-
+    The hospital identity printed on public blank forms (patient portal, /portal/documents) and other pages a visitor sees before signing in.
+    No sign-in. Returns only the public letterhead values of the deployment's own facility: name, city, address, telephone, e-mail and the
+    hospital's own seal. The facility is taken from the server configuration (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL and _FACILITY, else the
+    deployment facility MEDICURIA_M19_CAPTURE_CELL and _FACILITY), never from the request: query strings and headers are ignored. Language,
+    currency, tax and authorisation numbers, logo, version and who changed the profile are not returned. Cacheable for 5 minutes. Read only.
+servers:
+  - url: /api/v1/operations
+paths:
+  /public/hospital-identity:
+    get:
+      operationId: readPublicHospitalIdentity
+      x-module: M29
+      x-permission: []
+      security: []
+      responses:
+        "200":
+          description: >-
+            The public identity. configured is false (and every value null) when no facility is configured for this deployment or the
+            administrators have not saved the hospital profile yet; nothing is ever guessed.
+          headers:
+            Cache-Control: {schema: {type: string, example: "public, max-age=300"}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PublicHospitalIdentity"}
+components:
+  schemas:
+    PublicHospitalIdentity:
+      type: object
+      additionalProperties: false
+      required: [configured, hospitalName, city, address, phone, email, sealMediaType, sealBase64]
+      properties:
+        configured: {type: boolean}
+        hospitalName: {type: [string, "null"], maxLength: 160}
+        city: {type: [string, "null"], maxLength: 120}
+        address: {type: [string, "null"], maxLength: 300}
+        phone: {type: [string, "null"], maxLength: 60}
+        email: {type: [string, "null"], maxLength: 160}
+        sealMediaType: {type: [string, "null"], enum: [image/png, null]}
+        sealBase64: {type: [string, "null"], maxLength: 88000}

@@ -1,0 +1,78 @@
+package org.medicuria.insurance;
+
+import java.nio.file.*;
+import java.sql.*;
+import java.time.Clock;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.medicuria.insurance.InsuranceApplication.*;
+import static org.medicuria.insurance.InsuranceStore.*;
+
+/** V537 drawn registers on a REAL PostgreSQL as the restricted runtime role with FORCE RLS. Synthetic test data only. */
+class InsuranceRegisterPgTest{
+ private static final UUID CELL=UUID.fromString("20000000-0000-4000-8000-000000000011");
+ private static final UUID FAC=UUID.fromString("20000000-0000-4000-8000-000000000012");
+ private static final UUID OTHER_FAC=UUID.fromString("20000000-0000-4000-8000-000000000013");
+ private static final UUID CLERK=UUID.fromString("20000000-0000-4000-8000-0000000000c1");
+ private static final UUID PEER=UUID.fromString("20000000-0000-4000-8000-0000000000c2");
+ private JdbcTemplate admin;private InsuranceRegisterStore reg;private InsuranceStore store;
+ private static Actor who(UUID id,UUID fac){return new Actor(id,CELL,fac,PERMISSIONS);}
+ private static Actor who(UUID id){return who(id,FAC);}
+ @SuppressWarnings("unchecked") private static Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
+ private static UUID id(Reply r){return UUID.fromString((String)body(r).get("id"));}
+ @BeforeEach void setup()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_M20_PG_TEST")));
+  String url=System.getenv("MEDICURIA_M20_TEST_JDBC_URL");
+  var adminDb=new DriverManagerDataSource(url,System.getenv("MEDICURIA_M20_TEST_ADMIN_USER"),System.getenv("MEDICURIA_M20_TEST_ADMIN_PASSWORD"));
+  admin=new JdbcTemplate(adminDb);
+  admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_insurance_runtime') THEN CREATE ROLE medicuria_insurance_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm20-ci-only';END IF;END $$");
+  admin.execute("DROP SCHEMA IF EXISTS medicuria_insurance CASCADE");
+  try(Connection c=adminDb.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
+   for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+  }
+  var rt=new DriverManagerDataSource(url,"medicuria_insurance_runtime","m20-ci-only");
+  store=new InsuranceStore(new JdbcTemplate(rt),JsonMapper.builder().build(),new DataSourceTransactionManager(rt),Clock.systemUTC(),"medicuria_insurance_runtime",
+   new BillingLedgerPort.Unavailable(),new PayerGateway.Unconfigured());
+  reg=new InsuranceRegisterStore(store,new JdbcTemplate(rt),JsonMapper.builder().build(),false);
+ }
+ private Reply preauth(UUID key){
+  return reg.create(who(CLERK),key,new InsuranceRegisterStore.CreateRequest("preauth",
+   Map.of("f0","REC-1","f1","Synthetic payer","f2","Scan","f3","Pain","f4","150","f5","2026-12-30"),null,15000L,"XTS"));
+ }
+ @Test void preauthRequestIsRecordedOnceSentHeldAndListedAsAuthorization(){
+  UUID key=UUID.randomUUID();
+  Reply first=preauth(key),again=preauth(key);
+  assertEquals(201,first.status());assertEquals(id(first),id(again));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.register_cases",Integer.class));
+  reg.step(who(CLERK),UUID.randomUUID(),id(first),new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.outbox WHERE event_type='m20.register.outward_held' AND payload->>'transmit'='false'",Integer.class));
+  var auths=reg.preauthorisations(who(PEER),25);
+  assertEquals("SUBMITTED",auths.getFirst().get("status"));assertEquals(15000L,((Number)auths.getFirst().get("estimate_minor")).longValue());
+  assertTrue(reg.preauthorisations(who(PEER,OTHER_FAC),25).isEmpty(),"another facility sees nothing");
+  assertEquals("reason_required",assertThrows(Problem.class,()->reg.step(who(PEER),UUID.randomUUID(),id(first),new InsuranceRegisterStore.StepRequest(2,"a1",null))).code);
+  reg.step(who(PEER),UUID.randomUUID(),id(first),new InsuranceRegisterStore.StepRequest(2,"a1","Payer letter 12"));
+  assertEquals("invalid_transition",assertThrows(Problem.class,()->reg.step(who(PEER),UUID.randomUUID(),id(first),new InsuranceRegisterStore.StepRequest(3,"a2","x y z"))).code);
+ }
+ @Test void secondPersonStepRefusesTheCreatorAndThePreviousActor(){
+  Reply c=reg.create(who(CLERK),UUID.randomUUID(),new InsuranceRegisterStore.CreateRequest("claims",
+   Map.of("f0","REC-1","f1","P","f2","ENC-1","f3","A09","f4","Consult 1","f5","50"),null,5000L,"XTS"));
+  reg.step(who(PEER),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(1,"a0",null));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(who(CLERK),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(2,"a1",null))).code);
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(who(PEER),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(2,"a1",null))).code);
+  UUID third=UUID.fromString("20000000-0000-4000-8000-0000000000c3");
+  reg.step(who(third),UUID.randomUUID(),id(c),new InsuranceRegisterStore.StepRequest(2,"a1",null));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.register_steps",Integer.class));
+  assertThrows(Exception.class,()->admin.update("UPDATE medicuria_insurance.register_steps SET note='x'"));
+ }
+ @Test void missingRequiredFieldAndStaleVersionAreRefused(){
+  assertEquals("field_required_f5",assertThrows(Problem.class,()->reg.create(who(CLERK),UUID.randomUUID(),
+   new InsuranceRegisterStore.CreateRequest("eligibility",Map.of("f0","a","f1","b","f2","c","f3","d","f4","2026-01-01"),null,null,null))).code);
+  Reply r=preauth(UUID.randomUUID());
+  assertEquals("stale_version",assertThrows(Problem.class,()->reg.step(who(CLERK),UUID.randomUUID(),id(r),new InsuranceRegisterStore.StepRequest(5,"a0",null))).code);
+ }
+}

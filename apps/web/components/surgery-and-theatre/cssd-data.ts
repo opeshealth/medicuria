@@ -51,6 +51,25 @@ export function useCssd<T>(path:string|null){
  return {phase,data,reload:()=>load()};
 }
 
+/** A register read page by page (limit 100, the proxy cap, + offset) until a short page, at most 50 pages, so a register is never cut at the first 100. */
+export function useCssdPaged<T extends {items:unknown[]}>(path:string){
+ const [phase,setPhase]=useState<Phase>("loading");const [data,setData]=useState<T|null>(null);
+ const load=useCallback(async(signal?:AbortSignal)=>{
+  let all:T|null=null;
+  for(let page=0;page<50;page++){
+   const r=await get<T>(`${path}${path.includes("?")?"&":"?"}limit=100&offset=${page*100}`,signal);
+   if(signal?.aborted)return;
+   if(!r.ok){setPhase(phaseOf(r.status,r.error));return;}
+   const items=Array.isArray(r.data?.items)?r.data.items:[];
+   all=all?(Object.assign({},all,{items:[...all.items,...items]}) as T):r.data;
+   if(items.length<100)break;
+  }
+  setData(all);setPhase("ready");
+ },[path]);
+ useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ return {phase,data,reload:()=>load()};
+}
+
 /** Words for the refusal codes of the service, in the user's language. */
 export function cssdError(lang:"en"|"fr",code:string):string{
  const m:Record<string,[string,string]>={

@@ -56,6 +56,10 @@ public final class LabAggregateService {
     LabRows.map("requested", "released", "rejected", "medianReceiptToReleaseMinutes"),
     from, to, from, to, from, to, from, to);
    out.put("totals", totals);
+   // Where the request came from (V862): orders of the window by requesting unit; orders without one are counted as unit null.
+   out.put("byRequestingUnit", query(c,
+    "SELECT requesting_unit, count(*) AS orders, count(*) FILTER (WHERE status='VERIFIED') AS verified FROM lab_orders WHERE requested_at>=? AND requested_at<? GROUP BY requesting_unit ORDER BY orders DESC LIMIT 50",
+    LabRows.map("requestingUnit", "orders", "verified"), from, to));
 
    out.put("bySpecimenType", query(c,
     "SELECT s.specimen_type_code AS specimen_type, count(*) AS requested," +
@@ -150,8 +154,8 @@ public final class LabAggregateService {
    out.put("staff", staffRows);
 
    out.put("qc", query(c,
-    "SELECT analyzer_code, count(*) AS runs, count(*) FILTER (WHERE outcome='PASSED') AS passed, count(*) FILTER (WHERE outcome='WARNING') AS warnings, count(*) FILTER (WHERE outcome='FAILED') AS failed FROM lab_qc_runs WHERE recorded_at>=? AND recorded_at<? GROUP BY analyzer_code ORDER BY analyzer_code LIMIT 100",
-    LabRows.map("analyzerCode", "runs", "passed", "warnings", "failed"), from, to));
+    "SELECT analyzer_code, count(*) AS runs, count(*) FILTER (WHERE outcome='PASSED') AS passed, count(*) FILTER (WHERE outcome='WARNING') AS warnings, count(*) FILTER (WHERE outcome='FAILED') AS failed, string_agg(DISTINCT action_taken, '; ') FILTER (WHERE action_taken IS NOT NULL) AS action_taken FROM lab_qc_runs WHERE recorded_at>=? AND recorded_at<? GROUP BY analyzer_code ORDER BY analyzer_code LIMIT 100",
+    LabRows.map("analyzerCode", "runs", "passed", "warnings", "failed", "actionTaken"), from, to));
 
    Map<String, Object> money = new LinkedHashMap<>();
    money.put("available", false);

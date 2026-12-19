@@ -4,13 +4,13 @@
  */
 import type {Locale} from "../../lib/patient-portal/patient-i18n";
 export type {Locale};
-export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09"|"care"|"family"|"reports"|"notices"|"help";
+export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09"|"care"|"family"|"reports"|"notices"|"help"|"profile";
 /** The drawn menu of the patient, in order. A family proxy sees the shorter menu the drawing gives them. S06 (the old composer) opens inside Messages. */
 export const PATIENT_MENU:Screen[]=["S01","care","S02","S03","S04","S05","family","S08","S09","reports","notices","help"];
 export const PROXY_MENU:Screen[]=["S01","care","S02","S04","S05","S08","reports","notices","help"];
-export const MENU_ICON:Record<Screen,string>={S01:"home",care:"home",S02:"file-text",S03:"calendar-plus",S04:"calendar",S05:"messages",S06:"messages",family:"users",S08:"receipt",S09:"settings",reports:"chart-bar",notices:"bell",help:"help-circle"};
+export const MENU_ICON:Record<Screen,string>={S01:"home",care:"home",S02:"file-text",S03:"calendar-plus",S04:"calendar",S05:"messages",S06:"messages",family:"users",S08:"receipt",S09:"settings",reports:"chart-bar",notices:"bell",help:"help-circle",profile:"user"};
 /** Address of each screen. The first eight keep their catalogue address; the new ones are chosen with ?screen=. */
-export const NEW_SCREEN_NAMES:Record<string,Screen>={care:"care",family:"family",reports:"reports",notices:"notices",help:"help"};
+export const NEW_SCREEN_NAMES:Record<string,Screen>={care:"care",family:"family",reports:"reports",notices:"notices",help:"help",profile:"profile"};
 
 type Pair=readonly [string,string];
 const P=(en:string,fr:string):Pair=>[en,fr];
@@ -28,6 +28,7 @@ export const SCREEN_TEXT:Record<Screen,{name:Pair;sub:Pair}>={
  reports:{name:P("Reports","Rapports"),sub:P("Each register by state, with a printed copy.","Chaque registre par état, imprimable.")},
  notices:{name:P("Notifications","Notifications"),sub:P("Urgent ones cannot be turned off.","Les urgentes ne peuvent pas être désactivées.")},
  help:{name:P("Help","Aide"),sub:P("How this workspace works.","Fonctionnement.")},
+ profile:{name:P("My profile","Mon profil"),sub:P("My details, contacts, documents and requests to the hospital.","Mes informations, contacts, documents et demandes.")},
 };
 export const screenName=(s:Screen,l:Locale)=>SCREEN_TEXT[s].name[l==="fr"?1:0];
 export const screenSub=(s:Screen,l:Locale)=>SCREEN_TEXT[s].sub[l==="fr"?1:0];

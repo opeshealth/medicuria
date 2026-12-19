@@ -8,7 +8,11 @@ export const ROLE_TITLE:Record<Role,Pair>={officer:["HR officer","Chargé des RH
 
 export const byKey=new Map<string,Collection>(COLLECTIONS.map(c=>[c.key,c]));
 export const col=(key:string)=>byKey.get(key);
-export const listed=(c:Collection,role:Role)=>c.view.includes(role);
+/** Owner decision 19 December 2026: HR sees everything on staff. The HR officer and HR manager see every drawn list, whatever the
+ *  drawing's own "view" says (the drawing itself is not changed); the server still checks each read (staff_read, and the facility
+ *  setting hr_occupational_health_visible_to_hr for occupational-health entries, every one audited). */
+export const HR_SEES_ALL:ReadonlySet<Role>=new Set<Role>(["officer","manager"]);
+export const listed=(c:Collection,role:Role)=>HR_SEES_ALL.has(role)||c.view.includes(role);
 
 export type Area={id:string;icon:string;title:Pair;keys:string[]};
 const A=(id:string,icon:string,en:string,fr:string,keys:string[]):Area=>({id,icon,title:[en,fr],keys});

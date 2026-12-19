@@ -3,8 +3,8 @@ import {notFound,redirect} from "next/navigation";
 import {SCREEN_IDS} from "../../../../lib/blood-bank/screens";
 import {RegisterExtraRoute,pageTitle} from "../../../../components/drawn-support/register/RegisterPage";
 
-/** Old screen codes redirect to the registered screen; Reports, Settings and Help of the drawing 16 (blood bank) have their own plain-word address. */
-const EXTRA=["reports","settings","help"] as const;
+/** Old screen codes redirect to the registered screen; Reports, Settings, Help and Notifications (M37 inbox) of the drawing 16 (blood bank) have their own plain-word address. */
+const EXTRA=["reports","settings","help","notifications"] as const;
 type Extra=typeof EXTRA[number];
 export const dynamic="force-dynamic";
 export function generateStaticParams(){return [...SCREEN_IDS,...EXTRA].map(screen=>({screen}));}

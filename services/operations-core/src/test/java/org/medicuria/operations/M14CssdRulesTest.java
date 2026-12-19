@@ -12,6 +12,14 @@ final class M14CssdRulesTest {
  private static final LocalDate TODAY=LocalDate.of(2026,12,19);
  private static String code(Runnable r){return assertThrows(WorkflowViolation.class,r::run).getMessage();}
 
+ @Test void registerOffsetIsBounded(){
+  assertEquals(0,M14CssdRules.offset(null));
+  assertEquals(200,M14CssdRules.offset(200));
+  assertEquals("invalid_offset",code(()->M14CssdRules.offset(-1)));
+  assertEquals("invalid_offset",code(()->M14CssdRules.offset(1_000_001)));
+  assertEquals(HttpStatus.BAD_REQUEST,M14CssdApi.status("invalid_offset"));
+ }
+
  @Test void aSetFollowsOnlyTheDrawnOrder(){
   assertEquals("CLEANED",M14CssdRules.advanceAction("DIRTY","CLEAN",null,TODAY,null));
   assertEquals("PACKED",M14CssdRules.advanceAction("CLEAN","PACKED",null,TODAY,true));

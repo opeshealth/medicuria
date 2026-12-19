@@ -7,7 +7,7 @@ const reviewExport=new RegExp("^exports/"+uuid+"/review$");
 const provenance=new RegExp("^subjects/"+uuid+"/provenance$");
 const rescindHold=new RegExp("^retention/holds/"+uuid+"/rescind$");
 const reviewRetention=new RegExp("^retention/reviews/"+uuid+"/review$");
-const getters=["events","exports","retention/holds","retention/reviews"];
+const getters=["events","exports","retention/holds","retention/reviews","provenance"];
 const writers=["exports","retention/reviews","retention/holds"];
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&

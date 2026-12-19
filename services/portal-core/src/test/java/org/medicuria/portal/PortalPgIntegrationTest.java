@@ -54,8 +54,10 @@ class PortalPgIntegrationTest {
   store=storeAt(Clock.systemUTC());
  }
  private PortalStore storeAt(Clock clock){
-  return new PortalStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
+  var s=new PortalStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
    new DataSourceTransactionManager(runtime),clock,"medicuria_portal_runtime");
+  s.releaseConsentSource((c,f,p)->{}); // M32 consent granted for these synthetic releases
+  return s;
  }
  private UUID activeAccount(UUID subject){
   var inv=store.invite(who(A),key(),new Invite(subject));
@@ -154,6 +156,12 @@ class PortalPgIntegrationTest {
   assertEquals("NO_LIVE_PROXY_GRANT",store.evaluate(eval,proxy,UUID.randomUUID(),"TEST_SCOPE_ONE",null).get("reason"));
   // unreleased results stay inaccessible, released ones become reachable, withdrawn ones close again
   assertEquals("RESULT_NOT_RELEASED",store.evaluate(eval,proxy,PATIENT,"TEST_SCOPE_ONE","RESULT-LAB-1").get("reason"));
+  // M32 consent: refused when not given, refused (fail closed) when the check cannot be done; nothing is written either way.
+  var gated=storeAt(Clock.systemUTC());
+  gated.releaseConsentSource((c,f,p)->{throw new Rules.Problem("consent_not_given");});
+  assertEquals("consent_not_given",code(()->gated.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-LAB-1"))));
+  gated.releaseConsentSource(PatientPorts.ReleaseConsentSource.UNAVAILABLE);
+  assertEquals("consent_check_unavailable",code(()->gated.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-LAB-1"))));
   var rel=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-LAB-1"));
   assertEquals("duplicate_release",code(()->store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-LAB-1"))));
   assertEquals("RESULT_NOT_RELEASED",store.evaluate(eval,proxy,PATIENT,"TEST_SCOPE_ONE","RESULT-LAB-1").get("reason"));

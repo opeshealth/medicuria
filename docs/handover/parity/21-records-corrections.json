@@ -1,0 +1,182 @@
+[
+ {
+  "id": "rc-roles",
+  "kind": "nav",
+  "drawn": "Six roles and their menus (records officer, doctor, nurse, clerk, storekeeper, admin)",
+  "screen": "apps/web/components/records/routes.ts:12",
+  "status": "built",
+  "backend": "",
+  "note": ""
+ },
+ {
+  "id": "rc-mywork",
+  "kind": "page",
+  "drawn": "My work: work waiting, waiting by area, latest activity",
+  "screen": "apps/web/components/records/RecordsScreen.tsx:13",
+  "status": "built",
+  "backend": "register engine over connected registers",
+  "note": ""
+ },
+ {
+  "id": "rc-duplicates",
+  "kind": "list",
+  "drawn": "Possible duplicate patients (First/Second record, What matches, State; Report, Propose merge)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "built",
+  "backend": "GET /api/v1/clinical/patients/duplicate-pairs (new), POST merge-requests",
+  "note": "Report a duplicate (create) and Different people (a1) stay in the registry workbench: no endpoint records a 'not the same person' judgement."
+ },
+ {
+  "id": "rc-merges",
+  "kind": "list",
+  "drawn": "Merge approval and history (Approve, Reject with reason, second person)",
+  "screen": "apps/web/components/records/connections-21.ts:38",
+  "status": "built",
+  "backend": "M01 GET merge-queue, POST merge-decision/{id}",
+  "note": "Second person enforced by registry service."
+ },
+ {
+  "id": "rc-workbench",
+  "kind": "list",
+  "drawn": "Document workbench (Patient record, Template, Content, Language; New, Ready to sign, Discard)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "M31 GET documents?status=DOCUMENT_DRAFT",
+  "note": "List now connected (this change). New/Ready/Discard steps stay in M31-S04 workbench: content must be stored on the published template. Patient record column empty: M31 archive view has no patient field."
+ },
+ {
+  "id": "rc-signing",
+  "kind": "list",
+  "drawn": "Signature and amendment (Sign, Send back, Add an amendment, Void with reason)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "M31 GET documents; POST signatures / amendments exist",
+  "note": "List now connected (this change). Sign needs signer credential + digest; amendment needs new content stored first: both done in M31 signing panel. Append-only: amendment is a new version (DOCUMENT_AMENDED keeps original)."
+ },
+ {
+  "id": "rc-archive",
+  "kind": "list",
+  "drawn": "Document archive and print (Document, Patient record, Version, Signed on; Print a copy with reason, Release to patient)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "built",
+  "backend": "M31 GET documents?status=DOCUMENT_SIGNED, POST print-releases",
+  "note": "Print a copy records the M31 release with copy number; Release to patient sends an M18 release request (M32 consent checked, fails closed; approved by a different person)."
+ },
+ {
+  "id": "rc-allergyfix",
+  "kind": "list",
+  "drawn": "Allergy status correction (second person)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "built",
+  "backend": "M07 GET allergy-reconciliations (checker worklist), POST decision CONFIRM/REJECT",
+  "note": "Ask to correct (create) runs from the patient's allergy list. M07 is gated (MEDICURIA_M07_ENABLED)."
+ },
+ {
+  "id": "rc-medreassess",
+  "kind": "list",
+  "drawn": "Medication reassessment",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "GET /api/v1/medication/worklists/review-due (V961 setting) via /api/medication/proxy/reviewDue; reassess; transition DISCONTINUE",
+  "note": "Continue and Stop connected; Change dose or route stays on the patient's orders (new order version with safety checks). M08 gated."
+ },
+ {
+  "id": "rc-obsverify",
+  "kind": "list",
+  "drawn": "Observations to verify",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "M06 GET observation-quarantine, POST resolve",
+  "note": "Verify/Reject connected (different person). Measure again / Verify the new value run from the patient observation screen (re-entry)."
+ },
+ {
+  "id": "rc-obsfix",
+  "kind": "list",
+  "drawn": "Observation correction (second person)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "built",
+  "backend": "GET /api/v1/clinical/observation-corrections (V962) via /api/clinical/observation-governance/corrections; decisions = longitudinal observation.verify_correction / observation.reject",
+  "note": "Correct a reading (create) stays on the patient observation screen. Wrong value column empty (old value only in the encrypted record)."
+ },
+ {
+  "id": "rc-medfix",
+  "kind": "list",
+  "drawn": "Administration correction (witness)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "missing",
+  "backend": "none",
+  "note": "M09 corrections are recorded immediately with a witness attestation taken first, so there is no 'waiting for countersignature' state to list; a facility-wide corrections history endpoint could be added. Not built."
+ },
+ {
+  "id": "rc-availability",
+  "kind": "list",
+  "drawn": "Doctor and room availability (block/unblock with reason)",
+  "screen": "apps/web/components/records/connections-21.ts:64",
+  "status": "built",
+  "backend": "scheduling slots/page, block, unblock",
+  "note": ""
+ },
+ {
+  "id": "rc-waitlist",
+  "kind": "list",
+  "drawn": "Waiting list and moves",
+  "screen": "apps/web/components/records/connections-21.ts:80",
+  "status": "partial",
+  "backend": "scheduling waitlist/page, cancel",
+  "note": "Add/offer slot steps in scheduling workbench."
+ },
+ {
+  "id": "rc-transfers",
+  "kind": "list",
+  "drawn": "Stock transfer between stores",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "GET M22/stores/office/transfers, POST transfers/{id}/receive; contract medicuria-operations-m22-transfers-returns-v1.yaml",
+  "note": "Send (create) in stores workbench; shortage receive/settle not in service."
+ },
+ {
+  "id": "rc-returns",
+  "kind": "list",
+  "drawn": "Return to store or supplier (second person)",
+  "screen": "apps/web/components/records/connections-21.ts",
+  "status": "partial",
+  "backend": "GET M22/stores/reports/returns-review, POST returns/{id}/disposition RESTOCK",
+  "note": "Accept to quarantine is the default state already; Refuse not mapped (DISPOSE vs RETURN_TO_SUPPLIER is a stores decision)."
+ },
+ {
+  "id": "rc-reports",
+  "kind": "page",
+  "drawn": "Reports per register",
+  "screen": "apps/web/components/records/RecordsScreen.tsx:13",
+  "status": "partial",
+  "backend": "engine counts of connected registers",
+  "note": ""
+ },
+ {
+  "id": "rc-settings",
+  "kind": "page",
+  "drawn": "Settings (admin)",
+  "screen": "apps/web/components/records/RecordsScreen.tsx:7",
+  "status": "partial",
+  "backend": "none",
+  "note": "Settings panel still not wired: 'two' and 'copy' are locked rules (always on), 'obs' toggle needs the M06 observation settings read/write through the register engine (shared drawing-18 engine). Not built."
+ },
+ {
+  "id": "rc-export-print",
+  "kind": "button",
+  "drawn": "Export / Print list on every register",
+  "screen": "apps/web/components/support-clinics/register/Workspace.tsx",
+  "status": "built",
+  "backend": "engine",
+  "note": ""
+ },
+ {
+  "id": "rc-correction-reason",
+  "kind": "form",
+  "drawn": "Correction with reason; original never edited",
+  "screen": "apps/web/components/support-clinics/register/Workspace.tsx:164",
+  "status": "built",
+  "backend": "per service",
+  "note": "Engine requires reason; services are append-only."
+ }
+]

@@ -3,7 +3,7 @@
  * "My work" of the five ward roles of 14-wards-maternity.html (Ward nurse, Ward manager, Ward doctor, Midwife, Admissions clerk), drawn as the
  * drawing does: welcome block with three big buttons, four count tiles, the role's main list, then "Beds used by ward" and "Needs attention".
  * Beds, patients and overdue rounds are read from the bed board (occupancy and board reads); discharges to authorise from M04 adt/outcomes and
- * vital-sign alerts from M06 observation alerts. Requests waiting for a bed and women in labour have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
+ * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests waiting for a bed have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
  */
 import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
 import Link from "next/link";
@@ -11,7 +11,8 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityDay} from "../../lib/facility-format";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {maternity,type Labour} from "../../lib/maternity/client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -64,6 +65,15 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   })();
   return()=>{live=false;};
  },[]);
+ /* Midwife: the women in labour, from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
+ const [labours,setLabours]=useState<Labour[]|"off"|null>(null);
+ useEffect(()=>{
+  if(role!=="midwife")return;
+  let live=true;
+  void maternity<{items:Labour[]}>("GET","labours",{query:{state:"ACTIVE"}}).then(r=>{if(live)setLabours(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
+  return()=>{live=false;};
+ },[role]);
+ const labourWho=usePatientIdentities(Array.isArray(labours)?labours.map(x=>x.patientId):[]);
  const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
@@ -96,9 +106,17 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
    {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:"—",tone:"warn",href:screenPath("M04-S03")},
-   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
+   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
   <Stack>
-   {m?<Card id="wh-labour" title={w("In labour")}><Table caption={w("In labour")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={[]}/><Empty>{reason(pick(l,"Labour","Le travail"))}</Empty></Card>
+   {m?<Card id="wh-labour" title={w("In labour")}>
+     {labours===null?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:
+      labours==="off"?<NotConnected lang={l} why={pick(l,"Women in labour could not be read for your role.","Les femmes en travail n'ont pas pu être lues pour votre rôle.")}/>:
+      labours.length===0?<Empty>{pick(l,"Nobody in labour.","Personne en travail.")}</Empty>:
+      <Table caption={w("In labour")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={labours.map(x=>({key:x.labourId,urgent:Boolean(x.lastAlert||x.theatreCalledAt),cells:[
+       <b key="w">{patientLabel(labourWho[x.patientId],l)}</b>,showTime(x.startedAt),x.lastDilationCm==null?"—":x.lastDilationCm+" cm",x.lastFetalHeartRate==null?"—":String(x.lastFetalHeartRate),
+       x.lastAlert?<Pill key="s" tone="waiting">{pick(l,"Out of range","Hors limites")}</Pill>:x.theatreCalledAt?<Pill key="s" tone="waiting">{w("Sent to theatre")}</Pill>:<Pill key="s" tone="info">{w("In labour")}</Pill>,
+       <Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={WARD_ROUTES.maternity+"?view=labour"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}
+    </Card>
    :c?<Card id="wh-wait" title={w("Waiting for a bed")}><Table caption={w("Waiting for a bed")} cols={[w("Patient"),w("Ward asked"),w("Reason"),""]} rows={[]}/><Empty>{reason(pick(l,"The list of admission requests","La liste des demandes d'admission"))}</Empty></Card>
    :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}</Card>}
    <Grid2>

@@ -1,4 +1,4 @@
-export type QueueAction="CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE";
+export type QueueAction="CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE"|"SENT_IN";
 export type QueueCommand={entryId:string;body:{action:QueueAction;expectedRevision:number;commandId:string;reason?:string}};
 export type QueueReceipt={entryId:string;state:string;revision:number;encounterId:string|null;replay:boolean};
 export type QueueOutcome={kind:"done";receipt:QueueReceipt}|{kind:"stale"}|{kind:"refused";status:number;code:string|null}|{kind:"unreachable"};

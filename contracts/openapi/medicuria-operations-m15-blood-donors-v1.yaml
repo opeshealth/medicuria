@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria operations M15 blood donors and collection
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     A blood bank technician (m15:intake) registers a donor with screening answers and haemoglobin, records eligibility against the
     facility's donor limits (M15 facility settings donor_min_age_years, donor_max_age_years, donor_min_haemoglobin_male_g_l,
@@ -50,6 +50,21 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/donors/{id}/corrections:
+    post:
+      operationId: correctBloodDonor
+      summary: Correct details (V780). Append-only correction rows (field, previous, new value, reason); the donor version moves by one, status unchanged. Sex, age, haemoglobin and screening answers only while REGISTERED (donor_correction_after_eligibility); name and telephone at any time. nothing_to_correct when no field changes. m15:intake. Replays per commandId.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DonorCorrection'}}}
+      responses:
+        '200': {description: Donor as corrected (or replayed), content: {application/json: {schema: {$ref: '#/components/schemas/BloodDonor'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -71,6 +86,20 @@ components:
         screeningAnswers: {type: string, minLength: 2, maxLength: 2000}
         haemoglobinGdl: {type: number, minimum: 0, maximum: 30}
         bagRef: {type: [string, 'null'], pattern: '^[A-Za-z0-9_.:/-]{2,40}$', description: Bag number labelled before collection; COLLECT uses it when the step gives none}
+    DonorCorrection:
+      type: object
+      additionalProperties: false
+      required: [commandId, expectedVersion, reason]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedVersion: {type: integer, minimum: 1}
+        name: {type: [string, 'null'], minLength: 2, maxLength: 160}
+        telephone: {type: [string, 'null'], maxLength: 32}
+        sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
+        ageYears: {type: [integer, 'null'], minimum: 1, maximum: 120}
+        haemoglobinGdl: {type: [number, 'null'], minimum: 0, maximum: 30}
+        screeningAnswers: {type: [string, 'null'], minLength: 2, maxLength: 2000}
+        reason: {type: string, minLength: 3, maxLength: 500}
     DonorStep:
       type: object
       additionalProperties: false

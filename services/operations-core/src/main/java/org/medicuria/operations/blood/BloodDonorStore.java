@@ -28,6 +28,8 @@ public final class BloodDonorStore {
  private static final String ROLE="medicuria_operations_runtime";
  public record NewDonor(UUID commandId,String name,String sex,int ageYears,String telephone,String screeningAnswers,BigDecimal haemoglobinGdl,String bagRef){}
  public record Step(UUID commandId,long expectedVersion,String action,String bagRef,String reason){}
+ /** "Correct details" (V780): the changed fields only (null = unchanged), with a reason. */
+ public record Correction(UUID commandId,long expectedVersion,String name,String telephone,String sex,Integer ageYears,BigDecimal haemoglobinGdl,String screeningAnswers,String reason){}
  public record DonorView(UUID donorId,String donorRef,String name,String sex,int ageYears,String telephone,String screeningAnswers,
   BigDecimal haemoglobinGdl,String status,String bagRef,String deferralReason,Integer minAgeYears,Integer maxAgeYears,BigDecimal minHaemoglobinGdl,
   long version,UUID registeredBy,Instant createdAt,Instant updatedAt){}
@@ -58,7 +60,21 @@ public final class BloodDonorStore {
  private DonorView one(OperationWorkflow.Actor a,UUID id){
   var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND donor_id=?",BloodDonorStore::row,a.cell(),a.facility(),id);
   if(l.isEmpty())throw new WorkflowViolation("not_found");
-  return l.getFirst();
+  return corrected(a,l).getFirst();
+ }
+ /** The latest correction of each field (V780, append-only) over the recorded values. One read for the whole page. */
+ private List<DonorView> corrected(OperationWorkflow.Actor a,List<DonorView> l){
+  if(l.isEmpty())return l;
+  Map<UUID,Map<String,String>> fix=new HashMap<>();
+  jdbc.query("SELECT DISTINCT ON (donor_id,field) donor_id,field,new_value FROM medicuria_operations.blood_donor_corrections WHERE cell_id=? AND facility_id=? "
+   +"AND donor_id = ANY(?::uuid[]) ORDER BY donor_id,field,donor_version DESC",rs->{fix.computeIfAbsent(rs.getObject(1,UUID.class),k->new HashMap<>()).put(rs.getString(2),rs.getString(3));},
+   a.cell(),a.facility(),l.stream().map(d->d.donorId().toString()).toArray(String[]::new));
+  if(fix.isEmpty())return l;
+  return l.stream().map(d->{var f=fix.get(d.donorId());if(f==null)return d;
+   return new DonorView(d.donorId(),d.donorRef(),f.getOrDefault("NAME",d.name()),f.getOrDefault("SEX",d.sex()),f.containsKey("AGE")?Integer.parseInt(f.get("AGE")):d.ageYears(),
+    f.containsKey("TELEPHONE")?f.get("TELEPHONE"):d.telephone(),f.getOrDefault("SCREENING_ANSWERS",d.screeningAnswers()),
+    f.containsKey("HAEMOGLOBIN")?new BigDecimal(f.get("HAEMOGLOBIN")):d.haemoglobinGdl(),d.status(),d.bagRef(),d.deferralReason(),d.minAgeYears(),d.maxAgeYears(),
+    d.minHaemoglobinGdl(),d.version(),d.registeredBy(),d.createdAt(),d.updatedAt());}).toList();
  }
  private void event(OperationWorkflow.Actor a,UUID id,long version,String action,UUID cmd){
   UUID evt=UUID.randomUUID();
@@ -108,8 +124,8 @@ public final class BloodDonorStore {
   a.require("m15:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
   if(status!=null&&!Set.of("REGISTERED","ELIGIBLE","COLLECTED","DEFERRED").contains(status))throw new WorkflowViolation("invalid_blood_donor");
-  return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?::text)"
-   +" ORDER BY created_at DESC,donor_id DESC LIMIT ?",BloodDonorStore::row,a.cell(),a.facility(),status,status,limit));
+  return scoped(a,()->corrected(a,jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?::text)"
+   +" ORDER BY created_at DESC,donor_id DESC LIMIT ?",BloodDonorStore::row,a.cell(),a.facility(),status,status,limit)));
  }
 
  /** ELIGIBLE (inside the facility limits, else refused with donor_not_eligible), COLLECT (needs a bag number) or DEFER (needs a reason). */
@@ -125,7 +141,7 @@ public final class BloodDonorStore {
    var cur=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND donor_id=? FOR UPDATE",
     BloodDonorStore::row,a.cell(),a.facility(),id);
    if(cur.isEmpty())throw new WorkflowViolation("not_found");
-   DonorView d=cur.getFirst();
+   DonorView d=corrected(a,cur).getFirst();
    if(d.version()!=s.expectedVersion())throw new WorkflowViolation("stale_version");
    boolean ok=("REGISTERED".equals(d.status())&&Set.of("ELIGIBLE","DEFERRED").contains(to))||("ELIGIBLE".equals(d.status())&&Set.of("COLLECTED","DEFERRED").contains(to));
    if(!ok)throw new WorkflowViolation("invalid_state_transition");
@@ -156,6 +172,49 @@ public final class BloodDonorStore {
     }
    }
    event(a,id,v,to,s.commandId());
+   return one(a,id);
+  });
+ }
+ /**
+  * Correct details (V780): each changed field is an append-only correction row with its previous and new value and the reason; the donor
+  * row moves its version by one, status unchanged. Clinical fields only while REGISTERED (before the limits were applied). m15:intake.
+  * One command id per intent: a retry returns the donor as corrected.
+  */
+ public DonorView correct(OperationWorkflow.Actor a,UUID id,Correction c){
+  a.require("m15:intake");
+  if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  String why=text(c.reason(),3,500);
+  return scoped(a,()->{
+   var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.blood_donor_corrections WHERE cell_id=? AND facility_id=? AND donor_id=? AND actor_id=? AND command_id=?",
+    a.cell(),a.facility(),id,a.actor(),c.commandId());
+   if(!replay.isEmpty())return one(a,id);
+   var cur=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND donor_id=? FOR UPDATE",
+    BloodDonorStore::row,a.cell(),a.facility(),id);
+   if(cur.isEmpty())throw new WorkflowViolation("not_found");
+   DonorView d=corrected(a,cur).getFirst();
+   if(d.version()!=c.expectedVersion())throw new WorkflowViolation("stale_version");
+   Map<String,String[]> changes=new LinkedHashMap<>();
+   if(c.name()!=null){String v=text(c.name(),2,160);if(!v.equals(d.name()))changes.put("NAME",new String[]{d.name(),v});}
+   if(c.telephone()!=null){String v=c.telephone().isBlank()?null:c.telephone().strip();
+    if(v!=null&&!v.matches("[+0-9 ()-]{6,32}"))throw new WorkflowViolation("invalid_blood_donor");
+    if(!Objects.equals(v,d.telephone()))changes.put("TELEPHONE",new String[]{d.telephone(),v});}
+   boolean clinical=false;
+   if(c.sex()!=null){String v=c.sex().strip().toUpperCase(Locale.ROOT);if(!Set.of("MALE","FEMALE").contains(v))throw new WorkflowViolation("invalid_blood_donor");
+    if(!v.equals(d.sex())){changes.put("SEX",new String[]{d.sex(),v});clinical=true;}}
+   if(c.ageYears()!=null){if(c.ageYears()<1||c.ageYears()>120)throw new WorkflowViolation("invalid_blood_donor");
+    if(c.ageYears()!=d.ageYears()){changes.put("AGE",new String[]{String.valueOf(d.ageYears()),String.valueOf(c.ageYears())});clinical=true;}}
+   if(c.haemoglobinGdl()!=null){BigDecimal hb=c.haemoglobinGdl().setScale(1,java.math.RoundingMode.HALF_UP);
+    if(hb.signum()<0||hb.compareTo(BigDecimal.valueOf(30))>0)throw new WorkflowViolation("invalid_blood_donor");
+    if(hb.compareTo(d.haemoglobinGdl())!=0){changes.put("HAEMOGLOBIN",new String[]{d.haemoglobinGdl().toPlainString(),hb.toPlainString()});clinical=true;}}
+   if(c.screeningAnswers()!=null){String v=text(c.screeningAnswers(),2,2000);if(!v.equals(d.screeningAnswers())){changes.put("SCREENING_ANSWERS",new String[]{d.screeningAnswers(),v});clinical=true;}}
+   if(changes.isEmpty())throw new WorkflowViolation("nothing_to_correct");
+   if(clinical&&!"REGISTERED".equals(d.status()))throw new WorkflowViolation("donor_correction_after_eligibility");
+   long v=d.version()+1;
+   for(var e:changes.entrySet())
+    jdbc.update("INSERT INTO medicuria_operations.blood_donor_corrections(correction_id,cell_id,facility_id,donor_id,donor_version,field,previous_value,new_value,reason,actor_id,command_id) "
+     +"VALUES(?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,v,e.getKey(),e.getValue()[0],e.getValue()[1],why,a.actor(),c.commandId());
+   jdbc.update("UPDATE medicuria_operations.blood_donors SET version=? WHERE cell_id=? AND facility_id=? AND donor_id=?",v,a.cell(),a.facility(),id);
+   event(a,id,v,"CORRECTED",c.commandId());
    return one(a,id);
   });
  }

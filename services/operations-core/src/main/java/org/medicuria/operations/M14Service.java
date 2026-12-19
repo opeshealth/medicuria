@@ -218,6 +218,27 @@ public final class M14Service {
    return Map.of("caseId",caseId.toString(),"state","BOOKED","version",v+1);
   });
  }
+ /**
+  * Record consent (drawn "Record consent", V781): the surgeon records the signed consent form of this case. It becomes a consent proof the
+  * readiness check accepts, valid from now for the facility setting m14_consent_valid_days (default 30). Append-only; audit and outbox in the
+  * same transaction; one command id per intent. An emergency without consent keeps using the emergency exception with a second person.
+  */
+ public Map<String,Object> recordConsent(Actor a,UUID caseId,Map<String,Object> b){
+  a.require("m14:book");
+  String form=text(b.get("formRef"),"invalid_consent",160,true);
+  Map<String,Object> req=Map.of("case",caseId.toString(),"form",form,"v",version(b.get("expectedVersion")));
+  return cmd(a,b.get("commandId"),"CONSENT",req,()->{
+   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED");
+   long days=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","m14_consent_valid_days");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.m14_consent_proofs(proof_id,cell_id,facility_id,case_id,external_ref,issuer_ref,valid_from,valid_until,digest_sha256,recorded_by) "+
+    "VALUES(?,?,?,?,?,?,clock_timestamp(),clock_timestamp()+make_interval(days=>?),?,?)",id,a.cell(),a.facility(),caseId,form,"M14:"+a.actor(),(int)days,
+    sha(caseId+"|"+form+"|"+a.actor()),a.actor());
+   long v=((Number)c.get("version")).longValue();
+   audit(a,b.get("commandId"),caseId,id.toString(),"CONSENT_RECORDED",(String)c.get("state"),(String)c.get("state"),v,req);
+   return Map.of("caseId",caseId.toString(),"proofId",id.toString(),"version",v);
+  });
+ }
  public Map<String,Object> cancel(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:cancel");
   String reason=text(b.get("reason"),"invalid_reason",500,true);
@@ -230,17 +251,20 @@ public final class M14Service {
    return Map.of("caseId",caseId.toString(),"state","CANCELLED","version",v+1);
   });
  }
- public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit){
+ public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit){return listCases(a,state,from,to,limit,0);}
+ /** Pages past the first 200 cases (the operation register reads every operated case): offset 0..1 000 000, same order as before. */
+ public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit,int offset){
   a.require("m14:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  if(offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_offset");
   if(state!=null&&!Set.of("PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY","COMPLETED","CANCELLED").contains(state))throw new WorkflowViolation("invalid_state");
   return store.scoped(a,()->rows("SELECT c.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,c.surgeon_id AS \"surgeonId\",c.priority,c.room_code AS \"roomCode\","+
    "c.scheduled_start AS \"scheduledStart\",c.scheduled_end AS \"scheduledEnd\",c.state,c.version,"+
    "medicuria_operations.m14_phase_status(c.cell_id,c.facility_id,c.case_id,'SIGN_IN') AS \"signIn\","+
    "EXISTS(SELECT 1 FROM medicuria_operations.m14_readiness_reviews r WHERE r.cell_id=c.cell_id AND r.facility_id=c.facility_id AND r.case_id=c.case_id) AS \"readinessConfirmed\" "+
    "FROM medicuria_operations.m14_cases c WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.state=?) AND (?::timestamptz IS NULL OR c.scheduled_start>=?) AND (?::timestamptz IS NULL OR c.scheduled_start<?) "+
-   "ORDER BY c.scheduled_start NULLS LAST,c.created_at,c.case_id LIMIT ?",a.cell(),a.facility(),state,state,
-   from==null?null:java.sql.Timestamp.from(from),from==null?null:java.sql.Timestamp.from(from),to==null?null:java.sql.Timestamp.from(to),to==null?null:java.sql.Timestamp.from(to),limit));
+   "ORDER BY c.scheduled_start NULLS LAST,c.created_at,c.case_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,state,
+   from==null?null:java.sql.Timestamp.from(from),from==null?null:java.sql.Timestamp.from(from),to==null?null:java.sql.Timestamp.from(to),to==null?null:java.sql.Timestamp.from(to),limit,offset));
  }
  public Map<String,Object> details(Actor a,UUID caseId){
   a.require("m14:read");

@@ -63,7 +63,9 @@
     "medicuria_operations.mortuary_*",
     "medicuria_operations.m27_*"
    ],
-   "dependsOn": []
+   "dependsOn": [
+    "OPS-ROOT"
+   ]
   },
   {
    "code": "M36",

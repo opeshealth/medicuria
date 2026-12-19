@@ -353,6 +353,10 @@ services:
       MEDICURIA_PORTAL_DB_USERNAME: medicuria_portal_runtime
       MEDICURIA_PORTAL_OIDC_ISSUER: *issuer
       MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
+      # Installation values of the portal settings (register defaults; registers/facility-settings.d/portal-admin.json).
+      MEDICURIA_PORTAL_SETTING_PORTAL_OPEN: "${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN:-true}"
+      MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS: "${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS:-72}"
+      MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS: "${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS:-true}"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: portal-core } }
 

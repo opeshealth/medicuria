@@ -120,7 +120,46 @@ public class PatientApi {
  @GetMapping("/me/family") public ResponseEntity<List<Object>> family(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.family(session(jwt),subject));}
 
+ @PostMapping("/me/care/seen") public ResponseEntity<Object> careSeen(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody CareSeen body){
+  return reply(patient.markSeen(session(jwt),key(key),body));}
+ @GetMapping("/me/family/requests") public ResponseEntity<List<Object>> proxyRequests(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.proxyRequests(session(jwt)));}
+ @PostMapping("/me/family/requests") public ResponseEntity<Object> requestProxy(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyRequest body){
+  return reply(patient.requestProxy(session(jwt),key(key),body));}
+ @PostMapping("/me/family/requests/{id}/withdraw") public ResponseEntity<Object> withdrawProxy(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.withdrawProxy(session(jwt),key(key),id,body.expectedVersion()));}
+ @GetMapping("/me/appointments/history") public ResponseEntity<List<Object>> appointmentHistory(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.appointmentHistory(session(jwt),subject));}
+
+ @PostMapping("/me/family/{id}/remove") public ResponseEntity<Object> removeAccess(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Reasoned body){
+  return reply(patient.removeAccess(session(jwt),key(key),id,body));}
+
+ @GetMapping("/me/profile") public ResponseEntity<Map<String,Object>> profile(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.profile(session(jwt)));}
+ @GetMapping("/me/profile/requests") public ResponseEntity<List<Object>> profileRequests(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.profileRequests(session(jwt)));}
+ @PostMapping("/me/profile/requests") public ResponseEntity<Object> profileChange(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProfileChange body){
+  return reply(patient.requestProfileChange(session(jwt),key(key),body));}
+ @PostMapping("/me/profile/requests/{id}/cancel") public ResponseEntity<Object> profileCancel(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.cancelProfileChange(session(jwt),key(key),id,body.expectedVersion()));}
+
  // ---- staff counterparts
+ @GetMapping("/profile-requests") public ResponseEntity<List<Object>> staffProfileRequests(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"profile_requests",limit));}
+ @PostMapping("/profile-requests/{id}/decide") public ResponseEntity<Object> decideProfile(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyDecision body){
+  return reply(patient.decideProfileChange(staff(jwt),key(key),id,body));}
+ @GetMapping("/proxy-requests") public ResponseEntity<List<Object>> staffProxyRequests(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"proxy_requests",limit));}
+ @PostMapping("/proxy-requests/{id}/decide") public ResponseEntity<Object> decideProxy(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyDecision body){
+  return reply(patient.decideProxy(staff(jwt),key(key),id,body));}
  @GetMapping("/appointments") public ResponseEntity<List<Object>> staffAppointments(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"appointment_requests",limit));}
  @GetMapping("/threads") public ResponseEntity<List<Object>> staffThreads(@AuthenticationPrincipal Jwt jwt,

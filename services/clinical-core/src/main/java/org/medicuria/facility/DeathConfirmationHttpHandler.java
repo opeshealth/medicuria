@@ -59,11 +59,33 @@ public final class DeathConfirmationHttpHandler implements HttpHandler {
   return b.append('"').toString();
  }
 
+ /** GET: the deaths register, the last 90 days, newest first; patients outside the reader's coverage are counted in notShown, never listed. */
+ private void register(HttpExchange x,UUID rid)throws IOException{
+  var h=x.getRequestHeaders();
+  for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+   if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+  Instant now=clock.instant();
+  Optional<TrustedAccessContext> identity=bearer.admit(h,now);
+  if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+  var a=identity.get();
+  try{
+   var rows=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients).deathRegister(a,now.minus(java.time.Duration.ofDays(90)));
+   var j=new StringJoiner(",","[","]");int hidden=0;
+   for(var r:rows){
+    if(!a.permittedPatientIds().contains(r.patientId())){hidden++;continue;}
+    j.add("{\"confirmationId\":"+json(r.confirmationId().toString())+",\"patientId\":"+json(r.patientId().toString())+",\"encounterId\":"+json(r.encounterId().toString())
+     +",\"confirmedBy\":"+json(r.confirmedBy().toString())+",\"confirmedAt\":"+json(r.confirmedAt().toString())+",\"causeDirect\":"+json(r.causeDirect())+",\"manner\":"+json(r.manner())+"}");
+   }
+   send(x,200,"{\"items\":"+j+",\"notShown\":"+hidden+"}",rid);
+  }catch(BedOccupancyJdbc.Refused rf){int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);}
+ }
+
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();
    if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null||!PATH.equals(uri.getRawPath())){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   if("GET".equals(x.getRequestMethod())){register(x,rid);return;}
    if(!"POST".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))

@@ -66,10 +66,12 @@ public final class M14CaseRecordsService {
    return Map.of("incidentId",id.toString(),"caseId",caseId.toString(),"kind",kind);
   });
  }
- public Map<String,Object> incidentRegister(Actor a,Integer limit){
-  a.require("m14:read");int n=M14CssdRules.limit(limit);
-  return store.scoped(a,()->Map.of("items",rows("SELECT "+INCIDENT_COLS+CASE_COLS+" FROM "+S+"m14_case_incidents i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.reported_at DESC,i.incident_id LIMIT ?",
-   a.cell(),a.facility(),n),"kinds",kinds(a)));
+ public Map<String,Object> incidentRegister(Actor a,Integer limit){return incidentRegister(a,limit,null);}
+ /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
+ public Map<String,Object> incidentRegister(Actor a,Integer limit,Integer offset){
+  a.require("m14:read");int n=M14CssdRules.limit(limit);int o=M14CssdRules.offset(offset);
+  return store.scoped(a,()->Map.of("items",rows("SELECT "+INCIDENT_COLS+CASE_COLS+" FROM "+S+"m14_case_incidents i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.reported_at DESC,i.incident_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),n,o),"kinds",kinds(a)));
  }
 
  // ---------------------------------------------------------------- implants
@@ -98,9 +100,11 @@ public final class M14CaseRecordsService {
    return out;
   });
  }
- public Map<String,Object> implantRegister(Actor a,Integer limit){
-  a.require("m14:read");int n=M14CssdRules.limit(limit);
-  return store.scoped(a,()->Map.of("items",rows("SELECT "+IMPLANT_COLS+CASE_COLS+" FROM "+S+"m14_case_implants i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.recorded_at DESC,i.implant_id LIMIT ?",
-   a.cell(),a.facility(),n)));
+ public Map<String,Object> implantRegister(Actor a,Integer limit){return implantRegister(a,limit,null);}
+ /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
+ public Map<String,Object> implantRegister(Actor a,Integer limit,Integer offset){
+  a.require("m14:read");int n=M14CssdRules.limit(limit);int o=M14CssdRules.offset(offset);
+  return store.scoped(a,()->Map.of("items",rows("SELECT "+IMPLANT_COLS+CASE_COLS+" FROM "+S+"m14_case_implants i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.recorded_at DESC,i.implant_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),n,o)));
  }
 }

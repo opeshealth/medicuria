@@ -1091,7 +1091,7 @@
       "description": "One key per intent: a retry of the same command reuses it."
      }
     ],
-    "x-request-dto": "VersionRequest",
+    "x-request-dto": "CancelRequest",
     "requestBody": {
      "required": true,
      "content": {
@@ -1099,7 +1099,8 @@
        "schema": {
         "type": "object",
         "properties": {
-         "expectedVersion": {}
+         "expectedVersion": {},
+         "reason": {}
         }
        }
       }
@@ -1618,7 +1619,8 @@
          "memberRef": {},
          "holderRef": {},
          "coverageFrom": {},
-         "coverageTo": {}
+         "coverageTo": {},
+         "cardRef": {}
         }
        }
       }
@@ -1761,7 +1763,8 @@
         "type": "object",
         "properties": {
          "expectedVersion": {},
-         "endDate": {}
+         "endDate": {},
+         "reason": {}
         }
        }
       }
@@ -1960,7 +1963,13 @@
        "schema": {
         "type": "object",
         "properties": {
-         "name": {}
+         "name": {},
+         "code": {},
+         "plan": {},
+         "covers": {},
+         "patientSharePercent": {},
+         "claimDays": {},
+         "exclusions": {}
         }
        }
       }
@@ -2176,7 +2185,8 @@
         "type": "object",
         "properties": {
          "expectedVersion": {},
-         "target": {}
+         "target": {},
+         "reason": {}
         }
        }
       }
@@ -2354,6 +2364,385 @@
       "description": "Workflow rule or missing facility configuration."
      }
     }
+   }
+  },
+  "/api/v1/insurance/payers/{id}/refuse": {
+   "post": {
+    "operationId": "InsuranceApi_post_payers_id_refuse",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.refusePayer",
+    "x-required-permission": "m20:payer_activate",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "x-request-dto": "RefuseRequest",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedVersion": {},
+         "reason": {}
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Refuse a proposed (DRAFT) insurer with a reason. An independent person only: never the proposer. Final."
+   }
+  },
+  "/api/v1/insurance/rules/{ruleId}/review": {
+   "post": {
+    "operationId": "InsuranceApi_post_rules_ruleId_review",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.reviewRule",
+    "x-required-permission": "m20:payer_activate",
+    "parameters": [
+     {
+      "name": "ruleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-request-dto": "RuleReviewRequest",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "decision": {},
+         "reason": {}
+        }
+       }
+      }
+     }
+    },
+    "description": "Second person on a PROPOSED payer rule: APPROVED or REFUSED (reason required). Never the person who added it."
+   }
+  },
+  "/api/v1/insurance/payers/{id}/terms": {
+   "get": {
+    "operationId": "InsuranceApi_get_payers_id_terms",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.termProposals",
+    "x-required-permission": "m20:read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   },
+   "post": {
+    "operationId": "InsuranceApi_post_payers_id_terms",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.proposeTerms",
+    "x-required-permission": "m20:configure",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "x-request-dto": "TermsRequest",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "patientSharePercent": {},
+         "claimDays": {},
+         "needsAuthorization": {},
+         "reason": {}
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "Propose a change of an insurer's terms (one open per payer, reason required). A second person decides."
+   }
+  },
+  "/api/v1/insurance/term-proposals/{proposalId}/decision": {
+   "post": {
+    "operationId": "InsuranceApi_post_term_proposals_proposalId_decision",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.decideTerms",
+    "x-required-permission": "m20:payer_activate",
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-request-dto": "RuleReviewRequest",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "decision": {},
+         "reason": {}
+        }
+       }
+      }
+     }
+    },
+    "description": "Second person approves (applied to the payer in the same transaction) or refuses (reason) a terms proposal."
    }
   }
  }

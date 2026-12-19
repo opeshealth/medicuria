@@ -22,6 +22,7 @@ import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {getCatalogue,type CatalogueEntry} from "../../lib/stock-requests/api";
+import {readBatchCost,showMoney,type BatchCost} from "../../lib/pharmacy/batch-cost";
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
 import {NotConnected} from "./drawn/NotConnected";
@@ -49,7 +50,7 @@ export const PHARMACY_STOCK_TEXT={
   expiryCols:["Medicine","Batch","Expires","Days left","Quantity","Location","Value",""],open:"Open",expired:"Expired",
   page:(a:number,b:number,c:number,d:number)=>`Page ${a} of ${b} · ${c} of ${d}`,previous:"Previous",next:"Next",nothing:"Nothing matches.",
   expiredNote:"Expired. Do not give. Write off or return it.",daysLeftNote:(n:number)=>`${n} days left. Use this batch first or return it.`,
-  holdBatch:"Quarantine or recall",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
+  holdBatch:"Quarantine or recall",manageBatch:"Manage batch",holdWhy:"Reason (quarantine or recall)",releaseWhy:"Reason for release",quarantineWord:"Quarantine",recallWord:"Recall batch",requestStores:"Request from stores",recalledFinal:"Recalled. It cannot be released or given.",releaseBatch:"Release from quarantine",rts:"Return to supplier",writeOff:"Write off",useFirst:"Move to use first",shelfLabel:"Shelf label",
   medicine:"Medicine",expiry:"Expiry",daysLeft:"Days left",expiredAgo:(n:number)=>`Expired ${n} days ago`,quantity:"Quantity",location:"Location",
   cameFrom:"Where it came from",supplier:"Supplier",received:"Date received",status:"Status",reason:"Reason",batchWord:"batch",
   waiting:"Waiting for a second person",approveReject:"Approve or reject",removeUseFirst:"Remove use first",proposeReturn:"Propose return",fillReturn:"Fill the quantity, supplier, reason code and reason (at least 3 letters).",markedUseFirst:"Marked to be used first",useFirstRemoved:"Use-first mark removed",returnProposed:"Return proposed, waiting for a second person",sameGroupNone:"none",reasonCodePh:"Reason code",
@@ -80,7 +81,7 @@ export const PHARMACY_STOCK_TEXT={
   expiryCols:["Médicament","Lot","Expire le","Jours restants","Quantité","Emplacement","Valeur",""],open:"Ouvrir",expired:"Périmé",
   page:(a:number,b:number,c:number,d:number)=>`Page ${a} sur ${b} · ${c} sur ${d}`,previous:"Précédent",next:"Suivant",nothing:"Aucun résultat.",
   expiredNote:"Périmé. Ne pas donner. Le sortir du stock ou le retourner.",daysLeftNote:(n:number)=>`${n} jours restants. Utiliser ce lot en premier ou le retourner.`,
-  holdBatch:"Quarantaine ou rappel",releaseBatch:"Lever la quarantaine",rts:"Retourner au fournisseur",writeOff:"Sortir du stock",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
+  holdBatch:"Quarantaine ou rappel",manageBatch:"Gérer le lot",holdWhy:"Motif (quarantaine ou rappel)",releaseWhy:"Motif de la levée",quarantineWord:"Mettre en quarantaine",recallWord:"Rappeler le lot",requestStores:"Demander au magasin",recalledFinal:"Rappelé. Il ne peut être ni libéré ni remis.",releaseBatch:"Lever la quarantaine",rts:"Retourner au fournisseur",writeOff:"Sortir du stock",useFirst:"Utiliser en premier",shelfLabel:"Étiquette de rayon",
   medicine:"Médicament",expiry:"Péremption",daysLeft:"Jours restants",expiredAgo:(n:number)=>`Périmé depuis ${n} jours`,quantity:"Quantité",location:"Emplacement",
   cameFrom:"Provenance",supplier:"Fournisseur",received:"Date de réception",status:"État",reason:"Motif",batchWord:"lot",
   waiting:"En attente d’une deuxième personne",approveReject:"Approuver ou refuser",removeUseFirst:"Retirer « à utiliser en premier »",proposeReturn:"Proposer le retour",fillReturn:"Remplissez la quantité, le fournisseur, le code motif et le motif (au moins 3 lettres).",markedUseFirst:"Marqué à utiliser en premier",useFirstRemoved:"Marque retirée",returnProposed:"Retour proposé, en attente d’une seconde personne",sameGroupNone:"aucun",reasonCodePh:"Code motif",
@@ -182,18 +183,25 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 }
 
 // ---------------- One batch's expiry page ----------------
+/** Cost and margin of a batch from the goods-received line that delivered it (operations M21 batch-cost). null while loading or unavailable. */
+function useBatchCost(batchNo:string,productCode:string,tick:number):BatchCost|null{
+ const [v,setV]=useState<BatchCost|null>(null);
+ useEffect(()=>{let live=true;setV(null);if(!batchNo)return;readBatchCost(batchNo,productCode).then(r=>{if(live)setV(r);}).catch(()=>{if(live)setV(null);});return()=>{live=false;};},[batchNo,productCode,tick]);
+ return v;
+}
 export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:(code:unknown)=>string;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
  const [doc,setDoc]=useState<DocId|null>(null);
- const [showReturn,setShowReturn]=useState(false),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[useWhy,setUseWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
+ const [showReturn,setShowReturn]=useState(false),[showManage,setShowManage]=useState(false),[manWhy,setManWhy]=useState(""),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[useWhy,setUseWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
  const adjOutCfg=useRead<Row[]>(get,"config/MOVEMENT_REASONS",tick);
  const intents=useRef<Record<string,string>>({});
  const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(serverMessage(r.error,lang));return false;}setFormErr("");return true;};
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const patientNames=usePatientNames(list(batchDisp||[]).map(d=>s(d.patientRef)));
  const today=facilityToday();
+ const cost=useBatchCost(batch&&typeof batch==="object"?s((batch as Row).batchNo):"",batch&&typeof batch==="object"?s((batch as Row).productCode):"",tick);
  const back=<Back href={stockViewHref("expiry")} label={y.backExpiry}/>;
  if(batch===null)return <div className={css.page} data-pharmacy-page="batch" lang={lang}><h1>{y.batchTitle}</h1><div className={css.bar}>{back}</div><StateMessage kind="loading" message={x.loading} lang={lang}/></div>;
  if(batch===false)return <div className={css.page} data-pharmacy-page="batch" lang={lang}><h1>{y.batchTitle}</h1><div className={css.bar}>{back}</div><Note tone="n" icon={Info}>{y.batchUnreadable}</Note><Retry x={x} lang={lang} onRetry={retry}/></div>;
@@ -207,13 +215,15 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
  const name=medicine(batch.productCode),medTo=medicineHref(batch.productCode);
  const hasStock=positive(qty);
  const notYet=(k:string)=><NotYet key={k} x={x}/>;
+ const money=(minor:unknown,cur:unknown)=>typeof minor==="number"?showMoney(minor,s(cur)):null;
+ const atRisk=cost&&typeof cost.tariffPriceMinor==="number"&&/^[0-9]+(\.[0-9]+)?$/.test(qty)?money(Math.round(Number(qty)*cost.tariffPriceMinor),cost.tariffCurrency):null;
  return <div className={css.page} data-pharmacy-page="batch" lang={lang}>
   <h1>{y.batchTitle}</h1>
   <div className={css.bar}>{back}{medTo&&<Back href={medTo} label={lang==="fr"?"Retour au médicament":"Back to the medicine"}/>}<span><Tag tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag></span></div>
   {moves===false&&<Retry x={x} lang={lang} onRetry={retry}/>}
   {n!==null&&n<0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&n<=90?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
   <div className={css.bar}>
-   {status!=="RECALLED"&&<Btn x={x} primary icon={Lock} label={status==="QUARANTINED"?y.releaseBatch:y.holdBatch} href={screenPath("M13-S06")}/>}
+   <Btn x={x} primary icon={Lock} label={y.manageBatch} onClick={()=>setShowManage(v=>!v)}/>
    {status!=="RECALLED"&&<Btn x={x} icon={Truck} label={y.rts} onClick={()=>setShowReturn(v=>!v)}/>}
    <Btn x={x} icon={Trash2} label={y.writeOff} href={screenPath("M13-S07")} off={!hasStock}/>
    {status==="ACTIVE"&&<Btn x={x} icon={ArrowUpCircle} label={Boolean(batch.useFirst)?y.removeUseFirst:y.useFirst} onClick={()=>void (async()=>{const marking=!Boolean(batch.useFirst);if(marking&&useWhy.trim().length<3)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/use-first",{useFirst:marking,reason:useWhy.trim()})){setFormNotice(marking?y.markedUseFirst:y.useFirstRemoved);setTick(n=>n+1);}})()}/>}
@@ -222,6 +232,16 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   </div>
   {status==="ACTIVE"&&<div className={css.bar}><label className={css.g}>{y.reason} ({y.useFirst})<input className={css.q} aria-label={y.reason} value={useWhy} onChange={e=>setUseWhy(e.target.value)}/></label></div>}
   {formNotice&&<p role="status">{formNotice}</p>}{formErr&&<p className={css.g} role="alert">{formErr}</p>}
+  {showManage&&<Card title={y.manageBatch}>
+   {status==="RECALLED"?<Note tone="r" icon={AlertTriangle}><b>{y.recalledFinal}</b></Note>:<>
+   <label className={css.g} style={{display:"block"}}>{status==="QUARANTINED"?y.releaseWhy:y.holdWhy}<textarea className={css.q} style={{width:"100%"}} rows={2} aria-label={status==="QUARANTINED"?y.releaseWhy:y.holdWhy} value={manWhy} onChange={e=>setManWhy(e.target.value)}/></label>
+   <div className={css.bar}>
+    {status==="QUARANTINED"?<Btn x={x} primary icon={Lock} label={y.releaseBatch} onClick={()=>void (async()=>{if(manWhy.trim().length<3)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/quarantine-release",{})){setFormNotice(y.releaseBatch);setShowManage(false);setTick(n=>n+1);}})()}/>
+     :<Btn x={x} primary icon={Lock} label={y.quarantineWord} onClick={()=>void (async()=>{if(manWhy.trim().length<3)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/quarantine",{reason:manWhy.trim()})){setFormNotice(y.quarantineWord);setShowManage(false);setTick(n=>n+1);}})()}/>}
+    <Btn x={x} icon={AlertTriangle} label={y.recallWord} onClick={()=>void (async()=>{if(manWhy.trim().length<3)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/recall",{reason:manWhy.trim()})){setFormNotice(y.recallWord);setShowManage(false);setTick(n=>n+1);}})()}/>
+    <Btn x={x} icon={ShoppingCart} label={y.requestStores} href={screenPath("M22-S01")}/>
+   </div></>}
+  </Card>}
   {showReturn&&status!=="RECALLED"&&<Card title={y.rts}>
    <div className={css.bar}><label className={css.g}>{y.quantity}<input className={css.q} inputMode="decimal" aria-label={y.quantity} value={supQty} placeholder={qty} onChange={e=>setSupQty(e.target.value)}/></label>
    <label className={css.g}>{y.location}<select className={css.q} aria-label={y.location} value={supLoc||s(balances[0]?.locationCode)} onChange={e=>setSupLoc(e.target.value)}>{balances.map(b=><option key={s(b.locationCode)} value={s(b.locationCode)}>{s(b.locationCode)}</option>)}</select></label>
@@ -232,16 +252,16 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   </Card>}
   <Two a={<Card title={name+" · "+y.batchWord+" "+(s(batch.batchNo)||"—")}><Kv items={[
     [y.medicine,medTo?<Link className={css.med} href={medTo}>{name}</Link>:name],[y.expiry,showDay(batch.expiryDate,profile.values.dateFormat)||"—"],
-    [y.daysLeft,n===null?"—":n<0?y.expiredAgo(-n):String(n)],[y.quantity,qty+(unit?" "+unit:"")],[y.location,locations],[y.valueAtRisk.replace(/ ?:$/,""),notYet("v")]]}/></Card>}
-   b={<Card title={y.cameFrom}><Kv items={[[y.supplier,notYet("s")],[y.received,receipt?at(receipt.decidedAt??receipt.proposedAt,"date"):notYet("r")],
+    [y.daysLeft,n===null?"—":n<0?y.expiredAgo(-n):String(n)],[y.quantity,qty+(unit?" "+unit:"")],[y.location,locations],[y.valueAtRisk.replace(/ ?:$/,""),atRisk??notYet("v")]]}/></Card>}
+   b={<Card title={y.cameFrom}><Kv items={[[y.supplier,cost&&cost.received&&s(cost.supplierRef)?s(cost.supplierRef):notYet("s")],[y.received,receipt?at(receipt.decidedAt??receipt.proposedAt,"date"):cost&&cost.received&&s(cost.receivedAt)?at(cost.receivedAt,"date"):notYet("r")],
     [y.status,batchWord(y,status,usable)],...(s(batch.statusReason)?[[y.reason,s(batch.statusReason)] as [string,ReactNode]]:[])]}/>
     {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {s(m.quantity)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   <Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),s(l.onHandDelta)||"0",who(l.actorId)])}/></Card>
-  <BatchSupplyTabs lang={lang} batchId={batchId} moves={moves||[]}/>
+  <BatchSupplyTabs lang={lang} batchId={batchId} moves={moves||[]} batchNo={s(batch.batchNo)} productCode={s(batch.productCode)} onHand={qty}/>
   <Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
-   <NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["Procurement orders and goods received notes do not yet record which batch they delivered, and no service gives the purchase cost or margin of a medicine.","Les bons de commande et de réception n’enregistrent pas encore le lot livré, et aucun service ne donne le coût d’achat ni la marge d’un médicament."]}/>
+   {!(cost&&cost.received&&typeof cost.tariffPriceMinor==="number")&&<NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["Procurement orders and goods received notes do not yet record which batch they delivered, and no service gives the purchase cost or margin of a medicine.","Les bons de commande et de réception n’enregistrent pas encore le lot livré, et aucun service ne donne le coût d’achat ni la marge d’un médicament."]}/>}
  </div>;
 }
 
@@ -327,13 +347,15 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   setErr("");return true;
  };
  const products=[...new Set(list(stock||[]).map(r=>s(r.productCode)).filter(Boolean))];
+ const shelves=[...new Set(list(stock||[]).flatMap(r=>[s(r.locationCode),...list(r.balances).map(b=>s(b.locationCode))]).filter(Boolean))].sort();
  const rows=list(counts||[]).filter(r=>chip===0||s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][chip-1])
   .filter(r=>!q||(s(r.scopeLabel)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
  const statusWord=(st:string)=>lang==="fr"?({"Counting":"En cours","Needs reasons":"Motifs à donner","Waiting approval":"En attente d’approbation","Approved":"Approuvé","Rejected":"Refusé"} as Record<string,string>)[COUNT_STATUS[st]??st]??COUNT_STATUS[st]??st:COUNT_STATUS[st]??st;
  const lineKey=(l:Row)=>s(l.batchId)+"|"+s(l.locationCode);
  const detailRow=detail?detail:null;const lines=list(detailRow?.lines);
  const startCount=async()=>{
-  if(await post("counts",{productCode:scope||null})){setNotice(y.countStarted);setTick(n=>n+1);}
+  const shelf=scope.startsWith("shelf:")?scope.slice(6):null;
+  if(await post("counts",{productCode:shelf||!scope?null:scope,locationCode:shelf})){setNotice(y.countStarted);setTick(n=>n+1);}
  };
  const submit=async()=>{
   const body={lines:lines.map(l=>({batchId:s(l.batchId),locationCode:s(l.locationCode),countedQuantity:values[lineKey(l)]??"",reasonCode:(reasons[lineKey(l)]||"").trim()||null}))};
@@ -354,7 +376,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  return <div className={css.page} data-pharmacy-page="stock-count" lang={lang}>
   <h1>{y.countTitle}</h1>
   <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/>
-   <label className={css.g}>{y.chooseScope}<select aria-label={y.chooseScope} value={scope} onChange={e=>setScope(e.target.value)}><option value="">{y.allStock}</option>{products.map(p=><option key={p} value={p}>{medicine(p)}</option>)}</select></label>
+   <label className={css.g}>{y.chooseScope}<select aria-label={y.chooseScope} value={scope} onChange={e=>setScope(e.target.value)}><option value="">{y.allStock}</option>{shelves.map(l=><option key={"shelf:"+l} value={"shelf:"+l}>{(lang==="fr"?"Rayon : ":"Shelf: ")+l}</option>)}{products.map(p=><option key={p} value={p}>{medicine(p)}</option>)}</select></label>
    <Btn x={x} primary icon={ClipboardPlus} label={y.startCount} onClick={()=>void startCount()}/></div>
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
   {notice&&<p role="status">{notice}</p>}

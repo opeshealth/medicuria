@@ -2466,6 +2466,198 @@
     "description": "Drug-drug interaction screening of the order's current version against the patient's other AUTHORIZED/HELD orders, using only the hospital's ACTIVE M08_INTERACTION_CONTENT. status NOT_CONFIGURED means nothing was checked. Also returns the latest pharmacy review and the ACTIVE rule package's overrideReasonCodes (ruleOverrideReasonCodes).",
     "summary": "The ACTIVE approved interaction pair list for display (drawn pharmacy interaction list)"
    }
+  },
+  "/api/v1/medication/worklists/review-due": {
+   "get": {
+    "operationId": "get_worklists_review_due",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "description": "Authorised orders in the caller care scope authorised or last reassessed more than reviewAfterHours ago (setting medication_review_settings, default 72 h, V961). Items as the orders worklist plus startedAt and reviewDueAt. Empty when the hospital switched the list off."
+   }
+  },
+  "/api/v1/medication/review-settings": {
+   "get": {
+    "operationId": "get_review_settings",
+    "x-capability": "medication:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "description": "The review-due setting in force: enabled, reviewAfterHours, version (0 = default), changedAt."
+   },
+   "post": {
+    "operationId": "post_review_settings",
+    "x-capability": "clinical:workflow_rules",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "description": "New version of the review-due setting (append-only, audited, outbox event medication.review_setting.changed). Same commandId: same answer (200, replay).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "enabled",
+         "reviewAfterHours",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "enabled": {
+          "type": "boolean"
+         },
+         "reviewAfterHours": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 720
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The version the caller saw; 0 = none yet (default in force). Absent: not checked."
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {

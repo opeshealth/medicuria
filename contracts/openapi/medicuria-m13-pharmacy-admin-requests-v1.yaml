@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy requests to the administrator
+  version: 1.0.0
+  description: >
+    "Ask the administrator" (drawn page Users & Roles). A pharmacy staff member (pharmacy.read) asks the hospital administrator
+    for an access or role change for a named colleague. The pharmacy never changes an account. Each request writes its audit row
+    and its outbox hand-off (m13.admin_request.requested) in the same transaction. Requests are never deleted.
+paths:
+  /api/v1/pharmacy/admin-requests:
+    get:
+      operationId: listAdminRequests
+      responses:
+        '200':
+          description: The latest 200 requests of this facility
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AdminRequest'}}
+    post:
+      operationId: createAdminRequest
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [staffRef, changeAsked]
+              properties:
+                staffRef: {type: string, format: uuid}
+                changeAsked: {type: string, minLength: 5, maxLength: 1000}
+      responses:
+        '201':
+          description: Sent (a replay with the same key returns the first reply)
+          content:
+            application/json:
+              schema: {type: object, properties: {requestId: {type: string, format: uuid}, status: {type: string, enum: [SENT]}}}
+        '400': {description: malformed_request, invalid_text, idempotency_key_required}
+        '403': {description: capability_denied}
+        '409': {description: idempotency_collision}
+  /api/v1/pharmacy/admin-requests/{requestId}/close:
+    post:
+      operationId: closeAdminRequest
+      description: The administrator (pharmacy.config.review) records what was done. Nobody closes their own request; a closed request is final.
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [note], properties: {note: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Closed, content: {application/json: {schema: {type: object, properties: {requestId: {type: string, format: uuid}, status: {type: string, enum: [CLOSED]}}}}}}
+        '400': {description: invalid_text, invalid_transition, idempotency_key_required}
+        '403': {description: capability_denied, self_approval_denied}
+components:
+  schemas:
+    AdminRequest:
+      type: object
+      properties:
+        requestId: {type: string, format: uuid}
+        staffRef: {type: string, format: uuid}
+        changeAsked: {type: string}
+        status: {type: string, enum: [SENT, CLOSED]}
+        requestedBy: {type: string, format: uuid}
+        requestedAt: {type: string, format: date-time}
+        closedBy: {type: [string, 'null'], format: uuid}
+        closedAt: {type: [string, 'null'], format: date-time}
+        closeNote: {type: [string, 'null']}

@@ -67,4 +67,25 @@ final class BloodDonorPgTest {
   assertTrue(s.list(as(UUID.randomUUID(),"m15:read"),null,50).isEmpty());
   assertEquals("not_found",code(()->s.step(as(UUID.randomUUID(),"m15:intake"),d.donorId(),new BloodDonorStore.Step(UUID.randomUUID(),1,"ELIGIBLE",null,null))));
  }
+ @Test void correctDetailsIsAppendOnlyWithAReasonAndReplaysOnRetry(){
+  pgOnly();var s=store();var w=as(fac,"m15:intake","m15:read");
+  var d=s.register(w,donor(UUID.randomUUID(),"FEMALE",30,"11.5"));
+  UUID cmd=UUID.randomUUID();
+  var fix=new BloodDonorStore.Correction(cmd,1,null,null,null,null,new java.math.BigDecimal("12.5"),null,"Typed 11.5, meter read 12.5");
+  assertEquals("invalid_blood_donor",code(()->s.correct(w,d.donorId(),new BloodDonorStore.Correction(UUID.randomUUID(),1,null,null,null,null,new java.math.BigDecimal("12.5"),null,""))));
+  var c=s.correct(w,d.donorId(),fix);
+  assertEquals(0,new java.math.BigDecimal("12.5").compareTo(c.haemoglobinGdl()));assertEquals(2,c.version());
+  assertEquals(2,s.correct(w,d.donorId(),fix).version(),"retry replays, no second correction");
+  assertEquals("stale_version",code(()->s.correct(w,d.donorId(),new BloodDonorStore.Correction(UUID.randomUUID(),1,"New Name",null,null,null,null,null,"spelling"))));
+  assertEquals("nothing_to_correct",code(()->s.correct(w,d.donorId(),new BloodDonorStore.Correction(UUID.randomUUID(),2,null,null,"FEMALE",null,null,null,"same value"))));
+  // eligibility judges the corrected haemoglobin (12.5 >= 12.0 for a female donor)
+  var e=s.step(w,d.donorId(),new BloodDonorStore.Step(UUID.randomUUID(),2,"ELIGIBLE",null,null));
+  assertEquals("ELIGIBLE",e.status());
+  assertEquals("donor_correction_after_eligibility",code(()->s.correct(w,d.donorId(),new BloodDonorStore.Correction(UUID.randomUUID(),3,null,null,null,40,null,null,"age typo"))));
+  assertEquals("Ama Corrected",s.correct(w,d.donorId(),new BloodDonorStore.Correction(UUID.randomUUID(),3,"Ama Corrected",null,null,null,null,null,"spelling")).name());
+  assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_donor_corrections WHERE donor_id=?",Long.class,d.donorId()));
+  assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_donor_events WHERE donor_id=? AND action='CORRECTED'",Long.class,d.donorId()));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_donor_corrections SET reason='x' WHERE donor_id=?",d.donorId()));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_donors SET version=version+1 WHERE donor_id=?",d.donorId()),"a bare version bump without a correction row is refused");
+ }
 }

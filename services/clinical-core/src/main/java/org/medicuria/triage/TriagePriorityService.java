@@ -39,6 +39,12 @@ public final class TriagePriorityService {
  public TriageCase recordReassessment(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String clinicianNarrative){
   return TriageMutation.change(a,e,c,q,"triage:prioritize","REASSESSMENT_DOCUMENTED",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);if(!d.metadata.containsKey("reassessmentStartedAt"))throw new IllegalStateException("reassessment not started");d.metadata("reassessmentNarrative",clinicianNarrative,2000);});
  }
+ /** Re-triage "Send to": the consultation point (its id) the nurse sends the patient to after reassessment. Stored on the audited case; the
+  * consultation queue keeps its own routing. Recorded while the reassessment is open, before REASSESSMENT_COMPLETED. */
+ public TriageCase recordReassessmentSendTo(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String pointId){
+  if(pointId==null||!pointId.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw new IllegalArgumentException("consultation point id");
+  return TriageMutation.change(a,e,c,q,"triage:prioritize","REASSESSMENT_SEND_TO",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);if(!d.metadata.containsKey("reassessmentStartedAt"))throw new IllegalStateException("reassessment not started");d.metadata("reassessmentSendTo",pointId,36);});
+ }
  public TriageCase completeReassessment(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:prioritize","REASSESSMENT_COMPLETED",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);if(!d.metadata.containsKey("reassessmentNarrative"))throw new IllegalStateException("reassessment documentation required");d.reassessment=q.trustedNow();d.metadata.remove("reassessmentStartedAt");d.metadata.remove("reassessmentRequestedAt");d.metadata.remove("reassessmentNarrative");});
  }

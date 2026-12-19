@@ -1,0 +1,1874 @@
+[
+ {
+  "id": "mover:page",
+  "kind": "page",
+  "drawn": "Malaria overview",
+  "screen": "lib/programmes/drawn/spec.generated.ts:219",
+  "status": "built",
+  "backend": "GET keyed/mover",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "mover:a0",
+  "kind": "workflow-step",
+  "drawn": "Close the period [OPEN->CLOSED]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:219",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "fever:page",
+  "kind": "page",
+  "drawn": "Fever screening",
+  "screen": "lib/programmes/drawn/spec.generated.ts:302",
+  "status": "built",
+  "backend": "GET registers/fever?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "fever:form",
+  "kind": "form",
+  "drawn": "Patient record, Temperature (°C), Days of fever, Danger signs, Risk",
+  "screen": "lib/programmes/drawn/spec.generated.ts:302",
+  "status": "built",
+  "backend": "POST registers/fever",
+  "note": ""
+ },
+ {
+  "id": "fever:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:302",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "fever:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:302",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mtest:page",
+  "kind": "page",
+  "drawn": "Malaria test and result",
+  "screen": "lib/programmes/drawn/spec.generated.ts:400",
+  "status": "built",
+  "backend": "GET drawn/mtest?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "mtest:form",
+  "kind": "form",
+  "drawn": "Patient record, Test, Result",
+  "screen": "lib/programmes/drawn/spec.generated.ts:400",
+  "status": "built",
+  "backend": "POST registers/mtest",
+  "note": ""
+ },
+ {
+  "id": "mtest:a0",
+  "kind": "workflow-step",
+  "drawn": "Record result [NEW->PENDING, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:400",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mtest:a1",
+  "kind": "workflow-step",
+  "drawn": "Verify result [PENDING->DONE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:400",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mcase:page",
+  "kind": "page",
+  "drawn": "Malaria case register",
+  "screen": "lib/programmes/drawn/spec.generated.ts:489",
+  "status": "built",
+  "backend": "GET drawn/mcase?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "mcase:form",
+  "kind": "form",
+  "drawn": "Patient record, Episode start, Confirmed by, Species, Severity",
+  "screen": "lib/programmes/drawn/spec.generated.ts:489",
+  "status": "built",
+  "backend": "POST registers/mcase",
+  "note": ""
+ },
+ {
+  "id": "mcase:a0",
+  "kind": "workflow-step",
+  "drawn": "Close the episode [OPEN->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:489",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "classify:page",
+  "kind": "page",
+  "drawn": "Case classification",
+  "screen": "lib/programmes/drawn/spec.generated.ts:572",
+  "status": "built",
+  "backend": "GET drawn/classify?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "classify:form",
+  "kind": "form",
+  "drawn": "Case, Classification, Reason",
+  "screen": "lib/programmes/drawn/spec.generated.ts:572",
+  "status": "built",
+  "backend": "POST registers/classify",
+  "note": ""
+ },
+ {
+  "id": "classify:a0",
+  "kind": "workflow-step",
+  "drawn": "Send to verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:572",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "classify:a1",
+  "kind": "workflow-step",
+  "drawn": "Verify [PENDING->OK, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:572",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "classify:a2",
+  "kind": "workflow-step",
+  "drawn": "Send back [PENDING->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:572",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "plan:page",
+  "kind": "page",
+  "drawn": "Treatment and care plan",
+  "screen": "lib/programmes/drawn/spec.generated.ts:675",
+  "status": "built",
+  "backend": "GET drawn/plan?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "plan:form",
+  "kind": "form",
+  "drawn": "Case, Weight (kg), Medicine and dose, Follow-up",
+  "screen": "lib/programmes/drawn/spec.generated.ts:675",
+  "status": "built",
+  "backend": "POST registers/plan",
+  "note": ""
+ },
+ {
+  "id": "plan:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:675",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "plan:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:675",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "severe:page",
+  "kind": "page",
+  "drawn": "Severe case admission",
+  "screen": "lib/programmes/drawn/spec.generated.ts:762",
+  "status": "built",
+  "backend": "GET drawn/severe?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "severe:form",
+  "kind": "form",
+  "drawn": "Case, Danger signs, Admit or transfer, Destination",
+  "screen": "lib/programmes/drawn/spec.generated.ts:762",
+  "status": "built",
+  "backend": "POST registers/severe",
+  "note": ""
+ },
+ {
+  "id": "severe:a0",
+  "kind": "workflow-step",
+  "drawn": "Confirm [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:762",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outcome:page",
+  "kind": "page",
+  "drawn": "Outcome and follow-up",
+  "screen": "lib/programmes/drawn/spec.generated.ts:836",
+  "status": "built",
+  "backend": "GET mal/outcomes",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "outcome:form",
+  "kind": "form",
+  "drawn": "Case, Outcome, Date, Note",
+  "screen": "lib/programmes/drawn/spec.generated.ts:836",
+  "status": "built",
+  "backend": "POST registers/outcome",
+  "note": ""
+ },
+ {
+  "id": "outcome:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:836",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outcome:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:836",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "pregnancy:page",
+  "kind": "page",
+  "drawn": "Malaria prevention in pregnancy",
+  "screen": "lib/programmes/drawn/spec.generated.ts:928",
+  "status": "built",
+  "backend": "GET drawn/pregnancy?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "pregnancy:form",
+  "kind": "form",
+  "drawn": "Patient record, Dose number, Weeks of pregnancy, Net given",
+  "screen": "lib/programmes/drawn/spec.generated.ts:928",
+  "status": "built",
+  "backend": "POST registers/pregnancy",
+  "note": ""
+ },
+ {
+  "id": "pregnancy:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:928",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "pregnancy:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:928",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "vaccine:page",
+  "kind": "page",
+  "drawn": "Malaria vaccine",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1018",
+  "status": "built",
+  "backend": "GET drawn/vaccine?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "vaccine:form",
+  "kind": "form",
+  "drawn": "Patient record, Dose, Lot, Date, Next dose, Reaction",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1018",
+  "status": "built",
+  "backend": "POST registers/vaccine",
+  "note": ""
+ },
+ {
+  "id": "vaccine:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1018",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "vaccine:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1018",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "delivery:page",
+  "kind": "page",
+  "drawn": "Community interventions",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1121",
+  "status": "built",
+  "backend": "GET drawn/delivery?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "delivery:form",
+  "kind": "form",
+  "drawn": "Area, Intervention, Planned, Reached",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1121",
+  "status": "built",
+  "backend": "POST registers/delivery",
+  "note": ""
+ },
+ {
+  "id": "delivery:a0",
+  "kind": "workflow-step",
+  "drawn": "Record results [NEW->PENDING, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1121",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "delivery:a1",
+  "kind": "workflow-step",
+  "drawn": "Verify [PENDING->DONE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1121",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "commodity:page",
+  "kind": "page",
+  "drawn": "Test and medicine stock",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1209",
+  "status": "built",
+  "backend": "GET keyed/commodity",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "commodity:a0",
+  "kind": "workflow-step",
+  "drawn": "Ask the stock office [OK,ALERT->SENT, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1209",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "commodity:a1",
+  "kind": "workflow-step",
+  "drawn": "Received [SENT->OK, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1209",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mreport:page",
+  "kind": "page",
+  "drawn": "Facility malaria report",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "GET drawn/mreport?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "mreport:form",
+  "kind": "form",
+  "drawn": "Month, Suspected, Tested, Confirmed, Deaths",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "POST registers/mreport",
+  "note": ""
+ },
+ {
+  "id": "mreport:a0",
+  "kind": "workflow-step",
+  "drawn": "Verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mreport:a1",
+  "kind": "workflow-step",
+  "drawn": "Send [PENDING->SENT, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mreport:a2",
+  "kind": "workflow-step",
+  "drawn": "Record receipt [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "mreport:a3",
+  "kind": "workflow-step",
+  "drawn": "Refused by receiver: fix [SENT->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1285",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "sdash:page",
+  "kind": "page",
+  "drawn": "Disease surveillance",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1413",
+  "status": "built",
+  "backend": "GET keyed/sdash",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "sdash:a0",
+  "kind": "workflow-step",
+  "drawn": "Start investigation [ALERT->PROGRESS, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1413",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "sdash:a1",
+  "kind": "workflow-step",
+  "drawn": "Close alert [PROGRESS->OK, second person, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1413",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "signals:page",
+  "kind": "page",
+  "drawn": "Case signals",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1496",
+  "status": "built",
+  "backend": "GET sur/signals?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "signals:form",
+  "kind": "form",
+  "drawn": "Source, Signal, Patient record, When",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1496",
+  "status": "built",
+  "backend": "POST registers/signals",
+  "note": ""
+ },
+ {
+  "id": "signals:a0",
+  "kind": "workflow-step",
+  "drawn": "Make a case [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1496",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "signals:a1",
+  "kind": "workflow-step",
+  "drawn": "Dismiss with reason [NEW->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1496",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "notify:page",
+  "kind": "page",
+  "drawn": "Notifiable case",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "GET drawn/notify?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "notify:form",
+  "kind": "form",
+  "drawn": "Disease, Patient record, Onset, Classification, Details",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "POST registers/notify",
+  "note": ""
+ },
+ {
+  "id": "notify:a0",
+  "kind": "workflow-step",
+  "drawn": "Verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "notify:a1",
+  "kind": "workflow-step",
+  "drawn": "Send [PENDING->SENT, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "notify:a2",
+  "kind": "workflow-step",
+  "drawn": "Record receipt [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "notify:a3",
+  "kind": "workflow-step",
+  "drawn": "Refused by receiver: fix [SENT->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1586",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "caselist:page",
+  "kind": "page",
+  "drawn": "Case list",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1717",
+  "status": "built",
+  "backend": "GET drawn/caselist?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "caselist:form",
+  "kind": "form",
+  "drawn": "Disease, Case, Classification, Correction",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1717",
+  "status": "built",
+  "backend": "POST registers/caselist",
+  "note": ""
+ },
+ {
+  "id": "caselist:a0",
+  "kind": "workflow-step",
+  "drawn": "Correct [OPEN->, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1717",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "caselist:a1",
+  "kind": "workflow-step",
+  "drawn": "Close [OPEN->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1717",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "labreview:page",
+  "kind": "page",
+  "drawn": "Notifiable laboratory results",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1804",
+  "status": "built",
+  "backend": "GET drawn/labreview?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "labreview:a0",
+  "kind": "workflow-step",
+  "drawn": "Review and notify [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1804",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "labreview:a1",
+  "kind": "workflow-step",
+  "drawn": "Not notifiable [NEW->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1804",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "community:page",
+  "kind": "page",
+  "drawn": "Community and event surveillance",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1879",
+  "status": "built",
+  "backend": "GET registers/community?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "community:form",
+  "kind": "form",
+  "drawn": "Area, Event, People affected",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1879",
+  "status": "built",
+  "backend": "POST registers/community",
+  "note": ""
+ },
+ {
+  "id": "community:a0",
+  "kind": "workflow-step",
+  "drawn": "Send to verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1879",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "community:a1",
+  "kind": "workflow-step",
+  "drawn": "Verify [PENDING->OK, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1879",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "community:a2",
+  "kind": "workflow-step",
+  "drawn": "Send back [PENDING->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1879",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "events:page",
+  "kind": "page",
+  "drawn": "Community visits",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1978",
+  "status": "built",
+  "backend": "GET registers/events?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "events:form",
+  "kind": "form",
+  "drawn": "Area, Visit date, Findings",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1978",
+  "status": "built",
+  "backend": "POST registers/events",
+  "note": ""
+ },
+ {
+  "id": "events:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1978",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "events:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:1978",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "investig:page",
+  "kind": "page",
+  "drawn": "Investigation and assignment",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2057",
+  "status": "built",
+  "backend": "GET registers/investig?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "investig:form",
+  "kind": "form",
+  "drawn": "Case or event, Investigator, Due, Findings",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2057",
+  "status": "built",
+  "backend": "POST registers/investig",
+  "note": ""
+ },
+ {
+  "id": "investig:a0",
+  "kind": "workflow-step",
+  "drawn": "Start [NEW->PROGRESS]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2057",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "investig:a1",
+  "kind": "workflow-step",
+  "drawn": "Conclude [PROGRESS->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2057",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "contacts:page",
+  "kind": "page",
+  "drawn": "Contacts and exposure",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2144",
+  "status": "built",
+  "backend": "GET registers/contacts?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "contacts:form",
+  "kind": "form",
+  "drawn": "Case, Contact, Relationship, Last exposure, Follow until",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2144",
+  "status": "built",
+  "backend": "POST registers/contacts",
+  "note": ""
+ },
+ {
+  "id": "contacts:a0",
+  "kind": "workflow-step",
+  "drawn": "Record a follow-up [OPEN->, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2144",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "contacts:a1",
+  "kind": "workflow-step",
+  "drawn": "Became ill [OPEN->ALERT, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2144",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "contacts:a2",
+  "kind": "workflow-step",
+  "drawn": "Finished [OPEN,ALERT->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2144",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outcomes:page",
+  "kind": "page",
+  "drawn": "Outcome, death and referral link",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2258",
+  "status": "built",
+  "backend": "GET mal/outcomes",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "outcomes:form",
+  "kind": "form",
+  "drawn": "Case, Outcome, Referral or death record",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2258",
+  "status": "built",
+  "backend": "POST registers/outcomes",
+  "note": ""
+ },
+ {
+  "id": "outcomes:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2258",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outcomes:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct with a reason [DONE->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2258",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "idsr:page",
+  "kind": "page",
+  "drawn": "Weekly and zero reporting",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "GET drawn/idsr?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "idsr:form",
+  "kind": "form",
+  "drawn": "Week, Cases, Deaths, Zero report",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST registers/idsr",
+  "note": ""
+ },
+ {
+  "id": "idsr:a0",
+  "kind": "workflow-step",
+  "drawn": "Verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "idsr:a1",
+  "kind": "workflow-step",
+  "drawn": "Send [PENDING->SENT, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "idsr:a2",
+  "kind": "workflow-step",
+  "drawn": "Record receipt [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "idsr:a3",
+  "kind": "workflow-step",
+  "drawn": "Refused by receiver: fix [SENT->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "idsr:a4",
+  "kind": "workflow-step",
+  "drawn": "Missing: send now [ALERT->PENDING, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2337",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "feedback:page",
+  "kind": "page",
+  "drawn": "District feedback",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2476",
+  "status": "built",
+  "backend": "GET registers/feedback?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "feedback:a0",
+  "kind": "workflow-step",
+  "drawn": "Record action [OPEN->PROGRESS, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "feedback:a1",
+  "kind": "workflow-step",
+  "drawn": "Close [PROGRESS->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "dash:page",
+  "kind": "page",
+  "drawn": "Coverage dashboard",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2560",
+  "status": "built",
+  "backend": "GET uhc/overview",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "lookup:page",
+  "kind": "page",
+  "drawn": "Health ID and coverage lookup",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2602",
+  "status": "built",
+  "backend": "GET drawn/lookup?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "lookup:form",
+  "kind": "form",
+  "drawn": "Health ID, Patient record, Coverage found",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2602",
+  "status": "built",
+  "backend": "POST registers/lookup",
+  "note": ""
+ },
+ {
+  "id": "lookup:a0",
+  "kind": "workflow-step",
+  "drawn": "Link to the record [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2602",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "lookup:a1",
+  "kind": "workflow-step",
+  "drawn": "No match [NEW->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2602",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "enrol:page",
+  "kind": "page",
+  "drawn": "Assisted enrolment",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2684",
+  "status": "built",
+  "backend": "GET drawn/enrol?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "enrol:form",
+  "kind": "form",
+  "drawn": "Patient record, Scheme, Evidence",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2684",
+  "status": "built",
+  "backend": "POST uhc/applications",
+  "note": ""
+ },
+ {
+  "id": "enrol:a0",
+  "kind": "workflow-step",
+  "drawn": "Send [NEW->SENT]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2684",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "enrol:a1",
+  "kind": "workflow-step",
+  "drawn": "Enrolled [SENT->OK, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2684",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "enrol:a2",
+  "kind": "workflow-step",
+  "drawn": "Refused [SENT->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2684",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "check:page",
+  "kind": "page",
+  "drawn": "Coverage on service date",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2779",
+  "status": "built",
+  "backend": "GET drawn/check?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "check:form",
+  "kind": "form",
+  "drawn": "Patient record, Service, Date, Result",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2779",
+  "status": "built",
+  "backend": "POST registers/check",
+  "note": ""
+ },
+ {
+  "id": "check:a0",
+  "kind": "workflow-step",
+  "drawn": "Confirm [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2779",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "estimate:page",
+  "kind": "page",
+  "drawn": "Benefit estimate",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2854",
+  "status": "built",
+  "backend": "GET registers/estimate?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "estimate:form",
+  "kind": "form",
+  "drawn": "Patient record, Services, Total ({currency}), Paid by scheme ({currency}), Patient pays ({currency}), Explained to patient",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2854",
+  "status": "built",
+  "backend": "POST registers/estimate",
+  "note": ""
+ },
+ {
+  "id": "estimate:a0",
+  "kind": "workflow-step",
+  "drawn": "Patient accepts [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2854",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "estimate:a1",
+  "kind": "workflow-step",
+  "drawn": "Patient declines [NEW->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2854",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "reserve:page",
+  "kind": "page",
+  "drawn": "Pre-authorisation and reservation",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "GET keyed/reserve",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "reserve:form",
+  "kind": "form",
+  "drawn": "Patient record, Entitlement, Amount ({currency}), Until",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "POST registers/reserve",
+  "note": ""
+ },
+ {
+  "id": "reserve:a0",
+  "kind": "workflow-step",
+  "drawn": "Send [NEW->SENT]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "reserve:a1",
+  "kind": "workflow-step",
+  "drawn": "Granted [SENT->OK, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "reserve:a2",
+  "kind": "workflow-step",
+  "drawn": "Refused [SENT->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "reserve:a3",
+  "kind": "workflow-step",
+  "drawn": "Release [OK->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:2960",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "checkin:page",
+  "kind": "page",
+  "drawn": "Check-in coverage exceptions",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3079",
+  "status": "built",
+  "backend": "GET registers/checkin?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "checkin:form",
+  "kind": "form",
+  "drawn": "Patient record, Problem, Decision",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3079",
+  "status": "built",
+  "backend": "POST registers/checkin",
+  "note": ""
+ },
+ {
+  "id": "checkin:a0",
+  "kind": "workflow-step",
+  "drawn": "Resolve [OPEN->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3079",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "consume:page",
+  "kind": "page",
+  "drawn": "Covered services used",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3146",
+  "status": "built",
+  "backend": "GET registers/consume?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "consume:form",
+  "kind": "form",
+  "drawn": "Patient record, Service, Amount ({currency}), Reservation",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3146",
+  "status": "built",
+  "backend": "POST registers/consume",
+  "note": ""
+ },
+ {
+  "id": "consume:a0",
+  "kind": "workflow-step",
+  "drawn": "Confirm [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3146",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "consume:a1",
+  "kind": "workflow-step",
+  "drawn": "Reverse [DONE->REJECTED, second person, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3146",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "support:page",
+  "kind": "page",
+  "drawn": "Waiver and social support",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3233",
+  "status": "built",
+  "backend": "GET drawn/support?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "support:form",
+  "kind": "form",
+  "drawn": "Patient record, Kind, Amount ({currency}), Reason",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3233",
+  "status": "built",
+  "backend": "POST registers/support",
+  "note": ""
+ },
+ {
+  "id": "support:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->OK, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3233",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "support:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3233",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "renew:page",
+  "kind": "page",
+  "drawn": "Membership and renewal",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3325",
+  "status": "built",
+  "backend": "GET drawn/renew?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "renew:form",
+  "kind": "form",
+  "drawn": "Patient record, Scheme, Contribution ({currency}), Expires",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3325",
+  "status": "built",
+  "backend": "POST uhc/applications",
+  "note": ""
+ },
+ {
+  "id": "renew:a0",
+  "kind": "workflow-step",
+  "drawn": "Record renewal [ALERT,NEW->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3325",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "complaint:page",
+  "kind": "page",
+  "drawn": "Coverage complaints and appeals",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3397",
+  "status": "built",
+  "backend": "GET uhc/applications?kind=GRIEVANCE",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "complaint:form",
+  "kind": "form",
+  "drawn": "Patient record, Complaint, Answer by",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3397",
+  "status": "built",
+  "backend": "POST registers/complaint",
+  "note": ""
+ },
+ {
+  "id": "complaint:a0",
+  "kind": "workflow-step",
+  "drawn": "Investigate [OPEN->PROGRESS, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3397",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "complaint:a1",
+  "kind": "workflow-step",
+  "drawn": "Answer [PROGRESS->CLOSED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3397",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "access:page",
+  "kind": "page",
+  "drawn": "Use and access report",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "GET keyed/access",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "access:form",
+  "kind": "form",
+  "drawn": "Period, Beneficiaries served, Refused",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "POST registers/access",
+  "note": ""
+ },
+ {
+  "id": "access:a0",
+  "kind": "workflow-step",
+  "drawn": "Verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "access:a1",
+  "kind": "workflow-step",
+  "drawn": "Send [PENDING->SENT, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "access:a2",
+  "kind": "workflow-step",
+  "drawn": "Record receipt [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "access:a3",
+  "kind": "workflow-step",
+  "drawn": "Refused by receiver: fix [SENT->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3476",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "payer:page",
+  "kind": "page",
+  "drawn": "Payer and revenue dashboard",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3587",
+  "status": "built",
+  "backend": "GET fin/receivables",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "receivables:page",
+  "kind": "page",
+  "drawn": "Receivables and ageing",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3629",
+  "status": "built",
+  "backend": "GET keyed/receivables",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "receivables:a0",
+  "kind": "workflow-step",
+  "drawn": "Chase [OPEN->, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3629",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "receivables:a1",
+  "kind": "workflow-step",
+  "drawn": "Settled [OPEN->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3629",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "receivables:a2",
+  "kind": "workflow-step",
+  "drawn": "Ask write-off [OPEN->PENDING, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3629",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "receivables:a3",
+  "kind": "workflow-step",
+  "drawn": "Approve write-off [PENDING->CLOSED, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3629",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "remit:page",
+  "kind": "page",
+  "drawn": "Remittance matching",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3744",
+  "status": "built",
+  "backend": "GET keyed/remit",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "remit:form",
+  "kind": "form",
+  "drawn": "Payer, Received ({currency}), Matched invoice, Difference ({currency})",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3744",
+  "status": "built",
+  "backend": "POST registers/remit",
+  "note": ""
+ },
+ {
+  "id": "remit:a0",
+  "kind": "workflow-step",
+  "drawn": "Match [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3744",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "remit:a1",
+  "kind": "workflow-step",
+  "drawn": "Check [PENDING->DONE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3744",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "credit:page",
+  "kind": "page",
+  "drawn": "Credit notes and recoveries",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3831",
+  "status": "built",
+  "backend": "GET credit-notes",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "credit:form",
+  "kind": "form",
+  "drawn": "Invoice, Kind, Amount ({currency}), Reason",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3831",
+  "status": "built",
+  "backend": "POST registers/credit",
+  "note": ""
+ },
+ {
+  "id": "credit:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->DONE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3831",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "credit:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3831",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "claims2:page",
+  "kind": "page",
+  "drawn": "Charges, invoices and claims",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3922",
+  "status": "built",
+  "backend": "GET claims",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "claims2:form",
+  "kind": "form",
+  "drawn": "Patient record, Service, Amount ({currency}), Scheme share ({currency})",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3922",
+  "status": "built",
+  "backend": "POST registers/claims2",
+  "note": ""
+ },
+ {
+  "id": "claims2:a0",
+  "kind": "workflow-step",
+  "drawn": "Invoice [NEW->DONE]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3922",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "claims2:a1",
+  "kind": "workflow-step",
+  "drawn": "Correct invoice [DONE->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:3922",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "tariffs:page",
+  "kind": "page",
+  "drawn": "Cover tariffs",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4009",
+  "status": "built",
+  "backend": "GET uhc/tariffs",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "tariffs:form",
+  "kind": "form",
+  "drawn": "Service, Tariff ({currency}), Patient share (%), From",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4009",
+  "status": "built",
+  "backend": "POST registers/tariffs",
+  "note": ""
+ },
+ {
+  "id": "tariffs:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->ACTIVE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4009",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "tariffs:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4009",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "tariffs:a2",
+  "kind": "workflow-step",
+  "drawn": "Retire [ACTIVE->OFF, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4009",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "costs:page",
+  "kind": "page",
+  "drawn": "Cost centres and service costing",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4113",
+  "status": "built",
+  "backend": "GET keyed/costs",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "costs:form",
+  "kind": "form",
+  "drawn": "Cost centre, Cost ({currency}), Services",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4113",
+  "status": "built",
+  "backend": "POST fin/cost-centres",
+  "note": ""
+ },
+ {
+  "id": "costs:a0",
+  "kind": "workflow-step",
+  "drawn": "Update [ACTIVE->, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4113",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "expend:page",
+  "kind": "page",
+  "drawn": "Financing and spending report",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "GET drawn/expend?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "expend:form",
+  "kind": "form",
+  "drawn": "Month, Income ({currency}), Spending ({currency})",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "POST registers/expend",
+  "note": ""
+ },
+ {
+  "id": "expend:a0",
+  "kind": "workflow-step",
+  "drawn": "Verify [NEW->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "expend:a1",
+  "kind": "workflow-step",
+  "drawn": "Send [PENDING->SENT, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "expend:a2",
+  "kind": "workflow-step",
+  "drawn": "Record receipt [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "expend:a3",
+  "kind": "workflow-step",
+  "drawn": "Refused by receiver: fix [SENT->NEW, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4176",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "connect:page",
+  "kind": "page",
+  "drawn": "National exchange connection",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4287",
+  "status": "built",
+  "backend": "GET connection",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "connect:a0",
+  "kind": "workflow-step",
+  "drawn": "Test [OPEN->PENDING]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4287",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "connect:a1",
+  "kind": "workflow-step",
+  "drawn": "Switch on [PENDING->ACTIVE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4287",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "connect:a2",
+  "kind": "workflow-step",
+  "drawn": "Switch off [ACTIVE->OFF, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4287",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "policy:page",
+  "kind": "page",
+  "drawn": "Data sharing and consent",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4373",
+  "status": "built",
+  "backend": "GET policies",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "policy:a0",
+  "kind": "workflow-step",
+  "drawn": "Suspend [ACTIVE->OFF, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4373",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "policy:a1",
+  "kind": "workflow-step",
+  "drawn": "Resume [OFF->ACTIVE, second person, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4373",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "maps:page",
+  "kind": "page",
+  "drawn": "Code and national mappings",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4451",
+  "status": "built",
+  "backend": "GET mappings",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "maps:form",
+  "kind": "form",
+  "drawn": "Local item, National code, Version",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4451",
+  "status": "built",
+  "backend": "POST registers/maps",
+  "note": ""
+ },
+ {
+  "id": "maps:a0",
+  "kind": "workflow-step",
+  "drawn": "Change [ACTIVE->PENDING, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4451",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "maps:a1",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->ACTIVE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4451",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outbox:page",
+  "kind": "page",
+  "drawn": "Outgoing messages and receipts",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4530",
+  "status": "built",
+  "backend": "GET keyed/outbox",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "outbox:a0",
+  "kind": "workflow-step",
+  "drawn": "Send again [ALERT->SENT, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4530",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "outbox:a1",
+  "kind": "workflow-step",
+  "drawn": "Receipt recorded [SENT->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4530",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "errors:page",
+  "kind": "page",
+  "drawn": "Exchange errors",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4605",
+  "status": "built",
+  "backend": "GET exceptions?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "errors:a0",
+  "kind": "workflow-step",
+  "drawn": "Fix and resend [HELD->SENT, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4605",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "errors:a1",
+  "kind": "workflow-step",
+  "drawn": "Abandon [HELD->CLOSED, second person, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4605",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "decisions:page",
+  "kind": "page",
+  "drawn": "National feedback and policy updates",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4672",
+  "status": "built",
+  "backend": "GET drawn/decisions?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "decisions:a0",
+  "kind": "workflow-step",
+  "drawn": "Acknowledge [NEW->PROGRESS]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4672",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "decisions:a1",
+  "kind": "workflow-step",
+  "drawn": "Applied [PROGRESS->DONE, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4672",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "recon:page",
+  "kind": "page",
+  "drawn": "Exchange reconciliation and ownership",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4747",
+  "status": "built",
+  "backend": "GET drawn/recon?page=0&size=100",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "recon:a0",
+  "kind": "workflow-step",
+  "drawn": "Explain the difference [OPEN->, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4747",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "recon:a1",
+  "kind": "workflow-step",
+  "drawn": "Close [OPEN->CLOSED]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4747",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "linkage:page",
+  "kind": "page",
+  "drawn": "Patient linkage and merge review",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4830",
+  "status": "built",
+  "backend": "GET identity-links",
+  "note": "reads the real service; columns as drawn"
+ },
+ {
+  "id": "linkage:form",
+  "kind": "form",
+  "drawn": "Record A, Record B, Matching facts",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4830",
+  "status": "built",
+  "backend": "POST registers/linkage",
+  "note": ""
+ },
+ {
+  "id": "linkage:a0",
+  "kind": "workflow-step",
+  "drawn": "Same person: link [PENDING->DONE, second person]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4830",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ },
+ {
+  "id": "linkage:a1",
+  "kind": "workflow-step",
+  "drawn": "Different people [PENDING->REJECTED, reason]",
+  "screen": "lib/programmes/drawn/spec.generated.ts:4830",
+  "status": "built",
+  "backend": "POST (programmes) see connectors.ts",
+  "note": "saves through the programmes service with audit+outbox"
+ }
+]

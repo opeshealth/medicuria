@@ -55,6 +55,9 @@ class InsuranceJwtHttpIntegrationTest{
   @Bean InsuranceStore store(javax.sql.DataSource ds,Clock clock){
    return new InsuranceStore(new JdbcTemplate(ds),JsonMapper.builder().build(),new DataSourceTransactionManager(ds),clock,"medicuria_insurance_runtime",new BillingLedgerPort.Unavailable(),new PayerGateway.Unconfigured());
   }
+  @Bean InsuranceRegisterStore register(InsuranceStore s,javax.sql.DataSource ds){
+   return new InsuranceRegisterStore(s,new JdbcTemplate(ds),JsonMapper.builder().build(),false);
+  }
   @Bean SecurityFilterChain chain(HttpSecurity http)throws Exception{
    http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated()).oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));

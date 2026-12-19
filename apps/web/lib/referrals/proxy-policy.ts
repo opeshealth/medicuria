@@ -17,7 +17,11 @@ export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length<=5&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
+/** Drawn registers of drawing 17 (V500): one screen's list, one case's steps, a new case, a drawn step. */
+const registerRead=new RegExp("^(register-settings|registers/(rworklist|rprep|raccept|rhandover|rfollow)|register-steps/"+uuid+")$");
+const registerWrite=new RegExp("^(register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
 export function policy(method:"GET"|"POST",route:string){
+ if(method==="GET"?registerRead.test(route):registerWrite.test(route))return true;
  return method==="GET"?route==="list"||route==="page"||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
    route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
@@ -25,6 +29,14 @@ const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
+ if(route==="register-create")return base+"/registers/cases";
+ if(route==="register-settings")return base+"/registers/settings";
+ if(route==="register-setting-propose")return base+"/registers/settings/proposals";
+ const regDecision=route.match(new RegExp("^register-setting-decision/("+uuid+")$"));
+ if(regDecision)return base+"/registers/settings/proposals/"+regDecision[1]+"/decision";
+ if(route.startsWith("registers/")&&registerRead.test(route))return base+"/"+route;
+ const reg=route.match(new RegExp("^register-(steps|step)/("+uuid+")$"));
+ if(reg)return base+"/registers/cases/"+reg[2]+"/"+reg[1];
  if(reconciliation.test(route))return base+"/commands/"+route.slice("reconcile/".length)+"/reconcile";
  if(route==="page")return base+"/page";
  // Referrals other facilities sent to this one (V100 received_read), m16:read.

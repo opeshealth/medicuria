@@ -28,6 +28,7 @@ import {medicationCall} from "../../../lib/medication/client";
 import {failure,listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import {pharmacySettingBody,type PharmacySettingKind} from "../../../lib/pharmacy/settings";
 import {StockCountPage} from "../PharmacyStockPages";
+import {staffName,useStaffNames} from "../../notes/use-staff-names";
 
 export type PharmacyPage="queue"|"dispensing"|"patients"|"druginfo"|"inventory"|"procurement"|"reports"|"review"|"counselling"|"interactions"|"stock"|"returns"|"users"|"settings"|"count";
 export const PHARMACY_PAGE_TITLE:Record<Exclude<PharmacyPage,"count">,[string,string]>={queue:["Prescription Queue","File des ordonnances"],dispensing:["Dispensing","Dispensation"],patients:["Patient Medications","Médicaments du patient"],
@@ -99,7 +100,7 @@ function QueueList({rows,q,time}:{rows:Row[]|null;q:ReturnType<typeof useQueue>;
   {head:say("Status","État"),cell:r=><Tag tone={statusOf(r)} text={word(lang,statusOf(r))}/>,sort:r=>statusOf(r)},
   {head:"",cell:r=><span className={css.rowActions}><B icon={Pill} primary onClick={()=>q.disp(r)}>{say(...actWord(r))}</B><B icon={MoreHorizontal} onClick={()=>q.drawer.open({title:nameOf(r,q.names),body:<More r={r} q={q}/>})}>{say("More","Plus")}</B></span>}];
  return <List rows={rows} per={12} urgent={r=>priorityOf(r)==="Urgent"} keyOf={r=>s(r.orderRef)+s(r.productCode)} label={say("Prescription Queue","File des ordonnances")} search={r=>nameOf(r,q.names)+" "+q.med(r.productCode)}
-  chips={[{key:"Urgent",text:say("Urgent","Urgent")},{key:"Normal",text:say("Normal","Normal")},{key:"Counselling",text:say("Counselling","Conseil"),off:say("Counselling is not flagged by the service yet.","Le conseil n’est pas encore signalé par le service.")}]} chipOf={priorityOf}
+  chips={[{key:"Urgent",text:say("Urgent","Urgent")},{key:"Normal",text:say("Normal","Normal")},{key:"Counselling",text:say("Counselling","Conseil")}]} chipOf={r=>r.counsellingRequired===true?[priorityOf(r),"Counselling"]:[priorityOf(r)]}
   empty={say("Nothing is waiting.","Rien n’attend.")} cols={cols} open={r=>location.assign(prescriptionHref(r.orderRef)??"#")}/>;
 }
 const ASK_REASONS:[string,string,string][]=[["ALLERGY","Allergy","Allergie"],["INTERACTION","Interaction","Interaction"],["DOSE","Dose","Dose"],["QUANTITY","Quantity","Quantité"],["OTHER","Other","Autre"]];
@@ -136,12 +137,30 @@ function ScanForm({q}:{q:ReturnType<typeof useQueue>}){
   <Note icon={Info}>{say("Type the code from the prescription, dispense, medicine or batch label.","Tapez le code de l’étiquette de l’ordonnance, de la dispensation, du médicament ou du lot.")}</Note>
   <Ok err={err} icon={Barcode} onClick={look}>{say("Look up","Rechercher")}</Ok></>;
 }
+/** Earlier medicines given to this patient (drawing: Dashboard panel tab Patient History), from the recorded dispenses. */
+function PatientHistory({r,med}:{r:Row;med:(c:unknown)=>string}){
+ const {lang,say}=useSay();const all=rowsOf(useRead<Row[]>("dispenses"));
+ const mine=all?.filter(d=>s(d.patientRef).toLowerCase()===s(r.patientRef).toLowerCase()&&s(d.orderRef)!==s(r.orderRef)).slice(0,20);
+ if(all===null)return <p className={css.g} role="status">{say("Loading…","Chargement…")}</p>;
+ return mine&&mine.length?<>{mine.map(d=><Line key={s(d.dispenseId)}><span><b>{monthYear(d.handedOverAt??d.reservedAt)}</b> · {med(d.productCode)}</span><span>{s(d.quantity)} {s(d.unit)} · {stateLabel(d.status,lang)}</span></Line>)}</>:<p className={css.g}>{say("No earlier medicine given.","Aucun médicament remis auparavant.")}</p>;
+}
+/** Pharmacist notes on a prescription (drawing: Dashboard panel tab Notes, Save note). */
+function NoteForm({r,done}:{r:Row;done:(m:string)=>void}){
+ const {lang,say}=useSay();const {post,busy}=useIo();const order=s(r.orderRef).toLowerCase();const [note,setNote]=useState(""),[err,setErr]=useState("");
+ const notes=rowsOf(useRead<Row[]>(isId(order)?"orders/"+order+"/notes":null));
+ return <>{notes?.map((n,i)=><Line key={s(n.noteId)||i}><span>{s(n.note)}</span><span className={css.g}>{monthYear(n.createdAt??n.recordedAt)}</span></Line>)}
+  <Field label={say("Note","Note")}><textarea rows={4} placeholder={say("Write a note for this prescription","Écrivez une note pour cette ordonnance")} value={note} onChange={e=>{setNote(e.target.value);setErr("");}}/></Field>
+  <Ok err={err} icon={CheckIcon} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(order)||note.trim().length<3||note.length>1000)return setErr(say("Write the note (at least 3 letters).","Écrivez la note (au moins 3 lettres)."));
+   void post("orders/"+order+"/notes",{note:note.trim()}).then(x=>x.ok?done(say("Note saved","Note enregistrée")):setErr(serverMessage(x.error,lang)));}}>{say("Save note","Enregistrer la note")}</Ok></>;
+}
 function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
  const {say}=useSay();const {toast}=useIo();
  const done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
  const held=s(r.holdStatus)==="ACTIVE";
  return <div className={css.bar}><B icon={Pill} primary onClick={()=>q.disp(r)}>{say(...actWord(r))}</B><B icon={FolderOpen} href={prescriptionHref(r.orderRef)}>{say("Show details","Voir le détail")}</B>
   <B icon={MessageCircleQuestion} onClick={()=>q.drawer.open({title:say("Ask the doctor","Demander au médecin")+" · "+nameOf(r,q.names),body:<AskForm r={r} done={done}/>})}>{say("Ask the doctor","Demander au médecin")}</B>
+  <B icon={BookOpen} onClick={()=>q.drawer.open({title:say("Patient History","Historique du patient")+" · "+nameOf(r,q.names),body:<PatientHistory r={r} med={q.med}/>})}>{say("Patient History","Historique du patient")}</B>
+  <B icon={FileText} onClick={()=>q.drawer.open({title:say("Notes","Notes")+" · "+nameOf(r,q.names),body:<NoteForm r={r} done={done}/>})}>{say("Notes","Notes")}</B>
   {held?<B icon={Play} onClick={()=>q.drawer.open({title:say("On hold","En attente")+" · "+nameOf(r,q.names),body:<HoldForm r={r} release done={done}/>})}>{say("Remove hold","Lever l’attente")}</B>
    :<B icon={PauseCircle} onClick={()=>q.drawer.open({title:say("Put on hold","Mettre en attente")+" · "+nameOf(r,q.names),body:<HoldForm r={r} done={done}/>})}>{say("Put on hold","Mettre en attente")}</B>}</div>;
 }
@@ -217,7 +236,7 @@ function ProposeOutcome({e,done}:{e:Row;done:()=>void}){
  const {lang,say}=useSay();const {post,toast,busy}=useIo();const [out,setOut]=useState(""),[ev,setEv]=useState(""),[err,setErr]=useState("");
  return <><p><b>{s(e.evidence)||stateLabel(e.kind,lang)}</b></p>
   <Field label={say("Outcome","Résultat")}><select value={out} onChange={x=>setOut(x.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{[["HANDED_OVER","Handed over","Remis"],["NOT_HANDED_OVER","Not handed over","Non remis"],["NO_STOCK_EFFECT","No effect on stock","Sans effet sur le stock"]].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
-  <Field label={say("Evidence (3 to 1000 letters)","Preuve (3 à 1000 lettres)")}><textarea rows={3} value={ev} onChange={x=>setEv(x.target.value)}/></Field>
+  <Field label={s(e.kind)==="STOP_REQUESTED"?say("What was done","Ce qui a été fait"):say("Evidence (3 to 1000 letters)","Preuve (3 à 1000 lettres)")}><textarea rows={3} value={ev} onChange={x=>setEv(x.target.value)}/></Field>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!out||ev.trim().length<3||ev.length>1000)return setErr(say("Choose the outcome and write the evidence.","Choisissez le résultat et écrivez la preuve."));
    void post("exceptions/"+s(e.exceptionId).toLowerCase()+"/proposal",{outcome:out,evidence:ev.trim()}).then(r=>{if(r.ok){toast(say("Proposed. A different person confirms","Proposé. Une autre personne confirme"));done();}else setErr(serverMessage(r.error,lang));});}}>{say("Submit","Envoyer")}</Ok></>;
 }
@@ -227,7 +246,7 @@ function PatientsPage(){
  const {say}=useSay();const q=useQueue();
  const people=useMemo(()=>{const m=new Map<string,Row[]>();for(const r of q.rows??[]){const k=s(r.patientRef);m.set(k,[...(m.get(k)??[]),r]);}return q.rows?[...m.values()]:null;},[q.rows]);
  return <List rows={people} per={12} keyOf={g=>s(g[0].patientRef)} label={say("Patient Medications","Médicaments du patient")} search={g=>nameOf(g[0],q.names)+g.map(r=>q.med(r.productCode)).join(" ")}
-  chips={[{key:"Has allergy",text:say("Has allergy","A une allergie"),off:say("Allergy counts per patient are not read on this list yet.","Les allergies par patient ne sont pas encore lues sur cette liste.")},{key:"None known",text:say("None known","Aucune connue"),off:say(...NOT_YET)}]} chipOf={()=>[]}
+  chips={[{key:"Has allergy",text:say("Has allergy","A une allergie")},{key:"None known",text:say("None known","Aucune connue")}]} chipOf={g=>g.some(r=>r.allergyOnRecord===true)?["Has allergy"]:g.some(r=>r.allergyOnRecord===false)?["None known"]:[]}
   empty={say("Nothing matches.","Rien ne correspond.")} open={g=>location.assign(prescriptionHref(g[0].orderRef)??"#")}
   cols={[{head:say("Patient","Patient"),cell:g=>nameOf(g[0],q.names),sort:g=>nameOf(g[0],q.names)},{head:say("Current medicines","Médicaments en cours"),cell:g=>say(`${g.length} active`,`${g.length} en cours`),sort:g=>g.length},
    {head:say("Allergy","Allergie"),cell:g=><AllergyCell patient={s(g[0].patientRef)}/>},{head:"",cell:g=><B icon={FolderOpen} href={prescriptionHref(g[0].orderRef)}>{say("Open record","Ouvrir le dossier")}</B>}]}/>;
@@ -329,7 +348,7 @@ function Decide({m,done}:{m:Row;done:()=>void}){
 function moveList(rows:Row[]|null,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",open:(m:Row)=>void){
  return <List rows={rows} per={8} keyOf={m=>s(m.movementId)} label={say("Movements","Mouvements")} search={m=>s(m.batchNo)+med(m.productCode)+s(m.movementType)+s(m.sourceRef)} chips={[{key:"Proposed",text:say("Proposed","Proposé")},{key:"Approved",text:say("Approved","Approuvé")},{key:"Rejected",text:say("Rejected","Rejeté")}]} chipOf={moveState}
   empty={say("Nothing matches.","Rien ne correspond.")} open={open} cols={[{head:say("Number","Numéro"),cell:m=>s(m.movementId).slice(0,8).toUpperCase(),sort:m=>s(m.movementId)},{head:say("Type","Type"),cell:m=>say(...(TYPE[s(m.movementType)]??[s(m.movementType),s(m.movementType)])),sort:m=>s(m.movementType)},
-   {head:say("Medicine","Médicament"),cell:m=>`${med(m.productCode)} × ${qty(m.quantity)} · ${s(m.batchNo)}`},{head:say("By","Par"),cell:m=>s(m.proposedByName)||"—"},{head:say("State","État"),cell:m=><Tag tone={moveState(m)} text={word(lang,moveState(m))}/>,sort:moveState},
+   {head:say("Medicine","Médicament"),cell:m=>`${med(m.productCode)} × ${qty(m.quantity)} · ${s(m.batchNo)}`},{head:say("By","Par"),cell:m=>s(m.proposedByName)||"—",sort:m=>s(m.proposedByName)},{head:say("State","État"),cell:m=><Tag tone={moveState(m)} text={word(lang,moveState(m))}/>,sort:moveState},
    {head:"",cell:m=>moveState(m)!=="Proposed"?"—":<B icon={CheckCheck} primary onClick={()=>open(m)}>{say("Approve or reject","Approuver ou rejeter")}</B>}]}/>;
 }
 function stockList(rows:Row[]|null,med:(c:unknown)=>string,say:(en:string,fr:string)=>string,lang:"en"|"fr",problem:boolean,act?:(b:Row)=>ReactNode){
@@ -512,7 +531,7 @@ function InteractionsPage(){
   {versions===null||pairs===null?<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>:<>
    {!active&&<Note tone="warn" icon={AlertTriangle}>{say("No approved list: the app answers Not configured and asks for acknowledgement.","Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.")}</Note>}
    <Table2 label={say("Drug Interactions","Interactions médicamenteuses")} head={[say("Pair","Paire"),say("Severity","Gravité"),say("Action","Action"),say("Code","Code"),""]} rows={pairs.map(p=>[`${p.a.map(nameOfId).join(" + ")} + ${p.b.map(nameOfId).join(" + ")}`,<Tag key="s" tone={p.severity==="CONTRAINDICATED"||p.severity==="MAJOR"?"Urgent":p.severity==="MODERATE"?"Pending":"Normal"} text={p.severity}/>,p.action,p.code,<B key="r" icon={Archive} off={Boolean(draft)&&say("A version is already waiting for approval.","Une version attend déjà l’approbation.")} onClick={()=>drawer.open({title:say("Retire this pair","Retirer cette paire"),body:<IxProposeForm entries={entries} activePairs={pairs} removePair={p} done={done}/>})}>{say("Retire","Retirer")}</B>])}/>
-   <Card title={say("Versions (the whole list is approved as one)","Versions (la liste entière est approuvée d’un bloc)")}>{versions.length?versions.map(v=><Line key={s(v.version)+s(v.status)}><span><b>{say("Version","Version")} {s(v.version)}</b> · {s(v.status)} · {say("evidence","référence")} {s(v.evidenceRef)||"—"}</span><span>{s(v.status)==="DRAFT"?<B icon={CheckCheck} primary onClick={()=>void decideVersion(v,true)}>{say("Approve this version","Approuver cette version")}</B>:s(v.status)==="ACTIVE"?<B icon={Archive} onClick={()=>void decideVersion(v,false)}>{say("Retire the list","Retirer la liste")}</B>:null}</span></Line>):<p className={css.g}>{say("No version has been proposed.","Aucune version n’a été proposée.")}</p>}</Card>
+   <Card title={say("Versions (the whole list is approved as one)","Versions (la liste entière est approuvée d’un bloc)")}>{versions.length?versions.map(v=><Line key={s(v.version)+s(v.status)}><span><b>{say("Version","Version")} {s(v.version)}</b> · {s(v.status)} · {say("evidence","référence")} {s(v.evidenceRef)||"—"}</span><span>{s(v.status)==="DRAFT"?<B icon={CheckCheck} primary onClick={()=>void decideVersion(v,true)}>{say("Approve this version","Approuver cette version")}</B>:s(v.status)==="ACTIVE"?<B icon={Archive} onClick={()=>drawer.open({title:say("Retire the interaction list","Retirer la liste d’interactions"),body:<><Note tone="danger" icon={AlertTriangle}>{say("Screening will answer Not configured until a new list is approved.","Le contrôle répondra « Non configuré » jusqu’à l’approbation d’une nouvelle liste.")}</Note><Bar><B icon={Archive} primary onClick={()=>{drawer.close();void decideVersion(v,false);}}>{say("Retire","Retirer")}</B></Bar></>})}>{say("Retire the list","Retirer la liste")}</B>:null}</span></Line>):<p className={css.g}>{say("No version has been proposed.","Aucune version n’a été proposée.")}</p>}</Card>
    <p className={css.g} style={{marginTop:8}}>{say("Versions are proposed and approved here. A different person approves.","Les versions sont proposées et approuvées ici. Une autre personne approuve.")}</p></>}
   {drawer.node}</>;
 }
@@ -553,7 +572,28 @@ function ReportsPage(){
 }
 
 // ---------------- Users & Roles, Settings ----------------
-function UsersPage(){const {say}=useSay();return <p>{say("Staff accounts are managed by the hospital administrator, not at the pharmacy.","Les comptes du personnel sont gérés par l’administrateur de l’hôpital, pas à la pharmacie.")}</p>;}
+function AdminAskForm({done}:{done:(m:string)=>void}){
+ const {lang,say}=useSay();const {post,busy}=useIo();const staff=useStaffNames();const [who,setWho]=useState(""),[what,setWhat]=useState(""),[err,setErr]=useState("");
+ return <><Field label={say("Staff member","Agent")}><select value={who} onChange={e=>{setWho(e.target.value);setErr("");}}><option value="">{say("Choose…","Choisir…")}</option>{staff.people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>
+  <Field label={say("Change asked","Changement demandé")}><textarea rows={4} value={what} onChange={e=>{setWhat(e.target.value);setErr("");}}/></Field>
+  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(who)||what.trim().length<5||what.length>1000)return setErr(say("Choose a person and say what changes.","Choisissez une personne et le changement."));
+   void post("admin-requests",{staffRef:who.toLowerCase(),changeAsked:what.trim()}).then(x=>x.ok?done(say("Request sent to the administrator","Demande envoyée à l’administrateur")):setErr(serverMessage(x.error,lang)));}}>{say("Send","Envoyer")}</Ok></>;
+}
+function AdminCloseForm({id,done}:{id:string;done:(m:string)=>void}){
+ const {lang,say}=useSay();const {post,busy}=useIo();const [note,setNote]=useState(""),[err,setErr]=useState("");
+ return <><Field label={say("What was done","Ce qui a été fait")}><textarea rows={3} value={note} onChange={e=>{setNote(e.target.value);setErr("");}}/></Field>
+  <Ok err={err} icon={CheckCheck} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(id)||note.trim().length<3||note.length>1000)return setErr(say("Write what was done.","Écrivez ce qui a été fait."));
+   void post("admin-requests/"+id.toLowerCase()+"/close",{note:note.trim()}).then(x=>x.ok?done(say("Request closed","Demande close")):setErr(serverMessage(x.error,lang)));}}>{say("Close","Clore")}</Ok></>;
+}
+function UsersPage(){
+ const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const [tick,setTick]=useState(0);const staff=useStaffNames();
+ const sent=useRead<Row[]>("admin-requests",tick);const who=(v:unknown)=>staffName(staff,s(v),lang);
+ const done=(m:string)=>{drawer.close();toast(m);setTick(n=>n+1);};
+ return <><p className={css.g}>{say("Who works in the pharmacy. Only the hospital administrator creates accounts or changes roles.","Personnel de la pharmacie. Seul l’administrateur crée les comptes ou change les rôles.")}</p>
+  {Array.isArray(sent)&&sent.length>0&&<Table2 label={say("Requests sent to the administrator","Demandes envoyées à l’administrateur")} head={[say("Staff member","Agent"),say("Change asked","Changement demandé"),say("Asked by","Demandé par"),say("State","État")]} rows={sent.map(r=>[who(r.staffRef),s(r.changeAsked),who(r.requestedBy),s(r.status)==="SENT"?<B key="c" icon={CheckCheck} onClick={()=>drawer.open({title:say("Close the request","Clore la demande"),body:<AdminCloseForm id={s(r.requestId)} done={done}/>})}>{say("Close","Clore")}</B>:<span key="d">{say("Closed","Close")} · {s(r.closeNote)}</span>])}/>}
+  <div className={css.bar} style={{marginTop:12}}><B icon={Send} primary onClick={()=>drawer.open({title:say("Ask the administrator","Demander à l’administrateur"),body:<AdminAskForm done={done}/>})}>{say("Ask the administrator for a change","Demander un changement à l’administrateur")}</B></div>
+ </>;
+}
 const RULE_KINDS:[string,string,string][]=[["PRODUCT_CONTROL","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"]];
 function ConfigReviewForm({r,done}:{r:{configId:string;status:string};done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");

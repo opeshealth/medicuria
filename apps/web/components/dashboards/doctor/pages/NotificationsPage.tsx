@@ -12,7 +12,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,Bell,BellRing,CheckCheck,Mail,MessageSquare,Monitor,AlertTriangle,Inbox,List} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
-import {csrfHeader} from "../../../../lib/clinical-bff";
+import {bff,csrfHeader} from "../../../../lib/clinical-bff";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SOURCES,type Result} from "../../../../lib/dashboards/doctor.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -49,14 +49,14 @@ const TEXT={
   open:"Open",fresh:"new",none:"Nothing here.",reading:"Reading your notifications…",failed:"Your notifications could not be read. This does not mean there are none.",
   partial:"Some could not be marked as read. Try again.",untitled:"Notification",
   criticalTitle:"A critical result must be acknowledged with the action taken.",criticalDetail:"{who}, {what}: not acknowledged.",criticalResult:"critical laboratory value",
-  ackNow:"Acknowledge now",escalationNotYet:"When an unacknowledged critical result goes to the head of department and to the director is a hospital setting this page cannot read yet.",
+  ackNow:"Acknowledge now",escalationRule:"Not acknowledged after {min} minutes, it goes to {role}.",escalationNotYet:"When an unacknowledged critical result goes to the head of department and to the director is a hospital setting this page cannot read yet.",
   told:"How I am told",screen:"On screen",sms:"SMS for urgent items",email:"Email daily summary",
   criticalOn:"Critical results cannot be switched off."},
  fr:{title:"Notifications",line:"Tout ce qui demande votre attention",back:"Retour",markAll:"Tout marquer comme lu",tabs:"Listes de notifications",unread:"Non lues",urgent:"Urgentes",all:"Toutes",
   open:"Ouvrir",fresh:"nouveau",none:"Rien ici.",reading:"Lecture de vos notifications…",failed:"Vos notifications n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",
   partial:"Certaines n’ont pas pu être marquées comme lues. Réessayez.",untitled:"Notification",
   criticalTitle:"Un résultat critique doit être accusé avec la conduite tenue.",criticalDetail:"{who}, {what} : non accusé.",criticalResult:"valeur critique de laboratoire",
-  ackNow:"Accuser réception maintenant",escalationNotYet:"Le délai après lequel un résultat critique non accusé passe au chef de service puis au directeur est un paramètre de l’hôpital que cette page ne peut pas encore lire.",
+  ackNow:"Accuser réception maintenant",escalationRule:"Sans accusé après {min} minutes, il passe à {role}.",escalationNotYet:"Le délai après lequel un résultat critique non accusé passe au chef de service puis au directeur est un paramètre de l’hôpital que cette page ne peut pas encore lire.",
   told:"Comment je suis prévenu",screen:"À l’écran",sms:"SMS pour les urgences",email:"Résumé quotidien par e-mail",
   criticalOn:"Les résultats critiques ne peuvent pas être désactivés."},
 } as const;
@@ -83,12 +83,19 @@ export function NotificationsPage({lang:asked}:{lang?:Lang}){
  const list=tab==="unread"?items.filter(i=>!i.read):tab==="urgent"?items.filter(urgent):items;
  const ready=inbox.phase==="ready";
  const first=openCritical[0];
+ // The hospital's critical-result escalation timers (M11 ESCALATION_TIMER, active versions only), read through the lab config read.
+ const [timers,setTimers]=useState<{min:number;role:string}[]|null>(null);
+ useEffect(()=>{if(!first)return;let live=true;
+  void bff<{versions?:Record<string,unknown>[]}>("lab","GET","config/ESCALATION_TIMER").then(r=>{if(!live||!r.ok||!Array.isArray(r.data?.versions))return;
+   setTimers(r.data.versions.filter(v=>v.status==="ACTIVE"&&typeof v.timerSeconds==="number"&&typeof v.escalateToRoleCode==="string")
+    .map(v=>({min:Math.round((v.timerSeconds as number)/60),role:(v.escalateToRoleCode as string).replace(/_/g," ").toLowerCase()})).sort((a,b)=>a.min-b.min));});
+  return()=>{live=false;};},[first]);
  const detailPath=screenPath("M37-S02");
  return <div className={drawnMore.page} data-drawn-notifications="">
   {first&&<CriticalAlerts label={t.criticalTitle}><CriticalAlert id={first.id} title={t.criticalTitle}
    detail={t.criticalDetail.replace("{who}",patientLabel(who[first.patientId]?{...who[first.patientId],age:null}:undefined,lang)).replace("{what}",first.interpretation??t.criticalResult)}
    href={screenPath("M11-S08")} actionLabel={t.ackNow}/></CriticalAlerts>}
-  {first&&<NotConnected>{t.escalationNotYet}</NotConnected>}
+  {first&&(timers&&timers.length?<p role="note">{timers.map(x=>t.escalationRule.replace("{min}",String(x.min)).replace("{role}",x.role)).join(" ")}</p>:<NotConnected>{t.escalationNotYet}</NotConnected>)}
   <DrawnHead icon={BellRing} title={t.title} line={t.line} id="nt-title" actions={<>
    <button type="button" className="button-secondary" onClick={()=>window.history.back()}><ArrowLeft aria-hidden="true"/>{t.back}</button>
    <button type="button" className="button-primary" disabled={busy||!items.some(i=>!i.read)} aria-busy={busy||undefined} onClick={()=>void markAll()}><CheckCheck aria-hidden="true"/>{t.markAll}</button></>}/>

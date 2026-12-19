@@ -667,6 +667,38 @@ class AnalyticsPgIntegrationTest {
   assertEquals("invalid_schedule",code(()->reports.schedule(f1.maker,k(),id(draft),new ScheduleRequest(1,1))));
   assertEquals("permission_denied",code(()->reports.schedule(f1.reader,k(),id(draft),new ScheduleRequest(60,1))));
  }
+ /** Drawing 18: a schedule is stopped with a reason and started again; a report stops being offered (its schedule with it); an indicator retires. */
+ @Test void schedulesStopAndStartReportsAndIndicatorsRetireWithAReason(){
+  UUID metric=bedsAndMetric(f1);
+  UUID report=approvedReport(f1,"ops.retire",Perm.READ_OPERATIONS,"bed.occupancy");
+  ok(reports.schedule(f1.maker,k(),report,new ScheduleRequest(60,1)));
+  UUID sched=admin.queryForObject("SELECT id FROM medicuria_analytics.schedules WHERE report_id=?",UUID.class,report);
+  assertEquals("reason_required",code(()->reports.switchSchedule(f1.maker,k(),sched,new ReportService.ScheduleSwitch(false," "))));
+  assertEquals("permission_denied",code(()->reports.switchSchedule(f1.reader,k(),sched,new ReportService.ScheduleSwitch(false,"Ward closed for works"))));
+  UUID stop=k();
+  ok(reports.switchSchedule(f1.maker,stop,sched,new ReportService.ScheduleSwitch(false,"Ward closed for works")));
+  ok(reports.switchSchedule(f1.maker,stop,sched,new ReportService.ScheduleSwitch(false,"Ward closed for works")));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='SCHEDULE' AND action='STOP'"),"a retry with the same key does not stop twice");
+  assertFalse(admin.queryForObject("SELECT enabled FROM medicuria_analytics.schedules WHERE id=?",Boolean.class,sched));
+  assertEquals("invalid_transition",code(()->reports.switchSchedule(f1.maker,k(),sched,new ReportService.ScheduleSwitch(false,"again"))));
+  ok(reports.switchSchedule(f1.maker,k(),sched,new ReportService.ScheduleSwitch(true,null)));
+  assertTrue(admin.queryForObject("SELECT enabled FROM medicuria_analytics.schedules WHERE id=?",Boolean.class,sched));
+
+  Map<String,Object> rep=reports.listReports(f1.maker,"APPROVED",0,25);
+  @SuppressWarnings("unchecked") Map<String,Object> row=((List<Map<String,Object>>)rep.get("items")).stream().filter(x->report.equals(id(x))).findFirst().orElseThrow();
+  assertEquals("reason_required",code(()->reports.retireReport(f1.maker,k(),report,new ReportService.Retirement(ver(row),""))));
+  assertEquals("stale_version",code(()->reports.retireReport(f1.maker,k(),report,new ReportService.Retirement(ver(row)+5,"Replaced by the monthly report"))));
+  ok(reports.retireReport(f1.maker,k(),report,new ReportService.Retirement(ver(row),"Replaced by the monthly report")));
+  assertEquals("RETIRED",admin.queryForObject("SELECT status FROM medicuria_analytics.report_definitions WHERE id=?",String.class,report));
+  assertFalse(admin.queryForObject("SELECT enabled FROM medicuria_analytics.schedules WHERE id=?",Boolean.class,sched),"the schedule of a report no longer offered stops");
+  assertEquals("report_not_approved",code(()->reports.switchSchedule(f1.maker,k(),sched,new ReportService.ScheduleSwitch(true,null))));
+
+  long mv=admin.queryForObject("SELECT version FROM medicuria_analytics.metric_definitions WHERE id=?",Long.class,metric);
+  assertEquals("reason_required",code(()->metrics.retire(f1.maker,k(),metric,new MetricService.Retirement(mv,null))));
+  ok(metrics.retire(f1.maker,k(),metric,new MetricService.Retirement(mv,"Definition replaced by a ward-level indicator")));
+  assertEquals("RETIRED",admin.queryForObject("SELECT status FROM medicuria_analytics.metric_definitions WHERE id=?",String.class,metric));
+  assertEquals("invalid_transition",code(()->metrics.retire(f1.maker,k(),metric,new MetricService.Retirement(mv+1,"again"))));
+ }
  @Test void directPrintsAndExportsAreAuditedUnderTheReadPermissionOfWhatWasTakenOut(){
   UUID metric=bedsAndMetric(f1);ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY)));
   Map<String,Object> draft=body(ok(reports.createReport(f1.maker,k(),new ReportRequest("ops.daily","Daily","Quotidien",List.of("bed.occupancy"),31,Perm.READ_OPERATIONS))));

@@ -28,3 +28,39 @@ export async function readNoteSignatureWorklist(request,options={}){
  if(!validSignaturePage(result.body))return reject(503,"invalid_source_record");
  return ok(result.body);
 }
+
+/** Signed-today page (V513, contract medicuria-m05-note-signature-worklist-v1 ?scope=signed-today): kind SIGNED and signedAt on every row. */
+export function validSignedTodayPage(b){
+ return !!b&&Object.keys(b).sort().join(",")==="items,page,size,total"&&Array.isArray(b.items)&&b.items.length<=100&&count(b.page)&&count(b.size)&&count(b.total)&&
+  b.items.every(r=>r&&Object.keys(r).sort().join(",")==="encounterId,kind,noteId,patientId,signedAt,since"&&validUuid(r.patientId)&&validUuid(r.encounterId)&&validUuid(r.noteId)&&r.kind==="SIGNED"&&instant(r.since)&&instant(r.signedAt));
+}
+/** GET /api/clinical/notes/signed-today -> /api/v1/clinical/notes/awaiting-signature?scope=signed-today (note.read): the notes the signed-in clinician signed today. */
+export async function readNotesSignedToday(request,options={}){
+ const query=pageQuery(request.url);
+ if(query===null)return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"note.read"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,"/api/v1/clinical/notes/awaiting-signature?scope=signed-today&"+query,scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"notes_unavailable");
+ if(!validSignedTodayPage(result.body))return reject(503,"invalid_source_record");
+ return ok(result.body);
+}
+
+const DAY=/^\d{4}-\d{2}-\d{2}$/;
+/** Consultation summary (contract medicuria-m05-consultation-summary-v1): grouped counts only. */
+export function validConsultationSummary(b){
+ const n=v=>Number.isSafeInteger(v)&&v>=0,s=v=>typeof v==="string"&&v.length>0&&v.length<=200;
+ return !!b&&Object.keys(b).sort().join(",")==="consultationsThisWeek,diagnosesThisMonth,monthStart,weekStart,zone"&&s(b.zone)&&DAY.test(b.monthStart)&&DAY.test(b.weekStart)&&
+  Array.isArray(b.diagnosesThisMonth)&&b.diagnosesThisMonth.length<=10&&b.diagnosesThisMonth.every(r=>r&&Object.keys(r).sort().join(",")==="code,codeSystem,count,display"&&s(r.code)&&s(r.codeSystem)&&(r.display===null||typeof r.display==="string")&&n(r.count))&&
+  Array.isArray(b.consultationsThisWeek)&&b.consultationsThisWeek.length===7&&b.consultationsThisWeek.every(r=>r&&Object.keys(r).sort().join(",")==="count,day"&&DAY.test(r.day)&&n(r.count));
+}
+/** GET /api/clinical/consultations/summary -> /api/v1/clinical/consultations/summary (note.read). No query crosses. */
+export async function readConsultationSummary(request,options={}){
+ if(new URL(request.url).search)return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"note.read"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,"/api/v1/clinical/consultations/summary",scope.staff.bearer,scope.fetcher,{maxBytes:16384});
+ if(result.status!==200)return reject(result.status===401?401:result.status===403?403:result.status===404?404:503,"summary_unavailable");
+ if(!validConsultationSummary(result.body))return reject(503,"invalid_source_record");
+ return ok(result.body);
+}

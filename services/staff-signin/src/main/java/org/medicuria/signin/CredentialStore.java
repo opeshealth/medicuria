@@ -75,6 +75,40 @@ public final class CredentialStore {
   private final Connections db;
   private final SecretHasher hasher;
 
+  /**
+   * The person's workforce account status in the identity database (subject_id = user_ref). Empty when it cannot be read or there is no
+   * account: sign-in then behaves as before. Only a positive SUSPENDED or CLOSED refuses, so one identity-database fault cannot lock the
+   * hospital out.
+   */
+  @FunctionalInterface public interface AccountStatus { java.util.Optional<String> of(UUID cell, UUID userRef); }
+  private volatile AccountStatus accountStatus = (cell, ref) -> java.util.Optional.empty();
+  /** Plugs in the identity-database account status (AccountStatusReader). */
+  public CredentialStore withAccountStatus(AccountStatus reader) { this.accountStatus = java.util.Objects.requireNonNull(reader); return this; }
+  private boolean barred(UUID cell, UUID userRef) {
+    if (userRef == null) return false;
+    try {
+      var st = accountStatus.of(cell, userRef);
+      return st.isPresent() && ("SUSPENDED".equals(st.get()) || "CLOSED".equals(st.get()));
+    } catch (RuntimeException e) {
+      System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "account status unreadable; sign-in continues as before");
+      return false;
+    }
+  }
+  /**
+   * Ends every session of this person issued before now (V405 sessions_valid_after, read by the web server's session check). Used when
+   * the account is suspended or closed. Returns false when the person has no credentials here.
+   */
+  public boolean endSessions(UUID cell, UUID userRef, Instant now) throws Exception {
+    try (var c = tx()) {
+      Row row = lockRowByUserRef(c, cell, userRef);
+      if (row == null) return false;
+      update(c, "UPDATE medicuria_signin.credentials SET sessions_valid_after=? WHERE cell_id=? AND staff_id=?", Timestamp.from(now), cell, row.staffId);
+      audit(c, cell, row.staffId, "SESSIONS_ENDED", null, null, "account suspended or closed", now);
+      c.commit();
+      return true;
+    }
+  }
+
   public CredentialStore(Connections db, SecretHasher hasher) {
     this.db = db;
     this.hasher = hasher;
@@ -176,6 +210,12 @@ public final class CredentialStore {
           var status = limiter.status(after, now);
           if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
           else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
+          c.commit();
+          return refused();
+        }
+        if (barred(cell, row.userRef)) {
+          // Right secret, but the workforce account is suspended or closed: the same refusal as any other, audited with why.
+          audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", method.name(), null, null, now);
           c.commit();
           return refused();
         }
@@ -302,6 +342,11 @@ public final class CredentialStore {
           else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
           c.commit();
           return status != SignInLimiter.Status.OPEN || after.failures() >= s.screenUnlockTries() ? UnlockOutcome.SIGN_OUT : UnlockOutcome.REFUSED;
+        }
+        if (barred(cell, row.userRef)) {
+          audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", Method.PIN.name(), null, null, now);
+          c.commit();
+          return UnlockOutcome.SIGN_OUT;
         }
         saveState(c, cell, row.staffId, limiter.afterSuccess());
         audit(c, cell, row.staffId, "SCREEN_UNLOCKED", Method.PIN.name(), null, null, now);
@@ -455,6 +500,8 @@ public final class CredentialStore {
         }
         saveState(c, cell, row.staffId, SignInLimiter.State.FRESH);
         update(c, "UPDATE medicuria_signin.recovery_codes SET closed_at=?,closed_how='USED' WHERE code_id=?::uuid", Timestamp.from(now), codeId);
+        // Sessions issued before now end at their next request (V405; read by the web server's session check).
+        update(c, "UPDATE medicuria_signin.credentials SET sessions_valid_after=? WHERE cell_id=? AND staff_id=?", Timestamp.from(now), cell, row.staffId);
         audit(c, cell, row.staffId, "CREDENTIAL_RECOVERED", asPin ? Method.PIN.name() : Method.PASSWORD.name(), null, null, now);
         c.commit();
         return RecoverResult.OK;
@@ -500,6 +547,71 @@ public final class CredentialStore {
 
   public boolean hasAccountFor(UUID cell, UUID userRef) throws Exception {
     return exists("SELECT 1 FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?", cell, userRef);
+  }
+
+  /**
+   * When the person last recovered their account: sessions issued before this instant are no longer valid (V405). Empty when the
+   * person has never recovered, or has no sign-in account here (one-click demo personas), so the caller keeps its other checks.
+   */
+  public java.util.Optional<Instant> sessionsValidAfter(UUID cell, UUID userRef) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement("SELECT sessions_valid_after FROM medicuria_signin.credentials WHERE cell_id=? AND user_ref=?")) {
+      q.setObject(1, cell);
+      q.setObject(2, userRef);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) return java.util.Optional.empty();
+        Timestamp t = r.getTimestamp(1);
+        return t == null ? java.util.Optional.empty() : java.util.Optional.of(t.toInstant());
+      }
+    }
+  }
+
+  /** One sign-in attempt in the person's history (V430). */
+  public record SignInEvent(Instant at, boolean succeeded, String device, String address) {}
+
+  /**
+   * Records one sign-in attempt on a known account (V430), in its own transaction. A typed staff ID with no account records nothing
+   * (nobody to show it to). Returns false when nothing was recorded; a failure here never blocks the sign-in itself (the caller ignores it).
+   */
+  public boolean recordSignInEvent(UUID cell, UUID userRef, String typedStaffId, boolean succeeded, String device, String address, Instant at) throws Exception {
+    try (var c = db.open()) {
+      UUID ref = userRef;
+      var typed = typedStaffId == null ? java.util.Optional.<String>empty() : StaffId.normalise(typedStaffId);
+      if (ref == null && typed.isPresent()) {
+        try (var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
+          q.setObject(1, cell);
+          q.setString(2, typed.get());
+          try (var r = q.executeQuery()) { if (r.next()) ref = r.getObject(1, UUID.class); }
+        }
+      }
+      if (ref == null) return false;
+      update(c, "INSERT INTO medicuria_signin.sign_in_events(event_id,cell_id,user_ref,occurred_at,succeeded,device_label,client_address) VALUES (?,?,?,?,?,?,?)",
+          UUID.randomUUID(), cell, ref, Timestamp.from(at), succeeded, device, address);
+      return true;
+    }
+  }
+
+  /** The person's own last sign-in attempts, newest first (at most 30). */
+  public java.util.List<SignInEvent> signInEvents(UUID cell, UUID userRef) throws Exception {
+    try (var c = db.open(); var q = c.prepareStatement(
+        "SELECT occurred_at,succeeded,device_label,client_address FROM medicuria_signin.sign_in_events WHERE cell_id=? AND user_ref=? ORDER BY occurred_at DESC,event_id LIMIT 30")) {
+      q.setObject(1, cell);
+      q.setObject(2, userRef);
+      var out = new java.util.ArrayList<SignInEvent>();
+      try (var r = q.executeQuery()) {
+        while (r.next()) out.add(new SignInEvent(r.getTimestamp(1).toInstant(), r.getBoolean(2), r.getString(3), r.getString(4)));
+      }
+      return out;
+    }
+  }
+
+  /** A short device label from a browser string: browser and system only, never the full string. */
+  public static String deviceLabel(String userAgent) {
+    String ua = userAgent == null ? "" : userAgent;
+    String browser = ua.contains("Edg/") ? "Edge" : ua.contains("OPR/") ? "Opera" : ua.contains("Firefox/") ? "Firefox"
+        : ua.contains("Chrome/") ? "Chrome" : ua.contains("Safari/") ? "Safari" : "Browser";
+    String system = ua.contains("Android") ? "Android" : ua.contains("iPhone") || ua.contains("iPad") ? "iOS" : ua.contains("Windows") ? "Windows"
+        : ua.contains("Mac OS") ? "macOS" : ua.contains("Linux") ? "Linux" : "unknown system";
+    return browser + " on " + system;
   }
 
   /** The highest six-digit number already used with this prefix, or 0. */

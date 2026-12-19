@@ -6,24 +6,32 @@ const GET_ROUTES = [
  "me/workday","gate/access","me/leave","me/payslips",
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`, "roster-swaps",
- "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
+ "attendance", "attendance/overlaps", "on-duty/now", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
  // read-only lists for the drawn HR screens
  "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
- "visitors/on-site", "visitors/blocked",
- // V510 staff records register
- "staff-records",
+ "visitors/on-site", "visitors/passes", "visitors/blocked",
+ // V510 staff records register (V535 adds the exit and HR-office lists); a person's own letter and data requests
+ "staff-records", "me/staff-records",
  // payroll registers V525-V529
  "advances", `advances/${uuid}`, "part-month-pay", `part-month-pay/${uuid}`, "final-settlements", `final-settlements/${uuid}`, "pay-questions", `pay-questions/${uuid}`,
  // payroll registers V520-V522
- "bank-layouts", `bank-layouts/${uuid}`, "payment-methods", `runs/${uuid}/payment-methods`, "pay-grades", `pay-grades/${uuid}`
+ "bank-layouts", `bank-layouts/${uuid}`, "payment-methods", `runs/${uuid}/payment-methods`, "pay-grades", `pay-grades/${uuid}`,
+ // V736 own staff card token; V737 a person's grade and step
+ "me/card", `staff/${uuid}/grade-assignments`, "me/workspace", "domain-steps", "payments", `staff/${uuid}/onboarding`,
+ // V761 allowance types, overtime rates, declarations; payroll report figures
+ "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
+ // V1461 a person's own requests (attendance correction, pay query) through the self-requests service
+ "me/requests"
 ].map(re);
 const POST_ROUTES = [
+ "establishment/proposals", `establishment/proposals/${uuid}/decision`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
- "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
+ "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
+ "me/requests",
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
- `staff/${uuid}/payment-account`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
+ `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
  `rosters/${uuid}/(?:submit|review|revise)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
  `leave-requests/${uuid}/decision`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
  `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|decision|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
@@ -32,7 +40,17 @@ const POST_ROUTES = [
  "advances", `advances/${uuid}/(?:decision|stop|repayments)`, "part-month-pay", `part-month-pay/${uuid}/check`, "final-settlements", `final-settlements/${uuid}/(?:check|decision)`,
  "pay-questions", `pay-questions/${uuid}/answer`,
  // payroll registers V520-V522
- "bank-layouts", `bank-layouts/${uuid}/(?:decision|retire)`, `staff/${uuid}/payment-method`, "pay-grades", `pay-grades/${uuid}/(?:changes|decision)`
+ "bank-layouts", `bank-layouts/${uuid}/(?:decision|retire)`, `staff/${uuid}/payment-method`, "pay-grades", `pay-grades/${uuid}/(?:changes|decision)`,
+ // V736 card issue and revoke; V737 a person's grade and step
+ // V800 drawn steps; visitor passes (revoke by id, check-in and check-out by pass code)
+ `positions/${uuid}/(?:freeze|unfreeze)`, `contracts/${uuid}/end`, `departments/${uuid}/close`, `domain-steps/${uuid}/decision`,
+ `shift-templates/${uuid}/(?:retire|activate)`,
+ // V801 remaining drawn steps
+ `staff/${uuid}/onboarding`, `staff/${uuid}/onboarding/steps`, `roster-swaps/${uuid}/accept`, `shifts/${uuid}/overtime-(?:worked|paid)`, `payments/${uuid}/resend`,
+ `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
+ `staff/${uuid}/card`, `staff/${uuid}/card/revoke`, `staff/${uuid}/profile`, "me/workspace", `staff/${uuid}/grade-assignments`, `grade-assignments/${uuid}/decision`,
+ // V761 allowance types, overtime rates, declarations
+ "allowance-types", `allowance-types/${uuid}/decision`, "overtime-rates", `overtime-rates/${uuid}/decision`, "declarations", `declarations/${uuid}/filing`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

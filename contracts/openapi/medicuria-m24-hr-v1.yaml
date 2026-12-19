@@ -238,6 +238,80 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/WithdrawRequest'
+  /me/payment-account:
+    post:
+      operationId: myPaymentAccount
+      summary: My payment account
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRequest'
+  /me/staff-records:
+    get:
+      operationId: myStaffRecords
+      summary: My staff records
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: myStaffRecordCreate
+      summary: My staff record create
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordRequest'
   /me/account-link:
     post:
       operationId: requestLink
@@ -378,6 +452,40 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+    post:
+      operationId: staffProfileSave
+      summary: Staff profile save
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRequest'
   /staff-directory:
     get:
       operationId: directory
@@ -395,6 +503,87 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /establishment:
+    get:
+      operationId: establishment
+      summary: Establishment
+      description: Requires `m24:staff_read`.
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /establishment/proposals:
+    post:
+      operationId: headcountPropose
+      summary: Headcount propose
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeadcountProposal'
+  /establishment/proposals/{id}/decision:
+    post:
+      operationId: headcountDecide
+      summary: Headcount decide
+      description: Requires `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
   /organisation:
     get:
       operationId: organisation
@@ -775,6 +964,629 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /positions/{id}/freeze:
+    post:
+      operationId: positionFreeze
+      summary: Position freeze
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepNote'
+  /positions/{id}/unfreeze:
+    post:
+      operationId: positionUnfreeze
+      summary: Position unfreeze
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepNote'
+  /contracts/{id}/end:
+    post:
+      operationId: contractEnd
+      summary: Contract end
+      description: Requires `m24:contract_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:contract_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndRequest'
+  /departments/{id}/close:
+    post:
+      operationId: departmentClose
+      summary: Department close
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepNote'
+  /domain-steps:
+    get:
+      operationId: domainSteps
+      summary: Domain steps
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /domain-steps/{id}/decision:
+    post:
+      operationId: domainStepDecide
+      summary: Domain step decide
+      description: Requires a read permission checked in the service.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepDecision'
+  /shift-templates/{id}/retire:
+    post:
+      operationId: templateRetire
+      summary: Template retire
+      description: Requires `m24:roster_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateStep'
+  /shift-templates/{id}/activate:
+    post:
+      operationId: templateActivate
+      summary: Template activate
+      description: Requires `m24:roster_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateStep'
+  /periods/{id}/lock:
+    post:
+      operationId: periodLock
+      summary: Period lock
+      description: Requires `m24:payroll_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockRequest'
+  /contracts/{id}/renew:
+    post:
+      operationId: contractRenew
+      summary: Contract renew
+      description: Requires `m24:contract_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:contract_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenewRequest'
+  /changes/{id}/apply:
+    post:
+      operationId: changeApply
+      summary: Change apply
+      description: Requires `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/onboarding:
+    get:
+      operationId: onboardingChecklist
+      summary: Onboarding checklist
+      description: Requires `m24:staff_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: onboardingSave
+      summary: Onboarding save
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistRequest'
+  /staff/{id}/onboarding/steps:
+    post:
+      operationId: onboardingStep
+      summary: Onboarding step
+      description: Requires a read permission checked in the service.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistStep'
+  /roster-swaps/{id}/accept:
+    post:
+      operationId: swapAccept
+      summary: Swap accept
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwapAccept'
+  /shifts/{id}/overtime-worked:
+    post:
+      operationId: overtimeWorked
+      summary: Overtime worked
+      description: Requires `m24:attendance_capture`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:attendance_capture
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /shifts/{id}/overtime-paid:
+    post:
+      operationId: overtimePaid
+      summary: Overtime paid
+      description: Requires `m24:payroll_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /payments/{id}/resend:
+    post:
+      operationId: paymentResend
+      summary: Payment resend
+      description: Requires `m24:payment_instruct`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payment_instruct
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
+  /credentials/{id}/renew:
+    post:
+      operationId: credentialRenew
+      summary: Credential renew
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenewCredential'
   /payment-account-changes:
     get:
       operationId: accountChanges
@@ -853,6 +1665,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /staff/{id}/details:
+    post:
+      operationId: staffDetails
+      summary: Staff details
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetailsRequest'
   /staff/{id}/payment-account:
     post:
       operationId: account
@@ -972,6 +1819,202 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Invalid'
+  /staff/{id}/card:
+    post:
+      operationId: issueCard
+      summary: Issue card
+      description: Requires `m24:staff_manage`. Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed
+        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured
+        until the installation key is set.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - revision
+                - token
+                properties:
+                  status:
+                    type: string
+                  revision:
+                    type: integer
+                  token:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/card/revoke:
+    post:
+      operationId: revokeCard
+      summary: Revoke card
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - revision
+                properties:
+                  status:
+                    type: string
+                  revision:
+                    type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/card:
+    get:
+      operationId: myCard
+      summary: My card
+      description: 'Requires `staff:self_profile`. The signed-in person''s own card: `status` NOT_ISSUED, ACTIVE or REVOKED, and the `token` to
+        print when ACTIVE.'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /me/workspace:
+    get:
+      operationId: myWorkspace
+      summary: My workspace
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: chooseWorkspace
+      summary: Choose workspace
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceChoice'
+  /public/card-verification:
+    get:
+      operationId: verifyCard
+      summary: Verify card
+      description: 'Public, no sign-in: checks a printed staff card''s QR token. `valid` is true only when the signature matches this installation,
+        the card revision is current and not revoked, and the employment is ACTIVE. When the card is current the answer shows only what the card
+        itself shows: `staffNumber`, `name`, `jobTitle`, `department`, `issuedAt`, `employmentCurrent`. Any other case answers `{valid:false}`
+        without a reason. 503 card_signing_not_configured until the installation key is set.'
+      responses:
+        '200':
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - valid
+                properties:
+                  valid:
+                    type: boolean
+                  employmentCurrent:
+                    type: boolean
+                  staffNumber:
+                    type: string
+                  name:
+                    type: string
+                  jobTitle:
+                    type:
+                    - string
+                    - 'null'
+                  department:
+                    type:
+                    - string
+                    - 'null'
+                  issuedAt:
+                    type: string
+        '503':
+          description: card_signing_not_configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 200
   /gate/access:
     get:
       operationId: gateAccess
@@ -1173,6 +2216,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SelfLeaveIn'
+  /me/leave-requests/{id}/withdraw:
+    post:
+      operationId: withdrawMyLeave
+      summary: Withdraw my leave
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfLeaveWithdrawIn'
   /shift-templates:
     get:
       operationId: templates
@@ -1777,6 +2855,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AttendanceRequest'
+  /on-duty/now:
+    get:
+      operationId: onDutyNow
+      summary: On duty now
+      description: Requires `m24:on_duty_read`.
+      x-permission: m24:on_duty_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /attendance/overlaps:
     get:
       operationId: attendanceOverlaps
@@ -2628,6 +3723,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /payments:
+    get:
+      operationId: paymentList
+      summary: Payment list
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /payments/{id}/confirmation:
     post:
       operationId: confirm
@@ -3040,6 +4158,22 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/IssueRequest'
+    get:
+      operationId: visitorPasses
+      summary: Visitor passes
+      description: Requires a read permission checked in the service.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /visitors/passes/{code}:
     get:
       operationId: findVisitorPass
@@ -3266,7 +4400,8 @@ paths:
     get:
       operationId: staffRecords
       summary: Staff records
-      description: Requires `m24:staff_read`.
+      description: 'Requires `m24:staff_read`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
+        and are left out of a list that names no kind.'
       parameters:
       - name: kind
         in: query
@@ -3313,7 +4448,8 @@ paths:
     post:
       operationId: staffRecordCreate
       summary: Staff record create
-      description: Requires `m24:staff_manage`.
+      description: 'Requires `m24:staff_manage`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
+        and are left out of a list that names no kind.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:staff_manage
@@ -3342,7 +4478,8 @@ paths:
     post:
       operationId: staffRecordStep
       summary: Staff record step
-      description: Requires `m24:staff_approve`.
+      description: 'Requires `m24:staff_approve`. Kinds medical, exposures and dosimetry are occupational-health records: they also require `m24:confidential_read`
+        and are left out of a list that names no kind.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3373,6 +4510,65 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StepRequest'
+  /me/staff-records/{id}/steps:
+    post:
+      operationId: myStaffRecordStep
+      summary: My staff record step
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepRequest'
+  /staff-records/fitness:
+    get:
+      operationId: staffFitness
+      summary: Staff fitness
+      description: Requires `m24:staff_read`.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /bank-layouts:
     get:
       operationId: bankLayouts
@@ -3767,6 +4963,99 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /staff/{id}/grade-assignments:
+    get:
+      operationId: gradeAssignments
+      summary: Grade assignments
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: gradeAssignmentPropose
+      summary: Grade assignment propose
+      description: Requires `m24:payroll_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradeAssignmentRequest'
+  /grade-assignments/{id}/decision:
+    post:
+      operationId: gradeAssignmentDecide
+      summary: Grade assignment decide
+      description: Requires `m24:payroll_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
   /advances:
     get:
       operationId: advances
@@ -3932,6 +5221,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StopRequest'
+  /advances/{id}/pay-out:
+    post:
+      operationId: advancePayOut
+      summary: Advance pay out
+      description: Requires `m24:payment_instruct`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payment_instruct
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayOutRequest'
   /advances/{id}/repayments:
     post:
       operationId: advanceRepayment
@@ -4386,6 +5710,450 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AnswerRequest'
+  /allowance-types:
+    get:
+      operationId: allowanceTypes
+      summary: Allowance types
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 100
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: allowanceTypePropose
+      summary: Allowance type propose
+      description: Requires `m24:rules_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:rules_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowanceTypeRequest'
+  /allowance-types/{id}:
+    get:
+      operationId: allowanceType
+      summary: Allowance type
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /allowance-types/{id}/decision:
+    post:
+      operationId: allowanceTypeDecide
+      summary: Allowance type decide
+      description: Requires a read permission checked in the service.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogueDecision'
+  /overtime-rates:
+    get:
+      operationId: overtimeRates
+      summary: Overtime rates
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 100
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: overtimeRatePropose
+      summary: Overtime rate propose
+      description: Requires `m24:rules_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:rules_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OvertimeRateRequest'
+  /overtime-rates/{id}:
+    get:
+      operationId: overtimeRate
+      summary: Overtime rate
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /overtime-rates/{id}/decision:
+    post:
+      operationId: overtimeRateDecide
+      summary: Overtime rate decide
+      description: Requires a read permission checked in the service.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogueDecision'
+  /declarations:
+    get:
+      operationId: declarations
+      summary: Declarations
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 100
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: declarationPrepare
+      summary: Declaration prepare
+      description: Requires `m24:payroll_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m24:payroll_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclarationRequest'
+  /declarations/{id}:
+    get:
+      operationId: declaration
+      summary: Declaration
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /declarations/{id}/filing:
+    post:
+      operationId: declarationFile
+      summary: Declaration file
+      description: Requires `m24:payroll_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FilingRequest'
+  /runs/{id}/declaration-return:
+    get:
+      operationId: declarationReturn
+      summary: Declaration return
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /runs/{id}/journal:
+    get:
+      operationId: payJournal
+      summary: Pay journal
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /payroll-reports/summary:
+    get:
+      operationId: payrollReportSummary
+      summary: Payroll report summary
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: months
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 6
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
 components:
   securitySchemes:
     oidc:
@@ -4561,6 +6329,113 @@ components:
           type: string
         accountMask:
           type: string
+    DetailsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        givenName:
+          type: string
+        familyName:
+          type: string
+        sex:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        nationality:
+          type: string
+        idCard:
+          type: string
+        maritalStatus:
+          type: string
+      required:
+      - expectedVersion
+    HeadcountProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        positionId:
+          type: string
+          format: uuid
+        plannedHeadcount:
+          type: integer
+        reason:
+          type: string
+    StepNote:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+    EndRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+    StepDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+      required:
+      - expectedVersion
+      - approve
+    RenewRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        effectiveTo:
+          type: string
+          format: date
+        baseAmount:
+          type: string
+    ChecklistRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        startDate:
+          type: string
+          format: date
+        mentorStaffId:
+          type: string
+          format: uuid
+        identityCard:
+          type: boolean
+        diploma:
+          type: boolean
+        medical:
+          type: boolean
+        badge:
+          type: boolean
+        induction:
+          type: boolean
+      required:
+      - identityCard
+      - diploma
+      - medical
+      - badge
+      - induction
+    ChecklistStep:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        action:
+          type: string
+      required:
+      - expectedVersion
     TemplateRequest:
       type: object
       additionalProperties: false
@@ -4780,6 +6655,30 @@ components:
         toDate:
           type: string
           format: date
+    SelfLeaveWithdrawIn:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
+      required:
+      - expectedVersion
+    TemplateStep:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+    SwapAccept:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+      required:
+      - expectedVersion
     RuleSetRequest:
       type: object
       additionalProperties: false
@@ -4862,6 +6761,14 @@ components:
           type: string
       required:
       - success
+    LockRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+      required:
+      - expectedVersion
     Change:
       type: object
       additionalProperties: false
@@ -4971,6 +6878,33 @@ components:
       required:
       - expectedVersion
       - approve
+    WorkspaceChoice:
+      type: object
+      additionalProperties: false
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+        positionId:
+          type: string
+          format: uuid
+        shiftTemplateId:
+          type: string
+          format: uuid
+    RenewCredential:
+      type: object
+      additionalProperties: false
+      properties:
+        number:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
+        documentRef:
+          type: string
     IssueRequest:
       type: object
       additionalProperties: false
@@ -5099,6 +7033,21 @@ components:
           type: string
       required:
       - expectedVersion
+    GradeAssignmentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        gradeId:
+          type: string
+          format: uuid
+        step:
+          type: integer
+        effectiveFrom:
+          $ref: '#/components/schemas/java.time.LocalDate'
+        reason:
+          type: string
+      required:
+      - step
     AdvanceRequest:
       type: object
       additionalProperties: false
@@ -5223,6 +7172,95 @@ components:
           type: string
       required:
       - expectedVersion
+    PayOutRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reference:
+          type: string
+      required:
+      - expectedVersion
+    AllowanceTypeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        nameEn:
+          type: string
+        nameFr:
+          type: string
+        usualAmount:
+          type: string
+        taxable:
+          $ref: '#/components/schemas/Boolean'
+        reason:
+          type: string
+    OvertimeRateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        nameEn:
+          type: string
+        nameFr:
+          type: string
+        extraPercent:
+          type: string
+        reason:
+          type: string
+        band:
+          type: string
+    CatalogueDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        decision:
+          type: string
+        note:
+          type: string
+      required:
+      - expectedVersion
+    DeclarationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        month:
+          type: string
+          format: date
+        amount:
+          type: string
+        currency:
+          type: string
+        runId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        receiptRef:
+          type: string
+    FilingRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        filed:
+          type: boolean
+        receiptRef:
+          type: string
+        note:
+          type: string
+      required:
+      - expectedVersion
+      - filed
 x-permissions:
   vocabulary:
   - m24:attendance_capture
@@ -5236,6 +7274,7 @@ x-permissions:
   - m24:leave_decide
   - m24:leave_read
   - m24:leave_request
+  - m24:on_duty_read
   - m24:overtime_authorize
   - m24:payment_confirm
   - m24:payment_instruct

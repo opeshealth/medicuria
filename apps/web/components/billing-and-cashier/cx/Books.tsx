@@ -131,9 +131,10 @@ export function Ledger(){
     fields:[{k:"kind",label:w("Kind"),type:"select",options:[{v:"BANK_DEPOSIT",l:w("Deposit to bank")},{v:"INTERNAL_TRANSFER",l:w("Internal transfer")},{v:"PETTY_CASH",l:w("Petty cash")}],def:"INTERNAL_TRANSFER"},
      {k:"from",label:w("From"),type:"select",options:accOpts},{k:"to",label:w("To"),type:"select",options:accOpts},
      {k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:cur||(Object.keys(digits).length===1?Object.keys(digits)[0]:undefined)},
-     {k:"amt",label:w("Amount"),type:"money"},{k:"ref",label:w("Slip or transaction number"),type:"text"}],
+     {k:"amt",label:w("Amount"),type:"money"},{k:"fee",label:w("Fee"),type:"money",optional:true,def:"0"},{k:"ref",label:w("Slip or transaction number"),type:"text"}],
     run:async o=>{const mm=toMinor(o.amt,decimalsFor(digits,o.cur));if(!mm.ok||mm.minor<=0)return w("Fill in:")+" "+w("Amount");if(o.from===o.to)return w("The two accounts must be different");
-     const r=await call("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+     const fm=o.fee&&o.fee.trim()?toMinor(o.fee,decimalsFor(digits,o.cur)):{ok:true as const,minor:0};if(!fm.ok||fm.minor<0||fm.minor>=mm.minor)return w("Fill in:")+" "+w("Fee");
+     const r=await call("POST","ledger/transfers",{body:{kind:o.kind,fromAccountCode:o.from,toAccountCode:o.to,amountMinor:mm.minor,currency:o.cur,reference:o.ref.trim(),...(fm.minor>0?{feeMinor:fm.minor}:{})}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
   const printAct=(aid:string,label:string,icon:React.ReactNode,path:(o:Record<string,string>)=>string,title:string,fields:{k:string;label:string;type:"select"|"datetime";options?:{v:string;l:string}[]}[]):Act=>({id:aid,label:w(label),icon,
    form:{title:w(title),ok:w("Preview and print"),icon:<Printer aria-hidden="true"/>,fields,run:async o=>{if(o.a&&o.b&&Date.parse(o.b)<=Date.parse(o.a))return w("The end is before the start");
     const e=await pr.print(path(o),w(title),o.a?{from:new Date(o.a).toISOString(),until:new Date(o.b).toISOString()}:{});return e?refusal(w,e):"";}}});
@@ -147,7 +148,7 @@ export function Ledger(){
  else if(tab==="Months"){const rows=listOf(periods.data?.items);
   const lock:Act={id:"lock",label:w("Lock a month"),icon:<Lock aria-hidden="true"/>,kind:"p",disabled:can?undefined:w("Your job does not post to the books."),
    form:{title:w("Lock a month"),ok:w("Lock month"),info:w("For good: entries dated in a locked month are refused from now on."),
-    fields:[{k:"per",label:w("Month (YYYY-MM)"),type:"text"},{k:"n",label:w("Note"),type:"area",optional:true}],
+    fields:[{k:"per",label:w("Month (YYYY-MM)"),type:"text"},{k:"c",label:w("Trial balance checked and reconciliations closed"),type:"check"},{k:"n",label:w("Note"),type:"area",optional:true}],
     run:async o=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(o.per.trim()))return w("Fill in:")+" "+w("Month (YYYY-MM)");
      const r=await call("POST","ledger/periods",{body:{period:o.per.trim(),note:o.n.trim()||undefined}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
   body=<Card>{periods.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
@@ -163,7 +164,17 @@ export function Ledger(){
    <Card title={w("Compte de résultat · Income statement")}><h3>{w("Income")}</h3>{lines(is.revenues)}<Line a={w("Total income")} b={m(numv(is.totalRevenueMinor))} t/>
     <h3>{w("Expenses")}</h3>{lines(is.expenses)}<Line a={w("Total expenses")} b={m(numv(is.totalExpenseMinor))} t/><Line a={w("Result")} b={m(numv(is.netIncomeMinor))} t/>
     <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void printSt("result",w("Compte de résultat · Income statement"))}/></Row></Card></Grid2>
-   <Note>{w("A simplified layout. The official SYSCOHADA line structure, cash-flow table and notes are not built.")}</Note></>;}
+   {(()=>{const sy=(stm.data?.syscohada??{}) as R,bl=(sy.bilan??{}) as R,cr=(sy.compteDeResultat??{}) as R;
+     const ol=(l:unknown)=>listOf(l).map(r=><Line key={str(r.ref)} a={str(r.ref)+" "+(lang==="fr"?str(r.labelFr):str(r.labelEn))} b={m(numv(r.amountMinor))}/>);
+     const un=[...listOf(bl.unmappedAccounts as unknown),...listOf(cr.unmappedAccounts as unknown)].map(x=>String(x));
+     return <><Grid2><Card title={w("Bilan SYSCOHADA")}><h3>{w("Assets")}</h3>{ol(bl.left)}<Line a={w("Total assets")} b={m(numv(bl.totalActifMinor))} t/>
+      <h3>{w("Equity and debts")}</h3>{ol(bl.right)}<Line a={w("Total equity and debts")} b={m(numv(bl.totalPassifMinor))} t/>
+      <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void printSt("bilan",w("Bilan SYSCOHADA"))}/></Row></Card>
+     <Card title={w("Compte de résultat SYSCOHADA")}><h3>{w("Income")}</h3>{ol(cr.left)}<Line a={w("Total income")} b={m(numv(cr.totalIncomeMinor))} t/>
+      <h3>{w("Expenses")}</h3>{ol(cr.right)}<Line a={w("Total expenses")} b={m(numv(cr.totalChargesMinor))} t/><Line a={w("Result")} b={m(numv(cr.netResultMinor))} t/>
+      <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy} reason={w("Working…")} onClick={()=>void printSt("result",w("Compte de résultat SYSCOHADA"))}/></Row></Card></Grid2>
+     {un.length>0&&<Note tone="warn">{w("Accounts not mapped to a SYSCOHADA line (Billing setup):")} {un.join(", ")}</Note>}
+     {(()=>{const v=(stm.data?.vatSummary??{}) as R;return <Card title={w("VAT position")}><Line a={w("VAT collected (4432)")} b={m(numv(v.tvaCollectedMinor))}/><Line a={w("VAT on purchases (445)")} b={m(numv(v.tvaDeductibleMinor))}/><Line a={w("VAT to pay")} b={m(numv(v.tvaNetPayableMinor))} t/></Card>;})()}</>;})()}</>;}
  const bal=tb.map(r=>[r.code+" "+r.name,Math.abs(r.d-r.c)] as [string,number]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
  const held=tb.filter(r=>r.cls==="5").map(r=>[r.name||r.code,r.d-r.c] as [string,number]).filter(x=>x[1]>0);
  return <Page>

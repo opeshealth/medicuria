@@ -533,10 +533,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      })}/>}
    {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
   </section>
-  <StockFormBar page={page} lang={lang}/>
+  <StockFormBar page={page} lang={lang} row={sel ?? undefined}/>
   {(page === "stock-ledger" || page === "reports") && <FinancePostingButton lang={lang}/>}
   {sel && <DetailPanel row={sel} lang={lang} w={w} onClose={() => setSel(null)}>
-   <StockFormBar page={page} lang={lang} record refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>
+   <StockFormBar page={page} lang={lang} record row={sel} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>
    {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "donations" && str(sel.status) === "RECEIVED" && <DecisionButtons label={lang === "fr" ? "Approuver le don" : "Approve donation"} path={OFFICE + "donations/" + str(sel.donationId) + "/decision"} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -554,8 +554,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
     <div className={css.cardHead}><h2>{(lang === "fr" ? "Budget de la catégorie " : "Category budget ") + str(sel.costCentre)}</h2></div>
     <Table caption={lang === "fr" ? "Budget de la catégorie" : "Category budget"} cols={lang === "fr" ? ["Budget", "Engagé", "Reste"] : ["Budget", "On order", "Left"]}
      rows={[{key: "b", cells: [money(sel.limitMinor, sel.currency, lang), money(sel.committedMinor, sel.currency, lang), money(sel.remainingMinor, sel.currency, lang)]}]}/>
-    <Table caption={lang === "fr" ? "Commandes de la catégorie" : "Orders in this category"} cols={lang === "fr" ? ["Commande", "Fournisseur", "Montant", "État"] : ["Order", "Supplier", "Amount", "State"]} rows={[]}/>
-    <p className={css.line} role="status">{lang === "fr" ? "Non connecté : la lecture des commandes ne donne pas encore leur catégorie de budget." : "Not connected: the orders read does not give their budget category yet."}</p>
+    <BudgetOrders costCentre={str(sel.costCentre)} currency={str(sel.currency)} lang={lang}/>
    </section>}
    {page === "period-close" && <p className={css.line}>{lang === "fr" ? "Utilisez les boutons ci-dessous." : "Use the buttons below."}</p>}
   </DetailPanel>}
@@ -964,8 +963,9 @@ function RestrictedAreasPanel({lang}: {lang: Lang}) {
  </section>;
 }
 /** Supplier performance from recorded receipts (on-time stays honest: no due dates are recorded). */
-/** The drawn Reports charts: Ordered by supplier (purchase orders per supplier, GET M21 office orders) and By department (requisitions
- * per cost centre, GET M21 office requisitions), both m21:read. On-time delivery stays "Not connected": no order records a due date. */
+/** The drawn Reports charts: Ordered by supplier (purchase orders per supplier, GET M21 office orders), On time delivery, % (GET M21 office
+ * delivery-performance: first receipt on or before the due date recorded on the order, plus the hospital's grace days) and By department
+ * (requisitions per cost centre, GET M21 office requisitions), all m21:read. */
 function ReportCharts({lang}: {lang: Lang}) {
  const fr = lang === "fr";
  const [orders, setOrders] = useState<Read>({state: "loading"});
@@ -980,7 +980,7 @@ function ReportCharts({lang}: {lang: Lang}) {
  const card = (en: string, frw: string, node: ReactNode) => <section key={en} className={css.card} aria-label={fr ? frw : en}><div className={css.cardHead}><h2>{fr ? frw : en}</h2></div>{node}</section>;
  return <div className={css.grid}>
   {card("Ordered by supplier", "Commandé par fournisseur", body(orders, fr ? "Commandé par fournisseur" : "Ordered by supplier", r => str(r.supplierTitle) || str(r.supplierRef)))}
-  {card("On time delivery, %", "Livraison à temps, %", <p className={css.line} role="status">{fr ? "Non connecté : aucune commande n’enregistre de date de livraison prévue." : "Not connected: no order records a due delivery date yet."}</p>)}
+  {card("On time delivery, %", "Livraison à temps, %", <OnTimeDelivery lang={lang}/>)}
   {card("By department", "Par service", body(reqs, fr ? "Par service" : "By department", r => str(r.costCentre)))}
  </div>;
 }
@@ -1028,3 +1028,40 @@ function KpiPanel({lang}: {lang: Lang}) {
 }
 
 export {stockHref};
+
+/** Orders committed against one budget category (GET M21 office budgets/orders), in the drawn budget detail table. */
+function BudgetOrders({costCentre, currency, lang}: {costCentre: string; currency: string; lang: Lang}) {
+ const fr = lang === "fr";
+ const [read, setRead] = useState<Read>({state: "loading"});
+ useEffect(() => { let live = true; setRead({state: "loading"});
+  void readRows(BUY + "budgets/orders?costCentre=" + encodeURIComponent(costCentre) + "&currency=" + encodeURIComponent(currency) + "&limit=100").then(r => { if (live) setRead(r); });
+  return () => { live = false; }; }, [costCentre, currency]);
+ const caption = fr ? "Commandes de la catégorie" : "Orders in this category";
+ const cols = fr ? ["Commande", "Fournisseur", "Montant", "État"] : ["Order", "Supplier", "Amount", "State"];
+ const rows = read.state === "ok" ? read.rows.map(r => ({key: str(r.itemId), cells: [str(r.purchaseRef), str(r.supplierTitle) || str(r.supplierRef), money(r.amountMinor, r.currency, lang), str(r.state)]})) : [];
+ return <>
+  <Table caption={caption} cols={cols} rows={rows}/>
+  {read.state === "loading" && <p className={css.line} role="status">{fr ? "Chargement…" : "Loading…"}</p>}
+  {read.state === "failed" && <p className={css.line} role="status">{fr ? "Les commandes de cette catégorie n’ont pas pu être lues." : "The orders of this category could not be read."}</p>}
+  {read.state === "ok" && read.rows.length === 0 && <p className={css.line} role="status">{fr ? "Aucune commande dans cette catégorie." : "No order in this category."}</p>}
+ </>;
+}
+
+/** On-time delivery, % (GET M21 office delivery-performance): overall and per supplier. Orders with no due date are not counted. */
+function OnTimeDelivery({lang}: {lang: Lang}) {
+ const fr = lang === "fr";
+ const [read, setRead] = useState<{state: "loading"} | {state: "failed"} | {state: "ok"; value: Row}>({state: "loading"});
+ useEffect(() => { let live = true;
+  void call<Row>(BUY + "delivery-performance").then(v => { if (live) setRead({state: "ok", value: v}); }, () => { if (live) setRead({state: "failed"}); });
+  return () => { live = false; }; }, []);
+ if (read.state === "loading") return <p className={css.line} role="status">{fr ? "Chargement…" : "Loading…"}</p>;
+ if (read.state === "failed") return <p className={css.line} role="status">{fr ? "Ce graphique n’a pas pu être lu. Cela ne signifie pas qu’il est vide." : "This chart could not be read. This does not mean it is empty."}</p>;
+ const v = read.value; const pct = num(v.onTimePercent);
+ const by = (Array.isArray(v.bySupplier) ? v.bySupplier as Row[] : []).filter(r => num(r.onTimePercent) !== null)
+  .map(r => [str(r.supplierTitle) || str(r.supplierRef), num(r.onTimePercent) ?? 0] as [string, number]).slice(0, 10);
+ if (pct === null) return <p className={css.line} role="status">{fr ? "Aucune livraison avec une date prévue n’est encore reçue." : "No delivery with a due date has been received yet."}</p>;
+ return <>
+  <p className={css.line}>{(fr ? "À temps : " : "On time: ") + new Intl.NumberFormat(fr ? "fr-FR" : "en-GB", {maximumFractionDigits: 1}).format(pct) + " %"}</p>
+  {by.length > 0 && <Bars label={fr ? "Livraison à temps, %" : "On time delivery, %"} data={by}/>}
+ </>;
+}

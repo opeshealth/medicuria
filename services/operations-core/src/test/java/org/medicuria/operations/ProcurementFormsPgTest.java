@@ -1,0 +1,178 @@
+package org.medicuria.operations;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/** V980 drawn procurement forms on real PostgreSQL with the restricted NOBYPASSRLS runtime role. Synthetic fixtures only. */
+final class ProcurementFormsPgTest {
+ final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),maker=UUID.randomUUID(),checker=UUID.randomUUID();
+ void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(
+  System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),
+  System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));}
+ ProcurementFormsService svc(){
+  DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+   System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var jdbc=new JdbcTemplate(ds);
+  var store=new OperationsStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
+  var p=new ProcurementService(store,jdbc);
+  return new ProcurementFormsService(store,jdbc,p,new ProcurementExtService(store,jdbc,p),new StockRequestService(store,jdbc));
+ }
+ OperationWorkflow.Actor actor(UUID u,String...g){return new OperationWorkflow.Actor(u,cell,facility,Set.of(g));}
+ UUID item(String module,String type,String status,UUID by,String fields){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,?,?,?,1,?,?,?::jsonb)",id,cell,facility,module,type,status,by,by,fields);
+  return id;
+ }
+ long count(String sql,Object...args){return admin().queryForObject(sql,Long.class,args);}
+
+ @Test void supplierRegistrationWaitsForASecondPersonIsIdempotentAuditedAndAppendOnly(){
+  ready();var s=svc();
+  var cmd=UUID.randomUUID();
+  var req=new ProcurementFormsService.SupplierRequest("Synthetic Supplies SARL","Gloves",null,"Contact A","600000000",null,"Douala","M0123456789A","2030-01-01",cmd);
+  assertThrows(WorkflowViolation.class,()->s.registerSupplier(actor(maker,"m21:read"),req));
+  var f=s.registerSupplier(actor(maker,"m21:create"),req);
+  assertEquals("PENDING",f.get("state"));
+  assertEquals(f.get("formId"),s.registerSupplier(actor(maker,"m21:create"),req).get("formId"),"retry makes no duplicate");
+  UUID sup=UUID.fromString(String.valueOf(f.get("subjectId")));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.items WHERE id=? AND record_type='SUPPLIER'",sup));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_supplier_documents WHERE supplier_id=? AND doc_kind='REGISTRATION'",sup));
+  // The recorder cannot approve; the box must be ticked; another person approves once.
+  var self=assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(maker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID())));
+  assertTrue(self.getMessage().contains("second_person_required"),self.getMessage());
+  assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(false,null,UUID.randomUUID())));
+  var ac=UUID.randomUUID();
+  assertEquals("SIGNED",s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,ac)).get("state"));
+  assertEquals("SIGNED",s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,ac)).get("state"),"retry of the approval");
+  assertThrows(WorkflowViolation.class,()->s.approveSupplier(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.ApprovalRequest(true,null,UUID.randomUUID())));
+  assertTrue(count("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND action LIKE 'PROCUREMENT_FORM_%'",facility)>=2);
+  assertTrue(count("SELECT count(*) FROM medicuria_operations.outbox WHERE facility_id=? AND event_type LIKE 'PROCUREMENT_FORM_%'",facility)>=2);
+  // The database refuses an edit or delete, even for the admin.
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.procurement_office_forms SET fields='{}'::jsonb WHERE facility_id=?",facility));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.procurement_office_forms WHERE facility_id=?",facility));
+  // The database refuses the recorder as signer when the stamp does not allow it.
+  assertThrows(Exception.class,()->admin().update("INSERT INTO medicuria_operations.procurement_office_forms(form_id,cell_id,facility_id,form_kind,subject_id,"
+   +"needs_sign,single_person_allowed,state,recorded_by,command_id,signed_by,signed_at,sign_command_id) VALUES(?,?,?,'SUPPLIER_EDIT',?,true,false,'SIGNED',?,?,?,now(),?)",
+   UUID.randomUUID(),cell,facility,sup,maker,UUID.randomUUID(),maker,UUID.randomUUID()));
+  // Another facility sees nothing.
+  assertTrue(s.list(new OperationWorkflow.Actor(checker,cell,UUID.randomUUID(),Set.of("m21:read")),null,null,50).isEmpty());
+ }
+
+ @Test void supplierChangeNeedsConfirmationAndARefusalNeedsAReason(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_DRAFT",maker,"{\"title\":\"synthetic supplier\"}");
+  var e=s.editSupplier(actor(maker,"m21:create"),sup,new ProcurementFormsService.SupplierEditRequest(null,null,null,"699999999",null,null,null,UUID.randomUUID()));
+  assertEquals("PENDING",e.get("state"));
+  assertThrows(WorkflowViolation.class,()->s.editSupplier(actor(maker,"m21:create"),sup,new ProcurementFormsService.SupplierEditRequest(null,null,"B",null,null,null,null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(false," ",UUID.randomUUID())));
+  assertEquals("REFUSED",s.decideSupplierChange(actor(checker,"m21:qualify"),sup,new ProcurementFormsService.DecisionRequest(false,"number not verified",UUID.randomUUID())).get("state"));
+  var t=s.statementTotal(actor(checker,"m21:match"),sup,new ProcurementFormsService.StatementTotalRequest(125000L,"XAF",UUID.randomUUID()));
+  assertEquals(125000L,((Number)t.get("amountMinor")).longValue());
+  s.statementTotal(actor(checker,"m21:match"),sup,new ProcurementFormsService.StatementTotalRequest(126000L,"XAF",UUID.randomUUID()));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE subject_id=? AND form_kind='STATEMENT_TOTAL'",sup),"a new figure is a new row");
+ }
+
+ @Test void contractExtendsForwardOnlyAndEndsOnce(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID ct=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.procurement_supplier_contracts(contract_id,cell_id,facility_id,supplier_id,contract_ref,currency,valid_from,valid_until,recorded_by)"
+   +" VALUES(?,?,?,?,?,'XAF','2026-01-01','2026-12-31',?)",ct,cell,facility,sup,"CT-"+ct.toString().substring(0,8),maker);
+  var a=actor(checker,"m21:configure");
+  assertThrows(WorkflowViolation.class,()->s.extendContract(a,ct,new ProcurementFormsService.ContractExtendRequest("2026-06-30","x",UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.extendContract(a,ct,new ProcurementFormsService.ContractExtendRequest("2027-12-31"," ",UUID.randomUUID())));
+  s.extendContract(a,ct,new ProcurementFormsService.ContractExtendRequest("2027-12-31","renewed",UUID.randomUUID()));
+  s.endContract(a,ct,new ProcurementFormsService.ReasonRequest("supplier closed",UUID.randomUUID()));
+  assertThrows(WorkflowViolation.class,()->s.endContract(a,ct,new ProcurementFormsService.ReasonRequest("again",UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.extendContract(a,ct,new ProcurementFormsService.ContractExtendRequest("2028-12-31","late",UUID.randomUUID())));
+  assertEquals("2026-12-31",admin().queryForObject("SELECT valid_until::text FROM medicuria_operations.procurement_supplier_contracts WHERE contract_id=?",String.class,ct),
+   "the signed contract row is never changed");
+ }
+
+ /** An order of 1000 XAF (one line, 10 x 100), goods accepted by {@code maker}, invoice recorded by {@code maker}, ordered by {@code maker}. */
+ UUID order(long invoiced){
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID req=item("M21","REQUISITION","RECEIVED",maker,"{\"title\":\"synthetic requisition\"}");
+  var j=admin();String n=req.toString().substring(0,8);
+  j.update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'gloves',10,100,?)",
+   UUID.randomUUID(),cell,facility,req,maker);
+  j.update("INSERT INTO medicuria_operations.procurement_orders(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency,state) VALUES(?,?,?,?,?,1000,'XAF','RECEIVED')",
+   cell,facility,req,sup.toString(),"PO-"+n);
+  j.update("INSERT INTO medicuria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest)"
+   +" VALUES(?,?,?,?,'M21','ORDER','APPROVED','ORDERED',1,?,?,repeat('a',64))",UUID.randomUUID(),cell,facility,req,maker,UUID.randomUUID());
+  UUID rc=UUID.randomUUID();
+  j.update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('b',64),?)",
+   rc,cell,facility,req,"GRN-"+n,maker);
+  j.update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code) VALUES(?,?,?,?,1,10,10,'GOOD')",
+   rc,cell,facility,req);
+  j.update("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) VALUES(?,?,?,?,?,?,'XAF',?)",
+   UUID.randomUUID(),cell,facility,req,"INV-"+n,invoiced,maker);
+  return req;
+ }
+
+ @Test void threeWayMatchIsDecidedBySomeoneElseWithinTheToleranceAndOnce(){
+  ready();var s=svc();
+  UUID ok=order(1010),off=order(1500);
+  var self=assertThrows(WorkflowViolation.class,()->s.match(actor(maker,"m21:match"),ok,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID())));
+  assertTrue(self.getMessage().contains("match_segregation_denied")||self.getMessage().contains("second_person_required"),self.getMessage());
+  var m=s.match(actor(checker,"m21:match"),ok,new ProcurementFormsService.MatchRequest("ok",UUID.randomUUID()));
+  assertTrue(String.valueOf(m.get("fields")).contains("\"MATCHED\""),String.valueOf(m.get("fields")));
+  assertThrows(WorkflowViolation.class,()->s.match(actor(checker,"m21:match"),ok,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID())));
+  var d=s.match(actor(checker,"m21:match"),off,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID()));
+  assertTrue(String.valueOf(d.get("fields")).contains("\"DIFFERENCE\""),String.valueOf(d.get("fields")));
+ }
+
+ @Test void orderIsApprovedOnceBySomeoneElseAndCannotBeCancelledAfterReceipt(){
+  ready();var s=svc();
+  UUID o=order(1000);
+  assertThrows(WorkflowViolation.class,()->s.decideOrder(actor(maker,"m21:approve"),o,new ProcurementFormsService.DecisionRequest(true,null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.decideOrder(actor(checker,"m21:approve"),o,new ProcurementFormsService.DecisionRequest(false,"",UUID.randomUUID())));
+  var cmd=UUID.randomUUID();
+  var a=s.decideOrder(actor(checker,"m21:approve"),o,new ProcurementFormsService.DecisionRequest(true,null,cmd));
+  assertEquals(a.get("formId"),s.decideOrder(actor(checker,"m21:approve"),o,new ProcurementFormsService.DecisionRequest(true,null,cmd)).get("formId"));
+  assertThrows(WorkflowViolation.class,()->s.decideOrder(actor(UUID.randomUUID(),"m21:approve"),o,new ProcurementFormsService.DecisionRequest(false,"late",UUID.randomUUID())));
+  var c=assertThrows(WorkflowViolation.class,()->s.cancelOrder(actor(maker,"m21:order"),o,new ProcurementFormsService.ReasonRequest("no longer needed",UUID.randomUUID())));
+  assertTrue(c.getMessage().contains("order_received"),c.getMessage());
+ }
+
+ @Test void requisitionIsRecordedWithItsLinesAndARetryMakesNoDuplicate(){
+  ready();var s=svc();
+  UUID gloves=item("M22","STOCK_ITEM","AVAILABLE",maker,"{\"title\":\"Gloves\",\"sku\":\"GLV-1\",\"unit\":\"box\",\"stockClass\":\"CONSUMABLE\"}");
+  var cmd=UUID.randomUUID();
+  var r=new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,null,null,"below reorder level","XAF",cmd);
+  assertThrows(WorkflowViolation.class,()->s.newRequisition(actor(maker,"m21:create"),
+   new ProcurementFormsService.RequisitionRequest(gloves,5L,2500L,null,3L,null,"x","XAF",UUID.randomUUID())));
+  var out=s.newRequisition(actor(maker,"m21:create"),r);
+  assertEquals(12500L,((Number)out.get("amountMinor")).longValue());
+  assertEquals(out.get("itemId"),s.newRequisition(actor(maker,"m21:create"),r).get("itemId"),"retry makes no duplicate");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_lines WHERE item_id=?::uuid",out.get("itemId")));
+ }
+
+ @Test void cancellingAnOrderGivesItsBudgetBackThroughAnAppendOnlyRelease(){
+  ready();var s=svc();
+  UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
+  UUID req=item("M21","REQUISITION","ORDERED",maker,"{\"title\":\"synthetic requisition\"}");
+  String centre="CC-"+req.toString().substring(0,8);var j=admin();
+  j.update("INSERT INTO medicuria_operations.procurement_budgets(cell_id,facility_id,cost_centre,currency,limit_minor,committed_minor) VALUES(?,?,?,'XAF',5000,1000)",cell,facility,centre);
+  j.update("INSERT INTO medicuria_operations.procurement_orders(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency) VALUES(?,?,?,?,?,1000,'XAF')",
+   cell,facility,req,sup.toString(),"PO-"+req.toString().substring(0,8));
+  j.update("INSERT INTO medicuria_operations.procurement_budget_commitments(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) VALUES(?,?,?,?,?,'XAF',1000,?)",
+   UUID.randomUUID(),cell,facility,req,centre,maker);
+  s.cancelOrder(actor(checker,"m21:order"),req,new ProcurementFormsService.ReasonRequest("not needed",UUID.randomUUID()));
+  assertEquals(1000L,count("SELECT released_minor FROM medicuria_operations.procurement_budgets WHERE facility_id=? AND cost_centre=?",facility,centre));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.procurement_budget_releases WHERE item_id=?",req));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.procurement_budgets SET released_minor=0 WHERE facility_id=?",facility));
+ }
+}

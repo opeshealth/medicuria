@@ -129,7 +129,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const printList=()=>preview.open({title:screen.n[lang],table:{columns:[cols[0].l[lang],...cols.slice(1).map(f=>f.l[lang]),r.state],rows:list.map(x=>[shown(x,cols[0])||x.id,...cols.slice(1).map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])}});
  const exportList=()=>csvDownload(screen.id,[[ "", ...cols.map(f=>f.l[lang]),r.state],...list.map(x=>[x.id,...cols.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st])]);
  const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
-  {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string])]},
+  {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string]),
+   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],v] as [string,string]):[])]},
   {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+(l.by?" · "+l.by:""),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string])}]});
 
  const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
@@ -223,7 +224,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
  const row=dialog.kind==="create"?null:dialog.row;
  const title=dialog.kind==="create"?screen.create!.l[lang]:dialog.kind==="act"?dialog.step.l[lang]:dialog.kind==="correct"?r.correct:r.attachFile;
  const fn:((f:Input)=>Promise<ActResult>)|undefined=dialog.kind==="create"?(conn?.create?i=>conn.create!(i,ctx):undefined)
-  :dialog.kind==="act"?(conn?.act?.[dialog.step.id]?i=>conn.act![dialog.step.id]!(dialog.row,i,ctx):undefined):undefined;
+  :dialog.kind==="act"?(conn?.act?.[dialog.step.id]?i=>conn.act![dialog.step.id]!(dialog.row,i,ctx):undefined)
+  :dialog.kind==="correct"?(conn?.correct?i=>conn.correct!(dialog.row,i,ctx):undefined):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
  const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:[];

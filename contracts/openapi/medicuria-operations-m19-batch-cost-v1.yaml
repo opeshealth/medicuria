@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations M19 pharmacy batch cost and margin
+  version: 1.0.0
+  description: >
+    Cost of one delivered batch (from the goods-received line that recorded its batch number, unit cost snapshotted at receipt by
+    V730) and its margin against the ACTIVE M19 tariff of the medicine (DISPENSE mapping on the product code). Read only. Cost comes from the M21 published read ProcurementBatchCosts. Needs
+    m19:read (purchase cost is for the head of pharmacy and finance). Margin is null when either price is missing, the currencies differ, or several deliveries of the batch
+    number cannot be told apart (ambiguous).
+paths:
+  /api/v1/operations/M19/billing/batch-cost:
+    get:
+      operationId: readBatchCost
+      parameters:
+        - {name: batch, in: query, required: true, schema: {type: string, maxLength: 160, pattern: '^[A-Za-z0-9_.:/ -]{1,160}$'}}
+        - {name: product, in: query, required: false, schema: {type: string, maxLength: 80, pattern: '^[A-Za-z0-9_.:-]{1,80}$'}}
+      responses:
+        '200':
+          description: Batch cost and margin
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BatchCost'}
+        '400': {description: invalid_batch or invalid_product}
+        '403': {description: capability_denied}
+components:
+  schemas:
+    BatchCost:
+      type: object
+      required: [batchNo, received, ambiguous]
+      properties:
+        batchNo: {type: string}
+        productCode: {type: [string, 'null']}
+        received: {type: boolean}
+        ambiguous: {type: boolean}
+        supplierRef: {type: [string, 'null']}
+        receiptRef: {type: [string, 'null']}
+        receivedAt: {type: [string, 'null']}
+        unit: {type: [string, 'null']}
+        unitCostMinor: {type: [integer, 'null']}
+        currency: {type: [string, 'null']}
+        chargeCode: {type: [string, 'null']}
+        tariffPriceMinor: {type: [integer, 'null']}
+        tariffCurrency: {type: [string, 'null']}
+        marginMinor: {type: [integer, 'null']}
+        marginPercent: {type: [number, 'null']}

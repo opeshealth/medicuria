@@ -5,7 +5,8 @@
  *    proxy. Declaring needs m29:emergency_declare and keeps a reason in the permanent history; recording needs m29:casualty_record. The service decides
  *    both, so a person who may only read sees the status and the list and no declare button. A sex that is not recorded is an empty value, never an option.
  *  - Reports and registers: the documents (register, casualty list, incident report), the counts of the real triage queue, and the triage area of the
- *    statistics service for a chosen period. What has no service (outcomes, deaths, arrival mode, emergency access) is drawn with the reason.
+ *    statistics service for a chosen period; arrivals by mode, outcomes and outcomes by sex of today (V710 board) and the deaths register (V518).
+ *    Emergency access is reviewed on the access review screen.
  */
 import {Activity,Download,FileText,Info,Printer,Siren,Tag,UserPlus,ArrowRightLeft,IdCard,Check,Eye} from "lucide-react";
 import {useMemo,useState} from "react";
@@ -20,10 +21,12 @@ import {PeriodPicker,chosenRange,type PeriodChoice} from "../../../statistics/Pe
 import {useAreaData} from "../../../statistics/useAreaData";
 import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
 import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
-import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
+import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
 import {useThroughput} from "./useEdAdt";
 import {useEd,useTrEd} from "./ed-context";
+import {MODE_WORDS,OUTCOME_WORDS,SEX_KEYS,useBoard,useDeaths,word} from "./ed-events";
+import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 
 /** CSV the drawing's way: semicolons, a byte-order mark for Excel, and a leading quote in front of anything a spreadsheet would run as a formula. */
 export function downloadCsv(name:string,rows:string[][]){
@@ -89,7 +92,8 @@ const bd=board&&board!=="denied"?board:null;
     <Btn icon={ArrowRightLeft} label={tr("Record move","Enregistrer le transfert")} onClick={()=>forms.open(change(detail,"where"))} why={bd?.canRecord?undefined:t.mcCannot}/>
     <Btn icon={IdCard} label={tr("Identify","Identifier")} onClick={()=>forms.open(identify())}/></Row></Card>
    <Card title={tr("Record","Fiche")} id="mc-rec"><Kv rows={[[tr("Where","Lieu"),t.dispositions[detail.disposition]??detail.disposition],[tr("Identity","Identité"),detail.description??tr("Not identified","Non identifié")],[tr("Registered","Enregistré"),showTime(detail.registeredAt)]]}/>
-    <NotConnected why={tr("The casualty service keeps no per-casualty history yet, so none is listed here.","Le service des victimes ne garde pas encore d’historique par victime ; aucun n’est listé ici.")}/></Card>
+</Card>
+   <CasualtyHistory id={detail.casualtyId} version={detail.version}/>
    <ListTools><Btn icon={Printer} label={tr("Print casualty card","Imprimer la fiche")} onClick={()=>doc(tr("Casualty card","Fiche de victime"),<DocTable head={[tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Description","Description"),tr("Where","Lieu")]} rows={[[t.tags[detail.triageTag]??detail.triageTag,sexWord(detail.sex,tr),detail.description??"—",t.dispositions[detail.disposition]??detail.disposition]]}/>)}/></ListTools>
    {forms.node}</>;
  }
@@ -138,24 +142,36 @@ function ReportsBody(){
  const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
  const flow=useThroughput(true,1);
  const flowBars:[string,number][]=flow&&typeof flow==="object"?([[tr("Admitted","Admis"),flow.admissions],[tr("Discharged","Sortis"),flow.discharged],[tr("Transferred out","Transférés"),flow.transfersOut],[tr("Died","Décédés"),flow.deceased]] as [string,number|null][]).filter((x):x is [string,number]=>x[1]!==null):[];
- const ncOut=tr("Outcomes, arrival mode and sex are not in the triage queue, and no emergency service records them yet.","L’issue, le mode d’arrivée et le sexe ne sont pas dans la file de triage, et aucun service des urgences ne les enregistre encore.");
+ // V710 board (today, since the hospital's midnight) and the V518 deaths register (signed confirmations, last 90 days).
+ const board=useBoard();const deaths=useDeaths();
+ const bok=board.value&&typeof board.value==="object"?board.value:null;
+ const ncOut=board.value===undefined?t.loading:t.unavailable;
+ const fr=L==="fr";
+ const modeBars:[string,number][]=bok?Object.entries(bok.arrivalsByMode).map(([k,n])=>[word(MODE_WORDS,k,fr),n] as [string,number]):[];
+ const sexBars:[string,number][]=bok?SEX_KEYS.map(([k,w])=>[w[fr?1:0],Object.values(bok.outcomesBySex).reduce((a,m)=>a+(m[k]??0),0)] as [string,number]).filter(x=>x[1]):[];
+ const dok=deaths.value&&typeof deaths.value==="object"?deaths.value:null;
+ const MANNER:Record<string,[string,string]>={NATURAL:["Natural","Naturelle"],ACCIDENT:["Accident","Accident"],VIOLENCE:["Violence","Violence"],UNKNOWN:["Unknown","Inconnue"]};
+ const deathHead=[tr("Date and time","Date et heure"),tr("Patient","Patient"),tr("Direct cause","Cause directe"),tr("Manner","Circonstance")];
+ const deathRows=dok?dok.items.map(d=>[showTime(d.confirmedAt),nameOf(d.patientId),d.causeDirect,word(MANNER,d.manner,fr)]):[];
+ const deathsDoc=()=>doc(tr("Deaths register","Registre des décès"),<><DocTable head={deathHead} rows={deathRows}/>
+  <p>{tr("Signed death confirmations of the last 90 days.","Constats de décès signés des 90 derniers jours.")+(dok&&dok.notShown?" "+dok.notShown+" "+tr("outside your care scope are not listed.","hors de votre périmètre ne sont pas listés."):"")}</p></>);
  const late=queue.filter(r=>!["HANDED_OVER","CLOSED"].includes(r.stage)).map(r=>[nameOf(r.patientId),waitMinutes(r.arrivedAt,now)??0] as [string,number]).filter(x=>x[1]>=60).sort((a,b)=>b[1]-a[1]).slice(0,8);
  return <>
   <Head icon={Activity} title={t.v_reports} sub={tr("Documents first, then charts. Figures of the live triage queue.","Les documents d’abord, puis les graphiques. Chiffres de la file de triage en direct.")}/>
   <Card title={tr("Documents to preview and print","Documents à imprimer")} id="rp-docs"><Row>
    <Btn icon={Printer} label={tr("Emergency register","Registre des urgences")} onClick={()=>doc(tr("Emergency register","Registre des urgences"),<DocTable head={head} rows={registerRows}/>)} why={queue.length?undefined:tr("The triage queue has no patient to list.","La file de triage n’a aucun patient à lister.")}/>
-   <Btn icon={Printer} label={tr("Deaths register","Registre des décès")} why={tr("Not connected: no emergency service records deaths, so the register would be empty and could be mistaken for \"no death\".","Non relié : aucun service des urgences n’enregistre les décès ; le registre serait vide et pourrait passer pour « aucun décès ».")}/>
+   <Btn icon={Printer} label={tr("Deaths register","Registre des décès")} onClick={dok?deathsDoc:undefined} why={dok?undefined:deaths.value===undefined?t.loading:tr("The deaths register could not be read for your role.","Le registre des décès n’a pas pu être lu pour votre rôle.")}/>
    <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]} rows={(mass.board&&mass.board!=="denied"?mass.board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>)} why={mass.board===null||mass.board==="denied"?tr("The casualty list could not be read.","La liste des victimes n’a pas pu être lue."):undefined}/>
    <Btn icon={Download} label={tr("Export register","Exporter le registre")} onClick={()=>downloadCsv("emergency-register",[head,...registerRows])} why={queue.length?undefined:tr("The triage queue has no patient to export.","La file de triage n’a aucun patient à exporter.")}/></Row>
    <Fnote>{tr("The register lists the patients now in the triage queue. Outcomes are not in it.","Le registre liste les patients de la file de triage. Les issues n’y figurent pas.")}</Fnote></Card>
   <Grid n={3}>
-   <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode"><NotConnected why={ncOut}/></Card>
+   <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode">{bok?<><Bars items={modeBars} empty={t.nothingHere}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card>
    <Card title={tr("By priority","Par priorité")} id="rp-prio"><Bars items={byPrio} empty={t.nothingHere}/></Card>
    <Card title={tr("By stage","Par étape")} id="rp-stage"><Bars items={stages} empty={t.nothingHere}/></Card>
-   <Card title={tr("Outcomes","Issues")} id="rp-out">{flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
+   <Card title={tr("Outcomes","Issues")} id="rp-out">{bok?<><Bars items={Object.entries(bok.outcomesBySex).map(([k,m])=>[word(OUTCOME_WORDS,k,fr),Object.values(m).reduce((x,y)=>x+y,0)] as [string,number])} empty={t.nothingHere}/><Fnote>{tr("Today, emergency department.","Aujourd’hui, service des urgences.")}</Fnote></>:flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
    <Card title={tr("Waiting beyond target now","Attente au-delà de la cible")} id="rp-late">
     <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Patients waiting an hour or more. The hospital's target times are not connected here.","Patients en attente depuis une heure ou plus. Les délais cibles de l’hôpital ne sont pas reliés ici.")}</Fnote></Card>
-   <Card title={tr("By sex","Par sexe")} id="rp-sex"><NotConnected why={ncOut}/></Card></Grid>
+   <Card title={tr("By sex","Par sexe")} id="rp-sex">{bok?<><Bars items={sexBars} empty={t.nothingHere}/><Fnote>{tr("Outcomes recorded today in the emergency department, by sex.","Issues enregistrées aujourd’hui aux urgences, par sexe.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card></Grid>
   <Card title={tr("Emergency access used","Accès d’urgence utilisés")} id="rp-acc">
    <NcTable cols={[tr("Patient","Patient"),tr("By","Par"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency access to a restricted record is reviewed on the access review screen, not listed here.","Non relié : l’accès d’urgence à un dossier restreint est revu sur l’écran de revue des accès, pas listé ici.")}/>
    <Row><Btn icon={Eye} label={tr("Open the access review","Ouvrir la revue des accès")} href={screenPath("M33-S07")}/></Row></Card>
@@ -168,3 +184,15 @@ function ReportsBody(){
  </>;
 }
 export function ReportsView(){return <StatProvider screen="M28-S22"><ReportsBody/></StatProvider>;}
+
+/** Drawn casualty "History": every recorded step of the casualty, oldest first (M29 V505 event store). */
+function CasualtyHistory({id,version}:{id:string;version:number}){
+ const tr=useTrEd();const {L}=useEd();const steps=useCasualtyHistory(id,version);const names=useStaffNames();
+ const words:Record<string,[string,string]>={REGISTER:["Registered","Enregistrée"],TRIAGE:["Tag changed","Étiquette changée"],IDENTIFY:["Identified","Identifiée"],DISPOSITION:["Moved","Transférée"],DESCRIBE:["Described","Décrite"]};
+ const fr=L==="fr";
+ return <Card title={tr("History","Historique")} id="mc-hist">
+  {Array.isArray(steps)?<Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[...steps].reverse().map(s=>({key:String(s.version),what:(words[s.action]??[s.action,s.action])[fr?1:0],
+    meta:showTime(s.at)+" · "+staffName(names,s.actorId,fr?"fr":"en"),note:["triageTag","disposition","dispositionDetail"].map(k=>s.snapshot[k]).filter(x=>typeof x==="string"&&x).join(" · ")||undefined}))}/>
+   :<NotConnected why={steps===null?tr("Loading…","Chargement…"):steps==="denied"?tr("Your role may not read this history.","Votre rôle ne peut pas lire cet historique."):tr("The history could not be read.","L’historique n’a pas pu être lu.")}/>}
+ </Card>;
+}

@@ -311,6 +311,14 @@
        "string",
        "null"
       ]
+     },
+     "patientRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The patient record (opaque M01 id) the document was written for; null for a document not about one patient (drawing 21)."
      }
     }
    },
@@ -562,6 +570,14 @@
         }
        }
       }
+     },
+     "patientRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The patient record (opaque M01 id) the document was written for; null for a document not about one patient (drawing 21)."
      }
     }
    },
@@ -1881,6 +1897,97 @@
      "document_signature_revoked",
      "document_countersignature_missing",
      "document_not_printable"
+    ]
+   }
+  },
+  "/api/v1/operations/M31/documents/prints/summary": {
+   "get": {
+    "operationId": "DocumentPrintApi_printSummary",
+    "tags": [
+     "DocumentPrintApi"
+    ],
+    "summary": "Prints recorded in a window of at most 36 hours: the caller's own prints by document title and the facility total. Counts only, no content or patient data. m31:read.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DocumentPrintApi",
+    "x-required-permission": "m31:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "responses": {
+     "200": {
+      "description": "Counts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "from",
+          "to",
+          "mineByTitle",
+          "mineTotal",
+          "facilityTotal"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "to": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "mineByTitle": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+           }
+          },
+          "mineTotal": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "facilityTotal": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Access denied"
+     },
+     "422": {
+      "description": "Invalid window"
+     }
+    },
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
     ]
    }
   }

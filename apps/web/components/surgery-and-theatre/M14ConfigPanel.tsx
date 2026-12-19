@@ -112,7 +112,8 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
     <nav className="su-nav" aria-label={w("Settings sections")}>{SECTIONS.map(x=><button key={x.id} type="button" style={{justifyContent:"flex-start",textAlign:"start"}} aria-current={x.id===sec.id} onClick={()=>setSection(x.id)}><x.icon aria-hidden="true"/><span>{w(x.en)}</span></button>)}</nav>
     <div className="su-body">
      <section className="cx-card su-panel"><header><h2>{w(sec.en)}</h2></header>
-      {kinds.length===0&&<NotConnected lang={lang} why={reasonLine}/>}
+      <M14SettingRows section={sec.id} lang={lang}/>
+      {kinds.length===0&&!SECTION_SETTINGS[sec.id]&&<NotConnected lang={lang} why={reasonLine}/>}
       {kinds.map(kind=>{const rows=entries.filter(e=>e.kind===kind);return <div key={kind} role="group" aria-labelledby={"m14cfg-"+kind}>
        <h3 id={"m14cfg-"+kind}>{configKindLabel(kind,lang)}</h3>
        {rows.length===0?<div className="cx-empty" role="status"><b>{t.none}</b></div>:<div className="cx-tb"><table className="list-rows">
@@ -125,7 +126,7 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
       </div>;})}
      </section>
      {kinds.length>0&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
-      <div className="ch"><h2>{t.propose}</h2></div>
+      <div className="ch"><h2>{sec.id==="rooms"?w("Add a room"):t.propose}</h2></div>
       <p className="fnote">{lang==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
       <div className="cx-fields">
        <label><span>{t.kind} *</span><select value={form.kind} aria-invalid={tried&&!form.kind} onChange={e=>setForm(f=>({...f,kind:e.target.value,phase:"",lat:false}))}>
@@ -133,14 +134,64 @@ export function M14ConfigPanel({lang,onChanged}:{lang:Locale;onChanged?:()=>void
        {form.kind==="CHECKLIST_ITEM"&&<label><span>{t.phase} *</span><select value={form.phase} onChange={e=>setForm(f=>({...f,phase:e.target.value}))}>
         <option value="">{t.choose}</option>{CONFIG_PHASES.map(p=><option key={p} value={p}>{configKindLabel("CHECKLIST_"+p,lang)}</option>)}</select>{tried&&phaseBad&&<small role="alert">{t.choosePhase}</small>}</label>}
        <label><span>{t.code} *</span><input value={form.code} maxLength={80} spellCheck={false} autoComplete="off" onChange={e=>setForm(f=>({...f,code:e.target.value.toUpperCase()}))}/><small>{tried&&codeBad?t.badCode:t.codeHint}</small></label>
-       <label><span>{t.labelEn} *</span><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value}))}/>{tried&&labelBad&&!form.labelEn.trim()&&<small role="alert">{t.badLabel}</small>}</label>
+       <label><span>{sec.id==="rooms"&&form.kind==="ROOM"?w("Room name")+" (EN)":t.labelEn} *</span><input value={form.labelEn} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelEn:e.target.value}))}/>{tried&&labelBad&&!form.labelEn.trim()&&<small role="alert">{t.badLabel}</small>}</label>
        <label><span>{t.labelFr} *</span><input value={form.labelFr} maxLength={200} autoComplete="off" onChange={e=>setForm(f=>({...f,labelFr:e.target.value}))}/>{tried&&labelBad&&!form.labelFr.trim()&&<small role="alert">{t.badLabel}</small>}</label>
        {form.kind==="PROCEDURE"&&<label className="chk w"><input type="checkbox" checked={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.checked}))}/> {t.laterality}</label>}
       </div>
-      <div className="cx-row"><button type="submit" className="button-primary b" disabled={busy}><Send aria-hidden="true"/><span>{t.propose}</span></button></div>
+      <div className="cx-row"><button type="submit" className="button-primary b" disabled={busy}><Send aria-hidden="true"/><span>{sec.id==="rooms"?w("Add a room"):t.propose}</span></button></div>
      </form>}
     </div>
    </div>
    {dialog}
   </>;
+}
+
+/**
+ * The drawn setting rows of a theatre settings section (13-theatre.html) read from and saved to the real M14 facility settings
+ * (GET/POST M14/facility-settings): Lists start at, Sterile shelf life, the daily test, pieces per set, consent validity.
+ * The service checks the bounds and the permission (m14:configure) and writes the history; nothing is a sample value.
+ */
+type M14Setting={key:string;labelEn:string;labelFr:string;value:unknown;min:number;max:number;version:number};
+const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,string];time?:boolean}[]>={
+ rooms:[{key:"theatre_list_start_minutes",drawn:"Lists start at",time:true}],
+ recovery:[{key:"m14_consent_valid_days",drawn:"Record consent",unit:["days","jours"]}],
+ steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
+  {key:"cssd_daily_test_required",drawn:"Daily test",unit:["1 = yes, 0 = no","1 = oui, 0 = non"]}],
+};
+const hhmm=(m:number)=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function M14SettingRows({section,lang}:{section:string;lang:Locale}){
+ const w=(k:string)=>w13(lang,k);const rows=SECTION_SETTINGS[section]??[];
+ const [data,setData]=useState<{settings:M14Setting[];canEdit:boolean}|null|undefined>(undefined);
+ const [draft,setDraft]=useState<Record<string,string>>({}),[why,setWhy]=useState(""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
+ const intents=useRef(intentKeys());
+ const load=useCallback(async()=>{try{setData(await call<{settings:M14Setting[];canEdit:boolean}>("facility-settings"));}catch{setData(null);}},[]);
+ useEffect(()=>{if(rows.length)void load();},[load,rows.length]);
+ if(!rows.length)return null;
+ if(data===undefined)return <p className="fnote">…</p>;
+ if(data===null)return <StateMessage kind="error" message={lang==="fr"?"Les paramètres n’ont pas pu être lus.":"The settings could not be read."}/>;
+ const live=(k:string)=>data.settings.find(x=>x.key===k);
+ const shown=(r:typeof rows[number])=>{const st=live(r.key);if(!st)return "";const v=Number(st.value);return r.time?hhmm(v):String(v);};
+ const dirty=rows.filter(r=>r.key in draft&&draft[r.key]!==shown(r));
+ const save=async()=>{
+  if(busy||!dirty.length)return;
+  if(why.trim().length<3){setMsg(lang==="fr"?"Donnez le motif du changement.":"Give the reason for the change.");return;}
+  setBusy(true);setMsg("");
+  try{for(const r of dirty){const st=live(r.key)!;const raw=draft[r.key].trim();
+    const value=r.time?(/^\d{1,2}:\d{2}$/.test(raw)?Number(raw.split(":")[0])*60+Number(raw.split(":")[1]):NaN):Number(raw);
+    const body={value,expectedVersion:st.version,reason:why.trim()};const intent=intents.current.key("facility-settings/"+r.key,body);
+    await call("facility-settings/"+r.key,{...body,commandId:intent.key});intents.current.done(intent.sig);}
+   setDraft({});setWhy("");setMsg(lang==="fr"?"Enregistré.":"Saved.");await load();}
+  catch(e){setMsg(errorText(e instanceof Error?e.message:"operations_unavailable",lang));await load();}
+  finally{setBusy(false);}
+ };
+ return <div role="group" aria-label={w("Settings")}>
+  {rows.map(r=>{const st=live(r.key);return <div key={r.key} className="su-row"><div><b>{w(r.drawn)}</b>{st&&<small>{lang==="fr"?st.labelFr:st.labelEn}</small>}</div>
+   <div className="su-in"><input aria-label={w(r.drawn)} disabled={!data.canEdit||!st} type={r.time?"time":"number"} value={r.key in draft?draft[r.key]:shown(r)}
+    min={r.time?undefined:st?.min} max={r.time?undefined:st?.max} onChange={e=>setDraft(d=>({...d,[r.key]:e.target.value}))}/>{r.unit&&<b>{lang==="fr"?r.unit[1]:r.unit[0]}</b>}</div></div>;})}
+  {data.canEdit&&<div className="su-bar"><span>{dirty.length?(lang==="fr"?"Changements non enregistrés":"Unsaved changes"):w("Change something first.")}</span>
+   <input placeholder={lang==="fr"?"Motif du changement":"Reason for the change"} aria-label={lang==="fr"?"Motif du changement":"Reason for the change"} value={why} onChange={e=>setWhy(e.target.value)}/>
+   <button type="button" className="button-secondary b" disabled={!dirty.length} onClick={()=>{setDraft({});setWhy("");}}>{w("Discard")}</button>
+   <button type="button" className="button-primary b" disabled={!dirty.length||busy} onClick={()=>void save()}><Check aria-hidden="true"/><span>{lang==="fr"?"Enregistrer":"Save changes"}</span></button></div>}
+  {msg&&<p className="fnote" role="status">{msg}</p>}
+ </div>;
 }

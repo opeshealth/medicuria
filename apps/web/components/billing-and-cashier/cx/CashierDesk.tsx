@@ -67,6 +67,10 @@ export function CashierDesk(){
 }
 
 function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;shift?:Row;open:string|null;setOpen:(x:string|null)=>void;done:(msg:string,paymentId?:string)=>void;digits:Record<string,number>}){
+ const {lang}=useBilling();
+ /** The coded discount reasons (M19 setting discount_reasons), with the drawn four shipped. */
+ const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");
+ const reasons=((cfg.data?.settings??[]).find(x=>x.key==="discount_reasons")?.value as {code:string;en:string;fr:string}[]|undefined)??[];
  const w=useW();const f=useFmt();const tenders=useTenders();const flow=useBillingFlow();
  const [credKind,setCredKind]=useState("CREDIT");
  const inv=useGet<Row>("invoices/"+str(r.invoiceId));
@@ -119,9 +123,9 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits}:{r:Row;name:string;sh
   disabled:!accountId?w("This bill is not linked to a patient account yet, so a discount cannot be asked for on it."):flow.can("m19:capture")?undefined:w("Your job does not capture charges."),
   form:{title:w("Ask for a discount on the whole bill"),ok:w("Send for approval"),icon:<Percent aria-hidden="true"/>,
    info:w("The discount is spread over the charges not yet posted, in proportion to their value. A second person decides."),
-   fields:[{k:"amt",label:w("Discount amount"),type:"money"},{k:"why",label:w("Reason"),type:"area"}],
+   fields:[{k:"amt",label:w("Discount amount"),type:"money"},{k:"rc",label:w("Reason"),type:"select",options:reasons.map(r=>({v:r.code,l:lang==="fr"?r.fr:r.en}))},{k:"why",label:w("What supports it"),type:"area"}],
    run:async v=>{const x=minor(v.amt);if(x===null||x<=0)return w("Fill in:")+" "+w("Discount amount");
-    const res=await call("POST",`accounts/${accountId}/discount-requests`,{body:{discountMinor:x,basisRef:v.why.trim()}});
+    const res=await call("POST",`accounts/${accountId}/discount-requests`,{body:{discountMinor:x,basisRef:v.why.trim(),...(v.rc?{reasonCode:v.rc}:{})}});
     if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
  const cred:Act={id:"cred",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,
   disabled:!accountId?w("This bill is not linked to a patient account yet, so credit or exemption cannot be asked for on it."):flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),

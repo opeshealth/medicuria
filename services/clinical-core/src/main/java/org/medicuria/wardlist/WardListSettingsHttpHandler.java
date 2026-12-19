@@ -23,13 +23,27 @@ public final class WardListSettingsHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/clinical/adt/ward-list-settings";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  /** True when this handler owns the path; the routers dispatch on it. */
- public static boolean handles(String rawPath){return PATH.equals(rawPath)||WardTaskRulesHttpHandler.handles(rawPath);}
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||WardTaskRulesHttpHandler.handles(rawPath)||FluidBalanceHttpHandler.handles(rawPath)||StayDetailsHttpHandler.handles(rawPath)||WardObservationSettingsHttpHandler.handles(rawPath)||TransferDetailsHttpHandler.handles(rawPath)||DischargePlanHttpHandler.handles(rawPath)||WardRegisterCountsHttpHandler.handles(rawPath);}
 
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
  public WardListSettingsHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
   this.taskRules=new WardTaskRulesHttpHandler(bearer,connections,clock);
+  this.fluids=new FluidBalanceHttpHandler(bearer,connections,clock);
+  this.stay=new StayDetailsHttpHandler(bearer,connections,clock);
+  this.observationSettings=new WardObservationSettingsHttpHandler(bearer,connections,clock);
+  this.dischargePlan=new DischargePlanHttpHandler(bearer,connections,clock);
+  this.registerCounts=new WardRegisterCountsHttpHandler(bearer,connections,clock);
+  this.transferDetails=new TransferDetailsHttpHandler(bearer,connections,clock);
  }
+ /** V700 ward fluid balance shares this mount. */
+ private final FluidBalanceHttpHandler fluids;
+ private final StayDetailsHttpHandler stay;
+ private final WardObservationSettingsHttpHandler observationSettings;
+ private final DischargePlanHttpHandler dischargePlan;
+ private final WardRegisterCountsHttpHandler registerCounts;
+ /** V801 transfer request details share this mount. */
+ private final TransferDetailsHttpHandler transferDetails;
  /** V661 ward task rules share this mount (same routes in both composition roots). */
  private final WardTaskRulesHttpHandler taskRules;
  static int statusFor(String code){
@@ -52,6 +66,12 @@ public final class WardListSettingsHttpHandler implements HttpHandler {
 
  @Override public void handle(HttpExchange x)throws IOException{
   if(WardTaskRulesHttpHandler.handles(x.getRequestURI().getRawPath())){taskRules.handle(x);return;}
+  if(FluidBalanceHttpHandler.handles(x.getRequestURI().getRawPath())){fluids.handle(x);return;}
+  if(StayDetailsHttpHandler.handles(x.getRequestURI().getRawPath())){stay.handle(x);return;}
+  if(WardObservationSettingsHttpHandler.handles(x.getRequestURI().getRawPath())){observationSettings.handle(x);return;}
+  if(DischargePlanHttpHandler.handles(x.getRequestURI().getRawPath())){dischargePlan.handle(x);return;}
+  if(WardRegisterCountsHttpHandler.handles(x.getRequestURI().getRawPath())){registerCounts.handle(x);return;}
+  if(TransferDetailsHttpHandler.handles(x.getRequestURI().getRawPath())){transferDetails.handle(x);return;}
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();

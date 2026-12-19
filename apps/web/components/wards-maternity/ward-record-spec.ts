@@ -61,6 +61,7 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  deathReport:{key:"deathReport",title:["Report a death to the doctor","Signaler un décès au médecin"],ok:["Call the doctor","Appeler le médecin"],note:["Only a doctor can confirm a death. This calls the doctor on duty and keeps your observations.","Seul un médecin peut constater un décès. Ceci appelle le médecin de garde et conserve vos observations."],fields:[
   {name:"t",label:["Time found","Heure de la constatation"],type:"time",required:true},{name:"o",label:["What you saw","Ce que vous avez observé"],type:"textarea",required:true},
   {name:"w",label:["Colleague present","Collègue présent"],required:true}]},
+ taccept:{key:"taccept",title:["Accept the patient","Accepter"],ok:["Accept","Accepter"],note:["The receiving person accepts; the person who asked for the transfer cannot.","Le receveur accepte ; celui qui a demandé le transfert ne le peut pas."],fields:[]},
  attach:{key:"attach",title:["Attach file","Joindre un fichier"],ok:["Attach","Joindre"],fields:[{name:"file",label:["File","Fichier"],type:"file",required:true}]},
 };
 export function recordForm(k:string,l:L){
@@ -81,19 +82,19 @@ export const RECORD_TABS:RecordTab[]=[
  {key:"meds",label:["Medicines","Médicaments"],icon:Pill,why:["the ward record does not read prescriptions yet.","le dossier du service ne lit pas encore les prescriptions."],cards:[
   {title:["Medicines","Médicaments"],cols:[["Medicine","Médicament"],["Dose","Dose"],["How often","Fréquence"],["Given","Administré"],["",""]],empty:["No prescription.","Aucune prescription."],
    actions:[{form:"prescribe",label:["Prescribe","Prescrire"],icon:Plus,primary:true},{form:"give",label:["Give","Administrer"],icon:Check},{form:"stop",label:["Stop","Arrêter"],icon:X}]}]},
- {key:"plan",label:["Care plan and tasks","Plan de soins"],icon:ClipboardPlus,why:["no care-plan or task service for the ward record yet.","aucun service de plan de soins ni de tâches pour le dossier."],cards:[
+ {key:"plan",label:["Care plan and tasks","Plan de soins"],icon:ClipboardPlus,why:["open this record from a ward list so the stay is known.","ouvrez ce dossier depuis une liste du service pour connaître le séjour."],cards:[
   {title:["Care plan","Plan de soins"],cols:[["Need","Besoin"],["Goal","Objectif"],["Actions","Actions"],["Review","Date de revue"],["",""]],empty:["No care plan.","Aucun plan."],
    actions:[{form:"plan",label:["Add to the plan","Ajouter au plan"],icon:Plus,primary:true},{form:"planreview",label:["Review","Revoir"],icon:RefreshCw}]},
   {title:["Tasks","Tâches"],cols:[["Task","Tâche"],["Due","Heure"],["Result","Résultat"],["",""]],empty:["No task.","Aucune tâche."],
    actions:[{form:"tasknew",label:["New task","Nouvelle tâche"],icon:Plus},{form:"taskdone",label:["Record","Noter"],icon:Check}]}]},
- {key:"notes",label:["Rounds and notes","Visites et notes"],icon:NotebookPen,why:["ward rounds are recorded on the ward round screen; this record does not read them yet.","les visites sont notées sur l’écran de tournée ; ce dossier ne les lit pas encore."],cards:[
+ {key:"notes",label:["Rounds and notes","Visites et notes"],icon:NotebookPen,why:["open this record from a ward list so the stay and its bed are known.","ouvrez ce dossier depuis une liste du service pour connaître le séjour et son lit."],cards:[
   {title:["Ward rounds and notes","Visites et notes"],empty:["No note.","Aucune note."],actions:[{form:"note",label:["Record the round","Noter la visite"],icon:NotebookPen,primary:true}]}]},
- {key:"fluids",label:["Fluids","Bilan hydrique"],icon:Droplet,why:["no fluid-balance service exists yet.","aucun service de bilan hydrique n’existe encore."],cards:[
+ {key:"fluids",label:["Fluids","Bilan hydrique"],icon:Droplet,why:["open this record from a ward list so the stay is known.","ouvrez ce dossier depuis une liste du service pour connaître le séjour."],cards:[
   {title:["Fluid balance","Bilan hydrique"],kv:[["In (mL)","Entrées (mL)"],["Out (mL)","Sorties (mL)"],["Balance","Bilan"]],cols:[["Time","Heure"],["Way","Sens"],["What","Nature"],["mL","mL"]],empty:["None recorded.","Aucune."],
    actions:[{form:"fluid",label:["Add fluid","Ajouter une entrée ou une sortie"],icon:Plus,primary:true}]}]},
- {key:"move",label:["Transfer","Transfert"],icon:ArrowLeftRight,why:["transfer acceptance by the receiving ward has no service yet; moving a bed is done on the bed board.","l’acceptation par le service receveur n’a pas encore de service ; le changement de lit se fait sur le tableau des lits."],cards:[
+ {key:"move",label:["Transfer","Transfert"],icon:ArrowLeftRight,why:["the transfer state could not be read for your role.","l’état du transfert n’a pas pu être lu pour votre rôle."],cards:[
   {title:["Transfer","Transfert"],kv:[["To","Vers"],["Handover note","Transmission"],["Sent by","Par"],["Accepted by","Accepté par"]],empty:["No transfer.","Aucun transfert."],
-   actions:[{form:"transfer",label:["Request a transfer","Demander un transfert"],icon:ArrowLeftRight,primary:true}]}]},
+   actions:[{form:"transfer",label:["Request a transfer","Demander un transfert"],icon:ArrowLeftRight,primary:true},{form:"taccept",label:["Accept the patient","Accepter"],icon:Check}]}]},
  {key:"dc",label:["Discharge","Sortie"],icon:DoorOpen,why:["no discharge-plan service with two-person authorisation exists yet.","aucun service de plan de sortie avec autorisation à deux n’existe encore."],cards:[
   {title:["Discharge plan","Plan de sortie"],kv:[["Date","Date"],["Going to","Destination"],["Summary","Résumé"],["Medicines","Médicaments"],["Follow-up","Suivi"],["Results still awaited","Résultats attendus"],["Prepared by","Préparé par"],["Authorised by","Autorisé par"]],empty:["Not planned.","Non planifiée."],
    actions:[{form:"dcplan",label:["Plan the discharge","Préparer la sortie"],icon:ClipboardCheck,primary:true},{form:"dcok",label:["Authorise discharge","Autoriser la sortie"],icon:Check},{form:"dcback",label:["Send back","Renvoyer"],icon:RefreshCw}]}]},
@@ -102,7 +103,7 @@ export const RECORD_TABS:RecordTab[]=[
    {key:"band",label:["Wristband","Bracelet"]},{key:"admit",label:["Admission sheet","Feuille d’admission"]},{key:"chart",label:["Observation chart","Feuille de constantes"]},{key:"mar",label:["Medicine chart","Feuille de traitement"]},
    {key:"careplan",label:["Care plan","Plan de soins"]},{key:"transfer",label:["Transfer form","Fiche de transfert"]},{key:"dc",label:["Discharge summary","Résumé de sortie"]},{key:"ama",label:["Against-advice form","Décharge"]},{key:"death",label:["Death record","Constat de décès"]}]},
   {title:["Attached files","Pièces jointes"],cols:[["File","Fichier"],["By","Par"]],empty:["No file.","Aucun."],actions:[{form:"attach",label:["Attach file","Joindre un fichier"],icon:Paperclip}]}]},
- {key:"history",label:["History","Historique"],icon:History,why:NO_STAY,cards:[{title:["History","Historique"],empty:["No entry.","Aucune entrée."]}]},
+ {key:"history",label:["History","Historique"],icon:History,why:["the stay history could not be read for your role, or the patient holds no bed.","l’historique du séjour n’a pas pu être lu pour votre rôle, ou le patient n’occupe aucun lit."],cards:[{title:["History","Historique"],empty:["No entry.","Aucune entrée."]}]},
 ];
 export const PRINT_ICON=Printer;
 

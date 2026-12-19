@@ -92,6 +92,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();
  const pays=useGet<R[]>("payments",{status:"CONFIRMED"},[tick]);
  const rows=listOf(pays.data).filter(p=>p.verified===false);
+ const names=usePatientNames(rows.map(p=>str(p.patientRef)).filter(Boolean));
  const check=async(p:R)=>{const ref=str(p.externalRef)||str(p.receiptNumber);const r=await call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:ref}});
   done(r.ok?w("Saved"):refusal(w,r.code));};
  return <Card title={w("Mobile money, card and bank payments to check")}>
@@ -99,9 +100,9 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
    :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>
-    <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Amount")}</th><th scope="col">{w("Reference")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
-    <tbody>{rows.map(p=><tr key={str(p.paymentId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
-     <td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td><td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td>
-     <td><Btn label={w("Supervisor: payment checked")} icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}
+    <thead><tr><th scope="col">{w("Receipt")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("How")}</th><th scope="col">{w("Reference")}</th><th scope="col">{w("Amount")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
+    <tbody>{rows.map(p=><tr key={str(p.paymentId)}><td data-l={w("Receipt")}>{str(p.receiptNumber)||"—"}</td><td data-l={w("Patient")}>{p.patientRef?<Who n={names(p.patientRef)}/>:"—"}</td><td data-l={w("How")}>{tenders.name(p.tenderCode)}</td>
+     <td data-l={w("Reference")}>{str(p.externalRef)||"—"}</td><td data-l={w("Amount")}>{f.money(p.amountMinor,p.currency)}</td>
+     <td><Btn label={w("Checked on the statement")} kind="p" icon={<ShieldCheck aria-hidden="true"/>} disabled={!flow.can("m19:payment_verify")} reason={w("Your job does not check payments.")} onClick={()=>void check(p)}/></td></tr>)}</tbody></table>}
  </Card>;
 }

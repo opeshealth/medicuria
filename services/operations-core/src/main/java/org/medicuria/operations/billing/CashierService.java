@@ -111,8 +111,14 @@ public class CashierService {
    return Map.of("shiftId",shiftId.toString(),"status","CLOSED","expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance);
   });
  }
+/** m19:read reads every shift; m19:closings_read (director overview, drawing 12-director) reads closed shifts only. */
+ static void requireShiftRead(OperationWorkflow.Actor a,String status){
+  if(a.permissions().contains("m19:read"))return;
+  if(a.permissions().contains("m19:closings_read")&&"CLOSED".equals(status))return;
+  throw new org.medicuria.operations.domain.WorkflowViolation("capability_denied");
+ }
  public List<Map<String,Object>> shifts(OperationWorkflow.Actor a,String status){
-  a.require("m19:read");
+  requireShiftRead(a,status);
   return core.scoped(a,()->{
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT shift_id AS \"shiftId\",cashier_id AS \"cashierId\",currency,opening_float_minor AS \"openingFloatMinor\",status,opened_at AS \"openedAt\","+
     "counted_cash_minor AS \"countedCashMinor\",expected_cash_minor AS \"expectedCashMinor\",variance_minor AS \"varianceMinor\",variance_reason AS \"varianceReason\",closed_at AS \"closedAt\","+
@@ -332,7 +338,9 @@ public class CashierService {
   });
  }
  static final String PAYMENT_SQL="SELECT p.payment_id AS \"paymentId\",p.invoice_id AS \"invoiceId\",p.shift_id AS \"shiftId\",p.tender_code AS \"tenderCode\",p.amount_minor AS \"amountMinor\",p.currency,"+
-  "p.received_minor AS \"receivedMinor\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\" "+
+  "p.received_minor AS \"receivedMinor\",p.business_key AS \"businessKey\",p.external_ref AS \"externalRef\",p.status,p.receipt_number AS \"receiptNumber\",p.failure_code AS \"failureCode\",p.version,p.created_at AS \"createdAt\",(EXISTS(SELECT 1 FROM medicuria_operations.m19_tender_types t WHERE t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code AND (t.kind='CASH' OR t.requires_gateway)) OR v.payment_id IS NOT NULL) AS \"verified\",v.verified_by AS \"verifiedBy\",v.verified_at AS \"verifiedAt\",v.evidence_ref AS \"verificationEvidenceRef\","+
+  "(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+  "WHERE i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id) AS \"patientRef\" "+
   "FROM medicuria_operations.m19_payments p LEFT JOIN medicuria_operations.m19_payment_verifications v ON v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id ";
  public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status){
   a.require("m19:read");

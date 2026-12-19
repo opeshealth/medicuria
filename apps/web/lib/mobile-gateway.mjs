@@ -13,7 +13,9 @@ const ORIGIN_ENV=Object.freeze({
  clinical:"MEDICURIA_CLINICAL_API_ORIGIN",operations:"MEDICURIA_OPS_API_ORIGIN",pharmacy:"MEDICURIA_PHARMACY_API_ORIGIN",insurance:"MEDICURIA_INSURANCE_API_ORIGIN",
  hr:"MEDICURIA_HR_API_ORIGIN",content:"MEDICURIA_CONTENT_API_ORIGIN",analytics:"MEDICURIA_ANALYTICS_API_ORIGIN",audit:"MEDICURIA_AUDIT_API_ORIGIN",
  privacy:"MEDICURIA_PRIVACY_API_ORIGIN",reliability:"MEDICURIA_RELIABILITY_API_ORIGIN",scheduling:"MEDICURIA_SCHEDULING_API_ORIGIN",
- nutrition:"MEDICURIA_NUTRITION_API_ORIGIN",programmes:"MEDICURIA_PROGRAMMES_API_ORIGIN",referrals:"MEDICURIA_REFERRAL_API_ORIGIN",specialty:"MEDICURIA_SPECIALTY_API_ORIGIN"
+ nutrition:"MEDICURIA_NUTRITION_API_ORIGIN",programmes:"MEDICURIA_PROGRAMMES_API_ORIGIN",referrals:"MEDICURIA_REFERRAL_API_ORIGIN",specialty:"MEDICURIA_SPECIALTY_API_ORIGIN",
+ // Drawing 20 staff phone: family-access requests (m18) on the patient portal service; the service checks m18 permissions itself.
+ portal:"MEDICURIA_PORTAL_API_ORIGIN"
 });
 export const GATEWAY_SERVICES=Object.freeze(Object.keys(ORIGIN_ENV));
 const REQUEST_HEADERS=["accept","accept-language","content-type","idempotency-key","if-match","if-none-match"];

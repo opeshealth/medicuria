@@ -1,0 +1,84 @@
+package org.medicuria.operations;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.Clock;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/** V920 drawn transport registers and V921 manual vehicle availability on real PostgreSQL, restricted runtime role, FORCE RLS. Synthetic data only. */
+final class TransportRegisterPgTest {
+ final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),ward=UUID.randomUUID(),dispatcher=UUID.randomUUID(),crew=UUID.randomUUID();
+ void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),
+  System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));}
+ DataSource ds(){return new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));}
+ OperationsStore store(DataSource ds){return new OperationsStore(new JdbcTemplate(ds),JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"medicuria_operations_runtime");}
+ TransportRegisterService svc(){DataSource ds=ds();return new TransportRegisterService(store(ds),new JdbcTemplate(ds),false);}
+ OperationWorkflow.Actor as(UUID u,String...p){return new OperationWorkflow.Actor(u,cell,facility,Set.of(p));}
+ static final String[] ALL={"m25:read","m25:dispatch","m25:assign","m25:respond","m25:cancel","m25:track","m25:arrive","m25:handover","m25:escalate","m25:resolve"};
+ String code(Runnable r){try{r.run();return "NO_ERROR";}catch(WorkflowViolation v){return v.getMessage();}}
+ UUID id(Map<String,Object> m){return UUID.fromString((String)m.get("id"));}
+
+ @Test void requestIsRecordedOnceAcceptedAndOtherFacilitiesSeeNothing(){
+  ready();var s=svc();UUID cmd=UUID.randomUUID();
+  var req=new TransportRegisterService.CreateRequest(cmd,"trequest",Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B"),null);
+  var c=s.create(as(ward,"m25:read"),req);
+  assertEquals(c.get("id"),s.create(as(ward,"m25:read"),req).get("id"),"a retry makes no duplicate");
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.transport_register_cases WHERE cell_id=?",Integer.class,cell));
+  assertEquals("capability_denied",code(()->s.step(as(ward,"m25:read"),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null))));
+  assertEquals("PROGRESS",s.step(as(dispatcher,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null)).get("status"));
+  assertEquals("reason_required",code(()->s.step(as(dispatcher,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a1",null))));
+  assertEquals("stale_version",code(()->s.step(as(dispatcher,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1","Cancelled by ward"))));
+  assertTrue(s.list(new OperationWorkflow.Actor(dispatcher,cell,UUID.randomUUID(),Set.of("m25:read")),"trequest",50).isEmpty());
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='REGISTER_TREQUEST_A0'",Integer.class,cell));
+ }
+
+ @Test void exceptionResolutionNeedsAnotherPersonAndStepsAreAppendOnly(){
+  ready();var s=svc();
+  var c=s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 123","f1","Flat tyre"),null));
+  assertEquals("decider_must_be_independent",code(()->s.step(as(crew,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1","Tyre changed"))));
+  assertEquals("CLOSED",s.step(as(dispatcher,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a1","Tyre changed")).get("status"));
+  assertEquals("invalid_transition",code(()->s.step(as(dispatcher,ALL),id(c),new TransportRegisterService.StepRequest(UUID.randomUUID(),2,"a0","again"))));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.transport_register_steps SET note='x' WHERE cell_id=?",cell));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.transport_register_cases WHERE cell_id=?",cell));
+  // The database itself refuses a second-person step by the creator when single person is not allowed.
+  var c2=s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 9","f1","Delay"),null));
+  assertThrows(Exception.class,()->admin().execute("BEGIN;UPDATE medicuria_operations.transport_register_cases SET status='CLOSED',version=2,last_actor='"+crew+"' WHERE id='"+id(c2)+"';"+
+   "INSERT INTO medicuria_operations.transport_register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
+   "VALUES('"+UUID.randomUUID()+"','"+cell+"','"+facility+"','"+id(c2)+"','exceptions','a1','OPEN','CLOSED','"+crew+"','"+crew+"','"+crew+"',true,false,'self',2);COMMIT;"));
+ }
+
+ @Test void manualAvailabilityShowsUntilTheNextTripEventAndCrewComesFromTheLatestAssignment(){
+  ready();DataSource ds=ds();var st=store(ds);
+  var tracking=new TransportTrackingService(st,new JdbcTemplate(ds),JsonMapper.builder().build(),Clock.systemUTC());
+  var reg=new TransportRegisterService(st,new JdbcTemplate(ds),false);
+  UUID vehicle=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','VEHICLE','ACTIVE',1,?,?,'{\"plate\":\"LT 123 AB\"}'::jsonb)",
+   vehicle,cell,facility,dispatcher,dispatcher);
+  reg.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0","REQ-1","f1","lt 123 ab","f2","Driver A, Nurse B","f3","N5","f4","Regional"),null));
+  UUID cmd=UUID.randomUUID();
+  var ev=tracking.setAvailability(as(dispatcher,ALL),vehicle,new TransportTrackingService.AvailabilityRequest(cmd,"busy","Fuel run"));
+  assertEquals(ev.get("eventId"),tracking.setAvailability(as(dispatcher,ALL),vehicle,new TransportTrackingService.AvailabilityRequest(cmd,"busy","Fuel run")).get("eventId"),"a retry replays");
+  assertEquals("capability_denied",code(()->tracking.setAvailability(as(crew,"m25:read"),vehicle,new TransportTrackingService.AvailabilityRequest(UUID.randomUUID(),"FREE",null))));
+  var row=tracking.latestPositions(as(dispatcher,"m25:read"),15,50).stream().filter(r->vehicle.equals(r.get("vehicle_id"))).findFirst().orElseThrow();
+  assertEquals("BUSY",row.get("manual_availability"));
+  assertEquals("Driver A, Nurse B",row.get("crew"));
+  // A later trip assignment of the vehicle clears the override.
+  UUID trip=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M25','TRIP','REQUESTED',1,?,?,'{}'::jsonb)",
+   trip,cell,facility,dispatcher,dispatcher);
+  admin().update("INSERT INTO medicuria_operations.transport_assignments(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref) VALUES(?,?,?,?,?,?,?)",cell,facility,trip,vehicle.toString(),crew.toString(),"Ward B","Regional");
+  row=tracking.latestPositions(as(dispatcher,"m25:read"),15,50).stream().filter(r->vehicle.equals(r.get("vehicle_id"))).findFirst().orElseThrow();
+  assertNull(row.get("manual_availability"));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.transport_vehicle_availability_events WHERE cell_id=?",cell));
+ }
+}

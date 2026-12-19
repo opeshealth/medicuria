@@ -1,31 +1,140 @@
 /**
- * Mortuary registers (drawing 16) joined to the mortuary service (operations proxy M27). The service holds cases (decedent, state, storage,
- * custody); every step it offers is signed by independently issued evidence (identity, storage safety, custody acceptance, release authority,
- * recipient, handover receipt) that the drawn checkbox forms do not carry. So the lists are connected and the steps stay on the working screen.
+ * Mortuary registers (drawing 16) joined to the mortuary service (operations proxy M27). Two sources, both kept:
+ * - the drawn registers (V940, /M27/registers): intake, register (identification, police notice), custody moves, release review and the
+ *   handover record, with every drawn step connected. A second person confirms a move and authorises or refuses a release (the service and
+ *   the database refuse the asker and the checker). A handover is recorded only against an authorised release (REL-…), once.
+ * - the evidence-based mortuary cases (V005-V211, /M27/cases), shown read-only alongside; their steps stay on the working screen.
  */
 import {b,day,getRows,short,str,upper} from "./connect-util";
-import type {Bi,Connector,Connectors,RegRow} from "./types";
+import {clientIntents,requestIntent} from "../../../lib/uuid";
+import {currencyCodeNow} from "../../../lib/facility-currency";
+import {bff} from "../../../lib/clinical-bff";
+import type {ActFn,ActResult,Bi,Connector,Connectors,Input,ReadResult,RegRow} from "./types";
 
-const CASES="/api/operations/proxy/M27/cases?limit=100";
-const WHY:Bi=b("every mortuary step is signed by independently issued evidence (a reference, its authority and validity) and by a second staff member on shift; the drawn form carries neither. Use the working screen.",
- "chaque étape de la morgue est signée par une preuve délivrée de façon indépendante (référence, autorité, validité) et par un second agent en service ; le formulaire dessiné ne porte ni l’une ni l’autre. Utilisez l’écran de travail.");
-const caseRow=(c:Record<string,unknown>,st:string,v:Record<string,string>):RegRow=>({id:short(c.caseId),key:str(c.caseId),st,version:Number(c.version)||undefined,raw:c,patientRef:str(c.decedentRef)||undefined,at:str(c.receivedAt)||null,v,log:[]});
-const read=(only:string[]|null,st:(s:string)=>string,v:(c:Record<string,unknown>,s:string)=>Record<string,string>)=>()=>getRows(CASES,rows=>
- rows.filter(c=>!only||only.includes(upper(c.state))).map(c=>caseRow(c,st(upper(c.state)),v(c,upper(c.state)))));
+const PROXY="/api/operations/proxy/M27/";
+const CASES=PROXY+"cases?limit=100";
+const WHY:Bi=b("this row is an evidence-based mortuary case: its steps are signed by independently issued evidence on the working screen.",
+ "cette ligne est un dossier de morgue fondé sur des preuves : ses étapes sont signées par des preuves délivrées, à l’écran de travail.");
+type Rec=Record<string,unknown>;
+type Kind="INTAKE"|"MOVE"|"RELEASE"|"HANDOVER";
+
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
+}
+/** One command id per intent: a retry after a lost reply sends the same id, so the service makes no duplicate. */
+async function send(route:string,body:Rec):Promise<ActResult>{
+ const intent=requestIntent("POST","M27/"+route,body);
+ try{
+  const res=await fetch(PROXY+route,{method:"POST",credentials:"same-origin",cache:"no-store",
+   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify({commandId:clientIntents.id(intent),...body})});
+  clientIntents.settle(intent,res.status);
+  if(res.ok)return {ok:true};
+  let code="request_failed";try{const v=await res.json();if(v&&typeof v.error==="string")code=v.error;}catch{/* refusal with no body */}
+  return {ok:false,error:code,status:res.status};
+ }catch{return {ok:false,error:"operations_unavailable",status:0};}
+}
+const isReg=(row:RegRow)=>!!row.raw&&typeof row.raw==="object"&&"recordRef" in (row.raw as Rec);
+const step=(action:string):ActFn=>async(row:RegRow,input:Input)=>{
+ if(!isReg(row))return {ok:false,error:"mortuary_case_uses_working_screen",status:409};
+ return send("registers/"+row.key+"/step",{expectedVersion:row.version,action,reason:str(input.why).trim()||null});
+};
+const fieldsOf=(r:Rec)=>(r.fields&&typeof r.fields==="object"?r.fields:{}) as Rec;
+const regRow=(r:Rec,st:string,v:Record<string,string>):RegRow=>({id:str(r.recordRef),key:str(r.recordId),st,version:Number(r.version)||undefined,raw:r,
+ at:str(r.createdAt)||null,v,log:[]});
+const caseRow=(c:Rec,st:string,v:Record<string,string>):RegRow=>({id:short(c.caseId),key:str(c.caseId),st,version:Number(c.version)||undefined,raw:c,
+ patientRef:str(c.decedentRef)||undefined,at:str(c.receivedAt)||null,v,log:[]});
+
+async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=100",rows=>rows.map(r=>regRow(r,"",{})));}
+/** The drawn rows of one register first, then the evidence-based cases (read-only). A register that cannot be read hides nothing else. */
+async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>RegRow|null)|null):Promise<ReadResult>{
+ const reg=await registers(kind);
+ const rows:RegRow[]=[];
+ if(reg.phase==="ready")for(const x of reg.rows){const m=map(x.raw as Rec);if(m)rows.push(m);}
+ if(cases){
+  const c=await getRows(CASES,list=>list.map(x=>cases(x,upper(x.state))).filter((x):x is RegRow=>!!x));
+  if(c.phase==="ready")rows.push(...c.rows);
+  else if(reg.phase!=="ready")return reg;
+ }else if(reg.phase!=="ready")return reg;
+ return {phase:"ready",rows};
+}
+const SEX:Record<string,string>={MALE:"Male",FEMALE:"Female"};
 const IDENT=["IDENTIFIED","STORED","RELEASE_REVIEWED","RELEASE_AUTHORIZED","RELEASED"];
+const one=async(key:string):Promise<RegRow|null>=>{
+ try{const res=await fetch(PROXY+"registers/"+encodeURIComponent(key),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  return res.ok?regRow(await res.json() as Rec,"",{}):null;}catch{return null;}
+};
+const WHAT:Record<string,Bi>={RECORDED:b("Recorded","Enregistré"),RECEIVE:b("Body received","Corps réceptionné"),REFUSE:b("Refused","Refusé"),
+ IDENTIFY:b("Identification recorded","Identification enregistrée"),POLICE_NOTIFIED:b("Police notified","Police informée"),CONFIRM:b("Receiver confirmed","Le receveur a confirmé"),
+ CHECK:b("Documents checked","Pièces vérifiées"),AUTHORISE:b("Release authorised by a second person","Sortie autorisée par une seconde personne"),SIGN:b("Handover signed","Remise signée")};
+const detail=async(row:RegRow)=>{
+ if(!isReg(row))return null;
+ try{const res=await fetch(PROXY+"registers/"+row.key+"/history",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  if(!res.ok)return null;
+  const l=await res.json() as Rec[];
+  const r=row.raw as Rec;
+  const extra:[Bi,string][]=[];
+  const cur=currencyCodeNow()??"";
+  if(str(r.storagePlace))extra.push([b("Storage place","Case"),str(r.storagePlace)]);
+  if(r.daysHeld!=null)extra.push([b("Days held","Jours de conservation"),str(r.daysHeld)]);
+  if(r.feesOwed!=null)extra.push([b("Storage fees owed","Frais de conservation dus"),[str(r.feesOwed),cur].join(" ").trim()]);
+  if(str(r.deathConfirmationRef))extra.push([b("Death confirmation (clinical)","Constat de décès (clinique)"),short(r.deathConfirmationRef)]);
+  if(r.dailyStorageFee!=null)extra.push([b("Daily storage fee","Frais journaliers"),[str(r.dailyStorageFee),currencyCodeNow()??""].join(" ").trim()]);
+  if(str(r.decisionReason))extra.push([b("Reason","Motif"),str(r.decisionReason)]);
+  if(str(r.policeNotifiedAt))extra.push([b("Police notified","Police informée"),str(r.policeNotifiedAt).slice(0,16).replace("T"," ")]);
+  return {log:l.map(e=>({at:str(e.occurredAt)||null,by:short(e.actorId),what:WHAT[upper(e.action)]??b(str(e.action),str(e.action))})),extra};
+ }catch{return null;}
+};
+/**
+ * The clinical death confirmation (clinical-core V518, read through the clinical BFF "beds" death-confirmations register, the last 90 days)
+ * that the drawn "Death certificate number" names: its first 8 characters or the full id. An external certificate number (not a clinical
+ * reference) is kept as written with no link (null). A clinical-looking reference that the register does not hold is refused ("none").
+ */
+async function deathConfirmation(written:string):Promise<string|null|"none">{
+ const w=written.trim().toLowerCase();
+ if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(w))return null;
+ const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations");
+ if(!r.ok)return null;
+ const hit=(r.data.items??[]).filter(x=>str(x.confirmationId).toLowerCase().startsWith(w));
+ return hit.length===1?str(hit[0].confirmationId):"none";
+}
 const base="/workforce/mortuary/";
-const common={reasonAct:WHY,reasonCreate:WHY};
+const f=(r:Rec,k:string)=>str(fieldsOf(r)[k]);
 
 export const MORTUARY:Connectors={
- register:{...common,classic:base+"mortuary-register?classic=1",
-  read:read(null,s=>s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",(c,s)=>({f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
- mintake:{...common,classic:base+"mortuary-intake?classic=1",
-  reasonCreate:b("an intake is the receipt of a registered decedent with issued intake evidence; the drawn form carries free text instead.","une admission est la réception d’un défunt enregistré avec ses preuves d’admission délivrées ; le formulaire dessiné porte du texte libre."),
-  read:read(null,()=>"DONE",(c)=>({f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}))},
- storage:{...common,classic:base+"storage-and-custody-transfer?classic=1",
-  read:read(["IDENTIFIED","STORED"],s=>s==="IDENTIFIED"?"PENDING":"DONE",(c)=>({f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}))},
- release:{...common,classic:base+"decedent-release-review?classic=1",
-  read:read(["RELEASE_REVIEWED","RELEASE_AUTHORIZED"],s=>s==="RELEASE_REVIEWED"?"PROGRESS":"OK",()=>({f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}))},
- handover:{...common,classic:base+"decedent-handover-record?classic=1",
-  read:read(["RELEASE_AUTHORIZED","RELEASED"],s=>s==="RELEASED"?"DONE":"NEW",()=>({f0:"",f1:"",f2:"",f3:"",f4:"",f5:""}))},
+ register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one,
+  act:{a0:step("IDENTIFY"),a1:step("POLICE_NOTIFIED")},
+  read:()=>both("INTAKE",r=>upper(r.status)!=="DONE"?null:regRow(r,upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
+   {f0:f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"}),
+   (c,s)=>caseRow(c,s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",{f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
+ mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one,
+  act:{a0:step("RECEIVE"),a1:step("REFUSE")},
+  create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
+   belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
+  read:()=>both("INTAKE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
+   f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")}),
+   c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}))},
+ storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one,
+  act:{a0:step("CONFIRM")},
+  create:(i:Input)=>send("registers",{kind:"MOVE",fields:{name:str(i.f0).trim(),from:str(i.f1).trim(),to:str(i.f2).trim(),sealNumber:str(i.f3).trim(),condition:str(i.f4).trim()}}),
+  read:()=>both("MOVE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),
+   (c,s)=>["IDENTIFIED","STORED"].includes(s)?caseRow(c,s==="IDENTIFIED"?"PENDING":"DONE",{f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}):null)},
+ release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one,
+  act:{a0:step("CHECK"),a1:step("AUTHORISE"),a2:step("REFUSE")},
+  create:async(i:Input)=>{
+   const dc=await deathConfirmation(str(i.f4));
+   if(dc==="none")return {ok:false,error:"death_confirmation_not_found",status:422};
+   return send("registers",{kind:"RELEASE",deathConfirmationRef:dc,fields:{name:str(i.f0).trim(),claimant:str(i.f1).trim(),relationship:str(i.f2).trim(),claimantDocument:str(i.f3).trim(),
+   deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim()}});
+  },
+  read:()=>both("RELEASE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
+   f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")}),
+   (c,s)=>["RELEASE_REVIEWED","RELEASE_AUTHORIZED"].includes(s)?caseRow(c,s==="RELEASE_REVIEWED"?"PROGRESS":"OK",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}):null)},
+ handover:{reasonAct:WHY,classic:base+"decedent-handover-record?classic=1",detail,one,
+  act:{a0:step("SIGN")},
+  create:(i:Input)=>send("registers",{kind:"HANDOVER",fields:{name:str(i.f0).trim(),releaseReference:str(i.f1).trim().toUpperCase(),recipient:str(i.f2).trim(),
+   belongingsReturned:str(i.f3).trim(),witness:str(i.f4).trim(),time:str(i.f5).trim()}}),
+  read:()=>both("HANDOVER",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")}),
+   (c,s)=>["RELEASE_AUTHORIZED","RELEASED"].includes(s)?caseRow(c,s==="RELEASED"?"DONE":"NEW",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:""}):null)},
 };

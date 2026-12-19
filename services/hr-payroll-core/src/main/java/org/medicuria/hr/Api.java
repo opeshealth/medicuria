@@ -22,7 +22,8 @@ public class Api {
  private final PayrollService payroll;
  private final ProfileService profile;
  private final VisitorService visitors;
- public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings,ProfileService profile,VisitorService visitors){this.visitors=visitors;this.profile=profile;this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
+ private final CardService cards;
+ public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings,ProfileService profile,VisitorService visitors,CardService cards){this.cards=cards;this.visitors=visitors;this.profile=profile;this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -44,14 +45,22 @@ public class Api {
  @PostMapping("/me/profile") public ResponseEntity<Object> saveMyProfile(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveMyProfile(actor(j),key(k),req(b)));}
  @PostMapping("/me/credentials") public ResponseEntity<Object> addMyCredential(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.CredentialRequest b,@AuthenticationPrincipal Jwt j){return out(profile.addMyCredential(actor(j),key(k),req(b)));}
  @PostMapping("/me/credentials/{id}/withdraw") public ResponseEntity<Object> withdrawMyCredential(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.WithdrawRequest b,@AuthenticationPrincipal Jwt j){return out(profile.withdrawMyCredential(actor(j),key(k),id,req(b)));}
+ @PostMapping("/me/payment-account") public ResponseEntity<Object> myPaymentAccount(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StaffService.AccountRequest b,@AuthenticationPrincipal Jwt j){return out(staff.requestMyPaymentAccount(actor(j),key(k),req(b)));}
+ @GetMapping("/me/staff-records") public ResponseEntity<Map<String,Object>> myStaffRecords(@AuthenticationPrincipal Jwt j){return ok(records.listMine(actor(j)));}
+ @PostMapping("/me/staff-records") public ResponseEntity<Object> myStaffRecordCreate(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody StaffRecordService.RecordRequest b,@AuthenticationPrincipal Jwt j){return out(records.createMine(actor(j),key(k),req(b)));}
  @PostMapping("/me/account-link") public ResponseEntity<Object> requestLink(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(profile.requestLink(actor(j),key(k),req(b)));}
  @GetMapping("/profile-reviews") public ResponseEntity<Map<String,Object>> pendingReviews(@AuthenticationPrincipal Jwt j){return ok(profile.pendingReviews(actor(j)));}
  @PostMapping("/credentials/{id}/decision") public ResponseEntity<Object> decideCredential(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.CredentialDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideCredential(actor(j),key(k),id,req(b)));}
  @PostMapping("/account-links/{id}/decision") public ResponseEntity<Object> decideLink(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideLink(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff/{id}/profile") public ResponseEntity<Map<String,Object>> staffProfile(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(profile.staffProfile(actor(j),id));}
+ /** HR edits another person's contact details (never their own: they use /me/profile). */
+ @PostMapping("/staff/{id}/profile") public ResponseEntity<Object> staffProfileSave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveStaffProfile(actor(j),key(k),id,req(b)));}
  @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
 
  // ---- S01 staff directory / S02 employment record
+ @GetMapping("/establishment") public ResponseEntity<Map<String,Object>> establishment(@AuthenticationPrincipal Jwt j){return ok(staff.establishment(actor(j)));}
+ @PostMapping("/establishment/proposals") public ResponseEntity<Object> headcountPropose(@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.HeadcountProposal b,@AuthenticationPrincipal Jwt j){return out(staff.proposeHeadcount(actor(j),key(k),req(b)));}
+ @PostMapping("/establishment/proposals/{id}/decision") public ResponseEntity<Object> headcountDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.Decision b,@AuthenticationPrincipal Jwt j){return out(staff.decideHeadcount(actor(j),key(k),id,req(b)));}
  @GetMapping("/organisation") public ResponseEntity<Map<String,Object>> organisation(@AuthenticationPrincipal Jwt j){return ok(staff.organisation(actor(j)));}
  @PostMapping("/departments") public ResponseEntity<Object> dept(@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.DeptRequest b,@AuthenticationPrincipal Jwt j){return out(staff.createDepartment(actor(j),key(k),req(b)));}
  @PostMapping("/positions") public ResponseEntity<Object> position(@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.PositionRequest b,@AuthenticationPrincipal Jwt j){return out(staff.createPosition(actor(j),key(k),req(b)));}
@@ -65,8 +74,30 @@ public class Api {
  @PostMapping("/changes/apply-due") public ResponseEntity<Object> applyDue(@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(staff.applyDue(actor(j),key(k)));}
  @PostMapping("/staff/{id}/contracts") public ResponseEntity<Object> contract(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.ContractRequest b,@AuthenticationPrincipal Jwt j){return out(staff.draftContract(actor(j),key(k),id,req(b)));}
  @PostMapping("/contracts/{id}/decision") public ResponseEntity<Object> contractDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.Decision b,@AuthenticationPrincipal Jwt j){return out(staff.decideContract(actor(j),key(k),id,req(b)));}
+ // ---- V800 drawn steps on records the service owns (positions, units, contracts, shift templates, pay periods)
+ @PostMapping("/positions/{id}/freeze") public ResponseEntity<Object> positionFreeze(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.StepNote b,@AuthenticationPrincipal Jwt j){return out(staff.setPositionFrozen(actor(j),key(k),id,true,b));}
+ @PostMapping("/positions/{id}/unfreeze") public ResponseEntity<Object> positionUnfreeze(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.StepNote b,@AuthenticationPrincipal Jwt j){return out(staff.setPositionFrozen(actor(j),key(k),id,false,b));}
+ @PostMapping("/contracts/{id}/end") public ResponseEntity<Object> contractEnd(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.EndRequest b,@AuthenticationPrincipal Jwt j){return out(staff.proposeContractEnd(actor(j),key(k),id,req(b)));}
+ @PostMapping("/departments/{id}/close") public ResponseEntity<Object> departmentClose(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.StepNote b,@AuthenticationPrincipal Jwt j){return out(staff.proposeUnitClose(actor(j),key(k),id,req(b)));}
+ @GetMapping("/domain-steps") public ResponseEntity<Map<String,Object>> domainSteps(@RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(staff.listSteps(actor(j),status));}
+ @PostMapping("/domain-steps/{id}/decision") public ResponseEntity<Object> domainStepDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.StepDecision b,@AuthenticationPrincipal Jwt j){return out(staff.decideStep(actor(j),key(k),id,req(b)));}
+ @PostMapping("/shift-templates/{id}/retire") public ResponseEntity<Object> templateRetire(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateStep b,@AuthenticationPrincipal Jwt j){return out(time.setTemplateRetired(actor(j),key(k),id,true,b));}
+ @PostMapping("/shift-templates/{id}/activate") public ResponseEntity<Object> templateActivate(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateStep b,@AuthenticationPrincipal Jwt j){return out(time.setTemplateRetired(actor(j),key(k),id,false,b));}
+ @PostMapping("/periods/{id}/lock") public ResponseEntity<Object> periodLock(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.LockRequest b,@AuthenticationPrincipal Jwt j){return out(payroll.lockPeriod(actor(j),key(k),id,req(b)));}
+ // ---- V801 remaining drawn steps (9-hr.html)
+ @PostMapping("/contracts/{id}/renew") public ResponseEntity<Object> contractRenew(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.RenewRequest b,@AuthenticationPrincipal Jwt j){return out(staff.renewContract(actor(j),key(k),id,req(b)));}
+ @PostMapping("/changes/{id}/apply") public ResponseEntity<Object> changeApply(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(staff.applyChange(actor(j),key(k),id));}
+ @GetMapping("/staff/{id}/onboarding") public ResponseEntity<Map<String,Object>> onboardingChecklist(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(staff.checklist(actor(j),id));}
+ @PostMapping("/staff/{id}/onboarding") public ResponseEntity<Object> onboardingSave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.ChecklistRequest b,@AuthenticationPrincipal Jwt j){return out(staff.saveChecklist(actor(j),key(k),id,req(b)));}
+ @PostMapping("/staff/{id}/onboarding/steps") public ResponseEntity<Object> onboardingStep(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.ChecklistStep b,@AuthenticationPrincipal Jwt j){return out(staff.checklistStep(actor(j),key(k),id,req(b)));}
+ @PostMapping("/roster-swaps/{id}/accept") public ResponseEntity<Object> swapAccept(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SwapAccept b,@AuthenticationPrincipal Jwt j){return out(time.acceptSwap(actor(j),key(k),id,req(b)));}
+ @PostMapping("/shifts/{id}/overtime-worked") public ResponseEntity<Object> overtimeWorked(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(time.overtimeWorked(actor(j),key(k),id));}
+ @PostMapping("/shifts/{id}/overtime-paid") public ResponseEntity<Object> overtimePaid(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(time.overtimePaid(actor(j),key(k),id));}
+ @PostMapping("/payments/{id}/resend") public ResponseEntity<Object> paymentResend(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Transition b,@AuthenticationPrincipal Jwt j){return out(payroll.resendPayment(actor(j),key(k),id,req(b)));}
+ @PostMapping("/credentials/{id}/renew") public ResponseEntity<Object> credentialRenew(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.RenewCredential b,@AuthenticationPrincipal Jwt j){return out(profile.renewCredential(actor(j),key(k),id,req(b)));}
  @GetMapping("/payment-account-changes") public ResponseEntity<Map<String,Object>> accountChanges(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(staff.listAccountChanges(actor(j),staffId,status,page,size));}
  @PostMapping("/payment-account-changes/{id}/decision") public ResponseEntity<Object> accountDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.Decision b,@AuthenticationPrincipal Jwt j){return out(staff.decideAccountChange(actor(j),key(k),id,req(b)));}
+ @PostMapping("/staff/{id}/details") public ResponseEntity<Object> staffDetails(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.DetailsRequest b,@AuthenticationPrincipal Jwt j){return out(staff.editDetails(actor(j),key(k),id,req(b)));}
  @PostMapping("/staff/{id}/payment-account") public ResponseEntity<Object> account(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.AccountRequest b,@AuthenticationPrincipal Jwt j){return out(staff.setPaymentAccount(actor(j),key(k),id,req(b)));}
 
  @PostMapping("/staff/{id}/badge")
@@ -77,6 +108,18 @@ public class Api {
  public ResponseEntity<Object> revokeBadge(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){
   return out(staff.revokeBadge(actor(j),key(k),id));
  }
+
+ // ---- staff identity card verification (V736)
+ @PostMapping("/staff/{id}/card")
+ public ResponseEntity<Object> issueCard(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(cards.issue(actor(j),key(k),id));}
+ @PostMapping("/staff/{id}/card/revoke")
+ public ResponseEntity<Object> revokeCard(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(cards.revoke(actor(j),key(k),id));}
+ @GetMapping("/me/card") public ResponseEntity<Map<String,Object>> myCard(@AuthenticationPrincipal Jwt j){return ok(cards.mine(actor(j)));}
+ // ---- V738 "Choose where you are working" (drawing 22): own facility, own job, this facility's shifts; each choice recorded
+ @GetMapping("/me/workspace") public ResponseEntity<Map<String,Object>> myWorkspace(@AuthenticationPrincipal Jwt j){return ok(profile.myWorkspace(actor(j)));}
+ @PostMapping("/me/workspace") public ResponseEntity<Object> chooseWorkspace(@RequestHeader(value=K,required=false)String k,@RequestBody ProfileService.WorkspaceChoice b,@AuthenticationPrincipal Jwt j){return out(profile.chooseWorkspace(actor(j),key(k),req(b)));}
+ /** Public (no sign-in): what a printed card's QR code is checked against. */
+ @GetMapping("/public/card-verification") public ResponseEntity<Map<String,Object>> verifyCard(@RequestParam String token){return ok(cards.verify(token));}
 
  // ---- S03 roster
  @GetMapping("/gate/access")
@@ -95,6 +138,7 @@ public class Api {
  }
  @GetMapping("/me/leave") public ResponseEntity<Map<String,Object>> myLeave(@AuthenticationPrincipal Jwt j){return ok(time.myLeave(actor(j)));}
  @PostMapping("/me/leave-requests") public ResponseEntity<Object> myLeaveRequest(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SelfLeaveIn b,@AuthenticationPrincipal Jwt j){return out(time.requestMyLeave(actor(j),key(k),req(b)));}
+ @PostMapping("/me/leave-requests/{id}/withdraw") public ResponseEntity<Object> withdrawMyLeave(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SelfLeaveWithdrawIn b,@AuthenticationPrincipal Jwt j){return out(time.withdrawMyLeave(actor(j),key(k),id,req(b)));}
  @GetMapping("/shift-templates") public ResponseEntity<List<Map<String,Object>>> templates(@AuthenticationPrincipal Jwt j){return ok(time.templates(actor(j)));}
  @PostMapping("/shift-templates") public ResponseEntity<Object> template(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateRequest b,@AuthenticationPrincipal Jwt j){return out(time.createTemplate(actor(j),key(k),req(b)));}
  @PostMapping("/coverage") public ResponseEntity<Object> coverage(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.CoverageRequest b,@AuthenticationPrincipal Jwt j){return out(time.setCoverage(actor(j),key(k),req(b)));}
@@ -118,6 +162,7 @@ public class Api {
  @GetMapping("/attendance") public ResponseEntity<Map<String,Object>> attendance(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
    @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listAttendance(actor(j),staffId,status,from,to,page,size));}
+ @GetMapping("/on-duty/now") public ResponseEntity<Map<String,Object>> onDutyNow(@AuthenticationPrincipal Jwt j){return ok(time.onDutyNow(actor(j)));}
  @GetMapping("/attendance/overlaps") public ResponseEntity<Map<String,Object>> attendanceOverlaps(@AuthenticationPrincipal Jwt j){return ok(time.attendanceOverlaps(actor(j)));}
  @PostMapping("/attendance") public ResponseEntity<Object> capture(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.AttendanceRequest b,@AuthenticationPrincipal Jwt j){return out(time.capture(actor(j),key(k),req(b)));}
  @PostMapping("/attendance/import") public ResponseEntity<Object> attImport(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.ImportRequest b,@AuthenticationPrincipal Jwt j){return out(time.importBatch(actor(j),key(k),req(b)));}
@@ -149,6 +194,7 @@ public class Api {
  @PostMapping("/runs/{id}/reversal") public ResponseEntity<Object> reversal(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.ReverseRequest b,@AuthenticationPrincipal Jwt j){return out(payroll.reverse(actor(j),key(k),id,req(b)));}
  @PostMapping("/runs/{id}/export") public ResponseEntity<Object> export(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(payroll.exportRun(actor(j),key(k),id));}
  @PostMapping("/runs/{id}/payments") public ResponseEntity<Object> instruct(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Transition b,@AuthenticationPrincipal Jwt j){return out(payroll.instruct(actor(j),key(k),id,req(b)));}
+ @GetMapping("/payments") public ResponseEntity<Map<String,Object>> paymentList(@RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(payroll.listPayments(actor(j),status));}
  @GetMapping("/runs/{id}/payments") public ResponseEntity<Map<String,Object>> payments(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.listInstructions(actor(j),id));}
  @PostMapping("/payments/{id}/confirmation") public ResponseEntity<Object> confirm(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Confirmation b,@AuthenticationPrincipal Jwt j){return out(payroll.confirm(actor(j),key(k),id,req(b)));}
  @GetMapping("/runs/{id}/reconciliation") public ResponseEntity<Map<String,Object>> reconciliation(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.getReconciliation(actor(j),id));}
@@ -171,6 +217,7 @@ public class Api {
  @PostMapping("/visitors/passes/{code}/check-in") public ResponseEntity<Object> checkInVisitor(@PathVariable String code,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt j){return out(visitors.checkIn(actor(j),key(k),code));}
  @PostMapping("/visitors/passes/{code}/check-out") public ResponseEntity<Object> checkOutVisitor(@PathVariable String code,@RequestHeader(value="Idempotency-Key",required=false)String k,@AuthenticationPrincipal Jwt j){return out(visitors.checkOut(actor(j),key(k),code));}
  @PostMapping("/visitors/passes/{id}/revoke") public ResponseEntity<Object> revokeVisitorPass(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.RevokeRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.revokePass(actor(j),key(k),id,req(b)));}
+ @GetMapping("/visitors/passes") public ResponseEntity<Map<String,Object>> visitorPasses(@AuthenticationPrincipal Jwt j){return ok(visitors.openPasses(actor(j)));}
  @GetMapping("/visitors/on-site") public ResponseEntity<Map<String,Object>> visitorsOnSite(@AuthenticationPrincipal Jwt j){return ok(visitors.onSite(actor(j)));}
  @GetMapping("/visitors/blocked") public ResponseEntity<Map<String,Object>> blockedVisitors(@AuthenticationPrincipal Jwt j){return ok(visitors.listBlocked(actor(j)));}
  @PostMapping("/visitors/blocked") public ResponseEntity<Object> blockVisitor(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.BlockRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.block(actor(j),key(k),req(b)));}
@@ -182,6 +229,8 @@ public class Api {
  @GetMapping("/staff-records") public ResponseEntity<Map<String,Object>> staffRecords(@RequestParam(required=false)String kind,@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(records.list(actor(j),kind,staffId,status,page,size));}
  @PostMapping("/staff-records") public ResponseEntity<Object> staffRecordCreate(@RequestHeader(value=K,required=false)String k,@RequestBody StaffRecordService.RecordRequest b,@AuthenticationPrincipal Jwt j){return out(records.create(actor(j),key(k),req(b)));}
  @PostMapping("/staff-records/{id}/steps") public ResponseEntity<Object> staffRecordStep(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffRecordService.StepRequest b,@AuthenticationPrincipal Jwt j){return out(records.step(actor(j),key(k),id,req(b)));}
+ @PostMapping("/me/staff-records/{id}/steps") public ResponseEntity<Object> myStaffRecordStep(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffRecordService.StepRequest b,@AuthenticationPrincipal Jwt j){return out(records.stepMine(actor(j),key(k),id,req(b)));}
+ @GetMapping("/staff-records/fitness") public ResponseEntity<Map<String,Object>> staffFitness(@RequestParam(required=false)UUID staffId,@AuthenticationPrincipal Jwt j){return ok(records.fitness(actor(j),staffId));}
  // ---- V520-V522 payroll registers: bank file layouts, payment method per person and per instruction, salary grades and steps
  @org.springframework.beans.factory.annotation.Autowired private PayRegisters registers;
  @GetMapping("/bank-layouts") public ResponseEntity<Map<String,Object>> bankLayouts(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(registers.listLayouts(actor(j),status,page,size));}
@@ -197,6 +246,10 @@ public class Api {
  @PostMapping("/pay-grades") public ResponseEntity<Object> payGradePropose(@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisters.GradeRequest b,@AuthenticationPrincipal Jwt j){return out(registers.proposeGrade(actor(j),key(k),req(b)));}
  @PostMapping("/pay-grades/{id}/changes") public ResponseEntity<Object> payGradeChange(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisters.GradeChange b,@AuthenticationPrincipal Jwt j){return out(registers.proposeGradeChange(actor(j),key(k),id,req(b)));}
  @PostMapping("/pay-grades/{id}/decision") public ResponseEntity<Object> payGradeDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisters.Decision b,@AuthenticationPrincipal Jwt j){return out(registers.decideGrade(actor(j),key(k),id,req(b)));}
+// ---- V737 a person's grade and step (maker-checker; nobody proposes or approves their own)
+ @GetMapping("/staff/{id}/grade-assignments") public ResponseEntity<Map<String,Object>> gradeAssignments(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(registers.gradeAssignments(actor(j),id));}
+ @PostMapping("/staff/{id}/grade-assignments") public ResponseEntity<Object> gradeAssignmentPropose(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisters.GradeAssignmentRequest b,@AuthenticationPrincipal Jwt j){return out(registers.proposeGradeAssignment(actor(j),key(k),id,req(b)));}
+ @PostMapping("/grade-assignments/{id}/decision") public ResponseEntity<Object> gradeAssignmentDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisters.Decision b,@AuthenticationPrincipal Jwt j){return out(registers.decideGradeAssignment(actor(j),key(k),id,req(b)));}
  // ---- payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement, pay questions
  @org.springframework.beans.factory.annotation.Autowired private PayRegisterService payRegisters;
  @GetMapping("/advances") public ResponseEntity<Map<String,Object>> advances(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(payRegisters.listAdvances(actor(j),staffId,status,page,size));}
@@ -204,6 +257,7 @@ public class Api {
  @PostMapping("/advances") public ResponseEntity<Object> advanceRequest(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.AdvanceRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.requestAdvance(actor(j),key(k),req(b)));}
  @PostMapping("/advances/{id}/decision") public ResponseEntity<Object> advanceDecision(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.RegisterDecision b,@AuthenticationPrincipal Jwt j){return out(payRegisters.decideAdvance(actor(j),key(k),id,req(b)));}
  @PostMapping("/advances/{id}/stop") public ResponseEntity<Object> advanceStop(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.StopRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.stopAdvance(actor(j),key(k),id,req(b)));}
+ @PostMapping("/advances/{id}/pay-out") public ResponseEntity<Object> advancePayOut(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayRegisterService.PayOutRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.payOutAdvance(actor(j),key(k),id,req(b)));}
  @PostMapping("/advances/{id}/repayments") public ResponseEntity<Object> advanceRepayment(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.RepaymentRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.recordRepayment(actor(j),key(k),id,req(b)));}
  @GetMapping("/part-month-pay") public ResponseEntity<Map<String,Object>> partMonthList(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(payRegisters.listPartMonth(actor(j),staffId,status,page,size));}
  @GetMapping("/part-month-pay/{id}") public ResponseEntity<Map<String,Object>> partMonthGet(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payRegisters.getPartMonth(actor(j),id));}
@@ -218,4 +272,21 @@ public class Api {
  @GetMapping("/pay-questions/{id}") public ResponseEntity<Map<String,Object>> payQuestionGet(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payRegisters.getQuestion(actor(j),id));}
  @PostMapping("/pay-questions") public ResponseEntity<Object> payQuestionAsk(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.QuestionRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.askQuestion(actor(j),key(k),req(b)));}
  @PostMapping("/pay-questions/{id}/answer") public ResponseEntity<Object> payQuestionAnswer(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody PayRegisterService.AnswerRequest b,@AuthenticationPrincipal Jwt j){return out(payRegisters.answerQuestion(actor(j),key(k),id,req(b)));}
+ // ---- drawing 11-payroll registers of V761: allowance types, overtime rates, statutory declarations, report figures
+ @org.springframework.beans.factory.annotation.Autowired private PayCatalogService payCatalog;
+ @GetMapping("/allowance-types") public ResponseEntity<Map<String,Object>> allowanceTypes(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ok(payCatalog.listAllowanceTypes(actor(j),status,page,size));}
+ @GetMapping("/allowance-types/{id}") public ResponseEntity<Map<String,Object>> allowanceType(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payCatalog.getAllowanceType(actor(j),id));}
+ @PostMapping("/allowance-types") public ResponseEntity<Object> allowanceTypePropose(@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.AllowanceTypeRequest b,@AuthenticationPrincipal Jwt j){return out(payCatalog.proposeAllowanceType(actor(j),key(k),req(b)));}
+ @PostMapping("/allowance-types/{id}/decision") public ResponseEntity<Object> allowanceTypeDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.CatalogueDecision b,@AuthenticationPrincipal Jwt j){return out(payCatalog.decideAllowanceType(actor(j),key(k),id,req(b)));}
+ @GetMapping("/overtime-rates") public ResponseEntity<Map<String,Object>> overtimeRates(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ok(payCatalog.listOvertimeRates(actor(j),status,page,size));}
+ @GetMapping("/overtime-rates/{id}") public ResponseEntity<Map<String,Object>> overtimeRate(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payCatalog.getOvertimeRate(actor(j),id));}
+ @PostMapping("/overtime-rates") public ResponseEntity<Object> overtimeRatePropose(@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.OvertimeRateRequest b,@AuthenticationPrincipal Jwt j){return out(payCatalog.proposeOvertimeRate(actor(j),key(k),req(b)));}
+ @PostMapping("/overtime-rates/{id}/decision") public ResponseEntity<Object> overtimeRateDecide(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.CatalogueDecision b,@AuthenticationPrincipal Jwt j){return out(payCatalog.decideOvertimeRate(actor(j),key(k),id,req(b)));}
+ @GetMapping("/declarations") public ResponseEntity<Map<String,Object>> declarations(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ok(payCatalog.listDeclarations(actor(j),status,page,size));}
+ @GetMapping("/declarations/{id}") public ResponseEntity<Map<String,Object>> declaration(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payCatalog.getDeclaration(actor(j),id));}
+ @PostMapping("/declarations") public ResponseEntity<Object> declarationPrepare(@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.DeclarationRequest b,@AuthenticationPrincipal Jwt j){return out(payCatalog.prepareDeclaration(actor(j),key(k),req(b)));}
+ @PostMapping("/declarations/{id}/filing") public ResponseEntity<Object> declarationFile(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayCatalogService.FilingRequest b,@AuthenticationPrincipal Jwt j){return out(payCatalog.fileDeclaration(actor(j),key(k),id,req(b)));}
+ @GetMapping("/runs/{id}/declaration-return") public ResponseEntity<Map<String,Object>> declarationReturn(@PathVariable UUID id,@RequestParam String kind,@AuthenticationPrincipal Jwt j){return ok(payCatalog.declarationReturn(actor(j),id,kind));}
+ @GetMapping("/runs/{id}/journal") public ResponseEntity<Map<String,Object>> payJournal(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payCatalog.journal(actor(j),id));}
+ @GetMapping("/payroll-reports/summary") public ResponseEntity<Map<String,Object>> payrollReportSummary(@RequestParam(defaultValue="6")int months,@AuthenticationPrincipal Jwt j){return ok(payCatalog.reportSummary(actor(j),months));}
 }

@@ -1,0 +1,92 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M22 stores, transfers between stores and returns waiting for a decision (drawing 21)
+  version: 1.0.0
+  description: >
+    Documents the list shapes the stores service already serves (StockOfficeService.transfers, StockControlService.returnsNeedingReview)
+    and the two steps drawing 21 uses. Lists need m22:read and are facility-scoped by row-level security. Receiving a transfer and the
+    disposition of a quarantined return take a commandId; a retry returns the same result. A return is released to stock by a person other
+    than the returner and the inspector (enforced by the service).
+servers:
+  - url: /api/v1/operations/M22/stores
+paths:
+  /office/transfers:
+    get:
+      operationId: listStoreTransfers
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {description: Transfers, newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Transfer'}}}}}
+        '403': {description: capability_denied}
+  /office/transfers/{transferId}/receive:
+    post:
+      operationId: receiveStoreTransfer
+      parameters:
+        - {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [commandId], properties: {commandId: {type: string, format: uuid}, note: {type: [string, 'null'], maxLength: 500}}}}}
+      responses:
+        '200': {description: Received (IN_TRANSIT to RECEIVED)}
+        '409': {description: Already received or stale}
+  /reports/returns-review:
+    get:
+      operationId: listReturnsNeedingReview
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {description: Returns in quarantine or unfit without a hold, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Return'}}}}}
+  /returns/{movementId}/disposition:
+    post:
+      operationId: disposeReturn
+      description: m22:adjust. One ledger row; never into an expired lot.
+      parameters:
+        - {name: movementId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, referenceCode, narrative, commandId]
+              properties:
+                outcome: {type: string, enum: [RESTOCK, DISPOSE, RETURN_TO_SUPPLIER]}
+                referenceCode: {type: string, pattern: '^[A-Za-z0-9_.:/-]{1,160}$'}
+                narrative: {type: string, minLength: 5, maxLength: 500}
+                commandId: {type: string, format: uuid}
+      responses:
+        '201': {description: Decided}
+        '409': {description: second person required, already decided or expired lot}
+components:
+  schemas:
+    Transfer:
+      type: object
+      properties:
+        transferId: {type: string, format: uuid}
+        sku: {type: [string, 'null']}
+        title: {type: [string, 'null']}
+        lot: {type: [string, 'null']}
+        fromBin: {type: [string, 'null']}
+        toBin: {type: [string, 'null']}
+        quantity: {type: number}
+        referenceCode: {type: [string, 'null']}
+        state: {type: string, enum: [IN_TRANSIT, RECEIVED]}
+        dispatchedBy: {type: [string, 'null']}
+        dispatchedAt: {type: [string, 'null']}
+        receivedBy: {type: [string, 'null']}
+        receivedAt: {type: [string, 'null']}
+        transferredAt: {type: [string, 'null']}
+    Return:
+      type: object
+      properties:
+        movementId: {type: string, format: uuid}
+        itemId: {type: string, format: uuid}
+        referenceCode: {type: [string, 'null']}
+        unitRef: {type: [string, 'null']}
+        conditionCode: {type: [string, 'null']}
+        lot: {type: [string, 'null']}
+        bin: {type: [string, 'null']}
+        quantity: {type: number}
+        heldQuantity: {type: number}
+        recordedAt: {type: [string, 'null']}
+        returnedAt: {type: [string, 'null']}

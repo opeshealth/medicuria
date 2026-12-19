@@ -3232,7 +3232,41 @@
     "parameters": [],
     "responses": {
      "200": {
-      "description": "OK"
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "properties": {
+           "allergyOnRecord": {
+            "description": "true for HAS_ALLERGIES, false for NO_KNOWN_ALLERGIES, null otherwise (drawn chip Has allergy)",
+            "type": [
+             "boolean",
+             "null"
+            ]
+           },
+           "allergyState": {
+            "description": "from the clinical allergy record (GET /api/v1/clinical/patients/{id}/allergies, acting user's exchanged token); UNKNOWN when not configured, refused or failed: never read as no allergy",
+            "enum": [
+             "HAS_ALLERGIES",
+             "NO_KNOWN_ALLERGIES",
+             "NOT_ASSESSED",
+             "UNKNOWN"
+            ],
+            "type": "string"
+           },
+           "counsellingRequired": {
+            "description": "the patient has counselling WAITING at the pharmacy (drawn chip Counselling)",
+            "type": "boolean"
+           }
+          },
+          "type": "object"
+         },
+         "type": "array"
+        }
+       }
+      },
+      "description": "OK: ACTIVE orders with their latest dispense, hold, question and review state, plus the queue flags"
      },
      "401": {
       "description": "identity_denied"

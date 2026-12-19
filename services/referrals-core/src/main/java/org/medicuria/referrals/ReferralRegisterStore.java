@@ -1,0 +1,180 @@
+package org.medicuria.referrals;
+
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+import static org.medicuria.referrals.ReferralApplication.*;
+import static org.medicuria.referrals.ReferralStore.*;
+
+/**
+ * The drawn referral registers of drawing 17 as recorded cases (V500). The drawn steps, their permissions, the second person and the reason
+ * are read from register_transitions, the same table the database checks. Each write: verified-scope RLS transaction, idempotent command,
+ * the step row, audit and outbox in one transaction. A step that reaches another hospital only writes an outbox row held for approval (nothing is sent).
+ * Whether one person may take a second-person step is the hospital setting register_single_person_allowed (default: no), stamped on the step.
+ */
+@Component
+public class ReferralRegisterStore{
+ public record CreateRequest(String screen,Map<String,String> fields,UUID patientRef,Long amountMinor,String currency){}
+ public record StepRequest(long expectedVersion,String step,String note){}
+ private static final String S="medicuria_referral.";
+ private final ReferralStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final boolean singlePersonAllowed;
+ public ReferralRegisterStore(ReferralStore store,JdbcTemplate jdbc,JsonMapper json,
+   @Value("${medicuria.referrals.register.single-person-allowed:false}")boolean singlePersonAllowed){
+  this.store=store;this.jdbc=jdbc;this.json=json;this.singlePersonAllowed=singlePersonAllowed;
+ }
+ private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new Problem("not_found");return s;}
+ private String encode(Object x){return json.writeValueAsString(x);}
+ @SuppressWarnings("unchecked") private Map<String,Object> decode(String x){return x==null?Map.of():json.readValue(x,Map.class);}
+ private Map<String,Object> def(String screen){
+  try{return jdbc.queryForMap("SELECT start_status,create_permission,required_fields::text AS required,amount_field,patient_field FROM "+S+"register_screens WHERE screen=?",screen);}
+  catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+ }
+ private Reply command(Actor a,UUID key,String name,Object payload,Supplier<Reply> work){
+  if(key==null)throw new Problem("idempotency_key_required");
+  String digest=sha(name+"|"+encode(payload));
+  return store.scoped(a,()->{
+   jdbc.update("INSERT INTO "+S+"commands(cell_id,facility_id,actor_id,command_id,request_hash) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),a.id(),key,digest);
+   var prior=jdbc.queryForMap("SELECT request_hash,response::text AS response,http_status FROM "+S+"commands WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? FOR UPDATE",
+    a.cell(),a.facility(),a.id(),key);
+   if(!digest.equals(prior.get("request_hash")))throw new Problem("idempotency_collision");
+   if(prior.get("http_status")!=null)return new Reply(((Number)prior.get("http_status")).intValue(),json.readValue((String)prior.get("response"),Object.class));
+   Reply r=work.get();
+   jdbc.update("UPDATE "+S+"commands SET response=?::jsonb,http_status=? WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    encode(r.body()),r.status(),a.cell(),a.facility(),a.id(),key);
+   return r;
+  });
+ }
+ private void event(Actor a,UUID key,UUID id,String screen,String action,String status,long version,boolean outward){
+  UUID ev=UUID.randomUUID();
+  jdbc.update("INSERT INTO "+S+"audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+   ev,a.cell(),a.facility(),id,("register."+screen+"."+action),version,a.id(),key);
+  Map<String,Object> p=new LinkedHashMap<>();p.put("id",id.toString());p.put("screen",screen);p.put("step",action);p.put("status",status);p.put("version",version);
+  if(outward){p.put("held",true);p.put("transmit",false);p.put("reason","outward_message_needs_approval");}
+  jdbc.update("INSERT INTO "+S+"outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
+   ev,a.cell(),a.facility(),id,outward?"m16.register.outward_held":"m16.register."+action,encode(p));
+ }
+ private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
+  "amount_minor,currency,version,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+ private Map<String,Object> shape(Map<String,Object> r){
+  Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
+  m.put("created_at",String.valueOf(r.get("created_at")));m.put("updated_at",String.valueOf(r.get("updated_at")));return m;
+ }
+ public List<Map<String,Object>> list(Actor a,String screen,int limit){
+  a.require("m16:read");String sc=screen(screen);int l=Math.max(1,Math.min(limit,100));
+  return store.scoped(a,()->jdbc.queryForList("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen=? ORDER BY updated_at DESC LIMIT ?",
+   a.cell(),a.facility(),sc,l).stream().map(this::shape).toList());
+ }
+ public List<Map<String,Object>> steps(Actor a,UUID id){
+  a.require("m16:read");
+  return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
+   "register_steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id));
+ }
+ public Reply create(Actor a,UUID key,CreateRequest r){
+  if(r==null||r.fields()==null)throw new Problem("invalid_request");
+  String sc=screen(r.screen());
+  Map<String,String> f=new TreeMap<>();
+  for(var e:r.fields().entrySet()){
+   String k=e.getKey(),v=e.getValue()==null?"":e.getValue().strip();
+   if(k==null||!k.matches("f[0-9]")||v.length()>2000||v.chars().anyMatch(c->c<32&&c!='\n'&&c!='\t'))throw new Problem("invalid_field");
+   if(!v.isEmpty())f.put(k,v);
+  }
+  if(r.amountMinor()!=null&&(r.amountMinor()<0||r.currency()==null||!r.currency().matches("[A-Z]{3}")))throw new Problem("invalid_amount");
+  return command(a,key,"register.create",r,()->{
+   var d=def(sc);
+   a.require((String)d.get("create_permission"));
+   String req=String.valueOf(d.get("required"));
+   for(String k:req.replaceAll("[{}]","").split(","))if(!k.isBlank()&&!f.containsKey(k.strip()))throw new Problem("field_required_"+k.strip());
+   String amountField=(String)d.get("amount_field");
+   if(amountField!=null&&f.containsKey(amountField)&&r.amountMinor()==null)throw new Problem("invalid_amount");
+   UUID payer=null;
+   UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
+   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor) "+
+    "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),r.patientRef(),payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id());
+   event(a,key,id,sc,"created",start,1,false);
+   return new Reply(201,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
+  });
+ }
+ public Reply step(Actor a,UUID key,UUID id,StepRequest r){
+  if(r==null||r.step()==null||!r.step().matches("a[0-9]"))throw new Problem("invalid_transition");
+  String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
+  if(note!=null&&(note.length()>500||note.chars().anyMatch(c->c<32&&c!='\n')))throw new Problem("invalid_reason");
+  return command(a,key,"register.step",Map.of("id",id.toString(),"v",r.expectedVersion(),"s",r.step(),"n",note==null?"":note),()->{
+   Map<String,Object> c;
+   try{c=jdbc.queryForMap("SELECT * FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
+   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+   if(((Number)c.get("version")).longValue()!=r.expectedVersion())throw new Problem("stale_version");
+   String sc=(String)c.get("screen"),from=(String)c.get("status");
+   var t=jdbc.queryForList("SELECT to_status,second_person,reason_required,outward,permission FROM "+S+"register_transitions WHERE screen=? AND step=? AND from_status=?",sc,r.step(),from);
+   if(t.isEmpty())throw new Problem("invalid_transition");
+   var tr=t.getFirst();
+   a.require((String)tr.get("permission"));
+   boolean second=Boolean.TRUE.equals(tr.get("second_person"));
+   if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
+   UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
+   boolean single=singlePersonNow(a);
+   if(second&&!single&&(a.id().equals(creator)||a.id().equals(previous)))throw new Problem("independent_checker_required");
+   String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
+   jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    to,v,a.id(),a.cell(),a.facility(),id);
+   jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
+   event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
+   return new Reply(200,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
+  });
+ }
+
+ // ---------------------------------------------------------------- setting register_single_person_allowed (V501), two-person change
+ public record SettingProposal(Boolean value,String reason){}
+ public record SettingDecision(Boolean approve,String note){}
+ /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
+ private boolean singlePersonNow(Actor a){
+  var r=jdbc.queryForList("SELECT value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key='register_single_person_allowed' AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility());
+  return r.isEmpty()?singlePersonAllowed:Boolean.TRUE.equals(r.getFirst().get("value"));
+ }
+ public Map<String,Object> settings(Actor a){
+  a.require("m16:read");
+  return store.scoped(a,()->{
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
+   m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",value,reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
+    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
+   return m;
+  });
+ }
+ public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
+  if(p==null||p.value()==null)throw new Problem("invalid_request");
+  String why=p.reason()==null?"":p.reason().strip();
+  if(why.length()<3||why.length()>500)throw new Problem("reason_required");
+  return command(a,key,"register.setting.propose",p,()->{
+   a.require("m16:evidence_configure");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,reason,proposed_by,command_id) VALUES(?,?,?,'register_single_person_allowed',?,?,?,?)",
+    id,a.cell(),a.facility(),p.value(),why,a.id(),key);
+   event(a,key,id,"settings","proposed","PROPOSED",1,false);
+   return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
+  });
+ }
+ public Reply decideSetting(Actor a,UUID key,UUID proposal,SettingDecision d){
+  if(d==null||d.approve()==null)throw new Problem("invalid_request");
+  String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
+  if(!d.approve()&&(note==null||note.length()<3))throw new Problem("reason_required");
+  if(note!=null&&note.length()>500)throw new Problem("reason_required");
+  return command(a,key,"register.setting.decide",Map.of("p",proposal.toString(),"a",d.approve(),"n",note==null?"":note),()->{
+   a.require("m16:evidence_configure");
+   var r=jdbc.queryForList("SELECT proposed_by,status FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),proposal);
+   if(r.isEmpty())throw new Problem("not_found");
+   if(!"PROPOSED".equals(r.getFirst().get("status")))throw new Problem("invalid_transition");
+   if(a.id().equals(r.getFirst().get("proposed_by")))throw new Problem("independent_checker_required");
+   String to=d.approve()?"APPROVED":"REJECTED";
+   jdbc.update("UPDATE "+S+"register_setting_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE cell_id=? AND facility_id=? AND id=?",
+    to,a.id(),note,a.cell(),a.facility(),proposal);
+   event(a,key,proposal,"settings",d.approve()?"approved":"rejected",to,2,false);
+   return new Reply(200,Map.of("proposalId",proposal.toString(),"status",to));
+  });
+ }
+}

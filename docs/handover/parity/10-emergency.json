@@ -1,0 +1,236 @@
+[
+ {
+  "id": "ed-mywork",
+  "kind": "page",
+  "drawn": "My work: KPIs, Take next, Resume, outcomes to confirm",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:76",
+  "status": "partial",
+  "backend": "GET /api/v1/triage/emergency/board; M03 facility queue",
+  "note": "Resus KPI and outcome confirmation list read 'Not connected' when outcomes endpoint absent (EdScreens.tsx:83,91)."
+ },
+ {
+  "id": "ed-patients",
+  "kind": "list",
+  "drawn": "Emergency patients list (table.list-rows) with arrival filter, export, print",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:185",
+  "status": "built",
+  "backend": "M03 facility queue + /triage/emergency/board",
+  "note": ""
+ },
+ {
+  "id": "ed-prealerts",
+  "kind": "card",
+  "drawn": "Ambulance pre-alerts table (Expected, What, From) + form",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:132",
+  "status": "built",
+  "backend": "GET/POST /api/v1/triage/emergency/pre-alerts, POST .../{id}/close (V843/R843)",
+  "note": "Built: table rows, Arrived/Cancel row actions, Record pre-alert form. PG and browser not yet proven."
+ },
+ {
+  "id": "ed-newarrival",
+  "kind": "form",
+  "drawn": "New arrival (walk-in, ambulance, known patient, unknown)",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx",
+  "status": "built",
+  "backend": "POST /api/v1/triage/emergency-intake",
+  "note": ""
+ },
+ {
+  "id": "ed-file-summary",
+  "kind": "tab",
+  "drawn": "Patient file Summary: concern, readings, open orders",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:115",
+  "status": "partial",
+  "backend": "M03 queue row",
+  "note": "Concern/readings/orders cards show Not connected (EdCase.tsx:115-121)."
+ },
+ {
+  "id": "ed-identity",
+  "kind": "form",
+  "drawn": "Identity and contacts / More details / Link record / Attach file",
+  "screen": "apps/web/components/dashboards/triage/emergency/ed-forms.ts:44",
+  "status": "partial",
+  "backend": "registry GET read/{patientId}, POST demographics/{patientId} (existing M01 command, via ed-identity.ts)",
+  "note": "Identity (name, sex, age) and More details (date of birth, language) save to the registry and display. Telephone/next of kin/allergies and Link to record not wired (link = registry merge, not built here)."
+ },
+ {
+  "id": "ed-readings",
+  "kind": "table",
+  "drawn": "Readings timeline (Time, Priority, Complaint and readings, Responsiveness, By)",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:126",
+  "status": "partial",
+  "backend": "triage reassessment screen",
+  "note": "Table shows Not connected; readings live on triage reassessment screen."
+ },
+ {
+  "id": "ed-orders",
+  "kind": "table",
+  "drawn": "Orders (Kind, Order, By, Result or dose given) + New order + Record done",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:130",
+  "status": "missing",
+  "backend": "none",
+  "note": "No /emergency/files/{caseId}/orders service (yaml:98,121); needs M05/M06/M11/M12 order routing design."
+ },
+ {
+  "id": "ed-carenotes",
+  "kind": "card",
+  "drawn": "Care notes timeline + Add note",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:131",
+  "status": "built",
+  "backend": "POST /api/v1/triage/emergency/cases/{caseId}/events kind CARE_NOTE (V840)",
+  "note": "Built this run; PG apply and browser not yet proven."
+ },
+ {
+  "id": "ed-escalate",
+  "kind": "action",
+  "drawn": "Escalate (to emergency doctor or charge nurse, reason)",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:98",
+  "status": "built",
+  "backend": "case events kind ESCALATION code DOCTOR|CHARGE (V840)",
+  "note": "Recorded (ESCALATION) and one urgent M37 message to alert:doctor-on-duty (DOCTOR) or alert:emergency (CHARGE)."
+ },
+ {
+  "id": "ed-second",
+  "kind": "action",
+  "drawn": "Second opinion on priority (level, reason)",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:96",
+  "status": "built",
+  "backend": "case events kind SECOND_OPINION (V840)",
+  "note": "Record only, by owner default (coordinator 12-19): the second opinion is kept with its reason; the priority changes on the triage reassessment screen."
+ },
+ {
+  "id": "ed-resus",
+  "kind": "card",
+  "drawn": "Resuscitation record: start, timed entries, end",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:133",
+  "status": "built",
+  "backend": "/api/v1/triage/emergency/files/{caseId}/resuscitation (V531)",
+  "note": ""
+ },
+ {
+  "id": "ed-observation",
+  "kind": "card",
+  "drawn": "Observation: bed, reviews, back to treatment",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:138",
+  "status": "built",
+  "backend": "case events OBS_BED/OBS_REVIEW/STAGE (V710)",
+  "note": ""
+ },
+ {
+  "id": "ed-outcome",
+  "kind": "card",
+  "drawn": "Outcome decide",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:143",
+  "status": "built",
+  "backend": "case events OUTCOME (V710)",
+  "note": ""
+ },
+ {
+  "id": "ed-outcome-confirm",
+  "kind": "workflow",
+  "drawn": "Confirm outcome (second person)",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx (Outcome card)",
+  "status": "built",
+  "backend": "case events kind OUTCOME_CONFIRMED (V845 trigger: latest outcome, second person, once)",
+  "note": "Confirm outcome saves; card shows Confirmed / Waiting for a second person. My work list still reads M04 ADT pending outcomes."
+ },
+ {
+  "id": "ed-documents",
+  "kind": "card",
+  "drawn": "Documents and attachments",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:155",
+  "status": "partial",
+  "backend": "case events DOCUMENT",
+  "note": "Attachment storage missing."
+ },
+ {
+  "id": "ed-timeline",
+  "kind": "card",
+  "drawn": "Timeline",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:159",
+  "status": "built",
+  "backend": "case events",
+  "note": ""
+ },
+ {
+  "id": "ed-printouts",
+  "kind": "printout",
+  "drawn": "Emergency record, triage sheet, arrival slip, wristband, requests",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:80",
+  "status": "partial",
+  "backend": "none",
+  "note": "Print previews render; orders/readings/allergies print '—' until those services exist."
+ },
+ {
+  "id": "ed-handover",
+  "kind": "page",
+  "drawn": "Shift handover write/accept/print",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:234",
+  "status": "built",
+  "backend": "ShiftHandoverHttpHandler (V640)",
+  "note": ""
+ },
+ {
+  "id": "ed-stock",
+  "kind": "page",
+  "drawn": "Stock requests",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:284",
+  "status": "built",
+  "backend": "M22 department stock requests",
+  "note": ""
+ },
+ {
+  "id": "ed-mass",
+  "kind": "page",
+  "drawn": "Mass casualty: declare, tags, moves",
+  "screen": "apps/web/components/dashboards/triage/emergency/EmergencyViews.tsx:52",
+  "status": "built",
+  "backend": "M29 + GET /api/v1/operations/M29/casualties/{id}/events (V505 event store, no new migration)",
+  "note": "Casualty History card lists every recorded step."
+ },
+ {
+  "id": "ed-reports",
+  "kind": "page",
+  "drawn": "Reports: registers, arrivals by mode, outcomes, by sex",
+  "screen": "apps/web/components/dashboards/triage/emergency/EmergencyViews.tsx:160",
+  "status": "partial",
+  "backend": "/triage/emergency/board; beds proxy deaths",
+  "note": "Emergency statistics now count EMERGENCY_KNOWN arrivals (V841 m03_emergency_known_arrivals, TriageArea UNION). Deaths register: clinical-core already admits triage:read (AdtWorkflowJdbc.deathRegister) and the beds proxy has no capability gate, so no change was needed. Emergency-access table still Not connected."
+ },
+ {
+  "id": "ed-settings",
+  "kind": "page",
+  "drawn": "Emergency settings (priority levels, beds, arrival modes) — two-person per subtitle",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:305",
+  "status": "built",
+  "backend": "POST /triage/emergency/settings (202 proposal when two-person), GET settings/proposals, POST settings/proposals/{id}/decision (V844/R844)",
+  "note": "Settings emergency.settings_two_person (default on) and emergency.pre_alert_max_minutes (default 600) registered; approve/reject card; DB check approved_by<>changed_by."
+ },
+ {
+  "id": "ed-priority-targets",
+  "kind": "setting",
+  "drawn": "Priority target times",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:320",
+  "status": "partial",
+  "backend": "acuity policy on triage screen",
+  "note": "Edited on triage acuity policy, not here."
+ },
+ {
+  "id": "ed-emergency-access",
+  "kind": "form",
+  "drawn": "Emergency access to restricted record",
+  "screen": "apps/web/components/dashboards/triage/emergency/ed-forms.ts:62",
+  "status": "missing",
+  "backend": "none",
+  "note": "Belongs to access-review (break-glass) service; not wired here."
+ },
+ {
+  "id": "ed-notices",
+  "kind": "page",
+  "drawn": "Notifications",
+  "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx",
+  "status": "built",
+  "backend": "M37 inbox",
+  "note": ""
+ }
+]

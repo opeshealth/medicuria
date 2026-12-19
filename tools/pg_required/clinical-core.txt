@@ -97,3 +97,4 @@ FacilityDayBoundaryPgIntegrationTest
 TriageSignAndSendPgIntegrationTest
 WorkflowRulesPgIntegrationTest
 WardRoundPgIntegrationTest
+StayDetailsPgIntegrationTest

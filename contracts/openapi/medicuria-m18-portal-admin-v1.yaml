@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M18 Patient Portal Settings and Installer Steps API
+  version: 1.0.0
+  description: |
+    Staff-side, facility-scoped. Three patient portal settings (registers/facility-settings.d/portal-admin.json)
+    are read here and changed only by a two-person change: one person requests, a different person approves or
+    rejects. The database refuses an approval by the requester. The current value is the latest applied change,
+    else the installation default. The installer step log is append-only: a step is corrected by recording it again.
+    Every change writes its audit record and outbox event in the same transaction.
+  contact:
+    name: OPES Health Systems
+servers:
+  - url: /api/v1/portal/admin
+security:
+  - facilityStaffJwt: []
+paths:
+  /settings:
+    get:
+      operationId: readPortalSettings
+      summary: Current value, installation default and pending change of each portal setting
+      x-medicuria-permission: m18:portal_settings
+      responses:
+        '200':
+          description: One row per setting, in register order
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Setting'}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /settings/changes:
+    post:
+      operationId: requestPortalSettingChange
+      summary: Ask for a setting change; it applies only when a second person approves
+      x-medicuria-permission: m18:portal_settings
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangeRequest'}
+      responses:
+        '201': {description: Pending change, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {description: 'duplicate_pending_change or idempotency_collision', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /settings/changes/{id}/approve:
+    post:
+      operationId: approvePortalSettingChange
+      summary: Apply a pending change (a different person from the requester)
+      x-medicuria-permission: m18:portal_settings_approve
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '200': {description: Applied, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
+        '403': {description: 'permission_denied or independent_checker_required', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {description: 'stale_version or change_not_pending', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /settings/changes/{id}/reject:
+    post:
+      operationId: rejectPortalSettingChange
+      summary: Reject a pending change with a reason (a different person from the requester)
+      x-medicuria-permission: m18:portal_settings_approve
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '200': {description: Rejected, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {description: invalid_reason, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /installer-steps:
+    get:
+      operationId: readInstallerSteps
+      summary: Latest record of each installer step, in installer order
+      x-medicuria-permission: m18:installer_record
+      responses:
+        '200':
+          description: Seven rows; a step never recorded has state NOT_RECORDED
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Step'}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: recordInstallerStep
+      summary: Record the result of an installer step (append-only)
+      x-medicuria-permission: m18:installer_record
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StepRecord'}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {type: object, required: [id, stepCode, state, version], properties: {id: {type: string, format: uuid}, stepCode: {$ref: '#/components/schemas/StepCode'}, state: {type: string, enum: [DONE, FAILED]}, version: {type: integer}}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    facilityStaffJwt: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error: {description: Error, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  schemas:
+    Error: {type: object, required: [error], properties: {error: {type: string}}}
+    SettingKey: {type: string, enum: [m18.portalOpen, m18.resultsReleaseHours, m18.patientAppointmentRequests]}
+    SettingValue:
+      description: boolean for m18.portalOpen and m18.patientAppointmentRequests; whole hours 0-720 for m18.resultsReleaseHours
+      oneOf: [{type: boolean}, {type: integer, minimum: 0, maximum: 720}]
+    Setting:
+      type: object
+      required: [key, value, default, source, pending]
+      properties:
+        key: {$ref: '#/components/schemas/SettingKey'}
+        value: {$ref: '#/components/schemas/SettingValue'}
+        default: {$ref: '#/components/schemas/SettingValue'}
+        source: {type: string, enum: [DEFAULT, CHANGED]}
+        changedAt: {type: string}
+        requestedBy: {type: string, format: uuid}
+        approvedBy: {type: string, format: uuid}
+        pending:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, value, reason, requestedBy, requestedAt, version, mine]
+              properties:
+                id: {type: string, format: uuid}
+                value: {$ref: '#/components/schemas/SettingValue'}
+                reason: {type: string}
+                requestedBy: {type: string, format: uuid}
+                requestedAt: {type: string}
+                version: {type: integer}
+                mine: {type: boolean, description: true when the reader asked for it and so cannot approve it}
+    ChangeRequest:
+      type: object
+      required: [key, value, reason]
+      properties:
+        key: {$ref: '#/components/schemas/SettingKey'}
+        value: {$ref: '#/components/schemas/SettingValue'}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    Decision:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        reason: {type: string, maxLength: 500, description: required (3+ characters) to reject}
+    Change:
+      type: object
+      required: [id, key, value, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        key: {$ref: '#/components/schemas/SettingKey'}
+        value: {$ref: '#/components/schemas/SettingValue'}
+        status: {type: string, enum: [PENDING, APPLIED, REJECTED]}
+        version: {type: integer}
+    StepCode: {type: string, enum: [SERVER_CHECK, HOSPITAL_DETAILS, FIRST_ADMINISTRATOR, SERVICES, BACKUP_TARGET, CERTIFICATE_NETWORK, RESTORE_TEST]}
+    Step:
+      type: object
+      required: [stepCode, state, value]
+      properties:
+        id: {type: string, format: uuid}
+        stepCode: {$ref: '#/components/schemas/StepCode'}
+        state: {type: string, enum: [NOT_RECORDED, DONE, FAILED]}
+        value: {type: [string, 'null']}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string}
+    StepRecord:
+      type: object
+      required: [stepCode, valueText, state]
+      properties:
+        stepCode: {$ref: '#/components/schemas/StepCode'}
+        valueText: {type: string, minLength: 1, maxLength: 500}
+        state: {type: string, enum: [DONE, FAILED]}

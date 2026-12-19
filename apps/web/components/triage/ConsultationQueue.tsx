@@ -65,7 +65,7 @@ const TEXT={
   triage:"Triage",call:"Call",recall:"Call again",noAnswer:"Record no answer",attend:"Consult",start:"Start consultation",resume:"Resume consultation",complete:"Finish",remove:"Remove",
   removeFor:"Remove {name} from the queue",reason:"Reason for removing (required)",reasonMissing:"Give the reason before removing the patient from the queue.",confirm:"Confirm removal",cancel:"Cancel",close:"Close",
   withOther:"With another clinician",withNamed:"With another clinician: {who}",
-  sending:"Recording: {action} for {name}…",doneCALL:"Called: {name}.",doneNO_ANSWER:"No answer recorded for {name}: back to waiting.",doneSTART:"Consultation started for {name}. Opening the chart.",doneCOMPLETE:"Consultation finished for {name}.",doneREMOVE:"Removed from the queue: {name}.",upToDate:"The queue is up to date.",
+  sending:"Recording: {action} for {name}…",doneCALL:"Called: {name}.",doneNO_ANSWER:"No answer recorded for {name}: back to waiting.",doneSTART:"Consultation started for {name}. Opening the chart.",doneCOMPLETE:"Consultation finished for {name}.",doneREMOVE:"Removed from the queue: {name}.",doneSENT_IN:"Sent in: {name}.",sentIn:"gone in",upToDate:"The queue is up to date.",
   held:"The queue has changed.",heldAdded:"New patients: {n}",heldEmergencies:"emergencies: {n}",heldRemoved:"Left or changed stage: {n}",heldMoved:"Order changed",showChanges:"Show changes",
   changed:"The queue changed before your action was recorded, so nothing was done. The list is now up to date: check it and try again.",
   taken:"A colleague has just started the consultation for {name}. Nothing was recorded for you.",
@@ -88,7 +88,7 @@ const TEXT={
   triage:"Triage",call:"Appeler",recall:"Rappeler",noAnswer:"Noter l’absence de réponse",attend:"Consulter",start:"Commencer la consultation",resume:"Reprendre la consultation",complete:"Terminer",remove:"Retirer",
   removeFor:"Retirer {name} de la file",reason:"Motif du retrait (obligatoire)",reasonMissing:"Indiquez le motif avant de retirer le patient de la file.",confirm:"Confirmer le retrait",cancel:"Annuler",close:"Fermer",
   withOther:"Avec un autre clinicien",withNamed:"Avec un autre clinicien\u00a0: {who}",
-  sending:"Enregistrement\u00a0: {action} pour {name}…",doneCALL:"Appelé\u00a0: {name}.",doneNO_ANSWER:"Absence de réponse notée pour {name}\u00a0: retour en attente.",doneSTART:"Consultation commencée pour {name}. Ouverture du dossier.",doneCOMPLETE:"Consultation terminée pour {name}.",doneREMOVE:"Retiré de la file\u00a0: {name}.",upToDate:"La file est à jour.",
+  sending:"Enregistrement\u00a0: {action} pour {name}…",doneCALL:"Appelé\u00a0: {name}.",doneNO_ANSWER:"Absence de réponse notée pour {name}\u00a0: retour en attente.",doneSTART:"Consultation commencée pour {name}. Ouverture du dossier.",doneCOMPLETE:"Consultation terminée pour {name}.",doneREMOVE:"Retiré de la file\u00a0: {name}.",doneSENT_IN:"Entré\u00a0: {name}.",sentIn:"entré",upToDate:"La file est à jour.",
   held:"La file a changé.",heldAdded:"Nouveaux patients\u00a0: {n}",heldEmergencies:"urgences\u00a0: {n}",heldRemoved:"Sortis ou passés à une autre étape\u00a0: {n}",heldMoved:"Ordre modifié",showChanges:"Afficher les changements",
   changed:"La file a changé avant l’enregistrement de votre action\u00a0: rien n’a été fait. La liste est maintenant à jour\u00a0: vérifiez-la puis réessayez.",
   taken:"Un collègue vient de commencer la consultation de {name}. Rien n’a été enregistré pour vous.",
@@ -105,7 +105,7 @@ const BASE=QUEUE_API;
 /** The wait for the queue read; past it the read counts as failed (shown as such, never as an empty queue). */
 const READ_TIMEOUT_MS=20000;
 /** The button label that names each action in a sentence ("Call" was not recorded for …). */
-const ACTION_WORD={CALL:"call",NO_ANSWER:"noAnswer",START:"attend",COMPLETE:"complete",REMOVE:"remove"} as const satisfies Record<QueueAction,keyof Words>;
+const ACTION_WORD={CALL:"call",NO_ANSWER:"noAnswer",START:"attend",COMPLETE:"complete",REMOVE:"remove",SENT_IN:"sentIn"} as const satisfies Record<QueueAction,keyof Words>;
 /** The rows of one stage tab. */
 /** Waiting holds the patients waiting and those already called in; In consultation the ones being seen. */
 const inStage=(stage:QueueStage)=>(e:Entry)=>stage==="waiting"?e.state==="WAITING"||e.state==="CALLED":stage==="in_consultation"&&e.state==="IN_CONSULTATION";

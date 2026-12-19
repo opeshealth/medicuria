@@ -26,7 +26,8 @@ public class Api {
  private final LogicalBackupService logical;
  private final ServerHealth serverHealth;
  private final BackupDestinations destinations;
- public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture,FacilitySettings settings,LogicalBackupService logical,ServerHealth serverHealth,BackupDestinations destinations){this.serverHealth=serverHealth;this.destinations=destinations;this.logical=logical;this.settings=settings;this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
+ private final InterruptionService interruptions;
+ public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture,FacilitySettings settings,LogicalBackupService logical,ServerHealth serverHealth,BackupDestinations destinations,InterruptionService interruptions){this.interruptions=interruptions;this.serverHealth=serverHealth;this.destinations=destinations;this.logical=logical;this.settings=settings;this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
  // ---- facility settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
@@ -60,6 +61,11 @@ public class Api {
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME)Instant from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME)Instant to,
    @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ok(obs.query(actor(j),correlationId,serviceKey,level,from,to,page,size));}
  @GetMapping("/telemetry/access-log") public ResponseEntity<Map<String,Object>> telemetryAccess(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="50")int size,@AuthenticationPrincipal Jwt j){return ok(obs.accessLog(actor(j),page,size));}
+ // ---- service interruptions (declared downtime with its paper procedure)
+ @GetMapping("/interruptions") public ResponseEntity<Map<String,Object>> interruptionList(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(interruptions.list(actor(j),status,page,size));}
+ @PostMapping("/interruptions") public ResponseEntity<Object> interruptionDeclare(@RequestHeader(value=K,required=false)String k,@RequestBody InterruptionService.InterruptionDeclare b,@AuthenticationPrincipal Jwt j){return out(interruptions.declare(actor(j),key(k),req(b)));}
+ @PostMapping("/interruptions/{id}/restoration") public ResponseEntity<Object> interruptionRestore(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody InterruptionService.InterruptionRestore b,@AuthenticationPrincipal Jwt j){return out(interruptions.restore(actor(j),key(k),id,req(b)));}
+ @PostMapping("/interruptions/{id}/closure") public ResponseEntity<Object> interruptionClose(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody InterruptionService.InterruptionClose b,@AuthenticationPrincipal Jwt j){return out(interruptions.close(actor(j),key(k),id,req(b)));}
  // ---- incidents
  @GetMapping("/incidents") public ResponseEntity<Map<String,Object>> incidentList(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(incidents.list(actor(j),status,page,size));}
  @GetMapping("/incidents/{id}") public ResponseEntity<Map<String,Object>> incident(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(incidents.get(actor(j),id));}

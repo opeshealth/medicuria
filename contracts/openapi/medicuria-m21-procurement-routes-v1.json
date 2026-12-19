@@ -343,7 +343,23 @@
      "422": {
       "description": "Unprocessable."
      }
-    }
+    },
+    "x-response-fields": [
+     "itemId",
+     "status",
+     "title",
+     "purchaseRef",
+     "supplierRef",
+     "supplierTitle",
+     "state",
+     "amountMinor",
+     "currency",
+     "receiptRef",
+     "invoiceRef",
+     "orderedAt",
+     "askedBy (account id of the person who raised the requisition; names come from the HR staff directory)",
+     "decision"
+    ]
    }
   },
   "/api/v1/operations/M21/procurement/office/receipts": {
@@ -1381,6 +1397,337 @@
         }
        }
       }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/budgets/orders": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_budgets_orders",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.budgetOrders",
+    "parameters": [
+     {
+      "name": "costCentre",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "currency",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "x-required-permission": "m21:read"
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/orders/{itemId}/delivery-dates": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_orders_itemid_delivery_dates",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.deliveryDates",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "x-required-permission": "m21:read"
+   },
+   "post": {
+    "operationId": "ProcurementOfficeApi_post_orders_itemid_delivery_dates",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.setDueDelivery",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "dueOn",
+         "commandId"
+        ],
+        "properties": {
+         "dueOn": {
+          "type": "string",
+          "format": "date"
+         },
+         "reason": {
+          "type": "string"
+         },
+         "commandId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "x-required-permission": "m21:order"
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/delivery-performance": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_delivery_performance",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.deliveryPerformance",
+    "x-required-permission": "m21:read"
+   }
+  },
+  "/api/v1/operations/M21/procurement/requisitions/{itemId}/first-signature": {
+   "post": {
+    "operationId": "ProcurementTwoSignatures_firstSignature",
+    "summary": "First of two signatures on a SUBMITTED requisition whose total is above the M21 setting two_signatures_above_minor. A different person then approves it. Audited with its outbox event; a repeated commandId replays.",
+    "tags": [
+     "ProcurementApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ApprovalsInboxApi",
+    "x-required-permission": "m21:approve",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Signed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "itemId",
+          "firstSigner",
+          "amountMinor",
+          "twoSignaturesAboveMinor",
+          "state"
+         ],
+         "properties": {
+          "itemId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "firstSigner": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "amountMinor": {
+           "type": "integer"
+          },
+          "twoSignaturesAboveMinor": {
+           "type": "integer"
+          },
+          "state": {
+           "const": "AWAITING_SECOND_SIGNATURE"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in."
+     },
+     "403": {
+      "description": "capability_denied, self_approval_denied, conflict_of_interest_declared"
+     },
+     "409": {
+      "description": "invalid_state, second_signature_not_needed, already_signed, idempotency_collision, not_found"
      }
     }
    }

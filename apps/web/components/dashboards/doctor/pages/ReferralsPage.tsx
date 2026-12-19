@@ -21,7 +21,7 @@ import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
@@ -129,6 +129,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:sentAll.length-urgent,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
+  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M16-S05"]} lang={lang}/>
  </Dw2Page>;
 }
 /** Answer a sent referral, as drawn: the receiving proof (issued evidence, kind RECEIVING_DECISION), a capacity code to accept

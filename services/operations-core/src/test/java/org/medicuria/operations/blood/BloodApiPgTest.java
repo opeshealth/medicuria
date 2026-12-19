@@ -70,6 +70,10 @@ final class BloodApiPgTest {
  private void policyScreening(String product,String test,String ok){
   admin().update("INSERT INTO medicuria_operations.blood_screening_policy (policy_id,cell_id,facility_id,product_code,test_code,accepted_result_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,'synthetic-policy-ci',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day')",
    UUID.randomUUID(),cell,fac,product,test,ok,authority);
+  // the facility's required screening tests (blood_screening_tests_required) follow the synthetic policy's tests, not the WHO defaults
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) SELECT ?,?,'M15','blood_screening_tests_required',"+
+   "jsonb_build_array(jsonb_build_object('code',?::text,'en',?::text,'fr',?::text)),? WHERE NOT EXISTS (SELECT 1 FROM medicuria_operations.facility_settings "+
+   "WHERE cell_id=? AND facility_id=? AND module_id='M15' AND setting_key='blood_screening_tests_required')",cell,fac,test,test,test,authority,cell,fac);
  }
  private UUID policyCompat(String product,String recipient,String unitGroup,boolean cross,String crossOk){
   UUID id=UUID.randomUUID();

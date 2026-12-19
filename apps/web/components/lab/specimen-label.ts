@@ -5,7 +5,7 @@
  * check digit and covers every accession character (A-Z, 2-9), so any plain label printer or office printer can produce it. The label is
  * built in the browser from data the signed-in user already read; it is printed through a hidden frame and is never stored.
  */
-import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
+import {PRINT_FRAME_SANDBOX} from "../consultation/print-document.ts";
 const CODE39:Record<string,string>={
  "0":"nnnwwnwnn","1":"wnnwnnnnw","2":"nnwwnnnnw","3":"wnwwnnnnn","4":"nnnwwnnnw","5":"wnnwwnnnn","6":"nnwwwnnnn","7":"nnnwnnwnw","8":"wnnwnnwnn","9":"nnwwnnwnn",
  A:"wnnnnwnnw",B:"nnwnnwnnw",C:"wnwnnwnnn",D:"nnnnwwnnw",E:"wnnnwwnnn",F:"nnwnwwnnn",G:"nnnnnwwnw",H:"wnnnnwwnn",I:"nnwnnwwnn",J:"nnnnwwwnn",

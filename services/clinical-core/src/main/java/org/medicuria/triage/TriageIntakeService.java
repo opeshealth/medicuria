@@ -18,6 +18,17 @@ public final class TriageIntakeService {
   return new TriageCase(caseId,actor.tenantId(),actor.facilityId(),patient,null,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,now,null,Map.of(),
     Map.of("intakeKind","EMERGENCY_PROVISIONAL","identityStatus","PROVISIONAL","arrivalChannel",arrivalChannel),List.of());
  }
+ /** Emergency arrival of a patient already on file: gated by patient-scoped access evidence like a routine arrival, and carrying the
+  * emergency marker (intakeKind=EMERGENCY_KNOWN) so the case is listed and handled as an emergency. No acuity or clinical value is inferred. */
+ public TriageCase registerEmergencyKnown(TrustedAccessContext actor,TrustedClinicalAccessEvidence proof,UUID caseId,UUID patient,String arrivalChannel,Instant now){
+  if(actor==null||caseId==null||patient==null||now==null||!actor.capabilities().contains("triage:emergency-intake"))throw new SecurityException("intake unavailable");
+  if(arrivalChannel==null||!ARRIVAL_CHANNELS.contains(arrivalChannel))throw new IllegalArgumentException("invalid channel");
+  TriageAuthorization.require(actor,proof,actor.tenantId(),actor.facilityId(),patient,"triage:intake",now);
+  return new TriageCase(caseId,actor.tenantId(),actor.facilityId(),patient,null,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,now,null,Map.of(),
+    Map.of("intakeKind","EMERGENCY_KNOWN","identityStatus","VERIFIED_ON_FILE","arrivalChannel",arrivalChannel),List.of());
+ }
+ /** True for both emergency intake kinds. */
+ public static boolean emergencyIntake(Object intakeKind){return "EMERGENCY_PROVISIONAL".equals(intakeKind)||"EMERGENCY_KNOWN".equals(intakeKind);}
  public TriageCase recordArrivalReason(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String reason){
   return TriageMutation.change(a,e,c,q,"triage:intake","ARRIVAL_REASON",d->{d.require(TriageCase.Stage.ARRIVED);d.metadata("arrivalReason",reason,500);});
  }

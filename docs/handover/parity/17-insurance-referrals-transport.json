@@ -1,0 +1,1055 @@
+[
+ {
+  "id": "17.payers.page",
+  "kind": "page",
+  "drawn": "Payers and plans (sidebar item, icon building-bank)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.payers.list",
+  "kind": "list",
+  "drawn": "Columns: Payer, Plan, Covers, Patient share (%), Exclusions",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:42",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "V137 payer terms (plan, covers, patient share, exclusions) fill every drawn column."
+ },
+ {
+  "id": "17.payers.create",
+  "kind": "form",
+  "drawn": "Create form: Payer, Plan, Covers, Patient share (%), Exclusions",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:42",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "Create proposes the payer with the drawn terms (POST payer-create, V137); a second person activates it (Reactivate)."
+ },
+ {
+  "id": "17.payers.a0",
+  "kind": "row-action",
+  "drawn": "Suspend ACTIVE→OFF by billing,director",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:42",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.payers.a1",
+  "kind": "row-action",
+  "drawn": "Reactivate (second person) OFF→ACTIVE by director",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:42",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.eligibility.page",
+  "kind": "page",
+  "drawn": "Eligibility (sidebar item, icon id-badge)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.eligibility.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Payer, Policy number, Beneficiary, Valid from, Valid to",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.eligibility.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Payer, Policy number, Beneficiary, Valid from, Valid to",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.eligibility.a0",
+  "kind": "row-action",
+  "drawn": "Record covered NEW→OK by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.eligibility.a1",
+  "kind": "row-action",
+  "drawn": "Record not covered NEW→REJECTED by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.preauth.page",
+  "kind": "page",
+  "drawn": "Authorisation requests (sidebar item, icon file-check)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.preauth.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Payer, Services asked, Clinical reason, Estimate ({currency}), Wanted date",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written. Drawn requests are also listed by GET /api/v1/insurance/authorizations (source REGISTER), read by the programmes reserve view."
+ },
+ {
+  "id": "17.preauth.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Payer, Services asked, Clinical reason, Estimate ({currency}), Wanted date",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference. Drawn requests are also listed by GET /api/v1/insurance/authorizations (source REGISTER), read by the programmes reserve view."
+ },
+ {
+  "id": "17.preauth.a0",
+  "kind": "row-action",
+  "drawn": "Send to payer NEW→SENT by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:55",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.preauth.a1",
+  "kind": "row-action",
+  "drawn": "Payer approved SENT→OK by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false). Drawn requests are also listed by GET /api/v1/insurance/authorizations (source REGISTER), read by the programmes reserve view."
+ },
+ {
+  "id": "17.preauth.a2",
+  "kind": "row-action",
+  "drawn": "Payer refused SENT→REJECTED by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false). Drawn requests are also listed by GET /api/v1/insurance/authorizations (source REGISTER), read by the programmes reserve view."
+ },
+ {
+  "id": "17.tracking.page",
+  "kind": "page",
+  "drawn": "Authorisation tracking (sidebar item, icon clock)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.tracking.list",
+  "kind": "list",
+  "drawn": "Columns: Request, Answer due, Approved limit ({currency}), Valid until",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.tracking.create",
+  "kind": "form",
+  "drawn": "Create form: Request, Answer due, Approved limit ({currency}), Valid until",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.tracking.a0",
+  "kind": "row-action",
+  "drawn": "Chase the payer PROGRESS→same by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.tracking.a1",
+  "kind": "row-action",
+  "drawn": "Record the answer PROGRESS→DONE by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.claims.page",
+  "kind": "page",
+  "drawn": "Claim preparation (sidebar item, icon receipt)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.claims.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Payer, Encounter, Diagnosis code, Itemised charges, Total ({currency}), Authorisation reference",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.claims.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Payer, Encounter, Diagnosis code, Itemised charges, Total ({currency}), Authorisation reference",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.claims.a0",
+  "kind": "row-action",
+  "drawn": "Check the claim NEW→PENDING by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts:62",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.claims.a1",
+  "kind": "row-action",
+  "drawn": "Approve for sending (second person) PENDING→OK by director,billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.claims.a2",
+  "kind": "row-action",
+  "drawn": "Send back PENDING→NEW by director,billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.submissions.page",
+  "kind": "page",
+  "drawn": "Submission and answers (sidebar item, icon send)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.submissions.list",
+  "kind": "list",
+  "drawn": "Columns: Claim, Version, Sent on, Payer answer, Paid ({currency})",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.submissions.create",
+  "kind": "form",
+  "drawn": "Create form: Claim, Version, Sent on, Payer answer, Paid ({currency})",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.submissions.a0",
+  "kind": "row-action",
+  "drawn": "Paid in full SENT→DONE by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.submissions.a1",
+  "kind": "row-action",
+  "drawn": "Partly paid or refused SENT→ALERT by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.submissions.a2",
+  "kind": "row-action",
+  "drawn": "Correct and send again ALERT→SENT by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.appeals.page",
+  "kind": "page",
+  "drawn": "Appeals and settlement (sidebar item, icon gavel)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/insurance-core (M20) /api/v1/insurance via BFF /api/insurance/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.appeals.list",
+  "kind": "list",
+  "drawn": "Columns: Claim, Refused items, Grounds, Amount claimed ({currency})",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.appeals.create",
+  "kind": "form",
+  "drawn": "Create form: Claim, Refused items, Grounds, Amount claimed ({currency})",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.appeals.a0",
+  "kind": "row-action",
+  "drawn": "Send appeal NEW→SENT by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.appeals.a1",
+  "kind": "row-action",
+  "drawn": "Won SENT→DONE by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.appeals.a2",
+  "kind": "row-action",
+  "drawn": "Lost, write off asked SENT→PENDING by billing",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.appeals.a3",
+  "kind": "row-action",
+  "drawn": "Approve write-off (second person) PENDING→CLOSED by director",
+  "screen": "apps/web/components/drawn-support/register/connect-insurance.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/insurance-core V537 register_cases + InsuranceRegisterStore/Api /api/v1/insurance/registers (contract medicuria-insurance-registers-v1) via BFF /api/insurance/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.rworklist.page",
+  "kind": "page",
+  "drawn": "Referral worklist (sidebar item, icon list-check)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.rworklist.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Direction, Other hospital, Urgency, Answer by",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.rworklist.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Direction, Other hospital, Urgency, Answer by",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.rworklist.a0",
+  "kind": "row-action",
+  "drawn": "Take charge NEW→PROGRESS by coord,doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rworklist.a1",
+  "kind": "row-action",
+  "drawn": "Close PROGRESS→CLOSED by coord",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rprep.page",
+  "kind": "page",
+  "drawn": "Referral preparation (sidebar item, icon file-text)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.rprep.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, To, Reason, Clinical summary, Current treatment, Disclosure basis",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.rprep.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, To, Reason, Clinical summary, Current treatment, Disclosure basis",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.rprep.a0",
+  "kind": "row-action",
+  "drawn": "Sign the referral NEW→PENDING by doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts:55",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.rprep.a1",
+  "kind": "row-action",
+  "drawn": "Send PENDING→SENT by coord,doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts:55",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.rprep.a2",
+  "kind": "row-action",
+  "drawn": "Patient refuses NEW/PENDING→REJECTED by doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen. Steps that reach a payer or another hospital only write an outbox row held for approval (transmit false)."
+ },
+ {
+  "id": "17.raccept.page",
+  "kind": "page",
+  "drawn": "Acceptance (sidebar item, icon check)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.raccept.list",
+  "kind": "list",
+  "drawn": "Columns: Referral, Receiving person, Bed or slot",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.raccept.create",
+  "kind": "form",
+  "drawn": "Create form: Referral, Receiving person, Bed or slot",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.raccept.a0",
+  "kind": "row-action",
+  "drawn": "Accept PENDING→OK by doctor,coord",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.raccept.a1",
+  "kind": "row-action",
+  "drawn": "Refuse PENDING→REJECTED by doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rhandover.page",
+  "kind": "page",
+  "drawn": "Transition handover (sidebar item, icon ambulance)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.rhandover.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Transport, Clinical risks, Results still awaited, Receiver",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.rhandover.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Transport, Clinical risks, Results still awaited, Receiver",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.rhandover.a0",
+  "kind": "row-action",
+  "drawn": "Patient leaves NEW→SENT by coord",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rhandover.a1",
+  "kind": "row-action",
+  "drawn": "Receiver acknowledges (second person) SENT→DONE by coord",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rfollow.page",
+  "kind": "page",
+  "drawn": "Follow-up and closure (sidebar item, icon refresh)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/referrals-core via BFF /api/referrals/proxy",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.rfollow.list",
+  "kind": "list",
+  "drawn": "Columns: Referral, Attended, Advice returned, Open tasks",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.rfollow.create",
+  "kind": "form",
+  "drawn": "Create form: Referral, Attended, Advice returned, Open tasks",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.rfollow.a0",
+  "kind": "row-action",
+  "drawn": "Record news OPEN→same by coord,doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rfollow.a1",
+  "kind": "row-action",
+  "drawn": "Escalate OPEN→ALERT by coord,doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rfollow.a2",
+  "kind": "row-action",
+  "drawn": "Answered ALERT→OPEN by coord",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.rfollow.a3",
+  "kind": "row-action",
+  "drawn": "Close OPEN/ALERT→CLOSED by coord,doctor",
+  "screen": "apps/web/components/drawn-support/register/connect-referrals.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/referrals-core V500 register_cases + ReferralRegisterStore/Api /api/v1/referrals/registers (contract medicuria-referrals-registers-v1) via BFF /api/referrals/proxy",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.board.page",
+  "kind": "page",
+  "drawn": "Dispatch board (sidebar item, icon map-2)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.board.list",
+  "kind": "list",
+  "drawn": "Columns: Vehicle, Crew, Last position, Position time",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:33",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Crew from the latest Dispatch assignment case naming the plate; manual availability shown until the next trip event."
+ },
+ {
+  "id": "17.board.a0",
+  "kind": "row-action",
+  "drawn": "Mark busy OK→PROGRESS by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:33",
+  "status": "built",
+  "backend": "operations-core V921 transport_vehicle_availability_events + POST /api/v1/operations/M25/transport/vehicles/{vehicleId}/availability",
+  "note": "Manual availability override (BUSY/FREE), audited event + outbox, append-only; the board shows it until the vehicle's next trip event (assignment or audited trip step). Reason kept when given (the drawn step has no reason field)."
+ },
+ {
+  "id": "17.board.a1",
+  "kind": "row-action",
+  "drawn": "Back and free PROGRESS→OK by dispatch,crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:33",
+  "status": "built",
+  "backend": "operations-core V921 transport_vehicle_availability_events + POST /api/v1/operations/M25/transport/vehicles/{vehicleId}/availability",
+  "note": "Manual availability override (BUSY/FREE), audited event + outbox, append-only; the board shows it until the vehicle's next trip event (assignment or audited trip step). Reason kept when given (the drawn step has no reason field)."
+ },
+ {
+  "id": "17.board.a2",
+  "kind": "row-action",
+  "drawn": "Out of service OK→OFF by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:33",
+  "status": "built",
+  "backend": "services/operations-core V622 fleet step OUT/BACK",
+  "note": "Fleet step OUT/BACK; the board vehicle (items VEHICLE) and fleet vehicle (transport_vehicles) have different ids, so the fleet vehicle is found by plate = registration."
+ },
+ {
+  "id": "17.board.a3",
+  "kind": "row-action",
+  "drawn": "Return to service OFF→OK by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:33",
+  "status": "built",
+  "backend": "services/operations-core V622 fleet step OUT/BACK",
+  "note": "Fleet step OUT/BACK; the board vehicle (items VEHICLE) and fleet vehicle (transport_vehicles) have different ids, so the fleet vehicle is found by plate = registration."
+ },
+ {
+  "id": "17.trequest.page",
+  "kind": "page",
+  "drawn": "Transport requests (sidebar item, icon phone-call)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.trequest.list",
+  "kind": "list",
+  "drawn": "Columns: Patient record, Pickup, Destination, Clinical needs, Time wanted, Requester",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.trequest.create",
+  "kind": "form",
+  "drawn": "Create form: Patient record, Pickup, Destination, Clinical needs, Time wanted, Requester",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.trequest.a0",
+  "kind": "row-action",
+  "drawn": "Accept NEW→PROGRESS by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.trequest.a1",
+  "kind": "row-action",
+  "drawn": "Cancel NEW/PROGRESS→REJECTED by dispatch,coord",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.assign.page",
+  "kind": "page",
+  "drawn": "Dispatch assignment (sidebar item, icon route)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.assign.list",
+  "kind": "list",
+  "drawn": "Columns: Request, Vehicle, Crew, Route, Receiving site",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.assign.create",
+  "kind": "form",
+  "drawn": "Create form: Request, Vehicle, Crew, Route, Receiving site",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.assign.a0",
+  "kind": "row-action",
+  "drawn": "Equipment checked NEW→OK by dispatch,crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.assign.a1",
+  "kind": "row-action",
+  "drawn": "Dispatch OK→SENT by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.checks.page",
+  "kind": "page",
+  "drawn": "Vehicle checks (sidebar item, icon checklist)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.checks.list",
+  "kind": "list",
+  "drawn": "Columns: Vehicle, Fuel, Oxygen, Kit complete, Faults",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:86",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "V622 fleet/check/cost rows carry every drawn column."
+ },
+ {
+  "id": "17.checks.create",
+  "kind": "form",
+  "drawn": "Create form: Vehicle, Fuel, Oxygen, Kit complete, Faults",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:86",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Saves to service with commandId."
+ },
+ {
+  "id": "17.checks.a0",
+  "kind": "row-action",
+  "drawn": "Sign the check NEW→DONE by crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:86",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.checks.a1",
+  "kind": "row-action",
+  "drawn": "Report a fault NEW→ALERT by crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:86",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.checks.a2",
+  "kind": "row-action",
+  "drawn": "Fault fixed ALERT→DONE by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:86",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.trips.page",
+  "kind": "page",
+  "drawn": "Trips and handover (sidebar item, icon truck)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.trips.list",
+  "kind": "list",
+  "drawn": "Columns: Assignment, Departure, Arrival, Events and care, Receiver",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.trips.create",
+  "kind": "form",
+  "drawn": "Create form: Assignment, Departure, Arrival, Events and care, Receiver",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.trips.a0",
+  "kind": "row-action",
+  "drawn": "Add an event SENT/PROGRESS→same by crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.trips.a1",
+  "kind": "row-action",
+  "drawn": "Arrived SENT→PROGRESS by crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.trips.a2",
+  "kind": "row-action",
+  "drawn": "Hand over patient PROGRESS→DONE by crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.tripcost.page",
+  "kind": "page",
+  "drawn": "Trip costs (sidebar item, icon cash)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.tripcost.list",
+  "kind": "list",
+  "drawn": "Columns: Trip, Kind, Amount ({currency}), Receipt",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:102",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "V622 fleet/check/cost rows carry every drawn column."
+ },
+ {
+  "id": "17.tripcost.create",
+  "kind": "form",
+  "drawn": "Create form: Trip, Kind, Amount ({currency}), Receipt",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:102",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Saves to service with commandId."
+ },
+ {
+  "id": "17.tripcost.a0",
+  "kind": "row-action",
+  "drawn": "Approve (second person) PENDING→DONE by director",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:102",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.tripcost.a1",
+  "kind": "row-action",
+  "drawn": "Refuse PENDING→REJECTED by director",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:102",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.exceptions.page",
+  "kind": "page",
+  "drawn": "Delays and exceptions (sidebar item, icon alert-triangle)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.exceptions.list",
+  "kind": "list",
+  "drawn": "Columns: Trip or vehicle, What happened, Delay (minutes)",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Service records and drawn cases listed together; a drawn case shows every drawn column as written."
+ },
+ {
+  "id": "17.exceptions.create",
+  "kind": "form",
+  "drawn": "Create form: Trip or vehicle, What happened, Delay (minutes)",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Create saves a drawn case (idempotent, audit+outbox, FORCE RLS); a patient UUID typed in the record field is kept as the patient reference."
+ },
+ {
+  "id": "17.exceptions.a0",
+  "kind": "row-action",
+  "drawn": "Escalate OPEN→ALERT by dispatch,crew",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts + connect-cases.ts",
+  "status": "built",
+  "backend": "services/operations-core V920 transport_register_cases + TransportRegisterService/Api /api/v1/operations/M25/transport/registers (contract medicuria-operations-m25-registers-v1) via proxy slot M25",
+  "note": "Drawn step on a case: server-checked transition, permission, reason, second person where drawn; a step on a service record keeps the service's own step or answers use_working_screen."
+ },
+ {
+  "id": "17.exceptions.a1",
+  "kind": "row-action",
+  "drawn": "Resolve OPEN/ALERT→CLOSED by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:55",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.fleet.page",
+  "kind": "page",
+  "drawn": "Fleet (sidebar item, icon car)",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx + spec17.ts",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "List reads the real service; drawn columns not carried by the service show empty."
+ },
+ {
+  "id": "17.fleet.list",
+  "kind": "list",
+  "drawn": "Columns: Registration, Type, Insurance until, Next service",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:80",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "V622 fleet/check/cost rows carry every drawn column."
+ },
+ {
+  "id": "17.fleet.create",
+  "kind": "form",
+  "drawn": "Create form: Registration, Type, Insurance until, Next service",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:80",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Saves to service with commandId."
+ },
+ {
+  "id": "17.fleet.a0",
+  "kind": "row-action",
+  "drawn": "Send for service OK→OFF by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:80",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.fleet.a1",
+  "kind": "row-action",
+  "drawn": "Back from service OFF→OK by dispatch",
+  "screen": "apps/web/components/drawn-support/register/connect-transport.ts:80",
+  "status": "built",
+  "backend": "services/operations-core M25 transport via /api/operations/proxy/M25/transport",
+  "note": "Wired to service step; version-checked, idempotent."
+ },
+ {
+  "id": "17.home",
+  "kind": "page",
+  "drawn": "home",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "17.reports",
+  "kind": "page",
+  "drawn": "reports",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "17.settings",
+  "kind": "page",
+  "drawn": "settings",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
+  "status": "partial",
+  "backend": "facility settings",
+  "note": "Backend wired: M25 register_single_person_allowed is in the operations facility-settings two-person flow; M20/M16 have their own proposal + approval (V538/V501, proposer refused by the DB). Drawn settings page toggle not yet wired to these endpoints (apps/web build freeze; RegisterPages.tsx shared)."
+ },
+ {
+  "id": "17.notices",
+  "kind": "page",
+  "drawn": "notices",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "17.help",
+  "kind": "page",
+  "drawn": "help",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "17.cases.engine",
+  "kind": "workflow",
+  "drawn": "Every drawn step with second person / reason across drawing 17 registers",
+  "screen": "apps/web/components/drawn-support/register/connect-cases.ts",
+  "status": "built",
+  "backend": "insurance V537, referrals V500, operations V920 (register_transitions read by service and DB triggers)",
+  "note": "Second person: not the creator, not the previous actor; settings m20/m16/m25_register_single_person_allowed (default no) stamped on each step row and checked by the DB."
+ }
+]

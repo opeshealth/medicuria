@@ -9,6 +9,7 @@ import {fmtDay} from "../ui";
 import {NcForm} from "./forms";
 import {Acts,ActionFail,Failed,Loading,M24,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
 import {exampleRules,type RuleSet} from "./data";
+import {ratesDocument} from "./ratesDoc";
 
 type Comp={code?:string;kind?:string;type?:string;[k:string]:unknown};
 const shown=(c:Comp)=>Object.entries(c).filter(([k])=>!["code","kind","type"].includes(k)).map(([k,v])=>`${k}: ${typeof v==="object"?JSON.stringify(v):String(v)}`).join(" · ");
@@ -76,7 +77,14 @@ export function Deductions({embedded}:{embedded?:boolean}){
   {all.filter(x=>x!==current&&x.status!=="DRAFT").length>0&&<DwCard title={t("ded.earlier")}>
    <ul className="tl">{all.filter(x=>x!==current&&x.status!=="DRAFT").map(r=><li key={r.id}><b>{name(r)}</b><small>{fmtDay(r.effectiveFrom)} · {r.sourceReference}</small>
     <span><DwPill tone={r.status==="REJECTED"?"urg":"rou"}>{enumLabel(lang,"rules",r.status)}</DwPill></span></li>)}</ul></DwCard>}
-  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)}/>}
+  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)} onSend={async v=>{
+   if(!current)return t("ded.none");
+   let doc:Record<string,unknown>;
+   try{doc=ratesDocument(current,v);}catch{return t("ded.badJson");}
+   const r=await call("POST","rule-sets",{body:{countryCode:current.countryCode,employerCode:current.employerCode,currency:String(current.currency).trim(),
+    effectiveFrom:new Date().toISOString().slice(0,10),rules:doc,sourceReference:"Rates form (11-payroll)"}});
+   if(r.ok)rules.reload();
+   return refusal(lang,r);}}/>}
   {dlg==="doc"&&<PayForm title={t("ded.proposeDoc")} intro={t("ded.docIntro")} submit={t("c.sendApproval")} onClose={()=>setDlg(null)}
    initial={{from:new Date().toISOString().slice(0,10),json:exampleRules(String(current?.currency??"").trim())}}
    fields={[{name:"country",label:t("ded.country"),required:true,maxLength:2,hint:t("run.codeHint")},{name:"employer",label:t("ded.employer"),required:true,maxLength:32},

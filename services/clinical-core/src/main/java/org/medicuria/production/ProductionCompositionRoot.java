@@ -302,12 +302,22 @@ public final class ProductionCompositionRoot {
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // V720: grouped counts for the clinician's Consultations page (diagnoses this month, consultations by day this week), days in the hospital's zone.
+  var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.open(a),facilityZone::of,clock);
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"): start, timed entries, end; append-only.
   var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   // V640 emergency shift handover (drawn 10-emergency "Shift handover"): write, accept by somebody else; append-only.
   var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.open(a)),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
+  // V800 calls to patients (2-doctor result review "Call the patient back"); append-only.
+  var patientCalls=new org.medicuria.triage.PatientCallHttpHandler(bearer,a->new org.medicuria.triage.PatientCalls(()->scoped.open(a)),evidence::resolve,clock);
+  // V843 ambulance pre-alerts (drawn 10-emergency "Ambulance pre-alerts"); append-only, no patient.
+  var preAlerts=new org.medicuria.triage.PreAlertHttpHandler(bearer,a->new org.medicuria.triage.PreAlerts(()->scoped.open(a)),facilityZone::of,clock);
+  // V710 emergency case events (drawn 10-emergency: stages, observation beds, outcome, documents, timeline, board counts); append-only.
+  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.open(a)),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
+    a->new org.medicuria.triage.EmergencySettings(()->scoped.open(a)),facilityZone::of,clock);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
     a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
@@ -317,7 +327,7 @@ public final class ProductionCompositionRoot {
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
   var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
-  var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
+  var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock).withEvidence(evidence);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
 
   // Gated modules are always mounted. Their own gates answer 503 module_not_authorized before authentication unless the flag and reference are both set.
@@ -392,6 +402,7 @@ public final class ProductionCompositionRoot {
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
     route("order-search",u->org.medicuria.longitudinal.OrderSearchHttpHandler.handles(u.getRawPath()),orderSearch),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
+    route("consultation-summary",u->org.medicuria.longitudinal.ConsultationSummaryHttpHandler.handles(u.getRawPath()),consultationSummary),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     // Specified-but-unbuilt M01 identity extensions answer 401/403/501 not_implemented_fail_closed as their contract says, never 404.
@@ -409,6 +420,9 @@ public final class ProductionCompositionRoot {
     route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
     route("triage-resuscitation",u->org.medicuria.triage.ResuscitationHttpHandler.handles(u.getRawPath()),resuscitations),
     route("triage-shift-handover",u->org.medicuria.triage.ShiftHandoverHttpHandler.handles(u.getRawPath()),shiftHandovers),
+    route("triage-patient-calls",u->org.medicuria.triage.PatientCallHttpHandler.handles(u.getRawPath()),patientCalls),
+    route("triage-emergency-case-events",u->org.medicuria.triage.EmergencyCaseEventHttpHandler.handles(u.getRawPath()),emergencyCaseEvents),
+    route("triage-emergency-pre-alerts",u->org.medicuria.triage.PreAlertHttpHandler.handles(u.getRawPath()),preAlerts),
     route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),

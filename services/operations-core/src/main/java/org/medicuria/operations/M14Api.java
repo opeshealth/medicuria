@@ -31,13 +31,14 @@ public final class M14Api {
 
  @PostMapping("/cases") public Map<String,Object> book(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.submitBooking(actor(jwt),body);}
  @GetMapping("/cases") public List<Map<String,Object>> cases(@RequestParam(required=false)String state,@RequestParam(required=false)String from,@RequestParam(required=false)String to,
-   @RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+   @RequestParam(defaultValue="100")int limit,@RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
   Instant f,t;
   try{f=from==null?null:Instant.parse(from);t=to==null?null:Instant.parse(to);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
-  return service.listCases(actor(jwt),state,f,t,limit);
+  return service.listCases(actor(jwt),state,f,t,limit,offset);
  }
  @GetMapping("/cases/{id}") public Map<String,Object> details(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.details(actor(jwt),id);}
  @PostMapping("/cases/{id}/schedule") public Map<String,Object> schedule(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.schedule(actor(jwt),id,body);}
+ @PostMapping("/cases/{id}/consent") public Map<String,Object> consent(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordConsent(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/cancel") public Map<String,Object> cancel(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.cancel(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/checklist") public Map<String,Object> checklist(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordChecklist(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/exceptions") public Map<String,Object> exception(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordException(actor(jwt),id,body);}

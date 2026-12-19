@@ -45,11 +45,11 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_reliability_runtime') THEN CREATE ROLE medicuria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V209__m40_service_interruptions.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime");
-  obs=new ObservabilityService(db);inc=new IncidentService(db);bk=new BackupService(db);rec=new RecoveryService(db,bk);
+  obs=new ObservabilityService(db);inc=new IncidentService(db);irq=new InterruptionService(db);bk=new BackupService(db);rec=new RecoveryService(db,bk);
   ops=actor(cell,facility,Perm.SERVICE_MANAGE,Perm.SIGNAL_REPORT,Perm.HEALTH_READ,Perm.TELEMETRY_INGEST,Perm.TELEMETRY_READ,Perm.INCIDENT_MANAGE,Perm.BACKUP_RECORD,Perm.BACKUP_READ,Perm.RECOVERY_PLAN,Perm.RECOVERY_OPERATE,Perm.RECOVERY_READ);
   verifier=actor(cell,facility,Perm.BACKUP_VERIFY,Perm.INCIDENT_VERIFY,Perm.RECOVERY_VALIDATE,Perm.BACKUP_READ,Perm.RECOVERY_READ,Perm.HEALTH_READ);
   authorizer=actor(cell,facility,Perm.RECOVERY_AUTHORIZE,Perm.RECOVERY_READ);
@@ -66,6 +66,32 @@ class ReliabilityPgIntegrationTest {
  Map<String,Object> svc(String key){return services().stream().filter(s->s.get("serviceKey").equals(key)).findFirst().orElseThrow();}
  UUID service(String key,String tier,List<Dependency> deps){return id(body(ok(obs.registerService(ops,k(),new ServiceRequest(key,"Synthetic "+key,tier,"team-"+key,"database+objects of "+key,99.9,deps)))));}
  void signal(UUID svc,String kind,double v){ok(obs.reportSignal(ops,k(),svc,new SignalRequest(kind,v,clock.instant(),null)));}
+
+ // ------------------------------------------------------------------ service interruptions (V209)
+ InterruptionService irq;
+ @Test void interruptionDeclareRestoreCloseIsAuditedIdempotentAndForwardOnly(){
+  var declare=new InterruptionService.InterruptionDeclare("Lab system","Ward charts open offline","Paper lab request forms; enter results after restore",clock.instant().minusSeconds(600).toString());
+  UUID cmd=k();
+  Map<String,Object> d=body(ok(irq.declare(ops,cmd,declare)));
+  assertEquals("OPEN",d.get("status"));
+  assertEquals(id(d),id(body(ok(irq.declare(ops,cmd,declare)))),"same command id replays the recorded reply");
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_reliability.service_interruptions"));
+  assertEquals("permission_denied",code(()->irq.declare(verifier,k(),declare)));
+  assertEquals("invalid_interruption",code(()->irq.declare(ops,k(),new InterruptionService.InterruptionDeclare(" ","x","y",null))));
+  assertEquals("invalid_transition",code(()->irq.close(ops,k(),id(d),new InterruptionService.InterruptionClose(ver(d)))));
+  assertEquals("stale_version",code(()->irq.restore(ops,k(),id(d),new InterruptionService.InterruptionRestore(ver(d)+5,null))));
+  Map<String,Object> r=body(ok(irq.restore(ops,k(),id(d),new InterruptionService.InterruptionRestore(ver(d),null))));
+  assertEquals("RESTORED",r.get("status"));
+  Map<String,Object> c=body(ok(irq.close(ops,k(),id(d),new InterruptionService.InterruptionClose(ver(r)))));
+  assertEquals("CLOSED",c.get("status"));assertEquals(3L,ver(c));
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_reliability.audit_events WHERE aggregate_type='INTERRUPTION' AND aggregate_id=?",id(d)));
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_reliability.outbox WHERE aggregate_id=?",id(d)));
+  assertEquals(1L,((Number)irq.list(ops,"CLOSED",0,25).get("total")).longValue());
+  assertEquals(0L,((Number)irq.list(actor(cell,UUID.randomUUID(),Perm.HEALTH_READ),null,0,25).get("total")).longValue(),"another facility sees nothing");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.service_interruptions SET status='OPEN',version=version+1 WHERE id=?",id(d)));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_reliability.service_interruptions"));
+  assertEquals(0L,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_reliability.service_interruptions",Long.class),"forced RLS: no scope, no rows");
+ }
 
  // ------------------------------------------------------------------ B01/B02 health and telemetry
  @Test void healthIsDerivedFromFreshSignalsAndDependenciesAndUnknownIsNeverHealthy(){

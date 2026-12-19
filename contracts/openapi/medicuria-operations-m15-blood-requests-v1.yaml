@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria operations M15 doctor blood requests
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     A doctor (m15:request) asks the blood bank for a blood product for one patient. The blood bank (m15:read) lists the facility's
     requests and acknowledges them (m15:reserve, never the requester). The requester may cancel while the request is REQUESTED.
@@ -20,7 +20,7 @@ paths:
       summary: Blood requests. The blood bank sees the facility's; a requester without m15:read sees only their own.
       parameters:
         - {name: patientRef, in: query, required: false, schema: {type: string, format: uuid}}
-        - {name: status, in: query, required: false, schema: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED, REFUSED]}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:
         '200': {description: Requests, newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodRequest'}}}}}
@@ -40,7 +40,7 @@ paths:
   /api/v1/operations/M15/requests/{id}/decision:
     post:
       operationId: decideBloodRequest
-      summary: ACKNOWLEDGE (m15:reserve, not the requester), CROSSMATCH or CLOSE (m15:reserve), CANCEL (the requester, m15:request) along the lifecycle.
+      summary: ACKNOWLEDGE (m15:reserve, not the requester), CROSSMATCH or CLOSE (m15:reserve), CANCEL (the requester, m15:request), REFUSE = Cannot supply with a reason (m15:reserve, not the requester; V655, final) along the lifecycle.
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -54,7 +54,8 @@ paths:
               properties:
                 commandId: {type: string, format: uuid}
                 expectedVersion: {type: integer, minimum: 1}
-                action: {type: string, enum: [ACKNOWLEDGE, CROSSMATCH, CLOSE, CANCEL]}
+                action: {type: string, enum: [ACKNOWLEDGE, CROSSMATCH, CLOSE, CANCEL, REFUSE]}
+                reason: {type: string, minLength: 3, maxLength: 500, description: 'Required for REFUSE (Cannot supply): why the blood bank cannot supply. Ignored otherwise.'}
       responses:
         '200': {description: Decided or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
         '400': {$ref: '#/components/responses/Error'}
@@ -95,10 +96,11 @@ components:
         haemoglobin: {type: [number, 'null']}
         indication: {type: string}
         consentRecorded: {type: boolean}
-        status: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED]}
+        status: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED, REFUSED]}
         version: {type: integer}
         requestedBy: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         decidedBy: {type: [string, 'null'], format: uuid}
         decidedAt: {type: [string, 'null'], format: date-time}
         requiredBy: {type: [string, 'null'], format: date-time}
+        refusalReason: {type: [string, 'null'], description: Set only when status is REFUSED}

@@ -88,6 +88,12 @@ final class M14CssdRules {
   for(Object x:l)if(!out.add(uuid(x,"invalid_sets")))throw new WorkflowViolation("invalid_sets");
   return List.copyOf(out);
  }
+ /** Register paging: null is the first page; 0..1 000 000. */
+ static int offset(Integer offset){
+  if(offset==null)return 0;
+  if(offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_offset");
+  return offset;
+ }
  static int limit(Integer limit){
   if(limit==null)return 100;
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");

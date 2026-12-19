@@ -310,6 +310,30 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /**
+  * Facility-wide duplicate pairs for the records officer (drawing 21, Possible duplicate patients): every pair of non-merged patients of
+  * the actor's facility sharing a keyed lookup token, without a pending merge request between them. Opaque ids and the match basis only;
+  * never auto-merges (a merge still needs a request and a different decider). Reviewer-only (patient:identity-review). At most 200 pairs.
+  */
+ public Map<String,Object> duplicatePairs(TrustedAccessContext a){
+  need(a,"patient:identity-review");
+  return tx(c->{
+   List<Map<String,Object>> pairs=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT a.patient_id,b.patient_id,greatest(a.candidate_revision,b.candidate_revision) FROM patient_identity_lookup a "+
+    "JOIN patient_identity_lookup b ON b.tenant_id=a.tenant_id AND b.facility_id=a.facility_id AND b.lookup_hmac=a.lookup_hmac AND b.patient_id>a.patient_id "+
+    "JOIN patient_master_index ma ON ma.tenant_id=a.tenant_id AND ma.patient_id=a.patient_id AND ma.identity_status<>'MERGED' "+
+    "JOIN patient_master_index mb ON mb.tenant_id=b.tenant_id AND mb.patient_id=b.patient_id AND mb.identity_status<>'MERGED' "+
+    "WHERE a.tenant_id=? AND a.facility_id=? AND NOT EXISTS(SELECT 1 FROM patient_merge_requests r WHERE r.status='PENDING' AND "+
+    "((r.source_patient_id=a.patient_id AND r.target_patient_id=b.patient_id) OR (r.source_patient_id=b.patient_id AND r.target_patient_id=a.patient_id))) "+
+    "ORDER BY 3 DESC,1,2 LIMIT 200")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("firstPatientId",r.getString(1));m.put("secondPatientId",r.getString(2));
+     m.put("candidateRevision",r.getLong(3));m.put("basis","KEYED_NAME_DOB_MATCH");pairs.add(m);}}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("pairs",pairs);return out;
+  });
+ }
+
  /** Reviewer-only queue entry: other non-merged patients in the same facility whose keyed lookup token equals this patient's. Never auto-merges; a merge still needs request + a different decider. */
  public List<Map<String,Object>> reviewCandidates(TrustedAccessContext a,UUID patient,int limit){
   need(a,"patient:identity-review");

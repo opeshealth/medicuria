@@ -1,0 +1,236 @@
+[
+ {
+  "id": "w.nav",
+  "kind": "sidebar",
+  "drawn": "16 pages: My work, Inpatients, Admissions, Bed board, Nurse assignments, Transfers, Discharges, Ward handover, Antenatal care, Labour ward, Births and newborns, Stock requests, Registers and reports, Ward settings, Notifications, Help",
+  "screen": "apps/web/components/wards-maternity/ward-routes.ts",
+  "status": "built",
+  "backend": "n/a",
+  "note": "icons per drawing"
+ },
+ {
+  "id": "w.home",
+  "kind": "page",
+  "drawn": "My work",
+  "screen": "apps/web/components/wards-maternity/WardsHome.tsx",
+  "status": "built",
+  "backend": "beds occupancy/board",
+  "note": ""
+ },
+ {
+  "id": "w.beds",
+  "kind": "page",
+  "drawn": "Bed board",
+  "screen": "apps/web/components/beds/BedBoard.tsx",
+  "status": "built",
+  "backend": "beds board/assign/release",
+  "note": ""
+ },
+ {
+  "id": "w.patients",
+  "kind": "page",
+  "drawn": "Inpatients list",
+  "screen": "apps/web/components/beds/WardPage.tsx",
+  "status": "partial",
+  "backend": "beds occupancy + board",
+  "note": "Print list (registers) now built from ward boards; inpatient page list itself in components/beds not changed"
+ },
+ {
+  "id": "w.handover",
+  "kind": "page",
+  "drawn": "Ward handover (list + detail, Accept by another person, Print)",
+  "screen": "apps/web/components/wards-maternity/WardScreens.tsx:46",
+  "status": "partial",
+  "backend": "GET nursing handovers?scope=unit",
+  "note": "list read; Accept/Print disabled here, done on nursing handover screen"
+ },
+ {
+  "id": "w.orders",
+  "kind": "page",
+  "drawn": "Tests, imaging and blood (ward orders)",
+  "screen": "apps/web/components/wards-maternity/WardScreens.tsx:33",
+  "status": "missing",
+  "backend": "none",
+  "note": "no ward order list service"
+ },
+ {
+  "id": "w.registers",
+  "kind": "page",
+  "drawn": "Registers and reports (Documents, By ward, Bed states, Admission states)",
+  "screen": "apps/web/components/wards-maternity/WardScreens.tsx:35",
+  "status": "partial",
+  "backend": "beds occupancy/board",
+  "note": "Print list of inpatients works; By ward / Bed states / Admission states cards still have no read"
+ },
+ {
+  "id": "w.stock",
+  "kind": "page",
+  "drawn": "Stock requests",
+  "screen": "apps/web/components/wards-maternity/WardScreens.tsx:30",
+  "status": "partial",
+  "backend": "operations stock request form",
+  "note": "list not read"
+ },
+ {
+  "id": "w.maternity",
+  "kind": "pages",
+  "drawn": "Antenatal care, Labour ward, Births and newborns",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+  "status": "partial",
+  "backend": "see MaternityDrawn",
+  "note": "M15 gate; per-form wiring not re-audited in this pass"
+ },
+ {
+  "id": "w.settings",
+  "kind": "page",
+  "drawn": "Ward settings (round hours, late task, fever, SpO2, pulse, breathing, clean bed, isolation warning, wards, 3 locked rules) + Task rules",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:110; InpatientRecord.tsx TaskRulesCard",
+  "status": "built",
+  "backend": "GET/POST /api/v1/clinical/adt/ward-observation-settings (+/{version}/decision), V821",
+  "note": "two-person propose/approve; chips list wards from occupancy"
+ },
+ {
+  "id": "r.tabs",
+  "kind": "tabs",
+  "drawn": "Inpatient record: Summary, Observations, Medicines, Care plan and tasks, Rounds and notes, Fluids, Transfer, Discharge, Documents, History",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:73",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "r.summary.kv",
+  "kind": "card",
+  "drawn": "Admission: Reason, Doctor, Nurse, Ward and bed, Since, Precautions, Diet, Resuscitation status",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:76",
+  "status": "built",
+  "backend": "GET/POST stay-details (V820) + nurse-assignments read",
+  "note": "nurse shows only for users with the ward-manager right; reason/doctor have no drawn entry form in the record (set via API)"
+ },
+ {
+  "id": "r.care",
+  "kind": "form",
+  "drawn": "Precautions and diet",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='care')",
+  "status": "built",
+  "backend": "POST beds bed-meta",
+  "note": ""
+ },
+ {
+  "id": "r.escalate",
+  "kind": "form",
+  "drawn": "Escalate",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='escalate')",
+  "status": "built",
+  "backend": "observation-governance escalate / M37 compose",
+  "note": ""
+ },
+ {
+  "id": "r.vitals",
+  "kind": "form+table",
+  "drawn": "Record observations; Observations table; Temperature chart",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='vitals')",
+  "status": "built",
+  "backend": "longitudinal observations (+author)",
+  "note": "By column and temperature trend added"
+ },
+ {
+  "id": "r.meds",
+  "kind": "table+forms",
+  "drawn": "Medicines (MAR), Prescribe, Record a dose, Stop",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx",
+  "status": "built",
+  "backend": "GET medication mar; hand-off to M08-S01/M09-S03",
+  "note": ""
+ },
+ {
+  "id": "r.plan",
+  "kind": "form",
+  "drawn": "Add to the plan (care plan draft)",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='plan')",
+  "status": "built",
+  "backend": "POST nursing encounters/{e}/care-plans",
+  "note": ""
+ },
+ {
+  "id": "r.planreview",
+  "kind": "form",
+  "drawn": "Review the goal: Progress (Goal met/Continue/Change the plan) + Note",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='planreview')",
+  "status": "built",
+  "backend": "POST nursing care-plans/{id}/close | draft-revision | revisions",
+  "note": "BUILT THIS PASS; a revision of a published plan is approved by another person on the care-plan screen"
+ },
+ {
+  "id": "r.tasks",
+  "kind": "forms",
+  "drawn": "New task; Task result",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (tasknew/taskdone)",
+  "status": "built",
+  "backend": "nursing tasks",
+  "note": ""
+ },
+ {
+  "id": "r.note",
+  "kind": "form",
+  "drawn": "Record the round / Add a note (note only)",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='note')",
+  "status": "built",
+  "backend": "POST beds rounds/{wardId}",
+  "note": "BUILT THIS PASS; drawing shows only the note, so the six bedside checks are sent as not done (not added to the form); roundType MULTIDISCIPLINARY"
+ },
+ {
+  "id": "r.fluid",
+  "kind": "form+table",
+  "drawn": "Fluid balance",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='fluid')",
+  "status": "built",
+  "backend": "beds fluid-balance (V700)",
+  "note": ""
+ },
+ {
+  "id": "r.transfer",
+  "kind": "form",
+  "drawn": "Request a transfer",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx (k==='transfer')",
+  "status": "built",
+  "backend": "beds transfer + longitudinal encounter.accept_transfer",
+  "note": "Accept the patient, second person enforced server-side; handover note/sent-by not stored"
+ },
+ {
+  "id": "r.dc",
+  "kind": "forms",
+  "drawn": "Plan the discharge, Authorise (another person), Send back, Left against advice, Record a death, Report a death",
+  "screen": "apps/web/components/wards-maternity/InpatientRecord.tsx",
+  "status": "built",
+  "backend": "beds outcome read",
+  "note": "discharge plan kv from outcome read; meds/follow-up/results lines not stored"
+ },
+ {
+  "id": "r.docs.print",
+  "kind": "printouts",
+  "drawn": "Wristband, Admission sheet, Observation chart, Medicine chart, Care plan, Transfer form, Discharge summary, Against-advice form, Death record",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:101",
+  "status": "built",
+  "backend": "record reads → DualPreview letterhead",
+  "note": "each printout says what could not be read"
+ },
+ {
+  "id": "r.attach",
+  "kind": "form",
+  "drawn": "Attach file + Attached files list",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:64",
+  "status": "missing",
+  "backend": "none",
+  "note": "OWNER DECISION: no file store chosen"
+ },
+ {
+  "id": "r.history",
+  "kind": "card",
+  "drawn": "History",
+  "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:105",
+  "status": "built",
+  "backend": "GET stay-details history (V820)",
+  "note": ""
+ }
+]

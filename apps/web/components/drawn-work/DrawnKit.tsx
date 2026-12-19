@@ -112,7 +112,7 @@ export function DrawnForm(p:FormProps){
     {p.intro?<p className="fnote">{p.intro}</p>:null}
     {p.fields.map(f=>{
       const star=f.required?" *":"";const dis={disabled:off};
-      if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} {...dis}/> {f.label}</label>;
+      if(f.type==="checkbox")return <label key={f.name} className="chk"><input type="checkbox" name={f.name} defaultChecked={f.value==="1"||f.value==="true"} {...dis}/> {f.label}</label>;
       return <label key={f.name}><span>{f.label+star}</span>
         {f.type==="select"?<select name={f.name} defaultValue={f.value??""} {...dis}><option value="">-</option>{f.options?.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
          :f.type==="textarea"?<textarea name={f.name} rows={3} defaultValue={f.value} {...dis}/>

@@ -1,0 +1,21 @@
+[
+ {
+  "key": "staff_work_phone_in_directory",
+  "module": "M24",
+  "labelEn": "Show each person's work phone in the staff directory to signed-in staff (1 = yes, 0 = no); personal numbers are never shown",
+  "labelFr": "Afficher le téléphone professionnel de chacun dans l’annuaire du personnel (1 = oui, 0 = non) ; les numéros personnels ne sont jamais affichés",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner decision 2026-12-19: the drawn Team & roster Phone column shows the work phone to signed-in staff, on by default; a hospital may switch it off. Personal numbers never appear in the directory (staff_profiles.personal_phone is never read by the directory)."
+ }
+]

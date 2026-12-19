@@ -30,3 +30,14 @@ export async function readVia<T>(via:keyof typeof VIA,path:string):Promise<Resul
   return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
  }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
 }
+/** A command through another module's browser proxy (a drawn step the owning module takes, e.g. insurance claim validation); same failure shape as call(). */
+export async function writeVia<T>(via:keyof typeof VIA,path:string,body:object,key:string):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline",details:[]};
+ try{
+  const r=await fetch(VIA[via]+path,{method:"POST",cache:"no-store",credentials:"same-origin",
+   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,"x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
+  const data=await r.json() as {error?:unknown;details?:unknown};
+  if(r.ok)return {ok:true,status:r.status,data:data as T};
+  return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
+ }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
+}

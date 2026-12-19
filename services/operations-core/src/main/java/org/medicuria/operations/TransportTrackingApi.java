@@ -25,6 +25,11 @@ public final class TransportTrackingApi {
   OperationWorkflow.Actor a=admission.requireAuthoritativeGrant(jwt);
   return service.latestPositions(a,staleAfterMinutes==null?settings.number(a,"M25","position_stale_minutes"):staleAfterMinutes,limit);
  }
+ /** V921 manual availability of a board vehicle (Mark busy / Back and free), with a reason; m25:dispatch. Contract: medicuria-operations-m25-registers-v1. */
+ @PostMapping("/api/v1/operations/M25/transport/vehicles/{vehicleId}/availability")
+ public Map<String,Object> availability(@PathVariable UUID vehicleId,@RequestBody TransportTrackingService.AvailabilityRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.setAvailability(admission.requireAuthoritativeGrant(jwt),vehicleId,r);
+ }
  @PostMapping("/api/v1/operations/provider-callbacks/M25/{provider}/{cell}/{facility}")
  public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,@PathVariable UUID facility,
   @RequestHeader(value="X-Medicuria-Key-Id",required=false)String keyId,@RequestHeader(value="X-Medicuria-Timestamp",required=false)String timestamp,

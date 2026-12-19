@@ -5,10 +5,13 @@
  * classes and icon. A button opens the existing page that does the step; where no service records it, it is disabled and
  * says "Not connected: <reason>". Charts count only rows the M12 service returned; nothing is sampled.
  */
-import type {ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import {Ban,BookOpen,CalendarClock,ChartColumn,ClipboardCheck,Eye,FilePen,FilePlus,History,IdCard,Pencil,Phone,Plus,Printer,Radiation,Send,Settings,ShieldCheck,Undo2,Users} from "lucide-react";
-import {Bars,Card,GoButton,Line,NotBuilt,type Icon,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Card,GoButton,Line,NotBuilt,Table,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {FormDialog} from "../drawn-work/DrawnKit";
+import {useFacilityProfile} from "../../lib/facility-profile";
+import {refusalText,useImagingPost} from "./ImagingDrawnForms";
 import {imagingHref} from "./imaging-drawn-text";
 
 type W=[string,string];
@@ -60,13 +63,29 @@ export function OrderExtras({lang,verified,cancelled}:{lang:Lang;verified:boolea
    <div className="row"><GoButton href={imagingHref("critical-findings")} icon={Phone} label={pick(lang,["Critical findings","Découvertes critiques"])}/></div></Card>
  </>;
 }
-/** Patients: the drawn patient sections. */
-export function PatientExtras({lang}:{lang:Lang}){
- const why:W=["choose a patient's order to see it; no per-patient imaging summary service yet","ouvrez une demande du patient ; pas encore de service de synthèse par patient"];
+/** Patients: the drawn patient sections, for the one patient the search narrowed to. Read from the M12 order list and the dose log
+ *  (GET worklists/requests, worklists/dose-log); counts only rows the service returned. Health ID is issued by OHN, never here. */
+export type PatientCardOrder={id:string;acc:string;exam:string;status:string;at:string|null;href:string};
+export function PatientExtras({lang,patient}:{lang:Lang;patient?:{name:string;number:string;sexAge:string;orders:PatientCardOrder[];radiating:number|null;ultrasound:number|null}|null}){
+ if(!patient){const why:W=["search one patient to see their cards","recherchez un seul patient pour voir ses fiches"];
+  return <div className="two">
+   <NcCard lang={lang} id="pt-id" icon={IdCard} title={["Identity and cover","Identité et couverture"]} why={why}/>
+   <NcCard lang={lang} id="pt-hist" icon={History} title={["Imaging history","Historique d’imagerie"]} why={why}/>
+   <NcCard lang={lang} id="pt-rad" icon={Radiation} title={["Cumulative recorded radiation examinations","Examens irradiants enregistrés cumulés"]} why={why}/>
+  </div>;}
+ const n=(v:number|null)=>v===null?pick(lang,["Not read","Non lu"]):String(v);
  return <div className="two">
-  <NcCard lang={lang} id="pt-id" icon={IdCard} title={["Identity and cover","Identité et couverture"]} why={why}/>
-  <NcCard lang={lang} id="pt-hist" icon={History} title={["Imaging history","Historique d’imagerie"]} why={why}/>
-  <NcCard lang={lang} id="pt-rad" icon={Radiation} title={["Cumulative recorded radiation examinations","Examens irradiants enregistrés cumulés"]} why={why}/>
+  <Card id="pt-id" icon={IdCard} title={pick(lang,["Identity and cover","Identité et couverture"])}>
+   <Line>{patient.name} · {patient.number} · {patient.sexAge}</Line>
+   <Line>{pick(lang,["Health ID: issued by OHN, not recorded here","Identifiant de santé : délivré par l’OHN, non enregistré ici"])}</Line>
+   <div className="row"><GoButton href={imagingHref("payment-and-cover")} icon={IdCard} label={pick(lang,["Payment and cover","Paiement et couverture"])}/></div></Card>
+  <Card id="pt-hist" icon={History} title={pick(lang,["Imaging history","Historique d’imagerie"])}>
+   {patient.orders.length===0?<Line>{pick(lang,["No rows.","Aucune ligne."])}</Line>:
+    <Table caption={pick(lang,["Imaging history","Historique d’imagerie"])} cols={[pick(lang,["Order","Demande"]),pick(lang,["Examination","Examen"]),pick(lang,["Date","Date"]),pick(lang,["Status","État"]),""]}
+     rows={patient.orders.map(o=>({key:o.id,cells:[o.acc,o.exam,o.at?o.at.slice(0,10):"—",o.status,<GoButton key="o" row href={o.href} icon={Eye} label={pick(lang,["Open","Ouvrir"])}/>]}))}/>}</Card>
+  <Card id="pt-rad" icon={Radiation} title={pick(lang,["Cumulative recorded radiation examinations","Examens irradiants enregistrés cumulés"])}>
+   <Line>{pick(lang,["X-ray and CT scans","Radiographies et scanners"])}: {n(patient.radiating)}</Line>
+   <Line>{pick(lang,["Ultrasound scans","Échographies"])}: {n(patient.ultrasound)}</Line></Card>
  </div>;
 }
 /** Registers and Reports: the drawn charts, counted from the rows read. */
@@ -78,7 +97,7 @@ export function ChartExtras({lang,orders,repeats,screening,dose}:{lang:Lang;orde
   <CountCard lang={lang} id="ch-rej" icon={ChartColumn} title={["Rejects by reason","Rejets par motif"]} rows={countBy(repeats,r=>r.reasonCode)}/>
   <CountCard lang={lang} id="ch-scr" icon={ShieldCheck} title={["Screening results","Résultats du dépistage"]} rows={countBy(screening,r=>r.screeningState)}/>
   <CountCard lang={lang} id="ch-rad" icon={Radiation} title={["Scans with radiation","Examens avec rayonnement"]} rows={countBy(dose?.filter(r=>r.modalityCode!=="US"),r=>r.modalityCode)}/>
-  <NcCard lang={lang} id="ch-pay" icon={ChartColumn} title={["Value of orders by payment status","Valeur des demandes par état du paiement"]} why={["values are read one account at a time on Payment and cover; no summed money report service","les montants sont lus compte par compte dans Paiement et couverture ; pas de service de total"]}/>
+  <Card id="ch-pay" icon={ChartColumn} title={pick(lang,["Value of orders by payment status","Valeur des demandes par état du paiement"])}><div className="row"><GoButton href={imagingHref("payment-and-cover")+"#pay-value"} icon={ChartColumn} label={pick(lang,["Payment and cover","Paiement et couverture"])}/></div></Card>
  </div>;
 }
 /** Registers: the two drawn register buttons whose printouts open on their own pages. */
@@ -103,16 +122,46 @@ export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.workflow.paymentBeforeScan",label:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],def:false},
  {key:"m12.workflow.sonographerPreliminaryReports",label:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"],def:true},
 ];
-export function SettingsExtras({lang}:{lang:Lang}){
- const why:W=["the imaging settings service does not hold these rules yet; installation default shown","le service des réglages d’imagerie ne porte pas encore ces règles ; valeur d’installation affichée"];
+export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
+ const [edit,setEdit]=useState(false);
+ // V870: the rules are stored on the imaging settings version and changed in the settings form below; shown here as read.
+ const short=(k:string)=>k.replace("m12.workflow.","");
+ const live=values&&WORKFLOW_RULES.every(r=>typeof values[short(r.key)]==="boolean");
+ const why:W=["the imaging service in use does not return these rules yet; installation default shown","le service d’imagerie en service ne renvoie pas encore ces règles ; valeur d’installation affichée"];
  return <>
   <Card id="set-rules" icon={Settings} title={pick(lang,["Workflow rules","Règles de circuit"])}>
-   {WORKFLOW_RULES.map(r=><label key={r.key} className="chk"><input type="checkbox" checked={r.def} disabled aria-disabled="true" readOnly/> <span>{pick(lang,r.label)}</span></label>)}
-   <Line>{nc(lang,why)}</Line></Card>
+   {WORKFLOW_RULES.map(r=><label key={r.key} className="chk"><input type="checkbox" checked={live?!!values![short(r.key)]:r.def} disabled aria-disabled="true" readOnly/> <span>{pick(lang,r.label)}</span></label>)}
+   <Line>{live?pick(lang,["Change them in the settings form below; every change is audited. A verified report is never edited, whatever the settings say.","Modifiez-les dans le formulaire de réglages ci-dessous ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):nc(lang,why)}</Line></Card>
   <div className="row">
-   <DrawnBtn lang={lang} label={["Edit connection","Modifier la connexion"]} icon={Pencil} href={screenPath("M12-S05")+"?view=settings"}/>
+   <button type="button" className="button-secondary b" onClick={()=>setEdit(true)}><Pencil aria-hidden="true"/><span>{pick(lang,["Edit connection","Modifier la connexion"])}</span></button>
    <DrawnBtn lang={lang} label={["Send worklist to scanners","Envoyer la liste de travail aux scanners"]} icon={Send} href={screenPath("M12-S05")+"?view=settings"}/>
   </div>
+  {edit&&<PacsConnectionDialog lang={lang} onClose={()=>setEdit(false)}/>}
  </>;
 }
 export const NO_STORE_WHY=NO_STORE;
+
+/**
+ * Drawn "Image system connection": records the facility's PACS and worklist addresses as a PACS_CONNECTION configuration draft
+ * (POST /api/v1/imaging/config, kind PACS_CONNECTION, key default). Nothing connects here: the draft waits for a second person in
+ * Approvals, and the service validates every address (https only). The service needs the viewer and its DICOMweb archive together,
+ * and a worklist address with its time zone, so those partners are asked for beside the two drawn fields.
+ */
+export function PacsConnectionDialog({lang,onClose}:{lang:Lang;onClose:()=>void}){
+ const post=useImagingPost();const zone=useFacilityProfile().timeZone||"";
+ const https=(v:string)=>/^https:\/\/[^\s]{3,490}$/.test(v);
+ return <FormDialog lang={lang} title={pick(lang,["Image system connection","Connexion au système d’images"])} ok={pick(lang,["Save","Enregistrer"])} close={pick(lang,["Close","Fermer"])}
+  intro={pick(lang,["Saved as a draft: a second person approves it in Approvals before it is used. No connection is made from this form.","Enregistré comme brouillon : une seconde personne l’approuve dans Approbations avant usage. Ce formulaire ne se connecte à rien."])}
+  fields={[{name:"viewerUrl",label:pick(lang,["Viewer address (https)","Adresse de la visionneuse (https)"]),required:true},
+   {name:"dicomwebUrl",label:pick(lang,["Image archive address, DICOMweb (https)","Adresse de l’archive d’images, DICOMweb (https)"]),required:true},
+   {name:"worklistUrl",label:pick(lang,["DICOM worklist address","Adresse de la liste de travail DICOM"])},
+   {name:"worklistZone",label:pick(lang,["Scanner time zone","Fuseau horaire des appareils"]),value:zone}]}
+  onSubmit={async v=>{
+   if(!https(v.viewerUrl)||!https(v.dicomwebUrl)||(v.worklistUrl&&!https(v.worklistUrl)))return pick(lang,["Use an https address.","Utilisez une adresse https."]);
+   if(v.worklistUrl&&!(v.worklistZone||zone))return pick(lang,["Fill in: Scanner time zone","Renseignez : Fuseau horaire des appareils"]);
+   const content:Record<string,string>={viewerUrl:v.viewerUrl,dicomwebUrl:v.dicomwebUrl,...(v.worklistUrl?{worklistUrl:v.worklistUrl,worklistZone:v.worklistZone||zone}:{})};
+   const r=await post("config",{kind:"PACS_CONNECTION",key:"default",content});
+   if(!r.ok)return pick(lang,["Refused: ","Refusé : "])+refusalText(r.error,lang);
+   onClose();return null;}}
+  onClose={onClose}/>;
+}

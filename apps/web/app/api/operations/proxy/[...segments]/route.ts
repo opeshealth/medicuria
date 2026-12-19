@@ -76,6 +76,16 @@ extraQuery.push({test:p=>m27Evidence.test(p),keys:["state"],validate:(sp,url)=>{
  if(st!==null){if(!/^(?:PENDING|ISSUED|REJECTED|REVOKED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
  return null;
 }});
+// M27 drawn registers (V940, drawing 16): intake, register, custody moves, release review, handover. List takes kind and limit.
+const m27Registers=/^M27\/registers$/;
+extraGet.push(m27Registers,new RegExp("^M27/registers/"+uuid+"(?:/history)?$"));
+extraPost.push(m27Registers,new RegExp("^M27/registers/"+uuid+"/step$"));
+extraLimited.push(m27Registers);
+extraQuery.push({test:p=>m27Registers.test(p),keys:["kind"],validate:(sp,url)=>{
+ const k=sp.get("kind");
+ if(k!==null){if(!/^(?:INTAKE|MOVE|RELEASE|HANDOVER)$/.test(k))return "invalid_kind";url.searchParams.set("kind",k);}
+ return null;
+}});
 // Facility settings of one module: read, and change one setting (optimistic version, reason and commandId in the body).
 extraGet.push(/^M(?:21|22|23|25|27)\/facility-settings$/);
 extraPost.push(/^M(?:21|22|23|25|27)\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
@@ -116,6 +126,30 @@ extraPost.push(m21SupplierRecords);
 extraQuery.push({test:p=>m21SupplierRecords.test(p),keys:["supplierRef"],validate:(sp,url)=>{
  const v=sp.get("supplierRef");
  if(v!==null){if(!/^[A-Za-z0-9_.:-]{1,80}$/.test(v))return "invalid_filter";url.searchParams.set("supplierRef",v);}
+ return null;
+}});
+// M21 order delivery dates (V660), orders of a budget category and on-time delivery. Permissions (m21:read, m21:order) are checked by the service.
+const m21DeliveryDates=new RegExp("^M21/procurement/office/orders/"+uuid+"/delivery-dates$");
+extraGet.push(m21DeliveryDates,/^M21\/procurement\/office\/(?:budgets\/orders|delivery-performance)$/);
+extraLimited.push(/^M21\/procurement\/office\/budgets\/orders$/);
+extraPost.push(m21DeliveryDates);
+extraQuery.push({test:p=>p==="M21/procurement/office/budgets/orders",keys:["costCentre","currency"],validate:(sp,url)=>{
+ const c=sp.get("costCentre"),cur=sp.get("currency");
+ if(!c||c.length>160||/[\u0000-\u001f]/.test(c)||!cur||!/^[A-Za-z]{3}$/.test(cur))return "invalid_filter";
+ url.searchParams.set("costCentre",c);url.searchParams.set("currency",cur);return null;
+}});
+// M21 drawn procurement forms (V980, ProcurementFormsApi): supplier registration, edit, approval and change decision, statement totals,
+// supplier category edit, contract extend/end, three-way match decision, order approve/reject/cancel, requisition, quotation and choice.
+// Permissions, second person, facility (RLS) and idempotency are checked by the service.
+const m21FormsPost=new RegExp("^M21/procurement/forms/(?:suppliers|requisitions|suppliers/"+uuid+"/(?:edit|approve|change-decision|statement-totals)"
+ +"|supplier-categories/"+uuid+"/edit|contracts/"+uuid+"/(?:extend|end)|orders/"+uuid+"/(?:match|decision|cancel)|requisitions/"+uuid+"/(?:quotations|choice))$");
+extraPost.push(m21FormsPost);
+extraGet.push(/^M21\/procurement\/forms$/,/^M21\/procurement\/forms\/item-categories$/);
+extraLimited.push(/^M21\/procurement\/forms$/);
+extraQuery.push({test:p=>p==="M21/procurement/forms",keys:["kind","subjectId"],validate:(sp,url)=>{
+ const k=sp.get("kind"),s=sp.get("subjectId");
+ if(k!==null){if(!/^[A-Z_]{1,32}$/.test(k))return "invalid_filter";url.searchParams.set("kind",k);}
+ if(s!==null){if(!new RegExp("^"+uuid+"$").test(s))return "invalid_filter";url.searchParams.set("subjectId",s);}
  return null;
 }});
 // ===== proxy slot M21 end =====
@@ -160,6 +194,8 @@ const m22OfficeLists=/^M22\/stores\/office\/(?:items-overview|stores-bins|ledger
 const m22StockCard=new RegExp("^M22/stores/office/items/"+uuid+"/stock-card$");
 extraGet.push(m22OfficeLists,m22StockCard,/^M22\/stores\/office\/(?:barcode|kpis|topup-days|periods|periods\/checklist)$/);
 extraLimited.push(m22OfficeLists,m22StockCard);
+// Month close and sign (StockOfficeApi POST /periods/close and /periods/sign; the service checks the permission, the version and the second signer).
+extraPost.push(/^M22\/stores\/office\/periods\/(?:close|sign)$/);
 extraQuery.push({test:p=>p==="M22/stores/office/barcode",keys:["code"],validate:(sp,url)=>{
  const c=sp.get("code");
  if(c===null||!/^[A-Za-z0-9_.:\/-]{1,160}$/.test(c))return "invalid_filter";url.searchParams.set("code",c);
@@ -169,6 +205,25 @@ extraQuery.push({test:p=>p==="M22/stores/office/ledger",keys:["itemId","lot"],va
  const item=sp.get("itemId"),lot=sp.get("lot");
  if(item!==null){if(!new RegExp("^"+uuid+"$").test(item))return "invalid_filter";url.searchParams.set("itemId",item);}
  if(lot!==null){if(!/^[A-Za-z0-9_.:-]{1,80}$/.test(lot))return "invalid_filter";url.searchParams.set("lot",lot);}
+ return null;
+}});
+// M22 stock office commands (StockOfficeCommandsApi): stores journal preview/post to finance, variance reasons, below-par request,
+// "Create requisition for all" (preview and raise) and an item's cost centre. Permissions (m22:read, m22:adjust, m22:count/issue,
+// m22:request or m22:reorder, m21:create) are checked by the service.
+const m22Journal=/^M22\/stores\/office\/(?:journal|journal\/postings)$/;
+extraGet.push(m22Journal,/^M22\/stores\/office\/(?:variance-reasons|reorder\/requisitions\/preview)$/);
+extraLimited.push(/^M22\/stores\/office\/variance-reasons$/);
+extraPost.push(/^M22\/stores\/office\/(?:journal\/post|variance-reasons|par-levels\/request-below-par|reorder\/requisitions)$/,
+ new RegExp("^M22/stores/office/items/"+uuid+"/cost-centre$"));
+extraQuery.push({test:p=>m22Journal.test(p),keys:["month"],validate:(sp,url)=>{
+ const m=sp.get("month");
+ if(m!==null){if(!/^\d{4}-\d{2}(?:-01)?$/.test(m))return "invalid_period";url.searchParams.set("month",m);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/office/variance-reasons",keys:["kind","all"],validate:(sp,url)=>{
+ const k=sp.get("kind"),all=sp.get("all");
+ if(k!=="COUNT"&&k!=="WARD_CONSUMPTION")return "invalid_filter";url.searchParams.set("kind",k);
+ if(all!==null){if(all!=="true"&&all!=="false")return "invalid_filter";url.searchParams.set("all",all);}
  return null;
 }});
 // ===== proxy slot M22 end =====
@@ -229,6 +284,12 @@ extraQuery.push({test:p=>p==="M25/transport/reports/utilization",keys:["from","t
  url.searchParams.set("from",f);url.searchParams.set("to",t);
  return null;
 }});
+// M25 drawn transport registers (V920, TransportRegisterApi): one screen's cases, one case's steps, a new case, a drawn step (checked by the service).
+const m25RegisterLists=/^M25\/transport\/registers\/(?:trequest|assign|trips|exceptions)$/;
+extraGet.push(m25RegisterLists,new RegExp("^M25/transport/registers/cases/"+uuid+"/steps$"));
+extraLimited.push(m25RegisterLists);
+extraPost.push(new RegExp("^M25/transport/vehicles/"+uuid+"/availability$"));
+extraPost.push(/^M25\/transport\/registers\/cases$/,new RegExp("^M25/transport/registers/cases/"+uuid+"/step$"));
 // ===== proxy slot M25 end =====
 // ===== proxy slot M29 begin =====
 // M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
@@ -252,7 +313,7 @@ const m29Areas=/^M29\/hospital-areas$/;
 extraGet.push(m29Areas,/^M29\/hospital-areas\/settings$/);
 extraPost.push(m29Areas);
 // M29 emergency status (read by any signed-in member; declare/stand down by POST) and the mass-casualty board (list by incident, record, commands).
-extraGet.push(/^M29\/emergency-status$/,/^M29\/emergency-status\/history$/,/^M29\/casualties$/);
+extraGet.push(/^M29\/emergency-status$/,/^M29\/emergency-status\/history$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/events$"));
 extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$"));
 extraQuery.push({test:p=>p==="M29/casualties",keys:["incident"]});
 // ===== proxy slot M29 end =====
@@ -274,12 +335,30 @@ extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|
 // Internal signatures: keys of signers, verification and revocation.
 const m31Keys=/^M31\/(?:signer-credentials|signing-settings)$/;
 extraGet.push(m31Keys,/^M31\/print-branding$/,new RegExp("^M31/documents/"+uuid+"/signatures$"));
+// M31 prints today (counts only): the reception "Documents printed today, from this desk" chart.
+extraGet.push(/^M31\/documents\/prints\/summary$/);
 extraPost.push(m31Keys,/^M31\/(?:print-settings|signing-settings\/[1-9][0-9]{0,8}\/decision)$/,new RegExp("^M31/signer-credentials/"+uuid+"/(?:decision|revocation)$"),new RegExp("^M31/signatures/"+uuid+"/revocation$"));
 extraLimited.push(m31Archive);
 extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
  const status=sp.get("status"),offset=sp.get("offset");
  if(status!==null){if(!/^DOCUMENT_[A-Z]{1,20}$/.test(status))return "invalid_state";url.searchParams.set("status",status);}
  if(offset!==null){if(!/^\d{1,6}$/.test(offset))return "invalid_limit";url.searchParams.set("offset",offset);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M31/documents/prints/summary",keys:["from","to"],validate:(sp,url)=>{
+ const iso=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+ const from=sp.get("from"),to=sp.get("to");
+ if(!from||!to||!iso.test(from)||!iso.test(to))return "invalid_window";
+ url.searchParams.set("from",from);url.searchParams.set("to",to);
+ return null;
+}});
+// M31 general print releases (V960): any printed document records its copy number and verification code; the history of one document.
+extraPost.push(/^M31\/print-releases$/);
+extraGet.push(/^M31\/print-releases$/);
+extraQuery.push({test:p=>p==="M31/print-releases",keys:["documentKind","documentRef"],validate:(sp,url)=>{
+ const k=sp.get("documentKind")??"",r=sp.get("documentRef")??"";
+ if(!/^[A-Z][A-Z0-9_]{1,47}$/.test(k)||!/^[A-Za-z0-9._:-]{1,120}$/.test(r))return "invalid_print_release";
+ url.searchParams.set("documentKind",k);url.searchParams.set("documentRef",r);
  return null;
 }});
 // ===== proxy slot M31 end =====
@@ -329,8 +408,10 @@ extraQuery.push({test:p=>p==="M14/config",keys:["kind"],validate:(sp,url)=>{
  url.searchParams.set("kind",kind);
  return null;
 }});
-extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp,url)=>{
- const state=sp.get("state"),from=sp.get("from"),to=sp.get("to");
+extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to","offset"],validate:(sp,url)=>{
+ const state=sp.get("state"),from=sp.get("from"),to=sp.get("to"),offset=sp.get("offset");
+ // offset pages the operation register past the first page (M14Api, 0..1 000 000).
+ if(offset!==null){if(!/^\d{1,7}$/.test(offset)||Number(offset)>1_000_000)return "invalid_offset";url.searchParams.set("offset",offset);}
  if(state!==null){if(!/^[A-Z_]{2,30}$/.test(state))return "invalid_state";url.searchParams.set("state",state);}
  for(const [key,value] of [["from",from],["to",to]] as const){
   if(value===null)continue;
@@ -344,7 +425,46 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 // Director governance (contracts/openapi/medicuria-director-governance-v1.yaml, V610): complaints, follow-up actions, budgets. The service checks gov:* permissions.
 extraGet.push(/^governance\/(?:complaints|actions|budgets)$/);
 extraPost.push(new RegExp("^governance/(?:complaints|actions|budgets)$|^governance/complaints/"+uuid+"/(?:assign|answer|close)$|^governance/actions/"+uuid+"/done$"));
+// Approvals policy (two-signature limit, read-only). The approvals inbox has its own route (/api/operations/approvals-inbox) because it also carries the HR token.
+extraGet.push(/^governance\/approvals-policy$/);
 // ===== proxy slot governance end =====
+// ===== proxy slot M14 register paging begin =====
+// Implant and incident registers page with offset (M14CaseRecordsApi, 0..1 000 000) so a register is never cut at the first page.
+extraQuery.push({test:p=>/^M14\/registers\/(?:incidents|implants)$/.test(p),keys:["offset"],validate:(sp,url)=>{
+ const offset=sp.get("offset");
+ if(offset!==null){if(!/^\d{1,7}$/.test(offset)||Number(offset)>1_000_000)return "invalid_offset";url.searchParams.set("offset",offset);}
+ return null;
+}});
+// Record consent on a theatre case (V781, M14Api POST cases/{id}/consent; commandId-idempotent, audited in the same transaction).
+extraPost.push(new RegExp("^M14/cases/"+uuid+"/consent$"));
+// ===== proxy slot M14 register paging end =====
+// ===== proxy slot M22 office record steps begin =====
+// Drawn stock-office record steps (StockOfficeApi POST, commandId-idempotent; the service checks the permission, facility, second person,
+// writes the audit record and the outbox): loan approve/return/cancel, complaint report/close, disposal decision/complete, transfer receive.
+extraPost.push(new RegExp("^M22/stores/office/(?:loans/"+uuid+"/(?:approve|return|cancel)|complaints/"+uuid+"/(?:report|close)|disposals/"+uuid+"/(?:decision|complete)|transfers/"+uuid+"/receive)$"));
+// ===== proxy slot M22 office record steps end =====
+// ===== proxy slot M22 office forms begin =====
+// Drawn stock-office forms register (StockOfficeFormsApi, V900): record a form, a second person signs or refuses it, the facility staff list
+// for witnesses. Also the par-level set, cupboard count and count sign-off steps (StockOfficeApi). The service checks permission, facility
+// (RLS), the second person, and writes the audit record and the outbox; commandId makes a retry the same command.
+const m22Forms=/^M22\/stores\/office\/forms$/;
+extraGet.push(m22Forms,/^M22\/stores\/office\/forms\/(?:staff-options|departments)$/);
+// Drawn "Edit item" saves the existing item profile (StockOfficeApi POST items/{itemId}/profile; the service checks the permission).
+extraPost.push(new RegExp("^M22/stores/office/items/"+uuid+"/profile$"));
+extraLimited.push(m22Forms);
+extraPost.push(m22Forms,new RegExp("^M22/stores/office/(?:forms/"+uuid+"/sign|par-levels|par-levels/"+uuid+"/cupboard|counts/"+uuid+"/sign)$"));
+extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:(sp,url)=>{
+ for(const [k,re] of [["kind",/^[A-Z_]{1,32}$/],["page",/^[a-z0-9-]{1,40}$/],["state",/^(?:RECORDED|PENDING|SIGNED|REFUSED)$/]] as const){
+  const v=sp.get(k);if(v!==null){if(!re.test(v))return "invalid_filter";url.searchParams.set(k,v);}
+ }
+ return null;
+}});
+// ===== proxy slot M22 office forms end =====
+// ===== proxy slot M37 drawing 15 route decisions begin =====
+// Drawing 15 message routing and delivery failures: refuse (second person) or stop a role route; record a dead letter told another way, and read those records.
+extraPost.push(/^connectors\/M37\/role-routes\/(?:reject|retire)$/,new RegExp("^connectors/M37/"+uuid+"/told-another-way$"));
+extraGet.push(/^connectors\/M37\/told-another-way$/);
+// ===== proxy slot M37 drawing 15 route decisions end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

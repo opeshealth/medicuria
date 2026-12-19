@@ -8,8 +8,9 @@
  *  - leave: GET me/leave, POST me/leave-requests with one idempotency key per request (a second person decides; nobody decides their own leave);
  *  - pay: the contract and masked pay account sent with me/profile, hidden until shown;
  *  - licence: the credentials sent with me/profile, POST me/credentials (pending until a second person verifies), POST me/credentials/{id}/withdraw.
- * What no service sends (blood group, card validity, duty names and places, payslips, training list) is "—" with the reason; nothing is invented.
+ * What no service sends (blood group, card validity, duty names and places, payslips) is "—" with the reason; nothing is invented.
  */
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {BadgeCheck,CalendarClock,CalendarDays,ChevronLeft,ChevronRight,Clock,Eye,EyeOff,FileText,Lock,MapPin,Plus,Printer,Send,Trash2,User,Wallet} from "lucide-react";
 import {call,HIDDEN_AMOUNT,newKey,shiftHours,shownAmount,uniqueShifts,weekDates,type Failure,type Result} from "../../../../lib/hr/client";
@@ -41,6 +42,8 @@ const T={
   licTitle:"Licence and qualifications",add:"Add an entry",kind:"Type",title:"Title",number:"Number",issuer:"Issued by",issuedOn:"Issue date",expiresOn:"Expiry date",docRef:"Where the original is filed",
   withdraw:"Withdraw",expiredW:"Expired",noCreds:"No entry recorded yet.",credNote:"A new entry stays pending until a second authorised person verifies it. It never grants a clinical privilege by itself.",
   required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not connected yet: the training and posts history has no read.",
+  pqTitle:"Ask HR about my pay",pqReason:"What is the question? *",pqPeriod:"Pay month (if it is about one month)",pqSend:"Send to HR",pqSent:"Your pay question was sent to HR. Payroll answers it.",pqNeed:"Write the question in at least 3 characters.",
+  trReading:"Reading your training history…",trFailed:"Your training history could not be read.",trNone:"No training is recorded for you yet.",
   addTitle:"Add a licence or qualification",cancel:"Cancel",save:"Add",askHr:"Ask HR about my pay",viewPayslip:"View payslip",askHrWhy:"Not connected: there is no pay-query service for staff yet. Ask human resources in person.",trainingPost:"Training or post",where:"Where",when:"When",
   docs:"Documents",docsWhy:"Not connected: signed staff documents (contracts, letters, agreements, licences, training, reviews) have no read for staff yet.",docAll:"All",docContract:"Contract",docPay:"Pay",docAgreements:"Agreements",docLicences:"Licences",docTraining:"Training",docReviews:"Reviews",docKinds:"Document types"},
  fr:{cardTitle:"Carte d’identité professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte d’identité professionnelle",staffId:"Matricule",blood:"Groupe sanguin",validTo:"Valable jusqu’au",
@@ -60,6 +63,8 @@ const T={
   licTitle:"Autorisation et diplômes",add:"Ajouter une entrée",kind:"Type",title:"Intitulé",number:"Numéro",issuer:"Délivré par",issuedOn:"Date de délivrance",expiresOn:"Date d’expiration",docRef:"Classement de l’original",
   withdraw:"Retirer",expiredW:"Expiré",noCreds:"Aucune entrée enregistrée.",credNote:"Une nouvelle entrée reste en attente jusqu’à sa vérification par une seconde personne autorisée. Elle n’accorde jamais à elle seule un privilège clinique.",
   required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore relié : l’historique des formations et postes n’a pas de lecture.",
+  pqTitle:"Interroger les RH sur ma paie",pqReason:"Quelle est la question ? *",pqPeriod:"Mois de paie (si la question porte sur un mois)",pqSend:"Envoyer aux RH",pqSent:"Votre question sur la paie a été envoyée aux RH. La paie y répond.",pqNeed:"Écrivez la question en au moins 3 caractères.",
+  trReading:"Lecture de votre historique de formation…",trFailed:"Votre historique de formation n’a pas pu être lu.",trNone:"Aucune formation n’est encore enregistrée pour vous.",
   addTitle:"Ajouter une autorisation ou un diplôme",cancel:"Annuler",save:"Ajouter",askHr:"Interroger les RH sur ma paie",viewPayslip:"Voir le bulletin",askHrWhy:"Non connecté : il n’existe pas encore de service de questions sur la paie pour le personnel. Adressez-vous aux ressources humaines.",trainingPost:"Formation ou poste",where:"Lieu",when:"Date",
   docs:"Documents",docsWhy:"Non connecté : les documents signés du personnel (contrats, lettres, accords, autorisations, formations, évaluations) n’ont pas encore de lecture pour le personnel.",docAll:"Tous",docContract:"Contrat",docPay:"Paie",docAgreements:"Accords",docLicences:"Autorisations",docTraining:"Formation",docReviews:"Évaluations",docKinds:"Types de documents"}
 } as const;
@@ -111,7 +116,7 @@ export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
    <Btn icon={CalendarDays} onClick={()=>setOffset(0)}>{t.thisWeek}</Btn>
    <Btn icon={ChevronRight} label={t.nextWeek} onClick={()=>setOffset(n=>n+1)}>{""}</Btn>
    <b>{first?day(first):"—"} – {dates[6]?day(dates[6]):"—"}</b><span className={p.spring}/>
-   <Btn icon={CalendarClock} onClick={onLeave}>{t.requestLeave}</Btn><Btn icon={CalendarClock} why={t.swapWhy}>{t.swap}</Btn>
+   <Btn icon={CalendarClock} onClick={onLeave}>{t.requestLeave}</Btn><Btn icon={CalendarClock} href={screenPath("M24-S04")}>{t.swap}</Btn>
    <Btn primary icon={Printer} onClick={()=>window.print()}>{t.printBtn}</Btn>
   </div>
   {!state&&<p role="status" className={p.note}>{t.readingWeek}</p>}
@@ -192,6 +197,11 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
  const c=pay?.contract;
  // The signed-in doctor's own approved payslips (GET /api/v1/hr/me/payslips); amounts stay hidden until "Show" like the contract above.
  const [slips,setSlips]=useState<MyPayslip[]|"failed"|null>(null);
+ // Ask HR about my pay: a PAY_QUERY self-request (POST /api/v1/hr/me/requests, V1461); payroll answers it, never the person themselves.
+ const [asking,setAsking]=useState(false),[pq,setPq]=useState({reason:"",period:""}),[pqChecked,setPqChecked]=useState(false),[pqDone,setPqDone]=useState("");
+ const ask=useSubmit();
+ const sendPq=()=>{setPqChecked(true);if(pq.reason.trim().length<3)return;
+  void ask.send("me/requests",{kind:"PAY_QUERY",reason:pq.reason.trim(),...(pq.period?{payPeriod:pq.period}:{})},()=>{setAsking(false);setPq({reason:"",period:""});setPqChecked(false);setPqDone(t.pqSent);});};
  useEffect(()=>{let live=true;void call<MyPayslips>("GET","me/payslips").then(r=>{if(live)setSlips(r.ok?(r.data.items??[]):"failed");});return()=>{live=false;};},[]);
  return <div className={p.stack}>
   <Sheet icon={Wallet} title={t.payTitle} id="dp-pay">
@@ -206,12 +216,22 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
     <Facts rows={[[t.employer,c.employerCode],[t.effective,day(c.effectiveFrom)],[t.until,c.effectiveTo?day(c.effectiveTo):"—"]]}/>
    </>:<p>{t.noContract}</p>}
   </Sheet>
-  <Sheet icon={FileText} title={t.payslips} id="dp-payslips" actions={<Btn icon={Send} why={t.askHrWhy}>{t.askHr}</Btn>}>
+  <Sheet icon={FileText} title={t.payslips} id="dp-payslips" actions={<Btn icon={Send} onClick={()=>{setPqDone("");setAsking(true);}}>{t.askHr}</Btn>}>
+   {pqDone&&<p role="status" className={p.note}>{pqDone}</p>}
    {slips===null?<p className={p.note}>{t.reading}</p>:slips==="failed"?<p className={p.note} role="alert">{t.slipsFailed}</p>:
     <Table lang={lang} caption={t.payslips} empty={slips.length===0} cols={[{icon:CalendarDays,label:t.period},{icon:Wallet,label:t.gross},{icon:Wallet,label:t.deductions},{icon:Wallet,label:t.net}]}>
      {slips.map(x=><tr key={x.id}><td>{day(x.periodStart)} – {day(x.periodEnd)}</td><td>{shownAmount(x.gross,lang,on)} {x.currency}</td><td>{shownAmount(x.totalDeductions,lang,on)} {x.currency}</td><td><b>{shownAmount(x.net,lang,on)} {x.currency}</b></td></tr>)}
     </Table>}
   </Sheet>
+  {asking&&<Drawer title={t.pqTitle} onClose={()=>setAsking(false)} lang={lang}>
+   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();sendPq();}}>
+    <div className={cx.full}><Field label={t.pqReason} id="dp-pq-reason"><textarea id="dp-pq-reason" className={cx.in} maxLength={300} value={pq.reason} onChange={e=>setPq(v=>({...v,reason:e.target.value}))}/>
+     {pqChecked&&pq.reason.trim().length<3&&<span role="alert" className={p.small}>{t.pqNeed}</span>}</Field></div>
+    <Field label={t.pqPeriod} id="dp-pq-period"><input id="dp-pq-period" type="month" className={cx.in} value={pq.period} onChange={e=>setPq(v=>({...v,period:e.target.value}))}/></Field>
+    {ask.failure&&<p role="alert" className={cx.full}>{errorText(ask.failure,lang)}</p>}
+    <div className={cx.full}><Acts><Btn icon={ChevronLeft} onClick={()=>setAsking(false)}>{t.cancel}</Btn><Btn primary type="submit" icon={Send} busy={ask.busy}>{t.pqSend}</Btn></Acts></div>
+   </form>
+  </Drawer>}
  </div>;
 }
 
@@ -229,6 +249,13 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
   if(!draft.title.trim()||needsNumber&&!draft.number.trim()||needsIssuer&&!draft.issuer.trim())return;
   void add.send("me/credentials",{...draft,issuedOn:draft.issuedOn||null,expiresOn:draft.expiresOn||null},()=>{setDraft(EMPTY);setChecked(false);setAdding(false);onDone(T[lang].added)();});};
  const shown=items.filter(c=>c.status!=="WITHDRAWN");
+ // Training history: the person's own training records (GET /api/v1/hr/me/staff-records, kind "training", kept by HR).
+ const [training,setTraining]=useState<{id:string;course:string;kind:string;provider:string;date:string;status:string}[]|"failed"|null>(null);
+ useEffect(()=>{let live=true;void call<{items?:Record<string,unknown>[]}>("GET","me/staff-records").then(r=>{if(!live)return;
+  if(!r.ok){setTraining("failed");return;}
+  const f=(x:Record<string,unknown>)=>(x.fields&&typeof x.fields==="object"?x.fields:{}) as Record<string,unknown>,s=(v:unknown)=>typeof v==="string"?v:"";
+  setTraining((r.data.items??[]).filter(x=>x.kind==="training").map(x=>({id:s(x.id),course:s(f(x).course),kind:s(f(x).kind),provider:s(f(x).provider),date:s(f(x).date),status:s(x.status)})));});
+  return()=>{live=false;};},[]);
  return <div className={p.grid}>
   <Sheet icon={BadgeCheck} title={t.licTitle} id="dp-licence" actions={<Btn icon={Plus} onClick={()=>setAdding(true)}>{t.add}</Btn>}>
    {shown.length===0?<p>{t.noCreds}</p>:<Facts rows={shown.map(c=>[(KIND_LABEL[c.kind]?.[lang]??c.kind)+" · "+c.title,<>
@@ -241,9 +268,12 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
    <small className={p.small}>{t.credNote}</small>
   </Sheet>
   <Sheet icon={MapPin} title={t.training} id="dp-training">
-   <table className={"list-rows"}><caption className={p.note}>{t.trainingWhy}</caption>
+   {training===null?<p className={p.note}>{t.trReading}</p>:training==="failed"?<p className={p.note} role="alert">{t.trFailed}</p>:
+   <table className={"list-rows"}><caption className={p.note}>{t.training}</caption>
     <thead><tr><th scope="col">{t.trainingPost}</th><th scope="col">{t.where}</th><th scope="col">{t.when}</th></tr></thead>
-    <tbody><tr><td colSpan={3}>—</td></tr></tbody></table>
+    <tbody>{training.length===0?<tr><td colSpan={3}>{t.trNone}</td></tr>:training.map(x=><tr key={x.id}>
+     <td>{x.course||"—"}{x.kind?" · "+(x.kind==="MAND"?(lang==="fr"?"Obligatoire":"Mandatory"):x.kind==="CPD"?(lang==="fr"?"Formation continue":"CPD"):x.kind):""}</td>
+     <td>{x.provider||"—"}</td><td>{x.date?day(x.date):"—"} <Pill tone={x.status==="COMPLETED"?"ok":"grey"}>{label(x.status,lang)}</Pill></td></tr>)}</tbody></table>}
   </Sheet>
   {adding&&<Drawer title={t.addTitle} onClose={()=>setAdding(false)} lang={lang}>
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();submit();}}>

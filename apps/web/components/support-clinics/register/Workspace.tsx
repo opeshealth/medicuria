@@ -146,10 +146,12 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const openCreate=()=>{
   if(!scr.create)return;
   const label=pick([scr.create.en,scr.create.fr],lang);
-  setForm({title:label,fields:scr.f,submit:w.save,off:off(conn?.create),
+  const show=(fields:readonly FieldDef[])=>setForm({title:label,fields,submit:w.save,off:off(conn?.create),
    run:async v=>{const r=await conn!.create!(v,keyFor("create|"+id+"|"+JSON.stringify(v)));
     if(!r.ok)return refusal(r.error,lang);
     keys.current.clear();setForm(null);reload();setToast(w.saved);return null;}});
+  if(!conn?.create||!conn.createFields){show(scr.f);return;}
+  void conn.createFields({}).then(f=>show(f??scr.f),()=>show(scr.f));
  };
  const openAct=(a:ActDef,row:Row)=>{
   const step=conn?.acts?.[a.id];

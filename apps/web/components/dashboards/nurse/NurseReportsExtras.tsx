@@ -10,6 +10,7 @@ import {useEffect,useMemo,useState} from "react";
 import {FileSpreadsheet,Printer} from "lucide-react";
 import {medicationCall} from "../../../lib/medication/client";
 import {bff} from "../../../lib/clinical-bff";
+import {nursingCall} from "../../../lib/nursing/client";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {useSignedCases} from "../../triage/SignedPatients";
 import {Bars,Ring,type ChartRow} from "./NurseCharts";
@@ -97,4 +98,19 @@ export function ShiftReportActions({lang,rows}:{lang:Lang;rows:ShiftRow[]}){
   <span role="status" aria-live="polite" className="visually-hidden">{msg}</span>
   {sheet.sheet(w.reports,<table><tbody>{rows.map(r=><tr key={r.label}><th scope="row">{r.label}</th><td>{r.value}</td></tr>)}</tbody></table>)}
  </span>;
+}
+
+/** 3-nurse.html Reports > Ward "Care plans": the facility's care plans counted by status (GET care-plan-counts, counts only). A failed read says so. */
+export function CarePlansChart({lang,label,empty,failed}:{lang:Lang;label:string;empty:string;failed:string}){
+ const [rows,setRows]=useState<ChartRow[]|null|"failed">(null);
+ useEffect(()=>{let live=true;
+  void nursingCall("GET","care-plan-counts").then(r=>{
+   if(!live)return;
+   const v=r.ok?(r.data as {counts?:unknown}).counts:null;
+   if(!Array.isArray(v)){setRows("failed");return;}
+   setRows(v.filter((x):x is Json=>!!x&&typeof x==="object").map(x=>[stateLabel(str(x.status),lang),Number(x.count)||0] as ChartRow).filter(x=>(x[1] as number)>0));});
+  return()=>{live=false;};},[lang]);
+ if(rows===null)return <p role="status">{empty}</p>;
+ if(rows==="failed")return <p role="status">{failed}</p>;
+ return <Ring rows={rows} label={label} empty={empty}/>;
 }

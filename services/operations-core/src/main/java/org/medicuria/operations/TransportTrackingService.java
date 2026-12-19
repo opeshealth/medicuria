@@ -86,10 +86,45 @@ public final class TransportTrackingService {
   return store.scoped(a,()->jdbc.queryForList(
    "SELECT v.id AS vehicle_id,v.fields->>'plate' AS plate,v.status AS vehicle_status,p.latitude,p.longitude,p.accuracy_m,p.speed_kmh,p.heading_deg,p.recorded_at,"+
    "CASE WHEN p.position_id IS NULL THEN 'NO_FIX' WHEN p.recorded_at<? THEN 'STALE' ELSE 'CURRENT' END AS freshness,"+
-   "EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.active) AS on_trip "+
+   "EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.active) AS on_trip,"+
+   // V921: the latest manual availability, shown only until the vehicle's next trip event (an assignment or an audited trip step) clears it.
+   "(SELECT o.availability FROM medicuria_operations.transport_vehicle_availability_events o WHERE o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.vehicle_ref=v.id "+
+   " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.transport_assignments t WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND t.assigned_at>o.recorded_at) "+
+   " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.audit_events e JOIN medicuria_operations.transport_assignments t ON t.cell_id=e.cell_id AND t.facility_id=e.facility_id AND t.item_id=e.item_id "+
+   "  WHERE t.cell_id=v.cell_id AND t.facility_id=v.facility_id AND t.vehicle_ref=v.id::text AND e.occurred_at>o.recorded_at) "+
+   " ORDER BY o.recorded_at DESC LIMIT 1) AS manual_availability,"+
+   // Crew from the latest drawn Dispatch assignment (V920) that names this vehicle's plate.
+   "(SELECT c.fields->>'f2' FROM medicuria_operations.transport_register_cases c WHERE c.cell_id=v.cell_id AND c.facility_id=v.facility_id AND c.screen='assign' "+
+   " AND upper(btrim(c.fields->>'f1'))=upper(btrim(v.fields->>'plate')) ORDER BY c.created_at DESC LIMIT 1) AS crew "+
    "FROM medicuria_operations.items v LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.vehicle_positions x WHERE x.cell_id=v.cell_id AND x.facility_id=v.facility_id AND x.vehicle_ref=v.id "+
    "ORDER BY x.recorded_at DESC,x.position_id LIMIT 1) p ON true "+
    "WHERE v.cell_id=? AND v.facility_id=? AND v.module_id='M25' AND v.record_type='VEHICLE' ORDER BY v.id LIMIT ?",
    java.sql.Timestamp.from(staleBefore),a.cell(),a.facility(),limit));
+ }
+ public record AvailabilityRequest(UUID commandId,String availability,String reason){}
+ /** V921 "Mark busy" / "Back and free": a manual availability, with its reason when given (the drawn step has no reason field), m25:dispatch, audited with an outbox row; a retry with the same commandId replays. */
+ public Map<String,Object> setAvailability(OperationWorkflow.Actor a,UUID vehicleId,AvailabilityRequest r){
+  a.require("m25:dispatch");
+  if(r==null||r.commandId()==null||vehicleId==null)throw new WorkflowViolation("idempotency_key_required");
+  String av=r.availability()==null?"":r.availability().strip().toUpperCase(java.util.Locale.ROOT);
+  if(!av.equals("BUSY")&&!av.equals("FREE"))throw new WorkflowViolation("invalid_action");
+  String reason=r.reason()==null||r.reason().isBlank()?null:r.reason().strip();
+  if(reason!=null&&(reason.length()<3||reason.length()>500)||reason!=null&&reason.chars().anyMatch(c->c<32&&c!='\n'))throw new WorkflowViolation("reason_required");
+  return store.scoped(a,()->{
+   var prior=jdbc.queryForList("SELECT event_id::text AS \"eventId\",availability,reason,recorded_at::text AS \"recordedAt\" FROM medicuria_operations.transport_vehicle_availability_events "+
+    "WHERE cell_id=? AND facility_id=? AND recorded_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
+   if(!prior.isEmpty())return prior.getFirst();
+   var veh=jdbc.queryForList("SELECT version FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M25' AND record_type='VEHICLE'",a.cell(),a.facility(),vehicleId);
+   if(veh.size()!=1)throw new WorkflowViolation("not_found");
+   UUID id=UUID.randomUUID();long ver=((Number)veh.getFirst().get("version")).longValue();
+   jdbc.update("INSERT INTO medicuria_operations.transport_vehicle_availability_events(event_id,cell_id,facility_id,vehicle_ref,availability,reason,recorded_by,command_id) VALUES(?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),vehicleId,av,reason,a.actor(),r.commandId());
+   String sha=StockOfficeService.sha("availability|"+vehicleId+"|"+av+"|"+id);UUID ev=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest)"
+    +" VALUES(?,?,?,?,'M25',?,NULL,?,?,?,?,?)",ev,a.cell(),a.facility(),vehicleId,"VEHICLE_MANUAL_"+av,av,ver,a.actor(),r.commandId(),sha);
+   jdbc.update("INSERT INTO medicuria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M25',?,?,?::jsonb)",
+    ev,a.cell(),a.facility(),vehicleId,"M25_VEHICLE_MANUAL_"+av,ver,"{\"digest\":\""+sha+"\"}");
+   return jdbc.queryForMap("SELECT event_id::text AS \"eventId\",availability,reason,recorded_at::text AS \"recordedAt\" FROM medicuria_operations.transport_vehicle_availability_events WHERE event_id=?",id);
+  });
  }
 }

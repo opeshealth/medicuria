@@ -1,0 +1,234 @@
+name: publish-images
+
+# Builds every service image once in GitHub Actions and publishes it to GHCR,
+# so the demo, live and hospital installs only pull. Images are listed in
+# registers/published-images.json; tools/check_published_images.py keeps that
+# register in step with the compose files.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "Comma-separated services to rebuild, or 'all'. Empty = detect from changes."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-images-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/opeshealth/medicuria-
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      retag: ${{ steps.plan.outputs.retag }}
+      all: ${{ steps.plan.outputs.all }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2
+      - name: Register covers every compose build entry
+        run: python tools/check_published_images.py
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SERVICES: ${{ github.event.inputs.services }}
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          reg = json.load(open("registers/published-images.json", encoding="utf-8"))
+          allsvc = [i["service"] for i in reg["images"]]
+          entries = {i["service"]: i for i in reg["images"]}
+          raw = (os.environ.get("INPUT_SERVICES") or "").strip()
+          if os.environ["EVENT"] == "workflow_dispatch" and raw:
+              want = allsvc if raw == "all" else [s.strip() for s in raw.split(",") if s.strip()]
+              unknown = [s for s in want if s not in entries]
+              if unknown:
+                  raise SystemExit(f"unknown services: {unknown}")
+          else:
+              base = os.environ.get("BASE") or ""
+              if os.environ["EVENT"] == "workflow_dispatch":
+                  base = ""
+              out = subprocess.run(["python", "tools/check_published_images.py", "--changed", base, os.environ["HEAD"]],
+                                   check=True, capture_output=True, text=True).stdout
+              want = json.loads(out)
+          build = [{"service": s, "context": entries[s]["context"], "dockerfile": entries[s]["dockerfile"],
+                    "image": entries[s]["image"]} for s in want]
+          retag = [{"service": s, "image": entries[s]["image"]} for s in allsvc if s not in want]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"build={json.dumps({'include': build})}\n")
+              fh.write(f"retag={json.dumps({'include': retag})}\n")
+              fh.write(f"all={json.dumps(allsvc)}\n")
+          print("build:", [b["service"] for b in build])
+          print("retag:", [r["service"] for r in retag])
+          PY
+
+  build:
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.build).include[0] != null }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.plan.outputs.build) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (load locally for the smoke test)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          build-args: MEDICURIA_REVISION=${{ github.sha }}
+          load: true
+          push: false
+          tags: local/${{ matrix.service }}:test
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Smoke test the image
+        env:
+          IMG: local/${{ matrix.service }}:test
+        run: |
+          docker image inspect "$IMG" --format '{{.Os}}/{{.Architecture}} user={{.Config.User}}'
+          # The image must declare something to run.
+          test -n "$(docker image inspect "$IMG" --format '{{join .Config.Entrypoint " "}}{{join .Config.Cmd " "}}')"
+      - name: Push with SBOM and provenance
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          build-args: MEDICURIA_REVISION=${{ github.sha }}
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ${{ matrix.image }}:${{ github.sha }}
+            ${{ matrix.image }}:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+      - name: Record digest
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p digests
+          printf '{"service":"%s","image":"%s","digest":"%s","built":true}\n' "$SERVICE" "$IMAGE" "$DIGEST" > "digests/$SERVICE.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.service }}
+          path: digests/${{ matrix.service }}.json
+          retention-days: 7
+
+  retag:
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.retag).include[0] != null }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.retag) }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point the new sha at the current main image
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ matrix.image }}
+          SHA: ${{ github.sha }}
+        run: |
+          mkdir -p digests
+          if ! docker buildx imagetools inspect "$IMAGE:main" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:main does not exist yet; run this workflow by hand with services=$SERVICE (or 'all') once."
+            exit 1
+          fi
+          digest=$(docker buildx imagetools inspect "$IMAGE:main" --format '{{json .Manifest}}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["digest"])')
+          docker buildx imagetools create --tag "$IMAGE:$SHA" "$IMAGE@$digest"
+          printf '{"service":"%s","image":"%s","digest":"%s","built":false}\n' "$SERVICE" "$IMAGE" "$digest" > "digests/$SERVICE.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.service }}
+          path: digests/${{ matrix.service }}.json
+          retention-days: 7
+
+  manifest:
+    needs: [plan, build, retag]
+    if: ${{ always() && needs.plan.result == 'success' && needs.build.result != 'failure' && needs.retag.result != 'failure' && needs.build.result != 'cancelled' && needs.retag.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Write release manifest
+        env:
+          SHA: ${{ github.sha }}
+          ALL: ${{ needs.plan.outputs.all }}
+        run: |
+          python3 - <<'PY'
+          import json, os, glob
+          allsvc = json.loads(os.environ["ALL"])
+          items = {}
+          for f in glob.glob("digests/*.json"):
+              d = json.load(open(f))
+              items[d["service"]] = d
+          missing = [s for s in allsvc if s not in items]
+          if missing:
+              raise SystemExit(f"release incomplete, no digest for: {missing}")
+          manifest = {"sha": os.environ["SHA"], "images": {s: {
+              "image": items[s]["image"], "digest": items[s]["digest"],
+              "ref": f'{items[s]["image"]}@{items[s]["digest"]}', "built": items[s]["built"]} for s in allsvc}}
+          os.makedirs("out", exist_ok=True)
+          with open(f'out/release-{os.environ["SHA"]}.json', "w") as fh:
+              json.dump(manifest, fh, indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-manifest-${{ github.sha }}
+          path: out/release-${{ github.sha }}.json
+          retention-days: 90

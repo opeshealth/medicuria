@@ -20,6 +20,11 @@ public final class FacilitySettings {
   Map<String,List<SettingSpec>> m=new LinkedHashMap<>();
   // M19 statistics: read by OperationsStatisticsService. The payer mapping ships empty, so the figure stays "needs hospital definition" until set.
   m.put("M19",List.of(
+   // Director "Main fees" (hospital settings, drawing 12-director): the price-list charge code shown on each drawn fee row. Ship empty: the row
+   // says "Not set" until the hospital names its own code (letters, digits and _; a charge code's - . : are compared as _). The first code is used.
+   SettingSpec.codes("director_fee_general_consultation","Price-list charge code shown as the general consultation fee","Code tarifaire affiché comme tarif de la consultation générale",40,Set.of()),
+   SettingSpec.codes("director_fee_specialist_consultation","Price-list charge code shown as the specialist consultation fee","Code tarifaire affiché comme tarif de la consultation spécialiste",40,Set.of()),
+   SettingSpec.codes("director_fee_delivery","Price-list charge code shown as the delivery fee","Code tarifaire affiché comme tarif de l'accouchement",40,Set.of()),
    SettingSpec.payerCategories("statistics_payer_categories","Statistics category of each third-party payer","Catégorie statistique de chaque tiers payant"),
    SettingSpec.wholeNumbers("statistics_ageing_days","Upper limits, in days since issue, of the age bands of what is still owed",
     "Limites supérieures, en jours depuis l'émission, des tranches d'ancienneté des montants dus",List.of(30,60,90),1,3650),
@@ -39,6 +44,11 @@ public final class FacilitySettings {
    // Patient names on the cashier work lists are copied from registration and read again after this many minutes.
    SettingSpec.number("patient_name_refresh_minutes","Minutes before a patient name shown on the cashier work lists is read again from registration",
     "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",15,1,1440),
+   // Cash and bank (director overview, drawing 12-director; BillingService.cashAndBank): ledger account classes counted as cash and bank.
+   // SYSCOHADA default: class 52 (banks) and 57 (cash). A hospital on another chart lists its own account prefixes.
+   SettingSpec.codes("cash_bank_account_prefixes","Ledger account prefixes counted as cash and bank",
+    "Préfixes des comptes du grand livre comptés comme caisse et banque",12,Set.of(),
+    "52","Banks","Banques","57","Cash","Caisse"),
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
@@ -61,7 +71,63 @@ public final class FacilitySettings {
     "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",0,0,1),
    // Which recorded ward rounds are a billable visit. Ships with the physician round; nursing safety rounds are not billed unless the hospital adds them.
    SettingSpec.codes("billable_ward_round_types","Ward round types that are charged as a visit","Types de visites de service facturées",20,Set.of(),
-    "PHYSICIAN_ROUND","Physician round","Visite médicale")));
+    "PHYSICIAN_ROUND","Physician round","Visite médicale"),
+   // Drawn cashier "Discount": the coded reason chosen with what supports it (Social case, Hospital staff, Billing error, Other, as drawn).
+   SettingSpec.codes("discount_reasons","Reasons offered for a discount","Motifs proposés pour une remise",24,Set.of("OTHER"),
+    "SOCIAL_CASE","Social case","Cas social","HOSPITAL_STAFF","Hospital staff","Personnel de l'hôpital","BILLING_ERROR","Billing error","Erreur de facturation","OTHER","Other","Autre"),
+   // Drawn "Move money" fee: the ledger account (SYSCOHADA 631 "Frais bancaires" ships) that takes a bank or mobile-money fee charged on a transfer.
+   SettingSpec.number("bank_charges_account","Ledger account number that takes bank and mobile-money fees on a transfer",
+    "Numéro du compte qui reçoit les frais bancaires et de mobile money d'un transfert",631,1,99_999_999),
+   // Official SYSCOHADA (revised 2017) lines of the Bilan; account prefixes in brackets. A* and B* assets, C* and D* equity and debts.
+   SettingSpec.codes("syscohada_balance_sheet_lines","SYSCOHADA balance sheet lines and their account prefixes","Lignes du bilan SYSCOHADA et leurs préfixes de comptes",4,Set.of("CJ"),
+    "AD","Intangible assets [21]","Immobilisations incorporelles [21]",
+    "AI","Tangible assets [22,23,24]","Immobilisations corporelles [22,23,24]",
+    "AQ","Financial assets [26,27]","Immobilisations financières [26,27]",
+    "BA","Non-operating current assets [485,488]","Actif circulant HAO [485,488]",
+    "BB","Stocks and work in progress [31,32,33,34,35,36,37,38]","Stocks et encours [31,32,33,34,35,36,37,38]",
+    "BH","Advances paid to suppliers [409]","Fournisseurs, avances versées [409]",
+    "BI","Customers [41]","Clients [41]",
+    "BJ","Other receivables [42,43,44,45,46,47]","Autres créances [42,43,44,45,46,47]",
+    "BQ","Short-term investments [50]","Titres de placement [50]",
+    "BR","Items to collect [51]","Valeurs à encaisser [51]",
+    "BS","Banks, postal accounts, cash [52,53,54,55,56,57,58]","Banques, chèques postaux, caisse [52,53,54,55,56,57,58]",
+    "CA","Capital [101,102,103,104]","Capital [101,102,103,104]",
+    "CD","Premiums and reserves [105,106,11]","Primes et réserves [105,106,11]",
+    "CJ","Net result [13]","Résultat net de l'exercice [13]",
+    "CL","Investment grants [14]","Subventions d'investissement [14]",
+    "CM","Regulated provisions [15]","Provisions réglementées [15]",
+    "DA","Loans and financial debts [16,17,18,19]","Emprunts et dettes financières [16,17,18,19]",
+    "DH","Non-operating current debts [481,482,484]","Dettes circulantes HAO [481,482,484]",
+    "DI","Advances received from customers [419]","Clients, avances reçues [419]",
+    "DJ","Suppliers [40]","Fournisseurs d'exploitation [40]",
+    "DK","Tax and social debts [42,43,44]","Dettes fiscales et sociales [42,43,44]",
+    "DM","Other debts [45,46,47]","Autres dettes [45,46,47]",
+    "DR","Bank overdrafts [52,56]","Banques, crédits de trésorerie [52,56]"),
+   // Official SYSCOHADA lines of the Compte de résultat; T* income, R* charges.
+   SettingSpec.codes("syscohada_income_statement_lines","SYSCOHADA income statement lines and their account prefixes","Lignes du compte de résultat SYSCOHADA et leurs préfixes de comptes",4,Set.of(),
+    "TA","Sales of goods [701]","Ventes de marchandises [701]",
+    "RA","Purchases of goods [601]","Achats de marchandises [601]",
+    "TB","Sales of products [702,703,704]","Ventes de produits fabriqués [702,703,704]",
+    "TC","Services sold [705,706]","Travaux, services vendus [705,706]",
+    "TD","Ancillary income [707]","Produits accessoires [707]",
+    "TG","Operating grants [71]","Subventions d'exploitation [71]",
+    "TF","Capitalised production [72,73]","Production immobilisée et stockée [72,73]",
+    "TH","Other income [75]","Autres produits [75]",
+    "RC","Purchases of raw materials [602]","Achats de matières premières [602]",
+    "RE","Other purchases [603,604,605,608]","Autres achats [603,604,605,608]",
+    "RG","Transport [61]","Transports [61]",
+    "RH","External services [62,63]","Services extérieurs [62,63]",
+    "RI","Taxes and duties [64]","Impôts et taxes [64]",
+    "RJ","Other charges [65]","Autres charges [65]",
+    "RK","Staff costs [66]","Charges de personnel [66]",
+    "TJ","Reversals of depreciation [79]","Reprises d'amortissements et provisions [79]",
+    "RL","Depreciation and provisions [68,69]","Dotations aux amortissements et provisions [68,69]",
+    "TK","Financial income [77,78]","Revenus financiers [77,78]",
+    "RM","Financial charges [67]","Frais financiers [67]",
+    "TN","Non-operating income [82,84,86,88]","Produits HAO [82,84,86,88]",
+    "RO","Non-operating charges [81,83,85]","Charges HAO [81,83,85]",
+    "RQ","Workers' profit share [87]","Participation des travailleurs [87]",
+    "RS","Income tax [89]","Impôts sur le résultat [89]")));
   m.put("M21",List.of(
    SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
@@ -69,7 +135,20 @@ public final class FacilitySettings {
     "REGISTRATION","Registration","Immatriculation","TAX","Tax","Fiscalité","QUALIFICATION","Qualification","Qualification",
     "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre"),
    // Three-way match tolerance (drawn stock office: order, goods received and invoice must agree within this percent).
-   SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50)));
+   SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50),
+   // Supplier delivery performance (drawn stock office reports): a delivery counts as on time when its first goods receipt is no later than
+   // the due delivery date recorded on the order plus this many days of grace.
+   SettingSpec.number("delivery_on_time_grace_days","Days after the due delivery date that a delivery still counts as on time","Jours après la date de livraison prévue pendant lesquels une livraison compte encore à temps",0,0,60),
+   // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
+   SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
+    "Une même personne peut saisir et approuver le même formulaire d'achat (1 = oui, 0 = non : une seconde personne approuve)",0,0,1),
+   SettingSpec.number("supplier_change_confirmation","A change to a supplier's details waits for a second person's confirmation (1 = yes, 0 = no)",
+    "Une modification des coordonnées d'un fournisseur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("quotation_validity_days","Days a quotation entered on the comparison stays valid","Jours de validité d'un devis saisi dans la comparaison",30,1,365),
+   // Two signatures (V1020): off by default (0, one approval is enough). A hospital that switches it on sets an amount (smallest currency
+   // unit); a requisition above it needs a first signature by a second person. The value is stamped on each approval row and the database checks it.
+   SettingSpec.number("two_signatures_above_minor","Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
+    "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",0,0,1_000_000_000_000L)));
   m.put("M22",List.of(
    SettingSpec.number("expiry_warning_days","Days before expiry when a lot is listed as expiring","Jours avant péremption où un lot est signalé",30,0,3650),
    SettingSpec.codes("adjustment_reasons","Stock adjustment reasons","Motifs d'ajustement de stock",24,Set.of("COUNT_VARIANCE"),
@@ -97,7 +176,23 @@ public final class FacilitySettings {
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
      "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
-     "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1)));
+     "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
+    // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in
+    // Cameroon; the hospital's accountant confirms them at installation. The journal of a month is posted once, only after the period is closed.
+    SettingSpec.number("stores_journal_inventory_account","Stores journal: stock account (SYSCOHADA 32, other supplies)","Journal du magasin : compte de stock (SYSCOHADA 32, autres approvisionnements)",32,1,99_999_999),
+    SettingSpec.number("stores_journal_received_not_invoiced_account","Stores journal: goods received not yet invoiced (SYSCOHADA 4081)","Journal du magasin : fournisseurs, factures non parvenues (SYSCOHADA 4081)",4081,1,99_999_999),
+    SettingSpec.number("stores_journal_consumption_account","Stores journal: consumption by departments (SYSCOHADA 6033, change in stock of other supplies)","Journal du magasin : consommation des services (SYSCOHADA 6033, variation des stocks d'autres approvisionnements)",6033,1,99_999_999),
+    SettingSpec.number("stores_journal_write_off_account","Stores journal: stock written off, disposed of or lost (SYSCOHADA 6588)","Journal du magasin : stock sorti, détruit ou perdu (SYSCOHADA 6588)",6588,1,99_999_999),
+    SettingSpec.number("stores_journal_adjustment_gain_account","Stores journal: stock found on count (SYSCOHADA 7588)","Journal du magasin : stock retrouvé à l'inventaire (SYSCOHADA 7588)",7588,1,99_999_999),
+    SettingSpec.number("stores_journal_requires_signed_period","Post the stores journal only after the closed month is signed by a second person (1 = yes, 0 = no: closing is enough)","N'envoyer le journal du magasin qu'après la signature du mois clôturé par une seconde personne (1 = oui, 0 = non : la clôture suffit)",1,0,1),
+    // Reasons recorded against what a ward used above or below its expected consumption (drawn ward consumption page).
+    SettingSpec.codes("ward_consumption_reasons","Reasons recorded for a ward's consumption variance","Motifs enregistrés pour un écart de consommation d'un service",24,Set.of(),
+     "MORE_PATIENTS","More patients than usual","Plus de patients que d'habitude","WASTAGE","Wastage","Gaspillage","STOCK_KEPT_ON_WARD","Stock kept on the ward","Stock gardé dans le service",
+     "RECORDING_ERROR","Recording error","Erreur d'enregistrement","OTHER","Other","Autre"),
+    // Drawn stock office forms (StockOfficeFormsService, V900): counts, adjustments, urgent issues, balance checks, reconciliations and
+    // destruction are signed or witnessed by a second person. A small facility may let one person do both (audited setting, stamped per row).
+    SettingSpec.number("stock_forms_single_person_allowed","One person may record and sign the same stock office form (1 = yes, 0 = no: a second person signs or witnesses)",
+     "Une même personne peut enregistrer et signer un formulaire du magasin (1 = oui, 0 = non : une seconde personne signe ou témoigne)",0,0,1)));
   m.put("M23",List.of(
    SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
     "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
@@ -119,7 +214,10 @@ public final class FacilitySettings {
    SettingSpec.number("position_max_age_minutes","Oldest vehicle position accepted from the tracker, in minutes","Âge maximal d'une position acceptée, en minutes",1440,5,1440),
    SettingSpec.codes("exception_kinds","Trip exception types","Types d'incident de trajet",24,Set.of("DELAY","CANCELLATION_REQUEST","ESCALATION"),
     "DELAY","Delay","Retard","VEHICLE_ISSUE","Vehicle issue","Problème de véhicule","CANCELLATION_REQUEST","Cancellation request","Demande d'annulation",
-    "ESCALATION","Escalation","Escalade","OTHER","Other","Autre")));
+    "ESCALATION","Escalation","Escalade","OTHER","Other","Autre"),
+   // Drawn transport registers (TransportRegisterService, V920): may one person take a second-person step (default 0 = no, four eyes).
+   SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the drawn transport registers (1 = yes, 0 = no)",
+    "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -130,6 +228,11 @@ public final class FacilitySettings {
    SettingSpec.number("cssd_sterile_shelf_life_days","Days a wrapped set stays usable after its cycle is released","Jours pendant lesquels une boîte emballée reste utilisable après la libération de son cycle",30,1,365),
    SettingSpec.number("cssd_daily_test_required","A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no)",
     "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle (1 = oui, 0 = non)",1,0,1),
+   // Drawn theatre settings (13-theatre.html, V781): lists start at 07:30 (minutes after midnight, the theatre list and booking form start
+   // there), a set holds 1 to 500 pieces (the database keeps 500 as its ceiling), a recorded consent is valid 30 days (common hospital practice).
+   SettingSpec.number("theatre_list_start_minutes","Minutes after midnight at which theatre lists start","Minutes après minuit du début du programme opératoire",450,0,1439),
+   SettingSpec.number("cssd_set_max_pieces","Most pieces an instrument set may hold","Nombre maximal de pièces d'une boîte",500,1,500),
+   SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
    // Theatre case incidents (M14CaseRecordsService, V539): the kinds offered in "Report an incident". OTHER stays so any event can be reported.
    SettingSpec.codes("theatre_incident_kinds","Kinds of incident offered when one is reported on a theatre case","Types d'incident proposés lors d'un signalement sur une intervention",40,Set.of("OTHER"),
     "WRONG_COUNT","Wrong count","Comptage erroné","EQUIPMENT_FAILURE","Equipment failure","Panne d'équipement",
@@ -141,9 +244,19 @@ public final class FacilitySettings {
    SettingSpec.number("donor_min_age_years","Youngest age at which a blood donor may give","Âge minimal pour donner du sang",18,16,25),
    SettingSpec.number("donor_max_age_years","Oldest age at which a blood donor may give","Âge maximal pour donner du sang",65,50,75),
    SettingSpec.number("donor_min_haemoglobin_male_g_l","Lowest haemoglobin (g/L) for a male donor","Hémoglobine minimale (g/L) d'un donneur",130,110,150),
-   SettingSpec.number("donor_min_haemoglobin_female_g_l","Lowest haemoglobin (g/L) for a female donor","Hémoglobine minimale (g/L) d'une donneuse",120,110,150)));
+   SettingSpec.number("donor_min_haemoglobin_female_g_l","Lowest haemoglobin (g/L) for a female donor","Hémoglobine minimale (g/L) d'une donneuse",120,110,150),
+   // Drawn Settings > Blood bank (16-blood-bank-mortuary.html). Expiry warning 7 days and reservation hold 24 hours are common blood bank
+   // practice (AABB Technical Manual); the required screening tests default to the WHO minimum for transfusion-transmissible infections
+   // (WHO Screening donated blood for transfusion-transmissible infections, 2010): HIV, hepatitis B surface antigen, hepatitis C, syphilis.
+   SettingSpec.number("blood_expiry_warning_days","Days before expiry a unit is flagged","Jours avant péremption pour l'alerte",7,1,42),
+   SettingSpec.number("blood_reservation_hold_hours","Hours a crossmatched reservation is kept","Heures de conservation d'une réservation",24,1,168),
+   SettingSpec.codes("blood_screening_tests_required","Screening tests every unit needs before release","Tests de dépistage requis avant libération",40,Set.of(),
+    "HIV","HIV 1 and 2","VIH 1 et 2","HBSAG","Hepatitis B surface antigen","Antigène HBs","HCV","Hepatitis C","Hépatite C","SYPHILIS","Syphilis","Syphilis")));
   m.put("M27",List.of(
-   SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120)));
+   SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),
+   // Drawn mortuary registers (MortuaryRegisterStore, V940): drawing 16 settings "Cold places" and "Daily storage fee".
+   SettingSpec.number("cold_places","Cold places in the mortuary (an intake is refused when all are taken)","Cases froides de la morgue (admission refusée quand toutes sont occupées)",6,1,500),
+   SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000)));
   return Collections.unmodifiableMap(m);
  }
  public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
@@ -167,6 +280,10 @@ public final class FacilitySettings {
  public static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);
   return ((Number)(v==null?spec(module,key).fallback():v)).longValue();
+ }
+ /** The stored value or the shipped default, in its stored form. Call inside the scoped transaction that uses it. */
+ public static Object valueOrDefault(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  Object v=stored(jdbc,cell,facility,module,key);return v==null?spec(module,key).fallback():v;
  }
  /** The codes of a pick-list setting (stored, or the shipped default). Call inside the scoped transaction that uses it. */
  public static Set<String> codes(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
@@ -203,7 +320,85 @@ public final class FacilitySettings {
   }
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(editPermission(module)));
+  if(hasTwoPerson(module)){
+   m.put("twoPerson",true);
+   m.put("proposals",jdbc.queryForList("SELECT proposal_id AS \"proposalId\",setting_key AS \"key\",base_version AS \"baseVersion\",value::text AS \"value\",reason,"+
+    "proposed_by AS \"proposedBy\",proposed_at AS \"proposedAt\",status,decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",decided_at AS \"decidedAt\" "+
+    "FROM medicuria_operations.facility_setting_proposals WHERE cell_id=? AND facility_id=? AND module_id=? ORDER BY proposed_at DESC LIMIT 50",a.cell(),a.facility(),module)
+    .stream().map(r->{var x=new LinkedHashMap<String,Object>(r);x.put("value",json.readValue((String)r.get("value"),Object.class));return (Map<String,Object>)x;}).toList());
+  }
   return m;
+ }
+ /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
+ static final Set<String> TWO_PERSON=Set.of("M15");
+ /** Single settings of other modules that also change only with a second person (module/key). */
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed");
+ static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
+ static boolean hasTwoPerson(String module){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.stream().anyMatch(k->k.startsWith(module+"/"));}
+ public record ProposalDecision(Boolean approve,String note,UUID commandId){}
+ private Map<String,Object> propose(OperationWorkflow.Actor a,String module,String key,Change c,String encoded,String reason){
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
+   var replay=jdbc.queryForList("SELECT module_id,setting_key,base_version,value::text AS value,reason FROM medicuria_operations.facility_setting_proposals "+
+    "WHERE cell_id=? AND facility_id=? AND proposed_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),c.commandId());
+   if(!replay.isEmpty()){
+    var r=replay.getFirst();
+    boolean same=module.equals(r.get("module_id"))&&key.equals(r.get("setting_key"))&&((Number)r.get("base_version")).longValue()==c.expectedVersion()
+     &&json.readValue((String)r.get("value"),Object.class).equals(json.readValue(encoded,Object.class))&&reason.equals(r.get("reason"));
+    if(!same)throw new WorkflowViolation("idempotency_collision");
+    return viewOf(a,module);
+   }
+   var now=jdbc.queryForList("SELECT version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
+    Long.class,a.cell(),a.facility(),module,key);
+   long version=now.isEmpty()?0:now.getFirst();
+   if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
+   Long open=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.facility_setting_proposals WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? AND status='PROPOSED'",
+    Long.class,a.cell(),a.facility(),module,key);
+   if(open!=null&&open>0)throw new WorkflowViolation("setting_proposal_open");
+   jdbc.update("INSERT INTO medicuria_operations.facility_setting_proposals(proposal_id,cell_id,facility_id,module_id,setting_key,base_version,value,reason,proposed_by,command_id) "+
+    "VALUES(?,?,?,?,?,?,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),module,key,version,encoded,reason,a.actor(),c.commandId());
+   return viewOf(a,module);
+  });
+ }
+ /** Approve or reject a proposed change. Never by the proposer; approval applies the value and writes the history in the same transaction. */
+ public Map<String,Object> decide(OperationWorkflow.Actor a,String module,UUID proposalId,ProposalDecision d){
+  if(module==null||!hasTwoPerson(module))throw new WorkflowViolation("not_found");
+  a.require(editPermission(module));
+  if(d==null||d.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  if(d.approve()==null)throw new WorkflowViolation("invalid_setting_value");
+  String note=d.note()==null?"":d.note().strip();
+  if(note.length()>300||note.chars().anyMatch(x->x<32)||(!d.approve()&&note.length()<3))throw new WorkflowViolation("invalid_setting_value");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
+   var rows=jdbc.queryForList("SELECT setting_key,base_version,value::text AS value,reason,proposed_by,status,decided_by,decision_command_id FROM medicuria_operations.facility_setting_proposals "+
+    "WHERE cell_id=? AND facility_id=? AND module_id=? AND proposal_id=? FOR UPDATE",a.cell(),a.facility(),module,proposalId);
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   var p=rows.getFirst();
+   if(!"PROPOSED".equals(p.get("status"))){
+    if(a.actor().equals(p.get("decided_by"))&&d.commandId().equals(p.get("decision_command_id"))&&("APPROVED".equals(p.get("status"))==d.approve()))return viewOf(a,module);
+    throw new WorkflowViolation("setting_already_decided");
+   }
+   if(a.actor().equals(p.get("proposed_by")))throw new WorkflowViolation("second_person_required");
+   String key=(String)p.get("setting_key");
+   if(d.approve()){
+    spec(module,key);
+    var now=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? FOR UPDATE",
+     a.cell(),a.facility(),module,key);
+    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+    if(version!=((Number)p.get("base_version")).longValue())throw new WorkflowViolation("stale_version");
+    String encoded=(String)p.get("value");
+    if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
+      a.cell(),a.facility(),module,key,encoded,a.actor());
+    else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
+      "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",encoded,a.actor(),a.cell(),a.facility(),module,key);
+    jdbc.update("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
+     "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),module,key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,
+     (String)p.get("reason"),a.actor(),d.commandId());
+   }
+   jdbc.update("UPDATE medicuria_operations.facility_setting_proposals SET status=?,decided_by=?,decision_command_id=?,decision_note=?,decided_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=? AND proposal_id=?",d.approve()?"APPROVED":"REJECTED",a.actor(),d.commandId(),note.isEmpty()?null:note,a.cell(),a.facility(),proposalId);
+   return viewOf(a,module);
+  });
  }
  public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
   SettingSpec s=spec(module,key);
@@ -215,6 +410,7 @@ public final class FacilitySettings {
   Object value;
   try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
   String encoded=json.writeValueAsString(value);
+  if(twoPerson(module,key))return propose(a,module,key,c,encoded,reason);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
    var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",

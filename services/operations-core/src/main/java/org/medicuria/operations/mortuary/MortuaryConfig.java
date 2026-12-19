@@ -65,4 +65,23 @@ public class MortuaryConfig {
    default->throw new IllegalStateException("mortuary_patient_gate_mode_invalid");
   };
  }
+ /** Clinical death confirmations (V518) for the drawn release register (V940): deny (default), synthetic-unlinked (test deployments only) or clinical-http. */
+ @Bean DeathConfirmationGate mortuaryDeathConfirmationGate(
+  @Value("${medicuria.ops.mortuary.death-gate.mode:deny}")String mode,
+  @Value("${medicuria.ops.mortuary.death-gate.base-uri:}")String baseUri,
+  @Value("${medicuria.ops.mortuary.death-gate.token:}")String token,
+  @Value("${medicuria.ops.mortuary.death-gate.timeout-seconds:3}")int timeoutSeconds,JsonMapper json,Environment env){
+  return switch(mode){
+   case "deny"->DeathConfirmationGate.notConfigured();
+   case "synthetic-unlinked"->{
+    requireSyntheticDeployment(env,env.getProperty("spring.datasource.url",env.getProperty("MEDICURIA_OPS_JDBC_URL")));
+    yield DeathConfirmationGate.syntheticUnlinked();
+   }
+   case "clinical-http"->{
+    if(baseUri.isBlank()||token.isBlank())throw new IllegalStateException("mortuary_death_gate_incomplete");
+    yield new ClinicalHttpDeathConfirmationGate(URI.create(baseUri),()->token,Duration.ofSeconds(timeoutSeconds),json);
+   }
+   default->throw new IllegalStateException("mortuary_death_gate_mode_invalid");
+  };
+ }
 }

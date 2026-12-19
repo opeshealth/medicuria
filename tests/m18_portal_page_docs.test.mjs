@@ -37,6 +37,27 @@ test("DOC-M18 renderer is read-only, gate-blocked, and ships with empty configur
  assert.ok(route.includes("dynamicParams=false")&&route.includes("isM18DocId")&&route.includes("notFound()"));
 });
 
+test("public DOC-M18 route renders the real blank forms, without the internal release-check text",()=>{
+ const route=read(root+"app/portal/documents/[docId]/page.tsx");
+ assert.ok(route.includes("<BlankFormView ")&&!route.includes("<M18DocumentView"),"route renders BlankFormView");
+ const view=read(root+"components/patient-portal/forms/BlankFormView.tsx");
+ assert.ok(!view.startsWith('"use client"')&&view.includes("<FormFrame "));
+ for(const src of [route,view])for(const bad of ["m18ReleaseGate","gate.blockers","notConfigured","SAMPLE TEMPLATE","Release status","SHA-256","<input","<form","fetch("])assert.ok(!src.includes(bad),bad);
+ const forms=read(root+"components/patient-portal/forms/blank-forms.ts");
+ for(const bad of ["SHA-256","Release status","Document control"])assert.ok(!forms.includes(bad),bad);
+ // Each of the six forms has its own sections.
+ const own={"01":["Findings and diagnosis","How long"],"02":["Records requested","Proof attached","OFFICE("],"03":["What the caregiver may do","Witness"],
+  "04":["Before you come","Cancel or change"],"05":["Long-term conditions","Sickle cell disease","If female"],"06":["Teach-back done","Warning signs"]};
+ const blocks=forms.split(/"DOC-M18-0(\d)":\{/).slice(1);
+ const byId={};for(let i=0;i<blocks.length;i+=2)byId["0"+blocks[i]]=blocks[i+1];
+ for(const [id,words] of Object.entries(own)){assert.ok(byId[id],"form "+id);for(const w of words)assert.ok(byId[id].includes(w),id+": "+w);}
+ // English and French: every label is a pair, and French is really written.
+ for(const fr of ["Constatations et diagnostic","Documents demandés","Ce que l'aidant peut faire","Avant de venir","Drépanocytose","Si vous êtes une femme","Reformulation faite"])assert.ok(forms.includes(fr),fr);
+ assert.ok(!/t\("[^"]*"\)/.test(forms),"every t() label has a French pair");
+ // Sex is male or female only: no sex field, the pregnancy section is a question.
+ assert.ok(!/intersex|other sex|sexe autre/i.test(forms));
+});
+
 test("every DOC-M18 id exists in the hospital template catalog",()=>{
  const cat=JSON.parse(read("registers/hospital-document-template-catalog-v1.json"));
  const ids=cat.templates.filter(t=>t.module==="M18").map(t=>t.id).sort();

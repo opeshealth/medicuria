@@ -123,7 +123,7 @@ public final class ProcurementService {
     }
     jdbc.update("INSERT INTO medicuria_operations.procurement_lines "+
      "(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by,stock_item_id,unit) "+
-     "VALUES (?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),itemId,l.lineNo(),
+     "VALUES (?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),itemId,l.lineNo(),
      description,l.quantity(),l.unitPriceMinor(),actor.actor(),stockItemId,unit);
    }
    audit(actor,request.commandId(),itemId,req,"LINES_RECORDED",sha(request.lines().toString()));

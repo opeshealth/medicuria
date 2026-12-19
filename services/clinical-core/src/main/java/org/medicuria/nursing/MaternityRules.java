@@ -20,6 +20,8 @@ public final class MaternityRules {
  public static final List<String> OUTCOMES=List.of("LIVE_BIRTH","STILLBIRTH");
  /** Female or male only (owner decision 13 December 2026). */
  public static final List<String> SEXES=List.of("F","M");
+ /** Newborn care items as drawn (V900 CHECK constraint holds the same list). */
+ public static final List<String> NEWBORN_CARE=List.of("VITAMIN_K","EYE_CARE","BREASTFEEDING","BCG","POLIO_0","HEPATITIS_B");
  private static final Pattern BP=Pattern.compile("^\\s*([0-9]{2,3})\\s*/\\s*([0-9]{2,3})\\s*$");
 
  public static String oneOf(String raw,List<String> allowed,String code){
@@ -45,6 +47,12 @@ public final class MaternityRules {
   if(v.signum()<0||v.compareTo(BigDecimal.TEN)>0||v.scale()>1)throw new Refused("invalid_dilation");
   return v;
  }
+ /** A free-text entry that must be present (caesarean indication, check after birth). */
+ public static String requiredNote(String raw,int max){
+  String t=note(raw,max);
+  if(t==null)throw new Refused("invalid_note");
+  return t;
+ }
  public static String note(String raw,int max){
   if(raw==null)return null;
   String t=raw.strip();
@@ -55,6 +63,14 @@ public final class MaternityRules {
  /** The partograph alert, as V524's guard recomputes it from the settings in force. */
  public static boolean alert(int fetalHeartRate,int contractionsPer10,int fhrLow,int fhrHigh,int maxContractions){
   return fetalHeartRate<fhrLow||fetalHeartRate>fhrHigh||contractionsPer10>maxContractions;
+ }
+ /** "Check the mother now" (V901 guard recomputes the same): blood loss at or above the facility limit, or an incomplete placenta. */
+ public static boolean motherAlert(int bloodLossMl,boolean placentaComplete,int bloodLossAlertMl){
+  return bloodLossMl>=bloodLossAlertMl||!placentaComplete;
+ }
+ /** Second person (drawn flag "2"): the clerk who confirms is not the one who checked the tag, unless the hospital allows one person. */
+ public static boolean secondPersonOk(java.util.UUID actor,java.util.UUID tagCheckedBy,boolean singlePersonAllowed){
+  return singlePersonAllowed||!actor.equals(tagCheckedBy);
  }
  public static void settings(int fhrLow,int fhrHigh,int maxContractions){
   if(fhrLow<60||fhrLow>200||fhrHigh<60||fhrHigh>240||fhrLow>=fhrHigh||maxContractions<1||maxContractions>10)throw new Refused("invalid_settings");

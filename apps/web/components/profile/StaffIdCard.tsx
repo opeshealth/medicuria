@@ -3,11 +3,11 @@
  * The one staff identity card (front and back) used by every profile page that shows it: My profile and the doctor profile.
  * Drawn in 2-doctor.html doctorPage() (waves, chip, seal, face, slot, micro, front, back; lines 1137-1161), styled by
  * staff-id-card.module.css only. Everything printed comes from the signed-in staff record and the hospital profile (name, seal,
- * address, telephone). What no service sends (photo, blood group, issue date, card validity check) shows "Not recorded".
- * The QR code and barcode hold the public staff ID only, never a credential.
+ * address, telephone). What no service sends (photo, blood group) shows "Not recorded". When HR has issued the card (V736,
+ * GET /me/card), the QR code opens /verify/staff-card with the signed card token (not a credential); otherwise it holds the staff ID.
  */
 import {Building2,Printer,User} from "lucide-react";
-import {useMemo} from "react";
+import {useEffect,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {Panel} from "../dashboards/kit";
 import {useFacilityProfile} from "../../lib/facility-profile";
@@ -21,13 +21,15 @@ const copy={
   issued:"Date issued",emergency:"Emergency contact",onFile:"On file",notRecorded:"Not recorded",holder:"Holder's signature",director:"Hospital Director",
   belongs:"This card belongs to {h}. Wear it visibly on duty. If found, please return it to the hospital.",theHospital:"the hospital",
   noHospital:"Hospital name not set in hospital settings",noContact:"Address and telephone not set in hospital settings",photo:"Photo not recorded",
-  qr:"QR code with the staff ID",bars:"Barcode with the staff ID"},
+  qr:"QR code with the staff ID",bars:"Barcode with the staff ID",
+  signed:"Scan with a phone camera to check this card is current.",notIssued:"Card not yet issued by HR. The code holds the staff ID only.",qrSigned:"QR code that verifies this card"},
  fr:{title:"Carte professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte professionnelle",front:"recto",back:"verso",staffId:"Matricule",blood:"Groupe",validTo:"Valable jusqu’au",
   verify:"Scanner pour vérifier",qrOnly:"Non connecté : vérification de la carte. Le code contient uniquement le matricule.",council:"N° d’ordre ou d’autorisation",department:"Service",
   issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistrée",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
   belongs:"Cette carte appartient à {h}. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",theHospital:"l’hôpital",
   noHospital:"Nom de l’hôpital non défini dans les paramètres",noContact:"Adresse et téléphone non définis dans les paramètres",photo:"Photo non enregistrée",
-  qr:"Code QR contenant le matricule",bars:"Code-barres contenant le matricule"}
+  qr:"Code QR contenant le matricule",bars:"Code-barres contenant le matricule",
+  signed:"Scannez avec l’appareil photo d’un téléphone pour vérifier que la carte est valide.",notIssued:"Carte pas encore délivrée par les RH. Le code contient uniquement le matricule.",qrSigned:"Code QR qui vérifie cette carte"}
 };
 
 /* Code 39 (public staff ID only). Each symbol: 9 elements, wide = 1. */
@@ -64,7 +66,12 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
  const t=copy[lang];
  const hospital=useFacilityProfile().values;
  const staffId=employment.staffId??employment.staffNumber;
- const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(staffId);q.make();return q.createDataURL(3,2);},[staffId]);
+ const [card,setCard]=useState<{status:string;token:string|null;issuedAt?:string}|null>(null);
+ useEffect(()=>{let live=true;
+  fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setCard(d);}).catch(()=>{});
+  return()=>{live=false;};},[]);
+ const verifyUrl=card?.token&&typeof window!=="undefined"?`${window.location.origin}/verify/staff-card?token=${encodeURIComponent(card.token)}`:null;
+ const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(verifyUrl??staffId);q.make();return q.createDataURL(3,2);},[staffId,verifyUrl]);
  const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
  const licence=credentials.find(c=>(c.kind==="LICENCE"||c.kind==="REGISTRATION")&&c.status!=="WITHDRAWN");
  const contact=[hospital.address,hospital.city,hospital.phone].filter(Boolean).join(" · ");
@@ -92,11 +99,11 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
   <Face label={t.card+", "+t.back}>
    <div className={s.backBar}/>
    <div className={s.backBody}>
-    <div className={s.qrRow}><img src={qr} alt={t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{t.qrOnly}</span></div></div>
+    <div className={s.qrRow}><img src={qr} alt={verifyUrl?t.qrSigned:t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{verifyUrl?t.signed:card?t.notIssued:t.qrOnly}</span></div></div>
     <dl className={s.backFacts}>
      <dt>{t.council}</dt><dd>{licence?.number??t.notRecorded}</dd>
      <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
-     <dt>{t.issued}</dt><dd>{t.notRecorded}</dd>
+     <dt>{t.issued}</dt><dd>{card?.status==="ACTIVE"&&card.issuedAt?day(card.issuedAt.slice(0,10)):t.notRecorded}</dd>
      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
     </dl>
     <div className={s.sig}>{signatureName(employment.givenName,employment.familyName)}</div><div className={s.muted}>{t.holder}</div>

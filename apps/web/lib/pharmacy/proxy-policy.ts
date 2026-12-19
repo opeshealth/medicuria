@@ -27,6 +27,10 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^counts/"+U+"$"),
  new RegExp("^counselling$"),
  new RegExp("^reports/summary/(1|7|30)$"),
+ new RegExp("^admin-requests$"),
+ new RegExp("^admin-requests/"+U+"/close$"),
+ new RegExp("^medicines/[A-Z0-9_.-]{1,80}/reference$"),
+ new RegExp("^medicine-reference/pending$"),
 ];
 // The prescriber reply route (questions/{id}/reply, FEED permission) is service-to-service and stays out of the browser policy on purpose.
 const POST_ROUTES:RegExp[]=[
@@ -51,6 +55,9 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^counts/"+U+"/(submit|reasons|decision)$"),
  new RegExp("^counselling$"),
  new RegExp("^counselling/"+U+"/done$"),
+ new RegExp("^admin-requests$"),
+ new RegExp("^medicines/[A-Z0-9_.-]{1,80}/(reference|relations)$"),
+ new RegExp("^medicine-(reference|relations)/"+U+"/(decision|retire)$"),
 ];
 export const PHARMACY_UPSTREAM_BASE="/api/v1/pharmacy/";
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;

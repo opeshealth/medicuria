@@ -37,6 +37,8 @@ const addDays=(iso:string,n:number):string=>{
  const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);
 };
 const dayOf=(iso:string)=>s(iso).slice(0,10);
+/** Timetable marker for a day of approved HR leave (drawn cell "Leave"). */
+const LEAVE="#LEAVE";
 
 // ---------------- Team and tasks ----------------
 export function Team({t}:{t:LabPageText}){
@@ -77,7 +79,7 @@ export function Team({t}:{t:LabPageText}){
  const today=facilityToday();
  const [deptId,setDeptId]=useState<string|null>(null),[deptFailed,setDeptFailed]=useState(false),[rosterLoaded,setRosterLoaded]=useState(false);
  const [published,setPublished]=useState<Row|null>(null),[draft,setDraft]=useState<Row|null>(null);
- const [templates,setTemplates]=useState<Row[]>([]);
+ const [templates,setTemplates]=useState<Row[]>([]),[leave,setLeave]=useState<Row[]>([]);
  const [settingShift,setSettingShift]=useState(false),[shiftStaff,setShiftStaff]=useState(""),[shiftTemplate,setShiftTemplate]=useState(""),[shiftDate,setShiftDate]=useState(today);
  const [shiftErr,setShiftErr]=useState(""),[shiftSaved,setShiftSaved]=useState(false);
  const loadRoster=useCallback(async()=>{
@@ -96,7 +98,9 @@ export function Team({t}:{t:LabPageText}){
    const r=await hrCall<Row>("GET","rosters/"+s(row.id));
    return r.ok?r.data:row;
   };
-  const [pubFull,dftFull,tpls]=await Promise.all([detailFor(pub),detailFor(dft),hrCall<Row[]>("GET","shift-templates")]);
+  // Approved leave of the team (HR GET leave-requests, m24:leave_read): shown as "Leave" in the drawn timetable; refused or failed reads show nothing extra.
+  const [pubFull,dftFull,tpls,lv]=await Promise.all([detailFor(pub),detailFor(dft),hrCall<Row[]>("GET","shift-templates"),hrCall<{items:Row[]}>("GET","leave-requests",{query:{status:"APPROVED",page:0,size:200}})]);
+  setLeave(lv.ok?rows(lv.data.items):[]);
   setPublished(pubFull);setDraft(dftFull);setRosterLoaded(true);
   if(tpls.ok)setTemplates(tpls.data??[]);
  },[today]);
@@ -112,8 +116,12 @@ export function Team({t}:{t:LabPageText}){
    (entry.days[dayOf(s(sh.startsAt))]??=[]).push(s(sh.templateCode)||"—");
    byStaff.set(key,entry);
   }
+  for(const lv of leave){
+   const key=s(lv.staffId)||s(lv.staffNumber);const mine=byStaff.get(key);if(!mine)continue;// only people on this laboratory roster
+   for(const d of days)if(s(lv.fromDate)<=d&&d<=s(lv.toDate)&&!(mine.days[d]??[]).includes(LEAVE))(mine.days[d]??=[]).push(LEAVE);
+  }
   return {monday,days,people:[...byStaff.values()].sort((a,b)=>a.name.localeCompare(b.name))};
- },[published]);
+ },[published,leave]);
  const openTasksFor=(staffId:string)=>(tasks??[]).filter(x=>s(x.assignedTo).toLowerCase()===staffId.toLowerCase()&&x.status==="ASSIGNED").length;
  const submitShift=async()=>{
   if(!draft){setShiftErr(t.teamNoDraft);return;}
@@ -218,7 +226,7 @@ export function Team({t}:{t:LabPageText}){
       ...grid.days.map((d,i)=><b key={d}>{t.teamDays[i]}<small>{d.slice(8)}</small></b>)]}/>
      {grid.people.map(p=><DrawnRow key={p.name+p.sub} c="210px repeat(7,1fr)" children={[
       <b key="n">{p.name}<small>{p.sub}</small></b>,
-      ...grid.days.map(d=>{const codes=p.days[d];return <span key={d} className={css.pill+" "+(codes?.length?css.info:"")}>{codes?.length?codes.join(", "):t.teamOff}</span>;})]}/>)}
+      ...grid.days.map(d=>{const codes=p.days[d];return <span key={d} className={css.pill+" "+(codes?.length?css.info:"")}>{codes?.length?codes.map(c=>c===LEAVE?(lang==="fr"?"Congé":"Leave"):c).join(", "):t.teamOff}</span>;})]}/>)}
      <p className={css.foot}>{t.teamShiftNote}</p>
     </div>}
   </>}

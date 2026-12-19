@@ -14,8 +14,11 @@ import {fmtTime} from "../ui";
 import {runPeriod,runTone,type Run} from "./data";
 import {componentsDoc,payslipDoc,yearDoc} from "./docs";
 import {useRunLines} from "./hooks";
-import {Crumb,Failed,NotConnected,PayBtn,PayHead,PayList,useApi,usePay,usePayRole,type PayRow} from "./kit";
+import {Crumb,Failed,M24,NotConnected,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
+import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} from "./Catalogue";
+import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
 import {payHref} from "./routes";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 import {payslipParts,type MyPayslips} from "../../../lib/hr/my-payslips";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 
@@ -67,19 +70,25 @@ export function Declarations(){
   const d=componentsDoc(lang,r.data);
   if(d)prev.open(d);
  };
+ const decls=useDeclarations();
+ const printReturn=async(id:string,kind:"CNPS"|"TAX")=>{const x=await call<ReturnData>("GET",`runs/${id}/declaration-return`,{query:{kind}});if(!x.ok){setFail(true);return;}setFail(false);prev.open(returnDoc(lang,x.data));};
+ const printJournal=async(id:string)=>{const x=await call<JournalData>("GET",`runs/${id}/journal`);if(!x.ok){setFail(true);return;}setFail(false);prev.open(journalDoc(lang,x.data));};
+ const [filing,setFiling]=useState<Run|null>(null);
+ const ds=decls.data?.items??[];
+ const of=(r:Run,k:string)=>ds.find(d=>d.kind===k&&d.payMonth.slice(0,7)===r.periodStart.slice(0,7)&&d.status!=="REJECTED");
  const rows:PayRow[]=(runs.data?.items??[]).filter(r=>["APPROVED","RECONCILED"].includes(r.status)).map(r=>({key:r.id,search:runPeriod(r),
-  plain:[runPeriod(r),"—","—"],
-  cells:[runPeriod(r),"—","—",<div className="cx-row">
-   <PayBtn label="CNPS" icon={Printer} reason={t("decl.off")}/><PayBtn label={t("decl.tax")} icon={Printer} reason={t("decl.off")}/>
-   <PayBtn label={t("decl.entry")} icon={Notebook} reason={t("doc.entryOff")}/>
+  plain:[runPeriod(r),of(r,"CNPS")?.amount??"—",of(r,"TAX")?.amount??"—"],
+  cells:[runPeriod(r),<DeclCell key="c" d={of(r,"CNPS")}/>,<DeclCell key="t" d={of(r,"TAX")}/>,<div className="cx-row">
+   <PayBtn label="CNPS" icon={Printer} onClick={()=>void printReturn(r.id,"CNPS")}/><PayBtn label={t("decl.tax")} icon={Printer} onClick={()=>void printReturn(r.id,"TAX")}/>
+   <PayBtn label={t("decl.entry")} icon={Notebook} onClick={()=>void printJournal(r.id)}/>
    <PayBtn label={t("doc.components")} icon={Book} onClick={()=>void components(r.id)}/>
-   <PayBtn label={t("decl.record")} icon={Check} reason={t("decl.off")}/></div>]}));
+   {!(of(r,"CNPS")?.status==="FILED"&&of(r,"TAX")?.status==="FILED")&&<PayBtn label={t("decl.record")} icon={Check} need={M24.payrollPrepare} onClick={()=>setFiling(r)}/>}</div>]}));
  return <>
   <PayHead title={t("decl.title")} sub={t("decl.sub")} icon={FileBadge}/>
-  <NotConnected reason={t("decl.off")}/>
   {fail&&<ActionFailText/>}
   <PayList title={t("decl.title")} exportName="declarations" cols={[t("c.month"),"CNPS",t("decl.tax"),""]} rows={rows}
-   loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}/>
+   loading={runs.phase==="loading"||decls.phase==="loading"} failure={runs.phase==="failed"?runs.failure:decls.phase==="failed"?decls.failure??null:null} onRetry={()=>{runs.reload();decls.reload();}}/>
+  {filing&&<FilingForm month={filing.periodStart} currency={filing.currency} runId={filing.id} decls={ds} onClose={()=>setFiling(null)} onDone={decls.reload}/>}
   {prev.node}
  </>;
 }
@@ -91,15 +100,18 @@ export function Reports(){
  const runs=useApi<Page<Run>>("runs",{page:0,size:100},[]);
  const prev=usePreview(lang);
  const done=(runs.data?.items??[]).filter(r=>["APPROVED","RECONCILED"].includes(r.status)).sort((a,b)=>a.periodEnd.localeCompare(b.periodEnd));
+ const [listFail,setListFail]=useState(false);
+ const printList=async<T,>(path:string,open:(items:T[])=>void)=>{const x=await call<Page<T>>("GET",path,{query:{page:0,size:100}});setListFail(!x.ok);if(x.ok)open(x.data.items??[]);};
  return <>
   <PayHead title={t("reports.title")} sub={t("reports.sub")} icon={BarChart3}/>
   <DwCard title={t("run.documents")}><div className="cx-row">
-   <PayBtn label={t("reports.grid")} icon={Printer} reason={t("nc.grades")}/>
+   <PayBtn label={t("reports.grid")} icon={Printer} onClick={()=>void printList<GradeRow>("pay-grades",g=>prev.open(gridDoc(lang,g)))}/>
    <PayBtn label={t("reports.year")} icon={Printer} reason={runs.phase==="ready"&&done.length===0?t("reports.noRuns"):null} onClick={()=>prev.open(yearDoc(lang,done))}/>
-   <PayBtn label={t("reports.loans")} icon={Printer} reason={t("nc.advances")}/></div>
+   <PayBtn label={t("reports.loans")} icon={Printer} onClick={()=>void printList<AdvanceRow>("advances",a=>prev.open(loansDoc(lang,a)))}/></div>
+   {listFail&&<ActionFailText/>}
    {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}</DwCard>
   <div className="grid3">
-   {(["reports.byDept","reports.cost","reports.methods"] as const).map(k=><DwCard key={k} title={t(k)}><NotConnected reason={t("reports.chartOff")}/></DwCard>)}</div>
+   <DwCard title={t("reports.byDept")}><DeptChart net/></DwCard><DwCard title={t("reports.cost")}><MonthChart/></DwCard><DwCard title={t("reports.methods")}><MethodChart/></DwCard></div>
   {prev.node}
  </>;
 }
@@ -118,34 +130,58 @@ const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:strin
   {k:"hours",type:"number",en:"Hours in a month",fr:"Heures par mois",unit:["hours","h"]},{k:"adv",type:"number",en:"Largest salary advance",fr:"Avance maximale",unit:["%","%"]},{k:"slip",type:"select",en:"Payslip language",fr:"Langue du bulletin"}]},
 ];
 export function PaySettings(){
- const {t,l}=usePay();
+ const {t,l,lang,say}=usePay();
  const [sec,setSec]=useState(SETTINGS[0].id);
  const cur=SETTINGS.find(s=>s.id===sec)??SETTINGS[0];
- // Pay day, cut-off and 13th month are M24 facility settings (GET /api/v1/hr/facility-settings); the other rows are not settings yet.
- const [held,setHeld]=useState<Record<string,unknown>|null>(null);
- useEffect(()=>{const ctl=new AbortController();void call<{settings?:{key?:string;value?:unknown}[]}>("GET","facility-settings",{signal:ctl.signal}).then(r=>{
-  if(!ctl.signal.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,x.value])));}).catch(()=>undefined);return()=>ctl.abort();},[]);
- const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled"};
- const heldOf=(k:string)=>held&&SETTING_OF[k]?held[SETTING_OF[k]]:undefined;
+ // Every drawn row is an M24 facility setting (GET/POST /api/v1/hr/facility-settings); the time zone is the facility's own setting, shown only.
+ type Held={value:unknown;version:number};
+ const [held,setHeld]=useState<Record<string,Held>|null>(null);
+ const [draft,setDraft]=useState<Record<string,string>>({});
+ const [why,setWhy]=useState("");const [busy,setBusy]=useState(false);const [err,setErr]=useState<string|null>(null);
+ const load=useCallback((signal?:AbortSignal)=>void call<{settings?:{key?:string;value?:unknown;version?:number}[]}>("GET","facility-settings",{signal}).then(r=>{
+  if(!signal?.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,{value:x.value,version:Number(x.version??0)}])));}).catch(()=>undefined),[]);
+ useEffect(()=>{const ctl=new AbortController();load(ctl.signal);return()=>ctl.abort();},[load]);
+ const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",steps:"pay_run_approval_steps",cur:"pay_currency",
+  bank:"pay_bank_transfer_enabled",momo:"pay_mobile_money_enabled",cash:"cash_payment_allowed",hours:"pay_hours_per_month",adv:"advance_max_percent_of_base",slip:"payslip_language"};
+ const OPTIONS:Record<string,[string,string,string][]>={steps:[["2","Officer, director","Gestionnaire, directeur"],["3","Officer, accountant, director","Gestionnaire, comptable, directeur"]],
+  slip:[["BOTH","English and French","Anglais et français"],["EN","English","Anglais"],["FR","French","Français"]]};
+ const zone=useFacilityProfile().timeZone??"";
+ const heldOf=(k:string)=>held&&SETTING_OF[k]?held[SETTING_OF[k]]?.value:undefined;
+ const valOf=(k:string)=>draft[k]??(heldOf(k)===undefined?"":String(heldOf(k)));
+ const set=(k:string,v:string)=>setDraft(d=>({...d,[k]:v}));
+ const changed=Object.keys(draft).filter(k=>SETTING_OF[k]&&draft[k]!==String(heldOf(k)??""));
+ const send=async()=>{
+  if(!changed.length||busy)return;
+  if(why.trim().length<3){setErr(t("c.reason"));return;}
+  setBusy(true);setErr(null);
+  for(const k of changed){
+   const key=SETTING_OF[k],h=held?.[key];
+   const num=typeof h?.value==="number";
+   const r=await call("POST",`facility-settings/${key}`,{body:{value:num?Number(draft[k]):draft[k],expectedVersion:h?.version??0,reason:why.trim()}});
+   if(!r.ok){setBusy(false);setErr(refusal(lang,r));load();return;}
+  }
+  setBusy(false);setDraft({});setWhy("");load();say(t("c.saved"));
+ };
  return <>
   <PayHead title={t("settings.title")} sub={t("settings.sub")} icon={Settings}/>
-  <NotConnected reason={t("settings.off")}/>
+  {err&&<div className="crit" role="alert"><b>{err}</b></div>}
   <div className="su">
    <nav className="su-nav" aria-label={t("settings.sections")}>{SETTINGS.map(s=><button key={s.id} type="button" aria-current={s.id===sec} onClick={()=>setSec(s.id)}><s.icon aria-hidden="true"/><span>{l(s.en,s.fr)}</span></button>)}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{l(cur.en,cur.fr)}</h2><p>{cur.descEn?l(cur.descEn,cur.descFr??""):""}</p></header>
-    <p className="su-note"><Eye aria-hidden="true"/>{t("settings.readOnly")}</p>
     {cur.rows.map(r=>{
      const label=l(r.en,r.fr);
+     const live=!!SETTING_OF[r.k]&&held!==null;
      return <div className="su-row" key={r.k}><div><b>{label}</b><small>{r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
-       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={label} checked={heldOf(r.k)===1} readOnly/><span/><em>{heldOf(r.k)===undefined?"—":heldOf(r.k)===1?l("Yes","Oui"):l("No","Non")}</em></label>
-       :r.type==="select"?<select disabled aria-label={label}><option>—</option></select>
-       :<div className="su-in"><input disabled aria-label={label} value={heldOf(r.k)===undefined?"":String(heldOf(r.k))} placeholder="—" readOnly/>{r.unit&&<b>{l(r.unit[0],r.unit[1])}</b>}</div>}</div>;})}
+       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled={!live} aria-label={label} checked={valOf(r.k)==="1"} onChange={e=>set(r.k,e.target.checked?"1":"0")}/><span/><em>{valOf(r.k)===""?"—":valOf(r.k)==="1"?l("Yes","Oui"):l("No","Non")}</em></label>
+       :r.type==="select"?<select disabled={!live} aria-label={label} value={r.k==="zone"?zone:valOf(r.k)} onChange={e=>set(r.k,e.target.value)}>
+         {r.k==="zone"?<option value={zone}>{zone||"—"}</option>:r.k==="cur"?<option value={valOf(r.k)}>{valOf(r.k)||"—"}</option>:(OPTIONS[r.k]??[]).map(o=><option key={o[0]} value={o[0]}>{l(o[1],o[2])}</option>)}</select>
+       :<div className="su-in"><input disabled={!live} aria-label={label} inputMode="numeric" value={valOf(r.k)} placeholder="—" onChange={e=>set(r.k,e.target.value)}/>{r.unit&&<b>{l(r.unit[0],r.unit[1])}</b>}</div>}</div>;})}
    </section>
-   <div className="su-bar"><span>{t("settings.noChange")}</span>
-    <input disabled placeholder={t("settings.reasonFor")} aria-label={t("c.reason")}/>
-    <PayBtn label={t("settings.discard")} icon={CircleCheck} reason={t("settings.nothingToDiscard")}/>
-    <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} reason={t("settings.off")}/></div></div>
+   <div className="su-bar"><span>{changed.length?l(`${changed.length} change(s) not sent`,`${changed.length} changement(s) non envoyé(s)`):t("settings.noChange")}</span>
+    <input placeholder={t("settings.reasonFor")} aria-label={t("c.reason")} value={why} onChange={e=>setWhy(e.target.value)} maxLength={300}/>
+    <PayBtn label={t("settings.discard")} icon={CircleCheck} reason={changed.length?null:t("settings.nothingToDiscard")} onClick={()=>{setDraft({});setErr(null);}}/>
+    <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} need={M24.rosterManage} busy={busy} reason={changed.length?null:t("settings.noChange")} onClick={()=>void send()}/></div></div>
   </div>
  </>;
 }

@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.observation.api.ObservationCorrectionQueue;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
@@ -312,6 +313,12 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   return page(a,"QUARANTINED",false,afterId,limit);
  }
  /** The page statement. No value is ever written into the text: the status is a bound parameter and the only variable parts are these fixed fragments. */
+ /** Drawing 21: observation corrections waiting for a second person in the caller's facility and care scope (V962). Read-only. */
+ public List<ObservationCorrectionQueue.Row> pendingCorrections(TrustedAccessContext a,int limit){
+  if(!a.capabilities().contains("observation.read"))throw new Refused("permission_denied");
+  if(limit<1||limit>200)throw new Refused("invalid_page");
+  return tx(c->ObservationCorrectionQueue.pending(c,a,limit));
+ }
  static String pageSql(boolean awaitingReentry,boolean after){
   return "SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status=?"
     +(awaitingReentry?" AND reentered_at IS NULL":"")

@@ -2,15 +2,16 @@
 /**
  * The self check-in and public screens role of the portal drawing (no sign-in): My work, Self check-in, Waiting room display, Verify a document,
  * Reports, Notifications and Help, in the drawing's own shell. The three public pages are the live ones (/check-in, /queue-display, /verify): each
- * drawn screen opens its live page; nothing here reads or writes a patient record. Reports and Notifications have no service and say so.
+ * drawn screen opens its live page; nothing here reads or writes a patient record. Reports and Notifications read the live waiting-room board of one point (?point=).
  */
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import type {ReactNode} from "react";
 import {Dw20} from "../drawn/Dw20";
 import {Logo} from "../brand/Brand";
-import {Card,Empty,Head,Ico,Kpis,Kv,NotConnected,cx} from "./portal-kit";
+import {Card,Head,Ico,Kpis,Kv,cx} from "./portal-kit";
 import {usePortalLocale} from "./use-portal-locale";
+import {PublicQueueRegister} from "./PublicQueueRegister";
 import styles from "./portal-drawn.module.css";
 import type {Locale} from "./portal-text";
 
@@ -35,7 +36,8 @@ const T={
 export function PortalPublic({initialLocale="en"}:{initialLocale?:Locale}){
  const lang=usePortalLocale(initialLocale),t=T[lang],q=useSearchParams();
  const asked=q.get("view") as Id|null,screen:Id=asked&&MENU.includes(asked)?asked:"home";
- const href=(id:Id)=>"/portal/public?view="+id+"&lang="+lang;
+ const point=q.get("point");
+ const href=(id:Id)=>"/portal/public?view="+id+"&lang="+lang+(point?"&point="+encodeURIComponent(point):"");
  const live=(id:Id,label:string):ReactNode=>LIVE[id]?<Link className="button-primary b" href={LIVE[id]+"?lang="+lang}><Ico name={ICON[id]}/><span>{label}</span></Link>:null;
  const body=screen==="home"?<>
    <Head icon="home" title={t.home[0]} sub={t.home[1]}/>
@@ -44,8 +46,8 @@ export function PortalPublic({initialLocale="en"}:{initialLocale?:Locale}){
   :screen==="checkin"||screen==="queue"||screen==="verify"?<>
    <Head icon={ICON[screen]} title={t[screen][0]} sub={t[screen][1]} actions={live(screen,screen==="checkin"?t.checkinBtn:screen==="queue"?t.queueBtn:t.verifyBtn)}/>
    <Card title={t[screen][0]}><p className="fnote">{t.live}</p></Card></>
-  :screen==="reports"?<><Head icon="chart-bar" title={t.reports[0]} sub={t.reports[1]}/><NotConnected title={t.notConnected}>{t.reportsNo}</NotConnected></>
-  :screen==="notices"?<><Head icon="bell" title={t.notices[0]} sub={t.notices[1]}/><NotConnected title={t.notConnected}>{t.noticesNo}</NotConnected><div className="cx-card"><Empty icon="bell">{t.nothing}</Empty></div></>
+  :screen==="reports"?<><Head icon="chart-bar" title={t.reports[0]} sub={t.reports[1]}/><PublicQueueRegister lang={lang} point={q.get("point")} mode="reports"/></>
+  :screen==="notices"?<><Head icon="bell" title={t.notices[0]} sub={t.notices[1]}/><PublicQueueRegister lang={lang} point={q.get("point")} mode="notices"/></>
   :<><Head icon="help-circle" title={t.help[0]} sub={t.help[1]}/><Card title={t.commonTasks}><Kv rows={(["checkin","queue","verify"] as Id[]).map(id=>[<><Ico name={ICON[id]}/> {t[id][0]}</>,t[id][1]])}/></Card></>;
  return <Dw20 className={styles.shell}>
   <header className="top" lang={lang}>

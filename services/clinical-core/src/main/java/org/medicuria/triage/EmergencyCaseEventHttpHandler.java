@@ -1,0 +1,198 @@
+package org.medicuria.triage;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Emergency case events (V710; contract contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml). Scope and actor come only from the
+ * verified bearer; an event or case of a patient the reader has no evidence for is left out (counted in casesNotShown / eventsNotShown).
+ *   GET  /api/v1/triage/emergency/board                    the department today: cases, arrivals by mode, outcomes by sex, beds, deaths (triage:read)
+ *   GET  /api/v1/triage/emergency/cases/{caseId}/events    the per-casualty history (triage:read)
+ *   POST /api/v1/triage/emergency/cases/{caseId}/events    {commandId,patientId,kind,code,note} (triage:assess); the case must be open for the patient
+ *   GET  /api/v1/triage/emergency/settings                 observation beds, arrival modes, common concerns in force (triage:read)
+ *   POST /api/v1/triage/emergency/settings                 {commandId,expectedVersion,observationBeds,arrivalModes,commonConcerns,reason}, lists one value per line (clinical:workflow_rules)
+ * Writes answer 201 (200 for a replay of the same command).
+ */
+public final class EmergencyCaseEventHttpHandler implements HttpHandler {
+ public static final String READ="triage:read",WRITE="triage:assess";
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/emergency/(?:board|(settings)(/proposals(?:/("+U+")/decision)?)?|cases/("+U+")/events)$");
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
+ private static final int MAX_BODY=8192;
+
+ private final BearerAdmission bearer;private final Function<TrustedAccessContext,EmergencyCaseEvents> store;
+ private final TriageCommandHttpHandler.ClinicalEvidenceSource evidence;private final ConsultationEligibility.OpenCases openCases;
+ private final Function<TrustedAccessContext,ConsultationPatientFacts> facts;
+ private final Function<TrustedAccessContext,EmergencySettings> settings;
+ private final Function<TrustedAccessContext,ZoneId> zone;private final Clock clock;
+ public EmergencyCaseEventHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,EmergencyCaseEvents> store,TriageCommandHttpHandler.ClinicalEvidenceSource evidence,
+   ConsultationEligibility.OpenCases openCases,Function<TrustedAccessContext,ConsultationPatientFacts> facts,Function<TrustedAccessContext,EmergencySettings> settings,Function<TrustedAccessContext,ZoneId> zone,Clock clock){
+  this.settings=Objects.requireNonNull(settings);
+  this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);
+  this.openCases=Objects.requireNonNull(openCases);this.facts=Objects.requireNonNull(facts);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
+ }
+ private boolean covered(TrustedAccessContext a,UUID patient,Instant now){
+  if(patient==null||!a.permittedPatientIds().contains(patient))return false;
+  var proof=evidence.resolve(a,patient,READ,now);
+  return proof!=null&&proof.isPresent();
+ }
+ private static void need(TrustedAccessContext a,String cap){if(!a.capabilities().contains(cap))throw new ConsultationJdbc.Refused("permission_denied");}
+ static int status(String code){
+  return switch(code){
+   case "permission_denied","forbidden"->403;case "not_found"->404;
+   case "not_a_setting"->422;
+   case "own_proposal","own_outcome"->403;case "no_outcome","outcome_changed","already_confirmed"->409;case "second_person_required"->409;
+   case "command_id_reused","case_closed","bed_in_use","stale_version","already_decided","conflict","serialization_conflict","lock_timeout"->409;
+   case "constraint_violation"->422;
+   default->503;
+  };
+ }
+ /** Registry sex to MALE / FEMALE; anything else is not recorded (null). */
+ static String sex(String administrative){
+  if(administrative==null)return null;
+  String s=administrative.strip().toUpperCase(Locale.ROOT);
+  return s.equals("MALE")||s.equals("M")?"MALE":s.equals("FEMALE")||s.equals("F")?"FEMALE":null;
+ }
+ static Map<String,Object> view(EmergencyCaseEvents.Event e){
+  var m=new LinkedHashMap<String,Object>();
+  m.put("eventId",e.eventId().toString());m.put("caseId",e.caseId().toString());m.put("patientId",e.patientId().toString());m.put("kind",e.kind());
+  m.put("code",e.code());m.put("note",e.note());m.put("recordedBy",e.recordedBy().toString());m.put("recordedAt",e.recordedAt().toString());
+  return m;
+ }
+ static Map<String,Object> view(EmergencyCaseEvents.CaseState s){
+  var m=new LinkedHashMap<String,Object>();
+  m.put("caseId",s.caseId().toString());m.put("patientId",s.patientId().toString());m.put("arrivalMode",s.arrivalMode());m.put("stage",s.stage());
+  m.put("observationBed",s.observationBed());m.put("outcome",s.outcome());m.put("outcomeAt",s.outcomeAt()==null?null:s.outcomeAt().toString());m.put("lastAt",s.lastAt().toString());
+  return m;
+ }
+ static Map<String,Object> view(EmergencySettings.Values v){
+  var m=new LinkedHashMap<String,Object>();
+  m.put("version",v.version());m.put("observationBeds",v.observationBeds());m.put("arrivalModes",v.arrivalModes());m.put("commonConcerns",v.commonConcerns());
+  m.put("changedBy",v.changedBy()==null?null:v.changedBy().toString());m.put("changedAt",v.changedAt()==null?null:v.changedAt().toString());
+  m.put("preAlertMaxMinutes",v.preAlertMaxMinutes());m.put("twoPerson",v.twoPerson());m.put("approvedBy",v.approvedBy()==null?null:v.approvedBy().toString());
+  return m;
+ }
+ static Map<String,Object> view(EmergencySettings.Proposal p){
+  var m=new LinkedHashMap<String,Object>();
+  m.put("proposalId",p.proposalId().toString());m.put("expectedVersion",p.expectedVersion());m.put("observationBeds",p.observationBeds());m.put("arrivalModes",p.arrivalModes());
+  m.put("commonConcerns",p.commonConcerns());m.put("preAlertMaxMinutes",p.preAlertMaxMinutes());m.put("twoPerson",p.twoPerson());m.put("reason",p.reason());
+  m.put("proposedBy",p.proposedBy().toString());m.put("proposedAt",p.proposedAt().toString());m.put("decision",p.decision());
+  m.put("decidedBy",p.decidedBy()==null?null:p.decidedBy().toString());m.put("decidedAt",p.decidedAt()==null?null:p.decidedAt().toString());
+  return m;
+ }
+ static Map<String,Object> outcome(EmergencySettings.Outcome o){
+  var m=new LinkedHashMap<String,Object>();
+  if(o.applied()!=null)m.put("settings",view(o.applied()));
+  if(o.proposal()!=null)m.put("proposal",view(o.proposal()));
+  return m;
+ }
+ /** A list sent as one string, one value per line (the shared strict JSON reader takes flat objects only); "" is the empty list. */
+ static List<String> strings(Object v){
+  if(!(v instanceof String s))throw new IllegalArgumentException("list");
+  return s.isEmpty()?List.of():List.of(s.split("\n",-1));
+ }
+ private static void send(HttpExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,ConsultationHttpHandler.json(body),rid);}
+ private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
+ private static String opt(Map<String,Object> b,String k){Object v=b.get(k);if(v==null)return null;if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;}
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   var m=uri.getRawPath()==null||uri.getRawFragment()!=null?null:ROUTE.matcher(uri.getRawPath());
+   if(m==null||!m.matches()){refuse(x,404,"not_found",rid);return;}
+   boolean isSettings=m.group(1)!=null,isProposals=m.group(2)!=null;String proposalText=m.group(3);String caseText=m.group(4);String method=x.getRequestMethod();boolean write="POST".equals(method);
+   if(!write&&!"GET".equals(method)||write&&caseText==null&&!isSettings){refuse(x,405,"method_not_allowed",rid);return;}
+   if(uri.getRawQuery()!=null){refuse(x,400,"invalid_request",rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Clinical-Evidence","X-Forwarded-User"))
+    if(h.containsKey(n)){refuse(x,400,"invalid_request",rid);return;}
+   if(write&&!"application/json".equals(String.valueOf(h.getFirst("Content-Type")).trim().toLowerCase(Locale.ROOT))){refuse(x,415,"unsupported_media_type",rid);return;}
+   Instant now=clock.instant();
+   var identity=bearer.admit(h,now);
+   if(identity.isEmpty()){refuse(x,401,"authentication_required",rid);return;}
+   TrustedAccessContext a=identity.get();
+   Map<String,Object> b=Map.of();
+   if(write){
+    byte[] raw=x.getRequestBody().readNBytes(MAX_BODY+1);
+    if(raw.length>MAX_BODY){refuse(x,413,"too_large",rid);return;}
+    try{b=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
+   }
+   var db=store.apply(a);
+   Map<UUID,Boolean> seen=new HashMap<>();
+   java.util.function.Predicate<UUID> visible=p->seen.computeIfAbsent(p,q->covered(a,q,now));
+   try{
+    if(isSettings){
+     var st=settings.apply(a);
+     if(isProposals){
+      // V844 second-person approval: list waiting proposals (triage:read), decide one (clinical:workflow_rules, never the author).
+      if(!write){if(proposalText!=null){refuse(x,405,"method_not_allowed",rid);return;}need(a,READ);
+       var rows=new ArrayList<Map<String,Object>>();for(var p:st.pending())rows.add(view(p));send(x,200,Map.of("proposals",rows),rid);return;}
+      if(proposalText==null){refuse(x,405,"method_not_allowed",rid);return;}
+      need(a,EmergencySettings.CHANGE);
+      if(!b.keySet().equals(Set.of("commandId","decision")))throw new IllegalArgumentException("fields");
+      var o=st.decide(a,uuid(b.get("commandId")),UUID.fromString(proposalText),opt(b,"decision"),now);
+      send(x,200,outcome(o),rid);return;
+     }
+     if(!write){need(a,READ);send(x,200,Map.of("settings",view(st.read())),rid);return;}
+     need(a,EmergencySettings.CHANGE);
+     var keys=new HashSet<>(b.keySet());keys.remove("preAlertMaxMinutes");keys.remove("twoPerson");
+     if(!keys.equals(Set.of("commandId","expectedVersion","observationBeds","arrivalModes","commonConcerns","reason")))throw new IllegalArgumentException("fields");
+     if(!(b.get("expectedVersion") instanceof Number n)||n.longValue()<0||n.doubleValue()!=n.longValue())throw new IllegalArgumentException("expectedVersion");
+     Integer max=null;Boolean two=null;
+     if(b.containsKey("preAlertMaxMinutes")){if(!(b.get("preAlertMaxMinutes") instanceof Number q)||q.doubleValue()!=q.intValue())throw new IllegalArgumentException("preAlertMaxMinutes");max=q.intValue();}
+     if(b.containsKey("twoPerson")){if(!(b.get("twoPerson") instanceof Boolean t2))throw new IllegalArgumentException("twoPerson");two=t2;}
+     var o=st.change(a,uuid(b.get("commandId")),n.longValue(),strings(b.get("observationBeds")),strings(b.get("arrivalModes")),strings(b.get("commonConcerns")),max,two,opt(b,"reason"),now);
+     send(x,o.applied()!=null?200:202,outcome(o),rid);return;
+    }
+    if(!write){
+     need(a,READ);
+     if(caseText==null){
+      var pf=facts.apply(a);
+      var board=db.board(Resuscitations.midnight(now,zone.apply(a)),ids->{
+       var out=new HashMap<UUID,String>();
+       for(var e:pf.basics(ids,now).entrySet()){String s=sex(e.getValue().administrativeSex());if(s!=null)out.put(e.getKey(),s);}
+       return out;
+      });
+      var cases=new ArrayList<Map<String,Object>>();int hidden=0;
+      for(var s:board.cases()){if(visible.test(s.patientId()))cases.add(view(s));else hidden++;}
+      var deaths=new ArrayList<Map<String,Object>>();int deathsHidden=0;
+      for(var d:board.deaths()){if(visible.test(d.patientId()))deaths.add(view(d));else deathsHidden++;}
+      var body=new LinkedHashMap<String,Object>();
+      body.put("since",Resuscitations.midnight(now,zone.apply(a)).toString());
+      body.put("cases",cases);body.put("casesNotShown",hidden);
+      body.put("arrivalsByMode",board.arrivalsByMode());body.put("outcomesBySex",board.outcomesBySex());
+      body.put("observationBedsInUse",board.observationBedsInUse());
+      body.put("deaths",deaths);body.put("deathsNotShown",deathsHidden);
+      send(x,200,body,rid);return;
+     }
+     var rows=new ArrayList<Map<String,Object>>();int hidden=0;
+     for(var e:db.history(UUID.fromString(caseText))){if(visible.test(e.patientId()))rows.add(view(e));else hidden++;}
+     send(x,200,Map.of("events",rows,"eventsNotShown",hidden),rid);return;
+    }
+    need(a,WRITE);
+    if(!b.keySet().containsAll(Set.of("commandId","patientId","kind"))||!Set.of("commandId","patientId","kind","code","note").containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+    UUID caseId=UUID.fromString(caseText);UUID patient=uuid(b.get("patientId"));
+    if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
+    var open=openCases.of(a.tenantId(),a.facilityId(),patient);
+    if(open==null||!open.contains(caseId))throw new ConsultationJdbc.Refused("not_found");
+    Object kind=b.get("kind");if(!(kind instanceof String k))throw new IllegalArgumentException("kind");
+    var r=db.record(a,uuid(b.get("commandId")),caseId,patient,k,opt(b,"code"),opt(b,"note"),now);
+    send(x,r.replayed()?200:201,Map.of("event",view(r.event())),rid);
+   }catch(ConsultationJdbc.Refused e){refuse(x,status(e.code()),e.code(),rid);}
+   catch(IllegalArgumentException|NullPointerException e){refuse(x,400,"invalid_request",rid);}
+   catch(SecurityException e){refuse(x,404,"not_found",rid);}
+  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+ }
+}

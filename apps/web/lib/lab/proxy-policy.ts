@@ -36,7 +36,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^config/versions/"+U+"/(review|retire)$"),
  new RegExp("^order-flow-settings$"),
  new RegExp("^orders$"),
- new RegExp("^orders/"+U+"/(accept|cancel|report|call)$"),
+ new RegExp("^orders/"+U+"/(accept|cancel|report|call|return)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
  // results/submissions is the analyser/LIS server-to-server contract: never reachable from a browser (audit PA-14).
  new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),

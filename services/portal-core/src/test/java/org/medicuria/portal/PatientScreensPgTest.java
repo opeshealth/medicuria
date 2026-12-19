@@ -52,6 +52,7 @@ class PatientScreensPgTest {
   runtime=new DriverManagerDataSource(url,"medicuria_portal_runtime","m18-ci-only");
   var jdbc=new JdbcTemplate(runtime);
   store=new PortalStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_portal_runtime");
+  store.releaseConsentSource((c,f,s)->{}); // M32 consent granted for these synthetic releases
   consent.set(true);
   ps=new PatientStore(store,jdbc,Clock.systemUTC(),(c,f,s,a,sc)->consent.get(),
    (c,f,svc,from,to)->{throw new Problem("slots_unavailable");},
@@ -328,4 +329,77 @@ class PatientScreensPgTest {
   consent.set(false);
   assertTrue(ps.notices(sess(caregiverAcct),PATIENT).isEmpty());
  }
+ 
+ @Test void markSeenProxyRequestAndHistory(){
+  UUID appt=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  assertEquals(1,ps.care(sess(patientAcct),null).size());
+  UUID k=key();
+  var seen=new CareSeen(null,"APPOINTMENT",appt);
+  assertEquals(200,ps.markSeen(sess(patientAcct),k,seen).status());
+  assertEquals(200,ps.markSeen(sess(patientAcct),k,seen).status());
+  assertTrue(ps.care(sess(patientAcct),null).isEmpty());
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.care_seen",Long.class));
+  assertEquals("not_found",code(()->ps.markSeen(sess(strangerAcct),key(),new CareSeen(null,"APPOINTMENT",appt))));
+  assertEquals("invalid_kind",code(()->new CareSeen(null,"MESSAGE",appt)));
+  // history: cancelled request appears, live one does not
+  ps.cancelAppointment(sess(patientAcct),key(),null,appt,new Cancel(1,"CHANGED_MIND"));
+  assertEquals(1,ps.appointmentHistory(sess(patientAcct),null).size());
+  assertEquals("no_live_proxy_grant",code(()->ps.appointmentHistory(sess(strangerAcct),PATIENT)));
+  // proxy request: patient asks, staff decide, the requester never decides, replay makes no duplicate
+  var body=new ProxyRequest("Sarah Tamba","TEST_RELATIONSHIP","Birth certificate",List.of("VIEW_BILLING"),java.time.LocalDate.now().plusYears(1));
+  UUID pk=key();
+  UUID req=rid(ps.requestProxy(sess(patientAcct),pk,body));
+  assertEquals(req,rid(ps.requestProxy(sess(patientAcct),pk,body)));
+  assertEquals(1,ps.proxyRequests(sess(patientAcct)).size());
+  assertTrue(ps.proxyRequests(sess(strangerAcct)).isEmpty());
+  assertEquals("invalid_date",code(()->ps.requestProxy(sess(patientAcct),key(),
+   new ProxyRequest("Sarah Tamba","TEST_RELATIONSHIP","Birth certificate",List.of("VIEW_BILLING"),java.time.LocalDate.now().minusDays(1)))));
+  assertEquals("permission_denied",code(()->ps.decideProxy(new Actor(B,CELL,FAC,Set.of("m18:read")),key(),req,new ProxyDecision(1,true,null))));
+  assertEquals("own_request",code(()->ps.decideProxy(who(patientAcct),key(),req,new ProxyDecision(1,true,null))));
+  assertEquals("reason_required",code(()->ps.decideProxy(who(B),key(),req,new ProxyDecision(1,false," "))));
+  assertEquals("ACCEPTED",body(ps.decideProxy(who(B),key(),req,new ProxyDecision(1,true,null))).get("status"));
+  assertEquals("invalid_transition",code(()->ps.withdrawProxy(sess(patientAcct),key(),req,2)));
+  assertTrue(admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_type='proxy_request'",Long.class)>=2);
+  assertThrows(Exception.class,()->admin.update("DELETE FROM medicuria_portal.proxy_requests"));
+ }
+ @Test void patientRemovesAccessAtOnce(){
+  proxyGrant(List.of("VIEW_RECORD"));
+  var g=(Map<?,?>)ps.family(sess(patientAcct),null).get(0);
+  UUID gid=UUID.fromString(String.valueOf(g.get("id")));long v=((Number)g.get("version")).longValue();
+  assertEquals("not_found",code(()->ps.removeAccess(sess(strangerAcct),key(),gid,new Reasoned(v,"NO_LONGER_NEEDED"))));
+  assertEquals("REVOKED",body(ps.removeAccess(sess(patientAcct),key(),gid,new Reasoned(v,"NO_LONGER_NEEDED"))).get("status"));
+  assertEquals("REVOKED",((Map<?,?>)ps.family(sess(patientAcct),null).get(0)).get("state"));
+  assertEquals("no_live_proxy_grant",code(()->ps.record(sess(caregiverAcct),PATIENT)));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE aggregate_id=? AND action='REVOKE' AND actor_id=?",Long.class,gid,patientAcct));
+ }
+ @Test void historyMergesSchedulingBookings(){
+  UUID appt=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  ps.cancelAppointment(sess(patientAcct),key(),null,appt,new Cancel(1,"CHANGED_MIND"));
+  var first=ps.appointmentHistory(sess(patientAcct),null);
+  assertEquals(1,first.size());
+  assertEquals(Boolean.FALSE,((Map<?,?>)first.get(0)).get("schedulingRead"));
+  ps.appointmentHistorySource((c,f,sub)->{assertEquals(PATIENT,sub);
+   return List.of(Map.of("id","M02-OLD-1","serviceCode","TEST_SERVICE","status","ATTENDED","at","2026-01-02T08:00:00Z"));});
+  var merged=ps.appointmentHistory(sess(patientAcct),null);
+  assertEquals(2,merged.size());
+  assertTrue(merged.stream().anyMatch(o->"SCHEDULING".equals(((Map<?,?>)o).get("source"))));
+  assertEquals(Boolean.TRUE,((Map<?,?>)merged.get(0)).get("schedulingRead"));
+  assertEquals("no_live_proxy_grant",code(()->ps.appointmentHistory(sess(strangerAcct),PATIENT)));
+ }
+ @Test void profileRequestsAreAskedByThePatientAndDecidedByStaff(){
+  assertEquals(Boolean.FALSE,ps.profile(sess(patientAcct)).get("actsForOthers"));
+  UUID k=key();var body=new ProfileChange("CONTACT","+237 600 000 000",null);
+  UUID id=rid(ps.requestProfileChange(sess(patientAcct),k,body));
+  assertEquals(id,rid(ps.requestProfileChange(sess(patientAcct),k,body)));
+  assertEquals(1,ps.profileRequests(sess(patientAcct)).size());
+  assertTrue(ps.profileRequests(sess(strangerAcct)).isEmpty());
+  assertEquals("not_found",code(()->ps.cancelProfileChange(sess(strangerAcct),key(),id,1)));
+  assertEquals("invalid_code",code(()->new ProfileChange("SEX","x y",null)));
+  assertEquals("own_request",code(()->ps.decideProfileChange(who(patientAcct),key(),id,new ProxyDecision(1,true,null))));
+  assertEquals("DONE",body(ps.decideProfileChange(who(B),key(),id,new ProxyDecision(1,true,null))).get("status"));
+  assertEquals("invalid_transition",code(()->ps.cancelProfileChange(sess(patientAcct),key(),id,2)));
+  proxyGrant(List.of("VIEW_RECORD"));
+  assertEquals(Boolean.TRUE,ps.profile(sess(caregiverAcct)).get("actsForOthers"));
+ }
 }
+

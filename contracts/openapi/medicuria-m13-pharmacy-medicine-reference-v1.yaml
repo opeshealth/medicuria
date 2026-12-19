@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy medicine reference and relations
+  version: 1.0.0
+  description: >
+    Hospital medicine reference data (brand, strength, usual adult dose, caution, reorder level) and hospital-approved medicine
+    relations (interactions and substitutes) for the drawn Drug detail. Stores start empty. Proposals need pharmacy.config.propose and
+    a source; a DIFFERENT person with pharmacy.config.review approves or rejects (also enforced by the database). Entries are never
+    deleted: approval supersedes the earlier reference; retirement is a status change with a reason. Each command writes audit and outbox
+    in the same transaction and is idempotent on Idempotency-Key. Automatic M08 interaction screening is unaffected.
+paths:
+  /api/v1/pharmacy/medicines/{productCode}/reference:
+    parameters:
+      - {name: productCode, in: path, required: true, schema: {type: string, pattern: '^[A-Z0-9_.-]{1,80}$'}}
+    get:
+      operationId: readMedicineReference
+      responses:
+        '200':
+          description: Active reference, pending proposal, controlled flag (PRODUCT_CONTROL), active and pending pairs and substitutes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  productCode: {type: string}
+                  reference: {oneOf: [{$ref: '#/components/schemas/Reference'}, {type: 'null'}]}
+                  pending: {oneOf: [{$ref: '#/components/schemas/Reference'}, {type: 'null'}]}
+                  controlled: {type: [boolean, 'null']}
+                  pairs: {type: array, items: {$ref: '#/components/schemas/Relation'}}
+                  substitutes: {type: array, items: {$ref: '#/components/schemas/Relation'}}
+    post:
+      operationId: proposeMedicineReference
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [source]
+              properties:
+                brandNames: {type: array, maxItems: 20, items: {type: string, maxLength: 120}}
+                strength: {type: [string, 'null'], maxLength: 120}
+                usualAdultDose: {type: [string, 'null'], maxLength: 400}
+                caution: {type: [string, 'null'], maxLength: 600}
+                reorderLevel: {type: [string, 'null'], pattern: '^[0-9]+(\.[0-9]+)?$'}
+                source: {type: string, minLength: 3, maxLength: 300}
+      responses:
+        '201': {description: Proposed}
+        '409': {description: proposal_already_waiting, idempotency_collision}
+  /api/v1/pharmacy/medicines/{productCode}/relations:
+    parameters:
+      - {name: productCode, in: path, required: true, schema: {type: string, pattern: '^[A-Z0-9_.-]{1,80}$'}}
+    post:
+      operationId: proposeMedicineRelation
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, otherCode, source]
+              properties:
+                kind: {type: string, enum: [INTERACTION, SUBSTITUTE]}
+                otherCode: {type: string, pattern: '^[A-Z0-9_.-]{1,80}$'}
+                severity: {type: [string, 'null'], enum: [MAJOR, MODERATE, MINOR, null], description: required for INTERACTION, absent for SUBSTITUTE}
+                action: {type: [string, 'null'], maxLength: 200, description: required for INTERACTION}
+                advice: {type: [string, 'null'], maxLength: 600}
+                source: {type: string, minLength: 3, maxLength: 300}
+      responses:
+        '201': {description: Proposed}
+        '409': {description: relation_already_listed}
+  /api/v1/pharmacy/medicine-reference/pending:
+    get:
+      operationId: listPendingMedicineReference
+      responses: {'200': {description: 'Proposals waiting for a second person: {references, relations}'}}
+  /api/v1/pharmacy/medicine-reference/{id}/decision:
+    post:
+      operationId: decideMedicineReference
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Decide'}
+      responses: {'200': {description: ACTIVE or REJECTED}, '403': {description: self_approval_denied}}
+  /api/v1/pharmacy/medicine-relations/{id}/decision:
+    post:
+      operationId: decideMedicineRelation
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Decide'}
+      responses: {'200': {description: ACTIVE or REJECTED}, '403': {description: self_approval_denied}}
+  /api/v1/pharmacy/medicine-reference/{id}/retire:
+    post:
+      operationId: retireMedicineReference
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Retire'}
+      responses: {'200': {description: RETIRED}}
+  /api/v1/pharmacy/medicine-relations/{id}/retire:
+    post:
+      operationId: retireMedicineRelation
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Retire'}
+      responses: {'200': {description: RETIRED}}
+components:
+  parameters:
+    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  requestBodies:
+    Decide:
+      required: true
+      content: {application/json: {schema: {type: object, additionalProperties: false, required: [approve], properties: {approve: {type: boolean}, note: {type: [string, 'null'], maxLength: 400, description: required to reject}}}}}
+    Retire:
+      required: true
+      content: {application/json: {schema: {type: object, additionalProperties: false, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 400}}}}}
+  schemas:
+    Reference:
+      type: object
+      properties:
+        referenceId: {type: string, format: uuid}
+        brandNames: {type: array, items: {type: string}}
+        strength: {type: [string, 'null']}
+        usualAdultDose: {type: [string, 'null']}
+        caution: {type: [string, 'null']}
+        reorderLevel: {type: [number, 'null']}
+        source: {type: string}
+        status: {type: string, enum: [PROPOSED, ACTIVE]}
+        proposedBy: {type: string, format: uuid}
+        decidedBy: {type: [string, 'null'], format: uuid}
+    Relation:
+      type: object
+      properties:
+        relationId: {type: string, format: uuid}
+        kind: {type: string, enum: [INTERACTION, SUBSTITUTE]}
+        otherCode: {type: string}
+        severity: {type: [string, 'null']}
+        action: {type: [string, 'null']}
+        advice: {type: [string, 'null']}
+        source: {type: string}
+        status: {type: string, enum: [PROPOSED, ACTIVE]}
+        inStock: {type: boolean, description: substitutes only}

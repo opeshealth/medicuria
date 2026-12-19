@@ -207,6 +207,20 @@ final class M14SurgeryPgTest {
   assertEquals("m14_consent_proof_invalid",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","LEFT","consentProofId",pid.toString(),"expectedVersion",2))));
  }
 
+ @Test void recordConsentMakesAProofTheReadinessCheckAcceptsAndReplaysOnRetry(){
+  ready();var e=new Env();e.fullConfig();
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");
+  var body=cmd("formRef","CONSENT-FORM-001","expectedVersion",1);
+  var first=e.s.recordConsent(e.A(),id,body);
+  assertEquals(first.get("proofId"),e.s.recordConsent(e.A(),id,body).get("proofId"),"retry replays");
+  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","expectedVersion",1))));
+  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",9))));
+  assertEquals("capability_denied",code(()->e.s.recordConsent(e.a(e.p1,"m14:read"),id,cmd("formRef","X","expectedVersion",1))));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_consent_proofs WHERE case_id=? AND recorded_by IS NOT NULL",Long.class,id));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_audit_events WHERE case_id=? AND action='CONSENT_RECORDED'",Long.class,id));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_consent_proofs SET external_ref='changed' WHERE case_id=?",id));
+ }
+
  @Test void receivingSessionMustAuthenticateAndKeepItsCurrentGrant()throws Exception{
   ready();var e=new Env();UUID id=e.readyForHandover();e.roster(e.p1,-1,1,"m14:handover");
   var admission=new WorkforceAdmission(new JdbcTemplate(shared),new DataSourceTransactionManager(shared));
@@ -466,6 +480,11 @@ final class M14SurgeryPgTest {
   assertEquals("not_found",code(()->e.s.cancel(stranger,UUID.fromString((String)first.get("caseId")),cmd("reason","x","expectedVersion",1))));
   assertEquals(1,e.s.listCases(e.A(),"PROPOSED",null,null,50).size());
   assertEquals("invalid_state",code(()->e.s.listCases(e.A(),"BOGUS",null,null,50)));
+  // paging past the first page (operation register reads every case): offset skips, bad offsets refused
+  assertEquals(1,e.s.listCases(e.A(),"PROPOSED",null,null,50,0).size());
+  assertTrue(e.s.listCases(e.A(),"PROPOSED",null,null,50,1).isEmpty());
+  assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,-1)));
+  assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,1_000_001)));
  }
 
  @Test void statusMappingFailsClosed(){

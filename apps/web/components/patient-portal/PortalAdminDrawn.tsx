@@ -1,56 +1,149 @@
 "use client";
 /**
- * The administrator screens of the portal drawing that no service feeds yet: Installer (Step · Value or result · State) and Settings, Patient portal
- * (Portal open to patients, Release results after, Patients may ask for appointments, Reason, Discard, Send for approval). They keep their drawn place,
- * read nothing, show no sample row, and say why they are not connected. Contract sketch: docs/drawings/contracts-needed/20-patient-portal.yaml.
+ * The administrator screens of the portal drawing: Installer (Step · Value or result · State) and Settings, Patient portal
+ * (Portal open to patients, Release results after, Patients may ask for appointments, Reason, Discard, Send for approval).
+ * Both read portal-core (contracts/openapi/medicuria-m18-portal-admin-v1.yaml): the installer step log is append-only, and a
+ * setting change applies only when a second person approves it (the service and the database refuse the requester).
  */
+import {useCallback,useEffect,useState} from "react";
 import {Dw20} from "../drawn/Dw20";
-import {Btn,Card,Head,ListCard,NotConnected,Pill} from "./portal-kit";
-import {useStaffList,type AccountRow} from "./PortalStaffDesk";
+import {Btn,Card,DrawnForm,FormField,Head,ListCard,NotConnected,Pill} from "./portal-kit";
+import {useIntentKey,useStaffList,type AccountRow} from "./PortalStaffDesk";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {call} from "../../lib/patient-portal/client";
+import {serverMessage} from "../../lib/clinical/server-message";
 
 type Lang="en"|"fr";
 const L={
  en:{installer:"Installer",installerSub:"Steps to put a new hospital server into service.",step:"Step",value:"Value or result",state:"State",record:"Record a step",
-  installerNo:"The installer has no service that keeps its steps yet, so none are listed and a step cannot be recorded. Steps are the server check, hospital details, first administrator, services, backup target, certificate and network, and the restore test.",
   portal:"Patient portal",portalSub:"Chosen at installation; a change needs a second person.",open:"Portal open to patients",release:"Release results after",hours:"hours",ask:"Patients may ask for appointments",
-  reason:"Reason",discard:"Discard",send:"Send for approval",portalNo:"No service holds these three portal settings yet, so they cannot be read or changed here. Each will be a hospital setting with an industry-standard default, chosen at installation, changed by two people.",
-  all:"All",search:"Search this list",sort:"Sort",asListed:"As listed",byName:"By name",nothing:"Nothing here.",export:"Export",printList:"Print list",rule:"Not connected."},
+  reason:"Reason",discard:"Discard",send:"Send for approval",
+  all:"All",search:"Search this list",sort:"Sort",asListed:"As listed",byName:"By name",nothing:"Nothing here.",export:"Export",printList:"Print list",
+  loading:"Reading…",readFail:"Could not be read. This does not mean there is nothing.",close:"Close",save:"Record",
+  DONE:"Done",FAILED:"Failed",NOT_RECORDED:"Not recorded",
+  SERVER_CHECK:"Server check",HOSPITAL_DETAILS:"Hospital details",FIRST_ADMINISTRATOR:"First administrator",SERVICES:"Services",BACKUP_TARGET:"Backup target",CERTIFICATE_NETWORK:"Certificate and network",RESTORE_TEST:"Restore test",
+  needValue:"Enter the value or result.",needReason:"Give a reason (at least 3 characters).",noChange:"Nothing was changed.",sent:"Sent for approval. A second person must approve it.",
+  recorded:"Step recorded.",pending:"Waiting for a second person",yours:"You asked for this; another person must approve it.",approve:"Approve",reject:"Reject",
+  rejectWhy:"Reason for rejecting",applied:"Change applied.",rejected:"Change rejected.",yes:"Yes",no:"No",fromDefault:"installation default"},
  fr:{installer:"Assistant d'installation",installerSub:"Étapes de mise en service d'un nouveau serveur d'hôpital.",step:"Étape",value:"Valeur ou résultat",state:"État",record:"Noter une étape",
-  installerNo:"L'assistant d'installation n'a pas encore de service qui garde ses étapes : aucune n'est listée et une étape ne peut pas être notée. Les étapes sont le contrôle du serveur, l'hôpital, le premier administrateur, les services, la sauvegarde, le certificat et le réseau, l'essai de restauration.",
   portal:"Portail patient",portalSub:"Choisi à l'installation ; un changement exige une seconde personne.",open:"Portail ouvert aux patients",release:"Publier les résultats après",hours:"h",ask:"Les patients peuvent demander un rendez-vous",
-  reason:"Motif",discard:"Annuler",send:"Envoyer pour approbation",portalNo:"Aucun service ne garde encore ces trois réglages du portail : ils ne peuvent être ni lus ni modifiés ici. Chacun sera un réglage d'hôpital avec une valeur usuelle par défaut, choisi à l'installation, modifié par deux personnes.",
-  all:"Tous",search:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",nothing:"Rien ici.",export:"Exporter",printList:"Imprimer la liste",rule:"Non connecté."}
+  reason:"Motif",discard:"Annuler",send:"Envoyer pour approbation",
+  all:"Tous",search:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",nothing:"Rien ici.",export:"Exporter",printList:"Imprimer la liste",
+  loading:"Lecture…",readFail:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",close:"Fermer",save:"Noter",
+  DONE:"Fait",FAILED:"Échec",NOT_RECORDED:"Non noté",
+  SERVER_CHECK:"Contrôle du serveur",HOSPITAL_DETAILS:"Données de l'hôpital",FIRST_ADMINISTRATOR:"Premier administrateur",SERVICES:"Services",BACKUP_TARGET:"Emplacement de sauvegarde",CERTIFICATE_NETWORK:"Certificat et réseau",RESTORE_TEST:"Essai de restauration",
+  needValue:"Saisissez la valeur ou le résultat.",needReason:"Donnez un motif (au moins 3 caractères).",noChange:"Rien n’a été modifié.",sent:"Envoyé pour approbation. Une seconde personne doit l’approuver.",
+  recorded:"Étape notée.",pending:"En attente d’une seconde personne",yours:"Vous l’avez demandé ; une autre personne doit l’approuver.",approve:"Approuver",reject:"Refuser",
+  rejectWhy:"Motif du refus",applied:"Changement appliqué.",rejected:"Changement refusé.",yes:"Oui",no:"Non",fromDefault:"valeur d'installation"}
 };
 export const installerWords=(lang:Lang)=>({name:L[lang].installer});
 export const portalSettingsWords=(lang:Lang)=>({name:L[lang].portal});
 
+const STEPS=["SERVER_CHECK","HOSPITAL_DETAILS","FIRST_ADMINISTRATOR","SERVICES","BACKUP_TARGET","CERTIFICATE_NETWORK","RESTORE_TEST"] as const;
+type StepCode=typeof STEPS[number];
+type StepRow={stepCode:StepCode;state:"DONE"|"FAILED"|"NOT_RECORDED";value:string|null;id?:string};
+type Phase="loading"|"ready"|"failed";
+function useAdminRead<T>(route:string){
+ const [data,setData]=useState<T|null>(null);const [phase,setPhase]=useState<Phase>("loading");const [why,setWhy]=useState("");
+ const reload=useCallback(async()=>{
+  const r=await call<T>("GET",route);
+  if(r.ok){setData(r.data);setPhase("ready");}else{setData(null);setPhase("failed");setWhy(r.code);}
+ },[route]);
+ useEffect(()=>{void reload();},[reload]);
+ return {data,phase,why,reload};
+}
+
 export function InstallerScreen({lang}:{lang:Lang}){
- const w=L[lang];
+ const w=L[lang];const read=useAdminRead<StepRow[]>("admin/installer-steps");const intent=useIntentKey();
+ const [open,setOpen]=useState(false);const [step,setStep]=useState<StepCode>("SERVER_CHECK");const [value,setValue]=useState("");
+ const [state,setState]=useState<"DONE"|"FAILED">("DONE");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [note,setNote]=useState("");
+ const submit=async()=>{
+  if(!value.trim()){setError(w.needValue);return;}
+  const body={stepCode:step,valueText:value.trim(),state};setBusy(true);setError("");
+  const r=await call("POST","admin/installer-steps",{body,key:intent.key(JSON.stringify(body))});setBusy(false);
+  if(!r.ok){setError(serverMessage(r.code,lang));return;}
+  intent.done();setOpen(false);setValue("");setNote(w.recorded);void read.reload();
+ };
+ const rows=read.data??[];
  return <Dw20>
-  <Head icon="rocket" title={w.installer} sub={w.installerSub} actions={<Btn primary icon="plus" label={w.record} disabled why={w.installerNo}/>}/>
-  <NotConnected title={w.rule}>{w.installerNo}</NotConnected>
-  <ListCard<{id:string}> rows={[]} rowKey={r=>r.id} text={r=>r.id} tableLabel={w.installer} exportName="installer" plain={r=>[r.id]} onPrint={()=>undefined}
+  <Head icon="rocket" title={w.installer} sub={w.installerSub} actions={<Btn primary icon="plus" label={w.record} onClick={()=>{setOpen(true);setNote("");}} disabled={read.phase!=="ready"}/>}/>
+  {read.phase==="loading"&&<p role="status">{w.loading}</p>}
+  {read.phase==="failed"&&<NotConnected title={w.readFail}>{serverMessage(read.why,lang)}</NotConnected>}
+  {note&&<p role="status">{note}</p>}
+  {open&&<Card title={w.record}><DrawnForm okLabel={w.save} onSubmit={()=>void submit()} error={error} busy={busy} closeLabel={w.close} onClose={()=>setOpen(false)}>
+   <FormField label={w.step} required><select value={step} onChange={e=>setStep(e.target.value as StepCode)}>{STEPS.map(s=><option key={s} value={s}>{w[s]}</option>)}</select></FormField>
+   <FormField label={w.value} required><input value={value} maxLength={500} onChange={e=>setValue(e.target.value)}/></FormField>
+   <FormField label={w.state} required><select value={state} onChange={e=>setState(e.target.value as "DONE"|"FAILED")}><option value="DONE">{w.DONE}</option><option value="FAILED">{w.FAILED}</option></select></FormField>
+  </DrawnForm></Card>}
+  <ListCard<StepRow> rows={rows} rowKey={r=>r.stepCode} text={r=>w[r.stepCode]} tableLabel={w.installer} exportName="installer"
+   plain={r=>[w[r.stepCode],r.value??"",w[r.state]]} onPrint={()=>window.print()}
    t={{all:w.all,search:w.search,sort:w.sort,asListed:w.asListed,byName:w.byName,nothing:w.nothing,export:w.export,printList:w.printList}}
-   columns={[{label:w.step,render:r=>r.id},{label:w.value,render:()=>""},{label:w.state,render:()=>""}]}/>
+   columns={[{label:w.step,render:r=>w[r.stepCode]},{label:w.value,render:r=>r.value??""},
+    {label:w.state,render:r=><Pill tone={r.state==="DONE"?"ok":r.state==="FAILED"?"urg":"rou"}>{w[r.state]}</Pill>}]}/>
  </Dw20>;
 }
 
+type Pending={id:string;value:boolean|number;reason:string;version:number;mine:boolean};
+type SettingRow={key:"m18.portalOpen"|"m18.resultsReleaseHours"|"m18.patientAppointmentRequests";value:boolean|number;default:boolean|number;source:"DEFAULT"|"CHANGED";pending:Pending|null};
 export function PortalSettingsScreen({lang}:{lang:Lang}){
- const w=L[lang];
+ const w=L[lang];const read=useAdminRead<SettingRow[]>("admin/settings");const intent=useIntentKey();
+ const get=(k:SettingRow["key"])=>read.data?.find(r=>r.key===k);
+ const [openP,setOpenP]=useState(false);const [hours,setHours]=useState("");const [ask,setAsk]=useState(false);const [reason,setReason]=useState("");
+ const [note,setNote]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [rejectWhy,setRejectWhy]=useState("");
+ const reset=useCallback(()=>{const d=read.data;if(!d)return;
+  setOpenP(Boolean(d.find(r=>r.key==="m18.portalOpen")?.value));setHours(String(d.find(r=>r.key==="m18.resultsReleaseHours")?.value??""));
+  setAsk(Boolean(d.find(r=>r.key==="m18.patientAppointmentRequests")?.value));setReason("");setError("");},[read.data]);
+ useEffect(()=>{reset();},[reset]);
+ const send=async()=>{
+  if(reason.trim().length<3){setError(w.needReason);return;}
+  const h=Number(hours);
+  const want:[SettingRow["key"],boolean|number][]=[["m18.portalOpen",openP],["m18.resultsReleaseHours",h],["m18.patientAppointmentRequests",ask]];
+  const changes=want.filter(([k,v])=>get(k)?.value!==v);
+  if(!changes.length){setError(w.noChange);return;}
+  setBusy(true);setError("");
+  for(const [k,v] of changes){
+   const body={key:k,value:v,reason:reason.trim()};
+   const r=await call("POST","admin/settings/changes",{body,key:intent.key(JSON.stringify(body))});
+   if(!r.ok){setBusy(false);setError(serverMessage(r.code,lang));void read.reload();return;}
+   intent.done();
+  }
+  setBusy(false);setNote(w.sent);void read.reload();
+ };
+ const decide=async(p:Pending,approve:boolean)=>{
+  if(!approve&&rejectWhy.trim().length<3){setError(w.needReason);return;}
+  const body=approve?{expectedVersion:p.version}:{expectedVersion:p.version,reason:rejectWhy.trim()};
+  const route="admin/settings/changes/"+p.id+(approve?"/approve":"/reject");
+  setBusy(true);setError("");const r=await call("POST",route,{body,key:intent.key(route+JSON.stringify(body))});setBusy(false);
+  if(!r.ok){setError(serverMessage(r.code,lang));void read.reload();return;}
+  intent.done();setRejectWhy("");setNote(approve?w.applied:w.rejected);void read.reload();
+ };
+ const label=(k:SettingRow["key"])=>k==="m18.portalOpen"?w.open:k==="m18.resultsReleaseHours"?w.release:w.ask;
+ const show=(v:boolean|number)=>typeof v==="boolean"?(v?w.yes:w.no):v+" "+w.hours;
+ const pend=(read.data??[]).filter(r=>r.pending);
+ const ready=read.phase==="ready";
  return <Dw20>
   <Head icon="settings" title={w.portal} sub={w.portalSub}/>
-  <NotConnected title={w.rule}>{w.portalNo}</NotConnected>
+  {read.phase==="loading"&&<p role="status">{w.loading}</p>}
+  {read.phase==="failed"&&<NotConnected title={w.readFail}>{serverMessage(read.why,lang)}</NotConnected>}
+  {note&&<p role="status">{note}</p>}
   <Card title={w.portal}>
-   <form className="cx-form" noValidate onSubmit={e=>e.preventDefault()} aria-describedby="pp-settings-no">
-    <label className="chk"><input type="checkbox" disabled/> {w.open}</label>
-    <label><span>{w.release} ({w.hours})</span><input type="number" disabled/></label>
-    <label className="chk"><input type="checkbox" disabled/> {w.ask}</label>
-    <label><span>{w.reason}</span><input disabled/></label>
-    <div className="cx-row"><Btn icon="arrow-back-up" label={w.discard} disabled why={w.portalNo}/><Btn primary icon="check" label={w.send} disabled why={w.portalNo}/></div>
+   <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
+    <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={openP} onChange={e=>setOpenP(e.target.checked)}/> {w.open}</label>
+    <label><span>{w.release} ({w.hours})</span><input type="number" min={0} max={720} step={1} disabled={!ready||busy} value={hours} onChange={e=>setHours(e.target.value)}/></label>
+    <label className="chk"><input type="checkbox" disabled={!ready||busy} checked={ask} onChange={e=>setAsk(e.target.checked)}/> {w.ask}</label>
+    <label><span>{w.reason}</span><input disabled={!ready||busy} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label>
+    {error&&<p role="alert">{error}</p>}
+    <div className="cx-row"><Btn icon="arrow-back-up" label={w.discard} disabled={!ready||busy} onClick={reset}/><Btn primary type="submit" icon="check" label={w.send} disabled={!ready} busy={busy}/></div>
    </form>
-   <p id="pp-settings-no" className="visually-hidden">{w.portalNo}</p>
   </Card>
+  {pend.length>0&&<Card title={w.pending}>
+   {pend.map(r=>{const p=r.pending!;return <div key={p.id} className="cx-row">
+    <span><b>{label(r.key)}</b>: {show(r.value)} → {show(p.value)} · {p.reason}</span>
+    {p.mine?<small>{w.yours}</small>:<><Btn primary icon="check" label={w.approve} busy={busy} onClick={()=>void decide(p,true)}/>
+     <input aria-label={w.rejectWhy} placeholder={w.rejectWhy} value={rejectWhy} maxLength={500} onChange={e=>setRejectWhy(e.target.value)}/>
+     <Btn icon="x" label={w.reject} busy={busy} onClick={()=>void decide(p,false)}/></>}
+   </div>;})}
+  </Card>}
  </Dw20>;
 }
 

@@ -120,6 +120,25 @@ export async function listQuarantine(request,options={}){
  if(Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyQuarantine)||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor});
 }
+/** Drawing 21: observation corrections waiting for a second person (V962 worklist). Read-only; facility and care scope applied by the service. */
+const CORR_KEYS="code,correctedValue,correctionId,encounterId,measuredAt,patientId,priorId,recordedAt,recordedBy,status,unit";
+function verifyCorrection(r){
+ return r&&typeof r==="object"&&Object.keys(r).sort().join(",")===CORR_KEYS&&validUuid(r.correctionId)&&validUuid(r.priorId)&&validUuid(r.patientId)&&validUuid(r.encounterId)
+  &&typeof r.code==="string"&&typeof r.correctedValue==="string"&&r.status==="PENDING"&&typeof r.recordedAt==="string";
+}
+export async function listCorrections(request,options={}){
+ const u=new URL(request.url);
+ for(const k of u.searchParams.keys())if(k!=="limit"||u.searchParams.getAll(k).length!==1)return reject(400,"invalid_request");
+ const limit=u.searchParams.get("limit");
+ if(limit!==null&&(!/^[1-9]\d{0,2}$/.test(limit)||Number(limit)>200))return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-corrections"+(limit?"?limit="+limit:""),scope.staff.bearer,scope.fetcher,{maxBytes:262144});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body;
+ if(!b||Object.keys(b).join(",")!=="items"||!Array.isArray(b.items)||b.items.length>200||!b.items.every(verifyCorrection))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,items:b.items});
+}
 /** Re-enters a RELEASED quarantine once: only the case revision comes from the browser; the backend reads the reviewed sealed payload under its original command id. */
 export async function reenterQuarantine(request,quarantineId,options={}){
  if(!validUuid(quarantineId))return reject(400,"invalid_request");

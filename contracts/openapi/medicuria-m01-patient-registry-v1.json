@@ -1505,6 +1505,69 @@
           }
         ]
       }
+    },
+    "/api/v1/clinical/patients/counts": {
+      "get": {
+        "operationId": "patientRecordCounts",
+        "summary": "Counts of the facility's patient records by identity state and by administrative sex (female, male, notRecorded). Counts only, home facility, patient:read. OHN Health ID link counts come from GET /api/v1/programmes/identity-links/counts.",
+        "responses": {
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "200": {
+            "description": "Counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "total",
+                    "byState",
+                    "bySex"
+                  ],
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "byState": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "bySex": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "female": {
+                          "type": "integer"
+                        },
+                        "male": {
+                          "type": "integer"
+                        },
+                        "notRecorded": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   }
 }

@@ -18,9 +18,9 @@ public final class BloodModels {
  /** The physician's review of an open reaction: imputability and an optional note. */
  public record ReviewDetail(String imputability,String category,String severity,String note){}
  public record ReservationView(UUID reservationId,UUID patientRef,String requestRef,String status,
-  boolean reactionOpen,int bedsideChecksPassed,UUID issueReceiver,Instant issuedAt){}
+  boolean reactionOpen,int bedsideChecksPassed,UUID issueReceiver,Instant issuedAt,Instant holdUntil){}
  public record UnitView(UUID unitId,String unitRef,String productCode,String groupCode,String state,long version,
-  String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation){}
+  String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon){}
  public record ScreeningView(String testCode,String resultCode,UUID recordedBy,Instant recordedAt){}
  public record TransfusionEventView(String kind,String observationCode,String observationRef,UUID actorId,Instant recordedAt,
   String reactionCategory,String reactionSeverity,List<String> reactionSigns,Instant reactionOnsetAt,Boolean transfusionStopped,String imputability,String note,Integer volumeMl){}

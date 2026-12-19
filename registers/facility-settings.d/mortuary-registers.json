@@ -1,0 +1,38 @@
+[
+ {
+  "key": "cold_places",
+  "module": "M27",
+  "labelEn": "Cold places in the mortuary (an intake is refused when all are taken)",
+  "labelFr": "Cases froides de la morgue (admission refusée quand toutes sont occupées)",
+  "type": "INTEGER",
+  "default": 6,
+  "min": 1,
+  "max": 500,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M27/facility-settings",
+  "writeApi": "POST /api/v1/operations/M27/facility-settings/{key}",
+  "screenId": "M27-S02",
+  "permission": "m27:configure",
+  "effect": "immediate",
+  "basis": "Drawing 16 settings sample (6 cold places); each hospital enters its own refrigerated capacity at installation."
+ },
+ {
+  "key": "daily_storage_fee",
+  "module": "M27",
+  "labelEn": "Daily storage fee (hospital currency), stamped on a release",
+  "labelFr": "Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",
+  "type": "INTEGER",
+  "default": 5000,
+  "min": 0,
+  "max": 10000000,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M27/facility-settings",
+  "writeApi": "POST /api/v1/operations/M27/facility-settings/{key}",
+  "screenId": "M27-S04",
+  "permission": "m27:configure",
+  "effect": "immediate",
+  "basis": "Drawing 16 settings sample (5000 XAF a day); the hospital sets its own tariff."
+ }
+]

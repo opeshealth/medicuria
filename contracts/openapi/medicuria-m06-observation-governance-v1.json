@@ -1455,6 +1455,160 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/observation-corrections": {
+   "get": {
+    "operationId": "listObservationCorrections",
+    "summary": "Drawing 21: observation corrections waiting for a second person (V962 worklist), facility and care scope, observation.read. Decided through the longitudinal commands observation.verify_correction / observation.reject by someone other than the author.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:quarantine_read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Corrections waiting for a second person, oldest first (at most limit).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "correctionId",
+             "priorId",
+             "patientId",
+             "encounterId",
+             "code",
+             "unit",
+             "correctedValue",
+             "measuredAt",
+             "status",
+             "recordedBy",
+             "recordedAt"
+            ],
+            "properties": {
+             "correctionId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "priorId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "type": "string"
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "correctedValue": {
+              "type": "string"
+             },
+             "measuredAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "PENDING"
+              ]
+             },
+             "recordedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordedAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {

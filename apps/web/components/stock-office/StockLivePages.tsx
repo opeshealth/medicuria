@@ -103,6 +103,10 @@ export function StockLivePage({page}:{page:LivePage}){
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  const [problem,setProblem]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
+ /** Selected count or adjustment: its drawn record forms (Count, Approve count, Approve, Reject) act on this row from the service. */
+ const [sel,setSel]=useState<Row|null>(null);
+ const selectable=page==="stock-counts"||page==="adjustments";
+ const selId=(r:Row)=>str(r.adjustmentId)||str(r.countId);
  const [heldCount,setHeldCount]=useState<number|null>(null);
  const load=useCallback(()=>{void read(ROUTE[page]).then(setData);
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
@@ -156,7 +160,10 @@ export function StockLivePage({page}:{page:LivePage}){
       message={failed.status===401?w.login:failed.code==="module_not_authorized"?w.off:failed.status===403?w.denied:w.noRead} onRetry={failed.status===401||failed.status===403?undefined:load}/>
     :!known?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{w.partial}</Empty></>
     :shown.length===0?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
-    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,href,rowActs)}))}/>}
+    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>{const c=cells(page,r,w,href,rowActs);
+     const picked=!!sel&&selId(sel)===selId(r);
+     return {key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
+      cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
   {page==="stock-counts"&&<><FreezePanel lang={lang}/><CountPlanPanel lang={lang}/></>}
@@ -164,7 +171,8 @@ export function StockLivePage({page}:{page:LivePage}){
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
-  <StockFormBar page={page} lang={lang}/><StockFormBar page={page} lang={lang} record/>
+  <StockFormBar page={page} lang={lang} row={sel??undefined}/>
+  <StockFormBar page={page} lang={lang} record row={sel??undefined} refText={sel?selId(sel).slice(0,8).toUpperCase():undefined}/>
  </StockShell>;
 }
 

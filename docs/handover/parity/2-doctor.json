@@ -1,0 +1,1091 @@
+[
+ {
+  "id": "2-N01",
+  "kind": "page",
+  "drawn": "Sidebar item 'My work' (icon home)",
+  "screen": "apps/web/components/dashboards/doctor/DoctorDashboard.tsx:302",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N02",
+  "kind": "page",
+  "drawn": "Sidebar item 'Patient queue' (icon users)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/AllWorkflows.tsx:16",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N03",
+  "kind": "page",
+  "drawn": "Sidebar item 'Consultations' (icon stethoscope)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorReports.tsx:35",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N04",
+  "kind": "page",
+  "drawn": "Sidebar item 'Results inbox' (icon flask)",
+  "screen": "apps/web/components/dashboards/doctor/ResultsInbox.tsx:3",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N05",
+  "kind": "page",
+  "drawn": "Sidebar item 'Appointments' (icon calendar)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:84",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N06",
+  "kind": "page",
+  "drawn": "Sidebar item 'Patients' (icon users)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:37",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N07",
+  "kind": "page",
+  "drawn": "Sidebar item 'Inpatients' (icon bed)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:281",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N08",
+  "kind": "page",
+  "drawn": "Sidebar item 'Orders & prescriptions' (icon prescription)",
+  "screen": "apps/web/components/dashboards/doctor/OrdersPage.tsx:3",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N09",
+  "kind": "page",
+  "drawn": "Sidebar item 'Referrals' (icon arrows-left-right)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/AllWorkflows.tsx:27",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N10",
+  "kind": "page",
+  "drawn": "Sidebar item 'Follow-ups' (icon history)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorFollowUps.tsx:91",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N11",
+  "kind": "page",
+  "drawn": "Sidebar item 'Clinical documents' (icon file-text)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/AllWorkflows.tsx:28",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N12",
+  "kind": "page",
+  "drawn": "Sidebar item 'My workday' (icon calendar)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:3",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-N13",
+  "kind": "page",
+  "drawn": "Sidebar item 'Help' (icon help-circle)",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHelp.tsx:3",
+  "status": "built",
+  "backend": "see screens",
+  "note": "sidebar entry, routed by the doctor workspace"
+ },
+ {
+  "id": "2-S001",
+  "kind": "list",
+  "drawn": "Patient queue › Triage queue — columns [\"Patient\",\"Reason for visit\",\"Waiting\",\"Acuity\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:42",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S002",
+  "kind": "list",
+  "drawn": "Patient queue › Queue and handover — columns [\"Patient\",\"With\",\"Service\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:43",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S003",
+  "kind": "list",
+  "drawn": "Patient queue › Encounter worklist — columns [\"Patient\",\"Visit\",\"Started\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:44",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S004",
+  "kind": "form",
+  "drawn": "Patient queue › Emergency intake — fields [\"Patient name or MRN\",\"Arrival mode|Walk-in,Ambulance,Referred\",\"Main complaint|area\",\"Immediate danger signs|area\",\"Priority|Urgent,STAT\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:45",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S005",
+  "kind": "form",
+  "drawn": "Patient queue › Triage assessment — fields [\"Patient\",\"Main complaint\",\"Temperature (°C)\",\"Blood pressure\",\"Pulse\",\"Respiratory rate\",\"SpO₂ (%)\",\"Pain (0–10)\",\"Triage notes and answers|area\",\"Acuity|Routine,Urgent,STAT\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:46",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S006",
+  "kind": "form",
+  "drawn": "Patient queue › Triage reassessment — fields [\"Patient\",\"What changed|area\",\"Temperature (°C)\",\"Blood pressure\",\"Pulse\",\"New acuity|Routine,Urgent,STAT\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx:47",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S007",
+  "kind": "form",
+  "drawn": "Consultations › Clinical workspace — fields [\"Reason for visit\",\"History of present illness|area\",\"Examination|area\",\"Assessment|area\",\"Plan|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:437",
+  "status": "built",
+  "backend": "module screen M05-S01 (/workforce/clinical-notes/clinical-workspace)",
+  "note": "the doctor page opens this drawn screen as the module workbench M05-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S008",
+  "kind": "list",
+  "drawn": "Consultations › Encounter overview — columns [\"Item\",\"Detail\",\"When\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:379",
+  "status": "built",
+  "backend": "module screen M04-S02 (/workforce/admissions/encounter-overview)",
+  "note": "the doctor page opens this drawn screen as the module workbench M04-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S009",
+  "kind": "form",
+  "drawn": "Consultations › Note editor — fields [\"Note type|Consultation,Progress,Procedure\",\"Subjective|area\",\"Objective|area\",\"Assessment|area\",\"Plan|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:443",
+  "status": "built",
+  "backend": "module screen M05-S02 (/workforce/clinical-notes/note-editor)",
+  "note": "the doctor page opens this drawn screen as the module workbench M05-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S010",
+  "kind": "list",
+  "drawn": "Consultations › Note signing review — columns [\"Patient\",\"Note\",\"Written\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:455",
+  "status": "built",
+  "backend": "module screen M05-S04 (/workforce/clinical-notes/note-signing-review)",
+  "note": "the doctor page opens this drawn screen as the module workbench M05-S04 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S011",
+  "kind": "list",
+  "drawn": "Consultations › Signed notes and amendments — columns [\"Patient\",\"Note\",\"Signed\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S012",
+  "kind": "form",
+  "drawn": "Consultations › Diagnosis and problem list — fields [\"Patient\",\"Diagnosis (ICD-10 search)\",\"Certainty|Suspected,Confirmed\",\"Status|Active,Resolved\",\"Comment|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:449",
+  "status": "built",
+  "backend": "module screen M05-S03 (/workforce/clinical-notes/diagnosis-and-problem-list)",
+  "note": "the doctor page opens this drawn screen as the module workbench M05-S03 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S013",
+  "kind": "form",
+  "drawn": "Consultations › Observation capture — fields [\"Patient\",\"Temperature (°C)\",\"Blood pressure\",\"Pulse\",\"Respiratory rate\",\"SpO₂ (%)\",\"Weight (kg)\",\"Height (cm)\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:482",
+  "status": "built",
+  "backend": "module screen M06-S01 (/workforce/observations/observation-capture)",
+  "note": "the doctor page opens this drawn screen as the module workbench M06-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S014",
+  "kind": "list",
+  "drawn": "Consultations › Observation verification queue — columns [\"Patient\",\"Reading\",\"Recorded by\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:488",
+  "status": "built",
+  "backend": "module screen M06-S02 (/workforce/observations/observation-verification-queue)",
+  "note": "the doctor page opens this drawn screen as the module workbench M06-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S015",
+  "kind": "form",
+  "drawn": "Consultations › Observation verification — fields [\"Patient\",\"Reading\",\"Your finding|Correct,Wrong,Repeat the measurement\",\"Comment|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:494",
+  "status": "built",
+  "backend": "module screen M06-S03 (/workforce/observations/observation-verification)",
+  "note": "the doctor page opens this drawn screen as the module workbench M06-S03 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S016",
+  "kind": "list",
+  "drawn": "Consultations › Longitudinal measurements — columns [\"Date\",\"Blood pressure\",\"Pulse\",\"Weight\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:500",
+  "status": "built",
+  "backend": "module screen M06-S04 (/workforce/observations/longitudinal-measurements)",
+  "note": "the doctor page opens this drawn screen as the module workbench M06-S04 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S017",
+  "kind": "list",
+  "drawn": "Consultations › Allergy summary — columns [\"Substance\",\"Reaction\",\"Severity\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:526",
+  "status": "built",
+  "backend": "module screen M07-S01 (/workforce/allergies/allergy-summary)",
+  "note": "the doctor page opens this drawn screen as the module workbench M07-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S018",
+  "kind": "form",
+  "drawn": "Consultations › Allergy entry — fields [\"Patient\",\"Substance\",\"Reaction\",\"Severity|Mild,Moderate,Severe\",\"How known|Patient,Family,Record\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:532",
+  "status": "built",
+  "backend": "module screen M07-S02 (/workforce/allergies/allergy-entry)",
+  "note": "the doctor page opens this drawn screen as the module workbench M07-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S019",
+  "kind": "form",
+  "drawn": "Consultations › Allergy reconciliation — fields [\"Patient\",\"Penicillin — rash|Still true,Not true,Unsure\",\"Latex — itching|Still true,Not true,Unsure\",\"New allergy reported|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:538",
+  "status": "built",
+  "backend": "module screen M07-S03 (/workforce/allergies/allergy-reconciliation)",
+  "note": "the doctor page opens this drawn screen as the module workbench M07-S03 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S020",
+  "kind": "list",
+  "drawn": "Consultations › Specialty worklist — columns [\"Patient\",\"Service\",\"Opened\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S021",
+  "kind": "form",
+  "drawn": "Consultations › Specialty enrolment — fields [\"Patient\",\"Service|Cardiology,Obstetrics,Pediatrics,Dentistry,Dermatology,Endocrinology,Oncology,Rehabilitation\",\"Reason|area\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S022",
+  "kind": "list",
+  "drawn": "Consultations › Specialty overview — columns [\"Date\",\"Visit\",\"Finding\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S023",
+  "kind": "form",
+  "drawn": "Consultations › Specialty outcome and closure — fields [\"Patient\",\"Outcome|Recovered,Transferred,Continuing care,Did not return\",\"Summary|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:791",
+  "status": "built",
+  "backend": "module screen M17-S04 (/workforce/specialties/specialty-outcome-and-closure)",
+  "note": "the doctor page opens this drawn screen as the module workbench M17-S04 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S024",
+  "kind": "list",
+  "drawn": "Results inbox › Critical results — columns [\"Patient\",\"Result\",\"Due by\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/ResultsInbox.tsx:34",
+  "status": "built",
+  "backend": "/api/blood-bank/proxy/lab-results, /api/lab/proxy/expected-results",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S025",
+  "kind": "list",
+  "drawn": "Results inbox › Laboratory reports — columns [\"Patient\",\"Test\",\"Released\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S026",
+  "kind": "list",
+  "drawn": "Results inbox › Imaging requests — columns [\"Patient\",\"Study\",\"Requested\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorReports.tsx:42",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn list with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S027",
+  "kind": "list",
+  "drawn": "Results inbox › Imaging reports — columns [\"Patient\",\"Study\",\"Reported\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S028",
+  "kind": "list",
+  "drawn": "Appointments › Appointment calendar — columns [\"Time\",\"Patient\",\"Purpose\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:54",
+  "status": "built",
+  "backend": "/api/scheduling/proxy/appointments/day",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S029",
+  "kind": "form",
+  "drawn": "Appointments › Appointment detail — fields [\"Patient\",\"Date\",\"Time\",\"Purpose\",\"Action|Keep,Move,Cancel\",\"Reason|area\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:55",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S030",
+  "kind": "list",
+  "drawn": "Patients › Patient search — columns [\"Patient\",\"Sex and age\",\"Last visit\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatients.tsx:47",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine, /api/registry/proxy/search",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S031",
+  "kind": "list",
+  "drawn": "Patients › Patient identity profile — columns [\"Field\",\"Value\",\"Source\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatients.tsx:48",
+  "status": "built",
+  "backend": "/api/beds/proxy/encounter-worklist-mine, /api/registry/proxy/search",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S032",
+  "kind": "list",
+  "drawn": "Inpatients › Bed board — columns [\"Ward / bed\",\"Patient\",\"Since\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:135",
+  "status": "built",
+  "backend": "/api/beds/proxy/board/, /api/beds/proxy/encounter-worklist-mine, /api/beds/proxy/occupancy, /api/beds/proxy/placement/",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S033",
+  "kind": "list",
+  "drawn": "Inpatients › Ward nursing worklist — columns [\"Patient\",\"Task\",\"Due\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:676",
+  "status": "built",
+  "backend": "module screen M10-S01 (/workforce/nursing/ward-nursing-worklist)",
+  "note": "the doctor page opens this drawn screen as the module workbench M10-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S034",
+  "kind": "form",
+  "drawn": "Inpatients › Admission assessment — fields [\"Patient\",\"Reason for admission|area\",\"Ward|Medical A,Surgical,Maternity,Paediatrics\",\"Condition on admission|Stable,Unstable\",\"Plan|area\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:3",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S035",
+  "kind": "form",
+  "drawn": "Inpatients › Transfer coordination — fields [\"Patient\",\"From\",\"To\",\"Reason|area\",\"Escort needed|No,Yes\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S036",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Prescription — fields [\"Patient\",\"Medicine\",\"Dose\",\"Route|Oral,IV,IM,Topical\",\"Frequency|Once,Twice daily,Three times daily,Every 6 hours\",\"Duration (days)\",\"Instructions|area\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S037",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Medication worklist — columns [\"Patient\",\"Medicine\",\"Ordered\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:570",
+  "status": "built",
+  "backend": "module screen M08-S01 (/workforce/prescriptions/medication-worklist)",
+  "note": "the doctor page opens this drawn screen as the module workbench M08-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S038",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Medication safety review — columns [\"Patient\",\"Medicine\",\"Warning\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:588",
+  "status": "built",
+  "backend": "module screen M08-S04 (/workforce/prescriptions/medication-safety-review)",
+  "note": "the doctor page opens this drawn screen as the module workbench M08-S04 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S039",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Medication reconciliation — fields [\"Patient\",\"Medicines at home|area\",\"Decision|Continue,Stop,Change\",\"Comment|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:576",
+  "status": "built",
+  "backend": "module screen M08-S02 (/workforce/prescriptions/medication-reconciliation)",
+  "note": "the doctor page opens this drawn screen as the module workbench M08-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S040",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Medication order detail — columns [\"Step\",\"By\",\"When\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:594",
+  "status": "built",
+  "backend": "module screen M08-S05 (/workforce/prescriptions/medication-order-detail)",
+  "note": "the doctor page opens this drawn screen as the module workbench M08-S05 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S041",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Hold or cancel a medicine — fields [\"Patient\",\"Medicine\",\"Action|Hold,Cancel\",\"Reason|area\"]",
+  "screen": "apps/web/components/dashboards/doctor/OrdersPage.tsx:153",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S042",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Medication reassessment — columns [\"Patient\",\"Medicine\",\"Review by\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S043",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Administration record — columns [\"Patient\",\"Medicine\",\"Due\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S044",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Laboratory request — fields [\"Patient\",\"Tests|Full blood count,Malaria test,C-reactive protein,Urea and electrolytes\",\"Priority|Routine,Urgent,STAT\",\"Clinical information|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:969",
+  "status": "built",
+  "backend": "module screen M11-S02 (/workforce/laboratory/laboratory-request)",
+  "note": "the doctor page opens this drawn screen as the module workbench M11-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S045",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Laboratory orders — columns [\"Patient\",\"Tests\",\"Ordered\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:963",
+  "status": "built",
+  "backend": "module screen M11-S01 (/workforce/laboratory/laboratory-orders)",
+  "note": "the doctor page opens this drawn screen as the module workbench M11-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S046",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Imaging request and screening — fields [\"Patient\",\"Study|Chest X-ray,Ultrasound,CT\",\"Reason|area\",\"Pregnant?|No,Yes,Not applicable\",\"Priority|Routine,Urgent\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:1037",
+  "status": "built",
+  "backend": "module screen M12-S02 (/workforce/radiology/imaging-request-and-screening)",
+  "note": "the doctor page opens this drawn screen as the module workbench M12-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S047",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Blood unit inventory — columns [\"Group\",\"Units\",\"Nearest expiry\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:1144",
+  "status": "built",
+  "backend": "module screen M15-S01 (/workforce/blood-bank/blood-unit-inventory)",
+  "note": "the doctor page opens this drawn screen as the module workbench M15-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S048",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Blood unit intake and screening — fields [\"Unit number\",\"Blood group\",\"Component|Red cells,Plasma,Platelets\",\"Screening result|Negative,Positive,Pending\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:1151",
+  "status": "built",
+  "backend": "module screen M15-S02 (/workforce/blood-bank/blood-unit-intake-and-screening)",
+  "note": "the doctor page opens this drawn screen as the module workbench M15-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S049",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Compatibility and reservation — fields [\"Patient\",\"Blood group\",\"Units needed\",\"Needed by\",\"Indication|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:1158",
+  "status": "built",
+  "backend": "module screen M15-S03 (/workforce/blood-bank/compatibility-and-reservation)",
+  "note": "the doctor page opens this drawn screen as the module workbench M15-S03 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S050",
+  "kind": "list",
+  "drawn": "Orders & prescriptions › Blood issue and return — columns [\"Patient\",\"Unit\",\"Issued\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S051",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Bedside transfusion check — fields [\"Patient\",\"Unit number\",\"Patient identity checked|Yes,No\",\"Second checker\"]",
+  "screen": "apps/web/components/dashboards/doctor/OrdersPage.tsx:154",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S052",
+  "kind": "form",
+  "drawn": "Orders & prescriptions › Transfusion monitoring — fields [\"Patient\",\"Temperature (°C)\",\"Blood pressure\",\"Pulse\",\"Reaction|None,Fever,Rash,Breathing difficulty\",\"Action|area\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S053",
+  "kind": "list",
+  "drawn": "Referrals › Referral worklist — columns [\"Patient\",\"To\",\"Sent\",\"State\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:244",
+  "status": "built",
+  "backend": "module screen M16-S01 (/workforce/referrals/referral-worklist)",
+  "note": "the doctor page opens this drawn screen as the module workbench M16-S01 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S054",
+  "kind": "form",
+  "drawn": "Referrals › Referral preparation — fields [\"Patient\",\"Receiving service\",\"Urgency|Routine,Urgent\",\"Reason|area\",\"Summary for the receiver|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:250",
+  "status": "built",
+  "backend": "module screen M16-S02 (/workforce/referrals/referral-preparation)",
+  "note": "the doctor page opens this drawn screen as the module workbench M16-S02 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S055",
+  "kind": "form",
+  "drawn": "Referrals › Referral acceptance review — fields [\"Patient\",\"From\",\"Decision|Accept,Decline,Ask for more\",\"Comment|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:256",
+  "status": "built",
+  "backend": "module screen M16-S03 (/workforce/referrals/referral-acceptance-review)",
+  "note": "the doctor page opens this drawn screen as the module workbench M16-S03 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S056",
+  "kind": "form",
+  "drawn": "Referrals › Transition handover — fields [\"Patient\",\"Condition now|area\",\"Medicines|area\",\"Outstanding items|area\"]",
+  "screen": "apps/web/lib/app-shell/catalog.json:262",
+  "status": "built",
+  "backend": "module screen M16-S04 (/workforce/referrals/transition-handover)",
+  "note": "the doctor page opens this drawn screen as the module workbench M16-S04 from its 'Other screens' buttons (catalog.json); that workbench saves to its service"
+ },
+ {
+  "id": "2-S057",
+  "kind": "list",
+  "drawn": "Referrals › Referral follow-up — columns [\"Patient\",\"To\",\"Feedback\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S058",
+  "kind": "list",
+  "drawn": "Follow-ups › Follow-ups today — columns [\"Patient\",\"Purpose\",\"Time\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorFollowUps.tsx:64",
+  "status": "built",
+  "backend": "/api/scheduling/proxy/follow-ups, /api/scheduling/proxy/waitlist/page",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S059",
+  "kind": "form",
+  "drawn": "Follow-ups › Discharge planning — fields [\"Patient\",\"Expected date\",\"Needs at home|area\",\"Follow-up visit\",\"Medicines to take home|area\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S060",
+  "kind": "form",
+  "drawn": "Follow-ups › Discharge authorisation — fields [\"Patient\",\"Condition at discharge|Improved,Unchanged,Against advice\",\"Summary|area\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S061",
+  "kind": "list",
+  "drawn": "Clinical documents › Clinical documents — columns [\"Patient\",\"Document\",\"Date\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/AllWorkflows.tsx:28",
+  "status": "built",
+  "backend": "see component",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S062",
+  "kind": "list",
+  "drawn": "Clinical documents › Signature and amendment — columns [\"Patient\",\"Document\",\"Written\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S063",
+  "kind": "list",
+  "drawn": "Clinical documents › Archive and print — columns [\"Patient\",\"Document\",\"Signed\",\"State\"]",
+  "screen": null,
+  "status": "missing",
+  "backend": "none",
+  "note": "no component found for this drawn screen title"
+ },
+ {
+  "id": "2-S064",
+  "kind": "list",
+  "drawn": "My workday › My workday — columns [\"Time\",\"Activity\",\"Patient\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:3",
+  "status": "built",
+  "backend": "/api/hr/proxy/me/workday, /api/nursing/proxy/my-handovers, /api/nursing/proxy/my-tasks, /api/scheduling/proxy/appointments/day",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S065",
+  "kind": "list",
+  "drawn": "My workday › Notifications — columns [\"When\",\"Message\",\"Patient\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorNotifications.tsx:3",
+  "status": "partial",
+  "backend": "none",
+  "note": "rendered as drawn; GenericDrawn shows the drawn list with 'Not connected yet' (no service call for this screen)"
+ },
+ {
+  "id": "2-S066",
+  "kind": "form",
+  "drawn": "Preferences › Preferences — fields [\"Language|English,Français\",\"Start page|My work,Patient queue\",\"Text size|Standard,Large\",\"Notify me of results|Yes,Critical only\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx:55",
+  "status": "built",
+  "backend": "/api/clinical/my-capabilities, /api/hr/proxy/me/workday",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-S067",
+  "kind": "list",
+  "drawn": "Help › Help — columns [\"Task\",\"Where\",\"Time\",\"State\"]",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHelp.tsx:3",
+  "status": "built",
+  "backend": "see component",
+  "note": "rendered as drawn; wired to its service in this page"
+ },
+ {
+  "id": "2-X001",
+  "kind": "action",
+  "drawn": "Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the r",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:29",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X002",
+  "kind": "action",
+  "drawn": "Not connected yet: booking from this page has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:39",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X003",
+  "kind": "action",
+  "drawn": "Not connected yet: the handover service keeps no stability for a patient.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:46",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X004",
+  "kind": "action",
+  "drawn": "Not connected yet: a doctor's task to a colleague has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:47",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X005",
+  "kind": "action",
+  "drawn": "Not connected yet: questions on a handover have no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:47",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X006",
+  "kind": "action",
+  "drawn": "Not connected yet: sending to support has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHelp.tsx:17",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X007",
+  "kind": "action",
+  "drawn": "Not connected: document store",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorIncidents.tsx:40",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X008",
+  "kind": "action",
+  "drawn": "Not connected yet: this drawn command is not wired to the beds service in this round.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:88",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X009",
+  "kind": "action",
+  "drawn": "Not connected yet: the record number and latest vital signs are not sent with the list.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:89",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X010",
+  "kind": "action",
+  "drawn": "Not connected",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx:6",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X011",
+  "kind": "action",
+  "drawn": "Not connected: the doctor's bedside check has no service of its own yet. The blood bank's bedside verification records it.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx:25",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X012",
+  "kind": "action",
+  "drawn": "Not connected yet: the phone app view of the profile is not built for the doctor.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx:46",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X013",
+  "kind": "action",
+  "drawn": "Not connected yet: your last sign-in and signed-in devices have no read.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx:58",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X014",
+  "kind": "action",
+  "drawn": "Not connected yet: the task service takes a new task from the head of department, with a ward and a task kind; a doctor's task to a colleague has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:47",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X015",
+  "kind": "action",
+  "drawn": "Not connected yet: the task service has no repeating tasks.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X016",
+  "kind": "action",
+  "drawn": "Not connected yet: the task service has no reminder.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X017",
+  "kind": "action",
+  "drawn": "Not connected yet: the task service keeps no comments.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X018",
+  "kind": "action",
+  "drawn": "Not connected yet: patient-safety incident reporting has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:51",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X019",
+  "kind": "action",
+  "drawn": "Not connected yet: a doctor's task to a colleague has no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTeam.tsx:38",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X020",
+  "kind": "action",
+  "drawn": "Not connected yet: messages have no service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTeam.tsx:39",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X021",
+  "kind": "action",
+  "drawn": "Not connected yet: the plan of your day (ward round, clinic, breaks) has no read.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:45",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X022",
+  "kind": "action",
+  "drawn": "Not connected yet: leave and swap requests have no service for the doctor.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:45",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X023",
+  "kind": "action",
+  "drawn": "Not connected yet: this drawn screen is not wired to its service in this round.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/GenericDrawn.tsx:24",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X024",
+  "kind": "action",
+  "drawn": "Not connected: PIN re-check service.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/PatientActions.tsx:53",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X025",
+  "kind": "action",
+  "drawn": "Not connected yet: duty swaps have no service for the doctor.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:35",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X026",
+  "kind": "action",
+  "drawn": "Not connected yet: the training and posts history has no read.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:44",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X027",
+  "kind": "action",
+  "drawn": "Not connected: there is no pay-query service for staff yet. Ask human resources in person.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:45",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X028",
+  "kind": "action",
+  "drawn": "Not connected: signed staff documents (contracts, letters, agreements, licences, training, reviews) have no read for staff yet.",
+  "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:46",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-X029",
+  "kind": "action",
+  "drawn": "Not connected yet.",
+  "screen": "apps/web/components/dashboards/doctor/pages/ReportsPage.tsx:35",
+  "status": "partial",
+  "backend": "none",
+  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+ },
+ {
+  "id": "2-W001",
+  "kind": "workflow",
+  "drawn": "Patient queue › More › Mark as did not attend (WAITING/CALLED → REMOVED, reason 'Did not attend')",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorPatientQueue.tsx",
+  "status": "built",
+  "backend": "POST /api/clinical/triage/consultation/queue/{entryId} REMOVE → clinical-core ConsultationJdbc.act (consultation_audit, idempotent commandId)",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W002",
+  "kind": "workflow",
+  "drawn": "Results inbox › Review result › Call the patient back: Phone, Message, Record the call",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx",
+  "status": "built",
+  "backend": "POST /api/clinical/triage/patient-calls → clinical-core PatientCallHttpHandler V800/R800 (append-only, consultation_audit + outbox patient.call.recorded, idempotent commandId)",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W003",
+  "kind": "workflow",
+  "drawn": "Write handover › Shift, Ward, General message, per patient Waiting for",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx",
+  "status": "built",
+  "backend": "POST /api/nursing/proxy/handovers/ward → clinical-core NursingHandoverJdbc.submitWard (V515); without a ward the per-patient handover is sent and these fields stay off with the reason",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W004",
+  "kind": "workflow",
+  "drawn": "Handover › Make a task",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx",
+  "status": "built",
+  "backend": "opens Tasks (M10-S02), whose New task saves through POST /api/nursing/proxy/encounters/{id}/tasks or wards/{id}/tasks",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W005",
+  "kind": "workflow",
+  "drawn": "Tasks › task detail › Report as incident",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx",
+  "status": "built",
+  "backend": "opens Incidents (M40-S02) → POST /api/incidents/proxy/reports (clinical-core V514)",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W006",
+  "kind": "workflow",
+  "drawn": "Team & roster › Area column",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTeam.tsx",
+  "status": "built",
+  "backend": "GET /api/hr/proxy/staff-directory department; phone still not sent (staff phone exposure not decided)",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W007",
+  "kind": "workflow",
+  "drawn": "Inpatients › stay drawer › Latest vital signs",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx",
+  "status": "built",
+  "backend": "GET /api/clinical/longitudinal/{patient}/{encounter}/observations?code=…&limit=1",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W008",
+  "kind": "workflow",
+  "drawn": "My profile › Schedule › Swap a duty",
+  "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx",
+  "status": "built",
+  "backend": "opens Team & roster › Cover & swaps (M24-S04), which sends hr roster-swaps",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-W009",
+  "kind": "workflow",
+  "drawn": "Orders › Bedside transfusion check",
+  "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx",
+  "status": "built",
+  "backend": "M15 unit action BEDSIDE_CHECK (already wired; leftover 'Not connected' text is unused)",
+  "note": "wired 19 Dec; unverified in a signed-in browser"
+ },
+ {
+  "id": "2-B001",
+  "kind": "workflow",
+  "drawn": "Inpatients › Transfer coordination › Reason, Condition and care during the move, Escort (backend)",
+  "screen": null,
+  "status": "partial",
+  "backend": "GET/POST /api/v1/clinical/adt/encounters/{id}/transfer-details (V801/R801, beds proxy transfer-details/{id}); screen not yet wired (web freeze)",
+  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+ },
+ {
+  "id": "2-B002",
+  "kind": "workflow",
+  "drawn": "Team & roster › Phone column: work phone (backend)",
+  "screen": null,
+  "status": "partial",
+  "backend": "GET /api/v1/hr/staff-directory workPhone, setting staff_work_phone_in_directory default 1; screen not yet wired (web freeze)",
+  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+ },
+ {
+  "id": "2-B003",
+  "kind": "workflow",
+  "drawn": "My profile › My pay › Ask HR about my pay (backend)",
+  "screen": null,
+  "status": "partial",
+  "backend": "POST /api/v1/hr/me/requests kind PAY_QUERY (V1461); screen not yet wired (web freeze)",
+  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+ }
+]

@@ -550,6 +550,19 @@ public class DispenseService {
  }
 
  public List<Map<String,Object>> queue(Actor a){
+  List<Map<String,Object>> rows=queueRows(a);
+  // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
+  // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
+  Map<Object,String> states=new HashMap<>();
+  for(Map<String,Object> r:rows){
+   Object p=r.get("patientRef");
+   String st=p==null?"UNKNOWN":states.computeIfAbsent(p,k->{try{return authority.allergyState(a,Db.uuid(k));}catch(RuntimeException e){return "UNKNOWN";}});
+   r.put("allergyState",st);
+   r.put("allergyOnRecord","HAS_ALLERGIES".equals(st)?Boolean.TRUE:"NO_KNOWN_ALLERGIES".equals(st)?Boolean.FALSE:null);
+  }
+  return rows;
+ }
+ private List<Map<String,Object>> queueRows(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
    "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
@@ -558,7 +571,9 @@ public class DispenseService {
    "(SELECT h.status FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_status,"+
    "(SELECT h.reason FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_reason,"+
    "(SELECT q.status FROM "+S+"order_questions q WHERE q.cell_id=o.cell_id AND q.facility_id=o.facility_id AND q.order_ref=o.order_ref ORDER BY q.asked_at DESC LIMIT 1) AS question_status,"+
-   "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision "+
+   "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision,"+
+   // Queue flag (drawn chip Counselling): the patient has counselling waiting at the pharmacy.
+   "EXISTS(SELECT 1 FROM "+S+"counselling_records c WHERE c.cell_id=o.cell_id AND c.facility_id=o.facility_id AND c.patient_ref=o.patient_ref AND c.status='WAITING') AS counselling_required "+
    "FROM "+S+"order_feed o LEFT JOIN LATERAL (SELECT d.status,d.dispense_id FROM "+S+"dispenses d "+
    "WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
    "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));

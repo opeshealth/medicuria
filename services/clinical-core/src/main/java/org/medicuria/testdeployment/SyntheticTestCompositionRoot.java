@@ -184,7 +184,7 @@ public final class SyntheticTestCompositionRoot {
   org.medicuria.registration.PatientExistenceAccess.ScopedConnections existenceScope=a->scoped.forActor(a).open();
   var triageGate=new org.medicuria.triage.TriagePatientGate(actor->org.medicuria.registration.PatientExistenceAccess.forCaller(existenceScope,actor));
   var coordinator=new org.medicuria.triage.TriageCommandCoordinator(triagePort,triageGate);
-  var emergency=new org.medicuria.triage.EmergencyIntakeHttpHandler(bearer,new org.medicuria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
+  var emergency=new org.medicuria.triage.EmergencyIntakeHttpHandler(bearer,new org.medicuria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock).withEvidence(evidence::resolve);
   // M03 queue, intake, assessment and handover: the production triage handlers, dispatched as ProductionRouter dispatches them.
   var acuity=new org.medicuria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
   var reader=new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort);
@@ -229,6 +229,12 @@ public final class SyntheticTestCompositionRoot {
   // V640 emergency shift handover, same handler as production.
   var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.forActor(a).open()),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
+  var patientCalls=new org.medicuria.triage.PatientCallHttpHandler(bearer,a->new org.medicuria.triage.PatientCalls(()->scoped.forActor(a).open()),evidence::resolve,clock);
+  var preAlerts=new org.medicuria.triage.PreAlertHttpHandler(bearer,a->new org.medicuria.triage.PreAlerts(()->scoped.forActor(a).open()),facilityZone::of,clock);
+  // V710/V711 emergency case events and settings, same handler as production.
+  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.forActor(a).open()),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
+    a->new org.medicuria.triage.EmergencySettings(()->scoped.forActor(a).open()),facilityZone::of,clock);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,identifierStore,evidence::resolve,clock);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock)
@@ -244,6 +250,9 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
    else if(org.medicuria.triage.ResuscitationHttpHandler.handles(p))resuscitations.handle(x);
    else if(org.medicuria.triage.ShiftHandoverHttpHandler.handles(p))shiftHandovers.handle(x);
+   else if(org.medicuria.triage.PatientCallHttpHandler.handles(p))patientCalls.handle(x);
+   else if(org.medicuria.triage.EmergencyCaseEventHttpHandler.handles(p))emergencyCaseEvents.handle(x);
+   else if(org.medicuria.triage.PreAlertHttpHandler.handles(p))preAlerts.handle(x);
    else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
@@ -254,6 +263,7 @@ public final class SyntheticTestCompositionRoot {
    routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock).withPaymentClearance(clearance)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put(org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.PATH,marked(new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,scoped,clock)));
+  routes.put(org.medicuria.longitudinal.ConsultationSummaryHttpHandler.PATH,marked(new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.forActor(a).open(),facilityZone::of,clock)));
   var projection=new org.medicuria.facility.BedProjectionStatus(clock);
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
   // V494 nurse shift assignments, as ProductionCompositionRoot wires them (ward manager assigns; "my patients" reads the assigned beds' occupants).

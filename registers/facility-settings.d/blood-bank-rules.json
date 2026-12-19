@@ -1,0 +1,59 @@
+[
+ {
+  "key": "blood_expiry_warning_days",
+  "module": "M15",
+  "labelEn": "Days before expiry a unit is flagged",
+  "labelFr": "Jours avant péremption pour l'alerte",
+  "type": "INTEGER",
+  "default": 7,
+  "min": 1,
+  "max": 42,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Common blood bank practice (AABB Technical Manual): flag units in the last week of shelf life so they are used first. Change needs a second person (M15 is two-person)."
+ },
+ {
+  "key": "blood_reservation_hold_hours",
+  "module": "M15",
+  "labelEn": "Hours a crossmatched reservation is kept",
+  "labelFr": "Heures de conservation d'une réservation",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Common blood bank practice: a crossmatched unit is held about 24 hours before it returns to stock. Shown as holdUntil on the reservation."
+ },
+ {
+  "key": "blood_screening_tests_required",
+  "module": "M15",
+  "labelEn": "Screening tests every unit needs before release",
+  "labelFr": "Tests de dépistage requis avant libération",
+  "type": "CODES",
+  "default": [
+   "HIV",
+   "HBSAG",
+   "HCV",
+   "SYPHILIS"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO, Screening donated blood for transfusion-transmissible infections (2010): HIV, hepatitis B, hepatitis C and syphilis as the minimum. Screen review refuses a unit lacking a result for any listed test (screening_incomplete)."
+ }
+]

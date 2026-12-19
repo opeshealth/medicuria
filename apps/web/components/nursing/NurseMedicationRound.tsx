@@ -28,6 +28,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
@@ -187,6 +188,12 @@ export function NurseMedicationRound(){
   setForm(f=>({...f,amt:"",tm:nowHHMM(),site:"",lr:"",wid:"",why:"",tryAt:"",esc:"",hold:""}));
   if(typeof window!=="undefined")window.scrollTo(0,0);
  };
+ // A patient handed over from another screen (the ward record's Record a dose) opens at once, as the doctor workbench does (takeActivePatient).
+ const handedOnce=useRef(false);
+ useEffect(()=>{if(handedOnce.current)return;handedOnce.current=true;const h=takeActivePatient();
+  if(h&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(h.patient))start(h.patient.toLowerCase());
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const back=()=>{clearPin();setCur(null);setOpen("");setMode("");void loadWork(true);};
  const waiting=(d:Due)=>!given[d.doseId]&&!stops[d.doseId]&&!later[d.doseId];
  const next=()=>{const items=(work?.items??[]).filter(d=>waiting(d)&&d.patientId!==cur);const d=items.find(x=>x.overdue)??items[0];

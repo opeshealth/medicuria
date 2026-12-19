@@ -52,6 +52,18 @@ public final class PatientPorts {
   QueueStatusSource UNAVAILABLE=(c,f,s)->{throw new Problem("queue_status_unavailable");};
  }
 
+ /** M02 scheduling: the subject's booked appointments (past and cancelled included), read through scheduling's api.
+  * Each row: id, serviceCode, status, at (ISO instant). Until an adapter is configured it refuses, and the portal shows its own requests. */
+ /** M32 consent before a release to the patient portal. Throws Problem consent_not_given or consent_check_unavailable; never guesses. */
+ public interface ReleaseConsentSource {
+  void require(UUID cell,UUID facility,UUID subject);
+  ReleaseConsentSource UNAVAILABLE=(c,f,s)->{throw new Problem("consent_check_unavailable");};
+ }
+ public interface AppointmentHistorySource {
+  List<Map<String,Object>> history(UUID cell,UUID facility,UUID subject);
+  AppointmentHistorySource UNAVAILABLE=(c,f,s)->{throw new Problem("scheduling_history_unavailable");};
+ }
+
  @Configuration(proxyBeanMethods=false)
  public static class Defaults {
   @Bean @ConditionalOnMissingBean QueueStatusSource unavailableQueueStatus(){return QueueStatusSource.UNAVAILABLE;}

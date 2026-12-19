@@ -49,6 +49,16 @@ public class Api {
  public ResponseEntity<Object> importVersion(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TerminologyService.ImportRequest b,@AuthenticationPrincipal Jwt j){
   return out(terms.importVersion(actor(j),key(k),id,req(b)));
  }
+ /** Drawing 15: one local term added through a new checked version (Idempotency-Key replays). */
+ @PostMapping("/code-systems/{id}/terms")
+ public ResponseEntity<Object> addTerm(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TerminologyService.TermAdd b,@AuthenticationPrincipal Jwt j){
+  return out(terms.addTerm(actor(j),key(k),id,req(b)));
+ }
+ /** Drawing 15: one term set DEPRECATED (never removed) through a new checked version. */
+ @PostMapping("/code-systems/{id}/terms/{code}/retirement")
+ public ResponseEntity<Object> retireTerm(@PathVariable UUID id,@PathVariable String code,@RequestHeader(value=K,required=false)String k,@RequestBody TerminologyService.TermRetire b,@AuthenticationPrincipal Jwt j){
+  return out(terms.retireTerm(actor(j),key(k),id,code,req(b)));
+ }
  @GetMapping("/concepts")
  public ResponseEntity<Map<String,Object>> search(@RequestParam(required=false)UUID systemId,@RequestParam(required=false)UUID versionId,@RequestParam(required=false)String q,
    @RequestParam(required=false)String status,@RequestParam(defaultValue="false")boolean includeInactive,@RequestParam(defaultValue="0")int page,

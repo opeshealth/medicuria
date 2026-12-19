@@ -5,7 +5,7 @@
  * the purpose and the state, or "Free — book this time"); a patient opens the appointment detail (drawn generic screen).
  *
  * Read: the scheduling service's appointments over the seven drawn days (/api/scheduling/proxy/appointments/day, at most 100). Free times and
- * the purpose of a visit are not sent by the service: drawn with the reason. Booking from here has no service yet: drawn, disabled.
+ * the purpose of a visit are not sent by the service: drawn with the reason. Book appointment books through the scheduling service (resource, free slot, checked patient identity; one key per intent).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,MoveRight,User,Ban} from "lucide-react";

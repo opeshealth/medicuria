@@ -9,7 +9,7 @@ import {MERGE_DECISION_REASONS} from "../../lib/registry/governed-codes";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
-import {phaseOf,codeWords,day} from "../support-clinics/register/http";
+import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row} from "../support-clinics/register/types";
 import {showTime} from "../../lib/facility-profile";
 
@@ -88,21 +88,250 @@ const waitlist:Conn={
  acts:{a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version},idempotencyKey:key}))},
 };
 
+/* ---------- M31 documents: workbench, signing and amendment, archive and print ---------- */
+/** One document of the M31 archive listing (DocumentPrintService.view). */
+type M31Doc={itemId:string;title?:string|null;status:string;itemVersion:number;documentVersion?:number|null;language?:string|null;
+ signedAt?:string|null;printCount?:number|null;printRefusal?:string|null;signatureRef?:string|null;patientRef?:string|null};
+const OPS="/api/operations/proxy/M31/documents";
+const m31State=(s:string,draft:"NEW"|"PENDING")=>s==="DOCUMENT_DRAFT"?draft:s==="DOCUMENT_SIGNED"?"DONE":s==="DOCUMENT_AMENDED"?"CLOSED":"OPEN";
+async function m31Docs(status:string|null,signal?:AbortSignal):Promise<{ok:true;docs:M31Doc[]}|{ok:false;res:ListResult}>{
+ const docs:M31Doc[]=[];
+ for(let offset=0;offset<400;offset+=100){
+  const r=await http<M31Doc[]>("GET",OPS+"?limit=100&offset="+offset+(status?"&status="+status:""),{signal});
+  if(!r.ok)return {ok:false,res:{ok:false,phase:phaseOf(r.status,r.error)}};
+  if(!Array.isArray(r.data))return {ok:false,res:{ok:false,phase:"unavailable"}};
+  docs.push(...r.data);
+  if(r.data.length<100)break;
+ }
+ return {ok:true,docs};
+}
+const docRow=(d:M31Doc,draft:"NEW"|"PENDING",values:Record<string,string>):Row=>({id:d.itemId,ref:d.title??recordNumber(d.itemId),
+ state:m31State(d.status,draft),version:d.itemVersion,at:d.signedAt??undefined,patientRef:d.patientRef??undefined,values});
+const m31Link=link("M31-S06");
+const workbench:Conn={
+ why:b("The document service did not give the documents being written.","Le service des documents n'a pas donné les documents en cours de rédaction."),link:link("M31-S04"),
+ actWhy:b("A document is written on its published template and marked ready in the document workbench of the forms service, where its content is stored.","Un document se rédige sur son modèle publié et se marque prêt dans le poste des documents du service des formulaires, où son contenu est enregistré."),
+ list:async({signal})=>{const r=await m31Docs("DOCUMENT_DRAFT",signal);if(!r.ok)return r.res;
+  return {ok:true,rows:r.docs.map(d=>docRow(d,"NEW",{f0:d.patientRef?recordNumber(d.patientRef):"",f1:d.title??"",f2:"",f3:d.language??""}))};},
+};
+/** The paper copy: the service records the release and its copy number first, then gives the page to print. Never printed without a number. */
+function printPage(html:string){
+ if(typeof window==="undefined")return;
+ const url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+ const w=window.open(url,"_blank","noopener=no");
+ if(w)w.addEventListener("load",()=>{w.focus();w.print();},{once:true});
+ setTimeout(()=>URL.revokeObjectURL(url),60_000);
+}
+const signing:Conn={
+ why:b("The document service did not give the documents waiting for a signature.","Le service des documents n'a pas donné les documents en attente de signature."),link:m31Link,
+ actWhy:b("Signing needs the signer's credential and the stored content digest, and an amendment needs its new content stored first; the signing panel of the document archive does both. The original signed version is never changed: an amendment is a new version with its reason.","La signature demande l'identifiant du signataire et l'empreinte du contenu enregistré, et un avenant demande d'abord d'enregistrer son nouveau contenu ; le panneau de signature des archives fait les deux. La version signée d'origine n'est jamais modifiée : un avenant est une nouvelle version avec son motif."),
+ list:async({signal})=>{const r=await m31Docs(null,signal);if(!r.ok)return r.res;
+  return {ok:true,rows:r.docs.map(d=>docRow(d,"PENDING",{f0:d.title??"",f1:d.signatureRef?codeWords(d.signatureRef.split(":")[0]):"",f2:""}))};},
+};
+const archive:Conn={
+ why:b("The document service did not give the signed documents.","Le service des documents n'a pas donné les documents signés."),link:m31Link,
+ actWhy:b("Releasing a document to the patient is recorded from the document archive, which shows who receives it.","La remise d'un document au patient s'enregistre depuis les archives des documents, qui montrent qui le reçoit."),
+ list:async({signal})=>{const r=await m31Docs("DOCUMENT_SIGNED",signal);if(!r.ok)return r.res;
+  return {ok:true,rows:r.docs.map(d=>({...docRow(d,"PENDING",{f0:d.title??"",f1:d.patientRef?recordNumber(d.patientRef):"",f2:d.documentVersion!=null?String(d.documentVersion):"",f3:day(d.signedAt)})}))};},
+ acts:{
+  a0:async(row,v,key)=>{
+   const d=await http<M31Doc>("GET",OPS+"/"+row.id);
+   if(!d.ok)return {ok:false,status:d.status,error:d.error};
+   if(d.data.printRefusal)return {ok:false,status:409,error:d.data.printRefusal};
+   const r=await http<{html?:string;copyNumber?:number}>("POST",OPS+"/"+row.id+"/print-releases",{key,body:{documentVersion:d.data.documentVersion,
+    expectedVersion:d.data.itemVersion,printPurpose:(v.why??"").trim(),printKind:(d.data.printCount??0)===0?"ORIGINAL":"COPY",commandId:key}});
+   if(!r.ok)return {ok:false,status:r.status,error:r.error};
+   if(typeof r.data?.html==="string")printPage(r.data.html);
+   return {ok:true};
+  },
+  // Release to patient: an M18 release request, checked against the patient's consent (M32) and approved by a different person in the portal.
+  a1:async(row,v,key)=>{
+   if(!row.patientRef)return {ok:false,status:422,error:"patient_record_missing"};
+   const r=await http("POST","/api/patient-portal/proxy/releases",{key,body:{subjectRef:row.patientRef,resourceRef:"m31-document:"+row.id}});
+   return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
+  },
+ },
+};
+
+/* ---------- M06 readings to verify: the quarantine of untrusted readings, decided by a different person ---------- */
+type QPage={items:Quarantine[];nextCursor:string|null};
+type Quarantine={quarantineId:string;patientId:string;operation:string;code:string;unit:string|null;reason:string;status:string;at:string};
+const resolution:FieldDef={k:"resolutionCode",en:"Resolution code (capitals, digits, underscore)",fr:"Code de résolution (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+const resolve=(release:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
+ const code=(v.resolutionCode??"").trim();
+ if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code))return {ok:false,status:422,error:"invalid_resolution"};
+ const r=await http("POST","/api/clinical/observation-governance/quarantine/"+row.id+"/resolve",{key,body:{release,resolutionCode:code}});
+ return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
+};
+const obsverify:Conn={
+ why:b("The observation service did not give the readings waiting to be verified.","Le service des constantes n'a pas donné les mesures en attente de vérification."),
+ actWhy:b("Measuring again and verifying the new value are done from the observation screen of the patient; a verified reading is re-entered there once.","Mesurer à nouveau et vérifier la nouvelle valeur se font depuis l'écran des constantes du patient ; une mesure vérifiée y est ressaisie une fois."),
+ actFields:{a0:[resolution],a1:[resolution]},
+ list:async({signal})=>{
+  const rows:Row[]=[];let after:string|null=null;
+  for(let i=0;i<4;i++){
+   const r:Http<QPage>=await http<QPage>("GET","/api/clinical/observation-governance/quarantine?limit=50"+(after?"&afterId="+after:""),{signal});
+   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
+   rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:recordNumber(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
+    values:{f0:"",f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
+   after=r.data.nextCursor;if(!after)break;
+  }
+  return {ok:true,rows};
+ },
+ acts:{a0:resolve(true),a1:resolve(false)},
+};
+
+/* ---------- M07 allergy status corrections waiting for a second person (the reconciliation checker worklist) ---------- */
+type Recon={reconciliationId:string;patientId:string;contextType:string;declaredState:string;preparedAt:string;lineCount:number;preparedByMe:boolean};
+const refuseCode:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+const allergyDecide=(confirm:boolean)=>async(row:Row,v:Record<string,string>,key:string):Promise<ActResult>=>{
+ const reasonCode=(v.reasonCode??"").trim();
+ if(!confirm&&!/^[A-Z][A-Z0-9_]{2,63}$/.test(reasonCode))return {ok:false,status:422,error:"reason_required"};
+ const r=await http("POST","/api/allergies/proxy/decide/"+row.id,{key,body:confirm?{commandId:key,decision:"CONFIRM"}:{commandId:key,decision:"REJECT",reasonCode}});
+ return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
+};
+const allergyfix:Conn={
+ why:b("The allergy service did not give the corrections waiting for a second person.","Le service des allergies n'a pas donné les corrections en attente d'une seconde personne."),
+ actWhy:b("A correction is asked for from the allergy list of the patient's record, where the entries to change are chosen.","Une correction se demande depuis la liste des allergies du dossier du patient, où les entrées à modifier sont choisies."),
+ actFields:{a1:[refuseCode]},
+ list:async()=>{
+  const r=await http<{reconciliations:Recon[]}>("GET","/api/allergies/proxy/pending");
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:recordNumber(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
+   values:{f0:"",f1:String(x.lineCount),f2:codeWords(x.declaredState),f3:codeWords(x.contextType)}}))};
+ },
+ acts:{a0:allergyDecide(true),a1:allergyDecide(false)},
+};
+
+/* ---------- M22 stores: transfers between stores and returns waiting for a decision (contracts/openapi/medicuria-operations-m22-transfers-returns-v1.yaml) ---------- */
+type Transfer={transferId:string;sku:string|null;title:string|null;lot:string|null;fromBin:string|null;toBin:string|null;quantity:number;
+ referenceCode:string|null;state:string;dispatchedAt:string|null;receivedAt:string|null;transferredAt:string|null};
+const STORES="/api/operations/proxy/M22/stores";
+const transfers:Conn={
+ why:b("The stores service did not give the transfers.","Le service des magasins n'a pas donné les transferts."),link:link("M22-S04"),
+ actWhy:b("A transfer is sent with its lot, bin and quantity from the item in the stores workbench; a shortage is settled there with a count adjustment.","Un transfert s'envoie avec son lot, son emplacement et sa quantité depuis l'article dans le poste des magasins ; un manque s'y règle par un ajustement d'inventaire."),
+ list:async({signal})=>{
+  const r=await http<Transfer[]>("GET",STORES+"/office/transfers?limit=200",{signal});
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.map(t=>({id:t.transferId,ref:t.referenceCode??recordNumber(t.transferId),state:t.state==="IN_TRANSIT"?"SENT":"DONE",
+   at:t.transferredAt??t.dispatchedAt??undefined,values:{f0:t.fromBin??"",f1:t.toBin??"",f2:[t.title??t.sku??"",String(t.quantity)].filter(Boolean).join(" × "),f3:t.lot??""}}))};
+ },
+ acts:{a1:async(row,v,key)=>{const r=await http("POST",STORES+"/office/transfers/"+row.id+"/receive",{key,body:{commandId:key,note:(v.why??"").trim()||null}});
+  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};}},
+};
+type Return={movementId:string;itemId:string;referenceCode:string|null;unitRef:string|null;conditionCode:string|null;lot:string|null;bin:string|null;
+ quantity:number;heldQuantity:number;returnedAt:string|null};
+const returns:Conn={
+ why:b("The stores service did not give the returns waiting for a decision.","Le service des magasins n'a pas donné les retours en attente de décision."),link:link("M22-S04"),
+ actWhy:b("A return is recorded with its condition in the stores workbench; disposal or a return to the supplier is decided there.","Un retour s'enregistre avec son état dans le poste des magasins ; l'élimination ou le renvoi au fournisseur s'y décident."),
+ list:async({signal})=>{
+  const r=await http<Return[]>("GET",STORES+"/reports/returns-review?limit=200",{signal});
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.map(x=>({id:x.movementId,ref:x.referenceCode??recordNumber(x.movementId),state:"PENDING",at:x.returnedAt??undefined,
+   values:{f0:x.unitRef?codeWords(x.unitRef):"",f1:x.bin??"",f2:String(x.heldQuantity||x.quantity)+(x.lot?" · "+x.lot:""),f3:x.conditionCode?codeWords(x.conditionCode):""}}))};
+ },
+ actFields:{a0:[{k:"note",en:"What was checked (at least 5 characters)",fr:"Ce qui a été vérifié (au moins 5 caractères)",type:"area",req:true,opts:[]}]},
+ // A person other than the returner and the inspector releases the hold to stock (the service refuses otherwise).
+ acts:{a0:async(row,v,key)=>{const r=await http("POST",STORES+"/returns/"+row.id+"/disposition",{key,body:{outcome:"RESTOCK",referenceCode:row.ref??row.id,
+  narrative:(v.note??"").trim(),commandId:key}});
+  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};}},
+};
+
+/* ---------- M01 registry: facility-wide possible duplicate pairs (GET patients/duplicate-pairs) ---------- */
+type Pair={firstPatientId:string;secondPatientId:string;candidateRevision:number;basis:string};
+const evidenceField:FieldDef={k:"evidenceRef",en:"Evidence document reference",fr:"Référence de la pièce justificative",type:"text",req:true,opts:[]};
+const duplicates:Conn={
+ why:b("The registry did not give the possible duplicate patients.","Le registre n'a pas donné les doublons possibles."),link:link("M01-S06"),
+ actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
+ actFields:{a0:[evidenceField]},
+ list:async()=>{
+  const r=await bff<{pairs:Pair[]}>("registry","GET","duplicate-pairs");
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,state:"NEW",
+   values:{f0:"",f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
+ },
+ // The second record is merged into the first; a different person decides the merge in Merge approval and history.
+ acts:{a0:async(row,v,key)=>{
+  const [target,source]=row.id.split(":");
+  const ev=(v.evidenceRef??"").trim();
+  if(!/^[A-Za-z0-9:._\/-]{8,200}$/.test(ev))return {ok:false,status:422,error:"invalid_evidence"};
+  const r=await bff("registry","POST","merge-request",{body:{commandId:key,sourcePatientId:source,targetPatientId:target,evidenceRef:ev},idempotencyKey:key});
+  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};}},
+};
+
+/* ---------- M06 observation corrections waiting for a second person (V962 worklist; decided in the patient's record) ---------- */
+type Correction={correctionId:string;priorId:string;patientId:string;encounterId:string;code:string;unit:string|null;correctedValue:string;
+ measuredAt:string|null;status:string;recordedBy:string;recordedAt:string};
+const encounters=new Map<string,string>();
+/** One lifecycle command on the patient's record, at the record's current revision. The service refuses the author (second person). */
+async function lifecycle(row:Row,operation:string,inputs:Record<string,string>,key:string):Promise<ActResult>{
+ const enc=encounters.get(row.id);
+ if(!row.patientRef||!enc)return {ok:false,status:404,error:"not_found"};
+ const base="/api/clinical/longitudinal/"+row.patientRef+"/"+enc;
+ const s=await http<{data?:{revision?:number}}>("GET",base+"/summary");
+ if(!s.ok)return {ok:false,status:s.status,error:s.error};
+ const rev=s.data?.data?.revision;
+ if(typeof rev!=="number")return {ok:false,status:503,error:"unavailable"};
+ const r=await http("POST",base+"/observation-lifecycle",{key,body:{commandId:key,expectedRevision:rev,operation,inputs}});
+ return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
+}
+const obsfix:Conn={
+ why:b("The observation service did not give the corrections waiting for a second person.","Le service des constantes n'a pas donné les corrections en attente d'une seconde personne."),
+ actWhy:b("A reading is corrected from the observation screen of the patient, where the reading to replace is chosen; the original reading is never changed.","Une constante se corrige depuis l'écran des constantes du patient, où la mesure à remplacer est choisie ; la mesure d'origine n'est jamais modifiée."),
+ list:async({signal})=>{
+  const r=await http<{items:Correction[]}>("GET","/api/clinical/observation-governance/corrections?limit=200",{signal});
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.items.map(c=>{encounters.set(c.correctionId,c.encounterId);
+   return {id:c.correctionId,ref:recordNumber(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
+    values:{f0:"",f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
+ },
+ acts:{
+  a0:(row,v,key)=>lifecycle(row,"observation.verify_correction",{observationId:row.id},key),
+  a1:(row,v,key)=>{const why=(v.why??"").trim();if(!why)return Promise.resolve({ok:false,status:422,error:"reason_required"});
+   return lifecycle(row,"observation.reject",{observationId:row.id,reason:why},key);},
+ },
+};
+
+/* ---------- M08 medication reassessment: orders whose review is due (hospital setting medication.review_after_hours) ---------- */
+type DueOrder={orderId:string;patientId:string;status:string;version:number;medication:string|null;updatedAt:string;startedAt:string|null;reviewDueAt:string};
+const stopReason21:FieldDef={k:"reasonCode",en:"Reason code (capitals, digits, underscore)",fr:"Code du motif (majuscules, chiffres, souligné)",type:"text",req:true,opts:[]};
+const MED="/api/medication/proxy/";
+const medreassess:Conn={
+ why:b("The prescribing service did not give the orders due for review.","Le service de prescription n'a pas donné les prescriptions à réévaluer."),
+ actWhy:b("Changing a dose or route is a new version of the order, written from the patient's orders with its safety checks.","Modifier une dose ou une voie crée une nouvelle version de la prescription, rédigée depuis les prescriptions du patient avec ses contrôles de sécurité."),
+ actFields:{a2:[stopReason21]},
+ list:async({signal})=>{
+  const r=await http<{items:DueOrder[]}>("GET",MED+"reviewDue",{signal});
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:recordNumber(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
+   values:{f0:"",f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
+ },
+ acts:{
+  // Continue: the prescriber records the reassessment; the order is unchanged.
+  a0:async(row,v,key)=>{const r=await http("POST",MED+"reassess/"+row.id,{key,body:{commandId:key}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
+  a2:async(row,v,key)=>{
+   const code=(v.reasonCode??"").trim();
+   if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)||row.version==null)return {ok:false,status:422,error:"reason_required"};
+   const r=await http("POST",MED+"transition/"+row.id,{key,body:{commandId:key,ifVersion:row.version,action:"DISCONTINUE",reasonCode:code,effectiveAt:new Date().toISOString()}});
+   return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
+  },
+ },
+};
+
 /* ---------- registers whose service has no list yet ---------- */
-const docWhy=b("No service lists the patient certificates, letters and slips written here: the documents of the operations service are governed forms, not patient documents.","Aucun service ne liste les certificats, lettres et attestations rédigés ici : les documents du service des opérations sont des formulaires gouvernés, pas des documents de patients.");
-const docAct=b("Writing, signing and releasing a patient document needs that service.","Rédiger, signer et remettre un document de patient demande ce service.");
 const CONNS_21:Conns={
- duplicates:none(b("The registry gives the duplicate candidates of one patient at a time, not a list of all pairs.","Le registre donne les doublons possibles d'un patient à la fois, pas une liste de toutes les paires."),
-  b("A pair is reported and judged from the registry workbench, which shows both records side by side.","Une paire se signale et se juge depuis le poste du registre, qui montre les deux dossiers côte à côte."),"M01-S06"),
+ duplicates,
  merges,
- workbench:none(docWhy,docAct),signing:none(docWhy,docAct),archive:none(docWhy,docAct),
- allergyfix:none(b("The allergy service has no list of status corrections waiting for a second person.","Le service des allergies n'a pas de liste de corrections de statut en attente d'une seconde personne."),b("An allergy status is corrected from the allergy list of the patient's record.","Le statut d'une allergie se corrige depuis la liste des allergies du dossier du patient.")),
- obsverify:none(b("No service lists device readings waiting for a nurse to verify them.","Aucun service ne liste les mesures d'appareils en attente de vérification par une infirmière."),b("Readings are verified from the observation screen of the patient.","Les mesures se vérifient depuis l'écran des constantes du patient.")),
- obsfix:none(b("The observation service has no list of corrections waiting for a second person.","Le service des constantes n'a pas de liste de corrections en attente d'une seconde personne."),b("An observation is corrected from the observation screen of the patient.","Une constante se corrige depuis l'écran des constantes du patient.")),
+ workbench,signing,archive,obsverify,allergyfix,
+ obsfix,medreassess,
  medfix:none(b("The administration service takes a correction for one dose but gives no list of corrections waiting.","Le service d'administration reçoit la correction d'une dose mais ne donne pas de liste de corrections en attente."),b("A dose record is corrected from the medication round of the patient, with a witness.","Un enregistrement de dose se corrige depuis la tournée des médicaments du patient, avec un témoin.")),
- medreassess:none(b("No service lists the orders that are due for review.","Aucun service ne liste les prescriptions à réévaluer."),b("An order is continued, changed or stopped from the patient's orders.","Une prescription se poursuit, se modifie ou s'arrête depuis les prescriptions du patient.")),
- availability,waitlist,
- transfers:none(b("The stores service gives office transfers, but the shape of that list is not documented, so it is not read here.","Le service des magasins donne les transferts du bureau, mais la forme de cette liste n'est pas documentée ; elle n'est donc pas lue ici."),b("A transfer is sent and received with its lot and quantity in the stores workbench.","Un transfert s'envoie et se reçoit avec son lot et sa quantité dans le poste des magasins."),"M22-S04"),
- returns:none(b("The stores service has a returns review report whose shape is not documented, so it is not read here.","Le service des magasins a un rapport de revue des retours dont la forme n'est pas documentée ; il n'est donc pas lu ici."),b("A return is accepted into stock or quarantine in the stores workbench, by a second person.","Un retour s'accepte en stock ou en quarantaine dans le poste des magasins, par une seconde personne."),"M22-S04"),
+ availability,waitlist,transfers,returns,
 };
 export {CONNS_21};

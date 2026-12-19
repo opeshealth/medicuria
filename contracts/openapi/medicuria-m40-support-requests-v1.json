@@ -1,0 +1,39 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Medicuria M40 support requests", "version": "1.0.0",
+    "description": "Any member of staff (m40:support_request, held by every job) sends a problem to IT from Help. It becomes an OPEN SEV4 incident in the reliability incidents queue, handled there by m40:incident_manage. Incident, timeline, request row, audit and outbox are one transaction (V609)."},
+  "paths": {
+    "/api/v1/reliability/support-requests": {
+      "post": {
+        "operationId": "fileSupportRequest",
+        "security": [{"bearer": []}],
+        "parameters": [{"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["description"],
+          "properties": {"description": {"type": "string", "minLength": 5, "maxLength": 500}, "page": {"type": ["string", "null"], "pattern": "^/[A-Za-z0-9/_.-]{0,199}$"}}}}}},
+        "responses": {
+          "201": {"description": "Filed. A retry with the same key replays this answer.", "content": {"application/json": {"schema": {"type": "object",
+            "required": ["id", "incidentId", "number", "status", "reportedAt"],
+            "properties": {"id": {"type": "string", "format": "uuid"}, "incidentId": {"type": "string", "format": "uuid"}, "number": {"type": "integer"}, "status": {"const": "OPEN"}, "reportedAt": {"type": "string", "format": "date-time"}}}}}},
+          "400": {"description": "invalid_support_request, idempotency_key_required or malformed_request"},
+          "403": {"description": "The caller lacks m40:support_request"},
+          "409": {"description": "idempotency_collision"}
+        }
+      }
+    },
+    "/api/v1/reliability/support-requests/mine": {
+      "get": {
+        "operationId": "mySupportRequests",
+        "security": [{"bearer": []}],
+        "responses": {
+          "200": {"description": "The caller's own requests, newest first, at most 50.", "content": {"application/json": {"schema": {"type": "object", "required": ["items"],
+            "properties": {"items": {"type": "array", "maxItems": 50, "items": {"type": "object", "properties": {
+              "id": {"type": "string", "format": "uuid"}, "incidentId": {"type": "string", "format": "uuid"}, "number": {"type": "integer"},
+              "status": {"enum": ["OPEN", "ACKNOWLEDGED", "MITIGATING", "MITIGATED", "RESOLVED"]}, "description": {"type": "string"}, "page": {"type": ["string", "null"]},
+              "reportedAt": {"type": "string", "format": "date-time"}, "acknowledgedAt": {"type": ["string", "null"], "format": "date-time"}, "resolvedAt": {"type": ["string", "null"], "format": "date-time"}}}}}}}}},
+          "403": {"description": "The caller lacks m40:support_request"}
+        }
+      }
+    }
+  },
+  "components": {"securitySchemes": {"bearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}}
+}

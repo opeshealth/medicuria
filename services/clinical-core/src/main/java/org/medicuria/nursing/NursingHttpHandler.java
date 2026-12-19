@@ -32,7 +32,7 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/policies","policy.list"),r("POST","/policies","policy.propose"),
   r("POST","/policies/("+U+")/review","policy.review"),r("POST","/policies/("+U+")/retire","policy.retire"),
   r("GET","/encounters/("+U+")/care-plans","plan.list"),r("POST","/encounters/("+U+")/care-plans","plan.create"),
-  r("GET","/care-plans-to-review","plan.reviewQueue"),r("GET","/care-plans/("+U+")","plan.get"),r("POST","/care-plans/("+U+")/draft-revision","plan.draft"),r("POST","/care-plans/("+U+")/publish","plan.publish"),
+  r("GET","/care-plans-to-review","plan.reviewQueue"),r("GET","/care-plan-counts","plan.counts"),r("GET","/care-plans/("+U+")","plan.get"),r("POST","/care-plans/("+U+")/draft-revision","plan.draft"),r("POST","/care-plans/("+U+")/publish","plan.publish"),
   r("POST","/care-plans/("+U+")/revisions","plan.revise"),r("POST","/care-plans/("+U+")/revisions/([1-9][0-9]{0,5})/decision","plan.decide"),r("POST","/care-plans/("+U+")/close","plan.close"),
   r("GET","/wards/("+U+")/tasks","task.ward"),r("GET","/encounters/("+U+")/tasks","task.encounter"),r("GET","/my-tasks","task.mine"),r("GET","/tasks-to-verify","task.verifyList"),
   r("GET","/tasks-assigned-by-me","task.assignedByMe"),r("GET","/my-completed-tasks","task.completedByMe"),r("POST","/wards/("+U+")/tasks","task.createWard"),r("POST","/tasks/("+U+")/accept","task.accept"),
@@ -173,6 +173,7 @@ public final class NursingHttpHandler implements HttpHandler {
      case "policy.retire"->{allow(body,Set.of(),Set.of());new NursingPolicyJdbc(conn,ref).retire(a,id,now);send(x,200,ok(Map.of("status","RETIRED")),rid);}
      // ---- care plans ----
      case "plan.list"->send(x,200,ok(Map.of("carePlans",new CarePlanJdbc(conn,ctx,ref).forEncounter(a,id))),rid);
+     case "plan.counts"->send(x,200,ok(Map.of("counts",new CarePlanJdbc(conn,ctx,ref).statusCounts(a))),rid);
      case "plan.reviewQueue"->send(x,200,ok(Map.of("carePlans",new CarePlanJdbc(conn,ctx,ref).awaitingDecision(a))),rid);
      case "plan.get"->send(x,200,ok(new CarePlanJdbc(conn,ctx,ref).get(a,id)),rid);
      case "plan.create"->{

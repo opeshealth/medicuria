@@ -521,6 +521,15 @@ public final class StockRequestService {
  // ---------------------------------------------------------------- department writes
  public Map<String, Object> createRequest(OperationWorkflow.Actor a, CreateRequest req) {
   a.require("m22:request");
+  return create(a, req, false);
+ }
+ /** Stock office raises a request for any active unit (drawn "Request what is below par"): m22:reorder instead of unit membership,
+  * audited as STOCK_REQUEST_CREATED_BY_OFFICE. Every other rule of a department request (routing, approvals, receipt) is unchanged. */
+ Map<String, Object> createForUnitByOffice(OperationWorkflow.Actor a, CreateRequest req) {
+  a.require("m22:reorder");
+  return create(a, req, true);
+ }
+ private Map<String, Object> create(OperationWorkflow.Actor a, CreateRequest req, boolean byOffice) {
   if (req == null) throw new WorkflowViolation("invalid_stock_request");
   String unit = unitCode(req.unitCode());
   String prio = priority(req.priority());
@@ -528,12 +537,16 @@ public final class StockRequestService {
   LocalDate needed = neededBy(req.neededBy());
   List<LineInput> lines = checkedLines(req.lines());
   requireCommand(req.commandId());
-  String hash = sha("create|" + unit + "|" + needed + "|" + prio + "|" + why + "|" + linesHash(lines) + "|" + req.submit());
+  String hash = sha((byOffice ? "office-create|" : "create|") + unit + "|" + needed + "|" + prio + "|" + why + "|" + linesHash(lines) + "|" + req.submit());
   return store.scoped(a, () -> {
    ensureUnits(a);
    String replay = replayNo(a, req.commandId(), hash);
    if (replay != null && !replay.isEmpty()) return view(a, replay, officeCaller(a));
-   requireMember(a, unit, false);
+   if (byOffice) {
+    Long known = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=?"
+      + " AND unit_code=? AND active", Long.class, a.cell(), a.facility(), unit);
+    if (known == null || known != 1) throw new WorkflowViolation("not_found");
+   } else requireMember(a, unit, false);
    if (needed.isBefore(today())) throw new WorkflowViolation("invalid_stock_request");
    var items = guardLines(lines);
    boolean headReq = settingOn(a, SETTING_HEAD);
@@ -549,9 +562,9 @@ public final class StockRequestService {
      officeReq, headReq, receiptOther, a.actor(), status);
    insertLines(a, requestId, lines, items);
    if ("APPROVED".equals(status)) approveAllLines(requestId);
-   event(a, requestId, "CREATED", null, status, null, req.commandId());
+   event(a, requestId, "CREATED", null, status, byOffice ? "Raised by the stock office" : null, req.commandId());
    claimCommand(a, req.commandId(), hash, no, "CREATED");
-   audit(a, "STOCK_REQUEST_CREATED", null, status, req.commandId(), no, hash);
+   audit(a, byOffice ? "STOCK_REQUEST_CREATED_BY_OFFICE" : "STOCK_REQUEST_CREATED", null, status, req.commandId(), no, hash);
    return view(a, no, officeCaller(a));
   });
  }

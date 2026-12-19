@@ -6,6 +6,7 @@
  */
 import {api,type LabResult,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {b,day,fromClient,str,upper,words} from "./connect-util";
+import {clientIntents,requestIntent} from "../../../lib/uuid";
 import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
 
 const UNITS=()=>api<Unit[]>("GET","units",{query:{limit:200}});
@@ -77,6 +78,14 @@ const reactions:Connector={
  reasonCreate:b("a reaction is reported from the open transfusion, with category, severity and onset.","une réaction est signalée depuis la transfusion en cours, avec catégorie, gravité et début."),
  classic:base+"/transfusion-monitoring-and-reaction?classic=1",
 };
+/** One command id per intent (route + inputs + row version): a retry after a lost or 5xx answer resends the same id, so the service replays
+ * the first answer instead of refusing with stale_version; a definite answer settles it. */
+const sendOnce=async(route:string,body:Record<string,unknown>)=>{
+ const intent=requestIntent("POST","M15/"+route,body);
+ const r=await api<unknown>("POST",route,{body:{commandId:clientIntents.id(intent),...body}});
+ clientIntents.settle(intent,r.status);
+ return r;
+};
 const discards:Connector={
  read:async()=>fromClient(await api<Unit[]>("GET","units",{query:{limit:200,state:"DISCARDED"}}),l=>l.filter(u=>upper(u.state)==="DISCARDED").map(u=>
   unitRow(u,"DONE",{f0:u.unitRef,f1:""}))),
@@ -88,33 +97,47 @@ type Donor={donorId:string;donorRef:string;name:string;sex:string;ageYears:numbe
  bagRef?:string|null;deferralReason?:string|null;version:number;createdAt?:string};
 const DONOR_ST:Record<string,string>={REGISTERED:"NEW",ELIGIBLE:"PROGRESS",COLLECTED:"DONE",DEFERRED:"REJECTED"};
 const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult>=>{
- const r=await api<unknown>("POST","donor-step/"+row.key,{body:{commandId:crypto.randomUUID(),expectedVersion:row.version,action,reason:str(input.why).trim()||null}});
+ const r=await sendOnce("donor-step/"+row.key,{expectedVersion:row.version,action,reason:str(input.why).trim()||null});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const donors:Connector={
  read:async()=>fromClient(await api<Donor[]>("GET","donors",{query:{limit:200}}),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
   at:x.createdAt??null,log:[],v:{f0:x.name,f1:upper(x.sex)==="MALE"?"Male":"Female",f2:String(x.ageYears),f3:str(x.telephone),f4:x.screeningAnswers,f5:String(x.haemoglobinGdl),f6:str(x.bagRef)}}))),
  create:async(input:Input):Promise<ActResult>=>{
-  const r=await api<unknown>("POST","donors",{body:{commandId:crypto.randomUUID(),name:str(input.f0).trim(),sex:str(input.f1)==="Male"?"MALE":"FEMALE",ageYears:Number(input.f2),
-   telephone:str(input.f3).trim()||null,screeningAnswers:str(input.f4).trim(),haemoglobinGdl:Number(input.f5),bagRef:str(input.f6).trim()||null}});
+  const r=await sendOnce("donors",{name:str(input.f0).trim(),sex:str(input.f1)==="Male"?"MALE":"FEMALE",ageYears:Number(input.f2),
+   telephone:str(input.f3).trim()||null,screeningAnswers:str(input.f4).trim(),haemoglobinGdl:Number(input.f5),bagRef:str(input.f6).trim()||null});
   return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
  },
  act:{a0:donorStep("ELIGIBLE"),a1:donorStep("COLLECT"),a2:donorStep("DEFER")},
+ // Correct details (V780): only the fields that changed are sent; sex, age, haemoglobin and answers only before eligibility (service rule).
+ correct:async(row:RegRow,input:Input):Promise<ActResult>=>{
+  const was=row.v,body:Record<string,unknown>={expectedVersion:row.version,reason:str(input.why).trim()};
+  const changed=(k:string)=>str(input[k]).trim()!==str(was[k]).trim();
+  if(changed("f0"))body.name=str(input.f0).trim();
+  if(changed("f1"))body.sex=str(input.f1)==="Male"?"MALE":"FEMALE";
+  if(changed("f2"))body.ageYears=Number(input.f2);
+  if(changed("f3"))body.telephone=str(input.f3).trim();
+  if(changed("f4"))body.screeningAnswers=str(input.f4).trim();
+  if(changed("f5"))body.haemoglobinGdl=Number(input.f5);
+  const r=await sendOnce("donor-correction/"+row.key,body);
+  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+ },
  reasonAct:b("eligibility is checked by the service against the hospital's donor age and haemoglobin limits; collection uses the bag number written when the donor was registered.",
   "l’aptitude est vérifiée par le service selon les limites d’âge et d’hémoglobine de l’hôpital ; le prélèvement utilise le numéro de poche saisi à l’enregistrement du donneur."),
 };
 /** Ward and doctor blood requests (V600/V630, GET/POST M15/requests through the blood bank proxy). */
-type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null};
-const REQ_ST:Record<string,string>={REQUESTED:"NEW",ACKNOWLEDGED:"PROGRESS",CROSSMATCHED:"PROGRESS",RESERVED:"PROGRESS",ISSUED:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED"};
-const reqDecide=(action:string)=>async(row:RegRow):Promise<ActResult>=>{
- const r=await api<unknown>("POST","request-decision/"+row.key,{body:{commandId:crypto.randomUUID(),expectedVersion:row.version,action}});
+type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null;refusalReason?:string|null};
+const REQ_ST:Record<string,string>={REQUESTED:"NEW",ACKNOWLEDGED:"PROGRESS",CROSSMATCHED:"PROGRESS",RESERVED:"PROGRESS",ISSUED:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED",REFUSED:"REJECTED"};
+const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|boolean>):Promise<ActResult>=>{
+ const reason=action==="REFUSE"?str(input?.why).trim():undefined;
+ const r=await sendOnce("request-decision/"+row.key,{expectedVersion:row.version,action,...(reason!==undefined?{reason}:{})});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const requests:Connector={
  read:async()=>fromClient(await api<BloodReq[]>("GET","requests",{query:{limit:200}}),l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
-  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:[],
+  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:x.refusalReason?[{at:x.decidedAt??null,what:b("Cannot supply","Indisponible"),note:x.refusalReason}]:[],
   v:{f0:"",f1:"",f2:words(x.product),f3:String(x.units),f4:words(x.urgency),f5:x.indication,f6:str(x.requestedBy).slice(0,8).toUpperCase()}}))),
- act:{a0:reqDecide("ACKNOWLEDGE"),a1:reqDecide("CLOSE")},
+ act:{a0:reqDecide("ACKNOWLEDGE"),a1:reqDecide("CLOSE"),a2:reqDecide("REFUSE")},
  reasonAct:b("a request is closed once its units are issued; only the person who asked can cancel it, from the patient record.","une demande se clôt une fois les poches délivrées ; seul le demandeur peut l’annuler, depuis le dossier du patient."),
  reasonCreate:b("blood is requested from the patient record by the doctor, with the patient, indication and consent.","le sang se demande depuis le dossier du patient par le médecin, avec le patient, l’indication et le consentement."),
 };

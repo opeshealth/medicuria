@@ -17,6 +17,8 @@ import {PortalStaffDesk,useIntentKey,type DeskSection} from "./PortalStaffDesk";
 import {DetailPanel} from "../ui/DetailPanel";
 import {Dw20} from "../drawn/Dw20";
 import {Head} from "./portal-kit";
+import {ProxyRequestsPanel} from "./ProxyRequestsPanel";
+import {ProfileRequestsPanel} from "./ProfileRequestsPanel";
 import {InstallerScreen,PortalInvitationsScreen,PortalSettingsScreen,installerWords,invitationsWords,portalSettingsWords} from "./PortalAdminDrawn";
 
 type Locale="en"|"fr";
@@ -249,6 +251,8 @@ export function ProxyAccessWorkbench(){
     </form>
    </Panel>
   </>}
+  <ProxyRequestsPanel lang={lang}/>
+  <ProfileRequestsPanel lang={lang}/>
   </div>
   </TabPanel>}
   <ConfirmDialog

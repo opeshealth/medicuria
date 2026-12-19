@@ -23,7 +23,13 @@ public final class LabQcService {
  public LabQcService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
  public record Run(String analyzerCode, String controlLevel, String controlLot, String measuredValue, String targetValue,
-                   String tolerance, String unit, String outcome, Instant observedAt, String note) {}
+                   String tolerance, String unit, String outcome, Instant observedAt, String note, String actionTaken) {
+  /** Without the corrective action (V861 added it; a passed run usually needs none). */
+  public Run(String analyzerCode, String controlLevel, String controlLot, String measuredValue, String targetValue,
+             String tolerance, String unit, String outcome, Instant observedAt, String note) {
+   this(analyzerCode, controlLevel, controlLot, measuredValue, targetValue, tolerance, unit, outcome, observedAt, note, null);
+  }
+ }
 
  /** Derived outcome when value, target and tolerance are all known. Package-private for the unit tests. */
  static String outcomeOf(BigDecimal measured, BigDecimal target, BigDecimal tolerance) {
@@ -57,18 +63,18 @@ public final class LabQcService {
    outcome = derived;
   }
   if (!"PASSED".equals(outcome) && !"WARNING".equals(outcome) && !"FAILED".equals(outcome)) throw new Refused("invalid_qc");
-  String lot = opt(run.controlLot(), 80), unit = opt(run.unit(), 64), note = opt(run.note(), 300);
+  String lot = opt(run.controlLot(), 80), unit = opt(run.unit(), 64), note = opt(run.note(), 300), action = opt(run.actionTaken(), 300);
   if (unit != null && unit.matches("[^\\s]{1,64}") == false) throw new Refused("invalid_qc");
   final String finalOutcome = outcome;
   String d = digest("lab.qc.record", run.analyzerCode(), run.controlLevel(), String.valueOf(measured), String.valueOf(target),
-   String.valueOf(tolerance), String.valueOf(unit), finalOutcome, run.observedAt().toString(), String.valueOf(note));
+   String.valueOf(tolerance), String.valueOf(unit), finalOutcome, run.observedAt().toString(), String.valueOf(note), String.valueOf(action));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.qc.record", d);
    if (done != null) return new Result(done, true);
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_qc_runs (tenant_id,facility_id,qc_run_id,command_id,analyzer_code,control_level,control_lot,measured_value,target_value,tolerance,unit,outcome,note,observed_at,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+   exec(c, "INSERT INTO lab_qc_runs (tenant_id,facility_id,qc_run_id,command_id,analyzer_code,control_level,control_lot,measured_value,target_value,tolerance,unit,outcome,note,observed_at,recorded_by,recorded_at,action_taken) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, run.analyzerCode(), run.controlLevel(), lot, measured, target, tolerance, unit,
-    finalOutcome, note, run.observedAt(), a.actorId(), now);
+    finalOutcome, note, run.observedAt(), a.actorId(), now, action);
    if ("FAILED".equals(finalOutcome)) {
     exec(c, "UPDATE lab_analyzers SET status='OUT_OF_SERVICE', qc_failed=true, version=version+1 WHERE analyzer_code=? AND NOT (status='OUT_OF_SERVICE' AND qc_failed)", run.analyzerCode());
    } else if ("PASSED".equals(finalOutcome)) {
@@ -84,7 +90,7 @@ public final class LabQcService {
  public List<Map<String, Object>> list(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c,
-   "SELECT qc_run_id, analyzer_code, control_level, control_lot, measured_value, target_value, tolerance, unit, outcome, note, observed_at, recorded_by, recorded_at FROM lab_qc_runs ORDER BY recorded_at DESC, qc_run_id DESC LIMIT 200",
-   LabRows.map("qcRunId", "analyzerCode", "controlLevel", "controlLot", "measuredValue", "targetValue", "tolerance", "unit", "outcome", "note", "observedAt", "recordedBy", "recordedAt")));
+   "SELECT qc_run_id, analyzer_code, control_level, control_lot, measured_value, target_value, tolerance, unit, outcome, note, observed_at, recorded_by, recorded_at, action_taken FROM lab_qc_runs ORDER BY recorded_at DESC, qc_run_id DESC LIMIT 200",
+   LabRows.map("qcRunId", "analyzerCode", "controlLevel", "controlLot", "measuredValue", "targetValue", "tolerance", "unit", "outcome", "note", "observedAt", "recordedBy", "recordedAt", "actionTaken")));
  }
 }

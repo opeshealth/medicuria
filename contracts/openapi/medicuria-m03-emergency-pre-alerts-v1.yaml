@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: M03 ambulance pre-alerts
+  version: 1.0.0
+  description: >-
+    Drawing 10-emergency.html, New arrival > "Ambulance pre-alerts" (Expected, What, From; Arrived / Cancel) and the form "Ambulance pre-alert"
+    (What is coming, From, Minutes to arrival). clinical-core V843/R843, append-only. Each write writes its consultation_audit row and a
+    references-only outbox event (emergency.pre_alert.recorded / emergency.pre_alert.closed) in the same transaction. Idempotent by commandId:
+    a replay answers 200 with the stored record; the same id with other content is refused (command_id_reused). No patient is named.
+servers:
+  - url: /api/v1/triage
+paths:
+  /emergency/pre-alerts:
+    get:
+      operationId: listEmergencyPreAlerts
+      summary: Open pre-alerts, and those recorded since the hospital's midnight
+      x-module: M03
+      x-permission: triage:read
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, required: [preAlerts], properties: {preAlerts: {type: array, items: {$ref: "#/components/schemas/PreAlert"}}}}}}}
+        "401": {description: Authentication required}
+        "403": {description: Permission denied}
+    post:
+      operationId: recordEmergencyPreAlert
+      x-module: M03
+      x-permission: triage:intake
+      x-audit-event: emergency.pre_alert.recorded
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, what, from, etaMinutes]
+              properties:
+                commandId: {type: string, format: uuid}
+                what: {type: string, minLength: 1, maxLength: 1000}
+                from: {type: string, minLength: 1, maxLength: 200}
+                etaMinutes: {type: integer, minimum: 0, maximum: 1440, description: "Refused over the setting emergency.pre_alert_max_minutes (409 over_setting)"}
+      responses:
+        "201": {description: Recorded, content: {application/json: {schema: {$ref: "#/components/schemas/PreAlertResult"}}}}
+        "200": {description: Replay of the same command, content: {application/json: {schema: {$ref: "#/components/schemas/PreAlertResult"}}}}
+        "400": {description: Invalid request}
+        "403": {description: Permission denied}
+        "409": {description: "command_id_reused or over_setting"}
+  /emergency/pre-alerts/{alertId}/close:
+    post:
+      operationId: closeEmergencyPreAlert
+      x-module: M03
+      x-permission: triage:intake
+      x-audit-event: emergency.pre_alert.closed
+      parameters:
+        - {name: alertId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, outcome]
+              properties:
+                commandId: {type: string, format: uuid}
+                outcome: {type: string, enum: [ARRIVED, CANCELLED]}
+      responses:
+        "201": {description: Closed, content: {application/json: {schema: {$ref: "#/components/schemas/PreAlertResult"}}}}
+        "200": {description: Replay of the same command, content: {application/json: {schema: {$ref: "#/components/schemas/PreAlertResult"}}}}
+        "400": {description: Invalid request}
+        "403": {description: Permission denied}
+        "404": {description: Not found in the caller's facility}
+        "409": {description: "already_closed or command_id_reused"}
+components:
+  schemas:
+    PreAlertResult:
+      type: object
+      required: [preAlert]
+      properties: {preAlert: {$ref: "#/components/schemas/PreAlert"}}
+    PreAlert:
+      type: object
+      required: [alertId, what, from, expectedAt, recordedBy, recordedAt, outcome, closedBy, closedAt]
+      properties:
+        alertId: {type: string, format: uuid}
+        what: {type: string}
+        from: {type: string}
+        expectedAt: {type: string, format: date-time}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+        outcome: {type: [string, "null"], enum: [ARRIVED, CANCELLED, null]}
+        closedBy: {type: [string, "null"], format: uuid}
+        closedAt: {type: [string, "null"], format: date-time}

@@ -80,10 +80,8 @@ try{
   await page.evaluate(()=>{const b=document.querySelector(".syn-doc-record-table tbody"),r=b.rows[0];for(let i=0;i<150;i++)b.append(r.cloneNode(true));});
   assert.ok(await print(page,id+"-fr-overflow",id)>=6,id+" overflow");
  }
- for(const lang of ["en","fr"]){
-  await open("/portal/documents/patient-services/patient-portal-visit-summary?lang="+lang);
-  await print(page,"DOC-M18-01-"+lang,"DOC-M18-01");
- }
+ // DOC-M18-01 is no longer checked here: the public blank hospital forms (/portal/documents/*) are empty paper a patient
+ // prints and fills by hand, never an issued or preview document, so they carry no "SAMPLE · NOT VALID" mark by design.
 }finally{await browser.close();}
 const pages=files.reduce((n,f)=>n+f.pages,0);
 writeFileSync(resolve(out,"print-page-marks.json"),JSON.stringify({files,pages,failures},null,2)+"\n");

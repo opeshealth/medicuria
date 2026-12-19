@@ -1,5 +1,5 @@
 /* Sign-in page. The gate itself (brand panel and form panel) is drawn by the drawing's sheet, loaded by <Dw2>: the class names gbrand, gform,
-   gseal, gsub, gmsg, glang, gnote, gfoot2 and sm are the drawing's. This file holds the page frame and the quick role access panel of the synthetic demo; what the gate itself needs beyond the drawing's sheet is in
+   gseal, gsub, gmsg, glang, gnote, gfoot2 and sm are the drawing's. This file holds the page frame and the demo role sign-in panel of the synthetic demo; what the gate itself needs beyond the drawing's sheet is in
    styles/gate.css. No literal colours. */
 .page{
  min-height:100dvh;
@@ -13,7 +13,7 @@
 .page .brand img{height:clamp(36px,5vh,48px);width:auto}
 /* Quick role and workspace access (synthetic demo only): a flat card under the gate, on the same navy page. */
 .panel{
- width:min(1260px,calc(100% - 2 * var(--space-4)));
+ width:min(720px,calc(100% - 2 * var(--space-4)));
  min-width:0;
  margin:0 auto var(--space-6);
  display:flex;
@@ -36,146 +36,48 @@
 }
 .panelHead p{margin:0;color:var(--muted);font-size:var(--type-helper);overflow-wrap:anywhere}
 
-.pickerWrap{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
-.pickerSearch{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
-.pickerSearch label{font-size:var(--type-helper);font-weight:600;color:var(--text)}
-.pickerSearchBox{
- display:flex;
- align-items:center;
- gap:var(--space-2);
- min-height:var(--control-height);
- padding-inline-start:var(--space-3);
- border:1px solid var(--border-strong);
- border-radius:8px;
- background:var(--surface);
- color:var(--muted);
-}
-.pickerSearchBox:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
-.pickerSearchBox input{
- flex:1;
+/* Demo role sign-in: one labelled native drop-down grouped by drawn dashboard, and one button. Flat, 1px borders, shared tokens. */
+.picker{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;margin:0}
+.pickerLabel{font-size:var(--type-helper);font-weight:600;color:var(--text)}
+.pickerHint{margin:0;font-size:var(--type-helper);color:var(--muted)}
+.pickerRow{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-1);min-width:0}
+.pickerSelect{
+ flex:1 1 280px;
  min-width:0;
- min-height:0;
- align-self:stretch;
- padding:0 var(--space-2) 0 0;
- border:0;
- background:none;
+ min-height:var(--control-height);
+ padding:0 var(--space-3);
+ border:1px solid var(--border-strong);
+ border-radius:var(--radius-control);
+ background:var(--surface);
  color:var(--text);
  font:inherit;
- outline:none;
 }
-.pickerClear{
- min-width:var(--control-height);
- min-height:0;
- align-self:stretch;
- display:inline-flex;
- align-items:center;
- justify-content:center;
- padding:0;
- border:0;
- background:none;
- color:var(--muted);
- cursor:pointer;
-}
-.pickerClear:hover{color:var(--navy)}
-
-.deptFilter{display:flex;flex-wrap:wrap;gap:var(--space-2);min-width:0}
-.deptTab{
+.pickerSelect:focus-visible,.pickerSubmit:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pickerSubmit{
  flex:none;
  display:inline-flex;
  align-items:center;
- gap:6px;
+ justify-content:center;
+ gap:var(--space-2);
  min-height:var(--control-height);
- padding:6px 12px;
- border:1px solid var(--border-strong);
- border-radius:8px;
- background:var(--surface);
- color:var(--navy);
+ padding:0 var(--space-4);
+ border:1px solid var(--action);
+ border-radius:var(--radius-control);
+ background:var(--action);
+ color:var(--on-action);
  font:inherit;
- font-size:var(--type-helper);
  font-weight:600;
- white-space:nowrap;
  cursor:pointer;
- transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease;
 }
-.deptTab:hover{background:var(--surface-hover);border-color:var(--navy)}
-.deptTab[aria-selected="true"]{background:var(--action);border-color:var(--action);color:var(--on-action)}
-
-.pickerPanel{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
-.deptGroup{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
-.subheading{
- margin:0;
- font-size:var(--type-helper);
- font-weight:700;
- color:var(--navy);
- letter-spacing:.01em;
-}
-.subheading small{font-weight:500;color:var(--muted)}
-
-.roles{
- list-style:none;
- margin:0;
- padding:0;
- display:grid;
- grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));
- gap:10px;
-}
-.roles li,.roles form{min-width:0;height:100%;margin:0}
-
-.role{
- width:100%;
- height:100%;
- display:flex;
- align-items:center;
- gap:12px;
- min-height:54px;
- padding:8px 12px;
- border:1px solid var(--border);
- border-radius:10px;
- background:var(--surface);
- color:var(--navy);
- font:inherit;
- font-size:var(--type-helper);
- font-weight:700;
- line-height:1.3;
- text-align:start;
- cursor:pointer;
- transition:border-color 150ms ease,background-color 150ms ease;
-}
-.role:hover:enabled{
- background:var(--surface-hover);
- border-color:var(--link);
-}
-.roleBadge{
- display:inline-flex;
- align-items:center;
- justify-content:center;
- width:36px;
- height:36px;
- border-radius:8px;
- background:var(--selected-bg);
- color:var(--selected-fg);
- flex:none;
-}
-.role .roleIcon{width:18px;height:18px}
-.roleLabel{flex:1;min-width:0;overflow-wrap:anywhere}
-.roleArrow{width:16px;height:16px;color:var(--muted);flex:none;transition:transform 150ms ease,color 150ms ease}
-.role:hover:enabled .roleArrow{color:var(--link);transform:translateX(2px)}
-.pickerEmpty{margin:0;color:var(--muted)}
-.deptToggle{align-self:flex-start;text-align:start}
-.deptMore{display:grid;gap:var(--space-3,12px)}
-.deptMore>summary{list-style:none;cursor:pointer;width:fit-content}
-.deptMore>summary::-webkit-details-marker{display:none}
-.deptMore[open]>summary svg{transform:rotate(180deg)}
-
+.pickerSubmit:disabled,.pickerSelect:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:900px){
  .page .brand img{height:32px}
 }
 @media(max-width:600px){
- .deptFilter{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px;scrollbar-width:thin}
  /* Phones: every tap target on the sign-in page is at least 48px (AGENTS section 6). */
- .deptTab,.role{min-height:48px}
- .role{min-height:54px}
+ .pickerSelect,.pickerSubmit{min-height:48px}
+ .pickerSubmit{flex:1 1 100%}
 }
 @media(forced-colors:active){
- .deptTab[aria-selected="true"]{border:2px solid Highlight}
+ .pickerSubmit{border:2px solid ButtonText}
 }

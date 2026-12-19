@@ -8,7 +8,7 @@ import {useRouter} from "next/navigation";
 import {useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {usePreview} from "../../drawn-support/DualPreview";
-import {BINDINGS,UNCONNECTED} from "../../../lib/identity-and-access/admin-it/bindings";
+import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
@@ -30,7 +30,8 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
  const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),3000);};
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
- const create=()=>setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:s.f}));
+ const create=()=>{const make=binding?.create;setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:[...s.f,...(make?.add??[])],
+  create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:t.done}:{ok:false as const,code:r.code};}:undefined}));};
  const act=(a:ActDef,row:Row)=>setDlg(base(actLabel(a,lang),actLabel(a,lang),{
   subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:a.second?t.secondPerson:undefined}));
  const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row}));
@@ -38,9 +39,9 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   why:lang==="fr"?"Le service des pièces jointes n’est pas encore relié à cette page.":"The attachments service is not connected to this page yet."}));
  const tool=(x:ToolDef)=>{
   const run=binding?.tools?.[x.id];
-  setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:x.fields,
-   create:run?async()=>{
-    const r=await run(items,ctx);
+  setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:[...x.fields,...(binding?.toolAdd?.[x.id]??[])],
+   create:run?async(values)=>{
+    const r=await run(items,ctx,values as Values);
     if(!r.ok)return {ok:false as const,code:r.code};
     if(x.id==="verify"){if(r.text==="none")return {ok:true as const,text:t.verifyNone};const [bad,n]=r.text.split("/").map(Number);return {ok:true as const,text:t.verifyResult(n-bad,bad,n)};}
     return {ok:true as const,text:t.done};

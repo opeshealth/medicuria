@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const ui=readFileSync("apps/web/components/triage/EmergencyIntakeWorkbench.tsx","utf8");
 const css=readFileSync("apps/web/components/triage/EmergencyIntakeWorkbench.module.css","utf8");
-const block=l=>{const i=ui.indexOf("\n "+l+":{");assert.ok(i>0,l);const j=ui.indexOf("\n "+(l==="en"?"fr":"}")+(l==="en"?":{":""),i+5);return ui.slice(i,j>0?j:undefined);};
+const block=l=>{const i=ui.indexOf("\n "+l+":{");assert.ok(i>0,l);const j=l==="en"?ui.indexOf("\n fr:{",i+5):ui.indexOf("\n} as const",i+5);return ui.slice(i,j>0?j:undefined);};
 const keys=b=>new Set([...b.matchAll(/(?:^|[,{\s])([a-zA-Z0-9]+):["{]/g)].map(m=>m[1]));
 test("EN and FR dictionaries carry the same keys, including the confirmation and inline-error strings",()=>{
  const en=keys(block("en")),fr=keys(block("fr"));en.delete("en");fr.delete("fr");

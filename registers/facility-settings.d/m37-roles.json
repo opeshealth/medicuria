@@ -44,5 +44,51 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "m37.emergencyAlertRole",
+  "module": "M37",
+  "labelEn": "Role reached by the front desk's \"Alert emergency nurse\" button",
+  "labelFr": "Rôle joint par le bouton « Alerter l’infirmier des urgences » de l’accueil",
+  "type": "string",
+  "default": "EMERGENCY_NURSE",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/emergency-alert-role",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/emergency-alert-role",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Reception sends recipientRef alert:emergency; operations-core resolves it to role:<this key> (V640 notification_settings.emergency_alert_role, audited by the V194 trigger). Who forms the role is m37.roleRecipients; a role without an active route holds and escalates the message.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": false,
+  "gapEn": "M37-S03 has no form for this yet; it is set through the API.",
+  "gapFr": "M37-S03 n'a pas encore de formulaire ; il se règle par l'API.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m37.doctorOnDutyRole",
+  "module": "M37",
+  "labelEn": "Role reached by a ward nurse's Escalate when the patient has no open observation alert",
+  "labelFr": "Rôle joint par « Alerter » d’un infirmier du service quand le patient n’a pas d’alerte de constantes ouverte",
+  "type": "string",
+  "default": "DOCTOR",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Install default DOCTOR (the doctor on duty answers ward escalations). Stored in medicuria_operations.notification_settings.doctor_on_duty_role (V641), audited by the V194 trigger; resolved on the server for recipient alert:doctor-on-duty. Who forms the role is m37.roleRecipients; a role without an active route holds and escalates the message.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": false,
+  "gapEn": "No API or form changes it yet; an administrator sets it in the database settings row until M37-S03 has a form.",
+  "gapFr": "Aucune API ni formulaire ne le modifie encore ; un administrateur le règle dans la ligne de paramètres jusqu’à ce que M37-S03 ait un formulaire.",
+  "web": {
+   "read": ""
+  }
  }
 ]

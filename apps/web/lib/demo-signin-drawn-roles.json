@@ -1,0 +1,29 @@
+{
+  "purpose": "Owner 2026-12-19: the demo sign-in list on /login offers only roles whose dashboard was drawn (docs/drawings/*.html), grouped by drawing. Hidden roles keep their accounts and still sign in on the server; they are only not listed. Read by demo-login.mjs, next to it.",
+  "hidden": {
+    "job-medicaldirector": "no drawing of the medical director workspace (M30 clinical content) yet"
+  },
+  "drawings": [
+    {"drawing": "1-cashier-billing-finance.html", "en": "Cashier, billing and finance", "fr": "Caisse, facturation et finances", "roles": ["job-cashier", "job-billingandinsuranceofficer", "job-financemanager"]},
+    {"drawing": "2-doctor.html", "en": "Doctor", "fr": "Médecin", "roles": ["job-doctor"]},
+    {"drawing": "3-nurse.html", "en": "Nurse", "fr": "Infirmier ou infirmière", "roles": ["job-nurse"]},
+    {"drawing": "4-reception.html", "en": "Reception", "fr": "Accueil", "roles": ["job-receptionist"]},
+    {"drawing": "5-pharmacy.html", "en": "Pharmacy", "fr": "Pharmacie", "roles": ["job-pharmacist", "job-pharmacytechnician"]},
+    {"drawing": "6-laboratory.html", "en": "Laboratory", "fr": "Laboratoire", "roles": ["job-laboratoryscientist", "job-laboratorymanager"]},
+    {"drawing": "7-stock-office.html", "en": "Stock office", "fr": "Magasin", "roles": ["job-storekeeper", "job-procurementofficer"]},
+    {"drawing": "8-imaging.html", "en": "Imaging", "fr": "Imagerie", "roles": ["job-radiographer", "job-radiologist"]},
+    {"drawing": "9-hr.html", "en": "Human resources", "fr": "Ressources humaines", "roles": ["job-hrofficer", "job-gateattendant"]},
+    {"drawing": "10-emergency.html", "en": "Emergency", "fr": "Urgences", "roles": ["job-triagenurse"]},
+    {"drawing": "11-payroll.html", "en": "Payroll", "fr": "Paie", "roles": ["job-payrollofficer"]},
+    {"drawing": "12-director.html", "en": "Director", "fr": "Direction", "roles": ["job-hospitaldirector", "acting-director"]},
+    {"drawing": "13-theatre.html", "en": "Theatre", "fr": "Bloc opératoire", "roles": ["job-surgeon", "job-anaesthetist", "job-theatrenurse"]},
+    {"drawing": "14-wards-maternity.html", "en": "Wards and maternity", "fr": "Services et maternité", "roles": ["job-wardmanager", "midwife"]},
+    {"drawing": "15-administration-it.html", "en": "Administration and IT", "fr": "Administration et informatique", "roles": ["job-itadministrator", "job-accessadministrator", "job-privacyandauditofficer"]},
+    {"drawing": "16-blood-bank-mortuary.html", "en": "Blood bank and mortuary", "fr": "Banque de sang et morgue", "roles": ["job-bloodbankscientist", "job-mortuaryattendant"]},
+    {"drawing": "17-insurance-referrals-transport.html", "en": "Insurance, referrals and transport", "fr": "Assurances, références et transport", "roles": ["job-insuranceofficer", "job-transportofficer", "job-driverambulancecrew"]},
+    {"drawing": "18-support-services-clinics.html", "en": "Diets, equipment, specialty clinics and analytics", "fr": "Diététique, équipements, consultations spécialisées et statistiques", "roles": ["job-dietitian", "job-kitchenstaff", "job-biomedicalandfacilitiestechnician", "job-specialistdoctor", "job-statistician"]},
+    {"drawing": "19-health-programmes.html", "en": "Health programmes", "fr": "Programmes de santé", "roles": ["programme-lead"]},
+    {"drawing": "20-patient-portal-staff-phone.html", "en": "Patient portal", "fr": "Portail patient", "roles": ["patient"]},
+    {"drawing": "21-records-corrections.html", "en": "Records and corrections", "fr": "Dossiers et corrections", "roles": ["job-medicalrecordsofficer"]}
+  ]
+}

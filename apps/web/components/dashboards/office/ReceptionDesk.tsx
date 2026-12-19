@@ -42,7 +42,7 @@ const identifyHref=(a:{arrivalId:string})=>"/workforce?desk=identify&arrival="+e
 /* Wording of the drawing (4-reception.html, 13 December 2026: "My work", Arrivals, Check-in points, Patient phone, Waiting room screen), with the French. */
 const TEXT={
  en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",notYet:"Not connected: no service for this yet",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",alertSent:"Emergency nurse alerted",alertFailed:"The alert could not be sent. Try again.",alertDenied:"Your role cannot send this alert",alertBody:"Reception: a patient at the front desk needs the emergency nurse now.",notYet:"Not connected: no service for this yet",
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
@@ -67,7 +67,7 @@ const TEXT={
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",notYet:"Non relié : pas encore de service pour cela",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
   toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
   desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
@@ -213,7 +213,9 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const byHour=<Chart title={t.byHour} sub={t.byHourSub}>{day.kind==="ready"?<Columns rows={arrivalsByHour(list.map(a=>hourAt(a.recordedAt,timeZone)))} label={t.byHour}/>:notRead}</Chart>;
  const byHow=<Chart title={t.byHow} sub={t.byHowSub}>{day.kind==="ready"?<Donut rows={how} label={t.byHow} t={t}/>:notRead}</Chart>;
  const byPoint=<Chart title={t.byPoint} sub={t.byPointSub}>{day.kind!=="ready"?notRead:points.kind!=="ready"?<Problem text={pointsWhy} t={t}/>:<HBars rows={queueByPoint} t={t}/>}</Chart>;
- const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}><div className="rc-cols-empty" data-not-available><Empty icon={PieChart} title={t.notYet}/></div></Chart>;
+ const week=day.kind==="ready"&&Array.isArray(day.day.lastSevenDays)?day.day.lastSevenDays:null;
+ const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}>{week?<Columns rows={week.map(w=>[new Date(w.serviceDay+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"short",timeZone:"UTC"}),w.arrivals] as [string,number])} label={t.byWeek}/>
+  :day.kind==="ready"?<div className="rc-cols-empty" data-not-available><Empty icon={PieChart} title={t.notYet}/></div>:notRead}</Chart>;
  const scans=<Chart title={t.scans} sub={t.scansSub}>{day.kind==="ready"?<Donut rows={how} label={t.scans} t={t}/>:notRead}</Chart>;
  const activity=[...list].sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt)).slice(0,6);
 
@@ -251,7 +253,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
 
   <div className="cx-note urg" role="note" data-reception-emergency>
    <TriangleAlert aria-hidden="true"/><span className="rc-grow">{t.emergency}</span>
-   <NotYet icon={Ambulance} label={t.alertNurse} t={t} data="alert-nurse"/>
+   <AlertNurse t={t} lang={lang}/>
   </div>
   {/* The drawn handover note: with the inbox read answered, the drawn count (shown only when notes wait);
        until it answers, the note stays in its drawn place saying so (no count is invented). */}
@@ -337,6 +339,25 @@ function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
  if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
  const words=state?payWords(state):t.cashierPending;
  return <button type="button" className="button-primary" disabled title={words} data-reception-action="cashier-confirmed"><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
+}
+/** "Alert emergency nurse": one urgent M37 message to alert:emergency; the server resolves the role from the hospital setting m37.emergencyAlertRole, and who forms the role is the
+ * facility's two-person m37 role route). One Idempotency-Key per press, kept until the server answers, so a retry after a lost reply sends once. */
+function AlertNurse({t,lang}:{t:T;lang:Lang}){
+ const key=useRef<string|null>(null);
+ const [st,setSt]=useState<"idle"|"busy"|"sent"|"failed"|"denied">("idle");
+ const send=async()=>{
+  if(st==="busy")return;
+  key.current??=uuidV4();setSt("busy");
+  try{
+   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",
+    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key.current,...csrfHeader()},
+    body:JSON.stringify({recipientRef:"alert:emergency",title:t.alertNurse,body:t.alertBody,severity:"CRITICAL",locale:lang,commandId:key.current})});
+   if(r.ok){key.current=null;setSt("sent");}else if(r.status===401||r.status===403){key.current=null;setSt("denied");}else setSt("failed");
+  }catch{setSt("failed");}
+ };
+ const msg=st==="sent"?t.alertSent:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
+ return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
+  <Ambulance aria-hidden="true"/><span>{st==="sent"?t.alertSent:t.alertNurse}</span></button><span role="status" className="visually-hidden">{msg}</span></>;
 }
 /** A drawn action with no service behind it yet: kept in its drawn place, switched off, and it says so. */
 function NotYet({icon:I,label,t,data,primary}:{icon:LucideIcon;label:string;t:T;data:string;primary?:boolean}){

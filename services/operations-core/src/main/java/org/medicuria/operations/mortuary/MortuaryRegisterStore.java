@@ -1,0 +1,277 @@
+package org.medicuria.operations.mortuary;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.api.FacilitySettingValues;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The drawn mortuary registers (M27, drawing 16, V940): intake, the register (identification, police notice), storage and custody moves,
+ * release review and the handover record. Contract: contracts/openapi/medicuria-m27-mortuary-registers-v1.yaml.
+ * Second person (database-enforced, never a setting): a move is confirmed by someone else than who recorded it; a release is authorised or
+ * refused by someone else than who asked for it and who checked the documents. A handover needs an authorised release, once.
+ * Settings (M27): cold_places (intake refused when every cold place is taken), daily_storage_fee (stamped on a release).
+ * One transaction writes the record, an append-only event and an outbox row with opaque ids only. One command id per intent.
+ */
+@Service
+public final class MortuaryRegisterStore {
+ private static final String ROLE="medicuria_operations_runtime";
+ public record NewRecord(UUID commandId,String kind,Map<String,String> fields,UUID deathConfirmationRef){}
+ public record Step(UUID commandId,long expectedVersion,String action,String reason){}
+ public record RecordView(UUID recordId,String recordRef,String kind,Map<String,Object> fields,String status,String identification,
+  Instant policeNotifiedAt,UUID releaseRecordId,UUID deathConfirmationRef,Long dailyStorageFee,UUID createdBy,UUID checkedBy,UUID decidedBy,
+  String decisionReason,long version,Instant createdAt,Instant updatedAt,UUID intakeRecordId,String storagePlace,Long daysHeld,Long feesOwed){}
+ public record EventView(String action,UUID actorId,long version,Instant occurredAt){}
+
+ /** Drawn fields per register: key, required. */
+ private static final Map<String,Map<String,Boolean>> FIELDS=Map.of(
+  "INTAKE",ordered("name",false,"sex",true,"from",true,"authorisingDocument",true,"belongings",true,"identityEvidence",false,"timeReceived",true),
+  "MOVE",ordered("name",true,"from",true,"to",true,"sealNumber",true,"condition",true),
+  "RELEASE",ordered("name",true,"claimant",true,"relationship",true,"claimantDocument",true,"deathCertificateNumber",true,"policeClearance",false,"feesReceipt",false),
+  "HANDOVER",ordered("name",true,"releaseReference",true,"recipient",true,"belongingsReturned",true,"witness",true,"time",true));
+ private static final Map<String,String> PREFIX=Map.of("INTAKE","MIN","MOVE","CUS","RELEASE","REL","HANDOVER","HND");
+ private static final Map<String,String> CREATE_PERMISSION=Map.of("INTAKE","m27:intake","MOVE","m27:transfer","RELEASE","m27:review","HANDOVER","m27:handover");
+ private static Map<String,Boolean> ordered(Object...kv){
+  var m=new LinkedHashMap<String,Boolean>();
+  for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],(Boolean)kv[i+1]);
+  return Collections.unmodifiableMap(m);
+ }
+
+ private final JdbcTemplate jdbc;
+ private final TransactionTemplate tx;
+ private final JsonMapper json;
+ private final DeathConfirmationGate deaths;
+ public MortuaryRegisterStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,@Value("${medicuria.ops.db-runtime-role}")String role,DeathConfirmationGate deaths){
+  if(!ROLE.equals(role))throw new IllegalStateException("mortuary_non_owner_runtime_required");
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.deaths=Objects.requireNonNull(deaths);
+ }
+ private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
+  return Objects.requireNonNull(tx.execute(s->{
+   String user=jdbc.queryForObject("SELECT current_user",String.class);
+   if(!ROLE.equals(user))throw new WorkflowViolation("database_role_denied");
+   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,a.cell().toString());
+   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,a.facility().toString());
+   return op.get();
+  }));
+ }
+ private static final String COLS="record_id,record_ref,kind,fields::text AS fields,status,identification,police_notified_at,release_record_id,death_confirmation_ref,"
+  +"daily_storage_fee,created_by,checked_by,decided_by,decision_reason,version,created_at,updated_at,intake_record_id,"
+  // V941: the storage place is the destination of the latest confirmed move of the intake; a release owes days held x its stamped daily fee.
+  +"(SELECT m.fields->>'to' FROM medicuria_operations.mortuary_register_records m WHERE m.cell_id=x.cell_id AND m.facility_id=x.facility_id AND m.kind='MOVE'"
+  +" AND m.status='DONE' AND m.intake_record_id=(CASE WHEN x.kind='INTAKE' THEN x.record_id ELSE x.intake_record_id END) ORDER BY m.updated_at DESC,m.record_id LIMIT 1) AS storage_place,"
+  +"(SELECT GREATEST(1,CEIL(EXTRACT(EPOCH FROM ((CASE WHEN x.status IN('OK','REJECTED') THEN x.updated_at ELSE clock_timestamp() END)-e.occurred_at))/86400.0))::bigint"
+  +" FROM medicuria_operations.mortuary_register_events e WHERE x.kind='RELEASE' AND e.cell_id=x.cell_id AND e.facility_id=x.facility_id"
+  +" AND e.record_id=x.intake_record_id AND e.action='RECEIVE' LIMIT 1) AS days_held";
+ @SuppressWarnings("unchecked")
+ private RecordView row(ResultSet rs,int n)throws SQLException{
+  var p=rs.getTimestamp("police_notified_at");
+  return new RecordView(rs.getObject("record_id",UUID.class),rs.getString("record_ref"),rs.getString("kind"),
+   (Map<String,Object>)json.readValue(rs.getString("fields"),Map.class),rs.getString("status"),rs.getString("identification"),
+   p==null?null:p.toInstant(),rs.getObject("release_record_id",UUID.class),rs.getObject("death_confirmation_ref",UUID.class),
+   (Long)rs.getObject("daily_storage_fee"),rs.getObject("created_by",UUID.class),rs.getObject("checked_by",UUID.class),
+   rs.getObject("decided_by",UUID.class),rs.getString("decision_reason"),rs.getLong("version"),
+   rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),rs.getObject("intake_record_id",UUID.class),rs.getString("storage_place"),
+   (Long)rs.getObject("days_held"),rs.getObject("days_held")==null||rs.getObject("daily_storage_fee")==null?null:rs.getLong("days_held")*rs.getLong("daily_storage_fee"));
+ }
+ private RecordView one(OperationWorkflow.Actor a,UUID id){
+  var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND record_id=?",this::row,a.cell(),a.facility(),id);
+  if(l.isEmpty())throw new WorkflowViolation("not_found");
+  return l.getFirst();
+ }
+ private void event(OperationWorkflow.Actor a,UUID id,String kind,long version,String action,UUID cmd){
+  UUID evt=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_operations.mortuary_register_events(event_id,cell_id,facility_id,record_id,record_version,action,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+   evt,a.cell(),a.facility(),id,version,action,a.actor(),cmd);
+  // Opaque ids and fixed codes only: no name, claimant or belongings.
+  String payload=json.writeValueAsString(Map.of("recordId",id.toString(),"module","M27","kind",kind,"version",version,"action",action));
+  jdbc.update("INSERT INTO medicuria_operations.mortuary_register_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
+   evt,a.cell(),a.facility(),"MORTUARY_"+kind+"_"+action,payload);
+ }
+ private static String text(String v,int min,int max){
+  String s=v==null?"":v.strip();
+  if(s.length()<min||s.length()>max||s.chars().anyMatch(c->c<32&&c!='\n'))throw new WorkflowViolation("invalid_mortuary_record");
+  return s;
+ }
+ private static String kindOf(String k){
+  String s=k==null?"":k.strip().toUpperCase(Locale.ROOT);
+  if(!FIELDS.containsKey(s))throw new WorkflowViolation("invalid_mortuary_record");
+  return s;
+ }
+ private static Map<String,String> clean(String kind,Map<String,String> in){
+  var spec=FIELDS.get(kind);
+  Map<String,String> given=in==null?Map.of():in;
+  for(String k:given.keySet())if(!spec.containsKey(k))throw new WorkflowViolation("invalid_mortuary_record");
+  var out=new LinkedHashMap<String,String>();
+  spec.forEach((k,req)->{
+   String v=given.get(k);
+   if(v==null||v.isBlank()){if(req)throw new WorkflowViolation("invalid_mortuary_record");return;}
+   out.put(k,text(v,1,"belongings".equals(k)||"belongingsReturned".equals(k)||"condition".equals(k)?2000:300));
+  });
+  if("INTAKE".equals(kind)){
+   String sex=out.get("sex").toUpperCase(Locale.ROOT);
+   if(!Set.of("MALE","FEMALE").contains(sex))throw new WorkflowViolation("invalid_mortuary_record");
+   out.put("sex",sex);
+  }
+  for(String t:List.of("timeReceived","time"))
+   if(out.containsKey(t)&&!out.get(t).matches("([01][0-9]|2[0-3]):[0-5][0-9]"))throw new WorkflowViolation("invalid_mortuary_record");
+  return out;
+ }
+
+ public List<RecordView> list(OperationWorkflow.Actor a,String kind,int limit){
+  a.require("m27:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  String k=kind==null||kind.isBlank()?null:kindOf(kind);
+  return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR kind=?::text)"
+   +" ORDER BY created_at DESC,record_id DESC LIMIT ?",this::row,a.cell(),a.facility(),k,k,limit));
+ }
+ public RecordView get(OperationWorkflow.Actor a,UUID id){
+  a.require("m27:read");
+  return scoped(a,()->one(a,id));
+ }
+ public List<EventView> history(OperationWorkflow.Actor a,UUID id){
+  a.require("m27:read");
+  return scoped(a,()->{one(a,id);
+   return jdbc.query("SELECT action,actor_id,record_version,occurred_at FROM medicuria_operations.mortuary_register_events WHERE cell_id=? AND facility_id=? AND record_id=? ORDER BY record_version",
+    (rs,n)->new EventView(rs.getString(1),rs.getObject(2,UUID.class),rs.getLong(3),rs.getTimestamp(4).toInstant()),a.cell(),a.facility(),id);});
+ }
+
+ public RecordView create(OperationWorkflow.Actor a,NewRecord r){
+  if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  String kind=kindOf(r.kind());
+  a.require(CREATE_PERMISSION.get(kind));
+  var fields=clean(kind,r.fields());
+  if(r.deathConfirmationRef()!=null){
+   if(!"RELEASE".equals(kind))throw new WorkflowViolation("invalid_mortuary_record");
+   // Checked with clinical-core before the transaction (no remote call while rows are held); fail closed.
+   switch(deaths.check(r.deathConfirmationRef())){
+    case CONFIRMED->{}
+    case ABSENT->throw new WorkflowViolation("death_confirmation_not_found");
+    default->throw new WorkflowViolation("death_confirmation_unavailable");
+   }
+  }
+  return scoped(a,()->{
+   var prior=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND created_by=? AND command_id=?",
+    this::row,a.cell(),a.facility(),a.actor(),r.commandId());
+   if(!prior.isEmpty())return prior.getFirst();
+   UUID release=null;Long fee=null;String ident=null;String status=switch(kind){case "INTAKE","HANDOVER"->"NEW";default->"PENDING";};
+   switch(kind){
+    case "INTAKE"->ident=fields.containsKey("name")&&fields.containsKey("identityEvidence")?"IDENTIFIED":"UNIDENTIFIED";
+    case "RELEASE"->fee=FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M27","daily_storage_fee");
+    case "HANDOVER"->{
+     var rel=jdbc.queryForList("SELECT record_id FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='RELEASE' AND record_ref=? AND status='OK'",
+      UUID.class,a.cell(),a.facility(),fields.get("releaseReference").toUpperCase(Locale.ROOT));
+     if(rel.isEmpty())throw new WorkflowViolation("mortuary_release_not_authorised");
+     release=rel.getFirst();
+     if(!jdbc.queryForList("SELECT 1 FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='HANDOVER' AND release_record_id=?",
+       a.cell(),a.facility(),release).isEmpty())throw new WorkflowViolation("mortuary_handover_exists");
+    }
+    default->{}
+   }
+   UUID intake=Set.of("MOVE","RELEASE").contains(kind)?intakeOf(a,fields.get("name")):null;
+   UUID id=UUID.randomUUID();
+   String ref=PREFIX.get(kind)+"-"+id.toString().substring(0,8).toUpperCase(Locale.ROOT);
+   jdbc.update("INSERT INTO medicuria_operations.mortuary_register_records(record_id,cell_id,facility_id,kind,record_ref,fields,status,identification,release_record_id,"
+    +"death_confirmation_ref,daily_storage_fee,created_by,command_id,intake_record_id) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),kind,ref,json.writeValueAsString(fields),status,ident,release,r.deathConfirmationRef(),fee,a.actor(),r.commandId(),intake);
+   event(a,id,kind,1,"RECORDED",r.commandId());
+   return one(a,id);
+  });
+ }
+
+ /**
+  * INTAKE: RECEIVE, REFUSE (reason). Register: IDENTIFY (note), POLICE_NOTIFIED. MOVE: CONFIRM (another person). RELEASE: CHECK,
+  * AUTHORISE (another person than the asker and the checker), REFUSE (reason, not the asker). HANDOVER: SIGN.
+  */
+ public RecordView step(OperationWorkflow.Actor a,UUID id,Step s){
+  if(s==null||s.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  String act=s.action()==null?"":s.action().strip().toUpperCase(Locale.ROOT);
+  return scoped(a,()->{
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_operations.mortuary_register_events WHERE cell_id=? AND facility_id=? AND record_id=? AND actor_id=? AND command_id=?",
+     a.cell(),a.facility(),id,a.actor(),s.commandId()).isEmpty())return one(a,id);
+   var cur=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.mortuary_register_records x WHERE cell_id=? AND facility_id=? AND record_id=? FOR UPDATE",
+    this::row,a.cell(),a.facility(),id);
+   if(cur.isEmpty())throw new WorkflowViolation("not_found");
+   RecordView r=cur.getFirst();
+   if(r.version()!=s.expectedVersion())throw new WorkflowViolation("stale_version");
+   long v=r.version()+1;
+   String k=r.kind(),st=r.status();
+   String sql;Object[] args;
+   switch(k+":"+act){
+    case "INTAKE:RECEIVE"->{
+     a.require("m27:intake");need(st,"NEW");
+     long places=FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M27","cold_places");
+     Long held=jdbc.queryForObject("SELECT (SELECT count(*) FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='INTAKE' AND status='DONE')"
+      +"-(SELECT count(*) FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='HANDOVER' AND status='DONE')",
+      Long.class,a.cell(),a.facility(),a.cell(),a.facility());
+     if(held!=null&&held>=places)throw new WorkflowViolation("mortuary_full");
+     sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};
+    }
+    case "INTAKE:REFUSE"->{a.require("m27:intake");need(st,"NEW");sql="status='REJECTED',decided_by=?,decision_reason=?";args=new Object[]{a.actor(),text(s.reason(),3,500)};}
+    case "INTAKE:IDENTIFY"->{
+     a.require("m27:identify");need(st,"DONE");
+     if(!"UNIDENTIFIED".equals(r.identification()))throw new WorkflowViolation("invalid_state_transition");
+     String note=s.reason()==null||s.reason().isBlank()?null:text(s.reason(),3,500);
+     sql="identification='IDENTIFIED',checked_by=?,decision_reason=?";args=new Object[]{a.actor(),note};
+    }
+    case "INTAKE:POLICE_NOTIFIED"->{
+     a.require("m27:review");need(st,"DONE");
+     if(r.policeNotifiedAt()!=null)throw new WorkflowViolation("invalid_state_transition");
+     String note=s.reason()==null||s.reason().isBlank()?null:text(s.reason(),3,500);
+     sql="police_notified_at=clock_timestamp(),police_notified_by=?,decision_reason=COALESCE(decision_reason,?)";args=new Object[]{a.actor(),note};
+    }
+    case "MOVE:CONFIRM"->{
+     a.require("m27:custody_receive");need(st,"PENDING");
+     if(a.actor().equals(r.createdBy()))throw new WorkflowViolation("second_person_required");
+     sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};
+    }
+    case "RELEASE:CHECK"->{a.require("m27:review");need(st,"PENDING");sql="status='PROGRESS',checked_by=?";args=new Object[]{a.actor()};}
+    case "RELEASE:AUTHORISE"->{
+     a.require("m27:authorize");need(st,"PROGRESS");
+     if(a.actor().equals(r.createdBy())||a.actor().equals(r.checkedBy()))throw new WorkflowViolation("second_person_required");
+     sql="status='OK',decided_by=?";args=new Object[]{a.actor()};
+    }
+    case "RELEASE:REFUSE"->{
+     a.require("m27:authorize");
+     if(!Set.of("PENDING","PROGRESS").contains(st))throw new WorkflowViolation("invalid_state_transition");
+     if(a.actor().equals(r.createdBy()))throw new WorkflowViolation("second_person_required");
+     sql="status='REJECTED',decided_by=?,decision_reason=?";args=new Object[]{a.actor(),text(s.reason(),3,500)};
+    }
+    case "HANDOVER:SIGN"->{a.require("m27:handover");need(st,"NEW");sql="status='DONE',decided_by=?";args=new Object[]{a.actor()};}
+    default->throw new WorkflowViolation("invalid_mortuary_action");
+   }
+   var all=new ArrayList<Object>(Arrays.asList(args));
+   all.addAll(List.of(v,a.cell(),a.facility(),id));
+   jdbc.update("UPDATE medicuria_operations.mortuary_register_records SET "+sql+",version=? WHERE cell_id=? AND facility_id=? AND record_id=?",all.toArray());
+   event(a,id,k,v,act,s.commandId());
+   return one(a,id);
+  });
+ }
+ /**
+  * The received intake a move or release is about (V941): the drawn "Name" holds the intake reference (MIN-…) for an unidentified body,
+  * or the name of exactly one received intake not yet handed over. Anything else is not linked (no storage place or fees shown).
+  */
+ private UUID intakeOf(OperationWorkflow.Actor a,String name){
+  String n=name==null?"":name.strip();
+  if(n.isEmpty())return null;
+  List<UUID> l;
+  if(n.toUpperCase(Locale.ROOT).matches("MIN-[0-9A-F]{8}"))
+   l=jdbc.queryForList("SELECT record_id FROM medicuria_operations.mortuary_register_records WHERE cell_id=? AND facility_id=? AND kind='INTAKE' AND status='DONE' AND record_ref=?",
+    UUID.class,a.cell(),a.facility(),n.toUpperCase(Locale.ROOT));
+  else l=jdbc.queryForList("SELECT i.record_id FROM medicuria_operations.mortuary_register_records i WHERE i.cell_id=? AND i.facility_id=? AND i.kind='INTAKE' AND i.status='DONE'"
+   +" AND lower(btrim(i.fields->>'name'))=lower(?) AND NOT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_register_records h"
+   +" JOIN medicuria_operations.mortuary_register_records rl ON rl.cell_id=h.cell_id AND rl.facility_id=h.facility_id AND rl.record_id=h.release_record_id"
+   +" WHERE h.cell_id=i.cell_id AND h.facility_id=i.facility_id AND h.kind='HANDOVER' AND h.status='DONE' AND rl.intake_record_id=i.record_id)",UUID.class,a.cell(),a.facility(),n);
+  return l.size()==1?l.getFirst():null;
+ }
+ private static void need(String status,String expected){if(!expected.equals(status))throw new WorkflowViolation("invalid_state_transition");}
+}

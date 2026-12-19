@@ -88,7 +88,7 @@ export function Samples(){
  const list=(orders.rows??[]).filter(SAMPLE_CHIPS.find(c=>c.key===chip)!.match).sort((a,b)=>urgent(a,b,"requestedAt"));
  return <div className={pages.page}>
   <div className={pages.bar}>{SAMPLE_CHIPS.map(c=><button key={c.key} type="button" className={pages.chip} aria-pressed={chip===c.key} onClick={()=>setChip(c.key)}>{say(c.en,c.fr)} ({orders.rows?orders.rows.filter(c.match).length:"—"})</button>)}
-   <span className={pages.spacer}/><button type="button" className={pages.chip} aria-pressed={scanOpen} onClick={()=>{setScanOpen(o=>!o);setScanErr("");}}><QrCode aria-hidden="true"/>{say("Scan","Scanner")}</button>
+   <span className={pages.spacer}/><button type="button" className={pages.chip} aria-pressed={scanOpen} onClick={()=>{setScanOpen(o=>!o);setScanErr("");}}><QrCode aria-hidden="true"/>{say("Scan new","Nouveau scan")}</button>
    <button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={openRegister}><Plus aria-hidden="true"/>{say("Register sample","Enregistrer un échantillon")}</button></div>
   {scanOpen&&<div className={pages.formBox} aria-label={say("Scan barcode","Scanner le code-barres")}>
    <div className={pages.m} style={{textAlign:"center" }}><QrCode aria-hidden="true" style={{width:64,height:64}}/></div>
@@ -183,14 +183,25 @@ function Head({title,now,order}:{title:string;now:number;order:Row}){
 }
 function Waiting({order,title,now,text}:P&{title:string;now:number;text:string}){return <><Head title={title} now={now} order={order}/><W tone="y" icon={<Users aria-hidden="true"/>}>{text}</W></>;}
 
+/** Reasons a laboratory gives when it returns a request to the doctor (POST orders/{id}/return, V860). */
+const RETURN_WHY:[string,string,string][]=[["INCOMPLETE_REQUEST","Request incomplete","Demande incomplète"],["TEST_NOT_OFFERED","Test not offered here","Examen non réalisé ici"],["DUPLICATE_REQUEST","Duplicate request","Demande en double"],["WRONG_PATIENT_OR_TEST","Wrong patient or test","Mauvais patient ou examen"]];
 function Accept({order,problem}:P){
- const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();
+ const {lang,post}=useLab();const say=L(lang);const {toast,close}=useSteps();
+ const [returning,setReturning]=useState(false),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
+ const giveBack=async()=>{
+  if(!why)return setErr(say("Choose why the request goes back.","Choisissez pourquoi la demande est renvoyée."));
+  if(note.trim()&&note.trim().length<3)return setErr(say("The note is too short.","La note est trop courte."));
+  setErr("");
+  if(await post("orders/"+s(order.orderId)+"/return",{reasonCode:why,...(note.trim()?{note:note.trim()}:{}),...ver(order)})){toast(say("Request returned to the doctor","Demande renvoyée au médecin"));close();}
+ };
  return <><Head title={say("Accept request","Accepter la demande")} now={0} order={order}/>
   <div className={f.m}><b>{say("Requested by","Demandé par")} {s(order.requestedByName)||"—"}</b><small>{when(order.requestedAt)}{s(order.indication)?" · “"+s(order.indication)+"”":""}</small></div>
   <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Payment status is not shown here yet. Urgent and STAT are never held for payment.","L’état du paiement n’est pas encore affiché ici. Les urgences et les STAT ne sont jamais retenues pour paiement.")}</W>
-  <Problem text={problem}/>
+  {returning&&<><label htmlFor="lr-why">{say("Why it goes back","Motif du renvoi")}</label><select id="lr-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{RETURN_WHY.map(o=><option key={o[0]} value={o[0]}>{lang==="fr"?o[2]:o[1]}</option>)}</select>
+   <label htmlFor="lr-note">{say("Note for the doctor","Note pour le médecin")}</label><input id="lr-note" className={f.in} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></>}
+  <Problem text={err||problem}/>
   <div className={f.acts}><Act primary onClick={()=>void post("orders/"+s(order.orderId)+"/accept",{...ver(order)}).then(ok=>ok&&toast(say("Request accepted","Demande acceptée")))}><Check aria-hidden="true"/>{say("Accept","Accepter")}</Act>
-   <NotYet icon={<RefreshCw aria-hidden="true"/>}>{say("Return to doctor","Renvoyer au médecin")}</NotYet><NotYetReason/></div></>;
+   <Act onClick={()=>returning?void giveBack():setReturning(true)}><RefreshCw aria-hidden="true"/>{say("Return to doctor","Renvoyer au médecin")}</Act></div></>;
 }
 
 function Collect({order,problem}:P){
@@ -463,13 +474,14 @@ export function RegisterPanel({problem}:{problem:string}){
  };
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(rows(r?.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0)));},[get]);
  const chosen=catalog?.find(c=>s(c.testCode)===test);
+ const [unit,setUnit]=useState("");
  const submit=async()=>{
   if(!uuid.test(patientId)||!uuid.test(encounterId))return setErr(chosen
    ?say("Open this patient's visit first, from the search at the top, then register the sample.","Ouvrez d’abord la consultation de ce patient, depuis la recherche en haut, puis enregistrez l’échantillon.")
    :say("Open the patient and the visit first, from the search at the top.","Ouvrez d’abord le patient et la visite, depuis la recherche en haut."));
   if(!chosen)return setErr(say("Choose the test.","Choisissez l’analyse."));
   setErr("");
-  if(await post("orders",{patientId,encounterId,priority,tests:[test]})){announceQueueChanged();toast(say("Sample registered. Print the label when it is collected.","Échantillon enregistré. Imprimez l’étiquette au prélèvement."));close();}
+  if(await post("orders",{patientId,encounterId,priority,tests:[test],...(unit.trim()?{requestingUnit:unit.trim().slice(0,120)}:{})})){announceQueueChanged();toast(say("Sample registered. Print the label when it is collected.","Échantillon enregistré. Imprimez l’étiquette au prélèvement."));close();}
  };
  return <><h3 id="lab-step-title">{say("Register sample","Enregistrer un échantillon")}</h3><Flow now={1}/>
   <label htmlFor="rg-p">{say("Patient","Patient")}</label><input id="rg-p" className={f.in} readOnly value={chosenPatient?chosenPatient.name??recordNumber(chosenPatient.patientId):uuid.test(active.patient)?patient:""} placeholder={say("Search by name or number","Rechercher par nom ou numéro")}/>
@@ -482,6 +494,7 @@ export function RegisterPanel({problem}:{problem:string}){
   {hits?.map(h=><button key={h.patientId} type="button" className={pages.chip} style={{margin:"4px 4px 0 0"}} onClick={()=>setChosenPatient(h)}>{h.name??recordNumber(h.patientId)} · {recordNumber(h.patientId)}</button>)}
   <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
   <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>
+  <label htmlFor="rg-u">{say("Where the request came from (optional)","Provenance de la demande (facultatif)")}</label><input id="rg-u" className={f.in} maxLength={120} value={unit} placeholder={say("Ward, clinic or outside doctor","Service, consultation ou médecin extérieur")} onChange={e=>setUnit(e.target.value)}/>
   <label htmlFor="rg-st">{say("Sample type","Type d’échantillon")}</label><input id="rg-st" className={f.in} readOnly value={chosen?plainCode(s(chosen.specimenTypeCode),lang):""}/>
   <W tone="b" icon={<Info aria-hidden="true"/>}>{say("Normally the doctor's request is already here. Use this only for a walk-in or paper request.","Normalement la demande du médecin est déjà là. Utilisez ceci seulement pour un patient sans rendez-vous ou une demande papier.")}</W>
   <Problem text={err||problem}/>

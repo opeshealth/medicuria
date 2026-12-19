@@ -11,6 +11,7 @@
 import {STAFF_TICKET_COOKIE} from "./opaque-staff-session.mjs";
 import {verifyActiveOidcAccessToken} from "./oidc-token-introspection.mjs";
 import {resolveStaffWorkforceGrant} from "./oidc-workforce-grants.mjs";
+import {sessionEpochChannel} from "./identity-and-access/session-epoch-channel.mjs";
 
 const REF=/^[A-Za-z0-9_-]{43}$/;
 export class StaffReauthorizationError extends Error{
@@ -32,7 +33,8 @@ function equalSets(a,b){
 }
 /** This context contains a bearer; use ONLY within server-side BFF handlers. */
 export async function reauthorizeClinicalStaffRequest(request,{
- sessionStore,introspectionConfig,workforceConfig,fetcher=fetch,nowMs=Date.now()
+ sessionStore,introspectionConfig,workforceConfig,fetcher=fetch,nowMs=Date.now(),
+ sessionEpoch=sessionEpochChannel()
 }={}){
  if(!request||!request.headers||typeof request.headers.get!=="function"||
    !sessionStore||typeof sessionStore.read!=="function"||
@@ -46,6 +48,11 @@ export async function reauthorizeClinicalStaffRequest(request,{
     !Number.isSafeInteger(record.expiresAt)||record.expiresAt<=nowMs||
     typeof record.bearer!=="string"||typeof record.subject!=="string"||
     !Array.isArray(record.capabilities))deny();
+  // Account recovery (drawing 22) stamps "sessions valid after" for the person: a session issued before it is refused.
+  if(sessionEpoch){
+   const after=await sessionEpoch.validAfter(record.subject);
+   if(after!==null&&record.issuedAt<after)deny();
+  }
   const introspected=await verifyActiveOidcAccessToken(record.bearer,
    {subject:record.subject},introspectionConfig,{fetcher,nowSeconds:Math.floor(nowMs/1000)});
   if(introspected.expiresAt*1000<=nowMs)deny();

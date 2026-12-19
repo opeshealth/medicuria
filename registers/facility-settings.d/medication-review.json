@@ -1,0 +1,63 @@
+[
+ {
+  "key": "medication.review_after_hours",
+  "module": "M08",
+  "labelEn": "Hours after which an authorised medicine order is due for review",
+  "labelFr": "Heures après lesquelles une prescription autorisée doit être réévaluée",
+  "type": "integer",
+  "default": 72,
+  "min": 12,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/medication/review-settings",
+  "writeApi": "POST /api/v1/medication/review-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 21 (Medication reassessment, 'Review due'). Industry default 72 hours (antimicrobial stewardship review at 48-72 hours, WHO AWaRe / CDC Core Elements). Each version keeps author, time and reason (medication_review_settings, V961) and writes an outbox event. The list only shows orders; it never stops or changes one.",
+  "table": "medication_review_settings",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "An authorised order appears in Medication reassessment when it was authorised or last reassessed more than this many hours ago. The hospital may also switch the list off.",
+  "helpFr": "Une prescription autorisée apparaît dans Réévaluation des médicaments lorsqu'elle a été autorisée ou réévaluée il y a plus de ce nombre d'heures. L'hôpital peut aussi désactiver la liste.",
+  "web": {
+   "read": "/api/medication/proxy/reviewSettings",
+   "valuePath": "reviewAfterHours",
+   "write": {
+    "path": "/api/medication/proxy/reviewSettingsChange",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "Show orders due for review (tick) or switch the list off",
+      "labelFr": "Afficher les prescriptions à réévaluer (coché) ou désactiver la liste",
+      "type": "boolean"
+     },
+     {
+      "name": "reviewAfterHours",
+      "labelEn": "Hours after authorisation or last review",
+      "labelFr": "Heures après l'autorisation ou la dernière réévaluation",
+      "type": "integer",
+      "required": true,
+      "min": 12,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

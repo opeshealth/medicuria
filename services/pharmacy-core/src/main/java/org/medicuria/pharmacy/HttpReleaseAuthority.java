@@ -156,6 +156,26 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
 
  @Override public void preflight(Actor actor){gate.require();exchange.tokenFor(actor);}
 
+ private static final Set<String> ALLERGY_STATES=Set.of("HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED");
+ /** GET /api/v1/clinical/patients/{id}/allergies on the same clinical service, with the acting user's exchanged token. Any failure is UNKNOWN. */
+ @Override public String allergyState(Actor actor,UUID patient){
+  try{
+   gate.require();
+   String token=exchange.tokenFor(actor);
+   HttpRequest request=HttpRequest.newBuilder(base.resolve("/api/v1/clinical/patients/"+patient+"/allergies")).timeout(Duration.ofSeconds(3))
+    .header("Authorization","Bearer "+token).header("Accept","application/json").GET().build();
+   HttpResponse<InputStream> response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
+   byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return "UNKNOWN";
+   JsonNode n=json.readTree(raw);
+   String state=n==null?"":n.path("assessmentState").asString("");
+   if(!ALLERGY_STATES.contains(state))return "UNKNOWN";
+   if(!patient.toString().equals(n.path("patientId").asString("")))return "UNKNOWN";
+   return state;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return "UNKNOWN";}
+  catch(RuntimeException|IOException e){return "UNKNOWN";}
+ }
+
  @Override public Ticket requestTicket(Actor actor,TicketRequest r){
   Reply reply=expectOk(actor,"POST","/orders/"+r.orderRef()+"/release-tickets",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),
    "patientId",r.patientRef().toString(),"reservationDigest",r.reservationDigest(),"proposedQuantity",q(r.quantity())));

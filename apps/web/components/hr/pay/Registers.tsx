@@ -15,6 +15,7 @@ import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
 import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
+import {CatalogueCard,sendAllowanceType} from "./Catalogue";
 import {useAllowanceRows,useOvertimeRows} from "./RegisterData";
 import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
 import {PayForm} from "./kit";
@@ -65,7 +66,7 @@ const REGS:Record<RegKey,Reg>={
 
 /** A register list with no service behind it: the drawn head, tools and columns, the reason, and a link to the record layout. */
 export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactNode}){
- const {t,l}=usePay();
+ const {t,l,lang}=usePay();
  const r=REGS[reg];
  const [form,setForm]=useState<NcKind|null>(null);
  const cols=[...r.cols.map(c=>l(c[0],c[1])),""];
@@ -77,14 +78,15 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
   <PayHead title={t(r.titleKey)} sub={l(r.sub[0],r.sub[1])} icon={r.icon} acts={<>{r.create.map(a=>
    <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={M24.payrollPrepare} onClick={a.form?()=>setForm(a.form!):undefined}/>)}
    {reg==="structures"&&<PayBtn label={l("Print the grid","Imprimer la grille")} icon={Printer} reason={t("nc.doc")}/>}</>}/>
-  {reg==="allowances"&&<DwCard title={l("Allowance types","Types")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Allowance types","Types")} keys={[]} cols={[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable")]} rows={[]}/></DwCard>}
-  {reg==="overtime"&&<DwCard title={l("Rates (sample)","Taux (exemple)")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Rates","Taux")} keys={[]} cols={[l("When","Quand"),l("Extra","Majoration")]} rows={[]}/></DwCard>}
+  {reg==="allowances"&&<CatalogueCard kind="allowance" noPropose/>}
+  {reg==="overtime"&&<CatalogueCard kind="overtime"/>}
   {children}
   {live?<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={live.rows} loading={live.loading} failure={live.failure} onRetry={live.reload}/>
    :<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>}
+  {al?.node}
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
   {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
-  {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
+  {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={form==="typeNew"?v=>sendAllowanceType(v,lang):(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
  </>;
 }
 

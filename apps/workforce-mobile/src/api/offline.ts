@@ -104,6 +104,16 @@ async function block(cid: string, reason: string): Promise<void> {
   }
 }
 
+/** Everything waiting on this phone, oldest first (drawing 20, "Offline entries on this phone"). */
+export async function listQueued(): Promise<QueuedWrite[]> {
+  return [...(await load())];
+}
+
+/** The person discards one entry they chose, with a reason given on screen. Never called automatically. */
+export async function discardQueued(cid: string): Promise<void> {
+  await remove(cid);
+}
+
 /** Drops items the user reconciled (after they saw the conflict). */
 export async function dropBlocked(): Promise<void> {
   await persist((await load()).filter((i) => !i.blocked_reason));
@@ -128,6 +138,8 @@ async function flush(): Promise<void> {
         method: item.method,
         headers: {
           ...item.headers,
+          // The current sign-in, never a stored token: a replay after sign-out waits for the next sign-in (401 keeps the queue).
+          ...(await authHeader()),
           // Recovery audit: the original offline time (Batch 7/8).
           'X-OPES-Offline-Submitted-At': new Date(item.born_at).toISOString(),
         },
@@ -154,6 +166,12 @@ async function flush(): Promise<void> {
       break; // still offline
     }
   }
+}
+
+async function authHeader(): Promise<Record<string, string>> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const token = await (require('./client').getToken as () => Promise<string | null>)();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 function baseUrl(): string {

@@ -1,0 +1,22 @@
+/* Public list of the hospital's blank forms. Flat rows, 1px borders, tokens of app/globals.css only. */
+.page{box-sizing:border-box;max-width:var(--content-form-max);min-width:0;margin:0 auto;padding:var(--space-4);color:var(--text);background:var(--surface);overflow-wrap:anywhere}
+.head h1{margin:0 0 var(--space-2);color:var(--navy)}
+.head p{margin:0;color:var(--text-muted)}
+.list{display:grid;gap:var(--space-3);margin:var(--space-5) 0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-3);align-items:start;padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card)}
+.icon{width:var(--icon-lg,24px);height:var(--icon-lg,24px);color:var(--navy);flex:none}
+.text h2{margin:0;font-size:var(--type-body);font-weight:700}
+.text p{margin:var(--space-1) 0}
+.code{font-size:var(--type-helper);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.actions a{flex:1 1 auto}
+.actions svg,.back svg{width:var(--icon-md);height:var(--icon-md)}
+.back a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--link);text-underline-offset:.2em}
+.page a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media screen and (min-width:768px){
+ .page{padding:var(--space-6)}
+ .row{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+ .actions{grid-column:auto;flex-wrap:nowrap}
+ .actions a{flex:none}
+}
+@media print{.actions,.back{display:none}}

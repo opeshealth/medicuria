@@ -1,0 +1,46 @@
+/* Public blank hospital forms: flat paper, 1px borders, tokens of app/globals.css only. A4 when printed. */
+.frame{box-sizing:border-box;min-height:100dvh;padding:var(--space-4);color:var(--text);background:var(--canvas);overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);max-width:210mm;margin:0 auto var(--space-4)}
+.toolbar a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:48px;color:var(--link);text-underline-offset:.2em}
+.toolbar svg,.print svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.print{display:inline-flex;align-items:center;gap:var(--space-2);min-height:48px;padding:0 var(--space-4);font:inherit;color:var(--surface);background:var(--navy);border:1px solid var(--navy);border-radius:var(--radius-control,4px);cursor:pointer}
+.toolbar a:focus-visible,.print:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.paper{box-sizing:border-box;max-width:210mm;margin:0 auto;padding:var(--space-4);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);padding-bottom:var(--space-3);border-bottom:1px solid var(--text)}
+.blankHead{display:grid;gap:var(--space-1);flex:1 1 auto;max-width:90mm;margin:0}
+.code{margin:0;font-size:var(--type-helper);font-variant-numeric:tabular-nums;white-space:nowrap}
+.title{margin:var(--space-4) 0 var(--space-1);font-size:var(--type-h1,1.5rem);color:var(--navy)}
+.subtitle{margin:0 0 var(--space-3);font-size:var(--type-helper);color:var(--text-muted,var(--text))}
+.body{display:grid;gap:var(--space-4)}
+.section{break-inside:avoid}
+.section h2{margin:0 0 var(--space-2);padding:var(--space-1) 0;font-size:var(--type-body);font-weight:700;border-bottom:1px solid var(--border)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+.field,.fieldWide{display:grid;gap:var(--space-1);min-width:0}
+.label{font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600}
+.rule{display:block;height:1.8em;border-bottom:1px solid var(--text)}
+.ticks{margin:0;padding:0;border:0;min-width:0}
+.ticks ul{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);margin:var(--space-1) 0 0;padding:0;list-style:none}
+.ticks li{display:inline-flex;align-items:center;gap:var(--space-2)}
+.box{display:inline-block;width:14px;height:14px;border:1px solid var(--text);flex:none}
+.signature{margin-top:var(--space-2)}
+.table{width:100%;border-collapse:collapse;font-size:var(--type-helper)}
+.table caption{text-align:left;padding-bottom:var(--space-1)}
+.table th,.table td{border:1px solid var(--text);padding:var(--space-1) var(--space-2);text-align:left;height:2em}
+.footer{margin-top:var(--space-5);padding-top:var(--space-2);border-top:1px solid var(--border);font-size:var(--type-helper);color:var(--text-muted,var(--text));font-variant-numeric:tabular-nums}
+@media screen and (min-width:768px){
+ .frame{padding:var(--space-6)}
+ .paper{padding:var(--space-6)}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fieldWide{grid-column:1/-1}
+ .toolbar a,.print{min-height:var(--control-height)}
+}
+@media print{
+ @page{size:A4;margin:15mm}
+ .frame{padding:0;background:var(--surface);min-height:0}
+ .toolbar{display:none}
+ .paper{max-width:none;padding:0;border:0;border-radius:0}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fieldWide{grid-column:1/-1}
+ .rule,.box,.table th,.table td{border-color:var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .section,.signature,.table tr{break-inside:avoid}
+}

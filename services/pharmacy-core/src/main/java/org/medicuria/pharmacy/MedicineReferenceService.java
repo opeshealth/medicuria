@@ -1,0 +1,164 @@
+package org.medicuria.pharmacy;
+
+import static org.medicuria.pharmacy.Db.S;
+import static org.medicuria.pharmacy.Db.m;
+
+import java.math.BigDecimal;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.pharmacy.Db.Reply;
+import org.medicuria.pharmacy.Domain.*;
+
+/**
+ * Hospital medicine reference data and hospital-approved medicine relations (interactions, substitutes) for the drawn Drug detail.
+ * Contract: contracts/openapi/medicuria-m13-pharmacy-medicine-reference-v1.yaml. Both stores start empty. A pharmacist proposes an
+ * entry with its source (pharmacy.config.propose); a DIFFERENT person approves or rejects it (pharmacy.config.review); the database
+ * refuses self-approval too. Approving a new reference version supersedes the active one. Nothing is ever deleted: an entry is retired.
+ * Every change writes its audit row and outbox event in the same transaction; every command is idempotent on its Idempotency-Key.
+ * The automatic M08 interaction screening is not replaced or switched off by this list: it is reference text for the Drug detail.
+ */
+@Service
+public class MedicineReferenceService {
+ public record ProposeReference(List<String> brandNames,String strength,String usualAdultDose,String caution,String reorderLevel,String source){}
+ public record ProposeRelation(String kind,String otherCode,String severity,String action,String advice,String source){}
+ public record Decide(boolean approve,String note){}
+ public record Retire(String reason){}
+ private static final Set<String> KINDS=Set.of("INTERACTION","SUBSTITUTE"),SEVERITIES=Set.of("MAJOR","MODERATE","MINOR");
+ private final Db db;
+ public MedicineReferenceService(Db db){this.db=db;}
+
+ private static String opt(String v,int max){
+  if(v==null||v.isBlank())return null;
+  if(v.length()>max)throw new Violation("invalid_text");
+  return v.strip();
+ }
+
+ // ------------------------------------------------------------------ reads
+ /** The medicine's ACTIVE reference, any pending proposal, whether PRODUCT_CONTROL lists it as controlled, its ACTIVE relations, and stock of substitutes. */
+ public Map<String,Object> read(Actor a,String productCode){
+  a.require(Perm.READ);
+  String code=Domain.code(productCode,"invalid_code");
+  return db.scoped(a,()->{
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("productCode",code);
+   List<Map<String,Object>> refs=db.rows("SELECT reference_id,array_to_string(brand_names,E'\\n') AS brand_names,strength,usual_adult_dose,caution,reorder_level,source,status,proposed_by,proposed_at,decided_by,decided_at FROM "+S+
+    "medicine_reference WHERE product_code=? AND status IN ('ACTIVE','PROPOSED') ORDER BY status",code);
+   for(Map<String,Object> r:refs){
+    String names=(String)r.remove("brandNames");
+    r.put("brandNames",names==null||names.isEmpty()?List.of():List.of(names.split("\n")));
+   }
+   out.put("reference",refs.stream().filter(r->"ACTIVE".equals(r.get("status"))).findFirst().orElse(null));
+   out.put("pending",refs.stream().filter(r->"PROPOSED".equals(r.get("status"))).findFirst().orElse(null));
+   List<Map<String,Object>> ctl=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND config_key=?",code);
+   out.put("controlled",ctl.isEmpty()?null:ctl.getFirst().get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")));
+   List<Map<String,Object>> rel=db.rows("SELECT relation_id,kind,CASE WHEN product_code=? THEN other_code ELSE product_code END AS other_code,severity,action,advice,source,status,proposed_by,decided_by,decided_at FROM "+S+
+    "medicine_relations WHERE (product_code=? OR other_code=?) AND status IN ('ACTIVE','PROPOSED') ORDER BY kind,status,severity",code,code,code);
+   List<Map<String,Object>> pairs=new ArrayList<>(),subs=new ArrayList<>();
+   for(Map<String,Object> r:rel){
+    if("SUBSTITUTE".equals(r.get("kind"))){
+     Object inStock=db.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id "+
+      "WHERE b.product_code=? AND b.status='ACTIVE' AND b.expiry_date>=current_date AND s.on_hand>s.reserved)",Boolean.class,r.get("otherCode"));
+     r.put("inStock",inStock);subs.add(r);
+    }else pairs.add(r);
+   }
+   out.put("pairs",pairs);out.put("substitutes",subs);
+   return out;
+  });
+ }
+
+ /** Everything waiting for a second person, for the reviewer's list. */
+ public Map<String,Object> pending(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->m(
+   "references",db.rows("SELECT reference_id,product_code,strength,usual_adult_dose,caution,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200"),
+   "relations",db.rows("SELECT relation_id,kind,product_code,other_code,severity,action,advice,source,proposed_by,proposed_at FROM "+S+"medicine_relations WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200")));
+ }
+
+ // ------------------------------------------------------------------ reference commands
+ public Reply proposeReference(Actor a,UUID key,String productCode,ProposeReference b){
+  a.require(Perm.CONFIG_PROPOSE);
+  String code=Domain.code(productCode,"invalid_code");
+  String source=Domain.text(b.source(),3,300,"invalid_text").strip();
+  List<String> brands=b.brandNames()==null?List.of():b.brandNames().stream().filter(x->x!=null&&!x.isBlank()).map(String::strip).toList();
+  if(brands.size()>20||brands.stream().anyMatch(x->x.length()>120||x.contains("\n")))throw new Violation("invalid_text");
+  BigDecimal reorder=b.reorderLevel()==null||b.reorderLevel().isBlank()?null:Domain.qty(b.reorderLevel());
+  String strength=opt(b.strength(),120),dose=opt(b.usualAdultDose(),400),caution=opt(b.caution(),600);
+  if(strength==null&&dose==null&&caution==null&&reorder==null&&brands.isEmpty())throw new Violation("malformed_request");
+  return db.command(a,key,"medicine_reference.propose",List.of(code,b),()->{
+   if(db.jdbc.queryForObject("SELECT count(*) FROM "+S+"medicine_reference WHERE product_code=? AND status='PROPOSED'",Long.class,code)>0)throw new Violation("proposal_already_waiting");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"medicine_reference(reference_id,cell_id,facility_id,product_code,brand_names,strength,usual_adult_dose,caution,reorder_level,source,status,proposed_by) "+
+    "VALUES (?,?,?,?,CASE WHEN ?='' THEN '{}'::text[] ELSE regexp_split_to_array(?,E'\\n') END,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),code,String.join("\n",brands),String.join("\n",brands),strength,dose,caution,reorder,source,a.id());
+   db.audit(a,key,"MEDICINE_REFERENCE",id,"PROPOSED",null,"PROPOSED",m("productCode",code));
+   return new Reply(201,m("referenceId",id,"status","PROPOSED"));
+  });
+ }
+
+ public Reply decideReference(Actor a,UUID key,UUID id,Decide b){
+  a.require(Perm.CONFIG_REVIEW);
+  String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
+  if(!b.approve()&&note==null)throw new Violation("reason_required");
+  return db.command(a,key,"medicine_reference.decide",List.of(id,b),()->{
+   Map<String,Object> r=db.one("SELECT status,proposed_by,product_code FROM "+S+"medicine_reference WHERE reference_id=? FOR UPDATE",id);
+   if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(Db.uuid(r.get("proposedBy"))))throw new Violation("self_approval_denied");
+   String to=b.approve()?"ACTIVE":"REJECTED";
+   if(b.approve())db.jdbc.update("UPDATE "+S+"medicine_reference SET status='SUPERSEDED',row_version=row_version+1 WHERE product_code=? AND status='ACTIVE'",r.get("productCode"));
+   db.jdbc.update("UPDATE "+S+"medicine_reference SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE reference_id=?",to,a.id(),db.ts(db.now()),note,id);
+   db.audit(a,key,"MEDICINE_REFERENCE",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,m("productCode",r.get("productCode")));
+   return new Reply(200,m("referenceId",id,"status",to));
+  });
+ }
+
+ // ------------------------------------------------------------------ relation commands
+ public Reply proposeRelation(Actor a,UUID key,String productCode,ProposeRelation b){
+  a.require(Perm.CONFIG_PROPOSE);
+  String code=Domain.code(productCode,"invalid_code"),other=Domain.code(b.otherCode(),"invalid_code");
+  if(code.equals(other)||b.kind()==null||!KINDS.contains(b.kind()))throw new Violation("malformed_request");
+  boolean interaction="INTERACTION".equals(b.kind());
+  if(interaction!=(b.severity()!=null&&SEVERITIES.contains(b.severity())))throw new Violation("malformed_request");
+  String source=Domain.text(b.source(),3,300,"invalid_text").strip(),action=opt(b.action(),200),advice=opt(b.advice(),600);
+  if(interaction&&action==null)throw new Violation("malformed_request");
+  return db.command(a,key,"medicine_relation.propose",List.of(code,b),()->{
+   if(db.jdbc.queryForObject("SELECT count(*) FROM "+S+"medicine_relations WHERE kind=? AND status IN ('PROPOSED','ACTIVE') AND least(product_code,other_code)=least(?::text,?::text) AND greatest(product_code,other_code)=greatest(?::text,?::text)",
+     Long.class,b.kind(),code,other,code,other)>0)throw new Violation("relation_already_listed");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"medicine_relations(relation_id,cell_id,facility_id,kind,product_code,other_code,severity,action,advice,source,status,proposed_by) VALUES (?,?,?,?,?,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),b.kind(),code,other,interaction?b.severity():null,action,advice,source,a.id());
+   db.audit(a,key,"MEDICINE_RELATION",id,"PROPOSED",null,"PROPOSED",m("kind",b.kind(),"productCode",code,"otherCode",other));
+   return new Reply(201,m("relationId",id,"status","PROPOSED"));
+  });
+ }
+
+ public Reply decideRelation(Actor a,UUID key,UUID id,Decide b){
+  a.require(Perm.CONFIG_REVIEW);
+  String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
+  if(!b.approve()&&note==null)throw new Violation("reason_required");
+  return db.command(a,key,"medicine_relation.decide",List.of(id,b),()->{
+   Map<String,Object> r=db.one("SELECT status,proposed_by FROM "+S+"medicine_relations WHERE relation_id=? FOR UPDATE",id);
+   if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(Db.uuid(r.get("proposedBy"))))throw new Violation("self_approval_denied");
+   String to=b.approve()?"ACTIVE":"REJECTED";
+   db.jdbc.update("UPDATE "+S+"medicine_relations SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE relation_id=?",to,a.id(),db.ts(db.now()),note,id);
+   db.audit(a,key,"MEDICINE_RELATION",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,m());
+   return new Reply(200,m("relationId",id,"status",to));
+  });
+ }
+
+ /** Retire an ACTIVE reference or relation: a status change by a reviewer, with a reason. Never a delete. */
+ public Reply retire(Actor a,UUID key,String what,UUID id,Retire b){
+  a.require(Perm.CONFIG_REVIEW);
+  String reason=Domain.text(b.reason(),3,400,"invalid_text").strip();
+  boolean ref="reference".equals(what);
+  if(!ref&&!"relation".equals(what))throw new Violation("malformed_request");
+  String table=ref?"medicine_reference":"medicine_relations",col=ref?"reference_id":"relation_id",type=ref?"MEDICINE_REFERENCE":"MEDICINE_RELATION";
+  return db.command(a,key,"medicine_"+what+".retire",List.of(id,b),()->{
+   Map<String,Object> r=db.one("SELECT status FROM "+S+table+" WHERE "+col+"=? FOR UPDATE",id);
+   if(!"ACTIVE".equals(r.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+table+" SET status='RETIRED',retired_by=?,retired_at=?,decision_note=?,row_version=row_version+1 WHERE "+col+"=?",a.id(),db.ts(db.now()),reason,id);
+   db.audit(a,key,type,id,"RETIRED","ACTIVE","RETIRED",m());
+   return new Reply(200,m("id",id,"status","RETIRED"));
+  });
+ }
+}

@@ -13,7 +13,7 @@ import {WHY_ATTACH,WHY_CORRECT,connectorOf,stateLabel,stepWrite,whyNoCreate,whyN
 import {canCreate,csvOf,fieldLabel,pick,searchText,showValue,stateCounts,stepLabel,stepsFor,titleField,type Lang} from "../../../lib/programmes/drawn/logic.ts";
 import {canOpen,hrefOf,type RoleId} from "../../../lib/programmes/drawn/routes.ts";
 import {W} from "../../../lib/programmes/drawn/words";
-import {call} from "../../../lib/programmes/client";
+import {call,writeVia} from "../../../lib/programmes/client";
 import {errorText} from "../../../lib/programmes/pages";
 import {intentIds,requestIntent} from "../../../lib/uuid";
 import {usePreview} from "../../drawn-support/DualPreview";
@@ -79,7 +79,8 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
   const body=wr.body(vals,r);
   if(!body)return w.refused;
   const path=wr.path(r),intent=requestIntent("POST",path,body);
-  const out=await call<unknown>("POST",path,body,keys.id(intent));
+  const via=typeof wr.via==="function"?wr.via(r):wr.via;
+  const out=via?await writeVia<unknown>(via,path,body,keys.id(intent)):await call<unknown>("POST",path,body,keys.id(intent));
   keys.settle(intent,out.ok?200:out.status);
   if(out.ok){read.reload();say(w.saved);return null;}
   return errorText(lang,out.code)+(out.details.length?" "+out.details.join(" · "):"");

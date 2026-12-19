@@ -6,6 +6,8 @@
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_ROUTES=[
  "policies","care-plans-to-review",
+ // 19 Dec: care plans of the facility counted by status (nurse Reports > Ward)
+ "care-plan-counts",
  "encounters/"+U+"/care-plans","care-plans/"+U,
  "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,"tasks/"+U+"/comments",
  // V496: the tasks the caller assigned (head of department / administrator status view)

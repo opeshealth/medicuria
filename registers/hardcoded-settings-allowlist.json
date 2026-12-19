@@ -10,6 +10,38 @@
  },
  "entries": [
   {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/PublicHospitalIdentityApi.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "HTTP cache lifetime of the public hospital identity (name, address, seal on public blank forms): a change made by an administrator shows within 5 minutes; a transport detail, not a hospital workflow choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivals.java",
+   "kind": "duration",
+   "text": "minusDays(6)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The drawn reception chart is 'last seven days' (today and the six days before); the window is the chart's definition, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/DeathConfirmationHttpHandler.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(90)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read window of the deaths register GET (V518): the last 90 days, at most 200 rows, so the screen stays bounded; the register itself keeps every confirmation and no hospital workflow depends on the window."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/EmergencyCaseEvents.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Read bound of the V710 emergency board: cases still without an outcome are looked for over the last 7 days only, so one forgotten case cannot make the board unbounded; not a hospital workflow choice."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardTaskRules.java",
    "kind": "duration",
    "text": "MAX_MINUTES=10080",
@@ -408,6 +440,14 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the display-only allergy read on the pharmacy queue; on timeout the flag fails closed to UNKNOWN."
   },
   {
    "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedTokens.java",
@@ -1904,6 +1944,22 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/ClinicalHttpDeathConfirmationGate.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Upper bound on the server-to-server call timeout to clinical-core; a network limit inside the software, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryConfig.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.mortuary.death-gate.timeout-seconds:3}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the clinical death-confirmation read; deployment property, not a hospital choice."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/M01HttpPatientIdentityGate.java",
@@ -4317,6 +4373,142 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "A department budget period may span at most one year (366 days covers a leap year); input validation bound, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/FluidBalance.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance (5 minutes) between a ward device and the server when refusing a fluid entry timed in the future; not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for on-time delivery days only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeCommandsService.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for the month boundaries of the stores journal only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeCommandsService.java",
+   "kind": "duration",
+   "text": "interval '1 month'",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "End of one calendar month of the stores journal (posted per month, like the stock period close); a calendar step, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/wards-maternity/InpatientRecord.tsx",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance (5 minutes) when refusing a death report timed in the future, same as the nurse's Report a death; the server validates again."
+  },
+  {
+   "file": "apps/web/lib/emergency-case-events.test.mjs",
+   "kind": "duration",
+   "text": "preAlertMaxMinutes:300",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
+  },
+  {
+   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
+   "kind": "duration",
+   "text": "etaMinutes:1",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
+  },
+  {
+   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
+   "kind": "duration",
+   "text": "etaMinutes:1441",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
+  },
+  {
+   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
+   "kind": "duration",
+   "text": "etaMinutes:15",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the registered facility setting pay_currency (registers/facility-settings.d/payroll-printouts.json); administrators change it on the payroll Settings page."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "onDutyNow: a clock-in with no clock-out older than a day is a forgotten clock-out, not a person on duty; the bound only stops stale records inflating the count and is no hospital rule."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/HrPendingDecisions.java",
+   "kind": "duration",
+   "text": "${MEDICURIA_OPERATIONS_HR_TIMEOUT_MS:4000}",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Network time bound of the service-to-service HR read behind the approvals inbox, a deployment setting (MEDICURIA_OPERATIONS_HR_TIMEOUT_MS, 1 to 10000 ms), not a hospital choice; a slow HR answer shows HR as unavailable, never as nothing waiting."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Holiday lookup widened by one calendar day each side so overtime that crosses midnight at the period edges finds its date; not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Holiday lookup widened by one calendar day each side so overtime that crosses midnight at the period edges finds its date; not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/OvertimeBands.java",
+   "kind": "duration",
+   "text": "plusHours(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Overtime is sliced at each local clock hour so a slice lies wholly inside or outside the night window; the slice size is arithmetic, not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PrivacyReleaseConsent.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Connect and request timeouts of the service-to-service M32 consent read; a slow or absent privacy service refuses the release (fail closed) instead of holding the request. Technical, not a hospital choice; same values as SchedulingAppointmentHistory."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PrivacyReleaseConsent.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Connect and request timeouts of the service-to-service M32 consent read; a slow or absent privacy service refuses the release (fail closed) instead of holding the request. Technical, not a hospital choice; same values as SchedulingAppointmentHistory."
   }
  ]
 }

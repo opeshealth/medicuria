@@ -290,6 +290,24 @@ public final class AdtWorkflowJdbc {
    return new DeathConfirmation(id,r.encounterId(),"RECORDED",false);
   });
  }
+ /** One row of the deaths register: a signed V518 confirmation. */
+ public record DeathEntry(UUID confirmationId,UUID patientId,UUID encounterId,UUID confirmedBy,Instant confirmedAt,String causeDirect,String manner){}
+ /**
+  * The deaths register (drawn 10-emergency "Deaths register"): signed confirmations since {@code since}, newest first, at most 200.
+  * Readers with triage, death-confirmation or discharge authority; the caller leaves out patients outside the reader's coverage.
+  */
+ public List<DeathEntry> deathRegister(TrustedAccessContext a,Instant since){
+  if(!a.capabilities().contains("triage:read")&&!a.capabilities().contains("adt:outcome:confirm-death"))need(a,"encounter.discharge.authorize");
+  return tx(c->{
+   List<DeathEntry> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,patient_id,encounter_id,confirmed_by,confirmed_at,cause_direct,manner_code FROM death_confirmations WHERE confirmed_at>=? ORDER BY confirmed_at DESC,confirmation_id LIMIT 200")){
+    s.setQueryTimeout(5);s.setTimestamp(1,java.sql.Timestamp.from(since));
+    try(ResultSet r=s.executeQuery()){while(r.next())out.add(new DeathEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),
+     r.getTimestamp(5).toInstant(),r.getString(6),r.getString(7)));}
+   }
+   return out;
+  });
+ }
  /** Proposals still waiting for a second person, oldest first, so that the checker does not need to know an encounter id. Limited to outcome makers and checkers. */
  public Map<String,Object> pendingOutcomes(TrustedAccessContext a){
   if(!a.capabilities().contains("adt:outcome:propose"))need(a,"adt:outcome:confirm");

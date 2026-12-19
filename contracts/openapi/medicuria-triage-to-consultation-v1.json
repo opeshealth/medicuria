@@ -2648,6 +2648,235 @@
           }
         }
       }
+    },
+    "/api/v1/triage/consultation-arrivals": {
+      "get": {
+        "operationId": "listConsultationArrivals",
+        "summary": "Today's arrivals at the front desk, in number order",
+        "description": "Arrival staff only (consultation:arrival, triage:intake, triage:queue or consultation:manage). Facility from the verified grant; FORCE RLS. A patient is named only to a caller whose care scope covers them. lastSevenDays (V750 change) counts arrivals that were not cancelled per service day for the seven days ending today (oldest first, 0 for a day with none); counts only. The only query accepted is pointId; anything else is refused with 400.",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The day's arrivals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "serviceDay",
+                    "arrivals",
+                    "truncated",
+                    "points",
+                    "lastSevenDays",
+                    "canRegister",
+                    "canIdentify"
+                  ],
+                  "properties": {
+                    "serviceDay": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "arrivals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "arrivalId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "pointId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "pointCode": {
+                            "type": "string"
+                          },
+                          "pointNameEn": {
+                            "type": "string"
+                          },
+                          "pointNameFr": {
+                            "type": "string"
+                          },
+                          "queueNumber": {
+                            "type": "integer"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "enum": [
+                              "SELF",
+                              "GATE",
+                              "TRIAGE"
+                            ]
+                          },
+                          "identified": {
+                            "type": "boolean"
+                          },
+                          "patientId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "Only when the caller's care scope covers the patient"
+                          },
+                          "declaredName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "declaredPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "language": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "answers": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "admission": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "queueState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "visitType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "paymentIntent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "payLaterReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pointId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nameEn": {
+                            "type": "string"
+                          },
+                          "nameFr": {
+                            "type": "string"
+                          },
+                          "department": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "lastSevenDays": {
+                      "type": "array",
+                      "minItems": 7,
+                      "maxItems": 7,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "serviceDay",
+                          "arrivals"
+                        ],
+                        "properties": {
+                          "serviceDay": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "arrivals": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "canRegister": {
+                      "type": "boolean"
+                    },
+                    "canIdentify": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "permission_denied"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3215,7 +3444,7 @@
       },
       "QueueAction": {
         "type": "string",
-        "description": "CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause.",
+        "description": "CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation.",
         "enum": [
           "CALL",
           "NO_ANSWER",
@@ -3223,7 +3452,8 @@
           "COMPLETE",
           "REMOVE",
           "PAUSE",
-          "RESUME"
+          "RESUME",
+          "SENT_IN"
         ]
       },
       "HeldReason": {
@@ -4537,6 +4767,14 @@
             ],
             "format": "date-time",
             "description": "When the consultation was paused (V513); null while not paused."
+          },
+          "sentInAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked."
           }
         }
       },

@@ -203,7 +203,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   <div className={cx.gap10}/>
   <Detail lang={lang} rows={[[t.from,mineSide?name(detail.assignedBy)??"—":t.me],[t.to,mineSide?t.me:name(detail.assignedTo)??"—"],[t.due,s(detail.dueAt)?showTime(s(detail.dueAt)):"—"],[t.instructions,s(detail.instructions)||t.noInstructions],...(s(detail.remindedAt)?[[t.reminded,showTime(s(detail.remindedAt))] as [string,string]]:[])]}/>
   {late!==null&&open&&<><div className={cx.gap10}/><p className={cx.pill+" "+cx.urg} role="alert"><Ic icon={AlertTriangle}/>{fill(t.lateLine,{t:lateBy(late,lang)})}</p>
-   <div className={cx.gap10}/><Btn icon={OctagonAlert} why={t.noIncident}>{t.reportIncident}</Btn></>}
+   <div className={cx.gap10}/><Btn icon={OctagonAlert} href={screenPath("M40-S02")}>{t.reportIncident}</Btn></>}
   {open&&mineSide&&<><div className={cx.gap10}/><div className={cx.card}><h3 className={cx.chartTitle}><Ic icon={Pencil}/>{t.record}</h3>
    <Field id="tk-result" label={t.result}><input id="tk-result" className={cx.in} value={result} onChange={e=>setResult(e.target.value)}/></Field>
    <Field id="tk-note" label={t.note}><input id="tk-note" className={cx.in} value={note} onChange={e=>setNote(e.target.value)}/></Field>

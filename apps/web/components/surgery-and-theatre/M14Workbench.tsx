@@ -500,6 +500,13 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{const st=details.phaseStatus[ph];
        return <Pill key={ph} tone={tone(st)}>{t["phase"+ph]}: {t["status"+st]||state(st)}</Pill>;})}
      </div>
+     {["PROPOSED","BOOKED"].includes(String(caseRow.state))&&proofs.length===0&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>
+       ask(w13(locale==="fr"?"fr":"en","Record consent"),locale==="fr"?"Le formulaire signé devient la preuve de consentement de ce dossier.":"The signed form becomes this case's consent proof.",
+        ()=>act("cases/"+selected+"/consent",{formRef:f.get("form"),expectedVersion:V},reset)))}>
+      {/* Drawn "Record consent" (13-theatre.html, V781): the surgeon records the signed consent form; it becomes a consent proof. */}
+      <h3>{w13(locale==="fr"?"fr":"en","Record consent")}</h3>
+      {fields(<>{F((locale==="fr"?"Référence du formulaire signé":"Signed form reference")+" *",<input name="form" type="text" required maxLength={160} autoComplete="off"/>)}</>)}
+      {submit(w13(locale==="fr"?"fr":"en","Record consent"),<ClipboardCheck aria-hidden="true"/>,disabled)}</form>}
      {caseRow.state==="BOOKED"&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const proof=String(f.get("proof")||""),exc=String(f.get("exc")||"");
        ask(t.readinessTitle,t.readinessBody,()=>act("cases/"+selected+"/readiness",{identityConfirmed:identity.readiness===true,confirmedLaterality:f.get("site"),

@@ -1,20 +1,26 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,readVia} from "../../../lib/programmes/client";
-import {connectorOf,type Item} from "../../../lib/programmes/drawn/connectors.ts";
+import {connectorOf,type Item,type Read as ReadDef} from "../../../lib/programmes/drawn/connectors.ts";
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"offline"|"unavailable"|"none";
 export type Read={phase:Phase;items:Item[]};
 const GATE=/not_authorized|not_enabled|gate|programmes_not_configured|real_data_not_authorized|module_not_authorized|billing_not_configured/;
 
 /** Reads one drawn register through the programmes BFF. A read that failed is never shown as an empty list. "none" means no service gives the list yet. */
+async function readOne(read:ReadDef):Promise<Read>{
+ const r=read.via?await readVia<unknown>(read.via,read.path):await call<unknown>("GET",read.path);
+ if(r.ok){const rows=read.list(r.data);return rows?{phase:"ready",items:rows.map(read.row)}:{phase:"unavailable",items:[]};}
+ const phase:Phase=r.code==="offline"?"offline":r.status===401?"login":r.status===403||r.status===404?"denied":GATE.test(r.code)?"off":"unavailable";
+ return {phase,items:[]};
+}
+/** A merged page (connector "also") lists the rows of every source that answered; it fails only when none did (the first source's reason). */
 export async function readRegister(id:string):Promise<Read>{
  const conn=connectorOf(id);
  if(!conn)return {phase:"none",items:[]};
- const r=conn.read.via?await readVia<unknown>(conn.read.via,conn.read.path):await call<unknown>("GET",conn.read.path);
- if(r.ok){const rows=conn.read.list(r.data);return rows?{phase:"ready",items:rows.map(conn.read.row)}:{phase:"unavailable",items:[]};}
- const phase:Phase=r.code==="offline"?"offline":r.status===401?"login":r.status===403||r.status===404?"denied":GATE.test(r.code)?"off":"unavailable";
- return {phase,items:[]};
+ const all=await Promise.all([conn.read,...(conn.also??[]).map(a=>a.read)].map(readOne));
+ const ok=all.filter(x=>x.phase==="ready");
+ return ok.length?{phase:"ready",items:ok.flatMap(x=>x.items)}:all[0];
 }
 
 export function useRegisterRead(id:string|null){

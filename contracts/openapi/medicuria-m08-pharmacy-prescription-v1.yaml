@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M08 prescription read for the pharmacy role
+  version: 1.0.0
+  description: >
+    Published M08 read (org.medicuria.medication.api.PharmacyPrescriptionReads) for the drawn pharmacy Prescription detail. Needs
+    medication:release:read (the capability M13 already holds); patient scope as for every M08 read. Read only; Issue #71 gate applies.
+paths:
+  /api/v1/medication/orders/{orderId}/prescription:
+    get:
+      operationId: readPrescriptionForPharmacy
+      parameters:
+        - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The order at its current version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orderId: {type: string, format: uuid}
+                  status: {type: string}
+                  prescriberId: {type: string, format: uuid}
+                  prescribedAt: {type: string, format: date-time}
+                  authorizedAt: {type: [string, 'null'], format: date-time}
+                  medication: {type: string}
+                  highAlert: {type: boolean}
+                  dose: {type: string, description: value and unit code}
+                  route: {type: string}
+                  frequency: {type: string}
+                  asNeeded: {type: boolean}
+                  duration: {type: [string, 'null']}
+                  quantityOrdered: {type: [string, 'null']}
+                  indication: {type: [string, 'null']}
+                  weight: {type: [string, 'null']}
+        '403': {description: permission_denied}
+        '404': {description: not_found (also outside the caller's patient scope)}

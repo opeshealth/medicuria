@@ -15,7 +15,6 @@
  * from the expected number, and the service refuses a mismatch (label_mismatch); the container is named by the nurse. The drawing has no
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
-import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Clock,FlaskConical,MousePointerClick,NotebookText,Printer,ScanBarcode,Send,TestTube,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -82,7 +81,7 @@ type Blocked=""|"off"|"setup"|"signin"|"denied";
 const blockedOf=(status:number,error:string):Blocked=>error==="module_not_authorized"?"off":error==="cell_not_integrated"?"setup":status===401?"signin":status===403?"denied":"";
 
 /** What the collect command is sent with, or the first problem as "field:words". The drawn checks first, then the laboratory's own. */
-export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container:string;at:string},specimen:Json|null,t:T,day:string,timeZone?:string):{ok:true;body:Json}|{ok:false;field:string;words:string}{
+export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container:string;at:string;com?:string},specimen:Json|null,t:T,day:string,timeZone?:string):{ok:true;body:Json}|{ok:false;field:string;words:string}{
  if(!specimen)return {ok:false,field:"form",words:t.eNoSpecimen};
  if(!f.idc)return {ok:false,field:"idc",words:t.eId};
  if(!f.lbl)return {ok:false,field:"lbl",words:t.eLabel};
@@ -91,6 +90,7 @@ export function collectBody(f:{idc:boolean;lbl:boolean;readback:string;container
  const iso=/^\d{2}:\d{2}$/.test(f.at)&&/^\d{4}-\d{2}-\d{2}$/.test(day)?facilityInputToIso(day+"T"+f.at,timeZone||undefined):"";
  if(!iso||!Number.isFinite(Date.parse(iso)))return {ok:false,field:"ct",words:t.eTime};
  return {ok:true,body:{identifiersVerified:["NAME","BIRTH_DATE"],labelReadback:f.readback,containerCode:f.container.trim().slice(0,64),collectedAt:iso,
+  ...(f.com&&f.com.trim()?{comment:f.com.trim().slice(0,500)}:{}),
   ...(Number.isSafeInteger(specimen.version)?{expectedVersion:specimen.version as number}:{})}};
 }
 
@@ -155,7 +155,7 @@ export function NurseSamples(){
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
     setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
-   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(f.com.trim()?t.sentOk+" "+t.comment+": "+NOT_CONNECTED[L]:t.sentOk); // enable-nurse-2: the comment has no field in the laboratory service yet
+   back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});setToast(t.sentOk); // V741: the comment is stored with the collection
   }finally{setBusy(false);}
  }
  const toastEl=<p className={s.toast} role="status" aria-live="polite" data-nurse-samples-toast="">{toast}</p>;
@@ -185,7 +185,7 @@ export function NurseSamples(){
     <div className={s.row}>
      {fld("at","ct",t.time,Clock,{type:"time"})}
      <div className={s.field}><label className={s.label} htmlFor="ns-sc"><NotebookText aria-hidden="true"/>{t.comment}</label>
-      <input className={s.in} id="ns-sc" autoComplete="off" maxLength={500} aria-describedby="ns-sc-why" value={f.com} onChange={e=>setF(x=>({...x,com:e.target.value}))}/><span id="ns-sc-why" className={c.sr}>{t.commentNot}</span></div>
+      <input className={s.in} id="ns-sc" autoComplete="off" maxLength={500} value={f.com} onChange={e=>setF(x=>({...x,com:e.target.value}))}/></div>
     </div>
     <div className={s.end}>
      <button type="button" className={"button-secondary "+s.btn} onClick={back} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>

@@ -1,12 +1,14 @@
 /**
  * Insurance registers (drawing 17) joined to the insurance service (BFF /api/insurance/proxy): payers, coverages, authorizations and claims.
- * Connected: the lists, Send to payer (authorization submit) and Check the claim (claim validate); both need only the record's version.
+ * Connected: the lists, Send to payer (authorization submit), Check the claim (claim validate), and the payer's Suspend / Reactivate
+ * (payer status; the service refuses a Reactivate by the person who created the payer or changed its rules since it was last in use).
  * Payer answers, adjudication, appeals and payer set-up carry files with a fingerprint, codes and amounts the drawn forms do not have: they stay
  * on the working screen. M20 is a gated module: a 503 module_not_authorized reads as "not switched on".
  */
 import {api,type Row} from "../../../lib/insurance/client";
 import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+import {withCases,patientUuid,type CaseIO} from "./connect-cases";
 
 const base="/workforce/insurance";
 const WHY:Bi=b("this step records a payer decision, adjudication or appeal with a document fingerprint, codes and amounts that the drawn form does not carry. Use the working screen.",
@@ -22,7 +24,7 @@ async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadRes
  if(!list.ok)return {phase:phaseOf(list.status,list.error)};
  const c:Ctx={payers:{}};
  if(payers.ok&&Array.isArray(payers.data))for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
- return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c};
+ return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).filter(r=>r.source!=="REGISTER").map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c};
 }
 const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:short(r.id),key:str(r.id),st,version:Number(r.version)||undefined,raw:r,patientRef:str(r.patient_ref)||undefined,at:str(at)||str(r.updated_at)||str(r.created_at)||null,v,log:[]});
 const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROVED"?"OK":["DENIED","REJECTED"].includes(s)?"REJECTED":["CANCELLED","EXPIRED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
@@ -33,8 +35,21 @@ const post=(path:(r:RegRow)=>string):ActFn=>async(row):Promise<ActResult>=>{
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const common={reasonAct:WHY,reasonCreate:NO_CREATE};
+const payerStatus=(target:"ACTIVE"|"SUSPENDED"):ActFn=>async(row):Promise<ActResult>=>{
+ const r=await api<unknown>("POST","payer-status/"+row.key,{body:{expectedVersion:row.version,target}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
 
-const payers:Connector={...common,classic:base+"/payers-and-plans?classic=1",
+/** A new payer is proposed with the drawn terms (V137); a second person activates it (Reactivate). The service keys the retry, so a lost reply makes no duplicate. */
+const createPayer=async(input:Record<string,string|boolean>):Promise<ActResult>=>{
+ const name=str(input.f0).trim(),share=str(input.f3).trim().replace(",",".");
+ if(name.length<2||name.length>160)return {ok:false,error:"invalid_name",status:400};
+ if(share&&!(/^\d{1,3}(\.\d{1,2})?$/.test(share)&&Number(share)<=100))return {ok:false,error:"invalid_percent",status:400};
+ const r=await api<unknown>("POST","payer-create",{body:{name,plan:str(input.f1).trim()||null,covers:str(input.f2).trim()||null,
+  patientSharePercent:share?Number(share):null,exclusions:str(input.f4).trim()||null}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+const payers:Connector={...common,classic:base+"/payers-and-plans?classic=1",act:{a0:payerStatus("SUSPENDED"),a1:payerStatus("ACTIVE")},create:createPayer,
  read:async()=>{
   const r=await api<Row[]>("GET","payers",{query:{limit:100}});
   if(!r.ok)return {phase:phaseOf(r.status,r.error)};
@@ -70,4 +85,18 @@ const appeals:Connector={...common,classic:base+"/claim-appeal-and-settlement?cl
   return ["DENIED","PARTIALLY_PAID","REJECTED","APPEALED","APPEAL_SUBMITTED"].includes(s)||s.includes("APPEAL")?base_(r,s.includes("APPEAL")?"SENT":"NEW",{f0:short(r.id),f1:"",f2:"",f3:money(r.total_minor,r.currency)}):null;
  })};
 
-export const INSURANCE:Connectors={payers,eligibility,preauth,tracking,claims,submissions,appeals};
+/** Drawn register cases (V537): what the drawn forms record when the payer workflow needs coded values they do not carry. */
+const io:CaseIO={
+ list:screen=>api<Row[]>("GET","registers/"+screen,{query:{limit:100}}),
+ steps:id=>api<Row[]>("GET","register-steps/"+id),
+ create:body=>api<Row>("POST","register-create",{body}),
+ step:(id,body)=>api<Row>("POST","register-step/"+id,{body}),
+};
+const pf=patientUuid("f0");
+export const INSURANCE:Connectors={payers,
+ eligibility:withCases(eligibility,"eligibility",io,{patient:pf}),
+ preauth:withCases(preauth,"preauth",io,{amountField:"f4",patient:pf}),
+ tracking:withCases(tracking,"tracking",io,{amountField:"f2"}),
+ claims:withCases(claims,"claims",io,{amountField:"f5",patient:pf}),
+ submissions:withCases(submissions,"submissions",io,{amountField:"f4"}),
+ appeals:withCases(appeals,"appeals",io,{amountField:"f3"})};

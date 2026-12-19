@@ -44,7 +44,7 @@ import {WardRound} from "../../nursing/WardRound";
 import {resolveWardInfo} from "../../../lib/beds/ward-directory";
 import {MORE_TEXT,MORE_VIEWS,MoreCard,MoreTabs,NotBuiltButton,NurseDocuments,WorkdayShift,moreStyles} from "./NurseMorePages";
 import {IncidentReportForm,IncidentReportsList} from "./NurseIncidents";
-import {OrdersSamplesCharts,PriorityGivenChart,ShiftReportActions} from "./NurseReportsExtras";
+import {CarePlansChart,OrdersSamplesCharts,PriorityGivenChart,ShiftReportActions} from "./NurseReportsExtras";
 import {NurseTellDoctor} from "../../nursing/NurseTellDoctor";
 import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePatientRecord";
 import {MyLeave} from "../../hr/MyLeave";
@@ -73,7 +73,7 @@ type Loaded=Record<string,Read<any>|undefined>;
 /** Words of the drawn nurse home (FINAL-nurse.html, nur_app.js homeBody): welcome, three large actions, alert strip, six tiles, work queue,
  *  side list, charts and latest activity. The drawing is in English; every word here has its French. */
 const HOME_TEXT={
- en:{today:"Today",welcome:"Welcome back,",pageActions:"Page actions",findPatient:"Find patient",resume:"Resume",resumeWho:"Resume the triage of {p}",resumeNone:"No triage is in progress to resume.",
+ en:{today:"Today",welcome:"Welcome back,",pageActions:"Page actions",findPatient:"Find patient",startRound:"Start medication round",resume:"Resume",resumeWho:"Resume the triage of {p}",resumeNone:"No triage is in progress to resume.",
   toTriage:"To triage",medsDue:"Medicines due",vitalsDue:"Vital signs due",ordersDue:"Doctor's orders",inpatients:"Inpatients",notYet:"Not available yet",
   ordersNotYet:"No list of doctor's orders is connected yet.",
   triageNext:"Triage next patient",triage:"Triage",emergency:"Emergency",notSaid:"Not recorded",triageEmpty:"Nobody is waiting for triage.",
@@ -100,7 +100,7 @@ const HOME_TEXT={
   wardOrders:"Ward orders",ordersByDoctor:"Orders by doctor",
   samplesPageTitle:"Samples",samplesSub:"Collect, label at the bedside, send to the laboratory",testsCol:"Tests",tubeCol:"Tube",
   printDispatch:"Print dispatch list",printHandoverSheet:"Print handover sheet",notBuilt:"Not built yet",samplesChart:"Samples",tubesNeeded:"Tubes needed"},
- fr:{today:"Aujourd’hui",welcome:"Bienvenue,",pageActions:"Actions de la page",findPatient:"Chercher un patient",resume:"Reprendre",resumeWho:"Reprendre le tri de {p}",resumeNone:"Aucun tri en cours à reprendre.",
+ fr:{today:"Aujourd’hui",welcome:"Bienvenue,",pageActions:"Actions de la page",findPatient:"Chercher un patient",startRound:"Commencer la tournée des médicaments",resume:"Reprendre",resumeWho:"Reprendre le tri de {p}",resumeNone:"Aucun tri en cours à reprendre.",
   toTriage:"À trier",medsDue:"Médicaments à donner",vitalsDue:"Signes vitaux à prendre",ordersDue:"Prescriptions médicales",inpatients:"Hospitalisés",notYet:"Pas encore disponible",
   ordersNotYet:"Aucune liste de prescriptions médicales n’est encore connectée.",
   triageNext:"Trier le patient suivant",triage:"Trier",emergency:"Urgence",notSaid:"Non renseigné",triageEmpty:"Personne n’attend le tri.",
@@ -632,6 +632,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const h=HOME_TEXT[lang];
  // Drawn "My work" (nurse-dashboard.html, first screen): welcome card, three large actions, the alert bar, four count tiles, then "Waiting for
  // triage" beside "Medicines due", "Samples to collect" and "Handover". Every block keeps its drawn place; a refused or failed read is said inside it.
+ const countRows=(keys:string[]):ChartRow[]=>[...keys.reduce((m,k)=>m.set(k,(m.get(k)??0)+1),new Map<string,number>()).entries()].sort((a,b)=>b[1]-a[1]) as ChartRow[];
  const nameOnly=(id:string|null|undefined)=>{const l=nameOf(id),i=l.lastIndexOf(" · ");return i>0?l.slice(0,i):l;};
  const wardName=currentWard?wardTitle(currentWard,lang):"";
  const placeOf=(pid:string|null|undefined)=>{const b=pid?bedByPatient.get(pid):undefined;return b?[wardName,t.bed+" "+b].filter(Boolean).join(" · "):"";};
@@ -684,6 +685,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    :/* >>> enable-nurse-2 */<button type="button" className="button-primary" onClick={()=>setHomeSaid(triageRead&&hasRows(triageRead)?h.triageEmpty:h.notYet)}><Play aria-hidden="true"/><span>{h.triageNext}</span></button>/* <<< enable-nurse-2 */}
   {on("M01")?<Link className="button-secondary" href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
    :<button type="button" className="button-secondary" disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
+  {/* 3-nurse.html home: "Start medication round" opens the round (M09-S01) */}
+  {on("M09")?<Link className="button-secondary" href={screenRoute("M09-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M09-S01"))} data-nurse-start-round=""><Pill aria-hidden="true"/><span>{h.startRound}</span></Link>:null}
   {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className="button-secondary" title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
    :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
   {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
@@ -1007,13 +1010,19 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      :reportTab==="meds"?<ChartGrid data-nurse-report-charts="meds">
        <ChartCard title={w.dosesToday}>{quiet(dosesState)??<Ring rows={[[h.overdue,lateDoses],[h.due,doses.length-lateDoses]]} label={w.dosesLabel} empty={h.nothingYet}/>}</ChartCard>
        <ChartCard title={h.dosesTitle} sub={h.dosesSub}>{quiet(dosesState)??<Cols rows={dueRows} label={h.dosesTitle} empty={h.nothingYet}/>}</ChartCard>
+       {/* 3-nurse.html Reports > Medicines: "Doses by patient", from the same dose list */}
+       <ChartCard title={w.dosesByPatient}>{quiet(dosesState)??<Bars rows={countRows(doses.map(d=>nameOnly(d.patientId)||"—"))} empty={h.nothingYet}/>}</ChartCard>
       </ChartGrid>
      :reportTab==="ward"?<ChartGrid data-nurse-report-charts="ward">
        <ChartCard title={w.warningScore}>{quiet(inpatientsState)??<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>
        <ChartCard title={w.checksTitle}>{quiet(inpatientsState)??<Bars rows={checkRows} empty={h.nothingYet} format={x=>waitText(x,lang)}/>}</ChartCard>
+       <ChartCard title={w.carePlans}><CarePlansChart lang={lang} label={w.carePlans} empty={h.nothingYet} failed={t.unavailable}/></ChartCard>
       </ChartGrid>
      :<ChartGrid data-nurse-report-charts="orders">
        <OrdersSamplesCharts lang={lang} titleOrders={h.kindOrders} titleSamples={h.kindSamples} empty={h.nothingYet}/>
+       {/* 3-nurse.html Reports > Orders and samples: "Tasks" by state and "Handover notes" by state, from the lists already read */}
+       <ChartCard title={w.tasksChart}>{quiet(stateFor(loaded.myTasks))??<Bars rows={countRows(rows<Task>("myTasks").map(x=>stateLabel(x.status,lang)))} empty={h.nothingYet}/>}</ChartCard>
+       <ChartCard title={w.handoverNotes}>{quiet(stateFor(loaded.handovers))??<Ring rows={countRows(handovers.map(x=>stateLabel(x.status,lang)))} label={w.notesLabel} empty={h.nothingYet}/>}</ChartCard>
        
       </ChartGrid>}
     </div>

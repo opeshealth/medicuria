@@ -26,9 +26,22 @@ export function policy(method:"GET"|"POST",route:string){
  // V661 ward task rules: list (bed:read), propose, decide by another person, retire (clinical:workflow_rules on the server).
  if(route==="ward-task-rules")return true;
  if(method==="POST"&&new RegExp("^ward-task-rules/"+U+"/(?:decision|retire)$","i").test(route))return true;
+ // V700 ward fluid balance: the stay's intake and output chart (nursing_task:read), one entry or an entered-in-error mark (nursing_task:perform).
+ if(new RegExp("^fluid-balance/"+U+"$","i").test(route))return true;
+ // V820 stay details: summary, nurse on shift and history (nursing_task:read), a new revision (nursing_task:perform or medication:prescribe).
+ if(new RegExp("^stay-details/"+U+"$","i").test(route))return true;
+ // V822 discharge plan lines (nursing_task:read / perform or medication:prescribe); ward register counts, read only (bed:read).
+ if(new RegExp("^discharge-plan/"+U+"$","i").test(route))return true;
+ if(route==="ward-register-counts")return method==="GET";
+ // V801 transfer request details: reason, care during the move, escort (read: nursing_task:read; record: medication:prescribe or nursing_task:perform).
+ if(new RegExp("^transfer-details/"+U+"$","i").test(route))return true;
+ // V821 ward settings: read (bed:read); propose and decide by another person (clinical:workflow_rules on the server).
+ if(route==="ward-observation-settings")return true;
+ if(method==="POST"&&/^ward-observation-settings\/[1-9][0-9]{0,8}\/decision$/.test(route))return true;
  // Doctor order search (clinical-core OrderSearchHttpHandler): read only; the service keeps it to the caller's own patients and facility.
  if(route==="order-search")return method==="GET";
- return method==="GET"?route==="occupancy"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
+ // Deaths register (V518 GET, drawn 10-emergency "Deaths register"): read only; clinical-core lists only patients in the reader's care scope.
+ return method==="GET"?route==="occupancy"||route==="death-confirmations"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
@@ -36,6 +49,13 @@ export function upstreamRoute(route:string){
  if(route==="ward-list-settings")return base+"/adt/ward-list-settings";
  if(route==="ward-task-rules")return base+"/adt/ward-task-rules";
  {const t=route.match(new RegExp("^ward-task-rules/("+U+")/(decision|retire)$","i"));if(t)return base+"/adt/ward-task-rules/"+t[1].toLowerCase()+"/"+t[2].toLowerCase();}
+ {const f=route.match(new RegExp("^fluid-balance/("+U+")$","i"));if(f)return base+"/adt/encounters/"+f[1].toLowerCase()+"/fluid-balance";}
+ if(route==="ward-observation-settings")return base+"/adt/ward-observation-settings";
+ {const o=route.match(/^ward-observation-settings\/([1-9][0-9]{0,8})\/decision$/);if(o)return base+"/adt/ward-observation-settings/"+o[1]+"/decision";}
+ {const d=route.match(new RegExp("^discharge-plan/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/discharge-plan";}
+ if(route==="ward-register-counts")return base+"/adt/ward-register-counts";
+ {const d=route.match(new RegExp("^stay-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/stay-details";}
+ {const d=route.match(new RegExp("^transfer-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/transfer-details";}
  if(route==="order-search")return base+"/orders/search";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";

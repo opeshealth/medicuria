@@ -11,7 +11,7 @@ import path from "node:path";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const appRequire=createRequire(path.join(root,"apps/web/package.json"));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
-const {DEMO_ROLES,PICKER_ROLES,SIGN_IN_ROLES}=appRequire("../../lib/demo-login.mjs".replace("../../lib",path.join(root,"apps/web/lib")));
+const {DRAWN_SIGN_IN_GROUPS,PICKER_ROLES,SIGN_IN_ROLES,demoRole}=appRequire("../../lib/demo-login.mjs".replace("../../lib",path.join(root,"apps/web/lib")));
 const cache=new Map();
 let discoveryReady=true;
 let discoveryCalls=0;
@@ -49,38 +49,36 @@ test("the public login carries the Medicuria name in both languages",async()=>{
   assert.match(html,/<p class="brand"><img[^>]*alt="Medicuria"[^>]*data-brand-logo/);
  }
 });
-// The page opens on the hospital jobs (docs/specs/SPEC-job-roles.md); every other account is in the fold-out below them.
-const QUICK=["job-doctor","job-nurse","job-triagenurse","job-receptionist","job-surgeon","job-pharmacist","job-laboratoryscientist","job-cashier","job-hospitaldirector","job-statistician","patient"];
+// Owner 2026-12-19: the demo list holds only roles whose dashboard was drawn, in one drop-down grouped by drawing.
 const rolesIn=html=>[...html.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]);
-test("sign-in gate and role POST contracts are preserved in EN/FR",async()=>{
+test("demo sign-in is one labelled drop-down of the drawn roles, grouped by drawing, in EN/FR",async()=>{
  for(const language of ["en","fr"]){
   const html=await render(language);const shown=rolesIn(html);
-  assert.doesNotMatch(html,/<details/,"no fold-out of other accounts");
-  // Owner 12-18: the page holds only the primary job cards and the patient portal; second persons and single-step accounts are never offered.
-  const all=PICKER_ROLES.map(r=>r.id);
-  for(const r of SIGN_IN_ROLES)if(!all.includes(r.id))assert.ok(!html.includes(`name="role" value="${r.id}"`),r.id+" is not offered");
-  assert.deepEqual(shown,QUICK,"the page opens on the everyday roles, in catalogue order");
-  // One form per role button, plus the patient portal form of the sign-in panel.
-  assert.equal((html.match(/<form /g)||[]).length,shown.length+1);
-  assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,shown.length+1);
-  for(const id of shown){const role=PICKER_ROLES.find(r=>r.id===id);assert.ok(role,id);assert.ok(html.includes(`name="role" value="${id}"`));assert.ok(html.includes(role[language].replaceAll("&","&amp;")));}
+  assert.deepEqual(shown,PICKER_ROLES.map(r=>r.id),"the drop-down lists the drawn roles in drawing order");
+  for(const r of SIGN_IN_ROLES)if(!shown.includes(r.id))assert.ok(!html.includes(`value="${r.id}"`),r.id+" is not offered");
+  assert.ok(shown.includes("midwife"),"maternity (drawing 14) has its midwife");
+  assert.ok(!shown.includes("job-medicaldirector"),"undrawn roles are hidden");
+  assert.equal((html.match(/<select /g)||[]).length,1);
+  assert.match(html,/<label for="demo-role"[^>]*>/);
+  assert.equal((html.match(/<optgroup /g)||[]).length,DRAWN_SIGN_IN_GROUPS.length);
+  for(const g of DRAWN_SIGN_IN_GROUPS)assert.ok(html.includes(`label="${g[language].replaceAll("&","&amp;")}"`),g.drawing);
+  // Two forms: the patient portal button of the sign-in panel and the demo drop-down, both to the same demo route.
+  assert.equal((html.match(/<form /g)||[]).length,2);
+  assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,2);
+  assert.ok(html.includes(language==="fr"?"Se connecter avec ce rôle":"Sign in as this role"));
+  for(const id of shown){const role=PICKER_ROLES.find(r=>r.id===id);assert.ok(html.includes(role[language].replaceAll("&","&amp;").replaceAll("'","&#x27;")),id);}
   assert.doesNotMatch(html,/\uFFFD|\u00c3/);
  }
- // Every catalogue role has an icon and a department in the picker, so none is unreachable from the tabs or the search.
- for(const role of DEMO_ROLES){const key=/^[a-z]+$/.test(role.id)?role.id:`"${role.id}"`;assert.ok((picker.split(key+":").length-1)>=2,role.id+" needs an icon and a department");}
+ // Every listed role still signs in on the server; hidden ones keep their accounts too.
+ for(const r of PICKER_ROLES)assert.ok(demoRole(r.id),r.id);
+ assert.ok(demoRole("job-medicaldirector"));
  const disabled=await render("en",false);assert.doesNotMatch(disabled,/<form /);assert.match(disabled,/href="\/api\/operations\/auth\/start"/);
 });
-test("role picker is a labelled search, a keyboard tab list and icon buttons; the page is flat",async()=>{
- const html=await render();
- assert.match(html,/<label for="[^"]+">Find a role<\/label>/);
- assert.match(html,/role="tablist" aria-label="Departments"/);
- assert.equal((html.match(/role="tab"/g)||[]).length,7);
- assert.equal((html.match(/<button[^>]*role="tab"[^>]*tabindex="0"/g)||[]).length,1,"one tab stop");
- assert.match(html,/role="tabpanel" aria-labelledby="[^"]+"/);
- const icons=[...html.matchAll(/<button[^>]*data-demo-role="([^"]+)"[^>]*>\s*(?:<span[^>]*aria-hidden="true"[^>]*>\s*)?<svg/g)];
- assert.equal(icons.length,rolesIn(html).length,"each role button starts with one icon");
- assert.doesNotMatch(picker,/<details|isExtra/);
- // The sign-in page keeps the owner-approved design of commit 57e0bc362; its stylesheet is exempt from the flat-style guards.
+test("the demo picker is flat and uses shared control tokens",async()=>{
+ assert.doesNotMatch(picker,/role="tab"|<details|isExtra/);
+ assert.match(css,/\.pickerSelect\{[^}]*min-height:var\(--control-height\)/);
+ assert.match(css,/@media\(max-width:600px\)\{[^}]*\.pickerSelect,\.pickerSubmit\{min-height:48px\}/);
+ assert.doesNotMatch(css,/box-shadow|gradient/);
 });
 test("an unreachable operations issuer leaves the login page usable in both languages",async()=>{
  discoveryReady=false;
@@ -91,7 +89,7 @@ test("an unreachable operations issuer leaves the login page usable in both lang
    assert.ok(html.includes(lang==="fr"?"Vérifier de nouveau":"Check again"));
    assert.ok(html.includes("/login?lang="+lang+"&amp;workspace=operations"));
    assert.doesNotMatch(html,/href="\/api\/operations\/auth\/start"/);
-   assert.equal((html.match(/<button[^>]*disabled/g)||[]).length,rolesIn(html).length);
+   assert.equal((html.match(/<select [^>]*disabled/g)||[]).length,1);
   }
  }finally{discoveryReady=true;}
 });

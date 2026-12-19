@@ -57,3 +57,28 @@ The owner requires every Medicuria backend to be built in Java Spring Boot, API 
 ## Consequences
 
 Fewer processes and databases to install in each of the 100+ hospitals; one transaction where linked clinical safety decisions need it; module boundaries checked on every pull request instead of by review. Merging is staged and reversible: until a schema move, each module keeps its database and role.
+
+## Addendum 2026-12-19: staff accounts and roles move into the identity deployable
+
+Owner decision (19 December 2026, through the coordinator): staff account and role steps are built in `services/staff-signin`, the Spring Boot
+home of the identity deployable, instead of the web app's screens route that ran SQL itself.
+
+- `StaffAdminController` (back-channel, form-encoded, contract `contracts/openapi/medicuria-staff-signin-v1.yaml`, paths `/internal/workforce/...`):
+  account Suspend, Close (apply at once, they only take access away), Reactivate and Change job or department (proposed, applied by a second
+  person), role New / Propose a change, Approve or Refuse (second person), Retire (status only).
+- The rules sit in the identity database, as before: `services/identity/db/m33_account_lifecycle_v1.sql` (listed in `MANIFEST.sha256`, applied
+  after `m33_screens_v1.sql`). Each step checks the person's M33 authority, refuses anyone acting on their own account or approving their own
+  proposal, writes the hash-chained `m33_screens_audit` and an `m33_outbox` row in the same transaction, and replays the same command id.
+- The identity tables stay in the identity database (not the sign-in database), so no `services/staff-signin/db/migration` file was needed;
+  V406 is left free.
+- The web route `app/api/identity-and-access/screens` keeps its existing reads and steps; it switches to proxying these new paths after the
+  build freeze. Until then the drawn Suspend, Reactivate, Change job, Close and role steps stay off with their reason.
+
+## Addendum, 19 December 2026: build once, deploy by pulling
+
+The six deployables are built once per merged commit by GitHub Actions and published as images to the GitHub
+container registry; demo, live and hospital servers pull those images by commit and never compile. Each pull
+request passes `release-gate.yml`, which includes `tools/check_migration_order.py`: migration numbers are unique per
+service, a new one is always above the highest on `main`, and a merged one is never edited. Hospitals get a
+scheduled monthly release plus urgent fixes, applied outside clinic hours with a backup first and rollback to the
+previous release. See `docs/operations/RELEASE-AND-DEPLOY.md`.

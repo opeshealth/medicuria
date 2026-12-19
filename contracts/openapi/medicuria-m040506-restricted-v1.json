@@ -432,6 +432,14 @@
                               "CRITICAL_LOW",
                               "CRITICAL_HIGH"
                             ]
+                          },
+                          "author": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "Staff member who captured the reading (the drawn Observations 'By' column). Optional for older servers."
                           }
                         }
                       }

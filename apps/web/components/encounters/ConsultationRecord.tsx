@@ -89,7 +89,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const rows:{key:string;step:string;by:string;at:string}[]=[];
  const byStep=(k:StepKey):AuditRow[]=>(audit.data??[]).filter(a=>stepOf(a.operation)===k);
  rows.push({key:"arrival",step:t.sArrival,...(()=>{const a=byStep("arrival")[0];return audit.phase!=="ready"?{by:phaseWords(audit.phase),at:"—"}:a?{by:name(a.actor),at:when(a.at)}:{by:t.auditNone,at:"—"};})()});
- rows.push({key:"triage",step:t.sTriage,by:nc(t.triage),at:"—"});
+ {const tr=audit.phase==="ready"?byStep("triage")[0]:undefined;rows.push({key:"triage",step:t.sTriage,...(tr?{by:name(tr.actor),at:when(tr.at)}:{by:nc(t.triage),at:"—"})});}
  for(const s of AUDIT_STEPS.slice(1)){
   const list=byStep(s.key);
   if(audit.phase!=="ready"){rows.push({key:s.key,step:t[s.label],by:phaseWords(audit.phase),at:"—"});continue;}
@@ -154,7 +154,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <section className={r.box} aria-label={t.imaging}><h2><ScanLine aria-hidden="true"/>{t.imaging}</h2>
     {imgPhase!=="ready"?state(imgPhase):!visitImg.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.study}</th><th>{t.status}</th><th>{t.requestedBy}</th><th>{t.reportedBy}</th></tr></thead>
-      <tbody>{visitImg.map(i=><tr key={i.requestId}><td>{i.study}</td><td>{i.state||"—"}</td><td>{nc(t.noActor)}</td><td>{i.by?name(i.by)+" · "+when(i.at):i.at?when(i.at):"—"}</td></tr>)}</tbody></table></div>}
+      <tbody>{visitImg.map(i=><tr key={i.requestId}><td>{i.study}</td><td>{i.state||"—"}</td><td>{i.requestedBy?name(i.requestedBy)+(i.requestedAt?" · "+showTime(i.requestedAt):""):nc(t.noActor)}</td><td>{i.by?name(i.by)+" · "+when(i.at):i.at?when(i.at):"—"}</td></tr>)}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.steps}><h2><ClipboardCheck aria-hidden="true"/>{t.steps}</h2>
     <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.step}</th><th>{t.by}</th><th>{t.when}</th></tr></thead>

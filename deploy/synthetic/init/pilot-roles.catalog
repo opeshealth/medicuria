@@ -45,7 +45,7 @@ orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat
 # Hospital administrator (facility-admin): proposes prices, payers, staff records, login accounts, wards and beds, templates and catalogue
 # changes, and reads the audit trail. Every one of these is the maker half: billing approval, payer activation, HR approval, account
 # verification, formulary approval and template approval stay with other people.
-orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox
+orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox,m15:read,m15:configure
 orgeditor|insurance||m20:read,m20:configure
 orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
@@ -289,7 +289,7 @@ itadmin|privacy||m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m37:inbox
 gateattendant|operations||m37:inbox
-labtech|operations||m37:inbox,m22:read
+labtech|operations||m37:inbox,m22:read,m19:lab_price_read
 pharmacist|operations||m37:inbox,m21:read,m22:read
 pharmacist|clinical||m22:request
 # Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).
@@ -312,3 +312,33 @@ midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triag
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
 # 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.
+# Director overview (drawing 12-director, Quality and safety + Action follow-up): the director job reads the facility audit log (read only,
+# no export, review or hold) and runs the governance registers (complaints, follow-up actions, budgets). Acting director the same; the deputy
+# (second signature) reads only. Emergency-access review stays with the access reviewer: the director never reviews or grants access.
+hospitaldirector|audit||m34:read,m34:search
+hospitaldirector|operations||gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage
+actingdirector|audit||m34:read,m34:search
+actingdirector|operations||gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage
+deputydirector|audit||m34:read,m34:search
+deputydirector|operations||gov:read
+# Director cards (drawing 12-director): daily till closings (M19 shifts), items below the agreed level (M22 par levels) and staff on leave today.
+hospitaldirector|operations||m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview
+hospitaldirector|hr||m24:leave_read
+actingdirector|operations||m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview
+actingdirector|hr||m24:leave_read
+# 19 Dec: laboratory test prices on the Test Catalog (drawing 6-laboratory.html) through the narrow billing read GET lab-test-prices.
+labverifier|operations||m19:lab_price_read
+labreceiver|operations||m19:lab_price_read
+# 19 Dec: approved leave of the laboratory team in the drawn Team & Tasks timetable (HR GET leave-requests).
+labverifier|hr||m24:leave_read
+# Director "On duty now": a count only (hr-payroll-core GET /on-duty/now), never names or clock times.
+hospitaldirector|hr||m24:on_duty_read
+actingdirector|hr||m24:on_duty_read
+# Director "Cash and bank": read-only ledger balances of the cash and bank accounts (M19 GET /ledger/cash-and-bank).
+hospitaldirector|operations||m19:cash_bank_read
+actingdirector|operations||m19:cash_bank_read
+# Support requests (owner 2026-12-19): every job may send a problem to IT from Help; it lands in the IT incidents queue (reliability V609).
+clinician|reliability||m40:support_request
+wardnurse|reliability||m40:support_request
+registrar|reliability||m40:support_request
+billing|reliability||m40:support_request

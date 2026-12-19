@@ -1,0 +1,580 @@
+package org.medicuria.operations;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Drawn procurement forms of the stock office (7-stock-office.html) recorded in the V980 register procurement_office_forms:
+ * register a supplier (waits for a second person's approval), edit a supplier's details (waits for confirmation when the hospital
+ * keeps supplier_change_confirmation), approve, confirm or refuse, enter a supplier statement total, edit a supplier category,
+ * extend or end a contract, decide the three-way match (order, goods accepted, invoice, within match_tolerance_percent), add a
+ * quotation with its delivery days, choose a quotation, approve, reject or cancel a purchase order, and raise a purchase requisition.
+ *
+ * Rules that are not settings: permission on the server, facility isolation (FORCE RLS through OperationsStore.scoped), audit and
+ * outbox in the same transaction, a repeated commandId returns the first result, nothing is edited or deleted (V980 trigger), money is
+ * never changed (a new figure is a new row). Second person: procurement_forms_single_person_allowed (default 0) is stamped on every row
+ * and the database refuses the recorder as signer and the counterpart (whose work is approved or matched) as recorder unless it allows.
+ */
+@Service
+public final class ProcurementFormsService {
+ private final OperationsStore store;
+ private final JdbcTemplate jdbc;
+ private final ProcurementService procurement;
+ private final ProcurementExtService ext;
+ private final StockRequestService units;
+ private final JsonMapper json = JsonMapper.builder().build();
+ public ProcurementFormsService(OperationsStore store, JdbcTemplate jdbc, ProcurementService procurement, ProcurementExtService ext,
+   StockRequestService units) {
+  this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
+  this.procurement = Objects.requireNonNull(procurement); this.ext = Objects.requireNonNull(ext); this.units = Objects.requireNonNull(units);
+ }
+
+ public record SupplierRequest(String name, String kind, UUID categoryId, String contact, String phone, String email, String address,
+   String taxNumber, String registrationValidUntil, UUID commandId) {}
+ public record SupplierEditRequest(String kind, UUID categoryId, String contact, String phone, String email, String address,
+   String taxNumber, UUID commandId) {}
+ public record ApprovalRequest(Boolean checked, String note, UUID commandId) {}
+ public record DecisionRequest(Boolean accept, String note, UUID commandId) {}
+ public record StatementTotalRequest(Long totalMinor, String currency, UUID commandId) {}
+ public record CategoryEditRequest(String name, String covers, UUID commandId) {}
+ public record ContractExtendRequest(String newEnd, String reason, UUID commandId) {}
+ public record ReasonRequest(String reason, UUID commandId) {}
+ public record MatchRequest(String note, UUID commandId) {}
+ public record QuotationRequest(UUID supplierId, Long totalMinor, String currency, Integer deliveryDays, Boolean noInterest, UUID commandId) {}
+ public record ChoiceRequest(UUID supplierId, String reason, String paymentTerms, Integer taxPercent, UUID commandId) {}
+ public record RequisitionRequest(UUID stockItemId, Long packs, Long pricePerPackMinor, UUID stockItemId2, Long packs2,
+   Long pricePerPack2Minor, String reason, String currency, UUID commandId) {}
+
+ // ---------------------------------------------------------------- input checks
+ private static String opt(String v, int max) {
+  if (v == null || v.isBlank()) return null;
+  String t = v.strip();
+  if (t.length() > max || t.chars().anyMatch(c -> c < 32 && c != '\n')) throw new WorkflowViolation("invalid_procurement_form");
+  return t;
+ }
+ private static String req(String v, int max, String refusal) {
+  String t = opt(v, max);
+  if (t == null) throw new WorkflowViolation(refusal);
+  return t;
+ }
+ private static String currency(String v) {
+  String c = v == null ? "" : v.strip().toUpperCase(Locale.ROOT);
+  if (!c.matches("[A-Z]{3}")) throw new WorkflowViolation("invalid_currency");
+  return c;
+ }
+ private static long money(Long v, String refusal) {
+  if (v == null || v < 0 || v > 1_000_000_000_000L) throw new WorkflowViolation(refusal);
+  return v;
+ }
+ private static java.time.LocalDate date(String v, String refusal) {
+  try { return java.time.LocalDate.parse(v == null ? "" : v.strip()); } catch (RuntimeException e) { throw new WorkflowViolation(refusal); }
+ }
+ private static void command(UUID c) { if (c == null) throw new WorkflowViolation("idempotency_key_required"); }
+ private static UUID derived(UUID command, String step) {
+  return UUID.nameUUIDFromBytes(("m21-form|" + step + "|" + command).getBytes(StandardCharsets.UTF_8));
+ }
+
+ // ---------------------------------------------------------------- register helpers (called inside store.scoped)
+ private boolean single(OperationWorkflow.Actor a) {
+  return FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "procurement_forms_single_person_allowed") == 1;
+ }
+ /** The earlier result of this person's command, or null. A command reused for another form or subject is refused. */
+ private Map<String, Object> replay(OperationWorkflow.Actor a, UUID command, String kind, UUID subject) {
+  var prior = jdbc.queryForList("SELECT form_id,form_kind,subject_id FROM medicuria_operations.procurement_office_forms"
+    + " WHERE cell_id=? AND facility_id=? AND recorded_by=? AND command_id=?", a.cell(), a.facility(), a.actor(), command);
+  if (prior.isEmpty()) {
+   var signed = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms"
+     + " WHERE cell_id=? AND facility_id=? AND signed_by=? AND sign_command_id=?", a.cell(), a.facility(), a.actor(), command);
+   return signed.isEmpty() ? null : view((UUID) signed.getFirst().get("form_id"));
+  }
+  var p = prior.getFirst();
+  if (!kind.equals(p.get("form_kind")) || (subject != null && !subject.equals(p.get("subject_id"))))
+   throw new WorkflowViolation("idempotency_collision");
+  return view((UUID) p.get("form_id"));
+ }
+ private Map<String, Object> insert(OperationWorkflow.Actor a, String kind, UUID subject, UUID counterpart, Map<String, Object> fields,
+   Long amount, String cur, boolean needsSign, UUID command) {
+  boolean one = single(a);
+  if (counterpart != null && counterpart.equals(a.actor()) && !one) throw new WorkflowViolation("second_person_required");
+  UUID id = UUID.randomUUID();
+  try {
+   jdbc.update("INSERT INTO medicuria_operations.procurement_office_forms(form_id,cell_id,facility_id,form_kind,subject_id,counterpart_id,"
+     + "fields,amount_minor,currency,needs_sign,single_person_allowed,state,recorded_by,command_id) VALUES(?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), kind, subject, counterpart, json.writeValueAsString(fields), amount, cur, needsSign, one,
+     needsSign ? "PENDING" : "RECORDED", a.actor(), command);
+  } catch (DataIntegrityViolationException e) {
+   throw new WorkflowViolation("procurement_form_already_recorded");
+  }
+  audit(a, "PROCUREMENT_FORM_" + kind, command, id, subject, kind + "|" + subject + "|" + fields + "|" + amount + "|" + cur);
+  return view(id);
+ }
+ private Map<String, Object> sign(OperationWorkflow.Actor a, UUID formId, boolean accept, String note, UUID command) {
+  var rows = jdbc.queryForList("SELECT state,subject_id,recorded_by,single_person_allowed,signed_by,sign_command_id"
+    + " FROM medicuria_operations.procurement_office_forms WHERE form_id=? FOR UPDATE", formId);
+  if (rows.size() != 1) throw new WorkflowViolation("not_found");
+  var f = rows.getFirst();
+  if (!"PENDING".equals(f.get("state"))) {
+   if (a.actor().equals(f.get("signed_by")) && command.equals(f.get("sign_command_id"))) return view(formId);
+   throw new WorkflowViolation("invalid_transition");
+  }
+  if (a.actor().equals(f.get("recorded_by")) && !Boolean.TRUE.equals(f.get("single_person_allowed")))
+   throw new WorkflowViolation("second_person_required");
+  jdbc.update("UPDATE medicuria_operations.procurement_office_forms SET state=?,signed_by=?,signed_at=clock_timestamp(),sign_note=?,"
+    + "sign_command_id=? WHERE form_id=?", accept ? "SIGNED" : "REFUSED", a.actor(), note, command, formId);
+  audit(a, accept ? "PROCUREMENT_FORM_SIGNED" : "PROCUREMENT_FORM_REFUSED", command, formId, (UUID) f.get("subject_id"),
+    "sign|" + formId + "|" + accept + "|" + note);
+  return view(formId);
+ }
+ private void audit(OperationWorkflow.Actor a, String action, UUID command, UUID formId, UUID subjectRef, String digest) {
+  UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M21:stock-office-registers").getBytes(StandardCharsets.UTF_8));
+  jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"
+    + "created_by,last_actor,fields) VALUES (?,?,?,'M21','STOCK_REGISTER','REGISTERED',1,?,?,"
+    + "'{\"title\":\"Stock office registers (audit subject)\"}'::jsonb) ON CONFLICT DO NOTHING", subject, a.cell(), a.facility(), a.actor(), a.actor());
+  Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
+  long v = ver == null ? 1 : ver;
+  UUID ev = UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,"
+    + "item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M21',?,?,?,?,?,?,?)", ev, a.cell(), a.facility(), subject, action, action,
+    action, v, a.actor(), command, StockOfficeService.sha(a.cell() + "|" + digest));
+  jdbc.update("INSERT INTO medicuria_operations.outbox (event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload)"
+    + " VALUES (?,?,?,?,'M21',?,?,?::jsonb)", ev, a.cell(), a.facility(), subject, action, v,
+    "{\"itemId\":\"" + subject + "\",\"module\":\"M21\",\"action\":\"" + action + "\",\"formId\":\"" + formId
+    + "\",\"subjectId\":\"" + subjectRef + "\"}");
+ }
+ private static final String SELECT = "SELECT form_id::text AS \"formId\",form_kind AS kind,subject_id::text AS \"subjectId\","
+   + "counterpart_id::text AS \"counterpartId\",fields::text AS fields,amount_minor AS \"amountMinor\",currency,state,"
+   + "recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",signed_by::text AS \"signedBy\",signed_at::text AS \"signedAt\","
+   + "sign_note AS \"signNote\" FROM medicuria_operations.procurement_office_forms";
+ private Map<String, Object> view(UUID id) { return jdbc.queryForMap(SELECT + " WHERE form_id=?", id); }
+
+ private Map<String, Object> supplier(OperationWorkflow.Actor a, UUID id) {
+  if (id == null) throw new WorkflowViolation("supplier_not_found");
+  var rows = jdbc.queryForList("SELECT id,status,created_by FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
+    + " AND module_id='M21' AND record_type='SUPPLIER' AND id=?", a.cell(), a.facility(), id);
+  if (rows.size() != 1) throw new WorkflowViolation("supplier_not_found");
+  return rows.getFirst();
+ }
+ private void activeCategory(OperationWorkflow.Actor a, UUID id) {
+  if (id == null) return;
+  Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_supplier_categories WHERE cell_id=? AND facility_id=?"
+    + " AND category_id=? AND state='ACTIVE'", Long.class, a.cell(), a.facility(), id);
+  if (n == null || n != 1) throw new WorkflowViolation("supplier_category_not_found");
+ }
+ private Map<String, Object> details(String kind, UUID category, String contact, String phone, String email, String address, String tax) {
+  Map<String, Object> f = new LinkedHashMap<>();
+  if (kind != null) f.put("supplies", kind);
+  if (category != null) f.put("categoryId", category.toString());
+  if (contact != null) f.put("contact", contact);
+  if (phone != null) f.put("phone", phone);
+  if (email != null) {
+   if (!email.matches("[^@\\s]{1,80}@[^@\\s]{1,80}")) throw new WorkflowViolation("invalid_email");
+   f.put("email", email);
+  }
+  if (address != null) f.put("address", address);
+  if (tax != null) f.put("taxNumber", tax);
+  return f;
+ }
+
+ // ---------------------------------------------------------------- suppliers
+ /** Register supplier (drawn newsup): the supplier record (M21 SUPPLIER, generic store, audited) and its registration, which waits
+  * for a second person's approval (supapp). A registration document date, when given, goes to the V021 document register. */
+ public Map<String, Object> registerSupplier(OperationWorkflow.Actor a, SupplierRequest r) {
+  a.require("m21:create");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String name = req(r.name, 240, "name_required");
+  var f = details(opt(r.kind, 240), r.categoryId, opt(r.contact, 160), opt(r.phone, 40), opt(r.email, 160), opt(r.address, 240), opt(r.taxNumber, 60));
+  var docUntil = r.registrationValidUntil == null || r.registrationValidUntil.isBlank() ? null : date(r.registrationValidUntil, "invalid_date");
+  if (docUntil != null) f.put("registrationValidUntil", docUntil.toString());
+  f.put("name", name);
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_REGISTRATION", null);
+   if (prior != null) return prior;
+   activeCategory(a, r.categoryId);
+   Map<String, Object> item = new LinkedHashMap<>();
+   item.put("title", name);
+   if (f.get("supplies") instanceof String s) item.put("description", s);
+   if (f.get("phone") instanceof String s) item.put("phone", s);
+   if (f.get("email") instanceof String s) item.put("email", s);
+   if (f.get("address") instanceof String s) item.put("address", s);
+   if (f.get("taxNumber") instanceof String s && s.matches("[A-Za-z0-9_.:/-]{1,160}")) item.put("taxRef", s);
+   var created = store.create(a, "M21", new OperationsApi.NewItem("SUPPLIER", item, derived(r.commandId(), "supplier")));
+   if (docUntil != null) {
+    FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
+    jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
+      + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), created.id(),
+      "REG-" + r.commandId().toString().substring(0, 8), java.sql.Date.valueOf(docUntil), a.actor());
+   }
+   return insert(a, "SUPPLIER_REGISTRATION", created.id(), null, f, null, null, true, r.commandId());
+  });
+ }
+ /** Edit details (drawn supedit): a new version of the supplier's details; nothing earlier is overwritten. Waits for confirmation
+  * (supok/supno) when the hospital keeps supplier_change_confirmation. */
+ public Map<String, Object> editSupplier(OperationWorkflow.Actor a, UUID supplierId, SupplierEditRequest r) {
+  a.require("m21:create");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  var f = details(opt(r.kind, 240), r.categoryId, opt(r.contact, 160), opt(r.phone, 40), opt(r.email, 160), opt(r.address, 240), opt(r.taxNumber, 60));
+  if (f.isEmpty()) throw new WorkflowViolation("nothing_changed");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_EDIT", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   activeCategory(a, r.categoryId);
+   Long open = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='SUPPLIER_EDIT' AND state='PENDING'", Long.class, a.cell(), a.facility(), supplierId);
+   if (open != null && open > 0) throw new WorkflowViolation("change_waiting_confirmation");
+   boolean confirm = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_change_confirmation") == 1;
+   return insert(a, "SUPPLIER_EDIT", supplierId, null, f, null, null, confirm, r.commandId());
+  });
+ }
+ /** Approve supplier (drawn supapp): a second person confirms the documents and references were checked. */
+ public Map<String, Object> approveSupplier(OperationWorkflow.Actor a, UUID supplierId, ApprovalRequest r) {
+  a.require("m21:qualify");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  if (!Boolean.TRUE.equals(r.checked)) throw new WorkflowViolation("confirm_required");
+  String note = opt(r.note, 2000);
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_REGISTRATION", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   var pending = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='SUPPLIER_REGISTRATION' AND state='PENDING'", a.cell(), a.facility(), supplierId);
+   if (pending.isEmpty()) throw new WorkflowViolation("invalid_transition");
+   return sign(a, (UUID) pending.getFirst().get("form_id"), true, note, r.commandId());
+  });
+ }
+ /** Confirm or refuse the waiting change of a supplier (drawn supok / supno). A refusal needs its reason. */
+ public Map<String, Object> decideSupplierChange(OperationWorkflow.Actor a, UUID supplierId, DecisionRequest r) {
+  a.require("m21:qualify");
+  if (r == null || r.accept == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String note = opt(r.note, 2000);
+  if (!r.accept && note == null) throw new WorkflowViolation("reason_required");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "SUPPLIER_EDIT", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   var pending = jdbc.queryForList("SELECT form_id FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind IN('SUPPLIER_EDIT','SUPPLIER_REGISTRATION') AND state='PENDING'"
+     + " ORDER BY (form_kind='SUPPLIER_EDIT') DESC,recorded_at DESC LIMIT 1", a.cell(), a.facility(), supplierId);
+   if (pending.isEmpty()) throw new WorkflowViolation("invalid_transition");
+   return sign(a, (UUID) pending.getFirst().get("form_id"), r.accept, note, r.commandId());
+  });
+ }
+ /** Enter statement total (drawn rcenter): the total on the supplier's statement. Never edited: a new figure is a new row. */
+ public Map<String, Object> statementTotal(OperationWorkflow.Actor a, UUID supplierId, StatementTotalRequest r) {
+  a.require("m21:match");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  long total = money(r.totalMinor, "invalid_amount");
+  String cur = currency(r.currency);
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "STATEMENT_TOTAL", supplierId);
+   if (prior != null) return prior;
+   supplier(a, supplierId);
+   return insert(a, "STATEMENT_TOTAL", supplierId, null, Map.of(), total, cur, false, r.commandId());
+  });
+ }
+
+ // ---------------------------------------------------------------- supplier categories
+ /** Edit a supplier category (drawn scedit): the new name and the item category it covers; the category row and history stay. */
+ public Map<String, Object> editCategory(OperationWorkflow.Actor a, UUID categoryId, CategoryEditRequest r) {
+  a.require("m21:configure");
+  if (r == null || categoryId == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String name = opt(r.name, 160), covers = opt(r.covers, 1000);
+  if (name == null && covers == null) throw new WorkflowViolation("nothing_changed");
+  Map<String, Object> f = new LinkedHashMap<>();
+  if (name != null) f.put("name", name);
+  if (covers != null) f.put("covers", covers);
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "CATEGORY_EDIT", categoryId);
+   if (prior != null) return prior;
+   Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_supplier_categories WHERE cell_id=? AND facility_id=?"
+     + " AND category_id=?", Long.class, a.cell(), a.facility(), categoryId);
+   if (n == null || n != 1) throw new WorkflowViolation("not_found");
+   return insert(a, "CATEGORY_EDIT", categoryId, null, f, null, null, false, r.commandId());
+  });
+ }
+ /** Item categories a supplier category may cover: the categories of the stores items (M22 stockClass or category). */
+ public List<Map<String, Object>> itemCategories(OperationWorkflow.Actor a) {
+  a.require("m21:read");
+  return store.scoped(a, () -> jdbc.queryForList("SELECT DISTINCT COALESCE(NULLIF(fields->>'stockClass',''),fields->>'category') AS category"
+    + " FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M22' AND record_type='STOCK_ITEM'"
+    + " AND COALESCE(NULLIF(fields->>'stockClass',''),NULLIF(fields->>'category','')) IS NOT NULL ORDER BY 1 LIMIT 200", a.cell(), a.facility()));
+ }
+
+ // ---------------------------------------------------------------- contracts
+ private Map<String, Object> contract(OperationWorkflow.Actor a, UUID id) {
+  if (id == null) throw new WorkflowViolation("not_found");
+  var rows = jdbc.queryForList("SELECT c.valid_until,(SELECT max((f.fields->>'newEnd')::date) FROM medicuria_operations.procurement_office_forms f"
+    + " WHERE f.cell_id=c.cell_id AND f.facility_id=c.facility_id AND f.subject_id=c.contract_id AND f.form_kind='CONTRACT_EXTEND') AS extended,"
+    + "EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=c.cell_id AND f.facility_id=c.facility_id"
+    + " AND f.subject_id=c.contract_id AND f.form_kind='CONTRACT_END') AS ended"
+    + " FROM medicuria_operations.procurement_supplier_contracts c WHERE c.cell_id=? AND c.facility_id=? AND c.contract_id=?",
+    a.cell(), a.facility(), id);
+  if (rows.size() != 1) throw new WorkflowViolation("not_found");
+  return rows.getFirst();
+ }
+ /** Extend a contract (drawn ctext): a later end date with its reason. The signed contract row is never changed. */
+ public Map<String, Object> extendContract(OperationWorkflow.Actor a, UUID contractId, ContractExtendRequest r) {
+  a.require("m21:configure");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  var end = date(r.newEnd, "invalid_date");
+  String reason = req(r.reason, 2000, "reason_required");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "CONTRACT_EXTEND", contractId);
+   if (prior != null) return prior;
+   var c = contract(a, contractId);
+   if (Boolean.TRUE.equals(c.get("ended"))) throw new WorkflowViolation("contract_ended");
+   var current = c.get("extended") != null ? ((java.sql.Date) c.get("extended")).toLocalDate() : ((java.sql.Date) c.get("valid_until")).toLocalDate();
+   if (!end.isAfter(current)) throw new WorkflowViolation("end_not_later");
+   return insert(a, "CONTRACT_EXTEND", contractId, null, Map.of("newEnd", end.toString(), "reason", reason), null, null, false, r.commandId());
+  });
+ }
+ /** End a contract (drawn ctend): ended today with its reason, once. */
+ public Map<String, Object> endContract(OperationWorkflow.Actor a, UUID contractId, ReasonRequest r) {
+  a.require("m21:configure");
+  if (r == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String reason = req(r.reason, 2000, "reason_required");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "CONTRACT_END", contractId);
+   if (prior != null) return prior;
+   var c = contract(a, contractId);
+   if (Boolean.TRUE.equals(c.get("ended"))) throw new WorkflowViolation("contract_ended");
+   return insert(a, "CONTRACT_END", contractId, null, Map.of("reason", reason), null, null, false, r.commandId());
+  });
+ }
+
+ // ---------------------------------------------------------------- three-way match
+ /** Match (drawn match): the order, the goods accepted and the supplier invoice must agree within the hospital's
+  * match_tolerance_percent. The person who recorded the invoice, or received the goods, cannot decide the match. */
+ public Map<String, Object> match(OperationWorkflow.Actor a, UUID itemId, MatchRequest r) {
+  a.require("m21:match");
+  if (r == null || itemId == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String note = opt(r.note, 2000);
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "INVOICE_MATCH", itemId);
+   if (prior != null) return prior;
+   var order = jdbc.queryForList("SELECT amount_minor,currency FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=?"
+     + " AND item_id=?", a.cell(), a.facility(), itemId);
+   if (order.isEmpty()) throw new WorkflowViolation("order_not_found");
+   var inv = jdbc.queryForList("SELECT invoice_ref,amount_minor,currency,recorded_by FROM medicuria_operations.procurement_invoices"
+     + " WHERE cell_id=? AND facility_id=? AND item_id=?", a.cell(), a.facility(), itemId);
+   if (inv.isEmpty()) throw new WorkflowViolation("supplier_invoice_not_recorded");
+   Long done = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+     + " AND subject_id=? AND form_kind='INVOICE_MATCH' AND fields->>'outcome'='MATCHED'", Long.class, a.cell(), a.facility(), itemId);
+   if (done != null && done > 0) throw new WorkflowViolation("already_matched");
+   boolean one = single(a);
+   Long received = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE cell_id=? AND facility_id=?"
+     + " AND item_id=? AND received_by=?", Long.class, a.cell(), a.facility(), itemId, a.actor());
+   if (!one && received != null && received > 0) throw new WorkflowViolation("match_segregation_denied");
+   long ordered = ((Number) order.getFirst().get("amount_minor")).longValue();
+   long accepted = ProcurementGuards.acceptedMinor(jdbc, a.cell(), a.facility(), itemId);
+   var v = inv.getFirst();
+   long invoiced = ((Number) v.get("amount_minor")).longValue();
+   long tol = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "match_tolerance_percent");
+   long diff = Math.abs(invoiced - accepted);
+   boolean sameCurrency = String.valueOf(v.get("currency")).trim().equals(String.valueOf(order.getFirst().get("currency")).trim());
+   boolean within = sameCurrency && accepted > 0 && accepted <= ordered && (ordered == 0 ? diff == 0 : diff * 100 <= ordered * tol);
+   Map<String, Object> f = new LinkedHashMap<>();
+   f.put("outcome", within ? "MATCHED" : "DIFFERENCE");
+   f.put("invoiceRef", v.get("invoice_ref"));
+   f.put("orderedMinor", ordered); f.put("acceptedMinor", accepted); f.put("invoiceMinor", invoiced);
+   f.put("differenceMinor", diff); f.put("tolerancePercent", tol);
+   if (note != null) f.put("note", note);
+   return insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
+  });
+ }
+
+ // ---------------------------------------------------------------- quotations
+ /** Add quotation (drawn addq): the supplier's total (V021 quotation register, valid for quotation_validity_days) and its delivery days.
+  * The person entering it states they have no personal interest in the supplier. */
+ public Map<String, Object> addQuotation(OperationWorkflow.Actor a, UUID itemId, QuotationRequest r) {
+  a.require("m21:create");
+  if (r == null || itemId == null || r.supplierId == null) throw new WorkflowViolation("invalid_quotation");
+  command(r.commandId());
+  if (!Boolean.TRUE.equals(r.noInterest)) throw new WorkflowViolation("confirm_required");
+  long total = money(r.totalMinor, "invalid_quotation");
+  String cur = currency(r.currency);
+  if (r.deliveryDays == null || r.deliveryDays < 0 || r.deliveryDays > 365) throw new WorkflowViolation("invalid_quotation");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "QUOTATION_TERMS", itemId);
+   if (prior != null) return prior;
+   long days = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "quotation_validity_days");
+   String until = jdbc.queryForObject("SELECT (current_date + ?::int)::text", String.class, (int) days);
+   String quoteRef = "Q-" + r.commandId().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
+   ext.recordQuotation(a, itemId, new ProcurementExtService.QuotationRequest(r.supplierId, quoteRef, total, cur, until, derived(r.commandId(), "quote")));
+   Map<String, Object> f = new LinkedHashMap<>();
+   f.put("supplierId", r.supplierId.toString()); f.put("quoteRef", quoteRef); f.put("deliveryDays", r.deliveryDays);
+   f.put("noPersonalInterest", true); f.put("validUntil", until);
+   return insert(a, "QUOTATION_TERMS", itemId, null, f, total, cur, false, r.commandId());
+  });
+ }
+ /** Choose (drawn choose): the quotation the order will follow, with the reason, payment terms and tax. Before any order exists. */
+ public Map<String, Object> chooseQuotation(OperationWorkflow.Actor a, UUID itemId, ChoiceRequest r) {
+  a.require("m21:order");
+  if (r == null || itemId == null || r.supplierId == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String reason = req(r.reason, 2000, "reason_required");
+  String terms = opt(r.paymentTerms, 80);
+  if (r.taxPercent != null && (r.taxPercent < 0 || r.taxPercent > 100)) throw new WorkflowViolation("invalid_tax");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "QUOTATION_CHOICE", itemId);
+   if (prior != null) return prior;
+   Long ordered = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=? AND item_id=?",
+     Long.class, a.cell(), a.facility(), itemId);
+   if (ordered != null && ordered > 0) throw new WorkflowViolation("quotations_closed");
+   var q = jdbc.queryForList("SELECT quote_ref,amount_minor,currency FROM medicuria_operations.procurement_quotations WHERE cell_id=? AND facility_id=?"
+     + " AND item_id=? AND supplier_ref=?", a.cell(), a.facility(), itemId, r.supplierId);
+   if (q.isEmpty()) throw new WorkflowViolation("quotation_not_found");
+   Map<String, Object> f = new LinkedHashMap<>();
+   f.put("supplierId", r.supplierId.toString()); f.put("quoteRef", q.getFirst().get("quote_ref")); f.put("reason", reason);
+   if (terms != null) f.put("paymentTerms", terms);
+   if (r.taxPercent != null) f.put("taxPercent", r.taxPercent);
+   return insert(a, "QUOTATION_CHOICE", itemId, null, f, ((Number) q.getFirst().get("amount_minor")).longValue(),
+     String.valueOf(q.getFirst().get("currency")).trim(), false, r.commandId());
+  });
+ }
+
+ // ---------------------------------------------------------------- purchase orders
+ private UUID orderer(OperationWorkflow.Actor a, UUID itemId) {
+  var o = jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=? AND item_id=?",
+    a.cell(), a.facility(), itemId);
+  if (o.isEmpty()) throw new WorkflowViolation("order_not_found");
+  var who = jdbc.queryForList("SELECT actor_id FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=?"
+    + " AND action='ORDER' ORDER BY occurred_at DESC LIMIT 1", a.cell(), a.facility(), itemId);
+  return who.isEmpty() ? null : (UUID) who.getFirst().get("actor_id");
+ }
+ private boolean decided(OperationWorkflow.Actor a, UUID itemId, String kinds) {
+  Long n = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"
+    + " AND subject_id=? AND form_kind = ANY(string_to_array(?,','))", Long.class, a.cell(), a.facility(), itemId, kinds);
+  return n != null && n > 0;
+ }
+ /** Approve order / Reject (drawn pook / pono): once per order, by someone other than the person who placed it. */
+ public Map<String, Object> decideOrder(OperationWorkflow.Actor a, UUID itemId, DecisionRequest r) {
+  a.require("m21:approve");
+  if (r == null || r.accept == null || itemId == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String note = opt(r.note, 2000);
+  if (!r.accept && note == null) throw new WorkflowViolation("reason_required");
+  String kind = r.accept ? "ORDER_APPROVAL" : "ORDER_REJECTION";
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), kind, itemId);
+   if (prior != null) return prior;
+   UUID by = orderer(a, itemId);
+   if (decided(a, itemId, "ORDER_APPROVAL,ORDER_REJECTION,ORDER_CANCEL")) throw new WorkflowViolation("invalid_transition");
+   Map<String, Object> f = note == null ? Map.of() : Map.of("note", note);
+   return insert(a, kind, itemId, by, f, null, null, false, r.commandId());
+  });
+ }
+ /** Cancel order (drawn pocancel): while nothing has been received, with its reason. The order and its amounts stay as recorded. */
+ public Map<String, Object> cancelOrder(OperationWorkflow.Actor a, UUID itemId, ReasonRequest r) {
+  a.require("m21:order");
+  if (r == null || itemId == null) throw new WorkflowViolation("invalid_procurement_form");
+  command(r.commandId());
+  String reason = req(r.reason, 2000, "reason_required");
+  return store.scoped(a, () -> {
+   var prior = replay(a, r.commandId(), "ORDER_CANCEL", itemId);
+   if (prior != null) return prior;
+   orderer(a, itemId);
+   if (decided(a, itemId, "ORDER_REJECTION,ORDER_CANCEL")) throw new WorkflowViolation("invalid_transition");
+   Long got = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE cell_id=? AND facility_id=? AND item_id=?",
+     Long.class, a.cell(), a.facility(), itemId);
+   if (got != null && got > 0) throw new WorkflowViolation("order_received");
+   var form = insert(a, "ORDER_CANCEL", itemId, null, Map.of("reason", reason), null, null, false, r.commandId());
+   // The budget the order held is given back (V981): an append-only release row, and released_minor only goes up.
+   var held = jdbc.queryForList("SELECT cost_centre,currency,amount_minor FROM medicuria_operations.procurement_budget_commitments"
+     + " WHERE cell_id=? AND facility_id=? AND item_id=?", a.cell(), a.facility(), itemId);
+   if (!held.isEmpty()) {
+    var h = held.getFirst();
+    long amt = ((Number) h.get("amount_minor")).longValue();
+    jdbc.update("INSERT INTO medicuria_operations.procurement_budget_releases(release_id,cell_id,facility_id,item_id,cost_centre,currency,"
+      + "amount_minor,form_id,released_by) VALUES(?,?,?,?,?,?,?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), itemId, h.get("cost_centre"),
+      h.get("currency"), amt, UUID.fromString(String.valueOf(form.get("formId"))), a.actor());
+    if (jdbc.update("UPDATE medicuria_operations.procurement_budgets SET released_minor=released_minor+? WHERE cell_id=? AND facility_id=?"
+      + " AND cost_centre=? AND currency=?", amt, a.cell(), a.facility(), h.get("cost_centre"), h.get("currency")) != 1)
+     throw new WorkflowViolation("downstream_state_inconsistent");
+    audit(a, "BUDGET_RELEASED", r.commandId(), UUID.fromString(String.valueOf(form.get("formId"))), itemId,
+      "budget-release|" + itemId + "|" + h.get("cost_centre") + "|" + h.get("currency") + "|" + amt);
+   }
+   return form;
+  });
+ }
+
+ // ---------------------------------------------------------------- purchase requisitions
+ /** New requisition (drawn newpr): one or two stores items in purchase packs at an estimated price, with the reason. The requisition
+  * (M21 REQUISITION, generic store) and its lines (V020, frozen once ordered) are recorded in one transaction; it then follows the
+  * requisition workflow (submit, approve). */
+ public Map<String, Object> newRequisition(OperationWorkflow.Actor a, RequisitionRequest r) {
+  a.require("m21:create");
+  if (r == null || r.stockItemId == null) throw new WorkflowViolation("item_required");
+  command(r.commandId());
+  String reason = req(r.reason, 2000, "reason_required");
+  String cur = currency(r.currency);
+  if (r.packs == null || r.packs < 1 || r.packs > 1_000_000) throw new WorkflowViolation("invalid_lines");
+  long p1 = money(r.pricePerPackMinor, "invalid_lines");
+  boolean two = r.stockItemId2 != null;
+  if (!two && (r.packs2 != null || r.pricePerPack2Minor != null)) throw new WorkflowViolation("item_required");
+  if (two && (r.packs2 == null || r.packs2 < 1 || r.packs2 > 1_000_000 || r.stockItemId2.equals(r.stockItemId))) throw new WorkflowViolation("invalid_lines");
+  long p2 = two ? money(r.pricePerPack2Minor, "invalid_lines") : 0;
+  long total = Math.addExact(Math.multiplyExact(r.packs, p1), two ? Math.multiplyExact(r.packs2, p2) : 0L);
+  return store.scoped(a, () -> {
+   var titles = jdbc.queryForList("SELECT id,fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
+     + " AND module_id='M22' AND record_type='STOCK_ITEM' AND id = ANY(?::uuid[])", a.cell(), a.facility(),
+     two ? new String[]{r.stockItemId.toString(), r.stockItemId2.toString()} : new String[]{r.stockItemId.toString()});
+   if (titles.size() != (two ? 2 : 1)) throw new WorkflowViolation("item_not_found");
+   String first = titles.stream().filter(t -> r.stockItemId.equals(t.get("id"))).map(t -> String.valueOf(t.get("title"))).findFirst().orElse("");
+   String title = ("Requisition: " + first + (two ? " +1" : ""));
+   if (title.length() > 240) title = title.substring(0, 240);
+   Map<String, Object> fields = new LinkedHashMap<>();
+   fields.put("title", title); fields.put("description", reason); fields.put("currency", cur); fields.put("amountMinor", total);
+   // Cost centre: the requester's department (their stores request unit, M22); the supplier is chosen at the quotation stage.
+   String centre = requesterUnit(a);
+   if (centre != null) fields.put("costCentre", centre);
+   var item = store.create(a, "M21", new OperationsApi.NewItem("REQUISITION", fields, derived(r.commandId(), "requisition")));
+   List<ProcurementService.LineInput> lines = new ArrayList<>();
+   lines.add(new ProcurementService.LineInput(1, null, r.packs, p1, null, r.stockItemId, null));
+   if (two) lines.add(new ProcurementService.LineInput(2, null, r.packs2, p2, null, r.stockItemId2, null));
+   procurement.recordLines(a, item.id(), new ProcurementService.LinesRequest(lines, derived(r.commandId(), "lines")));
+   // Submitted at once when the requester may submit and a cost centre is known (shortest path); otherwise it stays a draft.
+   var now = item;
+   if (centre != null && a.permissions().contains("m21:submit")) {
+    var cur1 = store.one(a, "M21", item.id());
+    now = "DRAFT".equals(cur1.status()) ? store.transition(a, "M21", item.id(),
+      new OperationsApi.TransitionItem("SUBMIT", cur1.version(), Map.of(), derived(r.commandId(), "submit"))) : cur1;
+   }
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("itemId", item.id().toString()); out.put("status", now.status()); out.put("costCentre", centre); out.put("title", title);
+   out.put("amountMinor", total); out.put("currency", cur); out.put("lines", lines.size());
+   return out;
+  });
+ }
+
+ /** The requester's department code (first stores request unit they belong to), or null. */
+ private String requesterUnit(OperationWorkflow.Actor a) {
+  if (!a.permissions().contains("m22:request")) return null;
+  var list = units.requestUnits(a);
+  return list.isEmpty() ? null : String.valueOf(list.getFirst().get("unitCode"));
+ }
+
+ // ---------------------------------------------------------------- reads
+ public List<Map<String, Object>> list(OperationWorkflow.Actor a, String kind, UUID subjectId, int limit) {
+  a.require("m21:read");
+  StockOfficeService.bounded(limit);
+  if (kind != null && !kind.matches("[A-Z_]{1,32}")) throw new WorkflowViolation("invalid_procurement_form");
+  return store.scoped(a, () -> jdbc.queryForList(SELECT + " WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR form_kind=?)"
+    + " AND (?::uuid IS NULL OR subject_id=?) ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), kind, kind, subjectId, subjectId, limit));
+ }
+}

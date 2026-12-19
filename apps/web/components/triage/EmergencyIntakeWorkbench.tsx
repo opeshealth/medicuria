@@ -13,6 +13,7 @@ import act from "../shared-pickers/actions.module.css";
 import {useConfirmDialog} from "../dashboards/kit";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
+import {knownHits,knownEmergencyBody} from "../../lib/triage/emergency-known.mjs";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
 const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -30,7 +31,7 @@ const CONCERN_PRESETS:Record<Locale,readonly string[]>={
  en:["Chest pain","Shortness of breath","Trauma / injury","Fever / suspected sepsis","Altered mental status","Severe abdominal pain"],
  fr:["Douleur thoracique","Détresse respiratoire","Traumatisme / blessure","Fièvre / suspicion de sepsis","Altération de la conscience","Douleur abdominale aiguë"],
 };
-const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
+const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale,sex:"" as ""|"male"|"female",kin:"",known:""});
 const dict={
  en:{title:"Emergency intake",language:"Language",
   arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",AMBULANCE:"Ambulance",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
@@ -73,6 +74,23 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  const sending=useRef(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice|null>(null),[done,setDone]=useState<Done|null>(null);
  const [touched,setTouched]=useState(false);
+ // Drawn "Known patient": the name typed is searched in the registry (the doctor screens' search); choosing a hit records the arrival of that
+ // patient through the existing routine intake (patient-scoped access evidence), not a new provisional record.
+ const [hits,setHits]=useState<{id:string;label:string}[]>([]);
+ const knownIds=useRef<{key:string;caseId:string;commandId:string}|null>(null);
+ useEffect(()=>{
+  const q=f.name.trim();
+  if(!embedded||q.length<2){setHits([]);return;}
+  const c=new AbortController();
+  const timer=setTimeout(()=>{void (async()=>{
+   try{
+    const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
+     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:20}),signal:c.signal});
+    if(r.ok){const next=knownHits(await r.json());setHits(next);setF(x=>x.known&&!next.some(h=>h.id===x.known)?{...x,known:""}:x);}
+   }catch{/* search is a help only: no hits keeps the provisional path */}
+  })();},300);
+  return()=>{clearTimeout(timer);c.abort();};
+ },[f.name,embedded]);
  const [concern,setConcern]=useState(""),[concernState,setConcernState]=useState<""|"busy"|"ok"|"fail">("");
  const concernId=useRef<{key:string;id:string}|null>(null);
  const resultRef=useRef<HTMLElement>(null),errorRef=useRef<HTMLParagraphElement>(null);
@@ -91,6 +109,9 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   if(name)out.legalName=name;
   if(f.birth==="KNOWN")out.dateOfBirth=f.dob.trim();
   if(f.birth==="ESTIMATED_AGE")out.estimatedAgeYears=Number(f.age);
+  // V740: sex is male or female; empty is not sent (not recorded). The accompanying person is stored with the intake.
+  if(f.sex)out.sex=f.sex;
+  if(f.kin.trim())out.companionName=f.kin.trim();
   return out;
  };
  const fieldError=():FieldError|null=>{
@@ -103,8 +124,27 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  const valid=()=>fieldError()===null;
  const err=touched?fieldError():null;
  const errText={dob:t.errDob,age:t.errAge,name:t.errName} as const;
+ const submitKnown=async()=>{
+  const patientId=f.known,key=patientId+"|"+f.arrival+"|"+f.kin.trim();
+  if(knownIds.current?.key!==key)knownIds.current={key,caseId:uuidV4(),commandId:uuidV4()};
+  const ids=knownIds.current;
+  sending.current=true;setBusy(true);setNotice(null);
+  try{
+   // One command: the case is created with the emergency marker (EMERGENCY_KNOWN), the arrival channel and the accompanying person.
+   const res=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
+    body:JSON.stringify(knownEmergencyBody(patientId,ids,f.arrival,f.kin))});
+   let value:Record<string,unknown>|null=null;
+   try{value=await res.json();}catch{value=null;}
+   if(res.status===200&&value&&value.caseId===ids.caseId&&typeof value.revision==="number"&&Number.isSafeInteger(value.revision)&&typeof value.replay==="boolean"){
+    setDone({patientId,caseId:ids.caseId,revision:value.revision,replay:value.replay,name:hits.find(h=>h.id===patientId)?.label??"",arrival:f.arrival,at:new Date().toISOString()});
+    setNotice(value.replay?"replay":"ok");knownIds.current=null;
+   }else setNotice(res.status===401?"e401":res.status===403||res.status===404?"e404":res.status===400||res.status===409||res.status===422?"invalid":"e503");
+  }catch{setNotice("e503");}
+  finally{sending.current=false;setBusy(false);}
+ };
  const submit=async()=>{
   if(sending.current||done)return;
+  if(embedded&&f.known&&!pending){await submitKnown();return;}
   if(!pending&&!valid()){setTouched(true);setNotice("invalid");return;}
   const headers=csrfHeader();
   const csrf=headers["x-synq-ops-csrf"];
@@ -173,17 +213,16 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>}
   {!done&&embedded&&<form className="cx-form" id="arr" onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy} data-drawn-arrival="">
    <fieldset disabled={locked} className={styles.fieldsetReset}>
-    <label><span>{t.dKnown}</span><select name="known" disabled title={t.dKnownWhy} aria-describedby="ei-nc"><option value="">—</option></select></label>
+    <label><span>{t.dKnown}</span><select name="known" value={f.known} onChange={e=>set("known")(e.target.value)}><option value="">—</option>{hits.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></label>
     <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>
      {DRAWN_ORDER.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
     <label htmlFor="ei-name"><span>{t.dName}</span><input id="ei-name" name="name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
-    <label><span>{t.dSex}</span><select name="sex" disabled title={t.dSexWhy} aria-describedby="ei-nc"><option value="">—</option><option>{t.male}</option><option>{t.female}</option></select></label>
+    <label><span>{t.dSex}</span><select name="sex" value={f.sex} onChange={e=>set("sex")(e.target.value as ""|"male"|"female")}><option value="">—</option><option value="male">{t.male}</option><option value="female">{t.female}</option></select></label>
     <label htmlFor="ei-age"><span>{t.dAge}</span><input id="ei-age" name="age" type="number" min={0} max={130} step={1} inputMode="numeric" value={f.age} autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined}
      onChange={e=>{const v=e.target.value;if(!locked)setF(s=>({...s,age:v,birth:v.trim()?"ESTIMATED_AGE":"UNKNOWN"}));}}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label>
     <label htmlFor="ei-concern-in"><span>{t.dConcern}</span><input id="ei-concern-in" name="concern" list="ei-cl" maxLength={500} value={concern} autoComplete="off" onChange={e=>{setConcern(e.target.value);setConcernState("");}}/>
      <datalist id="ei-cl">{CONCERN_PRESETS[lang].map(x=><option key={x} value={x}/>)}</datalist></label>
-    <label><span>{t.dKin}</span><input name="kin" type="text" disabled title={t.dKinWhy} aria-describedby="ei-nc"/></label>
-    <p id="ei-nc" className="visually-hidden">{[t.dKnownWhy,t.dSexWhy,t.dKinWhy].join(" ")}</p>
+    <label><span>{t.dKin}</span><input name="kin" type="text" maxLength={200} autoComplete="off" value={f.kin} onChange={e=>set("kin")(e.target.value)}/></label>
    </fieldset>
    <button className="button-primary b" type="submit" disabled={busy}><Check aria-hidden="true"/><span>{busy?t.sending:pending?t.retry:t.dSubmit}</span></button>
    {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}

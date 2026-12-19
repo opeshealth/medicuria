@@ -86,14 +86,19 @@ public final class BloodStore {
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   var r=rows.getFirst();
   Instant exp=(Instant)r[8];
+  // Facility settings (drawn Settings > Blood bank): expiry warning window and reservation hold, read with the unit.
+  long warnDays=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_expiry_warning_days");
+  long holdHours=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_reservation_hold_hours");
   var res=jdbc.query("SELECT r.*,(SELECT count(*) FROM medicuria_operations.blood_bedside_checks c WHERE c.cell_id=r.cell_id AND c.facility_id=r.facility_id "+
    "AND c.reservation_id=r.reservation_id AND c.outcome='PASS') AS passed FROM medicuria_operations.blood_reservations r "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.unit_id=? ORDER BY r.reserved_at DESC LIMIT 1",
    (rs,i)->new ReservationView(rs.getObject("reservation_id",UUID.class),rs.getObject("patient_ref",UUID.class),rs.getString("request_ref"),
     rs.getString("status"),rs.getBoolean("reaction_open"),rs.getInt("passed"),rs.getObject("issue_receiver",UUID.class),
-    rs.getTimestamp("issued_at")==null?null:rs.getTimestamp("issued_at").toInstant()),a.cell(),a.facility(),id);
+    rs.getTimestamp("issued_at")==null?null:rs.getTimestamp("issued_at").toInstant(),
+    rs.getTimestamp("reserved_at")==null?null:rs.getTimestamp("reserved_at").toInstant().plus(java.time.Duration.ofHours(holdHours))),a.cell(),a.facility(),id);
   return new UnitView((UUID)r[0],(String)r[1],(String)r[2],(String)r[3],(String)r[4],(Long)r[5],(String)r[6],(Instant)r[7],exp,
-   !exp.isAfter(Instant.now()),res.isEmpty()?null:res.getFirst());
+   !exp.isAfter(Instant.now()),res.isEmpty()?null:res.getFirst(),
+   exp.isAfter(Instant.now())&&!exp.isAfter(Instant.now().plus(java.time.Duration.ofDays(warnDays))));
  }
  public List<UnitView> list(OperationWorkflow.Actor a,String state,int limit){
   a.require("m15:read");
@@ -474,6 +479,9 @@ public final class BloodStore {
      Map<String,String> got=new HashMap<>();
      jdbc.query("SELECT test_code,result_code FROM medicuria_operations.blood_screening_results WHERE cell_id=? AND facility_id=? AND unit_id=?",
       rs->{got.put(rs.getString(1),rs.getString(2));},a.cell(),a.facility(),unitId);
+     // The hospital's required screening tests (setting blood_screening_tests_required): each needs a recorded result before review.
+     for(String need:org.medicuria.operations.api.FacilitySettingValues.codes(jdbc,a.cell(),a.facility(),"M15","blood_screening_tests_required"))
+      if(!got.containsKey(need))throw new WorkflowViolation("screening_incomplete");
      boolean allOk=true;
      for(var e:accepted.entrySet()){
       String g=got.get(e.getKey());

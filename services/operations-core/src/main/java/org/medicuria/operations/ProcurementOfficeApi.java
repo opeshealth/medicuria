@@ -128,4 +128,22 @@ public final class ProcurementOfficeApi {
  public Map<String, Object> recordSupplierDocument(@RequestBody ProcurementOfficeService.SupplierDocumentRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.recordSupplierDocument(actor(jwt), r);
  }
+ @GetMapping("/budgets/orders")
+ public List<Map<String, Object>> budgetOrders(@RequestParam String costCentre, @RequestParam String currency,
+   @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.budgetOrders(actor(jwt), costCentre, currency, limit);
+ }
+ @GetMapping("/orders/{itemId}/delivery-dates")
+ public Map<String, Object> deliveryDates(@PathVariable UUID itemId, @AuthenticationPrincipal Jwt jwt) {
+  return service.deliveryDates(actor(jwt), itemId);
+ }
+ @PostMapping("/orders/{itemId}/delivery-dates") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> setDeliveryDate(@PathVariable UUID itemId, @RequestBody ProcurementOfficeService.DueDeliveryRequest r,
+   @AuthenticationPrincipal Jwt jwt) {
+  return service.setDueDelivery(actor(jwt), itemId, r);
+ }
+ @GetMapping("/delivery-performance")
+ public Map<String, Object> deliveryPerformance(@AuthenticationPrincipal Jwt jwt) {
+  return service.deliveryPerformance(actor(jwt));
+ }
 }

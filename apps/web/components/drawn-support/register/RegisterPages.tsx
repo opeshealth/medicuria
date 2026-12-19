@@ -5,7 +5,9 @@
  * the hospital's own and are read and changed on the existing settings screens, so nothing here is a sample value.
  */
 import Link from "next/link";
-import {useState} from "react";
+import {useCallback,useEffect,useState} from "react";
+import {api as bloodApi} from "../../../lib/blood-bank/client";
+import {clientIntents,requestIntent} from "../../../lib/uuid";
 import {Bell,CheckCheck,CircleCheck,Lock,Printer,Settings,TriangleAlert} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
@@ -65,25 +67,106 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
  const lang=useLang(),r=R[lang],dw=AREA_DW[area],spec=localiseDeep(SPECS[dw],useCurrencyCode());
  const [sec,setSec]=useState(spec.settings[0]?.id??"");
  const current=spec.settings.find(s=>s.id===sec)??spec.settings[0];
+ // Blood bank rows read and propose the real M15 settings (two-person: a change is a proposal another person approves below).
+ const m15=useM15Settings(area==="blood");
+ const [draft,setDraft]=useState<Record<string,string>>({});const [why,setWhy]=useState("");const [msg,setMsg]=useState("");const [busy,setBusy]=useState(false);
  if(!current)return null;
+ const live=(k:string)=>{const key=M15_ROW_KEY[k];return key&&m15.data?m15.data.settings.find(x=>x.key===key):undefined;};
+ const shown=(k:string)=>{const st=live(k);if(!st)return "";if(k in draft)return draft[k];return Array.isArray(st.value)?(st.value as {code:string}[]).map(c=>c.code).join(", "):String(st.value??"");};
+ const dirty=Object.keys(draft).filter(k=>live(k)&&draft[k]!==shown2(k));
+ function shown2(k:string){const st=live(k);if(!st)return "";return Array.isArray(st.value)?(st.value as {code:string}[]).map(c=>c.code).join(", "):String(st.value??"");}
+ const connected=area==="blood"&&!!m15.data;
+ const editable=connected&&!!m15.data?.canEdit;
+ const send=async()=>{
+  if(busy||!dirty.length)return;
+  if(why.trim().length<3){setMsg(r.fillIn+r.reasonChange);return;}
+  setBusy(true);setMsg("");
+  try{
+   for(const k of dirty){
+    const st=live(k)!;const raw=draft[k].trim();
+    let value:unknown;
+    if(Array.isArray(st.value)){const old=st.value as {code:string;en:string;fr:string}[];
+     value=raw.split(/[,\s]+/).filter(Boolean).map(c=>c.toUpperCase()).map(c=>old.find(o=>o.code===c)??{code:c,en:c,fr:c});}
+    else value=Number(raw);
+    const body={value,expectedVersion:st.version,reason:why.trim()};const route="setting/"+st.key;const intent=requestIntent("POST","M15/"+route,body);
+    const res=await bloodApi<unknown>("POST",route,{body:{commandId:clientIntents.id(intent),...body}});clientIntents.settle(intent,res.status);
+    if(!res.ok){setMsg((lang==="fr"?"Refusé : ":"Refused: ")+res.error);await m15.load();return;}
+   }
+   setDraft({});setWhy("");setMsg(lang==="fr"?"Envoyé pour approbation.":"Sent for approval.");await m15.load();
+  }finally{setBusy(false);}
+ };
  return <Wrap dw={dw}><div data-register-page="settings">
   <Head icon="settings" title={r.settings} sub={r.settingsSub}/>
-  <p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {r.settingsOff} {workingSettings&&<Link className={css.lnk} href={workingSettings}><u>{r.settingsOpen}</u></Link>}</p>
+  {!connected&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {r.settingsOff} {workingSettings&&<Link className={css.lnk} href={workingSettings}><u>{r.settingsOpen}</u></Link>}</p>}
+  {connected&&!editable&&<p className="note" role="status">{r.settingsRead}</p>}
   <div className="su">
    <nav className="su-nav" aria-label={r.sections}>{spec.settings.map(s=>{const I=iconOf(s.icon);return <button key={s.id} type="button" aria-current={s.id===current.id} onClick={()=>setSec(s.id)}><I aria-hidden="true"/><span>{s.name[lang]}</span></button>;})}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{current.name[lang]}</h2>{current.desc&&<p>{current.desc[lang]}</p>}</header>
-    {current.rows.map(row=><div key={row.k} className={cx("su-row",row.type==="chips"&&"wide_")}><div><b>{row.label[lang]}</b></div>
+    {current.rows.map(row=>{const st=live(row.k);const on=!!st&&editable;return <div key={row.k} className={cx("su-row",row.type==="chips"&&"wide_")}><div><b>{row.label[lang]}</b></div>
      {row.type==="lock"?<span className="su-lock"><Lock aria-hidden="true" size={14}/>{r.alwaysOn}</span>
       :row.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={row.label[lang]}/><span/><em>{r.valueUnread}</em></label>
-      :row.type==="chips"?<div className="su-chips"><em>{r.valueUnread}</em></div>
-      :<div className="su-in"><input disabled aria-label={row.label[lang]} placeholder={r.valueUnread} type={row.type==="number"?"number":"text"}/>{row.unit&&<b>{row.unit[lang]}</b>}</div>}</div>)}
+      :row.type==="chips"?(st?<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} value={shown(row.k)} spellCheck={false} onChange={e=>setDraft(d=>({...d,[row.k]:e.target.value}))}/></div>:<div className="su-chips"><em>{r.valueUnread}</em></div>)
+      :<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} placeholder={st?undefined:r.valueUnread} value={st?shown(row.k):undefined} onChange={st?e=>setDraft(d=>({...d,[row.k]:e.target.value})):undefined} type={row.type==="number"?"number":"text"}/>{row.unit&&<b>{row.unit[lang]}</b>}</div>}</div>;})}
    </section>
-   <div className="su-bar"><span>{lang==="fr"?"Aucun changement":"No unsaved change"}</span>
-    <input disabled placeholder={r.reasonChange} aria-label={r.reasonChange}/>
-    <button type="button" className="button-secondary b" disabled>{r.discard}</button>
-    <button type="button" className="button-primary b" disabled>{r.sendApproval}</button></div></div>
+   <div className="su-bar"><span>{dirty.length?(lang==="fr"?`${dirty.length} changement(s) non envoyé(s)`:`${dirty.length} unsent change(s)`):(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
+    <input disabled={!editable} placeholder={r.reasonChange} aria-label={r.reasonChange} value={why} onChange={e=>setWhy(e.target.value)}/>
+    <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setWhy("");setMsg("");}}>{r.discard}</button>
+    <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}>{r.sendApproval}</button></div>
+   {msg&&<p className="note" role="status">{msg}</p>}
+   {area==="blood"&&<BloodSettingProposals lang={lang} m15={m15}/>}</div>
   </div>
  </div></Wrap>;
+}
+/** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
+const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required"};
+type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};
+function useM15Settings(on:boolean){
+ const [data,setData]=useState<M15View|null|undefined>(undefined);
+ const load=useCallback(async()=>{if(!on)return;const res=await bloodApi<{settings:SettingRow[];proposals?:SettingProposal[];canEdit:boolean}>("GET","facility-settings");
+  setData(res.ok?{settings:res.data.settings??[],proposals:res.data.proposals??[],canEdit:!!res.data.canEdit}:null);},[on]);
+ useEffect(()=>{void load();},[load]);
+ return {data,load};
+}
+
+/**
+ * Blood bank settings waiting for a second person (M15 is two-person, V656): GET M15/facility-settings lists the proposals; a holder of the
+ * edit permission other than the proposer approves or rejects (POST .../proposals/{id}/decision). One command id per decision intent, so a
+ * retry after a lost answer replays the first decision. The service refuses the proposer (second_person_required) and a stale base version.
+ */
+type SettingRow={key:string;labelEn:string;labelFr:string;value:unknown;version:number};
+type SettingProposal={proposalId:string;key:string;value:unknown;reason:string|null;proposedBy:string;proposedAt:string;status:string;decisionNote?:string|null};
+const PW={en:{title:"Waiting for approval",none:"No change is waiting for approval.",unread:"The proposals could not be read.",setting:"Setting",value:"New value",reason:"Reason",by:"Proposed by",state:"State",
+ approve:"Approve",reject:"Reject",note:"Reason for rejecting (at least 3 characters)",saved:"Decision recorded.",refused:"Refused: ",retry:"Try again",
+ states:{PROPOSED:"Waiting for approval",APPROVED:"Approved",REJECTED:"Rejected"} as Record<string,string>},
+ fr:{title:"En attente d’approbation",none:"Aucun changement n’attend d’approbation.",unread:"Les propositions n’ont pas pu être lues.",setting:"Paramètre",value:"Nouvelle valeur",reason:"Motif",by:"Proposé par",state:"État",
+ approve:"Approuver",reject:"Rejeter",note:"Motif du rejet (3 caractères au moins)",saved:"Décision enregistrée.",refused:"Refusé : ",retry:"Réessayer",
+ states:{PROPOSED:"En attente d’approbation",APPROVED:"Approuvé",REJECTED:"Rejeté"} as Record<string,string>}};
+function BloodSettingProposals({lang,m15}:{lang:Lang;m15:ReturnType<typeof useM15Settings>}){
+ const w=PW[lang==="fr"?"fr":"en"];
+ const {data,load}=m15;
+ const [note,setNote]=useState<Record<string,string>>({});const [msg,setMsg]=useState("");const [busy,setBusy]=useState(false);
+ const label=(k:string)=>{const s=data?.settings.find(x=>x.key===k);return s?(lang==="fr"?s.labelFr:s.labelEn):k;};
+ const decide=async(p:SettingProposal,approve:boolean)=>{
+  if(busy)return;const n=(note[p.proposalId]??"").trim();
+  if(!approve&&n.length<3){setMsg(w.note);return;}
+  setBusy(true);setMsg("");
+  const body={approve,note:approve?null:n};const route="setting-decision/"+p.proposalId;const intent=requestIntent("POST","M15/"+route,body);
+  try{const r=await bloodApi<unknown>("POST",route,{body:{commandId:clientIntents.id(intent),...body}});clientIntents.settle(intent,r.status);
+   setMsg(r.ok?w.saved:w.refused+r.error);await load();}finally{setBusy(false);}
+ };
+ return <section className="cx-card su-panel" aria-labelledby="bb-proposals"><header><h2 id="bb-proposals">{w.title}</h2></header>
+  {msg&&<p role="status" className="note">{msg}</p>}
+  {data===undefined?<p className="note">…</p>:data===null?<p className="note" role="alert">{w.unread} <button type="button" className="button-secondary b" onClick={()=>void load()}>{w.retry}</button></p>
+   :!data.proposals.length?<p className="note">{w.none}</p>
+   :<table className="list-rows"><thead><tr><th>{w.setting}</th><th>{w.value}</th><th>{w.reason}</th><th>{w.by}</th><th>{w.state}</th><th/></tr></thead><tbody>
+    {data.proposals.map(p=><tr key={p.proposalId}><td>{label(p.key)}</td><td className="tabular">{typeof p.value==="object"?JSON.stringify(p.value):String(p.value)}</td><td>{p.reason??"—"}</td>
+     <td className="tabular">{p.proposedBy.slice(0,8).toUpperCase()}</td><td>{w.states[p.status]??p.status}</td>
+     <td>{p.status==="PROPOSED"&&data.canEdit&&<div className="cx-row">
+      <input aria-label={w.note} placeholder={w.note} value={note[p.proposalId]??""} onChange={e=>setNote(x=>({...x,[p.proposalId]:e.target.value}))}/>
+      <button type="button" className="button-primary b" disabled={busy} onClick={()=>void decide(p,true)}><CircleCheck aria-hidden="true"/><span>{w.approve}</span></button>
+      <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(p,false)}><TriangleAlert aria-hidden="true"/><span>{w.reject}</span></button></div>}</td></tr>)}
+   </tbody></table>}
+ </section>;
 }
 
 /** Notifications of drawing 17: the drawn table (When · Message · Priority) with Settings and Mark all read, read from the person's own M37 inbox. */

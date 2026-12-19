@@ -1,0 +1,866 @@
+[
+ {
+  "id": "16-S001",
+  "kind": "page",
+  "drawn": "My work",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S002",
+  "kind": "page",
+  "drawn": "Donors and collection",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S003",
+  "kind": "page",
+  "drawn": "Unit intake and screening",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S004",
+  "kind": "page",
+  "drawn": "Blood unit inventory",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S005",
+  "kind": "page",
+  "drawn": "Blood requests",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S006",
+  "kind": "page",
+  "drawn": "Compatibility and reservation",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S007",
+  "kind": "page",
+  "drawn": "Issue and return",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S008",
+  "kind": "page",
+  "drawn": "Transfusion reactions",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S009",
+  "kind": "page",
+  "drawn": "Discard register",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S010",
+  "kind": "page",
+  "drawn": "Reports",
+  "screen": "apps/web/components/drawn-support/register/RegisterPage.tsx",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S011",
+  "kind": "page",
+  "drawn": "Notifications",
+  "screen": "app/workforce/blood-bank/[screen]/page.tsx (notifications) → RegisterNotifications",
+  "status": "built",
+  "backend": "M37 inbox",
+  "note": "Wired 19 Dec; role-nav blood Notifications item opens /workforce/blood-bank/notifications."
+ },
+ {
+  "id": "16-S012",
+  "kind": "page",
+  "drawn": "Help",
+  "screen": "apps/web/components/drawn-support/register/connect-util.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S013",
+  "kind": "page",
+  "drawn": "My work › Paul Ndi",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S014",
+  "kind": "page",
+  "drawn": "My work › Donors and collection",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S015",
+  "kind": "page",
+  "drawn": "My work › Unit intake and screening",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S016",
+  "kind": "page",
+  "drawn": "My work › Blood unit inventory",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S017",
+  "kind": "page",
+  "drawn": "Donors and collection › Paul Ndi",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S018",
+  "kind": "page",
+  "drawn": "Unit intake and screening › Donor DON-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S019",
+  "kind": "page",
+  "drawn": "Blood unit inventory › U-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S020",
+  "kind": "page",
+  "drawn": "Blood requests › PP-#",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S021",
+  "kind": "page",
+  "drawn": "Compatibility and reservation › PP-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S022",
+  "kind": "page",
+  "drawn": "Issue and return › U-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S023",
+  "kind": "page",
+  "drawn": "Transfusion reactions › PP-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S024",
+  "kind": "page",
+  "drawn": "Discard register › U-#",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S025",
+  "kind": "page",
+  "drawn": "Bedside verification",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S026",
+  "kind": "page",
+  "drawn": "Transfusion monitoring",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S027",
+  "kind": "page",
+  "drawn": "My work › Blood requests",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S028",
+  "kind": "page",
+  "drawn": "My work › Bedside verification",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S029",
+  "kind": "page",
+  "drawn": "My work › Transfusion monitoring",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S030",
+  "kind": "page",
+  "drawn": "Bedside verification › PP-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S031",
+  "kind": "page",
+  "drawn": "Transfusion monitoring › PP-#",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Record page (details, history) rendered by RegisterApp.tsx:132-160 from the connector row; actions save through M15."
+ },
+ {
+  "id": "16-S032",
+  "kind": "page",
+  "drawn": "Settings",
+  "screen": "apps/web/components/drawn-support/register/icons.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S033",
+  "kind": "page",
+  "drawn": "My work › Compatibility and reservation",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S034",
+  "kind": "page",
+  "drawn": "Settings › Settings",
+  "screen": "apps/web/components/drawn-support/register/icons.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-S035",
+  "kind": "page",
+  "drawn": "Mortuary register",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S036",
+  "kind": "page",
+  "drawn": "Mortuary intake",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S037",
+  "kind": "page",
+  "drawn": "Storage and custody transfer",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S038",
+  "kind": "page",
+  "drawn": "Release review",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S039",
+  "kind": "page",
+  "drawn": "Handover record",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S040",
+  "kind": "page",
+  "drawn": "My work › Mortuary register",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S041",
+  "kind": "page",
+  "drawn": "My work › Mortuary intake",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S042",
+  "kind": "page",
+  "drawn": "My work › Storage and custody transfer",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S043",
+  "kind": "page",
+  "drawn": "Mortuary register › Mortuary register › Open",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S044",
+  "kind": "page",
+  "drawn": "Mortuary intake › Ebenezer Tamba",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+ },
+ {
+  "id": "16-S045",
+  "kind": "page",
+  "drawn": "Storage and custody transfer › Ebenezer Tamba",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+ },
+ {
+  "id": "16-S046",
+  "kind": "page",
+  "drawn": "Release review › Ebenezer Tamba",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+ },
+ {
+  "id": "16-S047",
+  "kind": "page",
+  "drawn": "Handover record › Ebenezer Tamba",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+ },
+ {
+  "id": "16-S048",
+  "kind": "page",
+  "drawn": "My work › Release review",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": "Mortuary: moved to another agent (coordinator 19 Dec)."
+ },
+ {
+  "id": "16-S049",
+  "kind": "page",
+  "drawn": "My work › Transfusion reactions",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F001",
+  "kind": "form",
+  "drawn": "New donor",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F002",
+  "kind": "form",
+  "drawn": "Receive a unit",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F003",
+  "kind": "form",
+  "drawn": "Record screening results",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F004",
+  "kind": "form",
+  "drawn": "Add a unit",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F005",
+  "kind": "form",
+  "drawn": "Hold the unit",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F006",
+  "kind": "form",
+  "drawn": "Request blood",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F007",
+  "kind": "form",
+  "drawn": "New cross-match",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F008",
+  "kind": "form",
+  "drawn": "Second check",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F009",
+  "kind": "form",
+  "drawn": "Issue a unit",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F010",
+  "kind": "form",
+  "drawn": "Hand over to ward",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F011",
+  "kind": "form",
+  "drawn": "Report a reaction",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F012",
+  "kind": "form",
+  "drawn": "Record a discard",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F013",
+  "kind": "form",
+  "drawn": "Witness the destruction",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F014",
+  "kind": "form",
+  "drawn": "Refuse donor",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F015",
+  "kind": "form",
+  "drawn": "Correct details",
+  "screen": "apps/web/components/drawn-support/register/text.ts",
+  "status": "built",
+  "backend": "operations-core V780",
+  "note": "Donors: POST M15/donors/{id}/corrections (V780 append-only, reason, version+1; clinical fields only before eligibility). Other blood registers (units, requests) have no create form, so the button is not drawn there."
+ },
+ {
+  "id": "16-F016",
+  "kind": "form",
+  "drawn": "Attach a file",
+  "screen": "apps/web/components/drawn-support/register/text.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Attachments out of scope (owner decision 19 Dec)."
+ },
+ {
+  "id": "16-F017",
+  "kind": "form",
+  "drawn": "Reject unit",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F018",
+  "kind": "form",
+  "drawn": "Discard",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F019",
+  "kind": "form",
+  "drawn": "Cannot supply",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F020",
+  "kind": "form",
+  "drawn": "Release the reservation",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F021",
+  "kind": "form",
+  "drawn": "Start a check",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F022",
+  "kind": "form",
+  "drawn": "Witness confirms identity and group",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F023",
+  "kind": "form",
+  "drawn": "Start a transfusion",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F024",
+  "kind": "form",
+  "drawn": "Record observations",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F025",
+  "kind": "form",
+  "drawn": "Stop: does not match",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F026",
+  "kind": "form",
+  "drawn": "Finish",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F027",
+  "kind": "form",
+  "drawn": "Suspected reaction: stop",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F028",
+  "kind": "form",
+  "drawn": "Record identification",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F029",
+  "kind": "form",
+  "drawn": "New intake",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F030",
+  "kind": "form",
+  "drawn": "Receive the body",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F031",
+  "kind": "form",
+  "drawn": "Move a body",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F032",
+  "kind": "form",
+  "drawn": "Receiver confirms",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F033",
+  "kind": "form",
+  "drawn": "Ask for release",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F034",
+  "kind": "form",
+  "drawn": "Check the documents",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F035",
+  "kind": "form",
+  "drawn": "Record handover",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F036",
+  "kind": "form",
+  "drawn": "Sign the handover",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F037",
+  "kind": "form",
+  "drawn": "Police notified",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F038",
+  "kind": "form",
+  "drawn": "Refuse: document missing",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-F039",
+  "kind": "form",
+  "drawn": "Refuse",
+  "screen": "apps/web/components/drawn-support/area-homes.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-D001",
+  "kind": "page",
+  "drawn": "Record eligibility",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-D002",
+  "kind": "page",
+  "drawn": "HÔPITAL PADRE PIO",
+  "screen": "apps/web/lib/identity-and-access/admin-it/text.ts",
+  "status": "partial",
+  "backend": "operations-core M15/M27",
+  "note": "Drawn-only"
+ },
+ {
+  "id": "16-D003",
+  "kind": "page",
+  "drawn": "Accept request",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-D004",
+  "kind": "page",
+  "drawn": "Start investigation",
+  "screen": "apps/web/components/drawn-support/register/spec16.ts",
+  "status": "built",
+  "backend": "operations-core M15/M27",
+  "note": ""
+ },
+ {
+  "id": "16-W-REQ-RETRY",
+  "kind": "workflow",
+  "drawn": "Blood requests: Acknowledge / Close / Cannot supply",
+  "screen": "apps/web/components/drawn-support/register/connect-blood.ts:110",
+  "status": "built",
+  "backend": "POST M15/requests/{id}/decision (BloodRequestStore.java:161 replay per command id)",
+  "note": "Fixed 19 Dec: one command id per intent; a retry replays instead of stale_version. Same for donors and donor steps."
+ },
+ {
+  "id": "16-SET-PROPOSALS",
+  "kind": "list",
+  "drawn": "Settings: changes waiting for a second person, Approve / Reject",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx (BloodSettingProposals)",
+  "status": "built",
+  "backend": "GET M15/facility-settings, POST M15/facility-settings/proposals/{id}/decision (FacilitySettings.java:258)",
+  "note": "Built 19 Dec. Proposer refused by service (second_person_required)."
+ },
+ {
+  "id": "16-SET-ROWS",
+  "kind": "form",
+  "drawn": "Settings Blood bank rows: warn before expiry, reservation hours, screening tests",
+  "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx (RegisterSettings, M15_ROW_KEY)",
+  "status": "built",
+  "backend": "M15 settings blood_expiry_warning_days (UnitView.expiringSoon), blood_reservation_hold_hours (ReservationView.holdUntil), blood_screening_tests_required (SCREEN_REVIEW refuses screening_incomplete); proposal + second-person approval",
+  "note": "Built 19 Dec; registers/facility-settings.d/blood-bank-rules.json."
+ },
+ {
+  "id": "16-W-CREATE-OTHER",
+  "kind": "form",
+  "drawn": "Create / Correct details on intake, units, requests, compat, issue, verify, monitor, reactions, discards",
+  "screen": "apps/web/components/drawn-support/register/connect-blood.ts",
+  "status": "partial",
+  "backend": "these steps are recorded on the blood bank workbench (BloodBankWorkbench.tsx: receive, lab-results, unit actions) and the patient record (request)",
+  "note": "Checked 19 Dec: only the donors connector has create/correct. The other nine drawn create forms show 'not connected' with the reason and a link to the working screen; their records are verified/append-only, so a free correction is not offered. Not built."
+ }
+]

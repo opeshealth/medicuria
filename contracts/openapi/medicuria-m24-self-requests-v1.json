@@ -1,0 +1,44 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M24 staff self-service requests",
+  "version": "1.1.0",
+  "description": "A member of staff asks HR for something about themselves (V1161 CARD_LOST, ATTENDANCE_CORRECTION; V1461 PAY_QUERY 'Ask HR about my pay'). Own requests only; decided by somebody else (CARD_LOST m24:staff_manage, ATTENDANCE_CORRECTION m24:attendance_review, PAY_QUERY m24:payroll_prepare); decided requests are frozen. Idempotency-Key header on writes; each change writes its audit and outbox event in one transaction."
+ },
+ "paths": {
+  "/api/v1/hr/me/requests": {
+   "get": {"operationId": "mySelfRequests", "summary": "My requests, newest first (staff:self_profile)",
+    "responses": {"200": {"description": "Requests", "content": {"application/json": {"schema": {"type": "object", "properties": {"linked": {"type": "boolean"}, "items": {"type": "array", "items": {"$ref": "#/components/schemas/Request"}}}}}}}}},
+   "post": {"operationId": "fileSelfRequest", "summary": "File a request about myself (staff:self_profile)",
+    "parameters": [{"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RequestIn"}}}},
+    "responses": {"201": {"description": "Filed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Request"}}}}, "422": {"description": "invalid_kind, reason_required, work_date_required, invalid_field, staff_record_not_linked"}}}
+  },
+  "/api/v1/hr/self-requests": {
+   "get": {"operationId": "openSelfRequests", "summary": "Open requests of the kinds the caller may decide",
+    "responses": {"200": {"description": "Open requests"}, "403": {"description": "permission_denied"}}}
+  },
+  "/api/v1/hr/self-requests/{id}/decision": {
+   "post": {"operationId": "decideSelfRequest", "summary": "Approve or reject (with a note); never the requester",
+    "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["expectedVersion", "approve"], "properties": {"expectedVersion": {"type": "integer"}, "approve": {"type": "boolean"}, "note": {"type": "string", "maxLength": 300}}}}}},
+    "responses": {"200": {"description": "Decided", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Request"}}}}, "403": {"description": "permission_denied, decider_must_be_independent"}, "409": {"description": "stale_version"}}}
+  }
+ },
+ "components": {
+  "schemas": {
+   "Kind": {"type": "string", "enum": ["CARD_LOST", "ATTENDANCE_CORRECTION", "PAY_QUERY"]},
+   "RequestIn": {"type": "object", "required": ["kind", "reason"], "properties": {
+    "kind": {"$ref": "#/components/schemas/Kind"}, "reason": {"type": "string", "minLength": 3, "maxLength": 300},
+    "workDate": {"type": "string", "format": "date", "description": "ATTENDANCE_CORRECTION only (required there)"},
+    "clockIn": {"type": "string"}, "clockOut": {"type": "string"},
+    "payPeriod": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$", "description": "PAY_QUERY only, optional"}}},
+   "Request": {"type": "object", "properties": {
+    "id": {"type": "string", "format": "uuid"}, "staffId": {"type": "string", "format": "uuid"}, "kind": {"$ref": "#/components/schemas/Kind"},
+    "workDate": {"type": ["string", "null"]}, "clockIn": {"type": ["string", "null"]}, "clockOut": {"type": ["string", "null"]},
+    "reason": {"type": "string"}, "status": {"type": "string", "enum": ["SUBMITTED", "APPROVED", "REJECTED"]},
+    "requestedAt": {"type": "string", "format": "date-time"}, "decidedAt": {"type": ["string", "null"]}, "decisionNote": {"type": ["string", "null"]},
+    "version": {"type": "integer"}, "payPeriod": {"type": ["string", "null"]}}}
+  }
+ }
+}

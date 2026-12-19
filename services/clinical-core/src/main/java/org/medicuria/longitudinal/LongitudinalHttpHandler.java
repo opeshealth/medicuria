@@ -205,7 +205,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
           ",\"status\":"+json(o.status().name())+
           ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
-          ",\"sourceType\":"+json(o.sourceType())+",\"interpretation\":"+json(o.interpretation())+"}").toList())+"],\"nextCursor\":"+
+          ",\"sourceType\":"+json(o.sourceType())+",\"interpretation\":"+json(o.interpretation())+
+          ",\"author\":"+(o.author()==null?"null":json(o.author().toString()))+"}").toList())+"],\"nextCursor\":"+
           (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);

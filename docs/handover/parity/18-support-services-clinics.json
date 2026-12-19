@@ -1,0 +1,1325 @@
+[
+ {
+  "id": "patients:page",
+  "kind": "page",
+  "drawn": "Patients and diets",
+  "screen": "components/support-clinics/spec-18.ts:209",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "patients:form",
+  "kind": "form",
+  "drawn": "Patient record, Location, Diet, Restrictions and allergies, Fasting",
+  "screen": "components/support-clinics/spec-18.ts:209",
+  "status": "missing",
+  "backend": null,
+  "note": "create not connected"
+ },
+ {
+  "id": "patients:a0",
+  "kind": "workflow-step",
+  "drawn": "Update fasting [ACTIVE->, reason] by diet/nurse",
+  "screen": "components/support-clinics/spec-18.ts:209",
+  "status": "missing",
+  "backend": null,
+  "note": "step not connected"
+ },
+ {
+  "id": "patients:a1",
+  "kind": "workflow-step",
+  "drawn": "Discharged: close [ACTIVE->CLOSED, reason] by diet/nurse",
+  "screen": "components/support-clinics/spec-18.ts:209",
+  "status": "missing",
+  "backend": null,
+  "note": "step not connected"
+ },
+ {
+  "id": "orders:page",
+  "kind": "page",
+  "drawn": "Diet orders",
+  "screen": "components/support-clinics/spec-18.ts:317",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "orders:form",
+  "kind": "form",
+  "drawn": "Patient record, Diet, Texture, Restrictions, From, Prescriber",
+  "screen": "components/support-clinics/spec-18.ts:317",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "orders:a0",
+  "kind": "workflow-step",
+  "drawn": "Check restrictions and allergies [PENDING->ACTIVE, second person] by diet",
+  "screen": "components/support-clinics/spec-18.ts:317",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "orders:a1",
+  "kind": "workflow-step",
+  "drawn": "Change the diet [ACTIVE->PENDING, reason] by diet",
+  "screen": "components/support-clinics/spec-18.ts:317",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "orders:a2",
+  "kind": "workflow-step",
+  "drawn": "Stop the diet [ACTIVE->CLOSED, reason] by diet/nurse",
+  "screen": "components/support-clinics/spec-18.ts:317",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "production:page",
+  "kind": "page",
+  "drawn": "Meal production",
+  "screen": "components/support-clinics/spec-18.ts:464",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "production:form",
+  "kind": "form",
+  "drawn": "Meal, Ward, Portions, Special diets, Cut-off",
+  "screen": "components/support-clinics/spec-18.ts:464",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "production:a0",
+  "kind": "workflow-step",
+  "drawn": "Close the list at cut-off [NEW->PROGRESS] by kitchen/diet",
+  "screen": "components/support-clinics/spec-18.ts:464",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "production:a1",
+  "kind": "workflow-step",
+  "drawn": "Ready [PROGRESS->DONE] by kitchen",
+  "screen": "components/support-clinics/spec-18.ts:464",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "subst:page",
+  "kind": "page",
+  "drawn": "Meal substitutions",
+  "screen": "components/support-clinics/spec-18.ts:575",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "subst:form",
+  "kind": "form",
+  "drawn": "Patient record, Planned meal, Replacement, Reason",
+  "screen": "components/support-clinics/spec-18.ts:575",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "subst:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->OK, second person] by diet",
+  "screen": "components/support-clinics/spec-18.ts:575",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "subst:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason] by diet",
+  "screen": "components/support-clinics/spec-18.ts:575",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "kincident:page",
+  "kind": "page",
+  "drawn": "Kitchen incidents",
+  "screen": "components/support-clinics/spec-18.ts:664",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "kincident:form",
+  "kind": "form",
+  "drawn": "What happened, Severity, Meal or ward",
+  "screen": "components/support-clinics/spec-18.ts:664",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "kincident:a0",
+  "kind": "workflow-step",
+  "drawn": "Escalate [OPEN->ALERT, reason] by kitchen/diet/chief",
+  "screen": "components/support-clinics/spec-18.ts:664",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "kincident:a1",
+  "kind": "workflow-step",
+  "drawn": "Resolve [OPEN,ALERT->DONE, reason] by chief/diet",
+  "screen": "components/support-clinics/spec-18.ts:664",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "delivery:page",
+  "kind": "page",
+  "drawn": "Meal delivery",
+  "screen": "components/support-clinics/spec-18.ts:763",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "delivery:a0",
+  "kind": "workflow-step",
+  "drawn": "Confirm delivered [NEW->DONE] by nurse/kitchen",
+  "screen": "components/support-clinics/spec-18.ts:763",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "delivery:a1",
+  "kind": "workflow-step",
+  "drawn": "Not delivered [NEW->REJECTED, reason] by nurse/kitchen",
+  "screen": "components/support-clinics/spec-18.ts:763",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "delivery:a2",
+  "kind": "workflow-step",
+  "drawn": "Wrong tray: stop [NEW->ALERT, reason] by nurse",
+  "screen": "components/support-clinics/spec-18.ts:763",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "delivery:a3",
+  "kind": "workflow-step",
+  "drawn": "Replaced [ALERT->DONE, reason] by kitchen",
+  "screen": "components/support-clinics/spec-18.ts:763",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "assets:page",
+  "kind": "page",
+  "drawn": "Equipment register",
+  "screen": "components/support-clinics/spec-18.ts:879",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "assets:form",
+  "kind": "form",
+  "drawn": "Asset, Type, Serial, Location, Next maintenance",
+  "screen": "components/support-clinics/spec-18.ts:879",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "assets:a0",
+  "kind": "workflow-step",
+  "drawn": "Mark unsafe [OK->ALERT, reason] by biomed/chief",
+  "screen": "components/support-clinics/spec-18.ts:879",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "assets:a1",
+  "kind": "workflow-step",
+  "drawn": "Made safe [ALERT->OK, reason] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:879",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "commissioning:page",
+  "kind": "page",
+  "drawn": "Commissioning",
+  "screen": "components/support-clinics/spec-18.ts:976",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "commissioning:form",
+  "kind": "form",
+  "drawn": "Asset, Supplier, Warranty until, Installed on, Test evidence",
+  "screen": "components/support-clinics/spec-18.ts:976",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "commissioning:a0",
+  "kind": "workflow-step",
+  "drawn": "Record tests [NEW->PENDING] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:976",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "commissioning:a1",
+  "kind": "workflow-step",
+  "drawn": "Accept into service [PENDING->OK, second person] by chief",
+  "screen": "components/support-clinics/spec-18.ts:976",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "commissioning:a2",
+  "kind": "workflow-step",
+  "drawn": "Reject [NEW,PENDING->REJECTED, reason] by chief",
+  "screen": "components/support-clinics/spec-18.ts:976",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "work:page",
+  "kind": "page",
+  "drawn": "Work orders",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "work:form",
+  "kind": "form",
+  "drawn": "Asset, Fault, Severity, Technician, Due",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "work:a0",
+  "kind": "workflow-step",
+  "drawn": "Start work [NEW->PROGRESS] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "work:a1",
+  "kind": "workflow-step",
+  "drawn": "Waiting for parts [PROGRESS->HELD, reason] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "work:a2",
+  "kind": "workflow-step",
+  "drawn": "Parts arrived [HELD->PROGRESS] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "work:a3",
+  "kind": "workflow-step",
+  "drawn": "Finish [PROGRESS->DONE, reason] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "work:a4",
+  "kind": "workflow-step",
+  "drawn": "Escalate overdue [NEW,PROGRESS,HELD->ALERT, reason] by biomed/chief",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "work:a5",
+  "kind": "workflow-step",
+  "drawn": "Resume work [ALERT->PROGRESS] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1089",
+  "status": "built",
+  "backend": "connections-18.ts acts.a5",
+  "note": ""
+ },
+ {
+  "id": "execution:page",
+  "kind": "page",
+  "drawn": "Maintenance records",
+  "screen": "components/support-clinics/spec-18.ts:1267",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "execution:form",
+  "kind": "form",
+  "drawn": "Work order, Findings, Parts used, Calibration, Tests after",
+  "screen": "components/support-clinics/spec-18.ts:1267",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "execution:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the record [NEW->DONE] by biomed",
+  "screen": "components/support-clinics/spec-18.ts:1267",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "returns:page",
+  "kind": "page",
+  "drawn": "Return to service or retirement",
+  "screen": "components/support-clinics/spec-18.ts:1347",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "returns:form",
+  "kind": "form",
+  "drawn": "Asset, Safety tests, Restrictions, Disposal evidence",
+  "screen": "components/support-clinics/spec-18.ts:1347",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "returns:a0",
+  "kind": "workflow-step",
+  "drawn": "Return to service [PENDING->OK, second person] by chief/director",
+  "screen": "components/support-clinics/spec-18.ts:1347",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "returns:a1",
+  "kind": "workflow-step",
+  "drawn": "Retire [PENDING->CLOSED, second person, reason] by chief/director",
+  "screen": "components/support-clinics/spec-18.ts:1347",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "obg:page",
+  "kind": "page",
+  "drawn": "Obstetrics and gynaecology",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "obg:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Pregnancy dating, history, antenatal findings, Treatment: Labour events or procedure, Follow-up: Postnatal outcome, newborn link, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "obg:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "obg:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "obg:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "obg:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "obg:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1437",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "ped:page",
+  "kind": "page",
+  "drawn": "Paediatrics and neonatology",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "ped:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Guardian, birth history, age, growth, Treatment: Weight and its source, feeding, observations, Follow-up: Growth, immunisation, development, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "ped:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "ped:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "ped:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "ped:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "ped:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1617",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "car:page",
+  "kind": "page",
+  "drawn": "Cardiology",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "car:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: History, symptoms, investigations, Treatment: ECG or study, procedure, monitoring, Follow-up: Symptoms, outcome, monitoring plan, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "car:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "car:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "car:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "car:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "car:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1797",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "den:page",
+  "kind": "page",
+  "drawn": "Dentistry",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "den:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Tooth chart, findings, consent, Treatment: Tooth, procedure, materials, anaesthetic, Follow-up: Healing, complications, recall, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "den:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "den:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "den:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "den:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "den:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:1977",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "der:page",
+  "kind": "page",
+  "drawn": "Dermatology",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "der:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Lesion location, findings, image consent, Treatment: Procedure, specimen, treatment, Follow-up: Lesion changes, response, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "der:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "der:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "der:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "der:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "der:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2157",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "end:page",
+  "kind": "page",
+  "drawn": "Chronic disease and endocrinology",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "end:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Condition, markers, risk, Treatment: Goals, medicines, education, Follow-up: Trends, adherence, complications, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "end:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "end:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "end:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "end:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "end:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2337",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "onc:page",
+  "kind": "page",
+  "drawn": "Oncology",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "onc:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Pathology, stage, team decision, protocol, Treatment: Regimen, cycle, checks, Follow-up: Response, toxicity, supportive care, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "onc:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "onc:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "onc:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "onc:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "onc:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2517",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "reh:page",
+  "kind": "page",
+  "drawn": "Rehabilitation",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "reh:form",
+  "kind": "form",
+  "drawn": "Patient record, Sex, Referral, Team, Assessment: Function, scales, goals, precautions, Treatment: Session, intervention, therapist, Follow-up: Functional change, aids, home plan, Next visit",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "reh:a0",
+  "kind": "workflow-step",
+  "drawn": "Sign the assessment [NEW->PROGRESS] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "reh:a1",
+  "kind": "workflow-step",
+  "drawn": "Record treatment [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "reh:a2",
+  "kind": "workflow-step",
+  "drawn": "Record follow-up [PROGRESS->, reason] by specialist/nurse",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "reh:a3",
+  "kind": "workflow-step",
+  "drawn": "Close with outcome [PROGRESS->DONE, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "reh:a4",
+  "kind": "workflow-step",
+  "drawn": "Transfer care [PROGRESS->CLOSED, reason] by specialist",
+  "screen": "components/support-clinics/spec-18.ts:2697",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "indicators:page",
+  "kind": "page",
+  "drawn": "Indicators",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "indicators:form",
+  "kind": "form",
+  "drawn": "Indicator, Numerator, Denominator, How often",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "indicators:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->ACTIVE, second person] by director/chief",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "indicators:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason] by director/chief",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "indicators:a2",
+  "kind": "workflow-step",
+  "drawn": "Calculate now [ACTIVE->] by stat",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "missing",
+  "backend": null,
+  "note": "step not connected"
+ },
+ {
+  "id": "indicators:a3",
+  "kind": "workflow-step",
+  "drawn": "Retire [ACTIVE->OFF, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:2877",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "schedules:page",
+  "kind": "page",
+  "drawn": "Report schedules",
+  "screen": "components/support-clinics/spec-18.ts:3012",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "schedules:form",
+  "kind": "form",
+  "drawn": "Report, How often, Next run, For",
+  "screen": "components/support-clinics/spec-18.ts:3012",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "schedules:a0",
+  "kind": "workflow-step",
+  "drawn": "Stop [ACTIVE->OFF, reason] by stat/director",
+  "screen": "components/support-clinics/spec-18.ts:3012",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "schedules:a1",
+  "kind": "workflow-step",
+  "drawn": "Start again [OFF->ACTIVE] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3012",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "operations:page",
+  "kind": "page",
+  "drawn": "Hospital operations",
+  "screen": "components/support-clinics/spec-18.ts:3114",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "clinical:page",
+  "kind": "page",
+  "drawn": "Clinical analytics",
+  "screen": "components/support-clinics/spec-18.ts:3171",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "financial:page",
+  "kind": "page",
+  "drawn": "Financial analytics",
+  "screen": "components/support-clinics/spec-18.ts:3228",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "catalogue:page",
+  "kind": "page",
+  "drawn": "Report catalogue",
+  "screen": "components/support-clinics/spec-18.ts:3286",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "catalogue:form",
+  "kind": "form",
+  "drawn": "Report, Who may run it, Parameters, Refresh",
+  "screen": "components/support-clinics/spec-18.ts:3286",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "catalogue:a0",
+  "kind": "workflow-step",
+  "drawn": "Run the report [ACTIVE->, reason] by stat/director",
+  "screen": "components/support-clinics/spec-18.ts:3286",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "catalogue:a1",
+  "kind": "workflow-step",
+  "drawn": "Stop offering [ACTIVE->OFF, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3286",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "history:page",
+  "kind": "page",
+  "drawn": "Report exports",
+  "screen": "components/support-clinics/spec-18.ts:3375",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "history:form",
+  "kind": "form",
+  "drawn": "Report, Scope, Format, Expires",
+  "screen": "components/support-clinics/spec-18.ts:3375",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "history:a0",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->DONE, second person] by director/chief",
+  "screen": "components/support-clinics/spec-18.ts:3375",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "history:a1",
+  "kind": "workflow-step",
+  "drawn": "Refuse [PENDING->REJECTED, reason] by director/chief",
+  "screen": "components/support-clinics/spec-18.ts:3375",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "areas:page",
+  "kind": "page",
+  "drawn": "Reporting areas",
+  "screen": "components/support-clinics/spec-18.ts:3475",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "areas:form",
+  "kind": "form",
+  "drawn": "Area, Period, Figure, Not captured",
+  "screen": "components/support-clinics/spec-18.ts:3475",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "areas:a0",
+  "kind": "workflow-step",
+  "drawn": "Enter paper register total [OPEN->, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3475",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "areas:a1",
+  "kind": "workflow-step",
+  "drawn": "Validate [OPEN->DONE] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3475",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "quality:page",
+  "kind": "page",
+  "drawn": "Data needing attention",
+  "screen": "components/support-clinics/spec-18.ts:3563",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "quality:form",
+  "kind": "form",
+  "drawn": "Check, Record or figure, Problem, Asked of",
+  "screen": "components/support-clinics/spec-18.ts:3563",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "quality:a0",
+  "kind": "workflow-step",
+  "drawn": "Ask for correction [OPEN->SENT, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3563",
+  "status": "missing",
+  "backend": null,
+  "note": "step not connected"
+ },
+ {
+  "id": "quality:a1",
+  "kind": "workflow-step",
+  "drawn": "Corrected [SENT,OPEN->DONE, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3563",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "submissions:page",
+  "kind": "page",
+  "drawn": "Prepare and submit reports",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "submissions:form",
+  "kind": "form",
+  "drawn": "Report type, Period, Content",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "submissions:a0",
+  "kind": "workflow-step",
+  "drawn": "Send for approval [NEW->PENDING] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a0",
+  "note": ""
+ },
+ {
+  "id": "submissions:a1",
+  "kind": "workflow-step",
+  "drawn": "Approve [PENDING->OK, second person] by director",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a1",
+  "note": ""
+ },
+ {
+  "id": "submissions:a2",
+  "kind": "workflow-step",
+  "drawn": "Send back [PENDING->NEW, reason] by director",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a2",
+  "note": ""
+ },
+ {
+  "id": "submissions:a3",
+  "kind": "workflow-step",
+  "drawn": "Submit [OK->SENT] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a3",
+  "note": ""
+ },
+ {
+  "id": "submissions:a4",
+  "kind": "workflow-step",
+  "drawn": "Record the receipt [SENT->DONE, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a4",
+  "note": ""
+ },
+ {
+  "id": "submissions:a5",
+  "kind": "workflow-step",
+  "drawn": "Revise [DONE->NEW, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3652",
+  "status": "built",
+  "backend": "connections-18.ts acts.a5",
+  "note": ""
+ },
+ {
+  "id": "archive:page",
+  "kind": "page",
+  "drawn": "Report archive",
+  "screen": "components/support-clinics/spec-18.ts:3796",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "reportforms:page",
+  "kind": "page",
+  "drawn": "Report forms",
+  "screen": "components/support-clinics/spec-18.ts:3845",
+  "status": "built",
+  "backend": "connections-18.ts list",
+  "note": "reads the real service"
+ },
+ {
+  "id": "reportforms:form",
+  "kind": "form",
+  "drawn": "Form, Version, Cells and codes",
+  "screen": "components/support-clinics/spec-18.ts:3845",
+  "status": "built",
+  "backend": "connections-18.ts create",
+  "note": ""
+ },
+ {
+  "id": "reportforms:a0",
+  "kind": "workflow-step",
+  "drawn": "Retire [ACTIVE->OFF, reason] by stat",
+  "screen": "components/support-clinics/spec-18.ts:3845",
+  "status": "missing",
+  "backend": null,
+  "note": "step not connected"
+ }
+]

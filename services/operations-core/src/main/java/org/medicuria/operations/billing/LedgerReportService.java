@@ -94,6 +94,13 @@ public class LedgerReportService {
    out.put("incomeStatement",Map.of("revenues",revenues,"expenses",expenses,"totalRevenueMinor",rev,"totalExpenseMinor",exp,"netIncomeMinor",net));
    out.put("balanceSheet",Map.of("assets",assets,"liabilitiesAndEquity",passif,"totalActifMinor",act,"totalPassifMinor",pas));
    out.put("vatSummary",Map.of("tvaCollectedMinor",collected,"tvaDeductibleMinor",deductible,"tvaNetPayableMinor",collected-deductible));
+   // Official SYSCOHADA line structure (Bilan, Compte de résultat) from the hospital's line-to-account mapping (M19 settings).
+   var bsLines=SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_balance_sheet_lines"));
+   var isLines=SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_income_statement_lines"));
+   Map<String,Object> official=new LinkedHashMap<>();
+   official.put("bilan",SyscohadaStatements.balanceSheet(bsLines,debitBalance,net));
+   official.put("compteDeResultat",SyscohadaStatements.incomeStatement(isLines,debitBalance));
+   out.put("syscohada",official);
    out.put("accounts",cur==null?List.of():core.jdbc.queryForList(
     "SELECT a.account_id::text AS \"accountId\",a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\",a.currency,a.status,"+
     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
@@ -396,10 +403,12 @@ public class LedgerReportService {
   */
  public Map<String,Object> transferMoney(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
-  Body b=Body.of(raw,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId");
+  Body b=Body.of(raw,"kind","fromAccountCode","toAccountCode","amountMinor","currency","reference","shiftId","feeMinor");
   String kind=b.text("kind",20),from=b.code("fromAccountCode"),to=b.code("toAccountCode"),cur=b.currency("currency"),ref=b.text("reference",160);
   UUID shiftId=b.optUuid("shiftId");
   long amount=b.minor("amountMinor");
+  long fee=raw.get("feeMinor")==null?0L:b.minor("feeMinor");
+  if(fee<0||fee>=amount&&fee>0)throw BillingException.bad("invalid_feeMinor");
   if(!List.of("BANK_DEPOSIT","INTERNAL_TRANSFER","PETTY_CASH").contains(kind))throw BillingException.bad("invalid_kind");
   if(amount<=0)throw BillingException.bad("invalid_amountMinor");
   if(from.equals(to))throw BillingException.bad("same_account");
@@ -414,11 +423,18 @@ public class LedgerReportService {
     List<Map<String,Object>> sh=core.jdbc.queryForList("SELECT shift_id FROM "+S+"m19_shifts WHERE cell_id=? AND facility_id=? AND shift_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a.cell(),a.facility(),shiftId,a.actor());
     if(sh.isEmpty())throw BillingException.conflict("open_shift_required");
    }
+   String feeAcc=null;
+   if(fee>0){
+    feeAcc=String.valueOf(org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","bank_charges_account"));
+    Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",Long.class,a.cell(),a.facility(),feeAcc);
+    if(ok==null||ok==0)throw BillingException.notConfigured("bank_charges_account_not_active");
+   }
    UUID id=UUID.randomUUID();
-   UUID journal=core.post(a,"TREASURY_TRANSFER","TREASURY_TRANSFER",id,cur,null,List.of(new Line(to,amount,0),new Line(from,0,amount)));
-   core.jdbc.update("INSERT INTO "+S+"m19_treasury_transfers(cell_id,facility_id,transfer_id,kind,from_account_code,to_account_code,amount_minor,currency,reference,shift_id,journal_id,moved_by) "+
-    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,kind,from,to,amount,cur,ref,shiftId,journal,a.actor());
-   core.event(c,"TREASURY_TRANSFER",id,"MOVED",null,"MOVED","m19.treasury_transfer.moved",Map.of("kind",kind,"fromAccountCode",from,"toAccountCode",to,"amountMinor",amount,"currency",cur,"journalId",journal.toString()));
+   List<Line> lines=fee>0?List.of(new Line(to,amount-fee,0),new Line(feeAcc,fee,0),new Line(from,0,amount)):List.of(new Line(to,amount,0),new Line(from,0,amount));
+   UUID journal=core.post(a,"TREASURY_TRANSFER","TREASURY_TRANSFER",id,cur,null,lines);
+   core.jdbc.update("INSERT INTO "+S+"m19_treasury_transfers(cell_id,facility_id,transfer_id,kind,from_account_code,to_account_code,amount_minor,currency,reference,shift_id,journal_id,moved_by,fee_minor,fee_account_code) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,kind,from,to,amount,cur,ref,shiftId,journal,a.actor(),fee,feeAcc);
+   core.event(c,"TREASURY_TRANSFER",id,"MOVED",null,"MOVED","m19.treasury_transfer.moved",Map.of("kind",kind,"fromAccountCode",from,"toAccountCode",to,"amountMinor",amount,"feeMinor",fee,"currency",cur,"journalId",journal.toString()));
    return Map.of("transferId",id.toString(),"journalId",journal.toString(),"kind",kind,"amountMinor",amount,"currency",cur);
   });
  }
@@ -426,7 +442,7 @@ public class LedgerReportService {
  public Map<String,Object> transfers(OperationWorkflow.Actor a){
   a.require("m19:read");
   return core.scoped(a,()->Map.of("items",core.jdbc.queryForList(
-   "SELECT transfer_id::text AS \"transferId\",kind,from_account_code AS \"fromAccountCode\",to_account_code AS \"toAccountCode\",amount_minor AS \"amountMinor\",currency,reference,shift_id::text AS \"shiftId\",journal_id::text AS \"journalId\",moved_at::text AS \"movedAt\" "+
+   "SELECT transfer_id::text AS \"transferId\",kind,from_account_code AS \"fromAccountCode\",to_account_code AS \"toAccountCode\",amount_minor AS \"amountMinor\",fee_minor AS \"feeMinor\",fee_account_code AS \"feeAccountCode\",currency,reference,shift_id::text AS \"shiftId\",journal_id::text AS \"journalId\",moved_at::text AS \"movedAt\" "+
    "FROM "+S+"m19_treasury_transfers WHERE cell_id=? AND facility_id=? ORDER BY moved_at DESC,transfer_id LIMIT 200",a.cell(),a.facility())));
  }
 

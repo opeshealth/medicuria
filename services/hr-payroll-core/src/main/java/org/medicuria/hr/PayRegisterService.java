@@ -437,4 +437,23 @@ public class PayRegisterService {
    return q;
   });
  }
+
+ // ---------------------------------------------------------------- V801 advance paid out (9-hr.html: APPROVED -> RECOVERING)
+ public record PayOutRequest(long expectedVersion,String reference){}
+ /** The approved advance is handed over to the person; recovery then runs from first_month. Never by the person who asked for it. */
+ public Reply payOutAdvance(Actor a,UUID cmd,UUID id,PayOutRequest r){
+  a.require(Perm.PAYMENT_INSTRUCT);
+  if(r==null||r.reference()==null||r.reference().isBlank()||r.reference().strip().length()>120)throw new Violation("invalid_field",List.of("reference"));
+  return db.command(a,cmd,"ADVANCE_PAY_OUT|"+id,r,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT v.status,v.version,v.requested_by,v.paid_out_at,s.user_ref FROM medicuria_hr.pay_advances v JOIN medicuria_hr.staff s ON s.id=v.staff_id WHERE v.id=? FOR UPDATE OF v",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(x.get("status"))||x.get("paidOutAt")!=null)throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("requestedBy"))||a.id().equals(x.get("userRef")))throw new Violation("approver_must_be_independent");
+   db.jdbc.update("UPDATE medicuria_hr.pay_advances SET paid_out_at=clock_timestamp(),paid_out_by=?,paid_out_ref=?,version=version+1 WHERE id=?",a.id(),r.reference().strip(),id);
+   db.audit(a,cmd,"ADVANCE",id,"PAY_OUT","APPROVED","APPROVED",r.expectedVersion()+1,m());
+   return new Reply(200,m("id",id,"status","RECOVERING","version",r.expectedVersion()+1));
+  });
+ }
 }

@@ -36,6 +36,15 @@ public final class BillingApi {
  private static UUID id(String s){try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_id");}}
 
  // ---- configuration (maker-checker)
+ /** Read-only price of each laboratory test (drawing 6-laboratory.html, Test Catalog "Price"): ACTIVE LAB_TEST mapping joined to its ACTIVE,
+  * currently effective tariff price. Open to m19:lab_price_read (a narrow grant for laboratory jobs) so the laboratory sees prices without the whole billing read (m19:read). */
+ @GetMapping("/director-fees") public List<Map<String,Object>> directorFees(@AuthenticationPrincipal Jwt jwt){return config.directorFees(actor(jwt));}
+ @GetMapping("/tariff-prices") public List<Map<String,Object>> tariffPrices(@AuthenticationPrincipal Jwt jwt){return config.tariffPrices(actor(jwt));}
+ @GetMapping("/lab-test-prices") public List<Map<String,Object>> labTestPrices(@AuthenticationPrincipal Jwt jwt){return config.labTestPrices(actor(jwt));}
+ /** Laboratory money report for a window (ISO instants, at most 366 days). */
+ @GetMapping("/lab-money") public List<Map<String,Object>> labMoney(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
+  try{return config.labMoney(actor(jwt),java.time.Instant.parse(from),java.time.Instant.parse(to));}catch(java.time.format.DateTimeParseException e){throw BillingException.bad("invalid_window");}
+ }
  @GetMapping("/config/{kind}") public List<Map<String,Object>> listConfig(@PathVariable String kind,@AuthenticationPrincipal Jwt jwt){return config.list(actor(jwt),kind);}
  @PostMapping("/config/{kind}") public Map<String,Object> createConfig(@PathVariable String kind,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.create(cmd(jwt,k),kind,body);}
  @PostMapping("/config/{kind}/{key}/approve") public Map<String,Object> approveConfig(@PathVariable String kind,@PathVariable String key,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.approve(cmd(jwt,k),kind,key);}
@@ -143,6 +152,7 @@ public final class BillingApi {
  @GetMapping("/worklists/coverage-requests") public List<Map<String,Object>> coverageRequests(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return clearance.coverageRequests(actor(jwt),status);}
 
  // ---- ledger reads
+ @GetMapping("/ledger/cash-and-bank") public List<Map<String,Object>> cashAndBank(@AuthenticationPrincipal Jwt jwt){return billing.cashAndBank(actor(jwt));}
  @GetMapping("/ledger/trial-balance") public List<Map<String,Object>> trialBalance(@AuthenticationPrincipal Jwt jwt){return billing.trialBalance(actor(jwt));}
  @GetMapping("/ledger/journals") public List<Map<String,Object>> journals(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,
    @RequestParam(required=false) String kind,@RequestParam(required=false) String accountCode,@AuthenticationPrincipal Jwt jwt){

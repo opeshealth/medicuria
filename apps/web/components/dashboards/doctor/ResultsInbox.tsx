@@ -22,7 +22,7 @@ import {StateMessage} from "../kit";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
 type Tab="review"|"critical"|"waiting"|"reviewed";
@@ -36,8 +36,8 @@ const TEXT={
   none:"No result is waiting for your review.",reading:"Reading results…",
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
-  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",expected:"Expected",reviewedNotYet:"Results you have already reviewed are not connected to this list yet.",
-  bloodNotYet:"Blood bank results are not connected to this list yet.",mrnNotYet:"No medical record number scheme is configured, so the MRN column stays empty.",
+  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",expected:"Expected",reviewedNotYet:"Only critical laboratory results you have acknowledged are listed here; other reviewed results are not connected to this list yet.",reviewedNone:"No acknowledged critical result.",
+  bloodNotYet:"Blood bank results are not connected to this list yet.",bloodTitle:"Blood bank results (verified)",bloodNone:"No verified blood bank result.",grouping:"Blood group",crossmatch:"Crossmatch",mrnNotYet:"No medical record number scheme is configured, so the MRN column stays empty.",
   charts:"Result charts",byKind:"To review, by kind",critVsOther:"Critical against others",other:"Other",imaging:"Imaging"},
  fr:{title:"Boîte des résultats",line:"Résultats de laboratoire, de sang, d’imagerie, d’échographie et cardiaques. Les critiques d’abord.",tabs:"Listes de résultats",kinds:"Type de résultat",
   review:"À examiner",critical:"Critiques",waiting:"En attente",reviewed:"Examinés",all:"Tous",lab:"Laboratoire",blood:"Sang",xray:"Radio et scanner",us:"Échographie",heart:"Cœur",
@@ -47,8 +47,8 @@ const TEXT={
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
-  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",expected:"Attendu",reviewedNotYet:"Les résultats déjà examinés ne sont pas encore reliés à cette liste.",
-  bloodNotYet:"Les résultats de la banque de sang ne sont pas encore reliés à cette liste.",mrnNotYet:"Aucun schéma de numéro de dossier n’est configuré : la colonne reste vide.",
+  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",expected:"Attendu",reviewedNotYet:"Seuls les résultats critiques de laboratoire déjà accusés figurent ici ; les autres résultats revus ne sont pas encore reliés à cette liste.",reviewedNone:"Aucun résultat critique accusé.",
+  bloodNotYet:"Les résultats de la banque de sang ne sont pas encore reliés à cette liste.",bloodTitle:"Résultats de la banque de sang (vérifiés)",bloodNone:"Aucun résultat vérifié de la banque de sang.",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",mrnNotYet:"Aucun schéma de numéro de dossier n’est configuré : la colonne reste vide.",
   charts:"Graphiques des résultats",byKind:"À examiner, par type",critVsOther:"Critiques et autres",other:"Autres",imaging:"Imagerie"},
 } as const;
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
@@ -81,10 +81,16 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const imaging=useJsonRead<Result[]>(IMAGING.url(now),parseImaging);
  const reads:[string,ReadPhase][]=[[t.srcLab,critical.phase],[t.srcLab,lab.phase],[t.srcImaging,imaging.phase]];
  const all=useMemo(()=>resultsToReview({labCritical:(critical.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:imaging.data??[]}),[critical.data,lab.data,imaging.data]);
+ // Reviewed: critical laboratory notifications already acknowledged (same /critical read, any status but OPEN).
+ const done=useMemo(()=>(critical.data??[]).filter(r=>r.status!=="OPEN"&&r.status!==""),[critical.data]);
+ // Blood bank (M15) grouping and crossmatch results through the blood-bank proxy; refused when the viewer lacks m15:read, and then nothing is shown.
+ type Blood={id:string;kind:string;patientId:string;value:string;at:string};
+ const blood=useJsonRead<Blood[]>("/api/blood-bank/proxy/lab-results?limit=200",b=>Array.isArray(b)?(b as Record<string,unknown>[]).filter(x=>x&&x.status==="VERIFIED"&&typeof x.patientRef==="string")
+  .map(x=>({id:String(x.resultId),kind:String(x.kind),patientId:String(x.patientRef).toLowerCase(),value:String((x.kind==="GROUPING"?x.groupCode:x.resultCode)??"—"),at:String(x.recordedAt??"")})):null);
  const [review,setReview]=useState<{p:string;w:string}|null>(null),[tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
  // "Waiting": laboratory results this doctor expects (owner or offered), from the lab's expected-results list (lab:order).
  const waiting=useJsonRead<Waiting[]>(tab==="waiting"?"/api/lab/proxy/expected-results":null,parseWaiting);
- const who=usePatientIdentities([...all.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
+ const who=usePatientIdentities([...all.map(r=>r.patientId),...(blood.data??[]).map(b=>b.patientId),...done.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
  const inTab=tab==="critical"?all.filter(r=>r.critical):all;
@@ -137,7 +143,9 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       {review&&<ResultReviewDrawer lang={lang} patientId={review.p} what={review.w} onClose={()=>setReview(null)}/>}
       <NotConnected>{t.mrnNotYet}</NotConnected>
      </>)}
-     <NotConnected>{t.bloodNotYet}</NotConnected>
+     {blood.phase==="ready"?<section aria-label={t.bloodTitle}><h3>{t.bloodTitle}</h3>{(blood.data??[]).length===0?<p>{t.bloodNone}</p>:
+      <ul>{(blood.data??[]).slice(0,20).map(b=><li key={b.id}>{b.at?showTime(b.at)+" · ":""}{name(b.patientId)} · {b.kind==="GROUPING"?t.grouping:t.crossmatch}: {b.value}</li>)}</ul>}</section>
+     :blood.phase==="reading"||blood.phase==="denied"||blood.phase==="off"?null:<NotConnected>{t.bloodNotYet}</NotConnected>}
     </DrawnCard>
    </>}
    {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waiting} titleId="res-wait-h">
@@ -151,15 +159,17 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
        <td data-action=""><PatientTaskLink screen="M11-S09" patient={w.patientId} order={w.orderId} className={"button-primary "+drawn.rowAction}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td></tr>)}</tbody>
      </table></div>}
    </DrawnCard>}
-   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed} titleId="res-done-h"><NotConnected>{t.reviewedNotYet}</NotConnected></DrawnCard>}
+   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed} titleId="res-done-h">{done.length===0?<p>{t.reviewedNone}</p>:
+    <ul>{done.map(r=><li key={r.id}>{r.at?showTime(r.at)+" · ":""}{name(r.patientId)} · {r.interpretation??t.reviewed}</li>)}</ul>}<NotConnected>{t.reviewedNotYet}</NotConnected></DrawnCard>}
   </div>
   {anyReady&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRing label={t.byKind+" ("+all.length+" "+t.toReview+")"} rows={[
     {key:"lab",label:t.lab,value:all.filter(r=>resultKind(r)==="lab").length,tone:"navy"},{key:"us",label:t.us,value:all.filter(r=>resultKind(r)==="us").length,tone:"blue"},
     {key:"xray",label:t.xray,value:all.filter(r=>resultKind(r)==="xray").length,tone:"green"},
-    {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/><NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
+    {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/>{blood.phase!=="ready"&&<NotConnected>{t.bloodNotYet}</NotConnected>}</DrawnChart>
    <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
+  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M11-S09","M12-S07"]} lang={lang}/>
  </Dw2Page>;
 }
 export default ResultsInbox;

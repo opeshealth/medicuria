@@ -180,6 +180,9 @@ public final class M14CssdService {
  public Map<String,Object> createSet(Actor a,Map<String,Object> b){
   requireRecorder(a);
   String name=M14CssdRules.text(b.get("name"),"invalid_name",1,120);int pieces=M14CssdRules.whole(b.get("pieces"),"invalid_pieces",1,500);
+  // the hospital's ceiling (setting cssd_set_max_pieces, default 500); the database keeps 500 as the hard limit
+  long maxPieces=store.scoped(a,()->FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_set_max_pieces"));
+  if(pieces>maxPieces)throw new WorkflowViolation("invalid_pieces");
   var req=new TreeMap<String,Object>(Map.of("name",name,"pieces",pieces));
   UUID id=UUID.randomUUID();
   return theatre.cmd(a,b.get("commandId"),"CSSD_SET_CREATE",req,()->{

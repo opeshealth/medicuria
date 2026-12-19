@@ -31,14 +31,15 @@ public class Registers {
   static Field options(String n,String c,String... o){return new Field(n,c,Kind.ENUM,true,0,0,List.of(o));}
  }
  record Step(String id,Set<String> from,String to,boolean reason,boolean second){}
- enum Area{SURVEILLANCE,COVERAGE}
+ /** FINANCE, MAPPING and IDENTITY: the form registers of V104 (RegistersForms) on finance and exchange pages. */
+ enum Area{SURVEILLANCE,COVERAGE,FINANCE,MAPPING,IDENTITY}
  record Def(String name,String table,String aggregate,Area area,String start,List<Field> fields,Map<String,Step> steps){
-  String read(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_READ:Perm.COVERAGE_READ;}
-  String command(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_COMMAND:Perm.COVERAGE_COMMAND;}
-  String approve(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_APPROVE:Perm.COVERAGE_APPROVE;}
+  String read(){return switch(area){case SURVEILLANCE->Perm.SURVEILLANCE_READ;case COVERAGE->Perm.COVERAGE_READ;case FINANCE->Perm.FINANCE_READ;case MAPPING->Perm.MAPPING_READ;case IDENTITY->Perm.IDENTITY_READ;};}
+  String command(){return switch(area){case SURVEILLANCE->Perm.SURVEILLANCE_COMMAND;case COVERAGE->Perm.COVERAGE_COMMAND;case FINANCE->Perm.FINANCE_COMMAND;case MAPPING->Perm.MAPPING_COMMAND;case IDENTITY->Perm.IDENTITY_COMMAND;};}
+  String approve(){return switch(area){case SURVEILLANCE->Perm.SURVEILLANCE_APPROVE;case COVERAGE->Perm.COVERAGE_APPROVE;case FINANCE->Perm.FINANCE_APPROVE;case MAPPING->Perm.MAPPING_APPROVE;case IDENTITY->Perm.IDENTITY_APPROVE;};}
  }
- private static Map<String,Step> steps(Step... s){Map<String,Step> out=new LinkedHashMap<>();for(Step x:s)out.put(x.id(),x);return Map.copyOf(out);}
- private static Step step(String id,String to,boolean reason,boolean second,String... from){return new Step(id,Set.of(from),to,reason,second);}
+ static Map<String,Step> steps(Step... s){Map<String,Step> out=new LinkedHashMap<>();for(Step x:s)out.put(x.id(),x);return Map.copyOf(out);}
+ static Step step(String id,String to,boolean reason,boolean second,String... from){return new Step(id,Set.of(from),to,reason,second);}
 
  /** The drawn registers. The step ids, states and second-person marks are those of the drawing (lib/programmes/drawn/spec.generated.ts). */
  static final Map<String,Def> DEFS;
@@ -72,7 +73,7 @@ public class Registers {
    new Def("consume","uhc_service_consumption","UHC_SERVICE_CONSUMPTION",Area.COVERAGE,"NEW",
     List.of(Field.patient(),Field.text("reservationRef","reservation_ref",false,120)),
     steps(step("a0","DONE",false,false,"NEW"),step("a1","REJECTED",true,true,"DONE"))));
-  Map<String,Def> m=new LinkedHashMap<>();for(Def d:l)m.put(d.name(),d);DEFS=Map.copyOf(m);
+  Map<String,Def> m=new LinkedHashMap<>();for(Def d:l)m.put(d.name(),d);for(Def d:RegistersForms.defs())m.put(d.name(),d);DEFS=Map.copyOf(m);
  }
  static Def def(String name){Def d=DEFS.get(name);if(d==null)throw new Violation("not_found");return d;}
 

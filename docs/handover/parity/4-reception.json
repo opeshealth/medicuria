@@ -1,0 +1,83 @@
+[
+ {
+  "id": "rc-mywork",
+  "kind": "page",
+  "drawn": "My work: arrivals, last 7 days, alert emergency nurse",
+  "screen": "apps/web/components/dashboards/office/ReceptionDesk.tsx:216",
+  "status": "built",
+  "backend": "operations arrivals day + M37 alert",
+  "note": ""
+ },
+ {
+  "id": "rc-arrivals",
+  "kind": "list",
+  "drawn": "Arrivals / Today's queue with Gone in",
+  "screen": "apps/web/components/dashboards/office/ReceptionDesk.tsx",
+  "status": "built",
+  "backend": "consultation queue SENT_IN (V750)",
+  "note": ""
+ },
+ {
+  "id": "rc-register",
+  "kind": "form",
+  "drawn": "Register / confirm identity / visit & payment",
+  "screen": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+  "status": "built",
+  "backend": "registry + emergency-intake",
+  "note": ""
+ },
+ {
+  "id": "rc-patients",
+  "kind": "page",
+  "drawn": "Patients: records by state, by sex",
+  "screen": "apps/web/components/dashboards/office/ReceptionPages.tsx:91",
+  "status": "built",
+  "backend": "registry summary",
+  "note": ""
+ },
+ {
+  "id": "rc-documents",
+  "kind": "page",
+  "drawn": "Patient documents, printed today, previews",
+  "screen": "apps/web/components/dashboards/office/ReceptionPages.tsx:193",
+  "status": "built",
+  "backend": "M31 print audit",
+  "note": "All ten drawn documents are built:true with a preview href (ReceptionPages.tsx:888-901); the disabled branch is unreachable."
+ },
+ {
+  "id": "rc-team",
+  "kind": "page",
+  "drawn": "Team & roster, team today by job",
+  "screen": "apps/web/components/dashboards/office/ReceptionPages.tsx:111",
+  "status": "built",
+  "backend": "roster",
+  "note": ""
+ },
+ {
+  "id": "rc-workday",
+  "kind": "card",
+  "drawn": "My workday: service select, mark done",
+  "screen": "apps/web/components/dashboards/office/ReceptionPages.tsx:505",
+  "status": "built",
+  "backend": "POST /api/v1/triage/consultation-arrivals/{id}/identify pointId (V842/R842)",
+  "note": "Confirm identity step 2 Service select is live: any active consultation point; declared point kept in point_changed_from."
+ },
+ {
+  "id": "rc-stock",
+  "kind": "page",
+  "drawn": "Stock",
+  "screen": "apps/web/components/dashboards/office/ReceptionStock.tsx",
+  "status": "built",
+  "backend": "M22",
+  "note": ""
+ },
+ {
+  "id": "rc-reports",
+  "kind": "page",
+  "drawn": "Reports",
+  "screen": "apps/web/components/dashboards/office/ReceptionOutputs.tsx",
+  "status": "built",
+  "backend": "operations summaries",
+  "note": ""
+ }
+]

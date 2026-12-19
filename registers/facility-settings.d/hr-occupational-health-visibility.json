@@ -1,0 +1,21 @@
+[
+ {
+  "key": "hr_occupational_health_visible_to_hr",
+  "module": "M24",
+  "labelEn": "HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited",
+  "labelFr": "Les lecteurs RH voient aussi les dossiers confidentiels et la santé au travail (1 = oui, 0 = non) ; chaque lecture est tracée",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Owner decision 2026-12-19: HR sees everything on the staff file. Hospitals that keep occupational-health notes to the health service set 0; every confidential read writes an audit row either way."
+ }
+]

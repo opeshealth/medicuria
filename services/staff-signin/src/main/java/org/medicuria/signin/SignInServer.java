@@ -112,6 +112,15 @@ public final class SignInServer {
 
   public void stop() { if (http != null) http.close(); }
 
+  /** The hospital cell and the web server's back-channel secret, for EmergencyAccessOverviewController (same caller check as the screen lock). */
+  UUID cell() { return config.cell(); }
+  /** The credential store, for the staff account steps that end a suspended or closed person's sessions. */
+  CredentialStore store() { return store; }
+  boolean backChannelCaller(String authorization) {
+    return !config.unlockSecret().isEmpty() && authorization != null && authorization.startsWith("Bearer ")
+        && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), config.unlockSecret().getBytes(StandardCharsets.UTF_8));
+  }
+
   // ---- routing (the paths and methods are mapped in SignInController) ------------------------------------------------------
 
   /** One request: the servlet request and response the controller was handed. */
@@ -184,7 +193,8 @@ public final class SignInServer {
         html(x, 200, Pages.first(f.lang, f.csrf, pinLength(), Map.of())); }
       case MUST_SET_PIN -> { f.stage = Stage.PIN; f.staffId = r.staffId(); f.userRef = r.userRef();
         html(x, 200, Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
-      default -> html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused")));
+      default -> { event(x, null, typed, false);
+        html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"))); }
     }
   }
 
@@ -387,6 +397,20 @@ public final class SignInServer {
     send(x, 200, "application/json", "{\"unlockTries\":" + s.screenUnlockTries() + ",\"idleMinutes\":" + s.idleLockMinutes() + "}");
   }
 
+  /**
+   * GET /internal/sessions-valid-after?user_ref=... (contracts/openapi/medicuria-staff-signin-v1.yaml). The web server asks on each
+   * session check; a session issued before validAfter is refused, so an account recovery signs out the person's other sessions.
+   * validAfter is null when the person never recovered or has no sign-in account here. Same back-channel secret as the screen lock.
+   */
+  void sessionsValidAfter(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    String ref = form(x.rawQuery()).getOrDefault("user_ref", "");
+    if (!USER_REF.matcher(ref).matches()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+    var after = store.sessionsValidAfter(config.cell(), UUID.fromString(ref));
+    send(x, 200, "application/json", "{\"validAfter\":" + after.map(t -> String.valueOf(t.toEpochMilli())).orElse("null") + "}");
+  }
+
   private boolean unlockCaller(Exchange x) {
     String auth = x.header("Authorization");
     return auth != null && auth.startsWith("Bearer ")
@@ -395,7 +419,40 @@ public final class SignInServer {
 
   // ---- helpers ---------------------------------------------------------------------------------------------------------------
 
+  /** V430: one sign-in attempt in the person's history. Never blocks or changes the sign-in answer. */
+  private void event(Exchange x, UUID userRef, String typedStaffId, boolean succeeded) {
+    try {
+      String addr = address(x);
+      if (addr != null && !addr.matches("[0-9A-Fa-f:.]{2,45}")) addr = null;
+      store.recordSignInEvent(config.cell(), userRef, typedStaffId, succeeded, CredentialStore.deviceLabel(x.header("User-Agent")), addr, clock.instant());
+    } catch (Exception e) {
+      System.err.println("staff-signin: sign-in event not recorded: " + e.getClass().getSimpleName());
+    }
+  }
+
+  /**
+   * GET /internal/sign-ins?user_ref=... (contracts/openapi/medicuria-staff-signin-v1.yaml, V430). The person's own last 30 sign-in attempts.
+   * Only the web server calls it, with its back-channel secret, for the user_ref of the session it has verified: self only.
+   */
+  void signIns(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    String ref = form(x.rawQuery()).getOrDefault("user_ref", "");
+    if (!USER_REF.matcher(ref).matches()) { send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return; }
+    StringBuilder b = new StringBuilder("{\"items\":[");
+    boolean first = true;
+    for (var e : store.signInEvents(config.cell(), UUID.fromString(ref))) {
+      if (!first) b.append(',');
+      first = false;
+      b.append("{\"at\":\"").append(e.at()).append("\",\"succeeded\":").append(e.succeeded())
+       .append(",\"device\":\"").append(e.device().replace("\\", "").replace("\"", "")).append('"')
+       .append(",\"address\":").append(e.address() == null ? "null" : "\"" + e.address() + "\"").append('}');
+    }
+    send(x, 200, "application/json", b.append("]}").toString());
+  }
+
   private void finish(Exchange x, Flow f, String staffId, UUID userRef) throws IOException {
+    event(x, userRef, staffId, true);
     flows.remove(f.id);
     String code = token();
     codes.put(code, new Code(staffId, userRef, clock.instant().plus(CODE_TTL)));

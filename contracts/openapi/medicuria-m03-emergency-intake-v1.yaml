@@ -53,15 +53,22 @@ components:
     EmergencyIntakeRequest:
       type: object
       additionalProperties: false
-      required: [commandId, arrivalMode, birthInformation]
+      required: [commandId, arrivalMode]
+      description: "Either a new PROVISIONAL patient (birthInformation required; patientId and caseId absent) or a patient already on file (patientId and caseId required; only companion fields may be added; gated by patient-scoped triage:intake access evidence; the case carries intakeKind EMERGENCY_KNOWN and the answer identityStatus ON_FILE)."
       properties:
         commandId: {type: string, format: uuid}
+        patientId: {type: string, format: uuid, description: Patient already on file (known-patient form).}
+        caseId: {type: string, format: uuid, description: Caller-chosen case id for the known-patient form; reused on retry.}
         arrivalMode: {type: string, enum: [WALK_IN, AMBULANCE, APPOINTMENT, REFERRAL, TRANSFER]}
         birthInformation: {type: string, description: Existing M01 RegistrationDraft.BirthInformation value (for example UNKNOWN or ESTIMATED_AGE)}
         language: {type: string, enum: [en, fr], description: "Optional. The patient's preferred language when known. When absent it is stored as not recorded (null) and Reception records it later through the M01 demographics correction; the staff screen language is never sent as the patient's language."}
         legalName: {type: [string, 'null']}
         dateOfBirth: {type: [string, 'null'], format: date}
         estimatedAgeYears: {type: [integer, 'null']}
+        sex: {type: string, enum: [male, female], description: Administrative sex. Absent means not recorded (shown as Not recorded); no other value exists.}
+        companionName: {type: string, minLength: 1, maxLength: 200, description: Accompanying person (V740). Required when relationship or phone is sent.}
+        companionRelationship: {type: string, minLength: 1, maxLength: 64}
+        companionPhone: {type: string, pattern: '^\+?[0-9 ]{6,20}$'}
     EmergencyIntakeResult:
       type: object
       additionalProperties: false
@@ -69,7 +76,7 @@ components:
       properties:
         patientId: {type: string, format: uuid}
         caseId: {type: string, format: uuid}
-        identityStatus: {type: string, enum: [PROVISIONAL]}
+        identityStatus: {type: string, enum: [PROVISIONAL, ON_FILE]}
         stage: {type: string, enum: [ARRIVED]}
         revision: {type: integer}
         eventDigest: {type: string}

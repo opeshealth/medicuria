@@ -97,6 +97,18 @@ class SchedulingLinksAvailabilityIntegrationTest{
   assertTrue(((List<?>)store.day(stranger("m02:read"),from,from.plusSeconds(36*3600),50).get("items")).stream()
    .noneMatch(m->List.of(early.toString(),late.toString()).contains(((Map<?,?>)m).get("appointmentId"))),"another facility sees nothing");
  }
+ @SuppressWarnings("unchecked")
+ @Test void patientAppointmentsListOnlyThatPatientInThisFacilityNewestFirst()throws Exception{
+  UUID res=resource();UUID early=booked(slot(res,3600)),late=booked(slot(res,7200));
+  var page=store.patientAppointments(actor("m02:read","m02:read_patient"),PATIENT,50);
+  var ids=((List<Map<String,Object>>)page.get("items")).stream().map(m->m.get("appointmentId")).toList();
+  assertTrue(ids.indexOf(late.toString())>=0&&ids.indexOf(late.toString())<ids.indexOf(early.toString()),"newest slot first");
+  assertEquals(Boolean.TRUE,store.patientAppointments(actor("m02:read","m02:read_patient"),PATIENT,1).get("hasMore"));
+  assertTrue(((List<?>)store.patientAppointments(actor("m02:read","m02:read_patient"),UUID.randomUUID(),50).get("items")).isEmpty(),"another patient sees nothing");
+  assertTrue(((List<?>)store.patientAppointments(stranger("m02:read","m02:read_patient"),PATIENT,50).get("items")).isEmpty(),"another facility sees nothing");
+  code("permission_denied",()->store.patientAppointments(actor("m02:read"),PATIENT,10));
+  code("invalid_request",()->store.patientAppointments(actor("m02:read_patient"),PATIENT,101));
+ }
  @Test void linksAreSetOnceImmutableAndRequireArrivalForAnEncounter()throws Exception{
   UUID res=resource(),s=slot(res,3600);UUID appt=booked(s);UUID enc=UUID.randomUUID(),ref=UUID.randomUUID();var who=actor("m02:link","m02:read");
   code("permission_denied",()->store.link(actor("m02:read"),key(),appt,new LinkRequest(null,ref)));

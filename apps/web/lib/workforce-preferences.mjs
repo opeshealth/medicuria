@@ -1,6 +1,6 @@
 /** Non-clinical appearance settings. No identifiers, PHI, sessions or permission grants. */
 export const PREFERENCE_KEY="medicuria.ui.preferences.v1";
-const defaults=Object.freeze({language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light",textSize:"standard"});
+const defaults=Object.freeze({language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light",textSize:"standard",startPage:"work"});
 const accepted={
  language:new Set(["en","fr"]),
  timeFormat:new Set(["12h","24h"]),
@@ -9,7 +9,9 @@ const accepted={
  motion:new Set(["system","reduced"]),
  theme:new Set(["light","dark"]),
  // 19 Dec, My profile > Preferences: text size, applied by the shell as html[data-medicuria-text-size]
- textSize:new Set(["standard","large"])
+ textSize:new Set(["standard","large"]),
+ // 19 Dec, My profile > Preferences: where the shell lands after sign-in ("work" = the role home, "queue" = the patient queue M03-S01)
+ startPage:new Set(["work","queue"])
 };
 export function defaultPreferences(){return {...defaults};}
 export function sanitizePreferences(raw){

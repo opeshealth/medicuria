@@ -57,7 +57,10 @@
         "m03_*",
         "medicuria_triage_open_patients",
         "emergency_resuscitation_events",
-        "emergency_shift_handover*"
+        "emergency_shift_handover*",
+        "emergency_case_events",
+        "emergency_settings",
+        "emergency_pre_alert*"
       ],
       "dependsOn": [
         "M01",
@@ -80,7 +83,11 @@
         "encounter_worklist_index",
         "practitioner_*",
         "professional_authority_grants",
-        "adt_ward_list_settings"
+        "adt_ward_list_settings",
+        "adt_fluid_balance_entries",
+        "adt_stay_details",
+        "adt_ward_observation_settings",
+        "adt_discharge_plan_lines"
       ],
       "dependsOn": [
         "M01"

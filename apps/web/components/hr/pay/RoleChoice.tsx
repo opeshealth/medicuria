@@ -1,33 +1,75 @@
 "use client";
 /**
- * G-S03 "Facility, job and shift" (22-account-recovery-and-role.html, step 3 of the role screen), drawn field for field in English and French.
- * No service lists a person's permitted facilities, jobs and shifts yet (and none re-checks the choice on entry), so the choices stay empty and
- * "Enter workspace" stays off with that reason: no choice is invented. With exactly one permitted choice the screen is skipped, as drawn.
- * Contract sketch: docs/drawings/contracts-needed/22-account-recovery-and-role.yaml.
+ * G-S03 "Facility, job and shift" (22-account-recovery-and-role.html, role screen), drawn field for field in English and French.
+ * GET /api/v1/hr/me/workspace lists only what the person may choose: their own facility (from the verified token), their own job
+ * and this facility's shifts. "Enter workspace" records the choice (POST /me/workspace, V738, each choice a new audited row) and
+ * shows the drawn "Workspace opened" step with "Change job or shift". With exactly one facility and one job those lists are
+ * preselected. Nothing is invented: when the service cannot be read the selects stay empty with the reason.
  */
-import {LogIn,LogOut} from "lucide-react";
+import {LogIn,LogOut,RefreshCw} from "lucide-react";
+import {useEffect,useMemo,useState} from "react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {call} from "../../../lib/hr/client";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 import {Dw22} from "../../drawn/Dw22";
 
 const W={
- en:{title:"Choose where you are working",sub:"Only places and jobs you are allowed appear here.",facility:"Facility",job:"Job",shift:"Shift",enter:"Enter workspace",out:"Sign out",
-  off:"Not connected: no service lists the facilities, jobs and shifts you may choose, or checks the choice on entry. Nothing is shown and nothing is saved."},
- fr:{title:"Choisissez votre poste de travail",sub:"Seuls les lieux et fonctions autorisés apparaissent ici.",facility:"Établissement",job:"Fonction",shift:"Poste",enter:"Ouvrir mon espace",out:"Se déconnecter",
-  off:"Non relié : aucun service ne liste les établissements, fonctions et postes que vous pouvez choisir, ni ne vérifie le choix à l’entrée. Rien n’est affiché ni enregistré."},
+ en:{title:"Choose where you are working",sub:"Only places and jobs you are allowed appear here.",facility:"Facility",job:"Job",shift:"Shift",enter:"Enter workspace",out:"Sign out",choose:"Choose",
+  fill:"Fill in every field.",opened:"Workspace opened",openedSub:"Your choice is recorded. You can change it from your profile.",change:"Change job or shift",thisHospital:"This hospital",
+  off:"Not connected: the list of the facilities, jobs and shifts you may choose could not be read. Nothing is shown and nothing is saved.",failed:"Your choice was not saved. Try again."},
+ fr:{title:"Choisissez votre poste de travail",sub:"Seuls les lieux et fonctions autorisés apparaissent ici.",facility:"Établissement",job:"Fonction",shift:"Poste",enter:"Ouvrir mon espace",out:"Se déconnecter",choose:"Choisir",
+  fill:"Remplissez tous les champs.",opened:"Espace ouvert",openedSub:"Votre choix est enregistré. Vous pouvez le changer depuis votre profil.",change:"Changer de fonction ou de poste",thisHospital:"Cet hôpital",
+  off:"Non relié : la liste des établissements, fonctions et postes que vous pouvez choisir n’a pas pu être lue. Rien n’est affiché ni enregistré.",failed:"Votre choix n’a pas été enregistré. Réessayez."},
 } as const;
+type Options={facilities:{id:string}[];jobs:{id:string;title:string;departmentName?:string}[];shifts:{id:string;code:string;startTime:string;endTime:string}[];
+ current:{positionId:string;shiftTemplateId:string}|null};
+const hm=(v:string)=>String(v??"").slice(0,5);
 
 export function RoleChoice(){
  const [lang]=useShellLanguage();
  const w=W[lang==="fr"?"fr":"en"];
+ const hospital=useFacilityProfile().values.hospitalName;
+ const [opts,setOpts]=useState<Options|null>(null);
+ const [failed,setFailed]=useState(false);
+ const [v,setV]=useState({fac:"",job:"",shift:""});
+ const [msg,setMsg]=useState("");
+ const [step,setStep]=useState(1);
+ const [busy,setBusy]=useState(false);
+ const key=useMemo(()=>crypto.randomUUID(),[step,v.fac,v.job,v.shift]);
+ useEffect(()=>{const c=new AbortController();
+  call<Options>("GET","me/workspace",{signal:c.signal}).then(r=>{
+   if(!r.ok){if(r.code!=="aborted")setFailed(true);return;}
+   setOpts(r.data);
+   setV({fac:r.data.facilities.length===1?r.data.facilities[0]!.id:"",job:r.data.jobs.length===1?r.data.jobs[0]!.id:"",shift:r.data.current?.shiftTemplateId??""});
+  });
+  return()=>c.abort();},[]);
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();
+  if(!v.fac||!v.job||!v.shift){setMsg(w.fill);return;}
+  setBusy(true);setMsg("");
+  const r=await call("POST","me/workspace",{key,body:{facilityId:v.fac,positionId:v.job,shiftTemplateId:v.shift}});
+  setBusy(false);
+  if(r.ok)setStep(2);else setMsg(w.failed);
+ };
+ const off=failed||!opts;
+ if(step===2)return <Dw22><main><section aria-labelledby="rc-title">
+  <h1 id="rc-title" className="ok">{w.opened}</h1><p>{w.openedSub}</p>
+  <div className="row"><button type="button" onClick={()=>setStep(1)}><RefreshCw aria-hidden="true" size={18}/> {w.change}</button></div>
+ </section></main></Dw22>;
  return <Dw22><main>
   <section aria-labelledby="rc-title">
    <h1 id="rc-title">{w.title}</h1><p>{w.sub}</p>
-   <form noValidate onSubmit={e=>e.preventDefault()}>
-    <label htmlFor="rc-fac">{w.facility}</label><select id="rc-fac" disabled aria-describedby="rc-off"><option value="">—</option></select>
-    <label htmlFor="rc-job">{w.job}</label><select id="rc-job" disabled aria-describedby="rc-off"><option value="">—</option></select>
-    <label htmlFor="rc-shift">{w.shift}</label><select id="rc-shift" disabled aria-describedby="rc-off"><option value="">—</option></select>
-    <p id="rc-off" className="err" role="note">{w.off}</p>
-    <div className="row"><button type="submit" className="go" disabled><LogIn aria-hidden="true" size={18}/> {w.enter}</button></div>
+   <form noValidate onSubmit={submit}>
+    <label htmlFor="rc-fac">{w.facility}</label>
+    <select id="rc-fac" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.fac} onChange={e=>setV({...v,fac:e.target.value})}>
+     <option value="">{off?"—":w.choose}</option>{opts?.facilities.map(f=><option key={f.id} value={f.id}>{hospital??w.thisHospital}</option>)}</select>
+    <label htmlFor="rc-job">{w.job}</label>
+    <select id="rc-job" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.job} onChange={e=>setV({...v,job:e.target.value})}>
+     <option value="">{off?"—":w.choose}</option>{opts?.jobs.map(j=><option key={j.id} value={j.id}>{j.title}</option>)}</select>
+    <label htmlFor="rc-shift">{w.shift}</label>
+    <select id="rc-shift" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.shift} onChange={e=>setV({...v,shift:e.target.value})}>
+     <option value="">{off?"—":w.choose}</option>{opts?.shifts.map(s=><option key={s.id} value={s.id}>{s.code} {hm(s.startTime)}–{hm(s.endTime)}</option>)}</select>
+    {off?<p id="rc-off" className="err" role="note">{failed?w.off:""}</p>:<p className="err" role="alert">{msg}</p>}
+    <div className="row"><button type="submit" className="go" disabled={off||busy}><LogIn aria-hidden="true" size={18}/> {w.enter}</button></div>
    </form>
    <form method="post" action="/api/auth/logout"><div className="row"><button type="submit"><LogOut aria-hidden="true" size={18}/> {w.out}</button></div></form>
   </section></main></Dw22>;

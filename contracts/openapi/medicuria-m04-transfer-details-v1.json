@@ -1,0 +1,67 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M04 transfer request details",
+  "version": "1.0.0",
+  "description": "What travels with a ward transfer request (2-doctor.html Transfer coordination): reason, condition now and care during the move, escort needed. Append-only revisions (V801); each writes clinical_outbox transfer.details_recorded in the same transaction. Idempotent by commandId. Tenant, facility and actor come only from the verified bearer; the stay must hold a bed."
+ },
+ "paths": {
+  "/api/v1/clinical/adt/encounters/{encounterId}/transfer-details": {
+   "parameters": [{"name": "encounterId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+   "get": {
+    "operationId": "readTransferDetails",
+    "summary": "Current details and revisions, newest first (nursing_task:read, nursing_task:perform or medication:prescribe)",
+    "responses": {
+     "200": {"description": "Details", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Read"}}}},
+     "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"},
+     "404": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}
+    }
+   },
+   "post": {
+    "operationId": "recordTransferDetails",
+    "summary": "Record a new revision (medication:prescribe or nursing_task:perform)",
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Record"}}}},
+    "responses": {
+     "201": {"description": "Recorded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Receipt"}}}},
+     "200": {"description": "Replay of the same command", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Receipt"}}}},
+     "400": {"$ref": "#/components/responses/Problem"}, "401": {"$ref": "#/components/responses/Problem"},
+     "403": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"},
+     "409": {"$ref": "#/components/responses/Problem"}, "415": {"$ref": "#/components/responses/Problem"},
+     "422": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}
+    }
+   }
+  }
+ },
+ "components": {
+  "responses": {"Problem": {"description": "Refused", "content": {"application/problem+json": {"schema": {"type": "object", "properties": {"status": {"type": "integer"}, "code": {"type": "string"}}}}}}},
+  "schemas": {
+   "Record": {
+    "type": "object", "additionalProperties": false,
+    "required": ["commandId", "reason", "careDuringMove", "escortNeeded"],
+    "properties": {
+     "commandId": {"type": "string", "format": "uuid"},
+     "reason": {"type": "string", "minLength": 1, "maxLength": 500},
+     "careDuringMove": {"type": "string", "minLength": 1, "maxLength": 1000},
+     "escortNeeded": {"type": "boolean"},
+     "destinationWardId": {"type": "string", "format": "uuid"}
+    }
+   },
+   "Receipt": {"type": "object", "required": ["revision", "replayed"], "properties": {"revision": {"type": "integer"}, "replayed": {"type": "boolean"}}},
+   "Details": {
+    "type": "object",
+    "properties": {
+     "revision": {"type": "integer"}, "reason": {"type": "string"}, "careDuringMove": {"type": "string"}, "escortNeeded": {"type": "boolean"},
+     "destinationWardId": {"type": ["string", "null"]}, "recordedBy": {"type": "string"}, "recordedAt": {"type": "string", "format": "date-time"}
+    }
+   },
+   "Read": {
+    "type": "object", "required": ["encounterId", "revision", "details", "history"],
+    "properties": {
+     "encounterId": {"type": "string", "format": "uuid"}, "revision": {"type": "integer"},
+     "details": {"oneOf": [{"$ref": "#/components/schemas/Details"}, {"type": "null"}]},
+     "history": {"type": "array", "items": {"$ref": "#/components/schemas/Details"}}
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,110 @@
+[
+ {
+  "id": "tabs-language",
+  "kind": "control",
+  "drawn": "English/Français switch on both screens",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java:264; apps/web/components/hr/pay/RoleChoice.tsx:16",
+  "status": "built",
+  "backend": "Text.java bilingual strings; shell language",
+  "note": "Drawing tabs are a viewer aid; real screens are separate pages (/recover and /workforce/my-profile?view=workspace)."
+ },
+ {
+  "id": "recover-start",
+  "kind": "page",
+  "drawn": "Recover your account: intro, Staff ID, How to confirm it is you (supervisor / IT desk), Back to sign in, Continue",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java:137",
+  "status": "built",
+  "backend": "GET/POST /recover (SignInController.java:39-44)",
+  "note": "Options listed only when the hospital setting allows that issuer (account-recovery.json). Unknown staff IDs are not revealed at this step."
+ },
+ {
+  "id": "recover-fill-error",
+  "kind": "message",
+  "drawn": "Fill in every field.",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java:281",
+  "status": "built",
+  "backend": "server-side check, 422",
+  "note": ""
+ },
+ {
+  "id": "recover-back-to-signin",
+  "kind": "button",
+  "drawn": "Back to sign in",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java:149",
+  "status": "built",
+  "backend": "GET /start",
+  "note": ""
+ },
+ {
+  "id": "recover-code",
+  "kind": "page",
+  "drawn": "Enter the code: recovery code, new PIN or password, type it again, Back, Verify and save; code works once and expires after N minutes",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java:156",
+  "status": "built",
+  "backend": "POST /recover/code; CredentialStore.recover (CredentialStore.java:410)",
+  "note": "Expiry minutes and wrong-try count are settings (V005 columns, registers/facility-settings.d/account-recovery.json). Code stored only as hash, single use, closed after tries."
+ },
+ {
+  "id": "recover-mismatch",
+  "kind": "message",
+  "drawn": "The two entries do not match.",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java:298",
+  "status": "built",
+  "backend": "server-side",
+  "note": ""
+ },
+ {
+  "id": "recover-refused",
+  "kind": "message",
+  "drawn": "(implicit) wrong or expired code",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java:310",
+  "status": "built",
+  "backend": "RecoverResult.REFUSED, same answer for unknown ID / wrong / expired code (no enumeration)",
+  "note": ""
+ },
+ {
+  "id": "recover-done",
+  "kind": "page",
+  "drawn": "PIN or password changed; other sessions signed out; change recorded; Sign in button",
+  "screen": "services/staff-signin/src/main/java/org/medicuria/signin/Pages.java:174",
+  "status": "built",
+  "backend": "audit CREDENTIAL_RECOVERED and credentials.sessions_valid_after in the same transaction (staff-signin V405, CredentialStore.recover); GET /internal/sessions-valid-after; web session check refuses sessions issued before it (apps/web/lib/oidc-session-reauthorization.mjs, lib/identity-and-access/session-epoch-channel.mjs)",
+  "note": "Lockout cleared, admin lock kept. Node tests tests/oidc_session_epoch.test.mjs; PG case in AccountRecoveryPgTest (not run by the agent). Active only where MEDICURIA_STAFF_SIGNIN_INTERNAL_URL and the unlock secret are set on web."
+ },
+ {
+  "id": "recover-issue-code",
+  "kind": "workflow",
+  "drawn": "Second person: supervisor or IT desk gives the code (nobody for themselves)",
+  "screen": "apps/web/components/identity-and-access/ScreensWorkbench.tsx:218",
+  "status": "built",
+  "backend": "POST /internal/recovery-code (SignInServer.java:325) via apps/web/app/api/identity-and-access/screens/[...segments]/route.ts + lib/identity-and-access/recovery-channel.mjs; contracts/openapi/medicuria-staff-signin-v1.yaml",
+  "note": "Self-issue refused (CredentialStore.java:381); reason 5-300 chars; issuer audited; FORCE RLS on recovery_codes (V005:32). Tests: AccountRecoveryPgTest."
+ },
+ {
+  "id": "role-choose",
+  "kind": "page",
+  "drawn": "Choose where you are working: Facility, Job, Shift selects; only allowed ones; Sign out, Enter workspace",
+  "screen": "apps/web/components/hr/pay/RoleChoice.tsx:57",
+  "status": "built",
+  "backend": "GET/POST /api/v1/hr/me/workspace (services/hr-payroll-core Api.java:95-96, ProfileService; contracts/openapi/medicuria-m24-hr-v1.yaml)",
+  "note": "Reached at /workforce/my-profile?view=workspace. Idempotency key per choice; each choice a new audited row. File has uncommitted edits by another agent; not touched here."
+ },
+ {
+  "id": "role-fill-error",
+  "kind": "message",
+  "drawn": "Fill in every field.",
+  "screen": "apps/web/components/hr/pay/RoleChoice.tsx:44",
+  "status": "built",
+  "backend": "",
+  "note": ""
+ },
+ {
+  "id": "role-opened",
+  "kind": "page",
+  "drawn": "Workspace opened; choice recorded; Change job or shift",
+  "screen": "apps/web/components/hr/pay/RoleChoice.tsx:51",
+  "status": "built",
+  "backend": "POST /me/workspace",
+  "note": ""
+ }
+]

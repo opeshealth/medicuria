@@ -1,0 +1,155 @@
+{
+ "about": "Places that match the words 'Not connected' but are not a screen showing a missing service. tools/build_tracker.mjs skips them. Each entry: file (path under apps/web, regex), optional line (regex on the line), kind (honest-state | definition | wording | preview | by-design), reason.",
+ "entries": [
+  {
+   "file": "^components/reliability/Destinations\\.tsx$",
+   "kind": "honest-state",
+   "reason": "A backup destination's real reachability from the server (d.connected), not a missing service."
+  },
+  {
+   "file": "^lib/reliability/i18n\\.ts$",
+   "kind": "honest-state",
+   "reason": "Words for the backup destination's real connected / not connected state."
+  },
+  {
+   "file": "^components/audit/AuditWorkbench\\.tsx$",
+   "kind": "honest-state",
+   "reason": "The audit export's real signedObjectStatus NOT_CONNECTED returned by the server."
+  },
+  {
+   "file": "^components/integrations/labels\\.ts$",
+   "kind": "honest-state",
+   "reason": "Labels for the real ONLINE / OFFLINE state of an outside link."
+  },
+  {
+   "file": "^app/ui/catalog/",
+   "kind": "preview",
+   "reason": "UI catalogue previews of components, not a staff screen."
+  },
+  {
+   "file": "^components/records/connections-21\\.ts$",
+   "kind": "definition",
+   "reason": "Table of which records lists have a service; the screens render the gaps and are counted there."
+  },
+  {
+   "file": "^components/support-clinics/connections-18\\.ts$",
+   "kind": "definition",
+   "reason": "Table of which support lists have a service; counted where rendered."
+  },
+  {
+   "file": "^lib/hr/people/source\\.ts$",
+   "kind": "definition",
+   "reason": "Table of what the HR service serves; counted where rendered."
+  },
+  {
+   "file": "^components/(pharmacy|lab)/drawn/NotConnected\\.tsx$",
+   "kind": "definition",
+   "reason": "Shared NotConnected component definition."
+  },
+  {
+   "file": "^components/nursing/NurseNotConnected\\.tsx$",
+   "kind": "definition",
+   "reason": "Shared nurse NotConnected component definition."
+  },
+  {
+   "file": "^components/print/letterhead-model\\.ts$",
+   "kind": "honest-state",
+   "reason": "Printed letterhead QR placeholder when no verification service is configured for the hospital (install setting)."
+  },
+  {
+   "file": "(^|/)(i18n|[a-z-]*-i18n|text|words|[a-z-]*-text|labels)\\.ts$",
+   "kind": "wording",
+   "reason": "Pure wording table (English and French). The gap is counted where a screen renders it."
+  },
+  {
+   "file": "^components/app-shell/GlobalSearchModal\\.tsx$",
+   "line": "ordersNotConnected",
+   "kind": "wording",
+   "reason": "Search modal wording entry; order search is a real search scope gap tracked under 'app-shell'."
+  },
+  {
+   "file": "^components/dashboards/office/OfficeDashboard\\.tsx$",
+   "line": "!connected\\?",
+   "kind": "honest-state",
+   "reason": "Shown only when the session has no backend connection (real state)."
+  },
+  {
+   "file": "^components/dashboards/diagnostics/DiagnosticsDashboard\\.tsx$",
+   "line": "return <div className=\\{styles\\.gap\\}",
+   "kind": "definition",
+   "reason": "Body of the dashboard's own gap component; counted where it is used."
+  },
+  {
+   "file": "^components/identity-and-access/admin-it/ui\\.tsx$",
+   "line": "className=\\{css\\.nc\\}",
+   "kind": "definition",
+   "reason": "Body of the admin-IT NotConnected component."
+  },
+  {
+   "file": "^components/imaging-drawn/DrawnExtras\\.tsx$",
+   "line": "export const nc=",
+   "kind": "definition",
+   "reason": "Helper that builds the imaging notice text."
+  },
+  {
+   "file": "^components/stock-office/Stock360\\.tsx$",
+   "line": "const nc=",
+   "kind": "definition",
+   "reason": "Helper that builds the stock notice line."
+  },
+  {
+   "file": "^components/pharmacy/drawn/Pharmacy360\\.tsx$",
+   "line": "const gap=",
+   "kind": "definition",
+   "reason": "Helper that renders the pharmacy notice."
+  },
+  {
+   "file": "^components/lab/drawn/LabAnalyserSendout\\.tsx$",
+   "line": "<NotConnected lang=\\{lang\\} title=\\{title\\} reason=\\{why\\}/>",
+   "kind": "definition",
+   "reason": "Body of a local wrapper; counted where it is used."
+  },
+  {
+   "file": "^components/drawn-work/DrawnKit\\.tsx$",
+   "line": "p\\.notConnected\\?<NotConnected",
+   "kind": "definition",
+   "reason": "Shared FormDialog passes its notice through; counted where a form sets it."
+  },
+  {
+   "file": "^components/hr/pay/kit\\.tsx$",
+   "line": "role=\"note\"><Plug",
+   "kind": "definition",
+   "reason": "Body of the HR pay NotConnected component."
+  },
+  {
+   "file": "^components/dashboards/dw/dw\\.tsx$",
+   "line": "className=\\{m\\.nc\\}",
+   "kind": "definition",
+   "reason": "Body of the shared dw NotConnected component."
+  },
+  {
+   "file": "^components/patient-portal/PortalPublic\\.tsx$",
+   "line": "reportsNo|noticesNo",
+   "kind": "by-design",
+   "reason": "A public waiting-room screen keeps no register and receives no notices; nothing to connect."
+  },
+  {
+   "file": "^components/consultation/ConsultationDrawers\\.tsx$",
+   "line": "cvw-blood-why",
+   "kind": "by-design",
+   "reason": "Blood is ordered through the Blood request form; the field points there on purpose."
+  },
+  {
+   "file": "^components/registry/RegistrationForm\\.tsx$",
+   "line": "rg-share-why",
+   "kind": "by-design",
+   "reason": "Record sharing goes through the OHN Health ID link, not this form."
+  },
+  {
+   "file": "^components/imaging-drawn/ReportKit\\.tsx$",
+   "line": "PACS",
+   "kind": "by-design",
+   "reason": "Viewer tools live in the hospital's own PACS viewer."
+  }
+ ]
+}

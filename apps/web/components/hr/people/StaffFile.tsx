@@ -19,7 +19,7 @@ import {cellValue,fmtDate,useOrg,useRows} from "./lists";
 import {STAFF_STATUS} from "./StaffRegister";
 import {rememberResume} from "./Home";
 
-type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;terminationDate:string|null;version:number;contracts?:any[];history?:any[];changes?:any[]};
+type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;terminationDate:string|null;version:number;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
 type Profile={profile:Record<string,any>|null;credentials:any[]};
 export const TABS:[string,string,string,string][]=[["overview","LayoutDashboard","Overview","Vue d’ensemble"],["personal","User","Personal and family","Personnel et famille"],["education","School","Education and skills","Études et compétences"],["work","Briefcase","Work and career","Poste et carrière"],["time","CalendarClock","Timetable and shifts","Horaires et gardes"],["attendance","Clock","Attendance","Présences"],["leave","Umbrella","Leave","Congés"],["pay","Banknote","Pay and benefits","Paie et avantages"],["training","Award","Training and appraisal","Formation et évaluation"],["conduct","Gavel","Conduct","Discipline"],["health","HeartPulse","Health and safety","Santé et sécurité"],["documents","Folder","Documents","Documents"],["access","KeyRound","Access and assets","Accès et matériel"],["history","History","Timeline","Chronologie"]];
 export function tabsFor(role:Role,own:boolean):string[]{
@@ -175,7 +175,7 @@ export function StaffFile({id}:{id:string}){
     <p>{contacts?.workPhone||contacts?.personalPhone||"—"} &nbsp; {contacts?.workEmail||contacts?.personalEmail||"—"}</p>
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
    <div className="cx-row">
-    {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,!staffAdmin))}/>}
+    {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
@@ -236,7 +236,9 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard></>;
   case "personal":return <>
    <Two a={<DwCard title={t("Identity","Identité")}><DwKv rows={[[t("Family name","Nom"),s.familyName],[t("Given name","Prénom"),s.givenName],[t("Languages","Langues"),join(...(contacts?.languages??[]))]]}/>
-     <NotConnected reason={t("Sex, birth, nationality, identity card and marital status are not served by the HR service yet.","Sexe, naissance, nationalité, carte d’identité et situation familiale ne sont pas encore servis par le service RH.")}/></DwCard>}
+     <DwKv rows={[[t("Sex","Sexe"),s.identity?.sex==="MALE"?t("Male","Masculin"):s.identity?.sex==="FEMALE"?t("Female","Féminin"):t("Not recorded","Non renseigné")],
+      [t("Born","Né(e) le"),s.identity?.birthDate?fmtDate(String(s.identity.birthDate),lang):"—"],[t("Nationality","Nationalité"),s.identity?.nationality||"—"],
+      [t("Identity card","Carte d’identité"),s.identity?.idCard||"—"],[t("Marital status","Situation familiale"),({SINGLE:t("Single","Célibataire"),MARRIED:t("Married","Marié(e)"),DIVORCED:t("Divorced","Divorcé(e)"),WIDOWED:t("Widowed","Veuf, veuve"),SEPARATED:t("Separated","Séparé(e)")} as Record<string,string>)[String(s.identity?.maritalStatus??"")]??"—"]]}/></DwCard>}
     b={<DwCard title={t("Family and next of kin","Famille et proches")}><DwKv rows={[[t("Emergency contact","Personne à prévenir"),join(contacts?.emergencyName,contacts?.emergencyRelationship,contacts?.emergencyPhone)]]}/>
      <ExtraButtons tab="personal" env={env} p={p} staffId={s.id}/></DwCard>}/>
    {rc(t("Changes and dependants","Modifications et personnes à charge"),["profile","civil-changes","dependants"])}</>;

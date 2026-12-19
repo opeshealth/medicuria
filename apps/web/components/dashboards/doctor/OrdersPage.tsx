@@ -57,7 +57,7 @@ const TEXT={
   bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",bloodGo:"Ouvrir la banque de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
 } as const;
 /** The menu item's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
-export const ORDER_SCREENS=Object.freeze(["M08-S01","M08-S04","M08-S02","M08-S05","M08-S06","M08-S07","M11-S02","M11-S01","M12-S02","M15-S03","M15-S05","M15-S06"]);
+export const ORDER_SCREENS=Object.freeze(["M08-S01","M08-S04","M08-S02","M08-S05","M08-S06","M08-S07","M11-S02","M11-S01","M12-S02","M15-S03","M15-S05","M15-S06","M08-S03","M09-S01","M15-S04"]);
 const MEDICATION=SOURCES.find(s=>s.id==="medication")!,LAB=SOURCES.find(s=>s.id==="labResults")!;
 const parseMedication=(b:unknown)=>MEDICATION.parse(b) as MedicationOrder[]|null;
 const parseLab=(b:unknown)=>LAB.parse(b) as Result[]|null;

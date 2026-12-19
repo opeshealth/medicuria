@@ -1,0 +1,11 @@
+[
+ {
+  "id": "pl-design",
+  "kind": "list",
+  "drawn": "Approved patient list (table.list-rows, worded row actions)",
+  "screen": "apps/web/components (table.list-rows shared)",
+  "status": "built",
+  "backend": "n/a",
+  "note": "patient-list-improved.html is the chosen design; options files rejected. Emergency and reception lists use table.list-rows."
+ }
+]

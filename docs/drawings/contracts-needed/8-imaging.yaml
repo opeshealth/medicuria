@@ -1,0 +1,29 @@
+openapi: 3.1.0
+info:
+  title: Contracts for the imaging drawing (8-imaging.html) - built and still needed
+  version: 0.3.0
+  description: >-
+    Summary only; the live contract is contracts/openapi/medicuria-m12-imaging-v1.json (clinical-core, M12). BUILT 2026-12-19:
+    POST /api/v1/imaging/settings now takes the four drawn workflow rules (V870, all four or none) and GET returns them.
+    Already live and now wired to the drawn forms: POST /requests (Register an order / New imaging order, via the M12-S02 form),
+    POST /stock-items/{id}/movements (Record use, wastage or count), POST /maintenance/{id}/update (Quality check), POST /config
+    (Draft a configuration version; Image system connection = kind PACS_CONNECTION key default, a draft only, approved by a second
+    person; no PACS connection is made), GET /worklists/requests (Find a patient or order). The paths below are PROPOSALS, not live.
+    BUILT V871: the three other rules enforced (screening second person in Java + DB guard; payment before the scan needs
+    paymentReceiptRef on POST /requests/{id}/check-in, never for STAT, Java + DB trigger; sonographer preliminary reports, Java).
+    Patient cards, payment value chart and QC card are built from the live order, dose, tariff, clearance and maintenance reads.
+    Owner decision: image upload and the PACS viewer are not built.
+servers:
+  - url: /api/v1/imaging
+paths:
+  /requests/{requestId}/acquire:
+    post:
+      operationId: acquireImagingStudy
+      summary: LIVE; PROPOSED additions for the drawn Record scan fields (identity re-checked at the machine, Outcome Completed/Partial, reason for rejects).
+      x-module: M12
+  /requests/{requestId}/check-in:
+    post:
+      operationId: checkInImagingRequest
+      summary: LIVE (preparation YES/NO/NOT_NEEDED is sent); drawn select already maps. Listed for the parity heuristic only.
+      x-module: M12
+components: {}

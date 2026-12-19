@@ -25,6 +25,7 @@ import {refusal} from "../../../identity-and-access/AccessFrame";
 import {handOffActivePatient} from "../../../../lib/patient-context/active-patient";
 import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-intent";
 import {uuidV4} from "../../../../lib/uuid";
+import {showTime} from "../../../../lib/facility-profile";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
@@ -36,7 +37,7 @@ const T={
   evidence:"Where the signed consent is filed",interpreter:"Interpreter reference (when used)",withdrawal:"Withdrawal information reference",save:"Save consent",
   consentNote:"The consent is saved as a draft; a second authorised person verifies it against its proof before it applies.",invalid:"Check the fields marked as required.",
   consentDone:"Consent recorded as a draft. It applies once verified.",window:"The end must be after the start.",
-  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained: procedure, risks, alternatives",unknownPt:"Unknown emergency patient",unknownNc:"Not connected: a temporary unknown-patient record is created at emergency intake (Emergency), not from this drawer.",languageUsed:"Language used",langEn:"English",langFr:"French",
+  givenBy:"Given by",decision:"Decision",signed:"Signed",refused:"Refused",witness:"Witness",explained:"What was explained: procedure, risks, alternatives",unknownPt:"Unknown emergency patient",unknownNc:"Unknown patient: leave the name empty, choose the sex you see, then Register. The record is marked provisional (unidentified emergency patient) and goes to identity reconciliation.",unknownOn:"Registering an unknown emergency patient",unknownReason:"Registered, but the provisional reason was not recorded: ",languageUsed:"Language used",langEn:"English",langFr:"French",
   noField:"Not stored yet: the consent record has no place for this yet, so it is written on the signed form filed as evidence.",
   refusalNote:"A refusal is not saved by this form yet: the consent record has no decision field. Record the refusal on the signed form and file it as evidence; a second person verifies signed consents as drafts above.",
   recorded:"Recorded for this patient",recordedNone:"No consent recorded for this patient yet.",recordedFailed:"The recorded consents could not be read.",statusWord:"State",expiresWord:"Valid until",
@@ -49,7 +50,7 @@ const T={
   required:"Required",badDate:"Enter a past date.",badAge:"Enter a whole number of years (0 to 130).",
   recordTitle:"Open the health record",openRecord:"Open health record",recordNote:"The care chart opens on this patient. The address carries no identifier.",
   emergencyTitle:"Emergency access",perms:"Access needed",noPerms:"Your account may not ask for emergency access at this hospital.",permsFailed:"The emergency permissions could not be read.",
-  reason:"What you need and why (at least 10 characters)",pinAgain:"Your PIN again",pinShort:"Enter your PIN again (at least 4 digits).",pinNc:"Not connected: PIN re-check service.",review:"Privacy officer review (what the officer sees)",justified:"Justified",question:"Question it",reviewNc:"Not connected: the privacy officer reviews emergency access in the access review screen; no review service is reachable from this drawer.",concerned:"Patient concerned",ack:"I understand this is recorded under my name",
+  reason:"What you need and why (at least 10 characters)",pinAgain:"Your PIN again",pinShort:"Enter your PIN again (at least 4 digits).",pinNc:"Not connected: PIN re-check service.",review:"Privacy officer review (what the officer sees)",justified:"Justified",question:"Question it",reviewNc:"Your own emergency accesses and their review. Nobody reviews their own access: the privacy officer decides in the access review screen.",reviewPending:"Waiting for review",reviewDue:"Review due",reviewFailed:"Your emergency access history could not be read.",reviewNone:"You have no emergency access on record.",concerned:"Patient concerned",ack:"I understand this is recorded under my name",
   activate:"Open record now",confirm:"Activate emergency access on your own account? It is recorded and reviewed afterwards.",confirmYes:"Yes, activate",
   activated:"Emergency access is active for a short time. It is recorded and will be reviewed."},
  fr:{patient:"Patient",choose:"Choisissez un patient",noPatients:"Aucun patient n’est affiché sur la page. Recherchez d’abord le patient, puis rouvrez ceci.",cancel:"Annuler",
@@ -57,7 +58,7 @@ const T={
   evidence:"Où le consentement signé est classé",interpreter:"Référence de l’interprète (le cas échéant)",withdrawal:"Référence de l’information sur le retrait",save:"Enregistrer le consentement",
   consentNote:"Le consentement est enregistré comme brouillon ; une seconde personne habilitée le vérifie avec sa preuve avant qu’il s’applique.",invalid:"Vérifiez les champs obligatoires.",
   consentDone:"Consentement enregistré comme brouillon. Il s’applique une fois vérifié.",window:"La fin doit être après le début.",
-  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué : intervention, risques, alternatives",unknownPt:"Patient d’urgence inconnu",unknownNc:"Pas encore relié : un dossier temporaire de patient inconnu se crée à l’accueil des urgences, pas depuis ce tiroir.",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
+  givenBy:"Donné par",decision:"Décision",signed:"Signé",refused:"Refusé",witness:"Témoin",explained:"Ce qui a été expliqué : intervention, risques, alternatives",unknownPt:"Patient d’urgence inconnu",unknownNc:"Patient inconnu : laissez le nom vide, choisissez le sexe constaté, puis Enregistrer. Le dossier est marqué provisoire (patient d’urgence non identifié) et part au rapprochement d’identité.",unknownOn:"Enregistrement d’un patient d’urgence inconnu",unknownReason:"Enregistré, mais le motif provisoire n’a pas été enregistré : ",languageUsed:"Langue utilisée",langEn:"Anglais",langFr:"Français",
   noField:"Pas encore enregistré : le dossier de consentement n’a pas encore de place pour ceci ; il s’écrit sur le formulaire signé classé comme preuve.",
   refusalNote:"Un refus n’est pas encore enregistré par ce formulaire : le dossier de consentement n’a pas de champ de décision. Inscrivez le refus sur le formulaire signé et classez-le comme preuve ; une seconde personne vérifie les consentements signés comme brouillons ci-dessus.",
   recorded:"Enregistrés pour ce patient",recordedNone:"Aucun consentement enregistré pour ce patient pour l’instant.",recordedFailed:"Les consentements enregistrés n’ont pas pu être lus.",statusWord:"État",expiresWord:"Valable jusqu’au",
@@ -70,7 +71,7 @@ const T={
   required:"Obligatoire",badDate:"Saisissez une date passée.",badAge:"Saisissez un nombre entier d’années (0 à 130).",
   recordTitle:"Ouvrir le dossier de santé",openRecord:"Ouvrir le dossier de santé",recordNote:"Le dossier de soins s’ouvre sur ce patient. L’adresse ne contient aucun identifiant.",
   emergencyTitle:"Accès d’urgence",perms:"Accès nécessaire",noPerms:"Votre compte ne peut pas demander d’accès d’urgence dans cet hôpital.",permsFailed:"Les autorisations d’urgence n’ont pas pu être lues.",
-  reason:"Ce dont vous avez besoin et pourquoi (10 caractères minimum)",pinAgain:"Votre code PIN à nouveau",pinShort:"Saisissez à nouveau votre code PIN (au moins 4 chiffres).",pinNc:"Pas encore relié : service de revérification du code PIN.",review:"Revue du délégué à la protection des données (ce qu’il voit)",justified:"Justifié",question:"Le contester",reviewNc:"Pas encore relié : le délégué à la protection des données revoit les accès d’urgence dans l’écran de revue des accès ; aucun service de revue n’est joignable depuis ce tiroir.",concerned:"Patient concerné",ack:"Je comprends que ceci est enregistré à mon nom",
+  reason:"Ce dont vous avez besoin et pourquoi (10 caractères minimum)",pinAgain:"Votre code PIN à nouveau",pinShort:"Saisissez à nouveau votre code PIN (au moins 4 chiffres).",pinNc:"Pas encore relié : service de revérification du code PIN.",review:"Revue du délégué à la protection des données (ce qu’il voit)",justified:"Justifié",question:"Le contester",reviewNc:"Vos propres accès d’urgence et leur revue. Personne ne revoit son propre accès : le délégué décide dans l’écran de revue des accès.",reviewPending:"En attente de revue",reviewDue:"Revue attendue avant",reviewFailed:"Votre historique d’accès d’urgence n’a pas pu être lu.",reviewNone:"Aucun accès d’urgence enregistré à votre nom.",concerned:"Patient concerné",ack:"Je comprends que ceci est enregistré à mon nom",
   activate:"Ouvrir le dossier maintenant",confirm:"Activer un accès d’urgence sur votre propre compte ? Il est enregistré puis revu.",confirmYes:"Oui, activer",
   activated:"L’accès d’urgence est actif pour une courte durée. Il est enregistré et sera revu."}
 } as const;
@@ -144,10 +145,11 @@ type Dup=null|"checking"|"failed"|"noName"|{patientId:string;name:string|null;do
 export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
  const [v,setV]=useState({name:"",birth:"KNOWN" as "KNOWN"|"ESTIMATED_AGE"|"UNKNOWN",dob:"",age:"",sex:"" as ""|"male"|"female",language:lang as string,cleared:false});
+ const [unknown,setUnknown]=useState(false);
  const [dup,setDup]=useState<Dup>(null),[errors,setErrors]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[done,setDone]=useState<string|null>(null);
  const run=useRef(0),command=useRef<{key:string;id:string}|null>(null);
  const set=<K extends keyof typeof v>(k:K)=>(value:(typeof v)[K])=>{const identity=k==="name"||k==="dob"||k==="birth";
-  if(identity){run.current++;setDup(null);}setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
+  if(identity){run.current++;setDup(null);}if(k==="name"&&value)setUnknown(false);setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:""}));};
  const check=async()=>{const name=v.name.trim();if(name.length<2||/\d/.test(name)){setDup("noName");return;}
   const n=++run.current;setDup("checking");setV(s=>({...s,cleared:false}));
   const dob=v.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"";
@@ -163,17 +165,22 @@ export function RegisterDrawer({lang,onClose,onDone}:{lang:Lang;onClose:()=>void
   if(v.birth==="KNOWN"&&(!/^\d{4}-\d{2}-\d{2}$/.test(v.dob)||v.dob>today))e.dob=v.dob?t.badDate:t.required;
   if(v.birth==="ESTIMATED_AGE"&&(!/^\d{1,3}$/.test(v.age.trim())||Number(v.age)>130))e.age=v.age?t.badAge:t.required;
   if(v.sex!=="male"&&v.sex!=="female")e.sex=t.sexNeeded;
-  setErrors(e);if(Object.keys(e).length||!Array.isArray(dup)||!v.cleared)return;
-  const payload={legalName:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
-   birthInformation:v.birth,language:v.language,administrativeSex:v.sex,duplicateReviewCleared:v.cleared};
+  setErrors(e);if(Object.keys(e).length||(!unknown&&(!Array.isArray(dup)||!v.cleared)))return;
+  // Unknown emergency patient: no name to compare, so there is no duplicate search; the record is marked provisional below and reconciled later.
+  const payload={legalName:unknown?null:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
+   birthInformation:unknown?"UNKNOWN":v.birth,language:v.language,administrativeSex:v.sex,duplicateReviewCleared:unknown?true:v.cleared};
   const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
   setBusy(true);setFailure("");
   const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
   setBusy(false);
   if(!r.ok){if(r.error==="administrative_sex_required")setErrors({sex:t.sexNeeded});else setFailure(t.notRegistered+r.error);return;}
+  if(unknown){// Same commandId rule as Registry: one key per patient and reason, so a retry never records the reason twice.
+   const reasonKey=uuidV4();const pr=await bff("registry","POST","provisional-reason/"+r.data.patientId,{body:{commandId:reasonKey,reason:"UNIDENTIFIED"},idempotencyKey:reasonKey});
+   if(!pr.ok)setFailure(t.unknownReason+pr.error);}
   setDone(r.data.patientId);onDone(t.registered);};
  return <Drawer title={t.registerTitle} onClose={onClose} lang={lang}>
-  <Acts><Btn icon={UserX} why={t.unknownNc}>{t.unknownPt}</Btn></Acts>
+  <Acts><Btn icon={UserX} onClick={()=>{setUnknown(true);setV(s=>({...s,name:"",birth:"UNKNOWN",cleared:false}));setDup(null);}}>{t.unknownPt}</Btn></Acts>
+  <p role="status">{unknown?t.unknownOn+". ":""}{t.unknownNc}</p>
   {done?<><p role="status">{t.registered}</p><Acts>
    <PatientTaskLink screen="M01-S03" patient={done} className={cx.sm+" "+cx.p}>{t.openProfile}</PatientTaskLink>
    <Btn icon={X} onClick={onClose}>{t.cancel}</Btn></Acts></>:
@@ -220,6 +227,10 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
  const [perms,setPerms]=useState<string[]|null|"failed">(null);
  const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false);
  const [confirming,setConfirming]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ type Mine={grant_id:string;reason:string;granted_at:string;review_status:string|null;review_deadline:string|null;review_note:string|null};
+ const [mine,setMine]=useState<Mine[]|null|"failed">(null);
+ // Own emergency accesses only: without REVIEW the server returns the caller's rows (actor_id = me).
+ useEffect(()=>{let live=true;void accessCall<{items:Mine[]}>("GET","break-glass",{base:SCREENS}).then(r=>{if(live)setMine(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
  useEffect(()=>{let live=true;void accessCall<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(live)setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
   const ok=picked.length>0&&reason.trim().length>=10&&ack;
  const activate=async()=>{setBusy(true);setError("");
@@ -245,6 +256,8 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
    </div>
   </form>
   <section className={cx.full} aria-label={t.review}><h3>{t.review}</h3><p>{t.reviewNc}</p>
+   {mine===null?<p role="status">…</p>:mine==="failed"?<p role="alert">{t.reviewFailed}</p>:mine.length===0?<p>{t.reviewNone}</p>:
+    <ul>{mine.slice(0,5).map(m=><li key={m.grant_id}>{showTime(m.granted_at)}: {m.reason}. {m.review_status&&m.review_status!=="PENDING"?m.review_status+(m.review_note?" ("+m.review_note+")":""):t.reviewPending+(m.review_deadline?" ("+t.reviewDue+" "+showTime(m.review_deadline)+")":"")}</li>)}</ul>}
    <Acts><Btn icon={Check} why={t.reviewNc}>{t.justified}</Btn><Btn icon={Flag} why={t.reviewNc}>{t.question}</Btn></Acts></section>
  </Drawer>;
 }

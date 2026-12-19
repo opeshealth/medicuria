@@ -1,0 +1,79 @@
+package org.medicuria.longitudinal;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.sql.*;
+import java.time.*;
+import java.time.temporal.TemporalAdjusters;
+import java.util.*;
+import java.util.function.Function;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * GET /api/v1/clinical/consultations/summary for the clinician's Consultations page (M05, contract medicuria-m05-consultation-summary-v1).
+ * Requires note.read. Two grouped counts for the signed-in clinician, in their facility and care scope, with days in the hospital's time zone:
+ *   diagnosesThisMonth  ACTIVE diagnoses they recorded since the first day of this month, by code (top 10)
+ *   consultationsThisWeek  encounters with a note they signed, by day since Monday of this week (seven entries, Monday first)
+ * Counts only: no patient identifier leaves this read. An empty care scope gives zero counts.
+ */
+public final class ConsultationSummaryHttpHandler implements HttpHandler {
+ public static final String PATH="/api/v1/clinical/consultations/summary";
+ static final int TOP=10;
+ private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
+ private final BearerAdmission bearer;private final Connections connections;private final Function<TrustedAccessContext,ZoneId> zone;private final Clock clock;
+
+ /** A database connection scoped to the caller (row-level security set for their tenant and facility). */
+ @FunctionalInterface public interface Connections { Connection open(TrustedAccessContext actor)throws SQLException; }
+
+ public ConsultationSummaryHttpHandler(BearerAdmission bearer,Connections connections,Function<TrustedAccessContext,ZoneId> zone,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
+ }
+ public static boolean handles(String rawPath){return PATH.equals(rawPath);}
+ private static void problem(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ static String json(String s){
+  if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
+  for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");default->{if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}
+  return b.append('"').toString();
+ }
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   if(!PATH.equals(uri.getRawPath())||uri.getRawFragment()!=null||uri.getRawQuery()!=null){problem(x,uri.getRawQuery()!=null?400:404,uri.getRawQuery()!=null?"invalid_request":"not_found",rid);return;}
+   if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
+   Instant now=clock.instant();
+   var id=bearer.admit(h,now);
+   if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
+   var actor=id.get();
+   if(!actor.capabilities().contains("note.read")){problem(x,403,"forbidden",rid);return;}
+   ZoneId z=zone.apply(actor);
+   LocalDate today=now.atZone(z).toLocalDate(),monday=today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),first=today.withDayOfMonth(1);
+   Instant monthStart=first.atStartOfDay(z).toInstant(),weekStart=monday.atStartOfDay(z).toInstant();
+   long[] days=new long[7];var diagnoses=new StringBuilder();
+   if(!actor.permittedPatientIds().isEmpty()){
+    try(Connection c=connections.open(actor)){
+     Array scope=c.createArrayOf("uuid",actor.permittedPatientIds().toArray());
+     try(PreparedStatement p=c.prepareStatement("SELECT code_system,code,max(display),count(*) FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND recorded_by=? AND status='ACTIVE' AND recorded_at>=? AND patient_id=ANY(?) GROUP BY code_system,code ORDER BY count(*) DESC,code LIMIT "+TOP)){
+      p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setTimestamp(4,Timestamp.from(monthStart));p.setArray(5,scope);
+      try(ResultSet r=p.executeQuery()){int n=0;while(r.next()){if(n++>0)diagnoses.append(',');
+       diagnoses.append("{\"codeSystem\":").append(json(r.getString(1))).append(",\"code\":").append(json(r.getString(2))).append(",\"display\":").append(json(r.getString(3))).append(",\"count\":").append(r.getLong(4)).append('}');}}
+     }
+     try(PreparedStatement p=c.prepareStatement("SELECT encounter_id,min(signed_at) FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at IS NOT NULL AND signed_at>=? AND patient_id=ANY(?) GROUP BY encounter_id")){
+      p.setQueryTimeout(10);p.setObject(1,actor.tenantId());p.setObject(2,actor.facilityId());p.setObject(3,actor.actorId());p.setTimestamp(4,Timestamp.from(weekStart));p.setArray(5,scope);
+      try(ResultSet r=p.executeQuery()){while(r.next()){int d=r.getTimestamp(2).toInstant().atZone(z).getDayOfWeek().getValue()-1;days[d]++;}}
+     }
+     c.rollback();
+    }
+   }
+   var week=new StringBuilder();
+   for(int d=0;d<7;d++){if(d>0)week.append(',');week.append("{\"day\":\"").append(monday.plusDays(d)).append("\",\"count\":").append(days[d]).append('}');}
+   ClinicalResponse.send(x,200,"{\"zone\":"+json(z.getId())+",\"monthStart\":\""+first+"\",\"weekStart\":\""+monday+"\",\"diagnosesThisMonth\":["+diagnoses+"],\"consultationsThisWeek\":["+week+"]}",rid);
+  }catch(SQLException|RuntimeException e){problem(x,503,"unavailable",rid);}
+ }
+}

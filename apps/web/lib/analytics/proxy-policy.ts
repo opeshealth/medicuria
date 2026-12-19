@@ -26,7 +26,9 @@ const POST_ROUTES = [
  "stat-reports", `stat-reports/${uuid}/(?:content|ready|decision|submission|acknowledgement|revision)`,
  "stat-manual-entries", `stat-manual-entries/${uuid}/review`, "stat-corrections", `stat-corrections/${uuid}/resolution`,
  // A new version of an official form and its activation (m28:stat_template_manage); the DHIS2 file taken to upload and what DHIS2 answered (m28:stat_submit).
- "stat-templates", `stat-templates/${uuid}/activation`, `stat-reports/${uuid}/transmission`, `stat-reports/${uuid}/transmission/${uuid}/outcome`
+ "stat-templates", `stat-templates/${uuid}/activation`, `stat-reports/${uuid}/transmission`, `stat-reports/${uuid}/transmission/${uuid}/outcome`,
+ // Drawing 18: stop or start a report schedule (m28:schedule_manage), stop offering a report (m28:report_manage), retire an indicator (m28:metric_manage).
+ `schedules/${uuid}/enabled`, `reports/${uuid}/retirement`, `metrics/${uuid}/retirement`
 ].map(re);
 // A statistical report carries its snapshot of rows, which is larger than every other request body.
 const SNAPSHOT_ROUTE = re(`stat-reports(?:/${uuid}/(?:content|revision))?`);

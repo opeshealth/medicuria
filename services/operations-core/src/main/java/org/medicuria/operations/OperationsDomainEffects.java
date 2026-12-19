@@ -87,7 +87,7 @@ final class OperationsDomainEffects {
    case "SUBMIT" -> ProcurementGuards.onSubmit(jdbc,item);
    case "APPROVE" -> ProcurementGuards.onApprove(jdbc,item);
    case "ORDER" -> {
-    UUID supplier=ref(item,"supplierRef");
+    UUID supplier=item.fields().get("supplierRef")!=null?ref(item,"supplierRef"):ProcurementGuards.chosenSupplier(jdbc,item);
     Long qualified=jdbc.queryForObject(
      "SELECT count(*) FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? "+
      "AND id=? AND module_id='M21' AND record_type='SUPPLIER' AND status='SUPPLIER_QUALIFIED'",

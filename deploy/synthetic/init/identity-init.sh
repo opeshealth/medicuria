@@ -12,7 +12,7 @@ H=${MEDICURIA_IDENTITY_DB_HOST:-postgres}
 DB=identity_synthetic_test
 hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 mkdir -p "$S/identity"
-for n in admin screens roster; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
+for n in admin screens roster overview; do [ -s "$S/identity/$n.pw" ] || hex > "$S/identity/$n.pw"; done
 chmod 600 "$S"/identity/*.pw
 row() { grep -v '^#' "$S/issuer/personas.txt" | awk -F'|' -v k="$1" '$1==k{print;exit}'; }
 sub() { row "$1" | cut -d'|' -f3; }
@@ -23,16 +23,19 @@ export PGPASSWORD=$(cat "$S/db/postgres_password")
 P="psql -h $H -U postgres -v ON_ERROR_STOP=1 -q"
 role() { $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='$1'" | grep -q 1 || $P -c "CREATE ROLE $1 $2"; }
 role medicuria_identity_owner "NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
-for r in medicuria_identity_admin_runtime medicuria_identity_m33_screens_runtime medicuria_identity_break_glass_runtime medicuria_identity_grant_feed_reader; do
+for r in medicuria_identity_admin_runtime medicuria_identity_m33_screens_runtime medicuria_identity_break_glass_runtime medicuria_identity_grant_feed_reader medicuria_identity_bg_overview_reader; do
   role "$r" "NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
 done
 login() { role "$1" "LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"; $P -c "ALTER ROLE $1 PASSWORD '$(cat "$S/identity/$2.pw")'"; }
 login medicuria_identity_web_admin admin
 login medicuria_identity_web_screens screens
 login medicuria_identity_roster roster
+login medicuria_identity_overview overview
 $P -c "GRANT medicuria_identity_admin_runtime TO medicuria_identity_web_admin WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
 $P -c "GRANT medicuria_identity_m33_screens_runtime, medicuria_identity_break_glass_runtime TO medicuria_identity_web_screens WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
 $P -c "GRANT medicuria_identity_grant_feed_reader TO medicuria_identity_roster WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+# Director emergency-access overview, read by the identity deployable (staff-signin): execute-only on read_break_glass_overview.
+$P -c "GRANT medicuria_identity_bg_overview_reader TO medicuria_identity_overview WITH ADMIN FALSE, INHERIT TRUE, SET TRUE"
 $P -tAc "SELECT 1 FROM pg_database WHERE datname='$DB'" | grep -q 1 || $P -c "CREATE DATABASE $DB OWNER medicuria_identity_owner"
 D="$P -d $DB"
 $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_identity_owner"
@@ -40,18 +43,20 @@ $D -c "CREATE SCHEMA IF NOT EXISTS medicuria_identity AUTHORIZATION medicuria_id
 # It is the one file here that cannot be applied twice, so it is applied only when its table is absent.
 $D -tAc "SELECT to_regclass('medicuria_identity.staff_sessions') IS NOT NULL" | grep -q t || $D -f /services/identity/db/staff_sessions_v1.sql
 for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
-         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1; do
+         hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1; do
   $D -c "SET ROLE medicuria_identity_owner" -f "/services/identity/db/$f.sql"
 done
 $D <<SQL
 REVOKE ALL ON DATABASE $DB FROM PUBLIC;
-GRANT CONNECT ON DATABASE $DB TO medicuria_identity_web_admin, medicuria_identity_web_screens, medicuria_identity_roster;
+GRANT CONNECT ON DATABASE $DB TO medicuria_identity_web_admin, medicuria_identity_web_screens, medicuria_identity_roster, medicuria_identity_overview;
 SQL
 $P -tAc "SELECT 1 FROM pg_roles WHERE rolname='medicuria_backup_reader'" | grep -q 1 && $P -c "GRANT CONNECT ON DATABASE $DB TO medicuria_backup_reader"
 
 # Who may do what on the demo. Synthetic people only; a hospital names its own through the commissioning procedure.
 # Emergency access: doctors and nurses may ask; the access reviewer and the privacy reviewer review.
 ADMIN=$(sub itadmin); REVIEWER=$(sub identityreviewer); PRIVACY=$(sub privacyreviewer)
+# Emergency-access overview (see only, no review power): the hospital director and the acting director.
+DIRECTORS="$(sub hospitaldirector) $(sub actingdirector)"
 V="now()+interval '1 year'"
 {
   echo "SET ROLE medicuria_identity_owner; SELECT set_config('medicuria.cell','$CELL',false);"
@@ -64,6 +69,7 @@ V="now()+interval '1 year'"
   for k in clinician prescriber surgeon specialtyclinician wardnurse triagenurse marnurse theatrenurse; do
     a=$(sub "$k"); [ -n "$a" ] && echo "INSERT INTO medicuria_identity.bg_authorities VALUES('$CELL','$FAC','$a',true,false,true,$V) ON CONFLICT DO NOTHING;"
   done
+  for a in $DIRECTORS; do echo "INSERT INTO medicuria_identity.bg_authorities(cell_id,facility_id,actor_id,can_request,can_review,active,valid_until,can_view_overview) VALUES('$CELL','$FAC','$a',false,false,true,$V,true) ON CONFLICT (cell_id,facility_id,actor_id) DO UPDATE SET can_view_overview=true;"; done
   echo "INSERT INTO medicuria_identity.bg_eligible_permissions VALUES('$CELL','clinical:emergency-patient-access') ON CONFLICT DO NOTHING;"
 } | $D >/dev/null
 
@@ -72,5 +78,14 @@ if [ -f "$S/web/service.env" ]; then
   sed -i '/MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL/d;/MEDICURIA_IDENTITY_ADMIN_DATABASE_URL/d' "$S/web/service.env"
   echo "export MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL='postgresql://medicuria_identity_web_screens:$(cat "$S/identity/screens.pw")@$H:5432/$DB'" >> "$S/web/service.env"
   echo "export MEDICURIA_IDENTITY_ADMIN_DATABASE_URL='postgresql://medicuria_identity_web_admin:$(cat "$S/identity/admin.pw")@$H:5432/$DB'" >> "$S/web/service.env"
+fi
+# The identity deployable (staff-signin) reads the overview with its own execute-only login.
+if [ -d "$S/staff-signin" ]; then
+  f="$S/staff-signin/identity.env"
+  { echo "export MEDICURIA_SIGNIN_IDENTITY_JDBC_URL='jdbc:postgresql://$H:5432/$DB'"; echo "export MEDICURIA_SIGNIN_IDENTITY_DB_USER='medicuria_identity_overview'";
+    echo "export MEDICURIA_SIGNIN_IDENTITY_DB_PASSWORD='$(cat "$S/identity/overview.pw")'";
+    # Staff account and role lifecycle (StaffAdminController): the screens login, which may SET ROLE medicuria_identity_m33_screens_runtime only.
+    echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_JDBC_URL='jdbc:postgresql://$H:5432/$DB'"; echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_USER='medicuria_identity_web_screens'";
+    echo "export MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_PASSWORD='$(cat "$S/identity/screens.pw")'"; } > "$f"; chmod 600 "$f"; chown 10001:10001 "$f"
 fi
 echo "identity database ready: $DB (cell $CELL)"

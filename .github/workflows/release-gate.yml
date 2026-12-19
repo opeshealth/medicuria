@@ -1,0 +1,49 @@
+name: release-gate
+
+# Fast checks every pull request to main must pass before it can be released.
+# See docs/operations/RELEASE-AND-DEPLOY.md.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Fetch main for migration comparison
+        run: git fetch --no-tags origin main:refs/remotes/origin/main
+      - name: Migration numbering (unique, above main, merged never edited)
+        run: python tools/check_migration_order.py --base origin/main
+      - name: Module boundaries
+        run: python tools/check_module_boundaries.py
+      - name: No hardcoded hospital settings
+        run: python tools/check_hardcoded_settings.py
+      - name: Facility settings register is current
+        run: python tools/build_facility_settings.py --check
+      - name: Module acceptance records
+        run: python tools/verify_module_acceptance.py
+      - name: Job menus are current
+        run: node tools/build_job_menus.mjs --check
+      - name: Install JavaScript workspaces
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile shared UX-core contracts
+        run: npm run build --workspace packages/ux-core
+      - name: Web TypeScript
+        run: npm exec --workspace apps/web -- tsc --noEmit

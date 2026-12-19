@@ -1,0 +1,130 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M05 consultation summary",
+  "version": "1.0.0",
+  "description": "Grouped counts for the signed-in clinician's Consultations page. diagnosesThisMonth: ACTIVE encounter_diagnoses the caller recorded since the first day of this month (hospital time zone), grouped by code, top 10. consultationsThisWeek: encounters with a note the caller signed (note_signature_worklist_index.signed_at, V513), by day from Monday of this week, seven entries. Scope from the verified bearer: caller's tenant, facility and care scope. Counts only; no patient identifier."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "opaque"
+   }
+  }
+ },
+ "security": [
+  {
+   "bearerAuth": []
+  }
+ ],
+ "paths": {
+  "/api/v1/clinical/consultations/summary": {
+   "get": {
+    "operationId": "getMyConsultationSummary",
+    "x-capability": "note.read",
+    "responses": {
+     "200": {
+      "description": "Counts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "zone",
+          "monthStart",
+          "weekStart",
+          "diagnosesThisMonth",
+          "consultationsThisWeek"
+         ],
+         "properties": {
+          "zone": {
+           "type": "string"
+          },
+          "monthStart": {
+           "type": "string",
+           "format": "date"
+          },
+          "weekStart": {
+           "type": "string",
+           "format": "date"
+          },
+          "diagnosesThisMonth": {
+           "type": "array",
+           "maxItems": 10,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "codeSystem",
+             "code",
+             "display",
+             "count"
+            ],
+            "properties": {
+             "codeSystem": {
+              "type": "string"
+             },
+             "code": {
+              "type": "string"
+             },
+             "display": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "count": {
+              "type": "integer",
+              "minimum": 0
+             }
+            }
+           }
+          },
+          "consultationsThisWeek": {
+           "type": "array",
+           "minItems": 7,
+           "maxItems": 7,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "day",
+             "count"
+            ],
+            "properties": {
+             "day": {
+              "type": "string",
+              "format": "date"
+             },
+             "count": {
+              "type": "integer",
+              "minimum": 0
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A query string or forbidden header was sent"
+     },
+     "401": {
+      "description": "No verified bearer"
+     },
+     "403": {
+      "description": "Caller lacks note.read"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
+   }
+  }
+ }
+}

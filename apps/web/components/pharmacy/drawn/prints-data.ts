@@ -72,7 +72,9 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const outs=(d.summary?.controlledOuts as Row[]|undefined)??[];
    const bals=(d.summary?.controlled as Row[]|undefined)??[];
    return {head:["Médicament · Medicine","Lot · Batch","Patient","Sortie · Out","Par · By","Témoin · Witness"],
-    rows:outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),s(x.quantity)+" "+s(x.unit),s(x.handedOverBy)?short(x.handedOverBy):"—",s(x.witnessId)?short(x.witnessId):"—"]),
+    rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),s(x.quantity)+" "+s(x.unit),s(x.handedOverBy)?short(x.handedOverBy):"—",s(x.witnessId)?short(x.witnessId):"—"]),
+     // Stock movements of controlled medicines (receipts, returns, adjustments) with the second person who approved them.
+     ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),s(x.movementType)+" · "+(s(x.sourceRef)||s(x.reasonCode)||"—"),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+s(x.quantity)+" "+s(x.unit),s(x.proposedBy)?short(x.proposedBy):"—",s(x.witnessId)?short(x.witnessId):"—"])],
     second:{head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),`${s(b.available)} ${s(b.unit)}`])}};}
   case "moves":{
    return {head:["N°","Type","Médicament · Medicine","Qté · Qty","Motif · Reason","Par · By","État · State"],

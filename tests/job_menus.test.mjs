@@ -2,7 +2,7 @@
 // Owner rule, 2026-12-10: no screen, tab, report or document may go missing when accounts and dashboards are merged.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { DEMO_ROLES, JOB_ROLES, PICKER_ROLES, SIGN_IN_ROLES, demoRole } from "../apps/web/lib/demo-login.mjs";
 import roleNav, { dashboardProfile } from "../apps/web/lib/app-shell/role-nav.mjs";
@@ -76,12 +76,15 @@ test("each job has one home, one menu, a card for the job and one for a second p
   assert.ok(jobCards.filter((c) => c.second).every((c) => demoRole(c.id)?.second), "second persons still sign in on the server");
 });
 
-test("the sign-in page offers only the primary jobs and the patient portal", () => {
+test("the sign-in page offers only the drawn roles (owner 2026-12-19)", () => {
   const ui = readFileSync("apps/web/app/login/LoginRolePicker.tsx", "utf8");
-  const quick = ui.slice(ui.indexOf("const QUICK_ROLES"), ui.indexOf("];", ui.indexOf("const QUICK_ROLES"))).match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
-  for (const id of quick) assert.ok(id === "patient" || jobCards.some((c) => c.id === id && !c.second), id);
   assert.doesNotMatch(ui, /isExtra|<details/);
-  assert.deepEqual(PICKER_ROLES.map((r) => r.id).sort(), [...jobCards.filter((c) => !c.second).map((c) => c.id), "patient"].sort());
-  assert.equal(PICKER_ROLES.length, 39);
-  assert.match(ui, /ICONS\[role\.like \?\? role\.id\]/);
+  const drawn = JSON.parse(readFileSync("apps/web/lib/demo-signin-drawn-roles.json", "utf8"));
+  const listed = drawn.drawings.flatMap((d) => d.roles);
+  assert.equal(new Set(listed).size, listed.length, "each role is listed once");
+  for (const id of listed) assert.ok(SIGN_IN_ROLES.some((r) => r.id === id), id + " is a real sign-in role");
+  for (const d of drawn.drawings) assert.ok(existsSync("docs/drawings/" + d.drawing), d.drawing);
+  assert.deepEqual(PICKER_ROLES.map((r) => r.id), listed);
+  for (const c of jobCards.filter((c) => !c.second)) assert.ok(listed.includes(c.id) || drawn.hidden[c.id], c.id + " is listed or hidden with a reason");
+  for (const c of jobCards) assert.ok(demoRole(c.id), c.id + " still signs in on the server");
 });

@@ -53,6 +53,12 @@ public interface ReleaseAuthority {
 
  /** Fails, with no effect at M08, when this actor cannot call M08 at all. Called before any state is committed. */
  default void preflight(Actor actor){}
+ /**
+  * Allergy assessment of one patient as shown on the queue (drawn chip Has allergy): HAS_ALLERGIES, NO_KNOWN_ALLERGIES, NOT_ASSESSED, or
+  * UNKNOWN when the clinical allergy read is not configured, refuses, or fails. Fails closed: UNKNOWN is never read as "no allergy".
+  * Display only; the automatic allergy check at release (M08) is unchanged.
+  */
+ default String allergyState(Actor actor,UUID patient){return "UNKNOWN";}
  /** Idempotent per command id: a repeat returns the same ticket. */
  Ticket requestTicket(Actor actor,TicketRequest request);
  /** One use. M08 locks safety state then order and records the decision: the protocol's serialization point. */

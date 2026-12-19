@@ -1,8 +1,18 @@
 #!/usr/bin/env node
-// Build tracker: counts, per area of the web app, the places that still say "Not connected"
-// (English or French), straight from the code, and writes docs/handover/BUILD-TRACKER.md.
+// Build tracker: counts, per area of the web app, the places where a screen shows a missing-service
+// notice ("Not connected"), straight from the code, and writes docs/handover/BUILD-TRACKER.md.
 // Run: node tools/build_tracker.mjs            (writes the file)
 //      node tools/build_tracker.mjs --print    (prints only)
+//      node tools/build_tracker.mjs --gaps     (prints every counted line)
+//
+// Honest counting (19 December 2026). A matching line is a REAL gap only when it renders a
+// NotConnected notice or carries an English "Not connected: <reason>" literal on a screen. Not counted:
+//   - comments, imports and exports, component and type definitions;
+//   - French-only lines (the English line of the same notice is counted once);
+//   - short labels such as notConnected:"Not connected" (the gap is counted where a reason is given);
+//   - notices rendered only when a read is denied, refused or failed (honest state);
+//   - files and lines listed in docs/handover/tracker-not-gaps.json (real server states, definition
+//     tables, pure wording tables, previews), each with its reason.
 // The stage of each piece of work (assigned, built, merged, demo, live) is kept by hand in
 // docs/handover/build-stages.json and merged into the report.
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
@@ -10,8 +20,11 @@ import { join, relative, sep } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const WEB = join(ROOT, "apps", "web");
-const PATTERN = /Not connected|notConnected|NotConnected|Pas encore reli/g;
+const PATTERN = /Not connected|notConnected|NotConnected|Pas encore reli/;
+const EN = /Not connected|notConnected|NotConnected/;
 const SKIP = /(\.test\.|node_modules|\.next)/;
+const allow = JSON.parse(readFileSync(join(ROOT, "docs", "handover", "tracker-not-gaps.json"), "utf8")).entries
+  .map((e) => ({ ...e, fileRe: new RegExp(e.file), lineRe: e.line ? new RegExp(e.line) : null }));
 
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {
@@ -24,22 +37,53 @@ function walk(dir, out) {
   return out;
 }
 
-function areaOf(file) {
-  const parts = relative(WEB, file).split(sep);
-  // components/dashboards/<role>/... is split by role; everything else by its first folder
+function areaOf(rel) {
+  const parts = rel.split("/");
   if (parts[1] === "dashboards" && parts.length > 3) return `${parts[0]}/dashboards/${parts[2]}`;
   return parts.slice(0, 2).join("/");
 }
 
+/** Returns null for a real gap, otherwise the kind of non-gap. */
+export function classify(rel, line) {
+  const s = line.trim();
+  for (const a of allow) if (a.fileRe.test(rel) && (!a.lineRe || a.lineRe.test(line))) return a.kind;
+  if (/^(\/\/|\*|\/\*\*?)/.test(s)) return "comment";
+  if (/^(import|export\s*\{|export\s+type)\b/.test(s)) return "definition";
+  if (/(function|const|let|class|interface|type)\s+\w*NotConnected\w*\s*[=(:<{]/.test(s)) return "definition";
+  if (/\bnotConnected\w*\??\s*:\s*(string|boolean|null|undefined|\w+\s*\|)/.test(s) && !/["'`]/.test(s)) return "definition";
+  if (!EN.test(line)) return "french";
+  // Shown only when a real read was refused or failed: an honest state, not a missing service.
+  if (/(denied|refused|failed|unavailable)["'`]?\s*(\|\||&&|\)|\?)/.test(line) && /<\w*NotConnected\b/.test(line) && !/Not connected( yet)?\s*:/.test(line)) return "honest-state";
+  // A bare label: no rendered component and no "Not connected...: reason" literal on the line.
+  const renders = /<\w*NotConnected\b(?!\w)/.test(line) || /\bnotConnected=\{(?!(null|undefined|false)\})/.test(line);
+  const reason = /Not connected( yet)?\s*[:.]\s*\S/.test(line) || /Not connected( yet)?["'`]?\s*\)/.test(line) && /why|reason|hint/i.test(line);
+  const uses = /[.\[]notConnected\w*\b|\bt\(["'][^"']*\.?(nc|notConnected)\b/.test(line) && !/^\s*\w+\s*:/.test(s);
+  if (renders || reason || uses) return null;
+  return "label";
+}
+
 const areas = new Map();
+const excluded = new Map();
+const gapLines = [];
+let rawTotal = 0;
 for (const top of ["components", "lib", "app"]) {
   for (const f of walk(join(WEB, top), [])) {
-    const n = (readFileSync(f, "utf8").match(PATTERN) || []).length;
+    const rel = relative(WEB, f).split(sep).join("/");
+    const lines = readFileSync(f, "utf8").split(/\r?\n/);
+    let n = 0;
+    lines.forEach((line, i) => {
+      if (!PATTERN.test(line)) return;
+      rawTotal++;
+      const kind = classify(rel, line);
+      if (kind) { excluded.set(kind, (excluded.get(kind) ?? 0) + 1); return; }
+      n++;
+      gapLines.push(`${rel}:${i + 1}: ${line.trim().slice(0, 160)}`);
+    });
     if (!n) continue;
-    const a = areas.get(areaOf(f)) ?? { marks: 0, files: [] };
+    const a = areas.get(areaOf(rel)) ?? { marks: 0, files: [] };
     a.marks += n;
-    a.files.push(`${relative(WEB, f).split(sep).join("/")} (${n})`);
-    areas.set(areaOf(f), a);
+    a.files.push(`${rel} (${n})`);
+    areas.set(areaOf(rel), a);
   }
 }
 
@@ -49,16 +93,18 @@ const total = [...areas.values()].reduce((s, a) => s + a.marks, 0);
 const rows = [...areas.entries()].sort((x, y) => y[1].marks - x[1].marks);
 
 let md = `# Build tracker\n\nGenerated by \`node tools/build_tracker.mjs\` on ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC from the code on disk.\n\n`;
-md += `**"Not connected" marks still in the web app: ${total}** across ${rows.length} areas. A mark is a place where a drawn screen shows no real data yet. The goal is 0.\n\n`;
+md += `**Real gaps still in the web app: ${total}** across ${rows.length} areas. A real gap is a place where a screen shows a "Not connected" notice because no service answers yet. The goal is 0.\n\n`;
+md += `Lines that merely contain the words were ${rawTotal}; ${rawTotal - total} are not gaps: ${[...excluded.entries()].map(([k, v]) => `${k} ${v}`).join(", ")}. The excluded files and their reasons are listed in \`docs/handover/tracker-not-gaps.json\`.\n\n`;
 md += `## Work in progress and its stage\n\nStages: assigned → built → merged → demo → live. Kept by hand in \`docs/handover/build-stages.json\`.\n\n| Work | Stage | Notes |\n|---|---|---|\n`;
 for (const s of stages) md += `| ${s.work} | ${s.stage} | ${s.notes ?? ""} |\n`;
-md += `\n## Not connected, by area\n\n| Area | Marks | Files |\n|---|---:|---:|\n`;
+md += `\n## Real gaps, by area\n\n| Area | Gaps | Files |\n|---|---:|---:|\n`;
 for (const [k, a] of rows) md += `| ${k} | ${a.marks} | ${a.files.length} |\n`;
 md += `\n## Files\n\n`;
 for (const [k, a] of rows) md += `### ${k}\n\n${a.files.map((f) => `- ${f}`).join("\n")}\n\n`;
 
-if (process.argv.includes("--print")) console.log(md);
+if (process.argv.includes("--gaps")) console.log(gapLines.join("\n"));
+else if (process.argv.includes("--print")) console.log(md);
 else {
   writeFileSync(join(ROOT, "docs", "handover", "BUILD-TRACKER.md"), md);
-  console.log(`BUILD-TRACKER.md written: ${total} marks in ${rows.length} areas`);
+  console.log(`BUILD-TRACKER.md written: ${total} real gaps in ${rows.length} areas (${rawTotal} matching lines)`);
 }

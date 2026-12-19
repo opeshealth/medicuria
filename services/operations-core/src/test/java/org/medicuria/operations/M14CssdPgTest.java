@@ -143,6 +143,8 @@ final class M14CssdPgTest {
   assertEquals("m14_incident_kind_not_configured",code(()->records.reportIncident(nurse,caseId,cmd("kind","NOT_A_KIND","narrative","synthetic"))));
   assertEquals(1,((List<?>)records.caseIncidents(nurse,caseId).get("items")).size());
   assertEquals(1,((List<?>)records.incidentRegister(nurse,null).get("items")).size());
+  assertEquals(0,((List<?>)records.incidentRegister(nurse,null,1).get("items")).size());
+  assertEquals(1,((List<?>)records.incidentRegister(nurse,null,0).get("items")).size());
   assertThrows(WorkflowViolation.class,()->records.reportIncident(e.a(e.p2,Set.of("m14:read")),caseId,cmd("kind","OTHER","narrative","synthetic")));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_case_incidents SET narrative='changed' WHERE case_id=?",caseId));
   assertEquals("m14_implant_wrong_case_state",code(()->records.recordImplant(nurse,caseId,cmd("description","Synthetic plate","lotOrSerial","LOT-1"))));

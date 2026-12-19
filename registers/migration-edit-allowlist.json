@@ -1,0 +1,4 @@
+{
+  "description": "Migrations already merged to main that may still be edited. Each entry needs a path and a reason. Keep this empty: a merged migration is never edited, add a new one instead (AGENTS.md section 3).",
+  "allowed": []
+}

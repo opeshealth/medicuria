@@ -250,7 +250,7 @@
   "/api/v1/imaging/requests/{requestId}/screening-review": {
    "post": {
     "operationId": "reviewScreening",
-    "summary": "Reviewer decision on a referred screening; the reviewer is never the requester",
+    "summary": "Reviewer decision on a referred screening; the reviewer is never the requester V871: the requester may not review while the risky-screening second-person setting is on (default on).",
     "security": [
      {
       "bearerAuth": []
@@ -650,7 +650,7 @@
   "/api/v1/imaging/requests/{requestId}/reports": {
    "post": {
     "operationId": "draftReport",
-    "summary": "S06 new report draft, or an amendment draft of the latest verified version",
+    "summary": "S06 new report draft, or an amendment draft of the latest verified version V871: an ultrasound draft by a non-radiologist is refused (403) when the sonographer-preliminary-reports setting is off.",
     "security": [
      {
       "bearerAuth": []
@@ -1965,7 +1965,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply.",
+    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports.",
     "security": [
      {
       "bearerAuth": []
@@ -2000,7 +2000,7 @@
    },
    "post": {
     "operationId": "changeImagingSettings",
-    "summary": "Store a new imaging settings version (imaging:config-approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force.",
+    "summary": "Store a new imaging settings version (imaging:config-approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force. V870 adds the four drawn workflow rules (optional, all four together).",
     "security": [
      {
       "bearerAuth": []
@@ -2033,6 +2033,22 @@
          },
          "escalateToRoleCode": {
           "type": "string"
+         },
+         "riskyScreeningSecondPerson": {
+          "type": "boolean",
+          "description": "V870: a risky screening is reviewed by someone other than the requester (default true). Send all four together or none; none keeps the rules in force."
+         },
+         "onlyOrderingDoctorAcknowledges": {
+          "type": "boolean",
+          "description": "V870: only the ordering doctor may acknowledge a critical finding, even after escalation (default false). Send all four together or none; none keeps the rules in force."
+         },
+         "paymentBeforeScan": {
+          "type": "boolean",
+          "description": "V870: payment before the scan, never for emergencies (default false). Send all four together or none; none keeps the rules in force."
+         },
+         "sonographerPreliminaryReports": {
+          "type": "boolean",
+          "description": "V870: sonographer writes preliminary echography reports (default true). Send all four together or none; none keeps the rules in force."
          }
         },
         "additionalProperties": false
@@ -2272,7 +2288,7 @@
   "/api/v1/imaging/requests/{requestId}/check-in": {
    "post": {
     "operationId": "checkInImagingRequest",
-    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule.",
+    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT).",
     "security": [
      {
       "bearerAuth": []
@@ -2321,6 +2337,11 @@
          },
          "preparation": {
           "type": "string"
+         },
+         "paymentReceiptRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,63}$",
+          "description": "V871: cashier receipt number copied by reception. Required (409 payment_required) when the facility setting payment-before-scan is on and the order is not STAT; never changed once recorded."
          }
         },
         "additionalProperties": false

@@ -1,0 +1,53 @@
+[
+ {
+  "key": "m18.portalOpen",
+  "module": "M18",
+  "labelEn": "Patient portal open to patients",
+  "labelFr": "Portail ouvert aux patients",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "Industry default: portal on where installed; a hospital may close it. Two-person change. Install default from MEDICURIA_PORTAL_SETTING_*; changes kept in medicuria_portal.setting_changes (V319)."
+ },
+ {
+  "key": "m18.resultsReleaseHours",
+  "module": "M18",
+  "labelEn": "Release results to patients after (hours)",
+  "labelFr": "Publier les résultats aux patients après (heures)",
+  "type": "integer",
+  "default": 72,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "Common delayed-release practice (24-72 h) so the clinician can speak to the patient first; 72 h default. Install default from MEDICURIA_PORTAL_SETTING_*; changes kept in medicuria_portal.setting_changes (V319)."
+ },
+ {
+  "key": "m18.patientAppointmentRequests",
+  "module": "M18",
+  "labelEn": "Patients may ask for appointments",
+  "labelFr": "Les patients peuvent demander un rendez-vous",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/admin/settings",
+  "writeApi": "POST /api/v1/portal/admin/settings/changes (a second person approves at /changes/{id}/approve)",
+  "screenId": "M18-S07",
+  "permission": "m18:portal_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "Request only; staff confirm in scheduling (M02). Install default from MEDICURIA_PORTAL_SETTING_*; changes kept in medicuria_portal.setting_changes (V319)."
+ }
+]

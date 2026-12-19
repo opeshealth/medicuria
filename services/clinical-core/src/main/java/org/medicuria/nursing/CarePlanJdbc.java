@@ -297,6 +297,20 @@ public final class CarePlanJdbc {
   });
  }
 
+ /** 3-nurse.html Reports > Ward "Care plans" ring: how many plans of the caller's facility are in each status. Row-level security scopes
+  *  the rows to the session's tenant and facility; nothing about a patient is returned, only counts. */
+ public List<Map<String,Object>> statusCounts(TrustedAccessContext a){
+  NursingDb.need(a,"nursing_plan:read");
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT status,count(*) FROM nursing_care_plans GROUP BY status ORDER BY status")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("status",r.getString(1));m.put("count",r.getLong(2));out.add(m);}}
+   }
+   return out;
+  });
+ }
+
  public List<Map<String,Object>> forEncounter(TrustedAccessContext a,UUID encounter){
   NursingDb.need(a,"nursing_plan:read");
   return NursingDb.tx(connections,c->{

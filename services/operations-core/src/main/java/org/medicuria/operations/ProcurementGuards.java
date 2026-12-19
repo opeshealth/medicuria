@@ -59,6 +59,25 @@ final class ProcurementGuards {
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND declarant=? AND conflict",Long.class,
    item.cell(),item.facility(),item.id(),item.lastActor());
   if(conflicts==null||conflicts>0)throw new WorkflowViolation("conflict_of_interest_declared");
+  requireTwoSignatures(jdbc,item);
+ }
+ /**
+  * Two signatures above the hospital limit (setting M21 two_signatures_above_minor, V1020). Above the limit a first signature by a
+  * different person must exist; the limit in force is stamped on the approval row, which the database checks again.
+  */
+ static void requireTwoSignatures(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  long total=amount(item);
+  long limit=FacilitySettings.number(jdbc,item.cell(),item.facility(),"M21","two_signatures_above_minor");
+  UUID first=null;
+  if(limit>0&&total>limit){
+   var s=jdbc.queryForList("SELECT signer FROM medicuria_operations.m21_requisition_signatures WHERE cell_id=? AND facility_id=? AND item_id=?",
+    item.cell(),item.facility(),item.id());
+   if(s.isEmpty())throw new WorkflowViolation("second_signature_required");
+   first=(UUID)s.getFirst().get("signer");
+   if(first.equals(item.lastActor()))throw new WorkflowViolation("same_person_cannot_sign_twice");
+  }
+  jdbc.update("INSERT INTO medicuria_operations.m21_approval_stamps(cell_id,facility_id,item_id,approver,amount_minor,threshold_minor,first_signer) VALUES(?,?,?,?,?,?,?)",
+   item.cell(),item.facility(),item.id(),item.lastActor(),total,limit,first);
  }
  /** When quotations were collected, the order must follow a valid quotation of the chosen supplier. */
  static void requireQuotationIfCollected(JdbcTemplate jdbc,OperationWorkflow.Item item,long total){
@@ -99,12 +118,13 @@ final class ProcurementGuards {
   ProcurementCodeService.requireCodes(jdbc,item,List.copyOf(ProcurementCodeService.SETS.keySet()));
   String centre=text(item,"costCentre"),currency=text(item,"currency");
   var budget=jdbc.queryForList(
-   "SELECT limit_minor,committed_minor FROM medicuria_operations.procurement_budgets "+
+   "SELECT limit_minor,committed_minor,released_minor FROM medicuria_operations.procurement_budgets "+
    "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=? FOR UPDATE",
    item.cell(),item.facility(),centre,currency);
   if(budget.size()!=1)throw new WorkflowViolation("budget_not_provisioned");
   long limit=((Number)budget.getFirst().get("limit_minor")).longValue();
-  long committed=((Number)budget.getFirst().get("committed_minor")).longValue();
+  // Released amounts (cancelled orders, V981) are available again: committed - released is what is still held.
+  long committed=((Number)budget.getFirst().get("committed_minor")).longValue()-((Number)budget.getFirst().get("released_minor")).longValue();
   if(committed>limit-total)throw new WorkflowViolation("budget_exceeded");
   if(jdbc.update("UPDATE medicuria_operations.procurement_budgets SET committed_minor=committed_minor+? "+
     "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=?",
@@ -113,6 +133,13 @@ final class ProcurementGuards {
     "(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) "+
     "VALUES(?,?,?,?,?,?,?,?)",UUID.randomUUID(),item.cell(),item.facility(),item.id(),centre,currency,
     total,item.lastActor())!=1)throw new WorkflowViolation("downstream_state_inconsistent");
+ }
+ /** The supplier of the quotation chosen for this requisition (drawn "Choose", V980 QUOTATION_CHOICE, latest), when the order names none. */
+ static UUID chosenSupplier(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  var rows=jdbc.queryForList("SELECT fields->>'supplierId' AS s FROM medicuria_operations.procurement_office_forms WHERE cell_id=? AND facility_id=?"+
+   " AND subject_id=? AND form_kind='QUOTATION_CHOICE' ORDER BY recorded_at DESC LIMIT 1",item.cell(),item.facility(),item.id());
+  if(rows.isEmpty()||rows.getFirst().get("s")==null)throw new WorkflowViolation("supplier_not_chosen");
+  try{return UUID.fromString(String.valueOf(rows.getFirst().get("s")));}catch(IllegalArgumentException e){throw new WorkflowViolation("supplier_not_chosen");}
  }
  static void onReceive(JdbcTemplate jdbc,OperationWorkflow.Item item){
   Long found=jdbc.queryForObject(

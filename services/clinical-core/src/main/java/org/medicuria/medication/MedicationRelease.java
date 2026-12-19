@@ -141,6 +141,21 @@ public final class MedicationRelease extends MedicationSupport {
   });
  }
 
+ /** The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Read-only; medication:release:read. */
+ public Map<String,Object> prescription(TrustedAccessContext a,UUID order){
+  gate.authorizationRef();need(a,"medication:release:read");
+  return tx(c->{
+   var p=org.medicuria.medication.api.PharmacyPrescriptionReads.forOrder(c,a.tenantId(),a.facilityId(),order)
+    .filter(x->MedicationModel.inScope(a,x.patientId())).orElseThrow(()->new SafetyRefused("not_found"));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("orderId",p.orderId().toString());out.put("status",p.status());out.put("prescriberId",p.prescriberId().toString());
+   out.put("prescribedAt",p.prescribedAt());out.put("authorizedAt",p.authorizedAt());out.put("medication",p.medication());out.put("highAlert",p.highAlert());
+   out.put("dose",p.dose());out.put("route",p.route());out.put("frequency",p.frequency());out.put("asNeeded",p.asNeeded());out.put("duration",p.duration());
+   out.put("quantityOrdered",p.quantityOrdered());out.put("indication",p.indication());out.put("weight",p.weight());
+   return out;
+  });
+ }
+
  /** 22.2 step 5: what M13 asks after a lost response. Read-only. */
  public Map<String,Object> byDispense(TrustedAccessContext a,UUID dispense){
   gate.authorizationRef();need(a,"medication:release:read");

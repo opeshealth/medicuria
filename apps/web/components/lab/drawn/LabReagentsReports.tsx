@@ -19,6 +19,7 @@ import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {call} from "../../../lib/facility-configuration/api";
+import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
@@ -171,6 +172,15 @@ export function Reports({t}:{t:LabPageText}){
   if(r&&typeof r==="object"){setData(r);setFailed(false);}else{setData(null);setFailed(true);}
  },[get,period]);
  useEffect(()=>{void load();},[load]);
+ // Money (drawn Tests billed, Paid, Free programmes): billing's own narrow read GET lab-money for the same window as the laboratory figures.
+ const [money,setMoney]=useState<Row[]|null|"refused">(null);
+ useEffect(()=>{
+  const from=s(data?.periodStart),to=s(data?.periodEnd);if(report!==9||!from||!to)return;let live=true;
+  void billingCall<Row[]>("GET","lab-money",{query:{from,to}}).then(r=>{if(live)setMoney(r.ok&&Array.isArray(r.data)?r.data:"refused");});
+  return()=>{live=false;};
+ },[report,data]);
+ const amount=(minor:unknown,cur:unknown)=>{const m=Number(minor),c=s(cur);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+  return (m/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+c;};
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
@@ -215,11 +225,14 @@ export function Reports({t}:{t:LabPageText}){
        t.steps[s(r.status)]??plainCode(s(r.status),lang),when(r.requestedAt)+(late?" · "+t.repLateSamples:"")];})}; }
    case 6:return {head:[t.repStaff,t.repCollected,t.repReceivedStaff,t.repEntered,t.repVerified,t.repRejected,t.repCriticalCalls],
     rows:rows(data?.staff).map(r=>[staffName(r.actorId),num(r.collected),num(r.received),num(r.entered),num(r.verified),num(r.rejected),num(r.criticalCalls)])};
-   case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed],
-    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed)]),note:list.length?"":t.repNoQc};}
+   case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed,t.repActionTaken],
+    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
    case 8:return {note:t.repReagentNote,head:[t.repReagent,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
     rows:(stock.lots??[]).map(l=>[l.title,"—","—","—","—",num(l.onHand),l.expiryDate||"—",l.daysToExpiry==null?"—":String(l.daysToExpiry)])};
-   default:return {note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
+   default:return Array.isArray(money)
+    ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)])}
+    :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"])};
   }
  };
@@ -260,6 +273,9 @@ export function Reports({t}:{t:LabPageText}){
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}
     </DrawnTable>:<EmptyLine>{t.noRows}</EmptyLine>}
     {table.note&&<p className={css.hint}>{table.note}</p>}
+    {report===9&&rows(data?.byRequestingUnit).length>0&&<DrawnTable label={t.repWhereFrom} head={[t.repWhereFrom,t.repOrdered,t.repVerified]}>
+     {rows(data?.byRequestingUnit).map((r,i)=><tr key={i}><td><b>{s(r.requestingUnit)||t.repNotRecorded}</b></td><td>{num(r.orders)}</td><td>{num(r.verified)}</td></tr>)}
+    </DrawnTable>}
    </>}
   <p className={css.foot}>{[facility.name,t.preparedFor,t.repPreparedBy,data?`${showTime(s(data.periodStart))} – ${showTime(s(data.periodEnd))}`:t.periods[period]].filter(Boolean).join(" · ")}</p>
   {(printedAt||previewAt)&&data&&(()=>{
