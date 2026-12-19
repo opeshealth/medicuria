@@ -79,20 +79,32 @@ final class SupplierPaymentsDocumentsPgTest {
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.procurement_supplier_payments WHERE facility_id=?",facility));
  }
 
- @Test void documentNeedsQualifyAKnownSupplierAndReportsValidity(){
+ @Test void documentNeedsQualifyAKnownSupplierAndUsesTheV021Register(){
   ready();var s=svc();var f=invoice();
   var q=actor(payer,"m21:qualify","m21:read");
   assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(actor(payer,"m21:read"),
-   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE","Licence","L-1","2030-01-01",UUID.randomUUID())));
+   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE",null,"L-1","2030-01-01",UUID.randomUUID())));
   assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(q,
-   new ProcurementOfficeService.SupplierDocumentRequest(UUID.randomUUID().toString(),"LICENCE","Licence","L-1","2030-01-01",UUID.randomUUID())));
-  UUID cmd=UUID.randomUUID();
-  var d=s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE","Pharmacy wholesale licence","L-1","2020-01-01",cmd));
+   new ProcurementOfficeService.SupplierDocumentRequest(UUID.randomUUID().toString(),"LICENCE",null,"L-1","2030-01-01",UUID.randomUUID())));
+  // validUntil and documentRef are required by the register.
+  assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(q,
+   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"TAX_CERTIFICATE",null,"T-1",null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(q,
+   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"TAX_CERTIFICATE",null,null,"2030-01-01",UUID.randomUUID())));
+  var d=s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE","Pharmacy wholesale licence","L-1","2020-01-01",UUID.randomUUID()));
   assertEquals("EXPIRED",d.get("state"));
-  assertEquals(d.get("documentId"),s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE","Pharmacy wholesale licence","L-1","2020-01-01",cmd)).get("documentId"));
-  s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"TAX_CERTIFICATE","Tax certificate",null,null,UUID.randomUUID()));
+  assertEquals("QUALIFICATION",d.get("kind"));
+  // Same supplier, documentRef, kind and date again: the existing row, no duplicate.
+  assertEquals(d.get("documentId"),s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE",null,"L-1","2020-01-01",UUID.randomUUID())).get("documentId"));
+  // Same documentRef with a different date is a conflict.
+  assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(q,
+   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"LICENCE",null,"L-1","2031-01-01",UUID.randomUUID())));
+  var t=s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"TAX_CERTIFICATE",null,"T-1","2099-01-01",UUID.randomUUID()));
+  assertEquals("TAX",t.get("kind"));
+  assertEquals("VALID",t.get("state"));
   var docs=s.supplierDocuments(q,f[0],50);
   assertEquals(2,docs.size());
-  assertTrue(docs.stream().anyMatch(r->"NO_EXPIRY".equals(r.get("state"))));
+  assertEquals(2,admin().queryForObject("SELECT count(*) FROM medicuria_operations.procurement_supplier_documents WHERE facility_id=?",Integer.class,facility));
+  assertEquals(2,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND action='SUPPLIER_DOCUMENT_RECORDED'",Integer.class,facility));
  }
 }

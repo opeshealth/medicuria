@@ -112,7 +112,7 @@ DO $$ DECLARE tbl text; con text; def text; mods text[]; BEGIN
   con:=tbl||'_module_id_check';
   SELECT pg_get_constraintdef(c.oid) INTO def FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid JOIN pg_namespace n ON n.oid=r.relnamespace
    WHERE n.nspname='medicuria_operations' AND r.relname=tbl AND c.conname=con;
-  SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO mods FROM regexp_matches(COALESCE(def,''),'''(M[0-9]{2})''','g') AS m;
+  SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO mods FROM regexp_matches(COALESCE(def,''),'(M[0-9]{2})','g') AS m;
   IF mods IS NULL OR NOT ('M15'=ANY(mods)) THEN
    mods:=array(SELECT DISTINCT x FROM unnest(COALESCE(mods,ARRAY[]::text[])||ARRAY['M15']) x ORDER BY x);
    EXECUTE format('ALTER TABLE medicuria_operations.%I DROP CONSTRAINT IF EXISTS %I',tbl,con);

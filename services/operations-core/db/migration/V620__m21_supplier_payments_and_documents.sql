@@ -1,8 +1,8 @@
--- Supplier payments (with their payment receipts) and supplier documents for the drawn supplier profile.
+-- Supplier payments (with their payment receipts) for the drawn supplier profile. Supplier documents are NOT
+-- created here: they already live in medicuria_operations.procurement_supplier_documents (V021), which the office
+-- supplier-documents routes read and write.
 -- Payments are append-only: never updated or deleted (a correction is a new reversing line with a negative amount
--- that names the line it reverses). A payment may never exceed what is still owed on its invoice. Documents
--- (licence, tax certificate, contract copy) are recorded with a validity date; a newer document supersedes
--- an older one by a new row, never by an edit. FORCE row-level security per hospital cell and facility.
+-- that names the line it reverses). A payment may never exceed what is still owed on its invoice. FORCE row-level security per hospital cell and facility.
 BEGIN;
 
 CREATE TABLE medicuria_operations.procurement_supplier_payments(
@@ -26,27 +26,10 @@ CREATE TABLE medicuria_operations.procurement_supplier_payments(
 );
 CREATE INDEX procurement_supplier_payments_supplier ON medicuria_operations.procurement_supplier_payments(cell_id,facility_id,supplier_ref);
 
-CREATE TABLE medicuria_operations.procurement_supplier_documents(
- document_id uuid PRIMARY KEY,
- cell_id uuid NOT NULL, facility_id uuid NOT NULL,
- supplier_ref text NOT NULL CHECK(btrim(supplier_ref)<>''),
- kind varchar(30) NOT NULL CHECK(kind IN('LICENCE','TAX_CERTIFICATE','CONTRACT','REGISTRATION','QUALITY_CERTIFICATE','OTHER')),
- title varchar(200) NOT NULL CHECK(btrim(title)<>''),
- document_ref varchar(120),
- valid_until date,
- recorded_by uuid NOT NULL,
- command_id uuid NOT NULL,
- recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- UNIQUE(cell_id,facility_id,recorded_by,command_id)
-);
-CREATE INDEX procurement_supplier_documents_supplier ON medicuria_operations.procurement_supplier_documents(cell_id,facility_id,supplier_ref);
-
 -- Append-only: refuse any UPDATE or DELETE even from a role that somehow holds the privilege.
 CREATE FUNCTION medicuria_operations.procurement_supplier_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'procurement_supplier_record_append_only' USING ERRCODE='42501'; END $$;
 CREATE TRIGGER procurement_supplier_payments_append_only BEFORE UPDATE OR DELETE ON medicuria_operations.procurement_supplier_payments
- FOR EACH ROW EXECUTE FUNCTION medicuria_operations.procurement_supplier_append_only();
-CREATE TRIGGER procurement_supplier_documents_append_only BEFORE UPDATE OR DELETE ON medicuria_operations.procurement_supplier_documents
  FOR EACH ROW EXECUTE FUNCTION medicuria_operations.procurement_supplier_append_only();
 
 -- A reversal names a payment of the same facility, invoice and currency, reverses it at most once and never by more than it paid.
@@ -68,22 +51,13 @@ CREATE TRIGGER procurement_supplier_payment_check BEFORE INSERT ON medicuria_ope
 
 ALTER TABLE medicuria_operations.procurement_supplier_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE medicuria_operations.procurement_supplier_payments FORCE ROW LEVEL SECURITY;
-ALTER TABLE medicuria_operations.procurement_supplier_documents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE medicuria_operations.procurement_supplier_documents FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON medicuria_operations.procurement_supplier_payments FROM PUBLIC;
-REVOKE ALL ON medicuria_operations.procurement_supplier_documents FROM PUBLIC;
 CREATE POLICY operations_scoped_m21 ON medicuria_operations.procurement_supplier_payments FOR ALL TO medicuria_operations_runtime
  USING (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid
     AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid)
  WITH CHECK (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid
     AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid);
-CREATE POLICY operations_scoped_m21 ON medicuria_operations.procurement_supplier_documents FOR ALL TO medicuria_operations_runtime
- USING (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid
-    AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid)
- WITH CHECK (cell_id = NULLIF(current_setting('medicuria.cell',true),'')::uuid
-    AND facility_id = NULLIF(current_setting('medicuria.facility',true),'')::uuid);
 GRANT SELECT,INSERT ON medicuria_operations.procurement_supplier_payments TO medicuria_operations_runtime;
-GRANT SELECT,INSERT ON medicuria_operations.procurement_supplier_documents TO medicuria_operations_runtime;
 
 SELECT medicuria_operations_fence.m39_attach_cell_write_fence();
 COMMIT;
