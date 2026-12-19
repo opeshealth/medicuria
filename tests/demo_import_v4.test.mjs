@@ -125,3 +125,52 @@ test("discrepancy: a refused registry blocks the journey and is counted against 
   assert.equal(r.tables.appointments.unimported, counts.appointments);
   assert.ok(r.tables.payroll.unimported > 0);
 });
+
+test("billing configuration is made by the administrator, approved by another person, and cash is taken by the cashier", async () => {
+  const {mkdtempSync, writeFileSync} = await import("node:fs");
+  const {tmpdir} = await import("node:os");
+  const {join} = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "imp-v4-"));
+  const cfg = {cell: "c", facility: "f"};
+  for (const p of ["orgeditor", "billingapprover", "cashier", "billing"]) cfg[p] = {client: "medicuria-synthetic-import-" + p, secret: "s-" + p, actor: "actor-" + p};
+  writeFileSync(join(dir, "clients.json"), JSON.stringify(cfg));
+  process.env.IMPORT_CLIENTS = join(dir, "clients.json");
+  const calls = [], made = new Map();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith("/token")) { const who = new URLSearchParams(init.body).get("client_id").replace("medicuria-synthetic-import-", ""); return new Response(JSON.stringify({access_token: "tok-" + who, expires_in: 300})); }
+    const who = init.headers.Authorization.replace("Bearer tok-", ""), path = u.replace(/^.*\/billing/, "");
+    calls.push({who, method: init.method, path});
+    if (init.method === "GET" && path.startsWith("/config/")) return new Response(JSON.stringify([...made.values()].filter(r => r.kind === path.slice(8))));
+    if (path === "/shifts" && init.method === "POST") { made.set("shift", {kind: "shift"}); return new Response("{}"); }
+    if (init.method === "GET") return new Response(made.has("shift") && path.startsWith("/shifts") ? "[{}]" : "[]");
+    const m = path.match(/^\/config\/([a-z-]+)$/);
+    if (m) { const b = JSON.parse(init.body); const k = b.code ?? b.role ?? "price-" + b.chargeCode; made.set(m[1] + k, {kind: m[1], key: k, code: k, status: "PENDING", charge_code: b.chargeCode}); return new Response(JSON.stringify({key: k})); }
+    const a = path.match(/^\/config\/([a-z-]+)\/(.+)\/approve$/);
+    if (a) { made.get(a[1] + decodeURIComponent(a[2])).status = "ACTIVE"; return new Response("{}"); }
+    return new Response("{}");
+  };
+  try {
+    const billing = await import("../deploy/synthetic/import/billing-v4.mjs");
+    assert.equal(billing.CONFIG_MAKER, "orgeditor");
+    await billing.configure(() => {});
+    const creates = calls.filter(c => c.method === "POST" && /^\/config\/[a-z-]+$/.test(c.path));
+    const approves = calls.filter(c => c.path.endsWith("/approve"));
+    assert.ok(creates.some(c => c.path === "/config/currencies"));
+    assert.ok(creates.every(c => c.who === "orgeditor"), "only the configuration administrator creates configuration");
+    assert.equal(approves.length, creates.length);
+    assert.ok(approves.every(c => c.who === "billingapprover"), "a different person approves");
+    assert.ok(calls.filter(c => c.path.startsWith("/shifts")).every(c => c.who === "cashier"));
+    const before = calls.length;
+    await billing.configure(() => {});
+    assert.ok(calls.slice(before).every(c => c.method === "GET"), "a rerun creates and approves nothing");
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("import client script takes only the operations permissions of each persona", () => {
+  const sh = readFileSync(new URL("../deploy/synthetic/import/add-billing-clients.sh", import.meta.url), "utf8");
+  assert.match(sh, /for p in orgeditor billingapprover cashier billing/);
+  assert.match(sh, /tr ';' '\\n' \| grep "\^\$AUD="/);
+  assert.match(sh, /grep -v '\^medicuria-synthetic-import-'/);
+});

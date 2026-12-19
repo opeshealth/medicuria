@@ -76,6 +76,8 @@ All files in `contracts/openapi/` declare OpenAPI 3.1.0. Counts below are a roug
 | `medicuria-m11-laboratory-v1.json` | Laboratory | 48 | 0 |
 | `medicuria-m12-imaging-v1.json` | Imaging and radiology | 22 | 0 |
 | `medicuria-m13-pharmacy-v1.json` | Pharmacy dispensing | 38 | 1 |
+| `medicuria-m14-case-records-v1.json` | Surgery and theatre | 6 | 6 |
+| `medicuria-m14-cssd-v1.json` | Surgery and theatre | 18 | 18 |
 | `medicuria-m14-recovery-handover-v1.json` | Surgery and theatre | 4 | 4 |
 | `medicuria-m16-referrals-v1.yaml` | Referrals and transitions | 12 | 1 |
 | `medicuria-m20-insurance-v1.json` | Insurance and claims | 31 | 0 |

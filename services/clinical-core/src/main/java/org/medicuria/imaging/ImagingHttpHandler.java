@@ -55,7 +55,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers|dose-log|repeat-reject|staff-badges|contrast-stock|machines|maintenance-records|audit-trail)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
- private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject)$");
+ private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch|vet|resend|check-in|no-show|release|repeat-reject|measurements)$");
  private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return|acknowledge)$");
  private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$");
  private static final Pattern SYNC=Pattern.compile(P+"modality-worklist/sync$");
@@ -75,6 +75,7 @@ public final class ImagingHttpHandler implements HttpHandler {
  private static final Pattern BADGES=Pattern.compile(P+"badges$");
  private static final Pattern BADGE_CMD=Pattern.compile(P+"badges/("+U+")/send-for-reading$");
  private static final Pattern STOCK_ITEMS=Pattern.compile(P+"stock-items$");
+ private static final Pattern PRICE_REQUESTS=Pattern.compile(P+"price-requests$");
  private static final Pattern STOCK_CMD=Pattern.compile(P+"stock-items/("+U+")/movements$");
  private static final List<String> FORBIDDEN_HEADERS=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
 
@@ -116,7 +117,7 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
         "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock"->409;
    case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
-        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
+        "configuration_not_active","screening_protocol_not_configured","screening_incomplete","contrast_answer_required","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured","read_back_required","receiver_required","invalid_attempt","invalid_vetting","invalid_check_in","invalid_release","invalid_repeat_reject","invalid_measurement","invalid_price_request","invalid_settings","invalid_filter","invalid_machine","invalid_maintenance","invalid_badge","invalid_stock"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
  }
@@ -140,8 +141,8 @@ public final class ImagingHttpHandler implements HttpHandler {
      isScheduleGrid=SCHEDULE_GRID.matcher(path).matches(),isMachines=MACHINES.matcher(path).matches(),isMachineCmd=MACHINE_CMD.matcher(path).matches(),
      isMaintenance=MAINTENANCE.matcher(path).matches(),isMaintenanceCmd=MAINTENANCE_CMD.matcher(path).matches(),
      isBadges=BADGES.matcher(path).matches(),isBadgeCmd=BADGE_CMD.matcher(path).matches(),
-     isStockItems=STOCK_ITEMS.matcher(path).matches(),isStockCmd=STOCK_CMD.matcher(path).matches();
-   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd)){send(x,404,problem(404,"not_found"),rid);return;}
+     isStockItems=STOCK_ITEMS.matcher(path).matches(),isStockCmd=STOCK_CMD.matcher(path).matches(),isPriceRequest=PRICE_REQUESTS.matcher(path).matches();
+   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd||isCriticalAlerts||isCriticalCmd||isSettingsRead||isScheduleGrid||isMachines||isMachineCmd||isMaintenance||isMaintenanceCmd||isBadges||isBadgeCmd||isStockItems||isStockCmd||isPriceRequest)){send(x,404,problem(404,"not_found"),rid);return;}
    boolean read=isWorklist||isRequest||isConfigList||isCriticalAlerts||isScheduleGrid||(isSettingsRead&&"GET".equals(method));
    if(isSettingsRead&&method.equals("POST")&&!isSettingsCmd){send(x,405,problem(405,"method_not_allowed"),rid);return;}
    String rawQuery=uri.getRawQuery(),alertState="open";java.time.LocalDate scheduleDay=null;
@@ -239,6 +240,10 @@ public final class ImagingHttpHandler implements HttpHandler {
     }else if(isStockItems){
      allow(body,Set.of("commandId","name","kind","lot","onHand","minimum"),Set.of("expiryDate"));
      reply(x,svc.createStockItem(a,uuid(body.get("commandId")),text(body,"name"),text(body,"kind"),text(body,"lot"),optDate(body,"expiryDate"),integer(body,"onHand"),integer(body,"minimum"),now),"itemId",rid);
+    }else if(isPriceRequest){
+     allow(body,Set.of("commandId","chargeCode","proposedMinor","reason"),Set.of());
+     if(!(body.get("proposedMinor") instanceof Long pm))throw new ImagingRefusal("invalid_price_request");
+     reply(x,svc.requestPriceChange(a,uuid(body.get("commandId")),text(body,"chargeCode"),pm,text(body,"reason"),now),"priceRequestId",rid);
     }else if(isStockCmd){
      allow(body,Set.of("commandId","movementKind","quantity"),Set.of("reference"));
      reply(x,svc.recordStockMovement(a,uuid(body.get("commandId")),pathId(STOCK_CMD,path),text(body,"movementKind"),integer(body,"quantity"),optText(body,"reference"),now),"movementId",rid);
@@ -302,6 +307,15 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "repeat-reject"->{
     allow(b,Set.of("commandId","reasonCode"),Set.of("count","note"));
     reply(x,svc.recordRepeat(a,uuid(b.get("commandId")),id,text(b,"reasonCode"),b.get("count")==null?1:integer(b,"count"),optText(b,"note"),now),"repeatId",rid);}
+   case "measurements"->{
+    allow(b,Set.of("commandId","group","items"),Set.of());
+    if(!(b.get("items") instanceof List<?> raw))throw new ImagingRefusal("invalid_measurement");
+    var items=new ArrayList<ImagingJdbc.Measurement>();
+    for(Object o:raw){
+     if(!(o instanceof Map<?,?> mm)||!mm.keySet().stream().allMatch(k->Set.of("code","value","unit").contains(k)))throw new ImagingRefusal("invalid_measurement");
+     items.add(new ImagingJdbc.Measurement(mm.get("code") instanceof String s1?s1:null,mm.get("value") instanceof String s2?s2:null,mm.get("unit") instanceof String s3&&!s3.isEmpty()?s3:null));
+    }
+    reply(x,svc.recordMeasurements(a,uuid(b.get("commandId")),id,text(b,"group"),items,now),"commandId",rid);}
    default->{
     allow(b,Set.of("commandId"),Set.of());
     send(x,200,ImagingJson.render(svc.launchViewer(a,uuid(b.get("commandId")),id,now)),rid);}

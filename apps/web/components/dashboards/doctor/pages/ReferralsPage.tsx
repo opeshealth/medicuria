@@ -27,13 +27,13 @@ import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
 import {Printer} from "lucide-react";
 
-type Ref={id:string;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number};
+type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parseRefs(body:unknown):Ref[]|null{
- const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
+ const items=Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
  if(!items)return null;
  return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&typeof (r as Record<string,unknown>).id==="string").map(r=>({id:String(r.id),
-  patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,to:typeof r.recipient_facility==="string"?r.recipient_facility:"",
+  received:r.direction==="RECEIVED",patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,to:typeof r.recipient_facility==="string"?r.recipient_facility:typeof r.from_facility==="string"?r.from_facility:"",
   reason:typeof r.reason_code==="string"?r.reason_code:"",status:String(r.status??""),urgency:typeof r.urgency==="string"?r.urgency:null,
   version:typeof r.version==="number"?r.version:0,
   at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}));
@@ -44,7 +44,7 @@ const TEXT={
  en:{title:"Referrals",line:"Refer in one screen, then follow where it is",refer:"Refer a patient",tabs:"Referral lists",sent:"Sent",answer:"To answer",declined:"Declined",closed:"Closed",
   patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
   steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
-  none:"No referral in this list.",answerNotYet:"Referrals sent to you are not told apart from those you sent in the list read yet, so this list is not connected.",
+  none:"No referral in this list.",receivedW:"Received",
   receivedNotYet:"Received is not recorded as its own step yet: it shows once the referral is accepted.",
   charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
   answerBtn:"Answer",answerTitle:"Answer this referral",proof:"Receiving proof",capacity:"Capacity code *",rejectReason:"Refusal reason code *",accept:"Accept",decline:"Decline or ask again",
@@ -53,7 +53,7 @@ const TEXT={
  fr:{title:"Références",line:"Orientez en un seul écran, puis suivez où en est la référence",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
   patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
   steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",routine:"Routine",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
-  none:"Aucune référence dans cette liste.",answerNotYet:"La liste lue ne distingue pas encore les références reçues de celles que vous avez envoyées : cette liste n’est donc pas reliée.",
+  none:"Aucune référence dans cette liste.",receivedW:"Reçues",
   receivedNotYet:"« Reçue » n’est pas encore une étape enregistrée : elle s’affiche une fois la référence acceptée.",
   charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"références",src:"références",
   answerBtn:"Répondre",answerTitle:"Répondre à cette référence",proof:"Preuve de réception",capacity:"Code de capacité *",rejectReason:"Code du motif de refus *",accept:"Accepter",decline:"Refuser ou redemander",
@@ -72,12 +72,15 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const scopeRef=useRef("");
  useEffect(()=>{let live=true;void referralApi("GET","page",{query:{limit:1}}).then(r=>{if(live&&r.ok&&r.commandScope)scopeRef.current=r.commandScope;});return()=>{live=false;};},[tick]);
  const read=useJsonRead<Ref[]>("/api/referrals/proxy/page?limit=50",parseRefs,tick);
+ // Referrals other facilities sent to this one (referrals-core V100): the "To answer" list and the received share of the chart.
+ const inbound=useJsonRead<Ref[]>("/api/referrals/proxy/received?limit=50",parseRefs,tick);
+ const received=useMemo(()=>inbound.data??[],[inbound.data]);
  const all=useMemo(()=>read.data??[],[read.data]);
- const who=usePatientIdentities(all.map(r=>r.patientId).filter((x):x is string=>!!x));
+ const who=usePatientIdentities([...all,...received].map(r=>r.patientId).filter((x):x is string=>!!x));
  const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState(""),[letter,setLetter]=useState<PreviewContent|null>(null);
  const ready=read.phase==="ready";
  const of=(s:readonly string[])=>all.filter(r=>s.includes(r.status));
- const lists:Record<Tab,Ref[]|null>={sent:of(SENT),answer:of(["SENT"]),declined:of(DECLINED),closed:of(CLOSED)};
+ const lists:Record<Tab,Ref[]|null>={sent:of(SENT),answer:inbound.phase==="ready"?received.filter(r=>r.status==="SENT"):null,declined:of(DECLINED),closed:of(CLOSED)};
  const list=lists[tab];
  const q=query.trim().toLocaleLowerCase();
  const shown=(list??[]).filter(r=>!q||[who[r.patientId??""]?.name??"",r.to,referralReasonLabel(r.reason,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
@@ -87,12 +90,12 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  return <Dw2Page data-drawn-referrals="">
   <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
-   {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox},
+   {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox,count:inbound.phase==="ready"?lists.answer!.length:undefined},
    {key:"declined",label:t.declined,icon:XCircle,count:ready?lists.declined!.length:undefined},{key:"closed",label:t.closed,icon:Archive,count:ready?lists.closed!.length:undefined}]}/>
   <div id={"rf2-panel-"+tab} role="tabpanel" aria-labelledby={"rf2-tab-"+tab}>
    <DrawnCard icon={tab==="answer"?Inbox:Send} title={{sent:t.sent,answer:t.answer,declined:t.declined,closed:t.closed}[tab]} titleId="rf2-list-h">
-    {list===null?<NotConnected>{t.answerNotYet}</NotConnected>:<>
-     <ReadLines reads={[[t.src,read.phase]]} lang={lang}/>
+    {list===null?<ReadLines reads={[[t.src,inbound.phase]]} lang={lang}/>:<>
+     <ReadLines reads={[[t.src,tab==="answer"?inbound.phase:read.phase]]} lang={lang}/>
      {ready&&(list.length===0?<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:list.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
@@ -107,7 +110,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
         <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
         <td data-label={t.urgency}><Pill tone={urgentOf(r.urgency)?"urgent":"info"}>{urgentOf(r.urgency)?t.urgent:t.routine}</Pill></td>
         <td data-label={t.where}><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol></td>
-        <td data-action="">{r.status==="SENT"&&<button type="button" className="button-secondary" onClick={()=>setAnswering(r)}><MailOpen aria-hidden="true"/>{t.answerBtn}</button>}{r.patientId?<PatientTaskLink screen={r.status==="ATTENDED"||r.status==="TRANSFERRED"?"M16-S05":"M16-S01"} patient={r.patientId} className={"button-primary "+drawn.rowAction}>
+        <td data-action="">{r.status==="SENT"&&!r.received&&<button type="button" className="button-secondary" onClick={()=>setAnswering(r)}><MailOpen aria-hidden="true"/>{t.answerBtn}</button>}{r.patientId?<PatientTaskLink screen={r.status==="ATTENDED"||r.status==="TRANSFERRED"?"M16-S05":"M16-S01"} patient={r.patientId} className={"button-primary "+drawn.rowAction}>
          {r.status==="ATTENDED"?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{r.status==="ATTENDED"?t.readReply:t.open}</PatientTaskLink>:"—"}<button type="button" className="button-secondary" onClick={()=>setLetter({title:(lang==="fr"?"Lettre de référence":"Referral letter"),sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[t.to,r.to||null],[t.reason,r.reason?referralReasonLabel(r.reason,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,urgentOf(r.urgency)?t.urgent:t.routine],[t.where,t.steps[Math.max(0,referralSteps(r.status)-1)]??null]]}]})}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la lettre":"Print letter"}</button></td>
        </tr>;})}</tbody>
       </table></div>
@@ -121,8 +124,8 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
   {answering&&<ReferralAnswerDrawer refRow={answering} lang={lang} scope={scopeRef.current} onClose={()=>setAnswering(null)} onDone={m=>{setAnswering(null);setNotice(m);setTick(n=>n+1);}}/>}
   {ready&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.sentReceived} data-chart="sent-received">
-    <CountRing label={t.sentReceived+" ("+sentAll.length+" "+t.referrals+")"} rows={[{key:"sent",label:t.sent,value:sentAll.length,tone:"navy"}]}/>
-    <NotConnected>{t.answerNotYet}</NotConnected>
+    <CountRing label={t.sentReceived+" ("+(sentAll.length+received.length)+" "+t.referrals+")"} rows={[{key:"sent",label:t.sent,value:sentAll.length,tone:"navy"},
+     ...(inbound.phase==="ready"?[{key:"received",label:t.receivedW,value:received.length,tone:"blue" as const}]:[])]}/>
    </DrawnChart>
    <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:sentAll.length-urgent,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}

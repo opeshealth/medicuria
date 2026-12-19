@@ -50,10 +50,10 @@ const ADAPTERS:Record<string,Adapter>={
  "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:hours("2000-01-01T"+s(x.startTime)+":00Z",x.endTime?"2000-01-01T"+s(x.endTime)+":00Z":null),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
- transfers:{path:"changes",query:{size:100},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
- suspensions:{path:"changes",query:{size:100},items:changesOf(["SUSPEND","REINSTATE"]),map:x=>{
+ transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
+ suspensions:{path:"changes",query:{size:100,kind:"SUSPEND,REINSTATE"},items:changesOf(["SUSPEND","REINSTATE"]),map:x=>{
   const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate)};return r;}},
- exits:{path:"changes",query:{size:100},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={last:day(x.effectiveDate),notes:s(x.reason)};return r;}},
+ exits:{path:"changes",query:{size:100,kind:"TERMINATE"},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={last:day(x.effectiveDate),notes:s(x.reason)};return r;}},
  units:{path:"organisation",items:d=>d?.departments??[],map:x=>{const r=base(x,"ACTIVE");r.f={name:s(x.name),dept:s(x.code)};return r;}},
  positions:{path:"organisation",items:d=>d?.positions??[],map:x=>{const r=base(x,"");r.f={job:s(x.title),dept:s(x.departmentId)};return r;}},
  "account-links":{path:"profile-reviews",items:d=>d?.links??[],map:x=>{const r=base({...x,createdAt:x.requestedAt},"REQUESTED");r.staffName=name(x)||undefined;r.f={login:s(x.staffNumber)};return r;}},
@@ -71,8 +71,27 @@ const ADAPTERS:Record<string,Adapter>={
   r.f={date:day(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
  visitors:{path:"visitors/on-site",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
   r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel)};return r;}},
- rehires:{path:"changes",query:{size:100},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="REHIRE"),map:x=>{const r=base(x,remap({APPLIED:"ACTIVE"})(x.status));r.f={from:day(x.effectiveDate),why:s(x.reason)};return r;}}
+ assignments:{path:"changes",query:{size:100,kind:"TRANSFER,ACTIVATE"},items:changesOf(["TRANSFER","ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"REQUESTED",APPROVED:"REQUESTED",SCHEDULED:"REQUESTED",APPLIED:"ACTIVE",REJECTED:"REJECTED",CANCELLED:"ENDED"})(x.status));
+  r.f={job:s(x.positionTitle),dept:s(x.departmentCode),kind:"MAIN",from:day(x.effectiveDate),to:"",reason:s(x.reason)};return r;}},
+ onboarding:{path:"changes",query:{size:100,kind:"ACTIVATE"},items:changesOf(["ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"READY",APPROVED:"READY",SCHEDULED:"READY",APPLIED:"DONE",REJECTED:"DOCS"})(x.status));
+  r.f={start:day(x.effectiveDate),mentor:"",idcard:"",diploma:"",medical:"",badge:"",induction:""};return r;}},
+ rehires:{path:"changes",query:{size:100,kind:"REHIRE"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="REHIRE"),map:x=>{const r=base(x,remap({APPLIED:"ACTIVE"})(x.status));r.f={from:day(x.effectiveDate),why:s(x.reason)};return r;}}
 };
+/** Lists kept in the HR service's staff records register (V510, GET/POST /staff-records): the drawn fields are stored as they are. */
+export const RECORD_KINDS=["leave-plan","permissions","time-off","absences","oncall","callbacks","renewals","probation","promotions","secondments","acting",
+ "documents","permits","privileges","temporary-privileges","competencies","civil-changes","dependants","premiums"] as const;
+const recordRow=(x:Item):Row=>{const r=base(x,s(x.status));const f:Record<string,string>={};for(const [k,v] of Object.entries((x.fields??{}) as Item))f[k]=s(v);
+ if(!f.dept&&x.departmentCode)f.dept=s(x.departmentCode);r.f=f;return r;};
+for(const k of RECORD_KINDS)ADAPTERS[k]={path:"staff-records",query:{kind:k},map:recordRow};
+/** Staff-file entries (family, education, skills, previous jobs, courses, notes, attachment references) of one person or one record. */
+export type StaffEntry={id:string;kind:string;fields:Record<string,string>;at:string};
+export async function loadStaffEntries(kinds:string[],opts:{staffId?:string;on?:string},signal?:AbortSignal):Promise<Result<StaffEntry[]>>{
+ const r=await call<any>("GET","staff-records",{signal,query:{kind:kinds.join(","),staffId:opts.staffId,size:100}});
+ if(!r.ok)return r;
+ const out=listOf(r.data).map((x:Item)=>({id:s(x.id),kind:s(x.kind),fields:Object.fromEntries(Object.entries((x.fields??{}) as Item).map(([k,v])=>[k,s(v)])),at:s(x.createdAt)}))
+  .filter((e:StaffEntry)=>!opts.on||e.fields.on===opts.on);
+ return {ok:true,status:r.status,data:out};
+}
 export const connectedKeys=new Set([...Object.keys(ADAPTERS),"staff"]);
 export const isConnected=(key:string)=>connectedKeys.has(key);
 /** Lists the service takes writes for: the drawn command to the endpoint that carries it. Anything else is drawn with a disabled Save. */

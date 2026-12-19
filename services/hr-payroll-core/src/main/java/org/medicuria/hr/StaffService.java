@@ -249,17 +249,28 @@ public class StaffService {
    return new Reply(200,m("applied",n));
   });
  }
- public Map<String,Object> listChanges(Actor a,String status,int page,int size){
+ public Map<String,Object> listChanges(Actor a,String status,int page,int size){return listChanges(a,status,null,page,size);}
+ /** Change requests, newest first; kind takes one kind or a comma list (TRANSFER,ACTIVATE). Rows carry the person's names and the
+  *  target (or current) department and position, so drawn lists can show and count them by department. */
+ public Map<String,Object> listChanges(Actor a,String status,String kind,int page,int size){
   a.require(Perm.STAFF_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  List<String> kinds=kind==null||kind.isBlank()?List.of():Arrays.stream(kind.split(",")).map(String::trim).filter(x->!x.isEmpty()).toList();
+  for(String k:kinds)if(!CHANGE_KINDS.contains(k))throw new Violation("invalid_kind");
   return db.scoped(a,()->{
-   String w=status==null?"":" WHERE c.status=?";Object[] base=status==null?new Object[0]:new Object[]{status};
-   String from=" FROM medicuria_hr.staff_changes c JOIN medicuria_hr.staff s ON s.id=c.staff_id";
-   long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base);
-   Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.family_name,c.kind,c.effective_date,c.status,c.reason,c.requested_by,c.decided_by,c.version"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args),page,size,total);
+   List<Object> base=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(status!=null){w.append(" AND c.status=?");base.add(status);}
+   if(!kinds.isEmpty()){w.append(" AND c.kind = ANY(?)");base.add(kinds.toArray(new String[0]));}
+   String from=" FROM medicuria_hr.staff_changes c JOIN medicuria_hr.staff s ON s.id=c.staff_id"
+    +" LEFT JOIN medicuria_hr.departments d ON d.id=coalesce(c.to_department_id,s.department_id)"
+    +" LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id)";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base.toArray());
+   List<Object> args=new ArrayList<>(base);args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,c.reason,c.requested_by,c.decided_by,c.version,"
+    +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ private static final Set<String> CHANGE_KINDS=Set.of("ACTIVATE","SUSPEND","REINSTATE","TRANSFER","TERMINATE","REHIRE");
 
  // ---------------------------------------------------------------- contracts (compensation: COMP_READ / CONTRACT_*)
  public Reply draftContract(Actor a,UUID cmd,UUID staffId,ContractRequest r){

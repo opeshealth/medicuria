@@ -1,0 +1,34 @@
+package org.medicuria.operations.blood;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.medicuria.operations.api.WorkforceGrantAdmission;
+import org.medicuria.operations.domain.WorkflowViolation;
+import static org.medicuria.operations.blood.BloodRequestStore.*;
+
+/** Doctor blood requests (contract medicuria-operations-m15-blood-requests-v1.yaml). */
+@RestController
+@RequestMapping("/api/v1/operations/M15/requests")
+public final class BloodRequestApi {
+ private final WorkforceGrantAdmission admission;
+ private final BloodRequestStore store;
+ public BloodRequestApi(WorkforceGrantAdmission admission,BloodRequestStore store){this.admission=admission;this.store=store;}
+ @GetMapping
+ public List<RequestView> list(@RequestParam(required=false)UUID patientRef,@RequestParam(required=false)String status,
+  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit);
+ }
+ @PostMapping @ResponseStatus(HttpStatus.CREATED)
+ public RequestView create(@RequestBody NewRequest request,@AuthenticationPrincipal Jwt jwt){
+  if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  return store.create(admission.requireAuthoritativeGrant(jwt),request);
+ }
+ @PostMapping("/{id}/decision")
+ public RequestView decide(@PathVariable UUID id,@RequestBody Decision request,@AuthenticationPrincipal Jwt jwt){
+  return store.decide(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
+}

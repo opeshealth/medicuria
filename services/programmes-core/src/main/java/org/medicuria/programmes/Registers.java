@@ -1,0 +1,237 @@
+package org.medicuria.programmes;
+
+import static org.medicuria.programmes.Db.m;
+import static org.medicuria.programmes.Domain.*;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.programmes.Db.Reply;
+
+/**
+ * Registers of the drawn health-programme pages that had no service (part A): check-in coverage exceptions (UHC), fever screening, community events,
+ * community visits, investigations, contacts and district feedback (surveillance), benefit estimates and covered services used (UHC), plus the computed
+ * use and access report. Each register is one table (V097) with the drawn steps as its only transitions; the database refuses any other transition.
+ * A step drawn as "second person" needs the approve permission and another person than the author, unless the hospital set register_single_person_verify,
+ * which is stamped on the row when it is made. Every change writes its audit and outbox event in the same transaction (Db.audit) and a step row.
+ */
+@Service
+public class Registers {
+ static final String S="medicuria_programmes.";
+ /** Hospital calendar when the caller names none: the product default time zone (AGENTS.md section 4); the page passes the facility's own zone. */
+ static final String DEFAULT_ZONE="Africa/Douala";
+ enum Kind{PATIENT,TEXT,INT,TENTHS,DATE,ENUM}
+ record Field(String name,String column,Kind kind,boolean required,int min,int max,List<String> options){
+  static Field patient(){return new Field("patientRef","patient_ref",Kind.PATIENT,true,0,0,List.of());}
+  static Field text(String n,String c,boolean req,int max){return new Field(n,c,Kind.TEXT,req,req?1:0,max,List.of());}
+  static Field integer(String n,String c,int min,int max){return new Field(n,c,Kind.INT,true,min,max,List.of());}
+  static Field date(String n,String c){return new Field(n,c,Kind.DATE,true,0,0,List.of());}
+  static Field options(String n,String c,String... o){return new Field(n,c,Kind.ENUM,true,0,0,List.of(o));}
+ }
+ record Step(String id,Set<String> from,String to,boolean reason,boolean second){}
+ enum Area{SURVEILLANCE,COVERAGE}
+ record Def(String name,String table,String aggregate,Area area,String start,List<Field> fields,Map<String,Step> steps){
+  String read(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_READ:Perm.COVERAGE_READ;}
+  String command(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_COMMAND:Perm.COVERAGE_COMMAND;}
+  String approve(){return area==Area.SURVEILLANCE?Perm.SURVEILLANCE_APPROVE:Perm.COVERAGE_APPROVE;}
+ }
+ private static Map<String,Step> steps(Step... s){Map<String,Step> out=new LinkedHashMap<>();for(Step x:s)out.put(x.id(),x);return Map.copyOf(out);}
+ private static Step step(String id,String to,boolean reason,boolean second,String... from){return new Step(id,Set.of(from),to,reason,second);}
+
+ /** The drawn registers. The step ids, states and second-person marks are those of the drawing (lib/programmes/drawn/spec.generated.ts). */
+ static final Map<String,Def> DEFS;
+ static{
+  List<Def> l=List.of(
+   new Def("checkin","uhc_checkin_exceptions","UHC_CHECKIN_EXCEPTION",Area.COVERAGE,"OPEN",
+    List.of(Field.patient(),Field.text("problem","problem",true,500),Field.options("decision","decision","PAY_THEN_CLAIM","WAIVER_ASKED","EMERGENCY_FIRST")),
+    steps(step("a0","DONE",true,false,"OPEN"))),
+   new Def("fever","sur_fever_screens","SUR_FEVER_SCREEN",Area.SURVEILLANCE,"NEW",
+    List.of(Field.patient(),new Field("temperature","temperature_tenths",Kind.TENTHS,true,300,450,List.of()),Field.integer("feverDays","fever_days",0,60),
+     Field.text("dangerSigns","danger_signs",false,500),Field.options("risk","risk","LOW","HIGH")),
+    steps(step("a0","DONE",false,false,"NEW"))),
+   new Def("community","sur_community_events","SUR_COMMUNITY_EVENT",Area.SURVEILLANCE,"NEW",
+    List.of(Field.text("area","area",true,120),Field.text("event","event_text",true,1000),Field.integer("peopleAffected","people_affected",0,1000000)),
+    steps(step("a0","PENDING",false,false,"NEW"),step("a1","OK",false,true,"PENDING"),step("a2","NEW",true,false,"PENDING"))),
+   new Def("events","sur_community_visits","SUR_COMMUNITY_VISIT",Area.SURVEILLANCE,"NEW",
+    List.of(Field.text("area","area",true,120),Field.date("visitDate","visit_date"),Field.text("findings","findings",true,1000)),
+    steps(step("a0","DONE",false,false,"NEW"))),
+   new Def("investig","sur_investigations","SUR_INVESTIGATION",Area.SURVEILLANCE,"NEW",
+    List.of(Field.text("subjectRef","subject_ref",true,120),Field.text("investigator","investigator",true,160),Field.date("dueDate","due_date"),Field.text("findings","findings",false,1000)),
+    steps(step("a0","PROGRESS",false,false,"NEW"),step("a1","DONE",true,false,"PROGRESS"))),
+   new Def("contacts","sur_contacts","SUR_CONTACT",Area.SURVEILLANCE,"OPEN",
+    List.of(Field.text("caseRef","case_ref",true,120),Field.text("contactName","contact_name",true,160),Field.text("relationship","relationship",true,80),
+     Field.date("lastExposure","last_exposure"),Field.date("followUntil","follow_until")),
+    steps(step("a0","OPEN",true,false,"OPEN"),step("a1","ALERT",true,false,"OPEN"),step("a2","CLOSED",true,false,"OPEN","ALERT"))),
+   new Def("feedback","sur_district_feedback","SUR_DISTRICT_FEEDBACK",Area.SURVEILLANCE,"OPEN",
+    List.of(Field.text("from","from_name",true,160),Field.text("comment","comment_text",true,1000),Field.text("correctiveAction","corrective_action",false,1000),Field.date("dueDate","due_date")),
+    steps(step("a0","PROGRESS",true,false,"OPEN"),step("a1","CLOSED",true,false,"PROGRESS"))),
+   new Def("estimate","uhc_benefit_estimates","UHC_BENEFIT_ESTIMATE",Area.COVERAGE,"NEW",List.of(Field.patient()),
+    steps(step("a0","DONE",false,false,"NEW"),step("a1","REJECTED",true,false,"NEW"))),
+   new Def("consume","uhc_service_consumption","UHC_SERVICE_CONSUMPTION",Area.COVERAGE,"NEW",
+    List.of(Field.patient(),Field.text("reservationRef","reservation_ref",false,120)),
+    steps(step("a0","DONE",false,false,"NEW"),step("a1","REJECTED",true,true,"DONE"))));
+  Map<String,Def> m=new LinkedHashMap<>();for(Def d:l)m.put(d.name(),d);DEFS=Map.copyOf(m);
+ }
+ static Def def(String name){Def d=DEFS.get(name);if(d==null)throw new Violation("not_found");return d;}
+
+ public record RegisterEntry(Map<String,Object> values){}
+ public record RegisterStep(Long expectedVersion,String reason){}
+
+ private final Db db;
+ public Registers(Db db){this.db=db;}
+
+ // ---------------------------------------------------------------- reads
+ public Map<String,Object> list(Actor a,String register,String status,int page,int size){
+  Def d=def(register);a.require(d.read()); // Perm.SURVEILLANCE_READ or Perm.COVERAGE_READ, by register
+  if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
+  if(status!=null)code(status,"status");
+  return db.scoped(a,()->db.pageOf(db.rows("SELECT * FROM "+S+d.table()+" WHERE (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ? OFFSET ?",status,status,size,(long)page*size),page,size,
+   db.jdbc.queryForObject("SELECT count(*) FROM "+S+d.table()+" WHERE (?::text IS NULL OR status=?)",Long.class,status,status)));
+ }
+ public Map<String,Object> history(Actor a,String register,UUID id){
+  Def d=def(register);a.require(d.read()); // Perm.SURVEILLANCE_READ or Perm.COVERAGE_READ, by register
+  return db.scoped(a,()->{
+   var row=db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id);
+   row.put("steps",db.rows("SELECT step,from_status,to_status,reason,actor_id,recorded_at FROM "+S+"programme_register_steps WHERE register=? AND record_id=? ORDER BY recorded_at,id",d.name(),id));
+   return row;
+  });
+ }
+
+ // ---------------------------------------------------------------- create
+ public Reply create(Actor a,UUID cmd,String register,RegisterEntry q){
+  Def d=def(register);a.require(d.command()); // Perm.SURVEILLANCE_COMMAND or Perm.COVERAGE_COMMAND, by register
+  Map<String,Object> v=q==null||q.values()==null?Map.of():q.values();
+  if(d.name().equals("estimate"))return createEstimate(a,cmd,d,v);
+  if(d.name().equals("consume"))return createConsumption(a,cmd,d,v);
+  List<String> cols=new ArrayList<>();List<Object> args=new ArrayList<>();
+  for(Field f:d.fields()){cols.add(f.column());args.add(value(f,v.get(f.name())));}
+  if(d.name().equals("contacts")&&((java.sql.Date)args.get(4)).before((java.sql.Date)args.get(3)))throw new Violation("invalid_field",List.of("followUntil"));
+  return db.command(a,cmd,"REGISTER|"+d.name(),q,()->insert(a,cmd,d,cols,args,m()));
+ }
+ private Reply insert(Actor a,UUID cmd,Def d,List<String> cols,List<Object> args,Map<String,Object> details){
+  boolean single=FacilitySettings.current(db).getOrDefault("register_single_person_verify",0L)==1L;
+  UUID id=UUID.randomUUID();
+  List<Object> all=new ArrayList<>(List.of(id,a.cell(),a.facility(),d.start(),single,a.id(),cmd));all.addAll(args);
+  String casts=String.join(",",cols.stream().map(c->c.equals("lines")?"?::jsonb":"?").toList());
+  db.jdbc.update("INSERT INTO "+S+d.table()+"(id,cell_id,facility_id,status,single_person_allowed,created_by,command_id,"+String.join(",",cols)+") VALUES(?,?,?,?,?,?,?,"+casts+")",all.toArray());
+  db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,'create',NULL,?,NULL,?,?)",
+   UUID.randomUUID(),a.cell(),a.facility(),d.name(),id,d.start(),a.id(),cmd);
+  Map<String,Object> det=new TreeMap<>(details);det.put("register",d.name());
+  db.audit(a,cmd,d.aggregate(),id,"CREATED",null,d.start(),1,det);
+  return new Reply(201,db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id));
+ }
+
+ /** The price of each service comes from the active approved tariff of this hospital; the scheme pays the covered lines at the hospital's share setting. */
+ private Reply createEstimate(Actor a,UUID cmd,Def d,Map<String,Object> v){
+  UUID patient=(UUID)value(Field.patient(),v.get("patientRef"));
+  List<String> codes=serviceCodes(v.get("services"));
+  if(!(v.get("explained") instanceof Boolean explained))throw new Violation("invalid_field",List.of("explained"));
+  return db.command(a,cmd,"REGISTER|estimate",new RegisterEntry(v),()->{
+   long percent=FacilitySettings.current(db).getOrDefault("estimate_scheme_share_percent",80L);
+   String currency=null;long total=0,scheme=0;List<Map<String,Object>> lines=new ArrayList<>();
+   for(String c:codes){
+    var t=tariff(c);
+    if(currency==null)currency=(String)t.get("currency");else if(!currency.equals(t.get("currency")))throw new Violation("tariff_currency_mixed",List.of(c));
+    long amount=((Number)t.get("amountMinor")).longValue();
+    long share=Boolean.TRUE.equals(t.get("covered"))?amount*percent/100:0;
+    total+=amount;scheme+=share;
+    lines.add(m("serviceCode",c,"tariffId",String.valueOf(t.get("id")),"amountMinor",amount,"schemeMinor",share,"covered",t.get("covered")));
+   }
+   return insert(a,cmd,d,List.of("patient_ref","service_codes","lines","currency","total_minor","scheme_minor","patient_minor","scheme_percent","explained"),
+    List.of(patient,String.join(",",codes),db.encode(lines),currency,total,scheme,total-scheme,(int)percent,explained),m("services",codes.size()));
+  });
+ }
+ private Reply createConsumption(Actor a,UUID cmd,Def d,Map<String,Object> v){
+  UUID patient=(UUID)value(Field.patient(),v.get("patientRef"));
+  String service=code(v.get("serviceCode") instanceof String s?s.strip():null,"serviceCode");
+  Object reservation=value(d.fields().get(1),v.get("reservationRef"));
+  return db.command(a,cmd,"REGISTER|consume",new RegisterEntry(v),()->{
+   var t=tariff(service);
+   return insert(a,cmd,d,List.of("patient_ref","service_code","tariff_id","currency","amount_minor","reservation_ref"),
+    Arrays.asList(patient,service,t.get("id")==null?null:UUID.fromString(String.valueOf(t.get("id"))),t.get("currency"),((Number)t.get("amountMinor")).longValue(),reservation),m("service",service));
+  });
+ }
+ /** The one active approved tariff of a service on today's hospital date. None, or several payers pricing it differently, is refused rather than guessed. */
+ private Map<String,Object> tariff(String service){
+  var t=db.rows("SELECT * FROM "+S+"uhc_tariffs WHERE status='ACTIVE' AND service_code=? AND effective_from<=CURRENT_DATE AND (effective_to IS NULL OR effective_to>CURRENT_DATE) ORDER BY effective_from DESC",service);
+  if(t.isEmpty())throw new Violation("tariff_missing",List.of(service));
+  if(t.stream().map(r->r.get("amountMinor")+"|"+r.get("currency")+"|"+r.get("covered")).distinct().count()>1)throw new Violation("tariff_ambiguous",List.of(service));
+  return t.getFirst();
+ }
+ static List<String> serviceCodes(Object raw){
+  if(!(raw instanceof String s))throw new Violation("invalid_field",List.of("services"));
+  List<String> out=new ArrayList<>();
+  for(String x:s.split("[,;\\n]+")){String c=x.strip();if(c.isEmpty())continue;code(c,"services");if(!out.contains(c))out.add(c);}
+  if(out.isEmpty()||out.size()>50)throw new Violation("invalid_field",List.of("services"));
+  return out;
+ }
+
+ /** One drawn field from JSON: text is trimmed and checked, numbers are whole, temperature has at most one decimal, dates are yyyy-mm-dd. */
+ static Object value(Field f,Object raw){
+  if(raw==null||(raw instanceof String s&&s.isBlank())){if(f.required())throw new Violation("invalid_field",List.of(f.name()));return null;}
+  try{
+   return switch(f.kind()){
+    case PATIENT->UUID.fromString(String.valueOf(raw).strip());
+    case TEXT->text(String.valueOf(raw),f.name(),f.min(),f.max());
+    case ENUM->oneOf(String.valueOf(raw),f.name(),f.options().toArray(String[]::new));
+    case DATE->java.sql.Date.valueOf(LocalDate.parse(String.valueOf(raw).strip()));
+    case INT->{long n=raw instanceof Number x&&x.doubleValue()==Math.rint(x.doubleValue())?x.longValue():Long.parseLong(String.valueOf(raw).strip());
+     if(n<f.min()||n>f.max())throw new Violation("invalid_field",List.of(f.name()));yield (int)n;}
+    case TENTHS->{var b=new java.math.BigDecimal(String.valueOf(raw).strip().replace(',','.'));
+     if(b.scale()>1)throw new Violation("invalid_field",List.of(f.name()));int n=b.movePointRight(1).intValueExact();
+     if(n<f.min()||n>f.max())throw new Violation("invalid_field",List.of(f.name()));yield n;}
+   };
+  }catch(Violation e){throw e;}catch(RuntimeException e){throw new Violation("invalid_field",List.of(f.name()));}
+ }
+
+ // ---------------------------------------------------------------- steps
+ public Reply step(Actor a,UUID cmd,String register,UUID id,String stepId,RegisterStep q){
+  Def d=def(register);Step s=d.steps().get(stepId);
+  if(s==null)throw new Violation("not_found");
+  a.require(s.second()?d.approve():d.command()); // Perm.SURVEILLANCE_COMMAND, Perm.COVERAGE_COMMAND; second person: Perm.SURVEILLANCE_APPROVE, Perm.COVERAGE_APPROVE
+  String why=s.reason()?reason(q.reason()):q.reason()==null||q.reason().isBlank()?null:reason(q.reason());
+  return db.command(a,cmd,"REGISTER_STEP|"+d.name()+"|"+id+"|"+stepId,q,()->{
+   var row=db.one("SELECT * FROM "+S+d.table()+" WHERE id=? FOR UPDATE",id);
+   long version=((Number)row.get("version")).longValue();
+   if(q.expectedVersion()==null||q.expectedVersion()!=version)throw new Violation("stale_version");
+   String from=(String)row.get("status");
+   if(!s.from().contains(from))throw new Violation("invalid_transition");
+   if(s.second()&&a.id().toString().equals(String.valueOf(row.get("createdBy")))&&!Boolean.TRUE.equals(row.get("singlePersonAllowed")))throw new Violation("second_person_required");
+   db.jdbc.update("UPDATE "+S+d.table()+" SET status=?,verified_by=COALESCE(?,verified_by),last_step=?,last_reason=?,last_by=?,last_at=clock_timestamp(),version=version+1 WHERE id=?",
+    s.to(),s.second()?a.id():null,stepId,why,a.id(),id);
+   db.jdbc.update("INSERT INTO "+S+"programme_register_steps(id,cell_id,facility_id,register,record_id,step,from_status,to_status,reason,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),d.name(),id,stepId,from,s.to(),why,a.id(),cmd);
+   db.audit(a,cmd,d.aggregate(),id,"STEP_"+stepId.toUpperCase(Locale.ROOT),from,s.to(),version+1,m("register",d.name()));
+   return new Reply(200,db.one("SELECT * FROM "+S+d.table()+" WHERE id=?",id));
+  });
+ }
+
+ // ---------------------------------------------------------------- UHC use and access report (computed, read only)
+ /**
+  * One row per month of the hospital calendar: patients with a covered or partly covered eligibility answer (served), not-covered answers (refused)
+  * and check-in coverage exceptions, in the facility's time zone. Counted from stored answers only; nothing is estimated.
+  */
+ public Map<String,Object> accessReport(Actor a,Integer months,String zoneName){
+  a.require(Perm.COVERAGE_READ);
+  int n=months==null?12:months;
+  if(zoneName!=null&&!zoneName.isBlank()&&!ZoneId.getAvailableZoneIds().contains(zoneName.strip()))throw new Violation("invalid_field",List.of("zone"));
+  if(n<1||n>36)throw new Violation("invalid_field",List.of("months"));
+  return db.scoped(a,()->{
+   ZoneId zone=ZoneId.of(zoneName==null||zoneName.isBlank()?DEFAULT_ZONE:zoneName.strip());
+   YearMonth now=YearMonth.now(db.clock.withZone(zone));
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(int i=0;i<n;i++){
+    YearMonth p=now.minusMonths(i);
+    var from=java.sql.Timestamp.from(p.atDay(1).atStartOfDay(zone).toInstant());
+    var to=java.sql.Timestamp.from(p.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant());
+    long served=db.jdbc.queryForObject("SELECT count(DISTINCT subject_ref) FROM "+S+"uhc_adapter_calls WHERE kind='ELIGIBILITY' AND outcome IN('COVERED','PARTIAL') AND recorded_at>=? AND recorded_at<?",Long.class,from,to);
+    long refused=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"uhc_adapter_calls WHERE kind='ELIGIBILITY' AND outcome='NOT_COVERED' AND recorded_at>=? AND recorded_at<?",Long.class,from,to);
+    long exceptions=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"uhc_checkin_exceptions WHERE created_at>=? AND created_at<?",Long.class,from,to);
+    out.add(m("id",p.toString(),"period",p.toString(),"served",served,"refused",refused,"checkinExceptions",exceptions,"status",p.equals(now)?"OPEN":"CLOSED"));
+   }
+   return m("items",out,"timeZone",zone.getId());
+  });
+ }
+}

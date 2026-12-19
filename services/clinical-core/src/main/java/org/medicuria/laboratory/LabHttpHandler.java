@@ -233,6 +233,26 @@ public final class LabHttpHandler implements HttpHandler {
   get("/reports/today", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "TODAY", x.now())));
   get("/reports/week", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "WEEK", x.now())));
   get("/reports/month", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "MONTH", x.now())));
+  // ---- send-outs to outside laboratories (V620): the outside laboratory register and the send-out record
+  get("/outside-labs", x -> new Out(200, Map.of("outsideLabs", new LabSendoutService(x.k()).labs(x.a()))));
+  post("/outside-labs", s("name"), s("testsDone", "telephone"), x ->
+   created(res(new LabSendoutService(x.k()).proposeLab(x.a(), command(x.body()), text(x.body(), "name"), optText(x.body(), "testsDone"), optText(x.body(), "telephone"), x.now()))));
+  post("/outside-labs/(" + U + ")/approve", s(), s(), x -> created(res(new LabSendoutService(x.k()).approveLab(x.a(), command(x.body()), x.id(1), x.now()))));
+  post("/outside-labs/(" + U + ")/retire", s(), s(), x -> created(res(new LabSendoutService(x.k()).retireLab(x.a(), command(x.body()), x.id(1), x.now()))));
+  get("/sendouts", x -> new Out(200, Map.of("sendouts", new LabSendoutService(x.k()).list(x.a()))));
+  post("/sendouts", s("orderId", "testText", "outsideLabId", "reasonCode"), s("resultDueOn", "quotedPrice"), x -> {
+   Map<String, Object> b = x.body();
+   return created(res(new LabSendoutService(x.k()).create(x.a(), command(b), uuid(b.get("orderId")), text(b, "testText"), uuid(b.get("outsideLabId")), text(b, "reasonCode"),
+    optText(b, "resultDueOn"), optText(b, "quotedPrice"), x.now())));
+  });
+  post("/sendouts/(" + U + ")/dispatch", s("courierName", "transportTemperature"), s("containerCount"), x ->
+   created(res(new LabSendoutService(x.k()).dispatch(x.a(), command(x.body()), x.id(1), text(x.body(), "courierName"), text(x.body(), "transportTemperature"), optInt(x.body(), "containerCount"), x.now()))));
+  post("/sendouts/(" + U + ")/result", s("resultText"), s("theirReportNo"), x ->
+   created(res(new LabSendoutService(x.k()).recordResult(x.a(), command(x.body()), x.id(1), text(x.body(), "resultText"), optText(x.body(), "theirReportNo"), x.now()))));
+  post("/sendouts/(" + U + ")/review", s("reportMatches"), s("comment"), x ->
+   created(res(new LabSendoutService(x.k()).review(x.a(), command(x.body()), x.id(1), bool(x.body(), "reportMatches"), optText(x.body(), "comment"), x.now()))));
+  post("/sendouts/(" + U + ")/cancel", s("reason"), s(), x ->
+   created(res(new LabSendoutService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode", "version"), s(), x -> {
    Map<String, Object> b = x.body();
@@ -285,7 +305,7 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": return 409;
+   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
    case "analyzer_not_registered": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": return 422;

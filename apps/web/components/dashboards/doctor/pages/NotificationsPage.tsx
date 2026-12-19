@@ -20,6 +20,7 @@ import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../../kit";
 import {DrawnCard,DrawnHead,DrawnTabs,drawn} from "../DrawnPage";
 import {NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
+import {NotificationPrefs} from "../drawn/NotificationPrefs";
 import {Pill,pageKit as k,usePageLang,type Lang} from "./PageKit";
 
 type Item={id:string;title:string;patientName:string|null;severity:string;read:boolean;createdAt:string|null;deepLink:string|null};
@@ -49,14 +50,14 @@ const TEXT={
   partial:"Some could not be marked as read. Try again.",untitled:"Notification",
   criticalTitle:"A critical result must be acknowledged with the action taken.",criticalDetail:"{who}, {what}: not acknowledged.",criticalResult:"critical laboratory value",
   ackNow:"Acknowledge now",escalationNotYet:"When an unacknowledged critical result goes to the head of department and to the director is a hospital setting this page cannot read yet.",
-  told:"How I am told",screen:"On screen",sms:"SMS for urgent items",email:"Email daily summary",toldNotYet:"Your delivery choices are not connected yet.",
+  told:"How I am told",screen:"On screen",sms:"SMS for urgent items",email:"Email daily summary",
   criticalOn:"Critical results cannot be switched off."},
  fr:{title:"Notifications",line:"Tout ce qui demande votre attention",back:"Retour",markAll:"Tout marquer comme lu",tabs:"Listes de notifications",unread:"Non lues",urgent:"Urgentes",all:"Toutes",
   open:"Ouvrir",fresh:"nouveau",none:"Rien ici.",reading:"Lecture de vos notifications…",failed:"Vos notifications n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",
   partial:"Certaines n’ont pas pu être marquées comme lues. Réessayez.",untitled:"Notification",
   criticalTitle:"Un résultat critique doit être accusé avec la conduite tenue.",criticalDetail:"{who}, {what} : non accusé.",criticalResult:"valeur critique de laboratoire",
   ackNow:"Accuser réception maintenant",escalationNotYet:"Le délai après lequel un résultat critique non accusé passe au chef de service puis au directeur est un paramètre de l’hôpital que cette page ne peut pas encore lire.",
-  told:"Comment je suis prévenu",screen:"À l’écran",sms:"SMS pour les urgences",email:"Résumé quotidien par e-mail",toldNotYet:"Vos choix de réception ne sont pas encore reliés.",
+  told:"Comment je suis prévenu",screen:"À l’écran",sms:"SMS pour les urgences",email:"Résumé quotidien par e-mail",
   criticalOn:"Les résultats critiques ne peuvent pas être désactivés."},
 } as const;
 
@@ -108,7 +109,7 @@ export function NotificationsPage({lang:asked}:{lang?:Lang}){
   </div>
   <DrawnCard icon={MessageSquare} title={t.told} titleId="nt-told-h">
    <ul className={k.settings}><li><span><Monitor aria-hidden="true" width={16} height={16}/> {t.screen}</span></li><li><span><MessageSquare aria-hidden="true" width={16} height={16}/> {t.sms}</span></li><li><span><Mail aria-hidden="true" width={16} height={16}/> {t.email}</span></li></ul>
-   <NotConnected>{t.toldNotYet}</NotConnected>
+   <NotificationPrefs lang={lang}/>
    <p className={k.muted}><b>{t.criticalOn}</b></p>
   </DrawnCard>
  </div>;

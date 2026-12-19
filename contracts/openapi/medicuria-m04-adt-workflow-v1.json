@@ -269,6 +269,92 @@
     }
    }
   },
+  "/api/v1/clinical/adt/outcomes-confirmed/{days}": {
+   "get": {
+    "operationId": "listConfirmedOutcomes",
+    "summary": "Stays ended (confirmed outcomes) in the last 1-90 days, newest first, at most 100. Needs bed:read; facility scoped by RLS.",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 90
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Confirmed outcomes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "truncated"
+         ],
+         "properties": {
+          "truncated": {
+           "type": "boolean"
+          },
+          "items": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "required": [
+             "outcomeId",
+             "encounterId",
+             "patientId",
+             "outcome",
+             "confirmedAt"
+            ],
+            "properties": {
+             "outcomeId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "outcome": {
+              "type": "string",
+              "enum": [
+               "DISCHARGED",
+               "LEFT_AGAINST_ADVICE",
+               "DECEASED",
+               "ADMISSION_CANCELLED"
+              ]
+             },
+             "confirmedAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "Missing bed:read"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/adt/outcomes": {
    "get": {
     "operationId": "listPendingEncounterOutcomes",
@@ -737,6 +823,1004 @@
      },
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/ward-list-settings": {
+   "get": {
+    "operationId": "getWardListSettings",
+    "summary": "Facility setting m04.wards.leftListDays (V660): days of ended stays on the ward Discharges page. Needs bed:read or clinical:workflow_rules; facility scoped by RLS.",
+    "responses": {
+     "200": {
+      "description": "Value in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "leftListDays",
+          "defaultLeftListDays",
+          "min",
+          "max",
+          "version"
+         ],
+         "properties": {
+          "leftListDays": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 90
+          },
+          "defaultLeftListDays": {
+           "type": "integer"
+          },
+          "min": {
+           "type": "integer"
+          },
+          "max": {
+           "type": "integer"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = install default in force"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeWardListSettings",
+    "summary": "Stores a new append-only version (author, time, reason). Needs clinical:workflow_rules. Same commandId and values is a replay (200).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "leftListDays",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "leftListDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Version the administrator saw; a change meanwhile is 409 stale_revision"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Stored",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "leftListDays",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "leftListDays": {
+           "type": "integer"
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "400": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/ward-task-rules": {
+   "get": {
+    "operationId": "listWardTaskRules",
+    "summary": "V661 ward task rules of the facility, at most 200 (bed:read or clinical:workflow_rules; RLS).",
+    "responses": {
+     "200": {
+      "description": "Rules",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "rules"
+         ],
+         "properties": {
+          "rules": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "properties": {
+             "ruleId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "categoryCode": {
+              "type": "string"
+             },
+             "minutesBeforeOverdue": {
+              "type": "integer"
+             },
+             "critical": {
+              "type": "boolean"
+             },
+             "escalateAfterMinutes": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "secondNurseVerifies": {
+              "type": "boolean"
+             },
+             "policyReference": {
+              "type": "string"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "PROPOSED",
+               "ACTIVE",
+               "DECLINED",
+               "RETIRED"
+              ]
+             },
+             "proposedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "proposedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "decidedBy": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "decidedAt": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "retiredBy": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "retiredAt": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "retireReason": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "version": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "proposeWardTaskRule",
+    "summary": "Propose a rule (clinical:workflow_rules). It applies only after a different person approves it. Idempotent by commandId.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "categoryCode",
+         "minutesBeforeOverdue",
+         "critical",
+         "secondNurseVerifies",
+         "policyReference"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "categoryCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{1,39}$"
+         },
+         "minutesBeforeOverdue": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080
+         },
+         "critical": {
+          "type": "boolean"
+         },
+         "escalateAfterMinutes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 1,
+          "maximum": 10080,
+          "description": "Required when critical"
+         },
+         "secondNurseVerifies": {
+          "type": "boolean"
+         },
+         "policyReference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/ward-task-rules/{ruleId}/decision": {
+   "post": {
+    "operationId": "decideWardTaskRule",
+    "summary": "Approve or decline a proposed rule; refused (403 self_approval_denied) for its proposer. Approving retires the category's active rule in the same transaction.",
+    "parameters": [
+     {
+      "name": "ruleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "decision"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "decision": {
+          "type": "string",
+          "enum": [
+           "APPROVE",
+           "DECLINE"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/ward-task-rules/{ruleId}/retire": {
+   "post": {
+    "operationId": "retireWardTaskRule",
+    "summary": "Retire an active rule with a reason; open tasks keep it.",
+    "parameters": [
+     {
+      "name": "ruleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Stored (201) or replay (200)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "ruleId",
+          "state",
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "ruleId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "state": {
+           "type": "string",
+           "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "DECLINED",
+            "RETIRED"
+           ]
+          },
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
      }
     }
    }

@@ -1,0 +1,74 @@
+"use client";
+/**
+ * Reads and writes of the sterilisation (CSSD) pages of drawing 13-theatre.html, through the operations proxy to the M14 service
+ * (contracts/openapi/medicuria-m14-cssd-v1.json). Every write carries a commandId made once per opened form, so a retry after a lost reply
+ * replays the first result instead of recording twice. Nothing is made up: an empty list is an empty list.
+ */
+import {useCallback,useEffect,useState} from "react";
+import {get,phaseOf,type Phase} from "./theatre-data";
+
+export type CssdSet={setId:string;code:string;name:string;pieces:number;state:string;lastCycleId:string|null;sterileUntil:string|null;reservedCaseId:string|null;version:number};
+export type CssdCycle={cycleId:string;code:string;sterilizerId:string;sterilizerName:string;programme:string;state:string;startedAt:string;startedBy:string;
+ temperatureC:string|null;pressureBar:string|null;holdingMinutes:string|null;indicator:string|null;valuesBy:string|null;valuesAt:string|null;
+ decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;recalledAt:string|null;recallReason:string|null;version:number;setIds:string[]};
+export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number};
+export type CssdHistory={at:string;by:string;action?:string;kind?:string;result?:string|null;note?:string|null;fromState?:string|null;toState?:string|null;caseId?:string|null;cycleId?:string|null;sterilizerName?:string};
+export type CssdUse={caseId:string;setId?:string;scheduledStart:string|null;patientRef:string;procedureCode:string;roomCode:string|null;state:string};
+export type Programme={code:string;en:string;fr:string};
+export type SetDetails={set:CssdSet;cycle:CssdCycle|null;usedFor:CssdUse[];history:CssdHistory[];today:string};
+export type CycleDetails={cycle:CssdCycle;load:{setId:string;code:string;name:string;state:string}[];patients:CssdUse[];history:CssdHistory[]};
+export type Machines={items:CssdMachine[];history:CssdHistory[];dailyTestRequired:boolean;today:string};
+export type BioTests={items:{testId:string;at:string;result:string;by:string;sterilizerName:string}[]};
+
+const base="/api/operations/proxy/M14/";
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
+}
+/** POST one command. Returns the error code, or null when saved. */
+export async function post(path:string,body:Record<string,unknown>):Promise<string|null>{
+ try{
+  const res=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
+  if(res.ok)return null;
+  let v:unknown=null;try{v=await res.json();}catch{/* generic below */}
+  return v&&typeof v==="object"&&"error" in v?String((v as {error:unknown}).error):"unavailable";
+ }catch{return "unavailable";}
+}
+export const newCommand=()=>crypto.randomUUID();
+
+/** One read with its phase; reload() reads again after a write. */
+export function useCssd<T>(path:string|null){
+ const [phase,setPhase]=useState<Phase>("loading");const [data,setData]=useState<T|null>(null);
+ const load=useCallback(async(signal?:AbortSignal)=>{
+  if(!path)return;
+  const r=await get<T>(path,signal);
+  if(signal?.aborted)return;
+  if(r.ok){setData(r.data);setPhase("ready");}else setPhase(phaseOf(r.status,r.error));
+ },[path]);
+ useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ return {phase,data,reload:()=>load()};
+}
+
+/** Words for the refusal codes of the service, in the user's language. */
+export function cssdError(lang:"en"|"fr",code:string):string{
+ const m:Record<string,[string,string]>={
+  m14_cssd_second_person_required:["A different person from the one who started the cycle must release it.","Une autre personne que celle qui a lancé le cycle doit le libérer."],
+  m14_cssd_indicator_failed:["The indicator failed: this load cannot be released.","L'indicateur est en échec : cette charge ne peut pas être libérée."],
+  m14_cssd_daily_test_missing:["This steriliser has no passing daily test today.","Ce stérilisateur n'a pas de test du jour réussi."],
+  m14_cssd_maintenance_overdue:["This steriliser's maintenance is overdue.","La maintenance de ce stérilisateur est en retard."],
+  m14_cssd_steriliser_out_of_service:["This steriliser is out of service.","Ce stérilisateur est hors service."],
+  m14_cssd_set_not_packed:["Only packed sets can be loaded.","Seules les boîtes emballées peuvent être chargées."],
+  m14_cssd_set_not_sterile:["The set is not sterile or is past its date.","La boîte n'est pas stérile ou a dépassé sa date."],
+  m14_cssd_set_already_reserved:["This set is already reserved for a case.","Cette boîte est déjà réservée pour une intervention."],
+  m14_cssd_count_not_complete:["Confirm the count before packing.","Confirmez le comptage avant l'emballage."],
+  m14_cssd_programme_not_configured:["This programme is not one of the hospital's programmes.","Ce programme ne fait pas partie des programmes de l'hôpital."],
+  m14_cssd_invalid_set_transition:["The set is not at that step any more. Reload the page.","La boîte n'est plus à cette étape. Rechargez la page."],
+  m14_cssd_invalid_cycle_transition:["The cycle is not at that step any more. Reload the page.","Le cycle n'est plus à cette étape. Rechargez la page."],
+  stale_version:["Someone changed this record. Reload the page.","Quelqu'un a modifié cet enregistrement. Rechargez la page."],
+  capability_denied:["You are not allowed to record this.","Vous n'êtes pas autorisé à enregistrer ceci."],
+ };
+ const x=m[code];
+ return x?(lang==="fr"?x[1]:x[0]):(lang==="fr"?"Non enregistré : ":"Not saved: ")+code;
+}

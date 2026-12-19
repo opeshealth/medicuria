@@ -14,25 +14,39 @@ const GET_ROUTES=[
  // V515/V519: scoped handover lists and the tasks the caller completed (my-completed-tasks)
  "my-completed-tasks","handovers","handover-notes","handover-settings",
  // V507 shared ward round: the checks of a stay, and the hospital's ward-round settings
- "encounters/"+U+"/ward-checks","ward-round-settings"
+ "encounters/"+U+"/ward-checks","ward-round-settings",
+ // V600 every round of a repeating task; V601 the effect checks after a dose
+ "tasks/"+U+"/rounds","doses/"+U+"/effect-checks",
+ // V610-V612: a handover's to-do items, questions and stability marks; the caller's unstable patients
+ "handovers/"+U+"/(?:todos|questions|stability)","unstable-patients",
+ // V613 the task reminder lead-time setting; V614 the caller's own recent actions
+ "task-reminder-settings","my-activity",
+ // 19 Dec: the caller's own work totals for a period (My reports)
+ "my-work-totals"
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
  "encounters/"+U+"/care-plans","care-plans/"+U+"/draft-revision","care-plans/"+U+"/publish","care-plans/"+U+"/revisions","care-plans/"+U+"/revisions/[1-9][0-9]{0,5}/decision","care-plans/"+U+"/close",
- "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|not-done|verify|cancel|comments|stop-repeating)",
+ "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|not-done|verify|cancel|comments|stop-repeating|skip-round)",
+ // V601 effect check after a dose; V602 a nurse reports a death to the doctor
+ "doses/"+U+"/effect-checks","death-reports",
  // V496: a ward-level task directed by the head of department or an administrator
  "wards/"+U+"/tasks",
  "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)",
  // V515: whole-ward handover submission and batch acknowledgement, notes and settings
  "handovers/ward","handovers/ward/"+U+"/acknowledge","handover-notes","handover-notes/"+U+"/acknowledge","handover-settings",
  // V507 shared ward round: add a check with its reason, record a wound/drip/falls-skin/incident entry, change the ward-round settings
- "encounters/"+U+"/ward-checks","encounters/"+U+"/ward-check-entries","ward-round-settings"
+ "encounters/"+U+"/ward-checks","encounters/"+U+"/ward-check-entries","ward-round-settings",
+ // V610-V612: add/tick a handover to-do, ask/answer a handover question, record the patient's stability for the shift
+ "handovers/"+U+"/(?:todos|questions|stability)","handovers/"+U+"/todos/"+U+"/done","handovers/"+U+"/questions/"+U+"/answer",
+ // V613: change the reminder lead time (administrator), run the reminder sweep (service identity)
+ "task-reminder-settings","tasks/reminder-sweep"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);
 const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i,/^tasks-assigned-by-me$/i,/^my-completed-tasks$/i];
 /** V515 scoped handover lists and notes: only scope/wardId/from/to/limit, each validated (the handler re-checks). */
-const SCOPED=[/^handovers$/i,/^handover-notes$/i];
+const SCOPED=[/^handovers$/i,/^handover-notes$/i,/^unstable-patients$/i];
 
 /** The module gate, evaluated by the BFF before anything else. Both the flag and a well-formed authorization reference are required. */
 export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
@@ -47,12 +61,34 @@ export function upstreamRoute(route:string){return "/api/v1/clinical/nursing/"+r
 /** Only the keyset paging parameters are allowed, and only on the paged task lists. */
 export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchParams){
  if(search.size===0)return new URLSearchParams();
+ // V614 own activity: only limit and an instant to page back from (UTC, the handler parses it strictly)
+ if(method==="GET"&&/^my-activity$/i.test(route)){
+  const out=new URLSearchParams();
+  for(const [k,v] of search.entries()){
+   if(out.has(k))return null;
+   if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
+   else if(k==="before"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v))out.set(k,v);
+   else return null;
+  }
+  return out;
+ }
+ // 19 Dec own work totals: exactly from and to (UTC instants) and the hospital zone; nothing that could name another person
+ if(method==="GET"&&/^my-work-totals$/i.test(route)){
+  const out=new URLSearchParams();
+  for(const [k,v] of search.entries()){
+   if(out.has(k))return null;
+   if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v))out.set(k,v);
+   else if(k==="zone"&&/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(v))out.set(k,v);
+   else return null;
+  }
+  return out;
+ }
  if(method==="GET"&&SCOPED.some(r=>r.test(route))){
   const out=new URLSearchParams();
   for(const [k,v] of search.entries()){
    if(out.has(k))return null;
    if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
-   else if(k==="scope"&&/^(mine|history|unit|inbox)$/.test(v))out.set(k,v);
+   else if(k==="scope"&&/^(mine|history|myHistory|unit|inbox)$/.test(v))out.set(k,v);
    else if(k==="wardId"&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
    else if((k==="from"||k==="to")&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.test(v))out.set(k,v);
    else return null;

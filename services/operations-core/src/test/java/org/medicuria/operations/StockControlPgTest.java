@@ -60,6 +60,27 @@ final class StockControlPgTest {
   return new StockControlService.AdjustmentRequest(lot,bin,dir,q,reason,"synthetic breakage found at shelf audit",UUID.randomUUID());
  }
 
+ @Test void stockValueKpiIsOnHandTimesWeightedCostPerCategoryCountsUncostedAndNeedsRead(){
+  ready();DataSource ds=runtimeDs();
+  var o=new StockOfficeService(new OperationsStore(new JdbcTemplate(ds),JsonMapper.builder().build(),
+   new DataSourceTransactionManager(ds),"medicuria_operations_runtime"),new JdbcTemplate(ds));
+  UUID costed=stock("VAL-1"),uncosted=stock("VAL-2"),empty=stock("VAL-3");
+  balance(costed,"L1","B1",10,0);balance(costed,"L2","B2",5,0);balance(uncosted,"L1","B1",3,0);
+  admin().update("INSERT INTO medicuria_operations.stock_item_costs(cell_id,facility_id,item_id,weighted_avg_minor,currency) VALUES(?,?,?,250,'XAF'),(?,?,?,999,'XAF')",
+   cell,facility,costed,cell,facility,empty);
+  var k=o.kpis(actor(maker,"m22:read"));
+  assertEquals(3750L,k.get("stockValueMinor"));
+  assertEquals("XAF",String.valueOf(k.get("stockValueCurrency")).trim());
+  assertEquals(1L,k.get("stockValueUncostedItems"));
+  @SuppressWarnings("unchecked") var cats=(java.util.List<java.util.Map<String,Object>>)k.get("stockValueByCategory");
+  assertEquals(1,cats.size());assertEquals("GENERAL_SUPPLIES",cats.get(0).get("category"));
+  assertEquals(3750L,((Number)cats.get(0).get("valueMinor")).longValue());
+  // Another facility sees none of it (RLS + scope).
+  var other=o.kpis(new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:read")));
+  assertNull(other.get("stockValueMinor"));
+  assertThrows(WorkflowViolation.class,()->o.kpis(actor(maker,"m22:receive")));
+ }
+
  @Test void expiredLotCannotBeReservedOrIssuedButLotMetadataIsSetOnce(){
   ready();var s=svc();UUID item=stock("BOX-EXP");balance(item,"L-OLD","B1",10,0);balance(item,"L-OK","B1",10,0);
   var w=actor(maker,"m22:receive","m22:reserve","m22:read");

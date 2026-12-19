@@ -183,6 +183,9 @@ final class NursingHttpPgIntegrationTest {
    f.shifts.stale=false;String ack=id();
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode());
    assertEquals(200,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+ack+"\"}").statusCode(),"replay");
+   assertTrue(call("GET",BASE+"/handovers?scope=myHistory",tok("NURSE2"),null).body().contains(ho),"receiver sees decided handover");
+   assertTrue(call("GET",BASE+"/handovers?scope=myHistory",tok("NURSE"),null).body().contains(ho),"sender sees decided handover");
+   assertFalse(call("GET",BASE+"/handovers?scope=myHistory",tok("LEAD"),null).body().contains(ho),"bystander does not");
    assertEquals(409,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"already decided");
    assertTrue(call("GET",BASE+"/handovers/"+ho,tok("VIEW"),null).statusCode()==403,"no handover capability");
    assertTrue(call("GET",BASE+"/handovers/"+ho,tok("NURSE"),null).body().contains("\"complete\":true"));

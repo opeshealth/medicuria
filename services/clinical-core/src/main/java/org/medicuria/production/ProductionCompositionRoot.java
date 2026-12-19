@@ -302,6 +302,12 @@ public final class ProductionCompositionRoot {
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"): start, timed entries, end; append-only.
+  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
+  // V640 emergency shift handover (drawn 10-emergency "Shift handover"): write, accept by somebody else; append-only.
+  var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.open(a)),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
     a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
@@ -336,6 +342,7 @@ public final class ProductionCompositionRoot {
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
   var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
+  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.open(a),new NursingModuleGate(env::get),clock);
 
   // M08 reads the active, independently reviewed M30 content when MEDICURIA_M08_CONTENT_* is configured. Otherwise the services refuse (formulary_unavailable, rule_evaluator_unconfigured), even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);
@@ -347,11 +354,17 @@ public final class ProductionCompositionRoot {
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
+  // Doctor order search: composes the M08, M11 and M12 api reads; each kind only when its own gate is on.
+  var orderSearchLab=new LabModuleGate(env::get);
+  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.open(a),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock);
   // M11 overdue critical-result escalation runs on a schedule when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set; otherwise a warning says it is manual only.
   var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new LabModuleGate(env::get),clock,warnings);
   // With M11 switched on the sweep is required: starting without it would leave unacknowledged critical results to a person remembering to press a button.
   org.medicuria.laboratory.LabCriticalSweepWorker.requireForEnabledLaboratory(new LabModuleGate(env::get),labSweep);
   if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::get));
+  // M10 task reminders (V613) on a schedule when MEDICURIA_M10_REMINDER_SWEEP_ACTOR_ID, _FACILITIES and _SECONDS are set; otherwise a warning says the sweep is manual.
+  var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(env::get,cfg.tenant(),a->()->scoped.open(a),new NursingModuleGate(env::get),clock,warnings);
+  if(reminderSweep!=null)reminderSweep.start(org.medicuria.nursing.NursingReminderSweepWorker.period(env::get));
 
   // The outbox worker is required once its connection is configured. MEDICURIA_OUTBOX_REQUIRED=true also makes an installation without that connection not ready.
   boolean outboxRequired=cfg.outboxDb()!=null||"true".equals(env.get("MEDICURIA_OUTBOX_REQUIRED"));
@@ -369,6 +382,7 @@ public final class ProductionCompositionRoot {
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
+    route("ward-list-settings",u->org.medicuria.wardlist.WardListSettingsHttpHandler.handles(u.getRawPath()),new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
     route("death-confirmations",u->startsWith(u,"/api/v1/clinical/death-confirmations"),deathConfirmations),
     route("statistics",u->org.medicuria.statistics.StatisticsHttpHandler.handles(u.getRawPath()),statistics),
@@ -376,6 +390,7 @@ public final class ProductionCompositionRoot {
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
+    route("order-search",u->org.medicuria.longitudinal.OrderSearchHttpHandler.handles(u.getRawPath()),orderSearch),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
@@ -392,6 +407,8 @@ public final class ProductionCompositionRoot {
     route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),consultationHandler),
     route("triage-consultation-patients",u->org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(u.getRawPath()),consultationPatients),
     route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
+    route("triage-resuscitation",u->org.medicuria.triage.ResuscitationHttpHandler.handles(u.getRawPath()),resuscitations),
+    route("triage-shift-handover",u->org.medicuria.triage.ShiftHandoverHttpHandler.handles(u.getRawPath()),shiftHandovers),
     route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
@@ -402,6 +419,7 @@ public final class ProductionCompositionRoot {
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
     route("incidents",u->startsWith(u,"/api/v1/clinical/incidents"),incidents),
+    route("maternity",u->startsWith(u,"/api/v1/clinical/maternity/"),maternity),
     route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
@@ -415,6 +433,9 @@ public final class ProductionCompositionRoot {
    eligibility.runner(org.medicuria.facility.BedProjectionOutbox.connections(outboxDb)).start(Duration.ofSeconds(5));
    laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    // Off unless MEDICURIA_M03_QUEUE_CALLS_* and MEDICURIA_M03_QUEUE_CALL_CHANNELS are set: a called patient is then told by SMS or push through M37.
+   // Off unless MEDICURIA_M10_REMINDERS_* is set: task reminders then stay on the task and no M37 inbox message is sent.
+   var taskReminders=org.medicuria.nursing.NursingTaskReminderRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   if(taskReminders!=null)taskReminders.start(Duration.ofSeconds(5));
    var queueCallMessages=org.medicuria.triage.QueueCallRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    if(queueCallMessages!=null)queueCallMessages.start(Duration.ofSeconds(5));
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.

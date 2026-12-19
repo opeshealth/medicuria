@@ -16,7 +16,7 @@ import {patientLabel,type PatientIdentity} from "../../../shared-pickers/pickers
 import {facilityToday} from "../../../../lib/facility-profile";
 import {StateMessage} from "../../kit";
 import {drawn} from "../DrawnPage";
-import {NotConnected,drawnMore,type ReadPhase} from "../DrawnMore";
+import {drawnMore,type ReadPhase} from "../DrawnMore";
 import k from "./page-kit.module.css";
 
 export type Icon=ComponentType<SVGProps<SVGSVGElement>>;
@@ -99,7 +99,7 @@ export function ReadLines({reads,lang}:{reads:readonly (readonly [string,ReadPha
  return <div aria-live="polite" data-drawn-reads="">
   {loading&&<StateMessage kind="loading" message={lang==="fr"?"Lecture…":"Reading…"}/>}
   {failed.length>0&&<StateMessage kind="unavailable" message={(lang==="fr"?"Lecture impossible, cela ne signifie pas qu’il n’y a rien : ":"Could not be read, which does not mean there is nothing: ")+failed.join(", ")+"."}/>}
-  {denied.length>0&&<NotConnected>{(lang==="fr"?"Non disponible pour votre rôle ou pas encore activé : ":"Not open to your role or not switched on yet: ")+denied.join(", ")+"."}</NotConnected>}
+  {denied.length>0&&<StateMessage kind="unavailable" message={(lang==="fr"?"Non disponible pour votre rôle ou pas encore activé : ":"Not open to your role or not switched on yet: ")+denied.join(", ")+"."}/>}
  </div>;
 }
 

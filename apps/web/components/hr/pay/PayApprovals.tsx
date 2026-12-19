@@ -11,8 +11,9 @@ import {runPeriod,runTone,type AccountChange,type Run,type RuleSet} from "./data
 import {useAllAdjustments} from "./hooks";
 import {Acts,ActionFail,Failed,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
 import {payHref} from "./routes";
+import type {Grade} from "./PayRegistersLive";
 
-type Dec={kind:"adj"|"acct"|"rules"|"run";id:string;version:number}|null;
+type Dec={kind:"adj"|"acct"|"rules"|"run"|"grade";id:string;version:number}|null;
 type Row={key:string;who:React.ReactNode;what:React.ReactNode;by:string;acts:React.ReactNode};
 
 function Group({title,rows,loading,failure,onRetry,off}:{title:string;rows:Row[];loading?:boolean;failure?:Parameters<typeof Failed>[0]["failure"]|null;onRetry?:()=>void;off?:string}){
@@ -29,11 +30,12 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
  const adj=useAllAdjustments();
  const accts=useApi<Page<AccountChange>>("payment-account-changes",{status:"REQUESTED",size:50},[],true);
  const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
+ const grades=useApi<Page<Grade>>("pay-grades",{status:"PROPOSED",page:0,size:50},[],true);
  const cmd=useCommand();
  const [dec,setDec]=useState<Dec>(null);
- const reload=()=>{runs.reload();adj.reload();accts.reload();rules.reload();};
+ const reload=()=>{runs.reload();adj.reload();accts.reload();rules.reload();grades.reload();};
  const decide=(kind:NonNullable<Dec>["kind"],id:string,version:number,approve:boolean,note?:string)=>{
-  const path=kind==="adj"?`adjustments/${id}/decision`:kind==="acct"?`payment-account-changes/${id}/decision`:kind==="rules"?`rule-sets/${id}/decision`:`runs/${id}/decision`;
+  const path=kind==="adj"?`adjustments/${id}/decision`:kind==="acct"?`payment-account-changes/${id}/decision`:kind==="rules"?`rule-sets/${id}/decision`:kind==="grade"?`pay-grades/${id}/decision`:`runs/${id}/decision`;
   return call("POST",path,{body:{expectedVersion:version,approve,...(note?{note}:{})}});
  };
  const approve=(kind:NonNullable<Dec>["kind"],id:string,version:number,what:string)=>({
@@ -54,11 +56,13 @@ export function PayApprovals({embedded}:{embedded?:boolean}){
  const draftRules=(rules.data??[]).filter(x=>x.status==="DRAFT");
  const ruleRows:Row[]=draftRules.map(x=>({key:x.id,who:<b>{x.countryCode} · {x.employerCode}</b>,what:<>{t("ded.version",{v:x.ruleVersion})} · {String(x.currency).trim()} · {fmtDay(x.effectiveFrom)}<small>{x.sourceReference}</small></>,
   by:who(x.createdBy)??"—",acts:buttons("rules",x.id,x.version,`${x.countryCode} · ${x.employerCode} · ${fmtDay(x.effectiveFrom)}`,true)}));
+ const gradeRows:Row[]=(grades.data?.items??[]).map(g=>({key:g.id,who:<b>{g.code}</b>,what:<>{lang==="fr"?g.nameFr:g.nameEn} · {showMoney(g.baseAmount,lang)} + {showMoney(g.stepAmount,lang)}{g.reason&&<small>{g.reason}</small>}</>,
+  by:who(g.requestedBy)??"—",acts:<Acts><PayBtn label={t("c.open")} icon={Eye} href={payHref("structures",g.id)}/>{buttons("grade",g.id,g.version,g.code,true)}</Acts>}));
  return <>
   {!embedded&&<PayHead title={t("approvals.title")} sub={t("approvals.sub")} icon={CheckSquare}/>}
   <ActionFail failure={cmd.failure} onReload={()=>{reload();cmd.clear();}}/>
   <Group title={t("approvals.runs")} rows={runRows} loading={runs.phase==="loading"} failure={runs.phase==="failed"?runs.failure:null} onRetry={runs.reload}/>
-  <Group title={t("approvals.grades")} rows={[]} off={t("nc.grades")}/>
+  <Group title={t("approvals.grades")} rows={gradeRows} loading={grades.phase==="loading"} failure={grades.phase==="failed"?grades.failure:null} onRetry={grades.reload}/>
   <Group title={t("approvals.rates")} rows={ruleRows} loading={rules.phase==="loading"} failure={rules.phase==="failed"?rules.failure:null} onRetry={rules.reload}/>
   <Group title={t("approvals.overtime")} rows={[]} off={t("nc.overtime")}/>
   <Group title={t("approvals.changes")} rows={adjRows} loading={adj.phase==="loading"} failure={adj.phase==="failed"?adj.failure:null} onRetry={adj.reload}/>

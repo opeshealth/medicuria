@@ -5,7 +5,13 @@
  * fields, `.note` lines, `.err` messages and a `.row` of `.b p` / `.b s` buttons. Same props as the old kit pieces, so
  * every function of the workbench stays; only the drawn layout and classes change.
  */
-import {useId,type ReactElement,type ReactNode} from "react";
+import {useId,useMemo,useRef,useState,type ReactElement,type ReactNode} from "react";
+import {imaging} from "../../lib/imaging/client";
+import {imagingMessage} from "../../lib/imaging/messages";
+import {serverMessage} from "../../lib/clinical/server-message";
+import {uuidV4} from "../../lib/uuid";
+import {showTime} from "../../lib/facility-profile";
+import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import type {Lang} from "../drawn-work/DrawnWork";
 
 export function DrawnField({label,required,hint,error,full,children}:{label:string;lang?:Lang;required?:boolean;hint?:string;error?:string|null;full?:boolean;wide?:boolean;children:ReactElement<Record<string,unknown>>}){
@@ -42,13 +48,40 @@ export function echoGroup(modalityCode:string,procedure:string):string|null{
  if(/thyro|breast|sein|small parts|testic|scrot|neck|cou/.test(p))return "Small parts";
  return "Abdominal";
 }
-/** Drawn "Echography measurements" block: the fields as drawn, empty, and not saved — the report service stores text only. */
-export function EchoMeasurements({group,lang}:{group:string;lang:Lang}){
- const rows=ECHO[group];if(!rows)return null;
+export type StoredMeasurement={measurementCode:string;groupCode:string;valueText:string;unitCode:string|null;recordedAt?:string};
+/** Measurement code the service stores for a drawn row (from its English label). */
+export const measurementCode=(en:string)=>("m_"+en.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")).slice(0,64);
+/** Drawn "Echography measurements" block: the fields as drawn, saved one by one on the study (POST requests/{id}/measurements, V630).
+ * The block sits inside the report form, so its Save is a plain button, never a nested form. Saved values are read back from the request. */
+export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{group:string;lang:Lang;requestId?:string;saved?:StoredMeasurement[];acquired?:boolean;onSaved?:()=>void}){
+ const rows=ECHO[group];
  const fr=lang==="fr";
+ const stored=useMemo(()=>new Map((saved??[]).map(m=>[m.measurementCode,m.valueText])),[saved]);
+ const [values,setValues]=useState<Record<string,string>>({});
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
+ const command=useRef<{key:string;id:string}|null>(null);
+ if(!rows)return null;
+ const canSave=!!requestId&&!!acquired;
+ const changed=rows.map(([en,,unit])=>({code:measurementCode(en),value:(values[measurementCode(en)]??"").trim(),unit})).filter(x=>x.value&&x.value!==stored.get(x.code));
+ const save=async()=>{
+  if(!canSave||busy||!changed.length)return;
+  const items=changed.map(x=>({code:x.code,value:x.value.slice(0,120),...(x.unit?{unit:x.unit}:{})}));
+  const key=JSON.stringify(items);
+  if(command.current?.key!==key)command.current={key,id:uuidV4()};
+  setBusy(true);setNotice(null);
+  const r=await imaging<Record<string,unknown>>("POST","requests/"+requestId+"/measurements",{commandId:command.current.id,group,items});
+  setBusy(false);
+  if(r.ok||(r.status>0&&r.status<500))command.current=null;
+  if(!r.ok){setNotice({ok:false,text:(fr?"Refusé : ":"Refused: ")+(imagingMessage(r.error,lang)??serverMessage(r.error,lang))});return;}
+  setValues({});setNotice({ok:true,text:fr?"Mesures enregistrées.":"Measurements saved."});onSaved?.();
+ };
  return <>
-  <p className="full note"><b>{(fr?"Mesures (":"Measurements (")+group+")"}</b> · {fr?"Non connecté : le service des comptes rendus n’enregistre pas encore les mesures une par une ; écrivez-les dans les constatations.":"Not connected: the report service does not store measurements one by one yet; write them in the findings."}</p>
-  {rows.map(([en,f,uen,ufr])=><label key={en}>{(fr?f:en)+((fr?ufr:uen)?" ("+(fr?ufr:uen)+")":"")}<input type="text" disabled readOnly aria-disabled="true" value=""/></label>)}
+  <p className="full note"><b>{(fr?"Mesures (":"Measurements (")+group+")"}</b> · {canSave?(fr?"Chaque mesure est enregistrée sur l’examen ; une correction ajoute une nouvelle valeur.":"Each measurement is saved on the study; a correction adds a new value.")
+   :(fr?"Les mesures s’enregistrent une fois les images acquises.":"Measurements can be saved once the images are acquired.")}</p>
+  {rows.map(([en,f,uen,ufr])=>{const code=measurementCode(en);return <label key={en}>{(fr?f:en)+((fr?ufr:uen)?" ("+(fr?ufr:uen)+")":"")}
+   <input type="text" maxLength={120} disabled={!canSave} aria-disabled={!canSave||undefined} value={values[code]??stored.get(code)??""} onChange={e=>{const v=e.target.value;setValues(p=>({...p,[code]:v}));}}/></label>;})}
+  {notice&&<p className={notice.ok?"full note":"full err"} role={notice.ok?"status":"alert"}>{notice.text}</p>}
+  {canSave&&<div className="row full"><button type="button" className="b s" disabled={busy||!changed.length} aria-busy={busy||undefined} onClick={()=>void save()}>{fr?"Enregistrer les mesures":"Save measurements"}</button></div>}
  </>;
 }
 
@@ -66,9 +99,32 @@ export function AttachImages({lang}:{lang:Lang}){
 const STEPS:[string,string,string[]][]=[["Ordered","Demandé",["REQUESTED","RETURNED"]],["Vetted","Validé",["VETTED","PROTOCOLLED"]],["Scheduled","Programmé",["SCHEDULED","BOOKED"]],["Arrived","Arrivé",["ARRIVED","CHECKED_IN"]],["Screened","Dépisté",["SCREENED","READY"]],["Images","Images",["ACQUIRED"]],["Report","Compte rendu",["REPORTED"]],["Verified","Vérifié",["VERIFIED"]],["Released","Remis",["RELEASED"]]];
 const TOOLS:[string,string][]=[["Pan","Déplacer"],["Zoom","Zoom"],["Window","Fenêtre"],["Measure","Mesurer"],["Annotate","Annoter"],["Compare","Comparer"],["Invert","Inverser"],["Cine","Ciné"]];
 const DOCS:[string,string,string][]=[["request","Request form","Bon de demande"],["slip","Appointment slip","Fiche de rendez-vous"],["label","Work label (80 mm)","Étiquette de travail (80 mm)"],["consent","Safety screening and consent","Dépistage de sécurité et consentement"],["report","Radiology report","Compte rendu de radiologie"],["critrec","Critical finding record","Fiche de découverte critique"],["handover","Results handover receipt","Reçu de remise des résultats"],["cd","Image copy (CD) release note","Bon de remise de la copie des images (CD)"],["doserec","Radiation dose record","Fiche de dose de rayonnement"],["paynote","Payment notice for cashier","Avis de paiement pour la caisse"]];
-export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;pacsHref:string}){
+type Rec=Record<string,unknown>;
+const str=(v:unknown)=>v===null||v===undefined||v===""?"":typeof v==="boolean"?(v?"✓":"✗"):String(v);
+const at=(v:unknown)=>{const t=str(v);return t?showTime(t):"";};
+const answers=(v:unknown):Rec=>{if(typeof v==="string"){try{const o=JSON.parse(v);return o&&typeof o==="object"?o as Rec:{};}catch{return {};}}return v&&typeof v==="object"?v as Rec:{};};
+/** Rows of one imaging document, read only from the request record the M12 service returned. Empty values are left out; nothing is invented. */
+export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
+ const w=(en:string,f:string)=>fr?f:en;
+ const acq=(d.acquisition??null) as Rec|null,book=((d.bookings??[]) as Rec[]).filter(b=>str(b.status)!=="RELEASED").slice(-1)[0]??null;
+ const alerts=(d.criticalAlerts??[]) as Rec[];
+ const base:[string,unknown][]=[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Modality","Modalité"),d.modalityCode]];
+ const rows:Record<string,[string,unknown][]>={
+  request:[...base,[w("Priority","Priorité"),d.priority],[w("Clinical indication","Indication clinique"),d.indication],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],[w("Requested by","Demandé par"),d.requesterId],[w("Requested at","Demandé le"),at(d.createdAt)]],
+  slip:book?[...base,[w("Appointment starts","Début du rendez-vous"),at(book.startsAt)],[w("Appointment ends","Fin du rendez-vous"),at(book.endsAt)],[w("Room / resource","Salle / ressource"),book.resourceRef],[w("Preparation","Préparation"),d.preparationCode]]:[],
+  label:[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Priority","Priorité"),d.priority]],
+  consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],
+   ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,a]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
+  critrec:alerts.length?[...base,...alerts.flatMap((a,i)=>[[w("Alert","Alerte")+" "+(i+1),a.state??a.status],[w("Raised at","Signalée le"),at(a.raisedAt)],[w("Acknowledged at","Accusée le"),at(a.acknowledgedAt)]] as [string,unknown][])]:[],
+  handover:d.releasedAt?[...base,[w("Released to","Remis à"),d.releasedToCode],[w("Collector","Personne qui récupère"),d.releaseCollectorName],[w("Identity checked","Identité vérifiée"),d.releaseIdentityChecked],[w("Released at","Remis le"),at(d.releasedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
+  cd:acq?[...base,[w("Study instance UID","UID de l’étude"),acq.studyInstanceUid],[w("Series / images","Séries / images"),str(acq.numberOfSeries)+" / "+str(acq.numberOfInstances)],[w("Performed at","Réalisé le"),at(acq.performedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
+  doserec:acq?[...base,[w("Performed at","Réalisé le"),at(acq.performedAt)],["CTDIvol (mGy)",acq.ctdiVolMgy],["DLP (mGy·cm)",acq.dlpMgyCm],["DAP (Gy·cm²)",acq.dapGyCm2],[w("Fluoroscopy (s)","Scopie (s)"),acq.fluoroSeconds],[w("Contrast agent","Produit de contraste"),acq.contrastAgent],[w("Contrast volume (mL)","Volume de contraste (mL)"),acq.contrastVolumeMl]]:[],
+  paynote:[...base,[w("Priority","Priorité"),d.priority],[w("Requested at","Demandé le"),at(d.createdAt)],[w("Amount","Montant"),w("set by the cashier from the price list","fixé par la caisse selon la liste des prix")]],
+ };
+ return (rows[k]??[]).map(([a,b]):[string,string]=>[a,str(b)]).filter(([,b])=>b!=="").map(([a,b],i)=>({key:k+i,cells:[a,b]}));
+}
+export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,detail}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;pacsHref:string;detail?:Rec}){
  const fr=lang==="fr",at=STEPS.findIndex(s=>s[2].includes(state));
- const nc=fr?"Non connecté : aucun service":"Not connected: no service";
  return <>
   <ol className="steps" aria-label={fr?"Étapes de la demande":"Order steps"}>{STEPS.map(([en,f],i)=><li key={en} className={i<at?"done":i===at?"now":undefined}>{i<at?"✓":i+1+"."} {fr?f:en}</li>)}</ol>
   <section className="card"><header><h2>{fr?"Images":"Images"}</h2></header>
@@ -78,7 +134,8 @@ export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref}
    <div className="row">{imaged&&<a className="b s" href={pacsHref}>{fr?"Ouvrir dans la visionneuse PACS de l’hôpital":"Open in hospital PACS viewer"}</a>}</div></section>
   <section className="card"><header><h2>{fr?"Documents":"Documents"}</h2></header><div className="row col">
    {DOCS.map(([k,en,f])=>k==="report"&&verified?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener">{fr?f:en}</a>
-    :<button key={k} type="button" className="b s" disabled aria-disabled="true" title={nc}>{fr?f:en}</button>)}</div>
-   <p className="note">{fr?"Non connecté : seul le compte rendu vérifié a un formulaire imprimable ; les autres documents n’ont pas encore de service d’impression.":"Not connected: only the verified report has a printable form; the other documents have no print service yet."}</p></section>
+    :k==="report"?<button key={k} type="button" className="b s" disabled aria-disabled="true" title={fr?"Disponible après vérification":"Available once verified"}>{fr?f:en}</button>
+    :<ImagingPrintDoc key={k} lang={lang} buttonClass="b s" label={fr?f:en} title={fr?f:en} head={[fr?"Élément":"Item",fr?"Valeur":"Value"]} lines={detail?studyDocLines(k,detail,fr):[]}/>)}</div>
+   <p className="note">{fr?"Un document reste grisé tant que l’étape qui le remplit n’est pas enregistrée.":"A document stays greyed out until the step that fills it is recorded."}</p></section>
  </>;
 }

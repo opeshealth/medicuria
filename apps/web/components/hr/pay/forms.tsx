@@ -4,14 +4,15 @@
  * reason written in the dialog, and nothing is sent anywhere. A form that a service does receive lives next to its screen.
  */
 import {useStaffOptions} from "./hooks";
-import {PayForm,usePay,type FieldSpec} from "./kit";
+import {PayForm,usePay,type FieldSpec,type Values} from "./kit";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGive"|"overtime"|"loan"|"rates"|"accountNew"|"partAdd"|"partCorrect"|"settlementNew"
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
 
-export function NcForm({kind,onClose,code,staffId}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string}){
+/** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
+export function NcForm({kind,onClose,code,staffId,onSend}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
@@ -70,5 +71,5 @@ export function NcForm({kind,onClose,code,staffId}:{kind:NcKind;onClose:()=>void
   putInUse:{title:l("Put into use","Mettre en service"),submit:l("Put into use","Mettre en service"),fields:[{name:"ok",label:l("I have checked this","J’ai vérifié"),type:"check"}],reason:t("nc.bank")},
  };
  const s=spec[kind];
- return <PayForm title={s.title} intro={s.intro} fields={s.fields} submit={s.submit} onClose={onClose} offReason={s.reason??off} onSubmit={async()=>t("nc.formOff")}/>;
+ return <PayForm title={s.title} intro={s.intro} fields={s.fields} submit={s.submit} onClose={onClose} offReason={onSend?null:s.reason??off} onSubmit={onSend??(async()=>t("nc.formOff"))}/>;
 }

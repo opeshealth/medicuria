@@ -16,12 +16,21 @@ import {CASE_TABS,isTab,tabsFor,type CaseTab} from "./ed-config";
 import {BEFORE_CALL,DOCTOR_STAGES,OpenLink,PriorityPill,StagePill,Wait,reassessHref,targetOf,triageHref,useEd,useTrEd} from "./ed-context";
 import {rememberCase,useEdForms} from "./EdScreens";
 import type {EmText} from "./emergency-text";
-import {useEffect} from "react";
+import {useCallback,useEffect} from "react";
+import {KIND_WORDS,RESULT_WORDS,useResus,useResusCommands,type ResusRecord} from "./ed-resus";
 
 export function CaseView({caseId}:{caseId:string}){
  const ed=useEd();const {role,t,L,queue,handovers,queueState,params,go,now,nameOf,labelOf}=ed;const tr=useTrEd();const {doc}=useDw();const f=useEdForms();
  const row=queue.find(r=>r.caseId===caseId)??handovers.find(r=>r.caseId===caseId);
  useEffect(()=>{if(row)rememberCase(row.caseId,row.patientId);},[row]);
+ const resus=useResus(row?.caseId??null);
+ const refusal=useCallback((code:string)=>code==="already_running"?tr("A resuscitation is already running for this patient.","Une réanimation est déjà en cours pour ce patient.")
+  :code==="not_running"?tr("No resuscitation is running for this patient.","Aucune réanimation n’est en cours pour ce patient.")
+  :code==="not_found"||code==="permission_denied"?tr("You cannot record this for this patient.","Vous ne pouvez pas enregistrer cela pour ce patient.")
+  :code==="invalid_request"?tr("Check the form and try again.","Vérifiez le formulaire et réessayez.")
+  :tr("Not saved: the service could not be reached. Try again; nothing will be recorded twice.","Non enregistré : le service est injoignable. Réessayez ; rien ne sera enregistré deux fois."),[tr]);
+ const onSaved=useCallback((r:ResusRecord)=>resus.setRec(r),[resus]);
+ const cmd=useResusCommands(row?.caseId??"",row?.patientId??"",onSaved,refusal);
  const tabs=tabsFor(role);
  const asked=params.get("tab");
  const tab:CaseTab=isTab(asked)&&tabs.some(x=>x.id===asked)?asked:"summary";
@@ -42,7 +51,7 @@ export function CaseView({caseId}:{caseId:string}){
  const NO={
   record:tr("No service stores the emergency file yet (identity details, orders, care notes, outcome). Only the triage queue is connected.","Aucun service ne conserve encore le dossier d’urgence (identité, prescriptions, notes, issue). Seule la file de triage est reliée."),
   readings:tr("The readings of the triage assessments are not shown here: open the triage screens of this patient.","Les mesures des évaluations de triage ne sont pas affichées ici : ouvrez les écrans de triage de ce patient."),
-  resus:t.nc_resusWhy,obs:t.nc_obsWhy,out:t.nc_leavingWhy,
+  resus:resus.rec==="denied"||resus.rec==="unavailable"?t.unavailable:t.nc_resusWhy,obs:t.nc_obsWhy,out:t.nc_leavingWhy,
  };
 
  /* ---------- documents (letterhead, then the known facts only) ---------- */
@@ -65,11 +74,14 @@ export function CaseView({caseId}:{caseId:string}){
  if(DOCTOR_STAGES.has(row.stage)&&role==="doctor")actions.push(<OpenLink key="start" primary icon={Stethoscope} href={targetOf(row)} patientId={row.patientId} label={tr("Start treatment","Commencer les soins")}/>);
  if(!inTriage&&(role==="triage"||clinical))actions.push(<Btn key="re" icon={RefreshCw} label={tr("Reassess","Réévaluer")} onClick={()=>f.open("reassess",{reassessHref:reassessHref(row)})}/>);
  if(role==="triage"||role==="doctor"||role==="charge")actions.push(<Btn key="2nd" icon={Users} label={tr("Second opinion on priority","Second avis sur la priorité")} onClick={()=>f.open("second")}/>);
- if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart")}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange")}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment")}/>);
+ if(clinical)actions.push(<Btn key="rs" icon={HeartPulse} label={tr("Start resuscitation","Réanimation")} onClick={()=>f.open("resusStart",{run:{resusStart:cmd.start}})}/>,<Btn key="cb" icon={BedDouble} label={tr("Change bed","Changer de lit")} onClick={()=>f.open("bedChange")}/>,<Btn key="bt" icon={ArrowLeft} label={tr("Back to treatment","Retour en soins")} onClick={()=>f.open("backToTreatment")}/>);
  if(role==="nurse"||role==="triage"||role==="charge")actions.push(<Btn key="es" icon={ArrowUpCircle} label={tr("Escalate","Signaler")} onClick={()=>f.open("escalate")}/>);
  const next=actions.length?<Row>{actions}</Row>:<Fnote>{tr("No action for your job now.","Aucune action pour votre poste.")}</Fnote>;
 
- const doneBtn=(id:Parameters<typeof f.open>[0],icon:LucideIcon,lab:string,primary?:boolean)=><Btn icon={icon} label={lab} primary={primary} onClick={()=>f.open(id)}/>;
+ const doneBtn=(id:Parameters<typeof f.open>[0],icon:LucideIcon,lab:string,primary?:boolean)=><Btn icon={icon} label={lab} primary={primary} onClick={()=>f.open(id,id==="timedEntry"?{run:{timedEntry:cmd.entry}}:id==="resusEnd"?{run:{resusEnd:cmd.end}}:{})}/>;
+ const rec=typeof resus.rec==="object"&&resus.rec!==null?resus.rec:null;
+ const staff=(id:string)=>tr("Staff ","Personnel ")+id.slice(0,8);
+ const word=(w:Record<string,[string,string]>,k:string|null)=>k&&w[k]?w[k][L==="fr"?1:0]:k??"—";
  const content:Record<CaseTab,React.ReactNode>={
   summary:<div className="home2"><div>
     <Card title={tr("Next action","Action suivante")} id="cs-next">{next}</Card>
@@ -91,8 +103,13 @@ export function CaseView({caseId}:{caseId:string}){
    <Card title={tr("Orders","Prescriptions")} id="cs-orders" extra={<Row>{role==="doctor"&&doneBtn("newOrder",Plus,tr("New order","Prescrire"),true)}{doneBtn("doseGiven",Check,tr("Record done","Enregistrer"))}</Row>}>
     <NcTable cols={[tr("Kind","Type"),tr("Order","Prescription"),tr("By","Par"),tr("Result or dose given","Résultat ou administration"),""]} why={tr("No service records emergency orders and their results yet.","Aucun service n’enregistre encore les prescriptions d’urgence et leurs résultats.")}/></Card>
    <Card title={tr("Care notes","Notes de soins")} id="cs-notes" extra={clinical?doneBtn("careNote",MessageSquarePlus,tr("Add note","Ajouter une note")):undefined}><Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")} items={[]}/>{nc(NO.record)}</Card></Stack>,
-  resus:<Card title={tr("Resuscitation","Réanimation")} id="cs-resus" extra={clinical?<Row>{doneBtn("timedEntry",Plus,tr("Add timed entry","Ajouter une entrée"),true)}{doneBtn("resusEnd",Check,tr("End resuscitation","Terminer"))}</Row>:undefined}>
-   <Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>{nc(NO.resus)}<Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
+  resus:<Card title={tr("Resuscitation","Réanimation")} id="cs-resus" extra={clinical&&(!rec||rec.running)?<Row>{doneBtn("timedEntry",Plus,tr("Add timed entry","Ajouter une entrée"),true)}{doneBtn("resusEnd",Check,tr("End resuscitation","Terminer"))}</Row>:undefined}>
+   {rec?<><Kv rows={[[tr("Started","Début"),showTime(rec.startedAt)],[tr("Leader","Responsable"),staff(rec.leaderStaffId)],[tr("Ended","Fin"),rec.endedAt?showTime(rec.endedAt)+" · "+word(RESULT_WORDS,rec.result):"—"]]}/>
+    <Timeline empty={tr("No entry yet.","Aucune entrée.")} items={[...rec.entries].reverse().map(e=>({key:e.entryId,what:word(KIND_WORDS,e.kind),meta:showTime(e.at)+" · "+staff(e.by),note:e.note}))}/></>
+   :resus.rec===null?<Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>
+   :resus.rec===undefined?<Empty>{t.loading}</Empty>
+   :<><Empty>{tr("No resuscitation for this visit.","Aucune réanimation.")}</Empty>{nc(NO.resus)}</>}
+   <Fnote>{tr("Entries are only added. A correction is a new entry.","Les entrées s’ajoutent. Une correction est une nouvelle entrée.")}</Fnote></Card>,
   obs:<Card title={tr("Observation","Observation")} id="cs-obs" extra={clinical?doneBtn("obsReview",Check,tr("Record review","Enregistrer la revue"),true):undefined}>
    <Empty>{tr("Not in observation.","Pas en observation.")}</Empty>{nc(NO.obs)}</Card>,
   outcome:<Stack>

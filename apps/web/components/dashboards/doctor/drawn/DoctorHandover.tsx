@@ -7,10 +7,12 @@
  *
  * Service: the nursing handover (M10). A handover there is one patient's; one drawn handover is the patients one person sent at one time.
  * Accept handover acknowledges each of them; Send handover submits one per included patient to the receiver, one command id per patient.
- * Drawn parts with no service are drawn and disabled with the reason: the shift, the ward, the general message, each patient's stability,
- * "To do" and "Waiting for", Make a task, questions, the handovers the doctor sent and the history.
+ * V610-V612: each patient's stability for the shift (written with the handover, shown as a pill, counted in "Unstable patients" from
+ * /unstable-patients), the "To do this shift" items (written one per line, ticked done by the receiver) and the questions (the receiver asks
+ * on the handover, the sender's answer shows under it). Drawn parts still with no service are drawn and disabled with the reason: the shift,
+ * the ward, the general message, "Waiting for" and Make a task.
  */
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
 import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,LayoutDashboard,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
@@ -40,8 +42,9 @@ const TEXT={
   waitingFor:"Waiting for",sendHo:"Send handover",cancel:"Cancel",chooseReceiver:"Choose who receives it",includeOne:"Include at least one patient",fillSit:"Write the situation and what to do for {n}",
   sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"the handovers you sent",
   noHistory:"past handovers",noShift:"Not connected yet: the handover service keeps no shift, ward or general message.",
-  noStability:"Not connected yet: the handover service keeps no stability for a patient.",noTodo:"Not connected yet: the handover service keeps no list of things to do or results awaited.",
+  noStability:"Not connected yet: the handover service keeps no stability for a patient.",noTodo:"Not connected yet: the handover service keeps no list of results awaited.",
   noTask:"Not connected yet: a doctor's task to a colleague has no service.",noAsk:"Not connected yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
+  noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
  fr:{title:"Transmissions",line:"Transmettez vos patients en sécurité à l’équipe suivante. Rien n’est transmis tant que le destinataire ne l’a pas accepté.",write:"Rédiger une transmission",tiles:"Transmissions",waitingMe:"En attente pour moi",
   unstable:"Patients instables",sentNot:"Envoyées, non acceptées",accepted:"Acceptées",tabs:"Listes de transmissions",forMe:"Pour moi",sentByMe:"Envoyées par moi",history:"Historique",list:"Transmissions",number:"Numéro",
@@ -54,8 +57,9 @@ const TEXT={
   waitingFor:"En attente de",sendHo:"Envoyer la transmission",cancel:"Annuler",chooseReceiver:"Choisissez le destinataire",includeOne:"Incluez au moins un patient",fillSit:"Écrivez la situation et ce qu’il faut faire pour {n}",
   sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"les transmissions que vous avez envoyées",
   noHistory:"les transmissions passées",noShift:"Pas encore relié : le service des transmissions ne garde ni garde, ni service, ni message général.",
-  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",noTodo:"Pas encore relié : le service des transmissions ne garde ni liste de choses à faire ni résultats attendus.",
+  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",noTodo:"Pas encore relié : le service des transmissions ne garde pas de liste de résultats attendus.",
   noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore relié : les questions sur une transmission n’ont pas de service.",sheet:"Transmission",printed:"Imprimer {n}",
+  noTodos:"Rien à faire n’a été écrit.",ticked:"Fait",unanswered:"Pas encore de réponse",answerBy:"Réponse",asked:"Question envoyée",stabilityOf:"Stabilité",
   nothing:"Aucune transmission ne vous attend.",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
 } as const;
 
@@ -69,6 +73,24 @@ function parseHandovers(body:unknown):Handover[]|null{
 }
 /** One drawn handover: what one person sent at one time (the same minute). */
 const groups=(rows:Handover[]):Group[]=>{const m=new Map<string,Group>();for(const h of rows){const k=h.by+"|"+h.at.slice(0,16);const g=m.get(k)??{key:k,by:h.by,at:h.at,items:[]};g.items.push(h);m.set(k,g);}return [...m.values()];};
+type Todo={id:string;text:string;done:boolean};
+function parseTodos(body:unknown):Todo[]|null{
+ const l=body&&typeof body==="object"&&Array.isArray((body as Json).todos)?(body as {todos:unknown[]}).todos:null;
+ if(!l)return null;
+ return l.filter((x):x is Json=>!!x&&typeof x==="object"&&UUID.test(s((x as Json).todoId))).map(x=>({id:s(x.todoId).toLowerCase(),text:s(x.text),done:x.done===true}));
+}
+type Question={id:string;q:string;answer:string;at:string};
+function parseQuestions(body:unknown):Question[]|null{
+ const l=body&&typeof body==="object"&&Array.isArray((body as Json).questions)?(body as {questions:unknown[]}).questions:null;
+ if(!l)return null;
+ return l.filter((x):x is Json=>!!x&&typeof x==="object"&&UUID.test(s((x as Json).questionId))).map(x=>({id:s(x.questionId),q:s(x.question),answer:s(x.answer),at:s(x.askedAt)}));
+}
+const parseLatestStability=(body:unknown):string|null=>{
+ const l=body&&typeof body==="object"&&Array.isArray((body as Json).marks)?(body as {marks:unknown[]}).marks:null;
+ if(!l)return null;const first=l[0];return first&&typeof first==="object"?s((first as Json).stability).toUpperCase():"";
+};
+const parseCount=(body:unknown):number|null=>body&&typeof body==="object"&&Array.isArray((body as Json).patients)?(body as {patients:unknown[]}).patients.length:null;
+type Stab="UNSTABLE"|"WATCH"|"STABLE";
 type Visit={patientId:string;encounterId:string};
 function parseVisits(body:unknown):Visit[]|null{
  const items=body&&typeof body==="object"&&Array.isArray((body as Json).items)?(body as {items:unknown[]}).items:null;
@@ -87,6 +109,8 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
  // V515 scoped lists: the handovers this doctor sent (scope=mine) and the decided ones (scope=history), read only when their tab or tile needs them.
  const sentRead=useJsonRead<Handover[]>("/api/nursing/proxy/handovers?scope=mine&limit=100",parseHandovers,tick);
  const histRead=useJsonRead<Handover[]>(tab==="history"?"/api/nursing/proxy/handovers?scope=history&limit=100":null,parseHandovers,tick);
+ // V612: patients whose current stability on a live handover the doctor sent or receives is Unstable
+ const unstable=useJsonRead<number>("/api/nursing/proxy/unstable-patients?scope=mine",parseCount,tick);
  const sentRows=sentRead.data??[];
  const sentOpen=sentRows.filter(h=>h.status==="SUBMITTED");
  const sentAccepted=sentRows.filter(h=>h.status==="ACKNOWLEDGED");
@@ -104,7 +128,7 @@ export function DoctorHandover({lang:asked}:{lang?:Lang}){
   <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ho-title" actions={<Btn primary icon={Pencil} onClick={()=>setView("write")}>{t.write}</Btn>}/>
   <Tiles label={t.tiles} items={[
    {key:"me",icon:Inbox,label:t.waitingMe,value:ready?list.length:null,why:t.what},
-   {key:"unstable",icon:TriangleAlert,label:t.unstable,value:null,why:t.noStability},
+   {key:"unstable",icon:TriangleAlert,label:t.unstable,value:unstable.phase==="ready"?unstable.data:null,why:unstable.phase==="ready"?undefined:t.unstable},
    {key:"sent",icon:Send,label:t.sentNot,value:sentRead.phase==="ready"?sentOpen.length:null,why:sentRead.phase==="ready"?undefined:t.notSent},
    {key:"accepted",icon:CircleCheck,label:t.accepted,value:sentRead.phase==="ready"?sentAccepted.length:null,why:sentRead.phase==="ready"?undefined:t.notSent}]}/>
   <Tabs idPrefix="ho" label={t.tabs} active={tab} onChange={setTab} tabs={[
@@ -140,6 +164,7 @@ function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lan
  const t=TEXT[lang];
  const [readIds,setRead]=useState<Set<string>>(new Set()),[error,setError]=useState(""),[busy,setBusy]=useState(false),[printing,setPrinting]=useState(false);
  const cmds=useRef(new Map<string,string>()).current;
+ const askRef=useRef<HTMLInputElement>(null);
  const accept=async()=>{
   if(readIds.size<group.items.length){setError(t.tickAll);return;}
   setBusy(true);setError("");
@@ -165,22 +190,23 @@ function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lan
   {group.items.map(h=><div key={h.id}><div className={cx.gap10}/>
    <Card icon={CalendarDays} title={patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang)} id={"ho-p-"+h.id}>
     <div className={cx.bar}><PatientWho who={who[h.patientId]} lang={lang}/><span className={cx.showing}/>
-     <Pill tone="grey"><span aria-hidden="true">—</span><span className={cx.why}>{t.noStability}</span></Pill>
+     <StabilityPill id={h.id} lang={lang}/>
      {UUID.test(h.patientId)&&<PatientTaskLink screen="M05-S01" patient={h.patientId} encounter={h.encounterId||null} className={cx.sm}><Ic icon={Eye}/>{t.record}</PatientTaskLink>}</div>
     <table className={cx.dl}><tbody>{([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r]] as const).map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v||"—"}</td></tr>)}</tbody></table>
     <h3 className={cx.groupTitle}>{t.todoShift}</h3>
-    <div className={cx.bar}><small>—</small><span className={cx.showing}/><Btn icon={Plus} why={t.noTask}>{lang==="fr"?"Créer une tâche":"Make a task"}</Btn></div>
+    <TodoList id={h.id} lang={lang}/>
+    <div className={cx.bar}><span className={cx.showing}/><Btn icon={Plus} why={t.noTask}>{lang==="fr"?"Créer une tâche":"Make a task"}</Btn></div>
     <small>{t.waitingFor}: —<span className={cx.why}>{t.noTodo}</span></small>
     <label className={cx.f}><input type="checkbox" checked={readIds.has(h.id)} onChange={e=>setRead(p=>{const n=new Set(p);if(e.target.checked)n.add(h.id);else n.delete(h.id);return n;})}/> {t.understood}</label>
    </Card></div>)}
   <div className={cx.gap10}/>
-  <Card icon={MessageCircleQuestion} title={t.questions} id="ho-q"><div className={cx.bar}><input className={cx.in} aria-label={t.questions} disabled/><Btn icon={Send} why={t.noAsk}>{t.ask}</Btn></div></Card>
+  <Card icon={MessageCircleQuestion} title={t.questions} id="ho-q"><Questions ids={group.items.map(h=>h.id)} lang={lang} inputRef={askRef}/></Card>
   <div className={cx.gap10}/>
   <Card icon={NotebookText} title={t.history} id="ho-h"><ol className={cx.lines}>
    <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{fill(t.wrote,{n:name(group.by)})}</span></li>
    <li className={cx.line}><b>{group.at?showTime(group.at,{part:"time"}):"—"}</b><span>{t.sentYou}</span></li></ol></Card>
   <div className={cx.bar}><small aria-live="polite">{fill(t.readN,{a:readIds.size,b:group.items.length})}</small><span className={cx.showing}/>
-   <Btn primary icon={Check} busy={busy} onClick={()=>void accept()}>{t.accept}</Btn><Btn icon={MessageCircleQuestion} why={t.noAsk}>{t.askFirst}</Btn></div>
+   <Btn primary icon={Check} busy={busy} onClick={()=>void accept()}>{t.accept}</Btn><Btn icon={MessageCircleQuestion} onClick={()=>askRef.current?.focus()}>{t.askFirst}</Btn></div>
   {error&&<p className={cx.note} role="alert">{error}</p>}
   {printing&&<Drawer title={fill(t.printed,{n:t.sheet})} onClose={()=>setPrinting(false)} lang={lang} width={860}>
    <Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn><div className={cx.gap10}/>
@@ -192,7 +218,60 @@ function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lan
  </>;
 }
 
-type Draft={include:boolean;s:string;b:string;a:string;r:string};
+/** V612: the newest stability judgement on one patient's handover. */
+function StabilityPill({id,lang}:{id:string;lang:Lang}){
+ const t=TEXT[lang];const r=useJsonRead<string>("/api/nursing/proxy/handovers/"+id+"/stability",parseLatestStability);
+ const v=r.data??"";
+ if(r.phase!=="ready"||!v)return <Pill tone="grey"><span aria-hidden="true">—</span><span className="visually-hidden">{t.stabilityOf}</span></Pill>;
+ return <Pill tone={v==="UNSTABLE"?"urg":v==="WATCH"?"warn":"ok"}>{v==="UNSTABLE"?t.unstableOne:v==="WATCH"?t.watch:t.stable}</Pill>;
+}
+/** V610: the to-do items of one patient's handover; the receiver ticks each done (once, never undone). */
+function TodoList({id,lang}:{id:string;lang:Lang}){
+ const t=TEXT[lang];const [again,setAgain]=useState(0),[error,setError]=useState(""),[busy,setBusy]=useState("");
+ const r=useJsonRead<Todo[]>("/api/nursing/proxy/handovers/"+id+"/todos",parseTodos,again);
+ const cmds=useRef(new Map<string,string>()).current;
+ const tick=async(todo:Todo)=>{
+  if(todo.done||busy)return;
+  const key="done"+todo.id;if(!cmds.has(key))cmds.set(key,uuidV4());
+  setBusy(todo.id);setError("");
+  const res=await nursingCall("POST","handovers/"+id+"/todos/"+todo.id+"/done",{commandId:cmds.get(key)});
+  setBusy("");
+  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  cmds.delete(key);setAgain(n=>n+1);
+ };
+ const list=r.data??[];
+ return <>
+  <Unread phase={r.phase} lang={lang} what={t.todoShift}/>
+  {r.phase==="ready"&&(list.length===0?<small>{t.noTodos}</small>:<ul className={cx.lines}>{list.map(x=><li key={x.id} className={cx.line}>
+   <label className={cx.f}><input type="checkbox" checked={x.done} disabled={x.done||busy===x.id} onChange={()=>void tick(x)}/> {x.text}</label>{x.done&&<Pill tone="ok">{t.ticked}</Pill>}</li>)}</ul>)}
+  {error&&<p className={cx.note} role="alert">{error}</p>}
+ </>;
+}
+/** V611: questions on the handovers of one group; the receiver asks on the first, the sender's answer shows under each. */
+function Questions({ids,lang,inputRef}:{ids:string[];lang:Lang;inputRef:RefObject<HTMLInputElement|null>}){
+ const t=TEXT[lang];const [again,setAgain]=useState(0),[text,setText]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const first=ids[0]??null;
+ const r=useJsonRead<Question[]>(first?"/api/nursing/proxy/handovers/"+first+"/questions":null,parseQuestions,again);
+ const cmds=useRef(new Map<string,string>()).current;
+ const ask=async()=>{
+  const q=text.trim();if(!q||!first)return;
+  const key=first+q;if(!cmds.has(key))cmds.set(key,uuidV4());
+  setBusy(true);setError("");setNotice("");
+  const res=await nursingCall("POST","handovers/"+first+"/questions",{commandId:cmds.get(key),question:q});
+  setBusy(false);
+  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  cmds.delete(key);setText("");setNotice(t.asked);setAgain(n=>n+1);
+ };
+ const list=r.data??[];
+ return <>
+  {list.length>0&&<ol className={cx.lines}>{list.map(q=><li key={q.id} className={cx.line}><b>{q.at?showTime(q.at,{part:"time"}):"—"}</b><span>{q.q}<br/><small>{t.answerBy}: {q.answer||t.unanswered}</small></span></li>)}</ol>}
+  <div className={cx.bar}><input ref={inputRef} className={cx.in} aria-label={t.questions} value={text} maxLength={1000} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void ask();}}}/><Btn icon={Send} busy={busy} onClick={()=>void ask()}>{t.ask}</Btn></div>
+  {error&&<p className={cx.note} role="alert">{error}</p>}
+  <p className={cx.note} role="status">{notice}</p>
+ </>;
+}
+
+type Draft={include:boolean;s:string;b:string;a:string;r:string;st:Stab|"";todo:string};
 function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m:string)=>void}){
  const t=TEXT[lang];
  const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
@@ -202,7 +281,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
  const people=staff.entries.filter(e=>e.userRef);
  const [to,setTo]=useState(""),[d,setD]=useState<Record<string,Draft>>({}),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const cmds=useRef(new Map<string,string>()).current;
- useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:""};return n;});},[stays]);
+ useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:"",st:"",todo:""};return n;});},[stays]);
  const set=(enc:string,k:keyof Draft,v:string|boolean)=>setD(p=>({...p,[enc]:{...p[enc],[k]:v}}));
  const send=async()=>{
   if(!to){setError(t.chooseReceiver);return;}
@@ -216,6 +295,19 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    const key=v.encounterId+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","encounters/"+v.encounterId+"/handovers",{commandId:cmds.get(key),...body});
    if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   // V610/V612: the patient's stability for the shift and the to-do lines go onto the handover just written (one command id each, kept for a retry)
+   const hid=s(r.data.handoverId);
+   if(UUID.test(hid)){
+    const extra:[string,Record<string,unknown>][]=[];
+    if(x.st)extra.push(["handovers/"+hid+"/stability",{stability:x.st}]);
+    for(const line of x.todo.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20))extra.push(["handovers/"+hid+"/todos",{text:line.slice(0,500)}]);
+    for(const [route,b] of extra){
+     const k=route+JSON.stringify(b);if(!cmds.has(k))cmds.set(k,uuidV4());
+     const e=await nursingCall("POST",route,{commandId:cmds.get(k),...b});
+     if(!e.ok){setBusy(false);setError(t.refused+refusal(e.error,lang,serverMessage));return;}
+     cmds.delete(k);
+    }
+   }
    cmds.delete(key);set(v.encounterId,"include",false);
   }
   setBusy(false);onSent(fill(t.sentDone,{n:people.find(p=>p.userRef===to)?.displayName??""}));
@@ -238,14 +330,13 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    <Card icon={FileText} title={patientLabel(who[v.patientId]?{...who[v.patientId],age:null}:undefined,lang)} id={id}>
     <div className={cx.bar}><PatientWho who={who[v.patientId]} lang={lang}/><span className={cx.showing}/>
      <label className={cx.f}><input type="checkbox" checked={x.include} onChange={e=>set(v.encounterId,"include",e.target.checked)}/> {t.include}</label>
-     <span role="radiogroup" aria-label={t.unstableOne+" / "+t.watch+" / "+t.stable} aria-describedby={id+"-st"} className={cx.rowActs}>
-      {[t.unstableOne,t.watch,t.stable].map(w=><label key={w} className={cx.f}><input type="radio" name={id+"-st"} disabled/> {w}</label>)}</span>
-     <span id={id+"-st"} className={cx.why}>{t.noStability}</span></div>
+     <span role="radiogroup" aria-label={t.unstableOne+" / "+t.watch+" / "+t.stable} className={cx.rowActs}>
+      {([["UNSTABLE",t.unstableOne],["WATCH",t.watch],["STABLE",t.stable]] as const).map(([k,w])=><label key={k} className={cx.f}><input type="radio" name={id+"-st"} checked={x.st===k} onChange={()=>set(v.encounterId,"st",k)}/> {w}</label>)}</span></div>
     <Field id={id+"-s"} label={t.situationReq}><textarea id={id+"-s"} className={cx.in} value={x.s} onChange={e=>set(v.encounterId,"s",e.target.value)}/></Field>
     <Field id={id+"-b"} label={t.backgroundL}><textarea id={id+"-b"} className={cx.in} value={x.b} onChange={e=>set(v.encounterId,"b",e.target.value)}/></Field>
     <Field id={id+"-a"} label={t.assessmentL}><textarea id={id+"-a"} className={cx.in} value={x.a} onChange={e=>set(v.encounterId,"a",e.target.value)}/></Field>
     <Field id={id+"-r"} label={t.whatReq}><textarea id={id+"-r"} className={cx.in} value={x.r} onChange={e=>set(v.encounterId,"r",e.target.value)}/></Field>
-    <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
+    <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} value={x.todo} onChange={e=>set(v.encounterId,"todo",e.target.value)}/></Field>
     <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
     <span id={id+"-td"} className={cx.why}>{t.noTodo}</span>
    </Card></div>;})}

@@ -6,6 +6,7 @@ const GET_ROUTES = [
  "facility-settings",
  "worklist", `worklist/${uuid}`, "orders", `orders/${uuid}`, `orders/${uuid}/history`,
  "batches", `batches/${uuid}`, "trays", "trays/awaiting", `trays/${uuid}`, "incidents",
+ "substitutions",
  // PA-15 / R-W6-02: print data models (sample only: the templates are not approved, the service marks them not issuable).
  `print/orders/${uuid}`, `print/trays/${uuid}`
 ].map(re);

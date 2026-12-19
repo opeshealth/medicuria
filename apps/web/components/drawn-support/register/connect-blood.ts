@@ -6,7 +6,7 @@
  */
 import {api,type LabResult,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {b,day,fromClient,str,upper,words} from "./connect-util";
-import type {ActResult,Bi,Connector,Connectors,RegRow} from "./types";
+import type {ActResult,Bi,Connector,Connectors,Input,RegRow} from "./types";
 
 const UNITS=()=>api<Unit[]>("GET","units",{query:{limit:200}});
 const base="/workforce/blood-bank";
@@ -83,7 +83,40 @@ const discards:Connector={
  reasonAct:WHY_CODED,reasonCreate:b("a discard is a step of the unit, with a coded reason, on the inventory screen.","une élimination est une étape de l’unité, avec un motif codé, sur l’écran de l’inventaire."),
  classic:base+"/blood-unit-inventory?classic=1",
 };
-const donors:Connector={reasonRead:b("no service records donors or collections yet.","aucun service n’enregistre encore les donneurs ni les prélèvements."),reasonAct:WHY_NONE,reasonCreate:WHY_NONE};
-const requests:Connector={reasonRead:b("no service records ward blood requests yet.","aucun service n’enregistre encore les demandes de sang des services."),reasonAct:WHY_NONE,reasonCreate:WHY_NONE};
+/** Donors and collection (V621, GET/POST M15/donors, POST M15/donors/{id}/step). Eligibility is judged by the service against the facility's donor limits. */
+type Donor={donorId:string;donorRef:string;name:string;sex:string;ageYears:number;telephone?:string|null;screeningAnswers:string;haemoglobinGdl:number;status:string;
+ bagRef?:string|null;deferralReason?:string|null;version:number;createdAt?:string};
+const DONOR_ST:Record<string,string>={REGISTERED:"NEW",ELIGIBLE:"PROGRESS",COLLECTED:"DONE",DEFERRED:"REJECTED"};
+const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult>=>{
+ const r=await api<unknown>("POST","donor-step/"+row.key,{body:{commandId:crypto.randomUUID(),expectedVersion:row.version,action,reason:str(input.why).trim()||null}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+const donors:Connector={
+ read:async()=>fromClient(await api<Donor[]>("GET","donors",{query:{limit:200}}),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
+  at:x.createdAt??null,log:[],v:{f0:x.name,f1:upper(x.sex)==="MALE"?"Male":"Female",f2:String(x.ageYears),f3:str(x.telephone),f4:x.screeningAnswers,f5:String(x.haemoglobinGdl),f6:str(x.bagRef)}}))),
+ create:async(input:Input):Promise<ActResult>=>{
+  const r=await api<unknown>("POST","donors",{body:{commandId:crypto.randomUUID(),name:str(input.f0).trim(),sex:str(input.f1)==="Male"?"MALE":"FEMALE",ageYears:Number(input.f2),
+   telephone:str(input.f3).trim()||null,screeningAnswers:str(input.f4).trim(),haemoglobinGdl:Number(input.f5),bagRef:str(input.f6).trim()||null}});
+  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+ },
+ act:{a0:donorStep("ELIGIBLE"),a1:donorStep("COLLECT"),a2:donorStep("DEFER")},
+ reasonAct:b("eligibility is checked by the service against the hospital's donor age and haemoglobin limits; collection uses the bag number written when the donor was registered.",
+  "l’aptitude est vérifiée par le service selon les limites d’âge et d’hémoglobine de l’hôpital ; le prélèvement utilise le numéro de poche saisi à l’enregistrement du donneur."),
+};
+/** Ward and doctor blood requests (V600/V630, GET/POST M15/requests through the blood bank proxy). */
+type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null};
+const REQ_ST:Record<string,string>={REQUESTED:"NEW",ACKNOWLEDGED:"PROGRESS",CROSSMATCHED:"PROGRESS",RESERVED:"PROGRESS",ISSUED:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED"};
+const reqDecide=(action:string)=>async(row:RegRow):Promise<ActResult>=>{
+ const r=await api<unknown>("POST","request-decision/"+row.key,{body:{commandId:crypto.randomUUID(),expectedVersion:row.version,action}});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+const requests:Connector={
+ read:async()=>fromClient(await api<BloodReq[]>("GET","requests",{query:{limit:200}}),l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
+  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:[],
+  v:{f0:"",f1:"",f2:words(x.product),f3:String(x.units),f4:words(x.urgency),f5:x.indication,f6:str(x.requestedBy).slice(0,8).toUpperCase()}}))),
+ act:{a0:reqDecide("ACKNOWLEDGE"),a1:reqDecide("CLOSE")},
+ reasonAct:b("a request is closed once its units are issued; only the person who asked can cancel it, from the patient record.","une demande se clôt une fois les poches délivrées ; seul le demandeur peut l’annuler, depuis le dossier du patient."),
+ reasonCreate:b("blood is requested from the patient record by the doctor, with the patient, indication and consent.","le sang se demande depuis le dossier du patient par le médecin, avec le patient, l’indication et le consentement."),
+};
 
 export const BLOOD:Connectors={donors,intake,units,requests,compat,issue,verify:verifyScreen,monitor,reactions,discards};

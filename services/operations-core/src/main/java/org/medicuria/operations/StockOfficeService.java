@@ -1310,6 +1310,21 @@ public final class StockOfficeService {
    out.put("stockOutDaysVital",null);
    out.put("stockOutDaysBasis","NOT_RECORDED_HISTORICALLY");
    out.put("leadTimeBasis","NO_DUE_DATES_RECORDED");
+   // Stock value at weighted-average cost (stock_item_costs, V524): on-hand x cost, per category (stockClass, else category).
+   String onHand="SELECT i.id,COALESCE(NULLIF(i.fields->>'stockClass',''),NULLIF(i.fields->>'category',''),'UNCATEGORISED') AS category,"
+    +"c.weighted_avg_minor AS cost,c.currency,(SELECT COALESCE(sum(b.on_hand),0) FROM medicuria_operations.stock_balances b"
+    +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id) AS qty"
+    +" FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_costs c"
+    +" ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
+    +" WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'";
+   var val=jdbc.queryForMap("WITH s AS("+onHand+") SELECT round(sum(qty*cost) FILTER(WHERE qty>0 AND cost IS NOT NULL)) AS total,"
+    +"count(*) FILTER(WHERE qty>0 AND cost IS NULL) AS uncosted,count(DISTINCT currency) FILTER(WHERE qty>0 AND cost IS NOT NULL) AS currencies,"
+    +"min(currency) FILTER(WHERE qty>0 AND cost IS NOT NULL) AS currency FROM s",a.cell(),a.facility());
+   out.put("stockValueMinor",val.get("total")==null?null:num(val.get("total")));
+   out.put("stockValueCurrency",num(val.get("currencies"))==1?val.get("currency"):null);
+   out.put("stockValueUncostedItems",num(val.get("uncosted")));
+   out.put("stockValueByCategory",jdbc.queryForList("WITH s AS("+onHand+") SELECT category,round(sum(qty*cost)) AS \"valueMinor\" FROM s"
+    +" WHERE qty>0 AND cost IS NOT NULL GROUP BY category ORDER BY 2 DESC,1",a.cell(),a.facility()));
    return out;
   });
  }

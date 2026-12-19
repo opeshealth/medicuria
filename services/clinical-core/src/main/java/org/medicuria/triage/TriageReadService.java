@@ -5,9 +5,13 @@ import java.util.*;
 import java.util.function.*;
 /** Security-filtered read projections only; not a cache, HTTP handler or authorized replacement for PostgreSQL RLS. */
 public final class TriageReadService {
- public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint){}
+ public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint,String arrivalChannel){
+  /** Without the arrival channel (older callers and tests). */
+  public Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint){
+   this(id,stage,station,assignee,revision,arrivedAt,paused,safetyHold,manuallyEscalated,firstLook,paymentState,paymentCheckedAt,emergency,priorityCode,consultationPoint,null);}
+ }
  private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null,
-  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"));}
+  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"),c.metadata().get("arrivalChannel"));}
  private boolean allowed(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){
   if(c==null)return false;
   return ClinicalAccessPolicy.authorize(a,e,c.tenant(),c.facility(),c.patient(),"triage:read",now)==ClinicalAccessPolicy.Decision.ALLOWED;

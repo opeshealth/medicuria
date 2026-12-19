@@ -15,7 +15,7 @@ export default async function WardViewRoute({params,searchParams}:{params:Promis
   const state=await loadShellState();
   return <WardRoleHome role={wardRoleFor(state.roleProfile)} user={state.user}/>;
  }
- if(view==="record")return <InpatientRecord patient={one("patient")} bed={one("bed")}/>;
+ if(view==="record")return <InpatientRecord patient={one("patient")} bed={one("bed")} patientId={one("patientId")} encounter={one("encounter")}/>;
  if(view==="transfers"||view==="discharges")return <WardStayList kind={view}/>;
  if(view==="settings")return <WardSettings/>;
  return <WardViewScreen view={view as "handover"|"orders"|"registers"|"newborn"|"stock"}/>;

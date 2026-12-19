@@ -82,6 +82,7 @@ const HOME_TARGET:Record<string,Screen>={MANAGE_APPOINTMENTS:"S04",SEND_MESSAGES
 function S01({c}:{c:Ctx}){
  const {t,x}=c;const h=useLoad<Home>("home",c.subject);
  const th=useLoad<Thread[]>("threads",c.subject),ap=useLoad<Appt[]>("appointments",c.subject),bl=useLoad<Bills>("bills",c.subject);
+  const feed=useLoad<{id:string;kind:string;text:string;at:string}[]>("notices",c.subject);
  useAutoRefresh(()=>{void h.reload(true);void th.reload(true);void ap.reload(true);void bl.reload(true);});
  // What is waiting comes first, then the rest in a fixed order. Each line opens its own page.
  const rank=(k:string)=>{const i=HOME_ORDER.indexOf(k);return i<0?HOME_ORDER.length:i;};
@@ -119,7 +120,8 @@ function S01({c}:{c:Ctx}){
      <td><div><Btn label={x.open} icon="eye" onClick={()=>c.go(r.screen,r.item)}/></div></td></tr>)}</tbody></table></div>:<Empty>{x.nothingWaiting}</Empty>}</Card>
    <div className="grid2">
     <Card title={x.waitingByArea}><Bars rows={bars} empty={x.nothingWaiting}/></Card>
-    <Card title={x.latestActivity}><NotConnected title={x.notConnected}>{x.latestNo}</NotConnected></Card>
+    <Card title={x.latestActivity}><StateView phase={feed.phase} code={feed.code} t={t} onRetry={()=>void feed.reload()}/>
+     {feed.phase==="ready"&&<Timeline empty={x.nothingWaiting} events={(feed.data??[]).slice(0,5).map(n=>({key:n.id,what:humanize(n.kind),small:portalTime(n.at,c.lang,c.zone),note:humanize(n.text)}))}/>}</Card>
    </div>
   </div>
  </section>;

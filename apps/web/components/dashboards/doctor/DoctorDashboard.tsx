@@ -33,6 +33,7 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 // total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
 import {useJsonRead} from "./DrawnMore";
+import {OWN_ACTIVITY_URL,activityWords,parseOwnActivity,type ActivityItem} from "../../../lib/clinical/own-activity";
 import {parseWaitlist,type Wait} from "./drawn/DoctorFollowUps";
 import {usePatientIdentities,patientLabel} from "../../shared-pickers/pickers";
 
@@ -285,9 +286,11 @@ function AcuityRing({counts,t}:{counts:Record<Acuity,number>;t:T}){
 /** Words of the drawn home that are not in DOCTOR_TEXT: the short, honest lines a card shows where the drawing has data no API sends yet. */
 const HOME_WORDS={
  en:{noCount:"No count yet",followUpsNone:"No follow-up list is connected yet.",hoursNone:"No count of today's patients by hour yet.",
-  ordersNone:"No count of today's orders by kind yet.",activityNone:"No activity history is connected yet."},
+  ordersNone:"No count of today's orders by kind yet.",activityNone:"No activity history is connected yet.",
+  activityEmpty:"Nothing recorded by you yet.",activityUnread:"Your recent actions could not be read. This does not mean there are none.",openRecord:"Open record"},
  fr:{noCount:"Pas encore de chiffre",followUpsNone:"Aucune liste de suivis n’est encore connectée.",hoursNone:"Pas encore de compte des patients du jour par heure.",
-  ordersNone:"Pas encore de compte des demandes du jour par type.",activityNone:"Aucun historique d’activité n’est encore connecté."},
+  ordersNone:"Pas encore de compte des demandes du jour par type.",activityNone:"Aucun historique d’activité n’est encore connecté.",
+  activityEmpty:"Rien n’a encore été enregistré par vous.",activityUnread:"Vos actions récentes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",openRecord:"Ouvrir le dossier"},
 } as const;
 
 /** The drawn card's place for data no API sends yet: one short muted line with an open circle, inside the card, never a banner. */
@@ -443,16 +446,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
    </section>
   </div>
 
-  {/* Latest activity, as drawn: the time, what happened, the patient and "Open record". No activity history is connected yet: the drawn header
-      stays and one line under it says so. */}
-  <section className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase="not-connected">
-   <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
-   <div className={styles.activityTable}><table className="tb list-rows">
-    <thead><tr><th scope="col"><Clock className={styles.thIconBig} aria-hidden="true"/>{t.time}</th><th scope="col"><NotebookText className={styles.thIcon} aria-hidden="true"/>{t.colWhat}</th>
-     <th scope="col"><User className={styles.thIconBig} aria-hidden="true"/>{t.patient}</th><th scope="col"><MousePointerClick className={styles.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
-   </table></div>
-   <NotConnected>{w.activityNone}</NotConnected>
-  </section>
+  {/* Latest activity, as drawn: the time, what happened, the patient and "Open record", from the doctor's own audited actions (V614). */}
+  <LatestActivity lang={lang} t={t} w={w}/>
   {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
   {routes.get("G-S05")&&<a className={styles.allFlows} href={routes.get("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
   <p className={styles.footer}>MEDICURIA · {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
@@ -478,6 +473,28 @@ function HourColumns({lang,starts,timeZone}:{lang:Lang;starts:readonly string[];
 
 /** "Follow-ups (Today)" as drawn: today's follow-ups from the scheduling waitlist (window starting today, still waiting or offered), each a
  * line with the patient, the reason ("—": the waitlist keeps none) and the time, opening the drawn Follow-ups page. */
+/** "Latest activity": the caller's own recent actions (server reads only the caller's own audit rows). The drawn table keeps its header and frame. */
+function LatestActivity({lang,t,w}:{lang:Lang;t:T;w:(typeof HOME_WORDS)[Lang]}){
+ const read=useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=8",parseOwnActivity);
+ const rows=(read.data??[]).slice(0,8);
+ const who=usePatientIdentities(rows.map(r=>r.patientId).filter((x):x is string=>!!x));
+ return <section className={styles.activity} aria-labelledby="doctor-activity-title" data-doctor-activity data-phase={read.phase==="ready"?(rows.length?"ready":"empty"):read.phase}>
+  <CardHead id="doctor-activity-title" icon={History} title={t.activity}/>
+  <div className={styles.activityTable}><table className="tb list-rows">
+   <thead><tr><th scope="col"><Clock className={styles.thIconBig} aria-hidden="true"/>{t.time}</th><th scope="col"><NotebookText className={styles.thIcon} aria-hidden="true"/>{t.colWhat}</th>
+    <th scope="col"><User className={styles.thIconBig} aria-hidden="true"/>{t.patient}</th><th scope="col"><MousePointerClick className={styles.thIcon} aria-hidden="true"/>{t.colAction}</th></tr></thead>
+   {rows.length>0&&<tbody>{rows.map((r,i)=><tr key={r.id||i}>
+    <td className="tabular">{clock(r.at)}</td><td>{activityWords(r,lang)}</td>
+    <td>{r.patientId?patientLabel(who[r.patientId]?{...who[r.patientId],age:null}:undefined,lang):"—"}</td>
+    <td data-row-actions="">{r.patientId?<PatientTaskLink screen="M01-S03" patient={r.patientId}>{w.openRecord}</PatientTaskLink>:"—"}</td>
+   </tr>)}</tbody>}
+  </table></div>
+  {read.phase==="reading"&&<HomeSkeleton lang={lang} rows={1}/>}
+  {read.phase==="ready"&&rows.length===0&&<StateMessage kind="empty" message={w.activityEmpty}/>}
+  {read.phase!=="ready"&&read.phase!=="reading"&&<NotConnected>{w.activityUnread}</NotConnected>}
+ </section>;
+}
+
 function FollowUpsToday({lang,t,timeZone,now}:{lang:Lang;t:T;timeZone?:string|null;now:Date}){
  const read=useJsonRead<Wait[]>("/api/scheduling/proxy/waitlist/page?limit=100",parseWaitlist);
  const today=facilityDay(now,timeZone);

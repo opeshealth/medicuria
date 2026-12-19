@@ -340,7 +340,10 @@ test("FINAL drawing: top line, day button in the queue head, View all, charts an
   const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));
   assert.match(ring,/<text[^>]*>3<\/text>/,"three waiting (the one in consultation is not)");
   assert.match(ring,new RegExp(t.acuityUrgent+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityRoutine+"</span><b>1</b>"));assert.match(ring,new RegExp(t.acuityUnset+"</span><b>1</b>"));
-  assert.ok(has(html,'data-doctor-activity="true" data-phase="not-connected"','data-not-connected=""'),"no activity history: said in the drawn block");
+  // 2026-12-19: Latest activity reads the doctor's own audited actions; before the read returns it shows its loading state and no row.
+  {const act=html.slice(html.indexOf("data-doctor-activity"));
+   assert.ok(has(act,'data-doctor-activity="true" data-phase="reading"'),"latest activity follows its own read");
+   assert.doesNotMatch(act.slice(0,act.indexOf("</section>")),/<tbody>/,"no activity row is invented");}
   assert.doesNotMatch(html.slice(html.indexOf("data-doctor-welcome"),html.indexOf("data-home-actions")),/type="date"/,"the day button is no longer in the welcome card");
  }
  assert.deepEqual(doc.acuityCounts([{state:"WAITING",emergency:true},{state:"CALLED",priorityCode:"red"},{state:"WAITING",priorityLabelFr:"Courant"},{state:"IN_CONSULTATION",priorityCode:"P1"}]),{urgent:2,routine:1,unset:0});

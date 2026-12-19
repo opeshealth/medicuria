@@ -33,6 +33,13 @@ public class ReferralApi{
      @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String status){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),limit,status));
  }
+ /** 19 Dec: the caller's own referral count for a period (My reports). */
+ @GetMapping("/my-totals")
+ public ResponseEntity<Map<String,Object>> myTotals(@AuthenticationPrincipal Jwt jwt,@RequestParam String from,@RequestParam String to){
+  java.time.Instant f,t;
+  try{f=java.time.Instant.parse(from);t=java.time.Instant.parse(to);}catch(java.time.format.DateTimeParseException e){throw new Problem("invalid_period");}
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.myTotals(a(jwt),f,t));
+ }
  @GetMapping("/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
      @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status){

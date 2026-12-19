@@ -1,0 +1,85 @@
+package org.medicuria.operations;
+
+import java.time.LocalDate;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.medicuria.operations.domain.WorkflowViolation;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Pure rules of theatre sterilisation (no database): the drawn order of a set, steriliser readiness, request validation and refusal statuses. */
+final class M14CssdRulesTest {
+ private static final LocalDate TODAY=LocalDate.of(2026,12,19);
+ private static String code(Runnable r){return assertThrows(WorkflowViolation.class,r::run).getMessage();}
+
+ @Test void aSetFollowsOnlyTheDrawnOrder(){
+  assertEquals("CLEANED",M14CssdRules.advanceAction("DIRTY","CLEAN",null,TODAY,null));
+  assertEquals("PACKED",M14CssdRules.advanceAction("CLEAN","PACKED",null,TODAY,true));
+  assertEquals("ISSUED",M14CssdRules.advanceAction("STERILE","ISSUED",TODAY,TODAY,null));
+  assertEquals("RETURNED",M14CssdRules.advanceAction("ISSUED","DIRTY",TODAY,TODAY,null));
+  assertEquals("RETURNED",M14CssdRules.advanceAction("QUARANTINE","DIRTY",null,TODAY,null));
+  assertEquals("m14_cssd_invalid_set_transition",code(()->M14CssdRules.advanceAction("DIRTY","PACKED",null,TODAY,true)));
+  assertEquals("m14_cssd_invalid_set_transition",code(()->M14CssdRules.advanceAction("PACKED","ISSUED",null,TODAY,null)));
+  assertEquals("m14_cssd_invalid_set_transition",code(()->M14CssdRules.advanceAction("LOADED","DIRTY",null,TODAY,null)));
+  assertEquals("m14_cssd_invalid_set_transition",code(()->M14CssdRules.advanceAction("STERILE","DIRTY",TODAY,TODAY,null)),"an in-date sterile set is not sent back");
+  assertEquals("invalid_target_state",code(()->M14CssdRules.advanceAction("PACKED","STERILE",null,TODAY,null)),"STERILE is reached only through a released cycle");
+  assertEquals("invalid_target_state",code(()->M14CssdRules.advanceAction("PACKED","LOADED",null,TODAY,null)));
+ }
+ @Test void packingNeedsACompleteCount(){
+  assertEquals("m14_cssd_count_not_complete",code(()->M14CssdRules.advanceAction("CLEAN","PACKED",null,TODAY,null)));
+  assertEquals("m14_cssd_count_not_complete",code(()->M14CssdRules.advanceAction("CLEAN","PACKED",null,TODAY,false)));
+ }
+ @Test void anExpiredSetIsNeverIssuedAndGoesBackToCleaning(){
+  LocalDate yesterday=TODAY.minusDays(1);
+  assertEquals("m14_cssd_set_not_sterile",code(()->M14CssdRules.advanceAction("STERILE","ISSUED",yesterday,TODAY,null)));
+  assertEquals("m14_cssd_set_not_sterile",code(()->M14CssdRules.advanceAction("STERILE","ISSUED",null,TODAY,null)));
+  assertEquals("RETURNED",M14CssdRules.advanceAction("STERILE","DIRTY",yesterday,TODAY,null));
+ }
+ @Test void aSteriliserStartsACycleOnlyWhenUsable(){
+  M14CssdRules.requireUsable("IN_SERVICE",TODAY,TODAY,"PASS",TODAY,true);
+  M14CssdRules.requireUsable("IN_SERVICE",TODAY,null,null,TODAY,false);
+  assertEquals("m14_cssd_steriliser_out_of_service",code(()->M14CssdRules.requireUsable("OUT_OF_SERVICE",TODAY,TODAY,"PASS",TODAY,true)));
+  assertEquals("m14_cssd_maintenance_overdue",code(()->M14CssdRules.requireUsable("IN_SERVICE",TODAY.minusDays(1),TODAY,"PASS",TODAY,true)));
+  assertEquals("m14_cssd_daily_test_missing",code(()->M14CssdRules.requireUsable("IN_SERVICE",TODAY,TODAY.minusDays(1),"PASS",TODAY,true)));
+  assertEquals("m14_cssd_daily_test_missing",code(()->M14CssdRules.requireUsable("IN_SERVICE",TODAY,TODAY,"FAIL",TODAY,true)));
+ }
+ @Test void requestBodiesAreValidated(){
+  assertEquals("invalid_sets",code(()->M14CssdRules.setIds(List.of())));
+  UUID u=UUID.randomUUID();
+  assertEquals("invalid_sets",code(()->M14CssdRules.setIds(List.of(u.toString(),u.toString()))));
+  assertEquals(List.of(u),M14CssdRules.setIds(List.of(u.toString())));
+  assertEquals("invalid_programme",code(()->M14CssdRules.code("prevac 134","invalid_programme")));
+  assertEquals("PREVAC_134",M14CssdRules.code("PREVAC_134","invalid_programme"));
+  assertEquals("invalid_pieces",code(()->M14CssdRules.whole(0,"invalid_pieces",1,500)));
+  assertEquals("invalid_pieces",code(()->M14CssdRules.whole(2.5,"invalid_pieces",1,500)));
+  assertEquals("invalid_temperature",code(()->M14CssdRules.measure(Double.NaN,"invalid_temperature",0,200)));
+  assertEquals("invalid_temperature",code(()->M14CssdRules.measure("134","invalid_temperature",0,200)));
+  assertEquals(0,new java.math.BigDecimal("134.5").compareTo(M14CssdRules.measure(134.5,"invalid_temperature",0,200)));
+  assertEquals("invalid_version",code(()->M14CssdRules.expectedVersion(0)));
+  assertEquals("invalid_limit",code(()->M14CssdRules.limit(201)));
+  assertEquals(100,M14CssdRules.limit(null));
+  assertEquals("invalid_reason",code(()->M14CssdRules.text("short","invalid_reason",8,500)));
+  assertNull(M14CssdRules.optionalText("  ","invalid_note",500));
+ }
+ @Test void refusalsKeepStableStatuses(){
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_second_person_required"));
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_daily_test_missing"));
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_set_not_sterile"));
+  assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("m14_cssd_invalid_cycle_transition"));
+  assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("m14_cssd_set_already_reserved"));
+  assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("stale_version"));
+  assertEquals(HttpStatus.NOT_FOUND,M14CssdApi.status("not_found"));
+  assertEquals(HttpStatus.BAD_REQUEST,M14CssdApi.status("invalid_sets"));
+  assertEquals(HttpStatus.FORBIDDEN,M14CssdApi.status("capability_denied"));
+ }
+ @Test void sterilisationSettingsShipWithDefaults(){
+  var specs=FacilitySettings.SPECS.get("M14");
+  assertNotNull(specs);
+  var keys=specs.stream().map(SettingSpec::key).toList();
+  assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_incident_kinds"),keys);
+  assertTrue(specs.get(3).locked().contains("OTHER"));
+  assertEquals(30L,((Number)specs.get(1).fallback()).longValue());
+  assertEquals(1L,((Number)specs.get(2).fallback()).longValue());
+  assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(0).fallback()));
+ }
+}

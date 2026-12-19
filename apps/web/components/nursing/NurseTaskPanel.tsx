@@ -35,33 +35,41 @@ const CLOSED=["PERFORMED","REVIEWED","NOT_DONE","CANCELLED"];
 const fill=(t:string,v:Record<string,string|number>)=>t.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 const lateWords=(sec:number)=>{const min=Math.floor(sec/60),h=Math.floor(min/60),m=min%60;return h?h+" h"+(m?" "+m+" min":""):m+" min";};
 
+/** Words for every V519/V600 repeat code. */
+const OFTEN:Record<Lang,Record<string,string>>={
+ en:{EVERY_2H:"every 2 hours",EVERY_4H:"every 4 hours",EVERY_8H:"every 8 hours",TWICE_DAILY:"twice a day",DAILY:"every day",WEEKLY:"every week"},
+ fr:{EVERY_2H:"toutes les 2 heures",EVERY_4H:"toutes les 4 heures",EVERY_8H:"toutes les 8 heures",TWICE_DAILY:"deux fois par jour",DAILY:"chaque jour",WEEKLY:"chaque semaine"},
+};
+const STATUS_WORDS:Record<string,string>={PERFORMED:"✓",REVIEWED:"✓",NOT_DONE:"—",CANCELLED:"×"};
+const statusWord=(s:string)=>STATUS_WORDS[s]??s;
+
 export const TASK_PANEL_TEXT={
  en:{title:"Task",routine:"Routine",open:"Open",done:"Completed",repeating:"Repeating",late:"Missed · {t} late",openRecord:"Open patient record",
   item:"Item",detail:"Detail",from:"From",to:"To",due:"Due",nextDue:"Next due",instructions:"Instructions",noInstructions:"No instructions written",me:"Me",
   repeatLine:"Repeats {often} · round {i} of {n}",daily:"every day",weekly:"every week",repeatStopped:"Repeating stopped",
   lateLine:"This is {t} late. Do it now, give the reason, or report it.",reportIncident:"Report as incident",
   record:"Record what you did",result:"Result",note:"Note, or reason if you skip",markDone:"Mark done",writeFirst:"Write the result or a note first",lateNote:"It is late: write why in the note",
-  skip:"Skip this round",skipOff:"Not connected: the task service cannot skip one round and carry on with the next.",
-  rounds:"Every round",roundsOff:"Not connected: the task service lists only the current round of a repeating task, not every round with who did it and the result.",
+  skip:"Skip this round",skipNeedsNote:"Write the reason in the note first",skipped:"Round skipped",
+  rounds:"Every round",roundWord:"Round {i}",roundSkipped:"skipped",roundOpen:"to do",roundsFailed:"The rounds could not be read. Try again later.",
   comments:"Comments",noComments:"No comments yet.",add:"Add",history:"History",pass:"Pass to someone else",choose:"Choose",reassign:"Reassign",remind:"Remind",
   stopRepeat:"Stop repeating",cancel:"Cancel task",cancelReason:"Why it is cancelled",saving:"Saving…",
   recorded:"Task completed",passed:"Task passed to {n}",cancelled:"Task cancelled",stopDone:"Repeating stopped",remindSent:"Reminder sent to {n}.",
   remindFailed:"The reminder could not be sent. Try again.",refused:"Not saved: ",loadFailed:"The task could not be read again. What is shown is from the list.",
   created:"{n} created the task",assignedEv:"{n} gave it to {m}",accepted:"{n} accepted it",performed:"{n} did it",notDone:"{n} recorded it was not done",
-  cancelledEv:"{n} cancelled it",verified:"{n} checked it",escalated:"It was escalated",someone:"Someone",close:"Close"},
+  cancelledEv:"{n} cancelled it",verified:"{n} checked it",escalated:"It was escalated",skippedEv:"{n} skipped this round",someone:"Someone",close:"Close"},
  fr:{title:"Tâche",routine:"Routine",open:"Ouverte",done:"Terminée",repeating:"Répétée",late:"Manquée · {t} de retard",openRecord:"Ouvrir le dossier du patient",
   item:"Élément",detail:"Détail",from:"De",to:"À",due:"À faire",nextDue:"Prochaine échéance",instructions:"Consignes",noInstructions:"Aucune consigne écrite",me:"Moi",
   repeatLine:"Répétée {often} · passage {i} sur {n}",daily:"chaque jour",weekly:"chaque semaine",repeatStopped:"Répétition arrêtée",
   lateLine:"Elle a {t} de retard. Faites-la maintenant, donnez la raison, ou signalez-la.",reportIncident:"Signaler comme incident",
   record:"Noter ce que vous avez fait",result:"Résultat",note:"Note, ou raison si vous la sautez",markDone:"Marquer comme faite",writeFirst:"Écrivez d’abord le résultat ou une note",lateNote:"Elle est en retard : écrivez pourquoi dans la note",
-  skip:"Sauter ce passage",skipOff:"Non relié : le service des tâches ne peut pas sauter un passage et poursuivre avec le suivant.",
-  rounds:"Chaque passage",roundsOff:"Non relié : le service des tâches ne liste que le passage en cours d’une tâche répétée, pas chaque passage avec qui l’a fait et le résultat.",
+  skip:"Sauter ce passage",skipNeedsNote:"Écrivez d’abord la raison dans la note",skipped:"Passage sauté",
+  rounds:"Chaque passage",roundWord:"Passage {i}",roundSkipped:"sauté",roundOpen:"à faire",roundsFailed:"Les passages n’ont pas pu être lus. Réessayez plus tard.",
   comments:"Commentaires",noComments:"Pas encore de commentaire.",add:"Ajouter",history:"Historique",pass:"Confier à quelqu’un d’autre",choose:"Choisir",reassign:"Réattribuer",remind:"Relancer",
   stopRepeat:"Arrêter la répétition",cancel:"Annuler la tâche",cancelReason:"Raison de l’annulation",saving:"Enregistrement…",
   recorded:"Tâche terminée",passed:"Tâche confiée à {n}",cancelled:"Tâche annulée",stopDone:"Répétition arrêtée",remindSent:"Rappel envoyé à {n}.",
   remindFailed:"Le rappel n’a pas pu être envoyé. Réessayez.",refused:"Non enregistré : ",loadFailed:"La tâche n’a pas pu être relue. Ce qui est affiché vient de la liste.",
   created:"{n} a créé la tâche",assignedEv:"{n} l’a confiée à {m}",accepted:"{n} l’a acceptée",performed:"{n} l’a faite",notDone:"{n} a noté qu’elle n’a pas été faite",
-  cancelledEv:"{n} l’a annulée",verified:"{n} l’a vérifiée",escalated:"Elle a été escaladée",someone:"Quelqu’un",close:"Fermer"},
+  cancelledEv:"{n} l’a annulée",verified:"{n} l’a vérifiée",escalated:"Elle a été escaladée",skippedEv:"{n} a sauté ce passage",someone:"Quelqu’un",close:"Fermer"},
 } as const;
 
 export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;mine:boolean;lang:Lang;onClose:()=>void;onChanged:(message:string)=>void}){
@@ -83,6 +91,11 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   void nursingCall("GET","tasks/"+id).then(r=>{if(!live)return;if(r.ok)setDetail(r.data as Json);else setReadFailed(true);});
   void nursingCall("GET","tasks/"+id+"/comments").then(r=>{if(live&&r.ok)setComments(Array.isArray(r.data.items)?r.data.items as Json[]:[]);});
   return()=>{live=false;};},[id]);
+ // V600 "Every round": every occurrence of the series with who recorded it and the result.
+ const [rounds,setRounds]=useState<Json[]|null|"failed">(null);
+ useEffect(()=>{if(!repeating)return;let live=true;
+  void nursingCall("GET","tasks/"+id+"/rounds").then(r=>{if(!live)return;setRounds(r.ok&&Array.isArray(r.data.rounds)?r.data.rounds as Json[]:"failed");});
+  return()=>{live=false;};},[id,repeating]);
  const fail=(code:string)=>setError(t.refused+refusal(code,lang,serverMessage));
  const loadComments=async()=>{const r=await nursingCall("GET","tasks/"+id+"/comments");if(r.ok&&Array.isArray(r.data.items))setComments(r.data.items as Json[]);};
  const send=async(kind:"perform"|"assign"|"cancel",body:Json,ok:string)=>{
@@ -98,6 +111,15 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   if(!words){setError(t.writeFirst);return;}
   if(late!==null&&!note.trim()){setError(t.lateNote);return;}
   void send("perform",{note:words.slice(0,500)},t.recorded);
+ };
+ // V600 "Skip this round": the written note is the reason; the next round is still created.
+ const skipRound=async()=>{
+  const words=note.trim();if(!words){setError(t.skipNeedsNote);return;}
+  const inputs={task:id,version:Number(detail.version),note:words};setBusy("skip");setError("");
+  const r=await nursingCall("POST","tasks/"+id+"/skip-round",{commandId:cmds.id("skip",inputs),expectedVersion:Number(detail.version),reasonCode:"NURSE_SKIPPED_ROUND",note:words.slice(0,500)});
+  setBusy("");
+  if(!r.ok){fail(r.error);return;}
+  cmds.done("skip",inputs);onChanged(t.skipped);
  };
  const postComment=async()=>{
   const words=commentText.trim();if(!words)return;
@@ -130,9 +152,9 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   switch(str(e.type).toUpperCase()){
    case "CREATED":return fill(t.created,{n});case "ASSIGNED":return fill(t.assignedEv,{n,m});case "ACCEPTED":return fill(t.accepted,{n});
    case "PERFORMED":return fill(t.performed,{n});case "NOT_DONE":return fill(t.notDone,{n});case "CANCELLED":return fill(t.cancelledEv,{n});
-   case "VERIFIED":return fill(t.verified,{n});case "ESCALATED":return t.escalated;default:return str(e.type);}};
+   case "VERIFIED":return fill(t.verified,{n});case "ESCALATED":return t.escalated;case "ROUND_SKIPPED":return fill(t.skippedEv,{n});default:return str(e.type);}};
  const idx=typeof detail.repeatIndex==="number"?detail.repeatIndex:null,total=typeof detail.repeatTotal==="number"?detail.repeatTotal:null;
- const often=str(detail.repeatInterval)==="WEEKLY"?t.weekly:t.daily;
+ const often=OFTEN[lang][str(detail.repeatInterval)]??t.daily;
  const kv:[string,typeof User,string][]=[[t.from,User,mine?name(detail.assignedBy):t.me],[t.to,Send,mine?t.me:name(detail.assignedTo)],
   [repeating&&open?t.nextDue:t.due,Clock,open&&str(detail.dueAt)?showTime(str(detail.dueAt)):"—"],[t.instructions,Pencil,str(detail.instructions)||t.noInstructions]];
  const title=str(detail.description)||str(detail.categoryDisplay)||t.title;
@@ -157,8 +179,13 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
    <dl className={d2.tpKv} aria-label={t.detail}>
     {kv.map(([label,Icon,value])=><div key={label} className={d2.tpKvRow}><dt><Icon aria-hidden="true"/>{label}</dt><dd>{value}</dd></div>)}
    </dl>
-   {repeating&&<section className={d2.tpBox} aria-labelledby="ntp-rounds" data-not-connected="rounds">
-    <h3 id="ntp-rounds" className={d2.tpH}><ListChecks aria-hidden="true"/>{t.rounds}</h3><p className={d2.quiet} role="note">{t.roundsOff}</p></section>}
+   {repeating&&<section className={d2.tpBox} aria-labelledby="ntp-rounds" data-nurse-task-rounds="">
+    <h3 id="ntp-rounds" className={d2.tpH}><ListChecks aria-hidden="true"/>{t.rounds}</h3>
+    {rounds==="failed"?<p className={d2.quiet} role="status">{t.roundsFailed}</p>:rounds===null?<small>…</small>:
+     <ol className={d2.tpLines}>{rounds.map(r=>{const st=str(r.status).toUpperCase(),when=str(r.doneAt)||str(r.dueAt);
+      const what=r.skipped===true?t.roundSkipped+(str(r.note)?" · "+str(r.note):""):CLOSED.includes(st)?(isId(r.doneBy)?name(r.doneBy):statusWord(st))+(str(r.note)?" · "+str(r.note):""):t.roundOpen;
+      return <li key={str(r.taskId)}><b>{fill(t.roundWord,{i:typeof r.round==="number"?r.round:"—"})} · {when?showTime(when):"—"}</b><span>{what}</span></li>;})}</ol>}
+   </section>}
    {late!==null&&<div className={d2.tpLate} role="alert"><AlertTriangle aria-hidden="true"/><span>{fill(t.lateLine,{t:lateWords(late)})}</span></div>}
    {late!==null&&<div className={d2.acts}><Link className="button-secondary" href="/workforce/nurse?view=incidents"><OctagonAlert aria-hidden="true"/>{t.reportIncident}</Link></div>}
    {open&&mine&&<div className={d2.tpBox+" "+d2.tpDo}>
@@ -166,8 +193,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
     <label className={d2.tpLabel}>{t.result}<input className={d2.tpIn} value={result} maxLength={200} onChange={e=>{setError("");setResult(e.target.value);}}/></label>
     <label className={d2.tpLabel}>{t.note}<input className={d2.tpIn} value={note} maxLength={300} onChange={e=>{setError("");setNote(e.target.value);}}/></label>
     <div className={d2.acts}><button type="button" className="button-primary" disabled={!!busy} aria-busy={busy==="perform"||undefined} onClick={markDone}><Check aria-hidden="true"/>{busy==="perform"?t.saving:t.markDone}</button>
-     {repeating&&<button type="button" className="button-secondary" disabled aria-describedby="ntp-skip-why">{t.skip}</button>}</div>
-    {repeating&&<small id="ntp-skip-why" className={d2.quiet} data-not-connected="skip">{t.skipOff}</small>}
+     {repeating&&!stopped&&<button type="button" className="button-secondary" disabled={!!busy} aria-busy={busy==="skip"||undefined} onClick={()=>void skipRound()}>{t.skip}</button>}</div>
    </div>}
    {open&&!mine&&<div className={d2.acts}><button type="button" className="button-secondary" disabled={!!busy} onClick={()=>void remind()}><Bell aria-hidden="true"/>{t.remind}</button></div>}
    {error&&<p className={d2.alert} role="alert" data-nurse-task-panel-error="">{error}</p>}

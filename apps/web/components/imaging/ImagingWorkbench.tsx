@@ -37,7 +37,7 @@ import styles from "./imaging.module.css";
 import {CalendarPlus,ScanLine,Check,CheckCheck,CircleAlert,ClipboardCheck,Clock,ExternalLink,FilePen,FileText,FolderOpen,Hash,LayoutDashboard,ListChecks,MousePointerClick,Printer,RefreshCw,Save,Send,ShieldCheck,Undo2,User,X,type LucideIcon} from "lucide-react";
 import {ThIcon} from "../dashboards/doctor/DrawnPage";
 import {ImagingShell} from "../imaging-drawn/ImagingShell";
-import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts} from "../imaging-drawn/ReportKit";
+import {AttachImages,DrawnActions,DrawnCheck,DrawnField,DrawnSection,EchoMeasurements,echoGroup,StudyRecordParts,type StoredMeasurement} from "../imaging-drawn/ReportKit";
 import {NcField,NO_STORE_WHY,OrderExtras} from "../imaging-drawn/DrawnExtras";
 import {Card as DwCard,Head as DwHead} from "../drawn-work/DrawnWork";
 /** FINAL-doctor.html (13 Dec): the drawn column icons of the imaging lists, by column key. */
@@ -582,7 +582,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
     {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"} · {b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
    <OrderExtras lang={lang} verified={detail.reports.some(r=>r.status==="VERIFIED")} cancelled={!!detail.cancelledAt}/>
-   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")}/>
+   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")} detail={detail as unknown as Record<string,unknown>}/>
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
   {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
@@ -681,7 +681,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <p className="full note">{lang==="fr"?"* Champ obligatoire":"* Required field"}</p>
    {!!templates?.length&&<DrawnSection legend={t.template}><DrawnField label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></DrawnField></DrawnSection>}
    <DrawnSection legend={t.comparison}><DrawnField full label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></DrawnField></DrawnSection>
-   {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang}/>:null;})()}
+   {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang} requestId={detail.requestId} acquired={!!detail.acquisition} saved={(detail as unknown as {measurements?:StoredMeasurement[]}).measurements} onSaved={()=>void open(detail.requestId,true)}/>:null;})()}
    <DrawnSection legend={t.findings}><DrawnField full label={t.findings} lang={lang} required error={need("sign",!!f.findings.trim())}><textarea id="im-fi" rows={8} maxLength={20000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></DrawnField></DrawnSection>
    <DrawnSection legend={t.impression}><DrawnField full label={t.impression} lang={lang} required error={need("sign",!!f.impression.trim())}><textarea id="im-im" rows={4} maxLength={4000} value={f.impression} onChange={e=>set("impression")(e.target.value)}/></DrawnField></DrawnSection>
    <AttachImages lang={lang}/>

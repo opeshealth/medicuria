@@ -1,0 +1,233 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria doctor order search (clinical-core, M05 composing M08, M11, M12)",
+  "version": "1.0.0",
+  "description": "Engineering contract for org.medicuria.longitudinal.OrderSearchHttpHandler. Composes the public reads org.medicuria.medication.api.MedicationOrderReads, org.medicuria.laboratory.api.LabOrderReads and org.medicuria.imaging.api.ImagingOrderReads (never their tables). Only patients in the caller's verified care scope are read; tenant, facility and actor come only from the bearer. A kind is read only when its module gate is on and the caller holds that module's read capability; otherwise it is named in unavailable. Read only."
+ },
+ "paths": {
+  "/api/v1/clinical/orders/search": {
+   "get": {
+    "operationId": "searchOrders",
+    "summary": "Orders of the caller's patients (medication, laboratory, imaging), newest first.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "medication:read | lab:read | lab:order | imaging:read | imaging:request (any one, for the kinds asked)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "description": "Text matched literally (case-insensitive) in the order code and display text; at most 100 characters.",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "patient",
+      "in": "query",
+      "required": false,
+      "description": "One patient of the caller's care scope; another patient gives no rows.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "description": "One kind only.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "medication",
+        "lab",
+        "imaging"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "description": "Orders placed on or after this date (UTC day) or instant.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "Most rows returned (default 100).",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Orders",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderSearchResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "responses": {
+   "Problem": {
+    "description": "Problem",
+    "content": {
+     "application/problem+json": {
+      "schema": {
+       "type": "object"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "OrderSearchResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "items",
+     "truncated",
+     "unavailable"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OrderLine"
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "unavailable": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind",
+        "reason"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "medication",
+          "lab",
+          "imaging"
+         ]
+        },
+        "reason": {
+         "type": "string",
+         "enum": [
+          "module_not_authorized",
+          "forbidden"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "OrderLine": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "orderId",
+     "patientId",
+     "status",
+     "code",
+     "display",
+     "orderedAt",
+     "orderedBy"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "medication",
+       "lab",
+       "imaging"
+      ]
+     },
+     "orderId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "status": {
+      "type": "string",
+      "description": "The owning module's status; imaging shows CANCELLED for a cancelled request."
+     },
+     "code": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Medication: formulary entry id; lab: test codes joined by ', '; imaging: procedure code."
+     },
+     "display": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "orderedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "orderedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     }
+    }
+   }
+  }
+ }
+}

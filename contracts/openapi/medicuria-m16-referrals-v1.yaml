@@ -117,6 +117,28 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid limit or cursor}
+  /api/v1/referrals/my-totals:
+    get:
+      operationId: getMyReferralTotals
+      description: The signed-in person's own referral count in [from,to) (My reports, 19 Dec 2026). Counted by creator_id of the verified caller; no query field can name another person. At most 93 days. No patient data. Needs m16:read.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: Own referral count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, referralsCreated]
+                properties:
+                  from: {type: string, format: date-time}
+                  to: {type: string, format: date-time}
+                  referralsCreated: {type: integer, minimum: 0}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: invalid_period}
   /api/v1/referrals/commands/{commandId}/reconcile:
     post:
       operationId: reconcileReferralCommand

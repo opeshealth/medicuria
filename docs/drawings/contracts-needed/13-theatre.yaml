@@ -5,6 +5,9 @@
 # comes only from the verified bearer. Sample values in the drawing (programmes, shelf life, rooms) are hospital settings, never code constants.
 # The web screens that wait for these: apps/web/components/surgery-and-theatre/TheatreCssd.tsx (every page and form shows a "Not connected" line),
 # TheatreHome.tsx (sterilisation tiles), TheatreRegisters.tsx (registers, cycle results) and M14Workbench.tsx (sterile sets, incidents, implants).
+# 19 December 2026: the CSSD items (cssd-*, case-set-reserve) are built: contracts/openapi/medicuria-m14-cssd-v1.json, operations-core V538,
+# M14CssdService. Differences: permissions reuse m14:read / m14:readiness or m14:intraop / m14:configure (no new cssd_* grants); outbox event types are
+# m14.cssd_* (for example m14.cssd_recall_case_affected, one per case). case-incident and case-implant are built too: contracts/openapi/medicuria-m14-case-records-v1.json, V539 (implant corrections are new lines).
 drawing: 13-theatre
 module: M14
 items:

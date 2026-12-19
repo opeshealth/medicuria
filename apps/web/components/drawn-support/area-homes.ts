@@ -32,11 +32,14 @@ const label=(r:Row)=>str(r.name)||str(r.title)||str(r.label)||str(r.patientLabel
 
 const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200"};
 const REACTIONS:Source={id:"reactions",url:"/api/blood-bank/proxy/open-reactions"};
+const DONORS:Source={id:"donors",url:"/api/blood-bank/proxy/donors?limit=200"};
 const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.productCode)+" "+str(u.groupCode);
 const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
-const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS],areas:[
+const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS],areas:[
  // Drawing 16 menu order of the technician: Donors and collection, Unit intake and screening, Blood unit inventory (the hero and the first tiles follow it).
- {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:[],off:true,pick:()=>[]},
+ {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:["donors"],
+  pick:d=>d.donors.filter(x=>["REGISTERED","ELIGIBLE"].includes(upper(x.status))).map(x=>({key:str(x.donorId),title:str(x.donorRef),
+   state:upper(x.status)==="ELIGIBLE"?b("Eligible, to collect","Apte, à prélever"):b("Waiting for eligibility","Aptitude à noter"),tone:"warn" as Tone,needs:true,urgent:false,at:str(x.createdAt)||null}))},
  {id:"intake",label:b("Unit intake and screening","Réception et dépistage"),icon:FlaskConical,target:"M15-S02",sources:["units"],
   pick:d=>d.units.filter(u=>upper(u.state)==="RECEIVED").map(u=>unit(u,b("Held","En attente"),"warn",true))},
  {id:"inventory",label:b("Blood unit inventory","Inventaire des unités de sang"),icon:Droplet,target:"M15-S01",sources:["units"],

@@ -19,7 +19,8 @@ public class OwnerViews {
  static final String M13_STOCK="/api/v1/pharmacy/stock",M22_REORDER="/api/v1/operations/M22/stores/reports/reorder?limit=200";
  static final String M19_ISSUED="/api/v1/operations/M19/billing/invoices?status=ISSUED&limit=200",M19_ALLOCATIONS="/api/v1/operations/M19/billing/ledger/invoices/%s/allocations";
  /** The page size each owner answers with at most; an answer of that size may be cut, so it counts as incomplete. */
- static final int M13_PAGE=500,M22_PAGE=200,M19_PAGE=200;
+ static final int M13_PAGE=500,M22_PAGE=200,M19_PAGE=200,M20_PAGE=100;
+ static final String M20_AUTHORIZATIONS="/api/v1/insurance/authorizations?limit=100";
  private final Db db;private final OwnerReads reads;
  public OwnerViews(Db db,OwnerReads reads){this.db=db;this.reads=reads;}
 
@@ -125,10 +126,14 @@ public class OwnerViews {
    long days=Math.max(0,java.time.temporal.ChronoUnit.DAYS.between(issued,today));
    int b=(int)Math.min(3,days==0?0:(days-1)/band);
    for(var al:allocations){
-    if(!"ALLOCATED".equals(al.get("status")))continue;
+    // Billed = the payer's share of issued invoices (open and settled allocations); received = its settled allocations. Only open ones are aged.
+    boolean open="ALLOCATED".equals(al.get("status"));
+    if(!open&&!"SETTLED".equals(al.get("status")))continue;
     Long amount=num(al.get("amountMinor"));String payer=str(al.get("payerRef")),cur=str(al.get("currency"));
     if(amount==null||amount<=0||payer==null||cur==null||!cur.matches("[A-Z]{3}"))return failed(head,invoices.size());
-    var p=payers.computeIfAbsent(payer+"|"+cur,x->m("payerRef",payer,"currency",cur,"bands",new long[4],"openMinor",0L,"allocations",0L,"oldestIssued",null,"claimRefsMissing",0L));
+    var p=payers.computeIfAbsent(payer+"|"+cur,x->m("payerRef",payer,"currency",cur,"bands",new long[4],"openMinor",0L,"allocations",0L,"oldestIssued",null,"claimRefsMissing",0L,"billedMinor",0L,"receivedMinor",0L));
+    p.put("billedMinor",Math.addExact((Long)p.get("billedMinor"),amount));
+    if(!open){p.put("receivedMinor",Math.addExact((Long)p.get("receivedMinor"),amount));continue;}
     ((long[])p.get("bands"))[b]=Math.addExact(((long[])p.get("bands"))[b],amount);
     p.put("openMinor",Math.addExact((Long)p.get("openMinor"),amount));p.put("allocations",(Long)p.get("allocations")+1);
     if(al.get("claimRef")==null)p.put("claimRefsMissing",(Long)p.get("claimRefsMissing")+1);
@@ -148,5 +153,27 @@ public class OwnerViews {
  }
  private static Map<String,Object> failed(Map<String,Object> head,int rows){
   head.putAll(m("state","UNREADABLE","owners",List.of(owner("M19","UNREADABLE",null,rows)),"payers",List.of()));return head;
+ }
+
+ // ================================================================== UHC-F-P06: pre-authorisations, read live from insurance (M20)
+ /**
+  * The pre-authorisations M20 keeps (asked, granted, refused, released there). Nothing is stored here: M20 is the owner of the request and the payer's
+  * answer. An owner that does not answer, or answers a full page, gives no list (state UNAVAILABLE or INCOMPLETE), never a partial one.
+  */
+ public Map<String,Object> preauthorisations(Actor a){
+  a.require(Perm.COVERAGE_READ);
+  Instant asked=db.clock.instant();
+  var items=reads.read(a,"M20",M20_AUTHORIZATIONS).map(OwnerViews::list).orElse(null);
+  if(items==null)return m("state","UNAVAILABLE","askedAt",asked.toString(),"owners",List.of(owner("M20","UNAVAILABLE",null,null)),"items",List.of());
+  if(items.size()>=M20_PAGE)return m("state","INCOMPLETE","askedAt",asked.toString(),"owners",List.of(owner("M20","INCOMPLETE",null,items.size())),"items",List.of());
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(var r:items){
+   Long estimate=num(r.get("estimate_minor")),approved=num(r.get("approved_minor"));
+   if(str(r.get("id"))==null||str(r.get("status"))==null)return m("state","UNREADABLE","askedAt",asked.toString(),"owners",List.of(owner("M20","UNREADABLE",null,items.size())),"items",List.of());
+   out.add(m("id",str(r.get("id")),"patientRef",str(r.get("patient_ref")),"payerRef",str(r.get("payer_id")),"coverageRef",str(r.get("coverage_id")),"status",str(r.get("status")),
+    "estimateMinor",estimate,"approvedMinor",approved,"currency",str(r.get("currency")),"requestedTo",str(r.get("requested_to")),"decisionRef",str(r.get("decision_ref")),
+    "overdue",Boolean.TRUE.equals(r.get("overdue")),"version",num(r.get("version"))));
+  }
+  return m("state","READ","askedAt",asked.toString(),"owners",List.of(owner("M20","READ",asked,items.size())),"items",out);
  }
 }

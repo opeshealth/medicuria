@@ -42,7 +42,7 @@ const EN={
  welcome:"Welcome back,",roleName:"Patient",roleProxy:"Family proxy",nextItem:"Next item",waitingForMe:"Waiting for me",workWaiting:"Work waiting",waitingByArea:"Waiting by area",latestActivity:"Latest activity",
  what:"What",where:"Where",state:"State",nothingWaiting:"Nothing waiting.",latestNo:"The portal service returns no activity feed yet, so nothing is listed here.",
  // care
- when:"When",actionNeeded:"Action needed",careNo:"The portal service returns no care plan or to-do list for a patient yet, so this page cannot list what is coming.",markSeen:"Mark as seen",
+ when:"When",actionNeeded:"Action needed",careNo:"The portal service returns no care plan or to-do list for a patient yet, so this page cannot list what is coming.",markSeen:"Mark as seen",onFile:"Checked",notChecked:"Not checked",markReadWhy:"Open the message to mark it read.",
  // record
  item:"Item",kind:"Kind",from:"From",reportMistake:"Report a mistake",reportReason:"Reason or note",releasedOn:"Released on",hospital:"The hospital",kindLab:"Result",kindRx:"Medicine",kindVisit:"Visit summary",kindDoc:"Document",
  recordNote:"Some notes are not released until your clinician has seen you.",active:"Active",summary:"What it says",
@@ -58,7 +58,7 @@ const EN={
  messageClosedNo:"Not connected: the message service cannot close or correct a conversation yet.",emergency:"Emergency? Come to the emergency department or call now. Messages are read on working days.",
  // family
  person:"Person",relationship:"Relationship",evidence:"Evidence",addProxy:"Add a proxy",actingFor:"People you act for",actFor:"Act for this person",myself:"Myself",
- familyNo:"The portal service does not list who may see your record, and a patient cannot ask for a proxy by themselves: the hospital checks the evidence and creates the access. Ask at the registration desk.",
+ familyNo:"A patient cannot add a proxy by themselves: the hospital checks the evidence and creates the access. Ask at the registration desk.",
  familyActing:"You are viewing another person's records. You can only see and do what you have been allowed to.",
  // bills
  invoice:"Invoice",date:"Date",total:"Total",yourShare:"Your share",ask:"Ask about this bill",pay:"Start payment",receipt:"Receipt",
@@ -81,7 +81,7 @@ const FR:Words={
  notConnected:"Non connecté.",rule:"Règle",
  welcome:"Bon retour,",roleName:"Patient",roleProxy:"Proche mandaté",nextItem:"Élément suivant",waitingForMe:"À traiter",workWaiting:"Travail en attente",waitingByArea:"Par rubrique",latestActivity:"Activité récente",
  what:"Objet",where:"Rubrique",state:"État",nothingWaiting:"Rien à traiter.",latestNo:"Le service du portail ne renvoie pas encore de fil d'activité : rien n'est listé ici.",
- when:"Quand",actionNeeded:"À faire",careNo:"Le service du portail ne renvoie pas encore de plan de soins ni de liste de tâches pour un patient : cette page ne peut pas lister ce qui vient.",markSeen:"Marquer vu",
+ when:"Quand",actionNeeded:"À faire",careNo:"Le service du portail ne renvoie pas encore de plan de soins ni de liste de tâches pour un patient : cette page ne peut pas lister ce qui vient.",markSeen:"Marquer vu",onFile:"Vérifié",notChecked:"Non vérifié",markReadWhy:"Ouvrez le message pour le marquer lu.",
  item:"Élément",kind:"Type",from:"Source",reportMistake:"Signaler une erreur",reportReason:"Motif ou note",releasedOn:"Publié le",hospital:"L'hôpital",kindLab:"Résultat",kindRx:"Médicament",kindVisit:"Compte rendu de visite",kindDoc:"Document",
  recordNote:"Certaines notes sont publiées après la consultation.",active:"Actif",summary:"Contenu",
  askSlot:"Demander un créneau",service:"Service",day:"Jour",time:"Heure",latest:"Heure au plus tard",telephone:"Téléphone",reason:"Motif",save:"Enregistrer",
@@ -92,7 +92,7 @@ const FR:Words={
  write:"Écrire",reply:"Répondre",to:"À",subject:"Objet",message:"Message",fileRef:"Pièce jointe",correctDetails:"Corriger",closeThread:"Clore",markRead:"Marquer comme lu",
  messageClosedNo:"Non connecté : le service des messages ne peut pas encore clore ni corriger une conversation.",emergency:"Urgence ? Venez aux urgences ou appelez. Messages lus les jours ouvrables.",
  person:"Proche",relationship:"Lien",evidence:"Justificatif",addProxy:"Ajouter un proche",actingFor:"Personnes pour lesquelles vous agissez",actFor:"Agir pour cette personne",myself:"Moi-même",
- familyNo:"Le service du portail ne liste pas qui peut voir votre dossier, et un patient ne peut pas demander seul un mandat : l'hôpital vérifie le justificatif et crée l'accès. Adressez-vous à l'accueil.",
+ familyNo:"Un patient ne peut pas ajouter seul un proche : l'hôpital vérifie le justificatif et crée l'accès. Adressez-vous à l'accueil.",
  familyActing:"Vous consultez le dossier d'une autre personne. Vous ne pouvez voir et faire que ce qui vous a été autorisé.",
  invoice:"Facture",date:"Date",total:"Total",yourShare:"Votre part",ask:"Question sur la facture",pay:"Démarrer le paiement",receipt:"Reçu",
  askNo:"Non connecté : le service de facturation n'a pas encore de question sur une facture. Demandez à la caisse.",

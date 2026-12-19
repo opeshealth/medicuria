@@ -80,6 +80,24 @@ function useIncidents(on:boolean){
  return rows;
 }
 
+/** A list of the director governance service (operations-core V610). The service checks gov:read; a refusal keeps the drawn "Not connected" table. */
+type GovRow=Record<string,unknown>;
+function useGovList(path:"complaints"|"actions"|"budgets",on:boolean){
+ const [rows,setRows]=useState<GovRow[]|null|"denied"|"unavailable">(null);
+ useEffect(()=>{
+  if(!on)return;
+  const c=new AbortController();
+  void (async()=>{try{
+   const r=await fetch("/api/operations/proxy/governance/"+path,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+   if(r.status===401||r.status===403||r.status===404||r.status===503){setRows("denied");return;}
+   const b=await r.json().catch(()=>null) as {items?:GovRow[]}|null;
+   setRows(r.ok&&Array.isArray(b?.items)?b!.items!:"unavailable");
+  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
+  return()=>c.abort();
+ },[path,on]);
+ return rows;
+}
+
 /** Active staff headcount from the M24 staff register (m24:staff_read, held by the director). The server counts; a refusal leaves the tile "Not connected". */
 function useStaffCount(on:boolean){
  const [n,setN]=useState<number|null|"denied"|"unavailable">(null);
@@ -128,6 +146,8 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const monRows=useMemo(()=>flatRows(month.responses,facility,lang) as FlatRow[],[month.responses,facility,lang]);
  const incidents=useIncidents(view==="quality");
  const staffCount=useStaffCount(view==="staff");
+ const complaints=useGovList("complaints",view==="quality");
+ const actions=useGovList("actions",view==="followup");
 
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  const links=(v:View)=>(LINKS[v]??[]).filter(l=>allowedModule(l.module));
@@ -313,7 +333,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   <Card title={tr("Incidents","Incidents")} id="qu-inc">{incidents===null?<Busy/>:incidents==="denied"?<StateMessage kind="denied" message={tr("You do not have access to the incident list.","Vous n’avez pas accès à la liste des incidents.")} lang={L}/>:incidents==="unavailable"?<StateMessage kind="unavailable" message={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")} lang={L}/>
    :incRows.length===0?<Empty>{tr("No incident reported.","Aucun incident signalé.")}</Empty>
    :<Table cols={[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""]} rows={incRows.map(i=>({key:i.incidentId,cells:[<><b>{i.description.slice(0,90)}</b><small>{showTime(i.occurredAt)}</small></>,i.severity,<Pill key="s" tone={i.status==="OPEN"||i.status==="REPORTED"?"warn":"ok"}>{i.status}</Pill>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("quality",i.incidentId)}/>]}))}/>}</Card>
-  <Card title={tr("Complaints","Réclamations")} id="qu-cpl"><NcTable cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} why={ncWhy}/></Card>
+  <Card title={tr("Complaints","Réclamations")} id="qu-cpl">{Array.isArray(complaints)?(complaints.length===0?<Empty>{tr("No complaint registered.","Aucune réclamation enregistrée.")}</Empty>:<Table cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} rows={complaints.map(c=>({key:String(c.complaintId),cells:[<><b>{String(c.subject??"")}</b><small>{String(c.code??"")} · {showTime(String(c.createdAt??""))}</small></>,<Pill key="s" tone={c.state==="CLOSED"?"ok":"warn"}>{String(c.state)}</Pill>,""]}))}/>):complaints===null?<Busy/>:<NcTable cols={[tr("Complaint","Réclamation"),tr("State","État"),""]} why={ncWhy}/>}</Card>
   <Card title={tr("Emergency access to records","Accès d’urgence aux dossiers")} id="qu-acc"><NcTable cols={[tr("Who","Qui"),tr("Record","Dossier"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency accesses are listed on the access review screen.","Non relié : les accès d’urgence sont listés sur l’écran de revue des accès.")}/><Row><Btn icon={Eye} label={tr("Review","Revoir")} onClick={form_("review")}/></Row></Card>
   <Card title={tr("Audit log, latest","Journal d’audit")} id="qu-aud"><NcTable cols={[tr("When","Quand"),tr("Who","Qui"),tr("What","Action")]} why={tr("Not connected: the audit log is read on its own screen.","Non relié : le journal d’audit se lit sur son propre écran.")}/></Card>
   {linksCard("quality")}</>;
@@ -324,7 +344,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
   <Head icon={ListChecks} title={PAGE.followup[L]} sub={tr("What you asked people to do.","Ce que vous avez demandé.")}><Btn primary icon={Plus} label={tr("New action","Nouvelle action")} onClick={form_("action")}/></Head>
   <div className="cx-card">{ncChips(PAGE.followup[L],[{id:"all",label:tr("All","Tous")},{id:"open",label:tr("Open","Ouvert")},{id:"late",label:tr("Late","En retard")}])}
    <div className="cx-bar fil"><label className="cx-search"><Search aria-hidden="true"/><input type="search" placeholder={tr("Search this list","Chercher")} aria-label={tr("Search","Chercher")} disabled/></label><span className="cx-count">0 / 0</span></div>
-   <NcTable cols={[tr("Action","Action"),tr("Owner","Responsable"),tr("Due","Échéance"),""]} why={followWhy}/></div>
+   {Array.isArray(actions)?(actions.length===0?<Empty>{tr("No action given.","Aucune action confiée.")}</Empty>:<Table cols={[tr("Action","Action"),tr("Owner","Responsable"),tr("Due","Échéance"),""]} rows={actions.map(x=>({key:String(x.actionId),cells:[<b key="t">{String(x.title??"")}</b>,String(x.ownerId??"").slice(0,8),String(x.dueOn??""),<Pill key="s" tone={x.state==="DONE"?"ok":x.late?"warn":"off"}>{String(x.state)}</Pill>]}))}/>):actions===null?<Busy/>:<NcTable cols={[tr("Action","Action"),tr("Owner","Responsable"),tr("Due","Échéance"),""]} why={followWhy}/>}</div>
   <ListTools><Btn icon={Check} label={tr("Mark done","Marquer fait")} onClick={form_("markDone")}/><Btn icon={Download} label={tr("Export","Exporter")} why={followWhy}/><Btn icon={Printer} label={tr("Print list","Imprimer la liste")} why={followWhy}/></ListTools></>;
  const announce=<>
   <Head icon={Megaphone} title={PAGE.announce[L]} sub={tr("Messages to staff.","Messages au personnel.")}><Btn primary icon={Plus} label={tr("New announcement","Nouvelle annonce")} onClick={form_("message")}/></Head>

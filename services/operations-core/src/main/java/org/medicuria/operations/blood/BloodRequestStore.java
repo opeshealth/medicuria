@@ -1,0 +1,186 @@
+package org.medicuria.operations.blood;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Doctor blood requests (M15, V600). A doctor holding m15:request asks the blood bank for a product for one patient; the blood bank
+ * (m15:read) reads the list and acknowledges (m15:reserve); the requester may cancel while it is still REQUESTED. One transaction
+ * writes the row, its append-only event and its outbox row. One command id per intent: a retry returns the same request.
+ */
+@Service
+public final class BloodRequestStore {
+ private static final String ROLE="medicuria_operations_runtime";
+ static final Set<String> PRODUCTS=Set.of("PACKED_RED_CELLS","WHOLE_BLOOD","PLATELETS","PLASMA");
+ static final Set<String> URGENCY=Set.of("ROUTINE","URGENT","EMERGENCY");
+ /** Input sanity bound mirrored by the database check, not a hospital rule (the blood bank decides what it issues). */
+ static final int MAX_UNITS=20;
+ public record NewRequest(UUID commandId,UUID patientRef,String product,int units,String urgency,BigDecimal haemoglobin,String indication,boolean consentRecorded,Instant requiredBy){}
+ public record Decision(UUID commandId,long expectedVersion,String action){}
+ public record RequestView(UUID requestId,UUID patientRef,String product,int units,String urgency,BigDecimal haemoglobin,String indication,
+  boolean consentRecorded,String status,long version,UUID requestedBy,Instant createdAt,UUID decidedBy,Instant decidedAt,Instant requiredBy){}
+ /** V630 lifecycle; mirrored by the database guard blood_request_guard. */
+ static final Set<String> STATUSES=Set.of("REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED","CLOSED","CANCELLED");
+ static final Map<String,Set<String>> NEXT=Map.of("REQUESTED",Set.of("ACKNOWLEDGED","CROSSMATCHED","RESERVED","CANCELLED"),
+  "ACKNOWLEDGED",Set.of("CROSSMATCHED","RESERVED","CANCELLED"),"CROSSMATCHED",Set.of("RESERVED","CANCELLED"),
+  "RESERVED",Set.of("ISSUED","CANCELLED"),"ISSUED",Set.of("CLOSED"));
+ static boolean canMove(String from,String to){return NEXT.getOrDefault(from,Set.of()).contains(to);}
+ private final JdbcTemplate jdbc;
+ private final TransactionTemplate tx;
+ private final JsonMapper json;
+ public BloodRequestStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,@Value("${medicuria.ops.db-runtime-role}")String role){
+  if(!ROLE.equals(role))throw new IllegalStateException("blood_non_owner_runtime_required");
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
+ }
+ private <T> T scoped(OperationWorkflow.Actor a,Supplier<T> op){
+  return Objects.requireNonNull(tx.execute(s->{
+   String user=jdbc.queryForObject("SELECT current_user",String.class);
+   if(!ROLE.equals(user))throw new WorkflowViolation("database_role_denied");
+   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,a.cell().toString());
+   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,a.facility().toString());
+   return op.get();
+  }));
+ }
+ static String digest(String v){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(v.getBytes(StandardCharsets.UTF_8)));}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
+ private static RequestView row(ResultSet rs,int n)throws SQLException{
+  var dec=rs.getTimestamp("decided_at");var by=rs.getTimestamp("required_by");
+  return new RequestView(rs.getObject("request_id",UUID.class),rs.getObject("patient_ref",UUID.class),rs.getString("product"),rs.getInt("units"),
+   rs.getString("urgency"),rs.getBigDecimal("haemoglobin_g_dl"),rs.getString("indication"),rs.getBoolean("consent_recorded"),rs.getString("status"),
+   rs.getLong("version"),rs.getObject("requested_by",UUID.class),rs.getTimestamp("created_at").toInstant(),rs.getObject("decided_by",UUID.class),
+   dec==null?null:dec.toInstant(),by==null?null:by.toInstant());
+ }
+ private static final String COLS="request_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,consent_recorded,status,version,requested_by,created_at,decided_by,decided_at,required_by";
+
+ public RequestView create(OperationWorkflow.Actor a,NewRequest r){
+  a.require("m15:request");
+  if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  if(r.patientRef()==null)throw new WorkflowViolation("missing_required_identifier");
+  String product=r.product()==null?"":r.product().trim().toUpperCase(Locale.ROOT);
+  String urgency=r.urgency()==null?"ROUTINE":r.urgency().trim().toUpperCase(Locale.ROOT);
+  String why=r.indication()==null?"":r.indication().trim();
+  if(!PRODUCTS.contains(product)||!URGENCY.contains(urgency)||r.units()<1||r.units()>MAX_UNITS||why.length()<3||why.length()>1000)
+   throw new WorkflowViolation("invalid_blood_action");
+  BigDecimal hb=r.haemoglobin();
+  if(hb!=null&&(hb.signum()<0||hb.compareTo(BigDecimal.valueOf(30))>0))throw new WorkflowViolation("invalid_blood_action");
+  String hash0=digest(String.join("|",r.patientRef().toString(),product,Integer.toString(r.units()),urgency,hb==null?"":hb.stripTrailingZeros().toPlainString(),why,Boolean.toString(r.consentRecorded())))
+   ;String hash=r.requiredBy()==null?hash0:digest(hash0+"|"+r.requiredBy()); // V630: appended only when present, so V600 command hashes are unchanged
+  return scoped(a,()->{
+   var prior=jdbc.query("SELECT "+COLS+",request_sha256 FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND requested_by=? AND command_id=?",
+    (rs,n)->Map.entry(rs.getString("request_sha256"),row(rs,n)),a.cell(),a.facility(),a.actor(),r.commandId());
+   if(!prior.isEmpty()){
+    if(!hash.equals(prior.get(0).getKey()))throw new WorkflowViolation("idempotency_collision");
+    return prior.get(0).getValue();
+   }
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.blood_requests(request_id,cell_id,facility_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,"+
+    "consent_recorded,requested_by,command_id,request_sha256,required_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,requested_by,command_id) DO NOTHING",
+    id,a.cell(),a.facility(),r.patientRef(),product,r.units(),urgency,hb,why,r.consentRecorded(),a.actor(),r.commandId(),hash,
+    r.requiredBy()==null?null:java.sql.Timestamp.from(r.requiredBy()));
+   var now=one(a,"requested_by=? AND command_id=?",a.actor(),r.commandId());
+   if(!now.requestId().equals(id)){ // a concurrent retry won the insert
+    String h=jdbc.queryForObject("SELECT request_sha256 FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=?",String.class,a.cell(),a.facility(),now.requestId());
+    if(!hash.equals(h))throw new WorkflowViolation("idempotency_collision");
+    return now;
+   }
+   event(a,id,1,"REQUESTED",r.commandId(),hash,urgency);
+   return now;
+  });
+ }
+ private RequestView one(OperationWorkflow.Actor a,String where,Object...args){
+  List<Object> p=new ArrayList<>(List.of(a.cell(),a.facility()));p.addAll(List.of(args));
+  var l=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND "+where,BloodRequestStore::row,p.toArray());
+  if(l.isEmpty())throw new WorkflowViolation("not_found");
+  return l.get(0);
+ }
+ private void event(OperationWorkflow.Actor a,UUID id,long version,String action,UUID cmd,String hash,String urgency){
+  UUID evt=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_operations.blood_request_events(event_id,cell_id,facility_id,request_id,request_version,action,actor_id,command_id,evidence_hash) "+
+   "VALUES(?,?,?,?,?,?,?,?,?)",evt,a.cell(),a.facility(),id,version,action,a.actor(),cmd,digest(hash+"|"+action+"|"+version));
+  // Opaque ids and codes only: no patient reference, no free text.
+  String payload=json.writeValueAsString(Map.of("requestId",id.toString(),"module","M15","version",version,"action",action,"urgency",urgency));
+  jdbc.update("INSERT INTO medicuria_operations.blood_request_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
+   evt,a.cell(),a.facility(),"BLOOD_REQUEST_"+action,payload);
+ }
+
+ /**
+  * Called by BloodStore inside the unit action's transaction: RESERVE moves the named request to RESERVED, ISSUE to ISSUED. A requestRef
+  * that is not a request id of this facility is left alone (free-text references from before V630 still work). Already at the target: no-op.
+  */
+ static void advanceFromUnit(JdbcTemplate jdbc,OperationWorkflow.Actor a,String requestRef,UUID patient,String to,UUID unitId,UUID commandId){
+  UUID id;
+  try{id=UUID.fromString(requestRef);}catch(RuntimeException e){return;}
+  if(!id.toString().equals(requestRef))return;
+  var cur=jdbc.queryForList("SELECT status,version,patient_ref,urgency FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=? FOR UPDATE",
+   a.cell(),a.facility(),id);
+  if(cur.isEmpty())return;
+  var r=cur.getFirst();String from=(String)r.get("status");
+  if(!patient.equals(r.get("patient_ref")))throw new WorkflowViolation("blood_request_patient_mismatch");
+  if(to.equals(from))return;
+  if(!canMove(from,to))throw new WorkflowViolation("invalid_state_transition");
+  long v=((Number)r.get("version")).longValue()+1;
+  jdbc.update("UPDATE medicuria_operations.blood_requests SET status=?,version=? WHERE cell_id=? AND facility_id=? AND request_id=?",to,v,a.cell(),a.facility(),id);
+  UUID evt=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_operations.blood_request_events(event_id,cell_id,facility_id,request_id,request_version,action,actor_id,command_id,evidence_hash) "+
+   "VALUES(?,?,?,?,?,?,?,?,?)",evt,a.cell(),a.facility(),id,v,to,a.actor(),commandId,digest(id+"|"+unitId+"|"+to+"|"+v));
+  // Opaque ids and fixed codes only; built by hand so the static path needs no mapper.
+  String payload="{\"requestId\":\""+id+"\",\"module\":\"M15\",\"version\":"+v+",\"action\":\""+to+"\",\"urgency\":\""+r.get("urgency")+"\",\"unitId\":\""+unitId+"\"}";
+  jdbc.update("INSERT INTO medicuria_operations.blood_request_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
+   evt,a.cell(),a.facility(),"BLOOD_REQUEST_"+to,payload);
+ }
+
+ /** The blood bank (m15:read) sees every request of the facility; a requester without m15:read sees only their own. */
+ public List<RequestView> list(OperationWorkflow.Actor a,UUID patientRef,String status,int limit){
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  boolean bank=a.permissions().contains("m15:read");
+  if(!bank)a.require("m15:request");
+  if(status!=null&&!STATUSES.contains(status))throw new WorkflowViolation("invalid_blood_action");
+  return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? "+
+   "AND (? OR requested_by=?) AND (?::uuid IS NULL OR patient_ref=?::uuid) AND (?::text IS NULL OR status=?::text) ORDER BY created_at DESC,request_id DESC LIMIT ?",
+   BloodRequestStore::row,a.cell(),a.facility(),bank,a.actor(),patientRef,patientRef,status,status,limit));
+ }
+
+ /** ACKNOWLEDGE (blood bank, m15:reserve, never the requester) or CANCEL (the requester). Optimistic version; replay-safe per command id. */
+ public RequestView decide(OperationWorkflow.Actor a,UUID id,Decision d){
+  if(d==null||d.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  if(d.expectedVersion()<1)throw new WorkflowViolation("invalid_blood_action");
+  String act=d.action()==null?"":d.action().trim().toUpperCase(Locale.ROOT);
+  String to=switch(act){case "ACKNOWLEDGE"->"ACKNOWLEDGED";case "CROSSMATCH"->"CROSSMATCHED";case "CLOSE"->"CLOSED";case "CANCEL"->"CANCELLED";
+   default->throw new WorkflowViolation("invalid_blood_action");};
+  if("CANCEL".equals(act))a.require("m15:request");else a.require("m15:reserve");
+  return scoped(a,()->{
+   var replay=jdbc.queryForList("SELECT request_version FROM medicuria_operations.blood_request_events WHERE cell_id=? AND facility_id=? AND request_id=? AND actor_id=? AND command_id=? AND action=?",
+    Long.class,a.cell(),a.facility(),id,a.actor(),d.commandId(),to);
+   if(!replay.isEmpty())return one(a,"request_id=?",id);
+   var cur=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=? FOR UPDATE",
+    BloodRequestStore::row,a.cell(),a.facility(),id);
+   if(cur.isEmpty())throw new WorkflowViolation("not_found");
+   var r=cur.get(0);
+   if(r.version()!=d.expectedVersion())throw new WorkflowViolation("stale_version");
+   if(!canMove(r.status(),to))throw new WorkflowViolation("invalid_state_transition");
+   if("ACKNOWLEDGE".equals(act)&&r.requestedBy().equals(a.actor()))throw new WorkflowViolation("maker_checker_denied");
+   if("CANCEL".equals(act)&&!r.requestedBy().equals(a.actor()))throw new WorkflowViolation("capability_denied");
+   long v=r.version()+1;
+   jdbc.update("UPDATE medicuria_operations.blood_requests SET status=?,version=?,decided_by=?,decided_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND request_id=?",
+    to,v,a.actor(),a.cell(),a.facility(),id);
+   event(a,id,v,to,d.commandId(),id.toString(),r.urgency());
+   return one(a,"request_id=?",id);
+  });
+ }
+}

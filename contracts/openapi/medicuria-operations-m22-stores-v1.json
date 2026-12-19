@@ -3745,7 +3745,21 @@
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
     "responses": {
      "200": {
-      "description": "Authorized response."
+      "description": "Authorized response. Also carries stockValueMinor (sum of on-hand quantity times the item's weighted-average cost, minor units; null when no on-hand item has a cost), stockValueCurrency (the single currency of the costed items, null when mixed or none), stockValueUncostedItems (items with stock on hand but no recorded cost) and stockValueByCategory (array of {category, valueMinor}, category from the item's fields.category, 'UNCATEGORISED' when absent).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "properties": {
+          "stockValueMinor": {"type": ["number", "null"]},
+          "stockValueCurrency": {"type": ["string", "null"]},
+          "stockValueUncostedItems": {"type": "integer"},
+          "stockValueByCategory": {"type": "array", "items": {"type": "object", "properties": {"category": {"type": "string"}, "valueMinor": {"type": "number"}}}}
+         }
+        }
+       }
+      }
      },
      "400": {
       "description": "Malformed."

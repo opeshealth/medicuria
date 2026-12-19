@@ -1,0 +1,42 @@
+"use client";
+/**
+ * Case Summary card "Sterile sets" of drawing 13-theatre.html (Set / Cycle / State / Trace) and its form "Reserve a sterile set" (Set), read and
+ * recorded through the M14 sterilisation service: GET and POST cases/{caseId}/sets, the sterile sets offered from cssd/sets?state=STERILE.
+ * The service refuses a set that is not sterile, past its date or already reserved for another case.
+ */
+import {Box,Scissors} from "lucide-react";
+import Link from "next/link";
+import {useState} from "react";
+import {Empty,Pill,Table} from "../drawn-work/DrawnWork";
+import {FormDialog,pick,type L} from "../drawn-work/DrawnKit";
+import {w13} from "../drawn-work/words13";
+import {setPath} from "./theatre-routes";
+import {cssdError,newCommand,post,useCssd,type CssdSet} from "./cssd-data";
+
+type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:string|null;cycleId:string|null;cycleCode:string|null;cycleState:string|null};
+
+export function CaseSterileSets({caseId,lang}:{caseId:string;lang:L}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<CaseSet[]>("cases/"+encodeURIComponent(caseId)+"/sets");
+ const sterile=useCssd<{items:CssdSet[];today:string}>("cssd/sets?state=STERILE&limit=100");
+ const [command,setCommand]=useState<string|null>(null);
+ const offered=(sterile.data?.items??[]).filter(s=>!s.reservedCaseId&&!!s.sterileUntil&&s.sterileUntil>=(sterile.data?.today??""));
+ const rows=list.data??[];
+ return <>
+  {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
+   :list.phase!=="ready"?<Empty>{pick(lang,"The sterile sets of this case could not be read.","Les boîtes stériles de cette intervention n'ont pas pu être lues.")}</Empty>
+   :rows.length===0?<Empty>{w("Nothing here.")}</Empty>
+   :<Table caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={rows.map(s=>({key:s.setId,urgent:s.state==="QUARANTINE"||s.cycleState==="RECALLED",cells:[
+    <b key="n">{s.code} · {s.name}</b>,s.cycleCode??"—",<Pill key="s" tone={s.state==="QUARANTINE"?"critical":s.state==="STERILE"||s.state==="ISSUED"?"done":"idle"}>{s.cycleState==="RECALLED"?w("Recalled"):s.state}</Pill>,
+    <Link key="t" className="button-secondary b" href={setPath(s.setId)}><Box aria-hidden="true"/><span>{pick(lang,"Trace","Traçabilité")}</span></Link>]}))}/>}
+  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setCommand(newCommand())}><Scissors aria-hidden="true"/><span>{w("Reserve a sterile set")}</span></button></div>
+  {command&&<FormDialog title={w("Reserve a sterile set")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setCommand(null)}
+   fields={[{name:"set",label:w("Set"),type:"select",required:true,options:offered.map(s=>[s.setId,s.code+" · "+s.name+" · "+s.sterileUntil] as [string,string])}]}
+   onSubmit={async v=>{
+    const s=offered.find(x=>x.setId===v.set);if(!s)return pick(lang,"Choose a sterile set.","Choisissez une boîte stérile.");
+    const err=await post("cases/"+encodeURIComponent(caseId)+"/sets",{commandId:command,setId:s.setId,expectedVersion:s.version});
+    if(err)return cssdError(lang,err);
+    setCommand(null);void list.reload();void sterile.reload();return null;
+   }}/>}
+ </>;
+}

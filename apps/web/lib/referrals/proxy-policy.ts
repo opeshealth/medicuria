@@ -18,7 +18,7 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="list"||route==="page"||route===evidenceList||route===evidenceSettings||reads.test(route):
+ return method==="GET"?route==="list"||route==="page"||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
    route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
@@ -27,6 +27,10 @@ export function upstreamRoute(route:string){
  if(route==="list"||route==="create")return base;
  if(reconciliation.test(route))return base+"/commands/"+route.slice("reconcile/".length)+"/reconcile";
  if(route==="page")return base+"/page";
+ // Referrals other facilities sent to this one (V100 received_read), m16:read.
+ if(route==="received")return base+"/received";
+ // 19 Dec: the caller's own referral count for a period (My reports)
+ if(route==="my-totals")return base+"/my-totals";
  if(route===evidenceList||route===evidenceSettings||evidenceAction.test(route)||evidenceSettingWrite.test(route))return base+"/"+route;
  let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));
  if(m)return base+"/"+m[2]+suffixes[m[1]];
@@ -39,6 +43,12 @@ const ALLOWED_GET=new Set(["limit","status","after"]);
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(route===evidenceSettings)return search.size===0?new URLSearchParams():null;
+ if(route==="my-totals"){
+  const keys=[...search.keys()];
+  if(keys.length!==2||!keys.includes("from")||!keys.includes("to"))return null;
+  const ok=(v:string|null)=>v!==null&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v);
+  return ok(search.get("from"))&&ok(search.get("to"))?new URLSearchParams({from:search.get("from")!,to:search.get("to")!}):null;
+ }
  if(route===evidenceList){
   const keys=[...search.keys()];
   if(keys.some(k=>k!=="state")||keys.length>1)return null;

@@ -29,8 +29,10 @@ import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
-import {HoldMedicineDrawer,TransfusionCheckDrawer,TransfusionRequestDrawer} from "./drawn/DoctorOrderForms";
-import {CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {HoldMedicineDrawer,TransfusionCheckDrawer} from "./drawn/DoctorOrderForms";
+import {TransfusionRequestDrawer,type BloodRequest} from "./drawn/TransfusionRequestForm";
+import {CountRows,DrawnChart,DrawnCharts,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {orderSearchUrl,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
 type Lang="en"|"fr";
 type Kind="rx"|"lab"|"img";
@@ -43,7 +45,7 @@ const TEXT={
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
   failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",
-  bloodNotYet:"Blood requests are not connected to this list yet.",other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
+  other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
   bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",bloodGo:"Open blood bank",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
  fr:{title:"Ordonnances et prescriptions",line:"Chaque demande, et où elle en est.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
   rxOpen:"Prescriptions encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore ouvert",noCount:"Pas encore de chiffre",
@@ -51,7 +53,7 @@ const TEXT={
   progress:"Avancement",action:"Action",open:"Ouvrir",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
   failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",
-  bloodNotYet:"Les demandes de sang ne sont pas encore reliées à cette liste.",other:"Autres écrans des ordonnances et prescriptions",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
+  other:"Autres écrans des ordonnances et prescriptions",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
   bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",bloodGo:"Ouvrir la banque de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
 } as const;
 /** The menu item's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
@@ -75,7 +77,26 @@ export function parseImagingRequests(body:unknown):Order[]|null{
  });
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
+/** GET /api/blood-bank/proxy/requests: the doctor's own blood requests (all of the facility's for the blood bank). */
+export function parseBloodRequests(body:unknown):BloodRequest[]|null{
+ if(!Array.isArray(body))return null;
+ return body.filter((r):r is BloodRequest=>!!r&&typeof r==="object"&&typeof (r as BloodRequest).requestId==="string"&&typeof (r as BloodRequest).status==="string");
+}
 const SCREEN:Record<Kind,string>={rx:"M08-S05",lab:"M11-S01",img:"M12-S01"};
+/** The search box also asks the server's order search (clinical-core /orders/search through the beds proxy) for the doctor's patients' orders whose
+ *  test, medicine or procedure matches; a failed or refused search leaves the list's own filtering as it was. */
+function useOrderSearch(query:string):Order[]{
+ const [found,setFound]=useState<Order[]>([]);
+ useEffect(()=>{
+  const url=orderSearchUrl(query);
+  if(!url){setFound([]);return;}
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>{void fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",signal:ctl.signal})
+   .then(r=>r.ok?r.json():null).then(b=>setFound(parseOrderSearch(b)??[])).catch(()=>{if(!ctl.signal.aborted)setFound([]);});},300);
+  return()=>{clearTimeout(timer);ctl.abort();};
+ },[query]);
+ return found;
+}
 
 export function OrdersPage({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
@@ -87,6 +108,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const l0=useJsonRead<Result[]>(LAB_URLS[0],parseLab),l1=useJsonRead<Result[]>(LAB_URLS[1],parseLab),l2=useJsonRead<Result[]>(LAB_URLS[2],parseLab),
   l3=useJsonRead<Result[]>(LAB_URLS[3],parseLab),l4=useJsonRead<Result[]>(LAB_URLS[4],parseLab),l5=useJsonRead<Result[]>(LAB_URLS[5],parseLab),l6=useJsonRead<Result[]>(LAB_URLS[6],parseLab);
  const img=useJsonRead<Order[]>(IMAGING_URL,parseImagingRequests);
+ // Blood requests this doctor sent (operations-core M15 V600): open ones are those the blood bank has not yet acknowledged.
+ const [bloodAgain,setBloodAgain]=useState(0);
+ const bloodReqs=useJsonRead<BloodRequest[]>("/api/blood-bank/proxy/requests?limit=200",parseBloodRequests,bloodAgain);
  const labReads=[l0,l1,l2,l3,l4,l5,l6];
  // One failed, refused or signed-out status read makes the laboratory part incomplete: it is said, and no laboratory count is shown, even
  // when other status reads answered (their rows still show). A list is only "ready" when every status that is switched on answered.
@@ -107,12 +131,15 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const ready=(k:Kind)=>phase[k]==="ready";
  const open=(k:Kind)=>orders.filter(o=>o.kind===k&&!(k==="lab"&&o.status==="VERIFIED")).length;
  const [tab,setTab]=useState<Tab>("all"),[query,setQuery]=useState("");
- const who=usePatientIdentities(orders.map(o=>o.patientId));
+ const found=useOrderSearch(query);
+ const who=usePatientIdentities([...orders,...found].map(o=>o.patientId));
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
  const what=(o:Order)=>o.what??(o.kind==="rx"?t.rxWhat:o.kind==="lab"?t.labWhat:t.imgWhat);
  const inTab=tab==="all"?orders:tab==="blood"?[]:orders.filter(o=>o.kind===tab);
  const q=query.trim().toLocaleLowerCase();
- const shown=inTab.filter(o=>!q||[name(o.patientId),what(o),t[o.kind],stateLabel(o.status,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
+ const local=inTab.filter(o=>!q||[name(o.patientId),what(o),t[o.kind],stateLabel(o.status,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
+ const shown=!q||tab==="blood"?local:[...new Map([...local,...found.filter(o=>tab==="all"||o.kind===tab)].map(o=>[o.key,o])).values()]
+  .sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  const kinds:Kind[]=tab==="all"?["rx","lab","img"]:tab==="blood"?[]:[tab];
  const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
@@ -129,12 +156,13 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
     <Link className={"button-secondary "+drawn.headMinor} href={screenPath("M15-S03")} prefetch={false}><Send aria-hidden="true"/>{lang==="fr"?"Envoyer à la banque de sang":"Send to blood bank"}</Link></>}/>
   {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>setForm(null)}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
-  {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)}/>}
+  {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)} onSent={()=>setBloodAgain(n=>n+1)}
+   patients={[...new Set(orders.map(o=>o.patientId))].map(id=>({id,label:name(id)}))}/>}
   <DrawnStrip label={t.strip} tiles={[
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},
    {key:"img",icon:ScanLine,label:t.imgOpen,value:tile("img")},
-   {key:"blood",icon:Droplet,label:t.bloodOpen,value:<span className={drawn.notYet}>{t.noCount}</span>},
+   {key:"blood",icon:Droplet,label:t.bloodOpen,value:bloodReqs.phase==="ready"?(bloodReqs.data??[]).filter(b=>b.status==="REQUESTED").length:<span className={drawn.notYet}>{t.noCount}</span>},
   ]}/>
   <DrawnTabs idPrefix="ord" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"all",label:t.all,icon:ListTree,count:(["rx","lab","img"] as Kind[]).some(ready)?orders.length:undefined},
@@ -149,10 +177,10 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
       {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
-      {denied.length>0&&<NotConnected>{fill(t.denied,{which:denied.map(k=>t[k]).join(", ")})}</NotConnected>}
+      {denied.length>0&&<StateMessage kind="unavailable" message={fill(t.denied,{which:denied.map(k=>t[k]).join(", ")})}/>}
      </div>
      {anyReady&&(!inTab.length?<p className={drawnMore.none}>{t.none}</p>:<>
-      <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:inTab.length})}/>
+      <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:Math.max(inTab.length,shown.length)})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.list}</caption>
        <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ClipboardList}/>{t.order}</th><th scope="col"><ThIcon icon={Clock}/>{t.ordered}</th>
@@ -172,8 +200,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   </div>
   <OtherScreens label={t.other} ids={ORDER_SCREENS} lang={lang}/>
   {orders.length>0&&<DrawnCharts label={t.charts}>
-   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={(["rx","lab","img"] as Kind[]).filter(ready).map(k=>({key:k,label:t[k],value:orders.filter(o=>o.kind===k).length}))}/>
-    <NotConnected>{t.bloodNotYet}</NotConnected></DrawnChart>
+   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={[...(["rx","lab","img"] as Kind[]).filter(ready).map(k=>({key:k as string,label:t[k],value:orders.filter(o=>o.kind===k).length})),...(bloodReqs.phase==="ready"?[{key:"blood",label:t.blood,value:(bloodReqs.data??[]).length}]:[])]}/></DrawnChart>
    <DrawnChart icon={PieChart} title={t.howFar} data-chart="progress"><CountRows label={t.howFar} rows={progress}/></DrawnChart>
   </DrawnCharts>}
  </Dw2Page>;
@@ -194,7 +221,7 @@ function BloodTab({lang}:{lang:Lang}){
    <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S06)</Link>
   </div>
   {state.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
-  {state.phase==="failed"&&<NotConnected>{t.bloodFailed}</NotConnected>}
+  {state.phase==="failed"&&<StateMessage kind="unavailable" message={t.bloodFailed}/>}
   {state.phase==="ready"&&(state.rows.length===0?<p className={drawnMore.none}>{t.bloodNone}</p>:
    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
     <caption className="visually-hidden">{t.blood}</caption>

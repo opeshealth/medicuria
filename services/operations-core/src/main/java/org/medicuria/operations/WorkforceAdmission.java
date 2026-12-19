@@ -17,13 +17,13 @@ import org.medicuria.operations.domain.WorkflowViolation;
  * The runtime DB login can SELECT scoped grants, never INSERT/UPDATE/DELETE them.
  */
 @Component
-public final class WorkforceAdmission {
+public final class WorkforceAdmission implements org.medicuria.operations.api.WorkforceGrantAdmission {
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  public WorkforceAdmission(JdbcTemplate jdbc,PlatformTransactionManager manager){
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);
  }
- public OperationWorkflow.Actor requireAuthoritativeGrant(Jwt verifiedJwt) {
+ @Override public OperationWorkflow.Actor requireAuthoritativeGrant(Jwt verifiedJwt) {
   OperationWorkflow.Actor candidate=OperationsActor.fromVerifiedJwt(verifiedJwt);
   Number revision=verifiedJwt.getClaim("medicuria_grant_revision");
   if(revision==null||revision.longValue()<1)

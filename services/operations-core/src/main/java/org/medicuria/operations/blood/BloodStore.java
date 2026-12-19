@@ -519,6 +519,7 @@ public final class BloodStore {
       "crossmatch_evidence_id,compat_policy_id,status,reserved_by) VALUES(?,?,?,?,?,?,?,?,?,'ACTIVE',?)",
       reservation,a.cell(),a.facility(),unitId,patient,request,groupingId,crossId,(UUID)policy.get("policy_id"),a.actor());
      next=State.RESERVED;
+     BloodRequestStore.advanceFromUnit(jdbc,a,request,patient,"RESERVED",unitId,req.commandId()); // V630 request link
     }
     case RELEASE_RESERVATION -> {
      var r=reservationFor(a,unitId,"ACTIVE");reservation=r.id();patient=r.patient();
@@ -536,6 +537,8 @@ public final class BloodStore {
      jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='ISSUED',issued_by=?,issue_receiver=?,transport_ref=?,issued_at=clock_timestamp(),updated_at=clock_timestamp() "+
       "WHERE reservation_id=?",a.actor(),receiver,transport,reservation);
      next=State.ISSUED;storage=null;
+     BloodRequestStore.advanceFromUnit(jdbc,a,jdbc.queryForObject("SELECT request_ref FROM medicuria_operations.blood_reservations WHERE reservation_id=?",String.class,reservation),
+      patient,"ISSUED",unitId,req.commandId()); // V630 request link
     }
     case RETURN -> {
      var r=reservationFor(a,unitId,"ISSUED");reservation=r.id();patient=r.patient();

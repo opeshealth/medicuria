@@ -15,17 +15,28 @@ const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|
 const GET_MY_ASSIGNMENTS="my-shift-assignments";
 const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
-const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
+const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
+ // V660 ward list settings (m04.wards.leftListDays): read with bed:read, changed by an administrator (clinical:workflow_rules) on the server.
+ if(route==="ward-list-settings")return true;
+ // V661 ward task rules: list (bed:read), propose, decide by another person, retire (clinical:workflow_rules on the server).
+ if(route==="ward-task-rules")return true;
+ if(method==="POST"&&new RegExp("^ward-task-rules/"+U+"/(?:decision|retire)$","i").test(route))return true;
+ // Doctor order search (clinical-core OrderSearchHttpHandler): read only; the service keeps it to the caller's own patients and facility.
+ if(route==="order-search")return method==="GET";
  return method==="GET"?route==="occupancy"||route===GET_MY_ASSIGNMENTS||NURSE_ASSIGNMENTS.test(route)||GET_PLACEMENT.test(route)||GET_ADT.test(route)||GET_WORKLIST.test(route)||GET_WORKLIST_PATIENT.test(route)||GET_WORKLIST_AWAITING.test(route)||GET_WORKLIST_MINE.test(route):route==="ward"||route==="death-confirmations"||POST_ID.test(route)||NURSE_ASSIGNMENTS.test(route)||NURSE_ASSIGNMENT_END.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical";
  if(route==="occupancy")return base+"/wards/occupancy";
+ if(route==="ward-list-settings")return base+"/adt/ward-list-settings";
+ if(route==="ward-task-rules")return base+"/adt/ward-task-rules";
+ {const t=route.match(new RegExp("^ward-task-rules/("+U+")/(decision|retire)$","i"));if(t)return base+"/adt/ward-task-rules/"+t[1].toLowerCase()+"/"+t[2].toLowerCase();}
+ if(route==="order-search")return base+"/orders/search";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
  if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";
@@ -37,7 +48,7 @@ export function upstreamRoute(route:string){
  if(GET_WORKLIST_MINE.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist?assigned=me"+(after?"&after="+after.toLowerCase():"");}
  if(GET_WORKLIST_PATIENT.test(route))return base+"/encounters/worklist?patient="+route.split("/")[1].toLowerCase();
  if(GET_WORKLIST.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist"+(after?"?after="+after.toLowerCase():"");}
- const w=route.match(/^(throughput|length-of-stay)\/([0-9]{1,2})$/);
+ const w=route.match(/^(throughput|length-of-stay|outcomes-confirmed)\/([0-9]{1,2})$/);
  if(w&&GET_ADT.test(route))return base+"/adt/"+w[1]+"/"+w[2];
  const m=route.match(new RegExp("^(placement|board|bed|assign|service|release|transfer|outcome|outcome-confirm|outcome-withdraw|consent|bed-meta|rounds|ward-setup|ward-details|round-frequency|round-frequency-confirm|round-frequency-withdraw)/("+U+")$","i"));
  if(!m)return null;
@@ -63,4 +74,12 @@ export function upstreamRoute(route:string){
   default:return base+"/encounters/"+id+"/bed-transfer";
  }
 }
-export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+const ORDER_SEARCH_KEYS:Record<string,RegExp>={q:/^[^\u0000-\u001f\u007f]{0,100}$/,patient:new RegExp("^"+U+"$","i"),kind:/^(medication|lab|imaging)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,limit:/^(?:[1-9][0-9]?|1[0-9]{2}|200)$/};
+/** Only the order search takes a query: its five closed keys, each once and well formed; patient ids are lower-cased. Every other route takes none. */
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
+ if(search.size===0)return new URLSearchParams();
+ if(route!=="order-search"||method!=="GET")return null;
+ const out=new URLSearchParams();
+ for(const [k,v] of search){const re=ORDER_SEARCH_KEYS[k];if(!re||out.has(k)||!re.test(v))return null;out.set(k,k==="patient"?v.toLowerCase():v);}
+ return out;
+}

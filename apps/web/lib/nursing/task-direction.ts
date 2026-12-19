@@ -33,6 +33,8 @@ export type DirectedForm={
 export type DirectedRequest={ok:true;route:string;body:Json}|{ok:false;missing:(keyof DirectedForm)[]};
 
 /** The create-and-assign request for one directed task, or the list of fields still missing. Patient task or ward task, never both. */
+/** V519 daily/weekly and V600 rounds (every 2 / 4 / 8 hours, twice a day); the same list as NursingTaskJdbc.REPEAT_INTERVALS. */
+export const REPEAT_INTERVALS:readonly string[]=["EVERY_2H","EVERY_4H","EVERY_8H","TWICE_DAILY","DAILY","WEEKLY"];
 export function directedTaskRequest(f:DirectedForm):DirectedRequest{
  const missing:(keyof DirectedForm)[]=[];
  if(f.scope==="ward"){if(!isId(f.ward))missing.push("ward");}
@@ -45,7 +47,7 @@ export function directedTaskRequest(f:DirectedForm):DirectedRequest{
  if(!f.dueAt||Number.isNaN(Date.parse(f.dueAt)))missing.push("dueAt");
  if(!isId(f.assignee))missing.push("assignee");
  if(f.repeatInterval!==undefined||f.repeatTotal!==undefined){
-  if(f.repeatInterval!=="DAILY"&&f.repeatInterval!=="WEEKLY")missing.push("repeatInterval");
+  if(!REPEAT_INTERVALS.includes(f.repeatInterval??""))missing.push("repeatInterval");
   if(!Number.isInteger(f.repeatTotal)||(f.repeatTotal as number)<2||(f.repeatTotal as number)>366)missing.push("repeatTotal");
  }
  if(missing.length)return {ok:false,missing};

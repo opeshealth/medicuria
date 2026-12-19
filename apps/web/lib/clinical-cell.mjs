@@ -376,3 +376,12 @@ export async function readFacilityTriageQueue(request,options={}){
  const canSendToConsultation=["triage:queue","triage:handover"].some(x=>scope.staff.capabilities.includes(x));
  return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation});
 }
+/**
+ * 19 Dec, My profile > Privileges: the signed-in person's OWN capabilities, as clinical-core resolved them for this bearer
+ * (GET /api/v1/security/session, the same read the shell uses). Only the caller's own list; never another person's, no PHI.
+ */
+export async function readMyCapabilities(request,options={}){
+ const scope=await admission(request,{...options,capability:"facility:view"},{boundRuntime:true});
+ if(scope.error)return scope.error;
+ return ok({capabilities:[...scope.staff.capabilities].sort()});
+}

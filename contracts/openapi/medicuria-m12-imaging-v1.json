@@ -3210,6 +3210,188 @@
      }
     }
    }
+  },
+  "/api/v1/imaging/requests/{requestId}/measurements": {
+   "post": {
+    "operationId": "recordStudyMeasurements",
+    "summary": "Record measurements on an acquired study, one by one (V630). Append-only; the latest row per code is shown on the request. Requires imaging:report; closed after verification unless a draft amendment is open.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "group",
+         "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "group": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z ]{1,39}$"
+         },
+         "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+           "type": "object",
+           "required": [
+            "code",
+            "value"
+           ],
+           "additionalProperties": false,
+           "properties": {
+            "code": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "value": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 120
+            },
+            "unit": {
+             "type": "string",
+             "pattern": "^[A-Za-z%/0-9.]{1,16}$"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     },
+     "201": {
+      "description": "Recorded; body {commandId, replay}"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/price-requests": {
+   "post": {
+    "operationId": "requestPriceChange",
+    "summary": "Ask finance to change an imaging price (V631). Requires imaging:config-draft. Recorded append-only; the outbox event imaging.price_change_requested is written in the same transaction for operations billing. Imaging never changes a price.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "chargeCode",
+         "proposedMinor",
+         "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "chargeCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+         },
+         "proposedMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, query parameter other than the documented one, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, already acknowledged, arrived or released"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     },
+     "201": {
+      "description": "Recorded; body {priceRequestId, replay}"
+     }
+    }
+   }
   }
  }
 }

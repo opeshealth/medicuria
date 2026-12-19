@@ -1,0 +1,41 @@
+/** Same-origin client (pass one commandId per user intent so a retry after a lost reply is not a second record) for the maternity BFF (/api/maternity/proxy). Never builds scope; the server derives it from the session. */
+import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
+import {invalidateRequests} from "../request-cache.mjs";
+
+export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string;bloodGroup:string;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number};
+export type Visit={visitId:string;visitedAt:string;gestationWeeks:number|null;bloodPressure:string;weightKg:number;fundalHeightCm:number;fetalHeartRate:number;note:string|null;nextVisitOn:string};
+export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null};
+export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
+export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean};
+export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:string;sex:"F"|"M";weightGrams:number;motherPatientId:string;registeredBy:string;tagCheckedAt:string|null;motherChecked:boolean|null;tagApplied:boolean|null};
+
+export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:Record<string,unknown>;query?:Record<string,string>;commandId?:string}):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+ const qs=new URLSearchParams(opts?.query??{});
+ const headers:Record<string,string>={"Accept":"application/json"};
+ let body:string|undefined;
+ if(method==="POST"){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());body=JSON.stringify({commandId:opts?.commandId??newIntentKey(),...(opts?.body??{})});}
+ try{
+  const res=await fetch("/api/maternity/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,body,cache:"no-store",credentials:"same-origin"});
+  let value:unknown;
+  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  if(res.ok){if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
+  const e=value as {error?:unknown;code?:unknown;title?:unknown};
+  return {ok:false,status:res.status,error:typeof e?.code==="string"?e.code:typeof e?.error==="string"?e.error:typeof e?.title==="string"?e.title:"request_failed"};
+ }catch{return {ok:false,status:0,error:"maternity_unavailable"};}
+}
+/** One plain sentence for a refusal, English or French. */
+export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
+ const m:Record<string,[string,string]>={
+  module_not_authorized:["Maternity records are not switched on at this hospital.","Les dossiers de maternité ne sont pas activés dans cet hôpital."],
+  permission_denied:["You do not have permission to do this.","Vous n'avez pas l'autorisation de faire ceci."],
+  patient_not_female:["This patient is recorded as male: a pregnancy cannot be registered.","Ce patient est enregistré comme homme : aucune grossesse ne peut être enregistrée."],
+  labour_closed:["This labour is already closed by its birth.","Ce travail est déjà clos par sa naissance."],
+  already_notified:["This birth was already notified.","Cette naissance a déjà été déclarée."],
+  version_conflict:["Someone changed this record meanwhile. Reload and try again.","Quelqu'un a modifié ce dossier entre-temps. Rechargez et réessayez."],
+  offline:["You are offline. Nothing was saved.","Vous êtes hors ligne. Rien n'a été enregistré."]};
+ const x=m[r.error];if(x)return l==="fr"?x[1]:x[0];
+ if(r.status===401)return l==="fr"?"Connectez-vous pour continuer.":"Sign in to continue.";
+ if(r.status===400||r.status===422)return l==="fr"?"Vérifiez les valeurs saisies. Rien n'a été enregistré.":"Check the values entered. Nothing was saved.";
+ return l==="fr"?"Le service n'a pas répondu. Rien n'a été enregistré.":"The service did not answer. Nothing was saved.";
+}

@@ -306,6 +306,23 @@ public final class AdtWorkflowJdbc {
    Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
   });
  }
+ /** Stays that have ended: outcomes confirmed by a second person in the last {@code days} days (1-90), newest first, at most 100. Read with bed:read; RLS scopes the facility. */
+ public Map<String,Object> confirmedOutcomes(TrustedAccessContext a,Instant now,int days){
+  need(a,"bed:read");
+  if(days<1||days>90)throw new BedOccupancyJdbc.Refused("invalid_request");
+  return tx(c->{
+   List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,confirmed_at FROM encounter_outcomes WHERE status='CONFIRMED' AND confirmed_at>=? AND confirmed_at<=? ORDER BY confirmed_at DESC,outcome_id LIMIT 101")){
+    s.setQueryTimeout(5);s.setTimestamp(1,java.sql.Timestamp.from(now.minus(java.time.Duration.ofDays(days))));s.setTimestamp(2,java.sql.Timestamp.from(now));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(items.size()==100){truncated=true;break;}
+     Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("outcome",r.getString(4));
+     m.put("confirmedAt",r.getTimestamp(5).toInstant().toString());items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
+  });
+ }
  public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{

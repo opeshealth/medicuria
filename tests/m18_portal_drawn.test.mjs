@@ -23,7 +23,10 @@ test("English and French wording match key for key and no French word is left in
 test("screens that no service feeds say so and never show a sample row",()=>{
  const more=read(root+"PortalMore.tsx"),admin=read(root+"PortalAdminDrawn.tsx"),shell=read(root+"PatientPortal.tsx");
  for(const x of ["SCareScreen","SFamilyScreen","SNoticesScreen","SReportsScreen","SHelpScreen"])assert.ok(more.includes("function "+x),x);
- assert.ok((more.match(/<NotConnected/g)||[]).length>=4);
+ // 2026-12-19: portal-core now feeds My care, Family access, Notices and Reports; each reads its own view and shows the read state
+ // (loading, refused, unreachable) instead of a "not connected" notice. A screen that loses its feed must go back to <NotConnected>.
+ for(const v of ["care","family"])assert.ok(more.includes('useLoad<')&&more.includes('("'+v+'"'),v+" is read from the portal service");
+ assert.ok((more.match(/<StateView/g)||[]).length>=4,"every fed screen shows its read state");
  assert.ok((admin.match(/<NotConnected/g)||[]).length===2);
  for(const bad of ["mockData","fakePatient","Math.random","sampleRows","Sarah Tamba","Ebenezer"])for(const src of [more,admin,shell,read(root+"portal-kit.tsx")])assert.ok(!src.includes(bad),bad);
  assert.ok(shell.includes("Dw20"),"the portal is drawn inside the drawing's own wrapper");

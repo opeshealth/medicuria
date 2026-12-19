@@ -7,9 +7,11 @@ import {SPEC} from "./spec.generated.ts";
 
 export type Raw=Record<string,unknown>;
 export type Item={id:string;ref:string;st:string;v:Record<string,string>;at?:string;by?:string;version?:number;raw:Raw;patientRef?:string};
-export type Read={path:string;list:(body:unknown)=>Raw[]|null;row:(r:Raw)=>Item};
+/** via: another module's browser proxy that owns the list (billing M19, insurance M20); the programmes proxy otherwise. */
+export type Read={path:string;via?:"billing"|"insurance";list:(body:unknown)=>Raw[]|null;row:(r:Raw)=>Item};
 export type Write={when?:(i:Item)=>boolean;path:(i:Item)=>string;body:(vals:Record<string,string>,i:Item)=>object|null};
-export type Conn={read:Read;steps?:Record<string,Write>};
+export type Create={path:string;body:(vals:Record<string,string>)=>object|null};
+export type Conn={read:Read;steps?:Record<string,Write>;create?:Create};
 export type Why=[string,string];
 
 const str=(v:unknown)=>v===null||v===undefined?"":Array.isArray(v)?v.map(String).join(", "):typeof v==="object"?"":String(v);
@@ -41,6 +43,10 @@ const SIGNAL_STATE={OPEN:"NEW"};
 const TARIFF_STATE={DRAFT:"PENDING"};
 const EXC_STATE={OPEN:"HELD",PROPOSED:"PENDING"};
 const INBOX_STATE={ROUTED:"NEW"};
+/** Payer eligibility answers (UHC-F-P04, uhc_adapter_calls): the drawn result word and colour come from the stored outcome. */
+const ELIG_STATE={COVERED:"OK",PARTIAL:"PENDING",NOT_COVERED:"REJECTED",UNKNOWN:"HELD"};
+const ELIG_WORD:Record<string,string>={COVERED:"Covered|Couvert",PARTIAL:"Covered|Couvert",NOT_COVERED:"Not covered|Non couvert",UNKNOWN:"Unknown|Inconnu"};
+const resultOf=(r:Raw)=>r.result&&typeof r.result==="object"?r.result as Raw:{};
 const yes=(v:unknown)=>v===true?"Yes|Oui":v===false?"No|Non":"";
 
 const CASES="sur/cases?page=0&size=100";
@@ -66,6 +72,9 @@ export const CONNECTORS:Record<string,Conn>={
  support:{read:app("SUBSIDY",r=>[str(r.patientRef),"Subsidy|Subvention",money(r.amountMinor,r.currency),str(r.subject)])},
  renew:{read:app("CONTRIBUTION",r=>[str(r.patientRef),str(r.schemeRef),money(r.amountMinor,r.currency),""])},
  complaint:{read:app("GRIEVANCE",r=>[str(r.patientRef),str(r.subject),""])},
+ check:{read:{path:"uhc/answers?kind=ELIGIBILITY",list:items(),row:r=>{const x=resultOf(r);const o=str(r.outcome).toUpperCase();
+  const it=base(r,"",stateOf(o,ELIG_STATE),[str(r.subjectRef),"",day(x.serviceDate),ELIG_WORD[o]??""],r.recordedAt);
+  return {...it,patientRef:typeof r.subjectRef==="string"?r.subjectRef:undefined};}}},
  tariffs:{read:{path:"uhc/tariffs",list:items(),row:r=>base(r,str(r.serviceCode),stateOf(r.status,TARIFF_STATE),[str(r.labelEn||r.serviceCode),money(r.amountMinor,r.currency),"",day(r.effectiveFrom)],r.effectiveFrom)},
   steps:{
    a1:{when:i=>str(i.raw.status)==="DRAFT",path:i=>"uhc/tariffs/"+i.id+"/decision",body:(v,i)=>({expectedVersion:i.version,approve:false,reason:v.why})},
@@ -111,7 +120,6 @@ const NR:Record<string,Why>={
  outcomes:["No service links case outcomes to referral or death records yet.","Aucun service ne lie encore les issues aux dossiers de référence ou de décès."],
  feedback:["No service records district feedback yet.","Aucun service n'enregistre encore les retours du district."],
  lookup:["Health ID requests are read for one patient at a time; there is no list yet.","Les demandes d'identifiant de santé se lisent patient par patient ; il n'existe pas encore de liste."],
- check:["Coverage answers are read for one patient and service; there is no list of checks yet.","Les réponses de couverture se lisent par patient et par acte ; il n'existe pas encore de liste."],
  estimate:["No service records benefit estimates yet.","Aucun service n'enregistre encore les estimations de prise en charge."],
  reserve:["Reservations are held by the insurance module; this page has no list of them yet.","Les réservations sont tenues par le module d'assurance ; cette page n'en a pas encore la liste."],
  checkin:["No service records check-in coverage exceptions yet.","Aucun service n'enregistre encore les exceptions de couverture à l'accueil."],
@@ -140,3 +148,13 @@ export function stateLabel(st:string,lang:"en"|"fr"):{text:string;tone:"rou"|"ok
  const d=SPEC.st[st];
  return d?{text:lang==="fr"?d[1]:d[0],tone:d[2]}:{text:st.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase()),tone:"rou"};
 }
+
+// Programme pages part B (connectors-b.ts): joined to the list here; a page that reads no longer carries its "no service" reason.
+import {PART_B} from "./connectors-b.ts";
+Object.assign(CONNECTORS,PART_B);
+for(const k of Object.keys(PART_B))delete NR[k];
+
+// Programme pages part A (connectors-a.ts): joined to the list here; a page that reads no longer carries its "no service" reason.
+import {PART_A} from "./connectors-a.ts";
+Object.assign(CONNECTORS,PART_A);
+for(const k of Object.keys(PART_A))delete NR[k];

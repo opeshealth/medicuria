@@ -31,7 +31,7 @@ public class Care {
  // ================================================================== approved code lists (shared by MAL, UHC and FIN pages)
  public record CodeListRequest(String programme,String purpose,List<String> codes,String approvalRef,String reason){}
  public record CodeListDecision(Long expectedVersion,Boolean approve,String reason){}
- static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP","POSITIVE_RESULT"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
+ static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP","POSITIVE_RESULT","VACCINE"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
  /** Lists whose entries are tuples: the first part is the local code, which maps once. TEST_SYSTEM is test|system|version, the others local|target. */
  static final Map<String,Integer> TUPLES=Map.of("SHA_CROSSWALK",2,"ORGANISM_MAP",2,"TEST_SYSTEM",3);
  private static String perm(String programme,String kind){
@@ -213,6 +213,13 @@ public class Care {
  // ================================================================== MAL-F-P09: outcome and reviewed attribution
  public record OutcomeRequest(String outcome,String attribution,LocalDate outcomeDate,String sourceRef,String reason){}
  public record OutcomeReview(Long expectedVersion,Boolean approve,String reason){}
+ /** Every recorded outcome of the facility, newest first, with the case reference and patient of its case (the drawn outcome registers). */
+ public Map<String,Object> allOutcomes(Actor a,String status){
+  a.require(Perm.SURVEILLANCE_READ);
+  if(status!=null)oneOf(status,"status","PROPOSED","REVIEWED","REJECTED","SUPERSEDED");
+  return db.scoped(a,()->m("items",db.rows("SELECT o.*,c.episode_ref,c.patient_ref,c.condition_code FROM "+S+"episode_outcomes o JOIN "+S+"sur_cases c ON c.id=o.case_id "+
+   "WHERE (?::text IS NULL OR o.status=?) ORDER BY o.created_at DESC LIMIT 200",status,status)));
+ }
  public Map<String,Object> outcomes(Actor a,UUID caseId){
   a.require(Perm.SURVEILLANCE_READ);
   return db.scoped(a,()->{
@@ -271,7 +278,7 @@ public class Care {
   String deliveryStatus,String notDeliveredReason,Instant deliveredAt,String policyVersion,Boolean synthetic,String reason){}
  public Map<String,Object> interventions(Actor a,String kind,UUID patient){
   a.require(Perm.SURVEILLANCE_READ);
-  if(kind!=null)oneOf(kind,"kind","ANTENATAL","CAMPAIGN");
+  if(kind!=null)oneOf(kind,"kind","ANTENATAL","CAMPAIGN","VACCINATION");
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"interventions WHERE (?::text IS NULL OR kind=?) AND (?::uuid IS NULL OR patient_ref=?) ORDER BY delivered_at DESC LIMIT 200",kind,kind,patient,patient)));
  }
  /**
@@ -280,26 +287,27 @@ public class Care {
   */
  public Reply recordIntervention(Actor a,UUID cmd,InterventionRequest q){
   a.require(Perm.SURVEILLANCE_COMMAND);
-  oneOf(q.kind(),"kind","ANTENATAL","CAMPAIGN");oneOf(q.deliveryStatus(),"deliveryStatus","DELIVERED","NOT_DELIVERED");
+  oneOf(q.kind(),"kind","ANTENATAL","CAMPAIGN","VACCINATION");oneOf(q.deliveryStatus(),"deliveryStatus","DELIVERED","NOT_DELIVERED");
   code(q.productCode(),"productCode");code(q.unit(),"unit");code(q.policyVersion(),"policyVersion");need(q.deliveredAt(),"deliveredAt");need(q.synthetic(),"synthetic");
   if(q.quantity()==null||!q.quantity().matches("[0-9]{1,9}(\\.[0-9]{1,3})?"))throw new Violation("invalid_field",List.of("quantity"));
-  boolean anc="ANTENATAL".equals(q.kind());
-  if(anc){need(q.patientRef(),"patientRef");code(q.obstetricEpisodeRef(),"obstetricEpisodeRef");}else code(q.campaignRound(),"campaignRound");
+  boolean anc="ANTENATAL".equals(q.kind()),vac="VACCINATION".equals(q.kind());
+  if(anc){need(q.patientRef(),"patientRef");code(q.obstetricEpisodeRef(),"obstetricEpisodeRef");}else if(vac)need(q.patientRef(),"patientRef");else code(q.campaignRound(),"campaignRound");
   String missed="NOT_DELIVERED".equals(q.deliveryStatus())?code(q.notDeliveredReason(),"notDeliveredReason"):null;
   String why=reason(q.reason());
   if(anc)OwnerRecords.require(owners,a,"ANC_EPISODE",q.obstetricEpisodeRef(),q.patientRef());
   return db.command(a,cmd,"INTERVENTION",q,()->{
    if(q.deliveredAt().isAfter(db.clock.instant().plusSeconds(300)))throw new Violation("invalid_field",List.of("deliveredAt"));
-   var list=approved("MAL","PRODUCT",q.productCode(),"productCode");
+   // A vaccine comes from the hospital's approved VACCINE list (reference data, two-person approved); other deliveries from the PRODUCT list.
+   var list=approved("MAL",vac?"VACCINE":"PRODUCT",q.productCode(),"productCode");
    UUID id=UUID.randomUUID(),event=UUID.randomUUID();
    Map<String,Object> p=new TreeMap<>();
-   p.put("intervention_ref",id.toString());p.put("programme","MAL");p.put("campaign_round",anc?"antenatal":q.campaignRound());p.put("product_code",q.productCode());
+   p.put("intervention_ref",id.toString());p.put("programme","MAL");p.put("campaign_round",anc?"antenatal":vac?"vaccination":q.campaignRound());p.put("product_code",q.productCode());
    p.put("quantity",q.quantity());p.put("unit",q.unit());p.put("delivery_status",q.deliveryStatus().toLowerCase(Locale.ROOT));p.put("delivered_at",q.deliveredAt().toString());p.put("policy_version",q.policyVersion());
    exchange.enqueue(a,cmd,new Exchange.Event(event,PRODUCT_DATASET,"1.0.0","PROGRAMMES",id.toString(),"intervention",id.toString(),1,null,"upsert",q.deliveredAt(),db.clock.instant(),id,null,
     q.synthetic(),q.patientRef(),null,null,p));
    db.jdbc.update("INSERT INTO "+S+"interventions(id,cell_id,facility_id,programme,kind,patient_ref,obstetric_episode_ref,campaign_round,product_code,quantity,unit,delivery_status,not_delivered_reason,"+
     "delivered_at,policy_version,code_list_id,status,event_id,synthetic,reason,created_by) VALUES(?,?,?,'MAL',?,?,?,?,?,?,?,?,?,?,?,?,'RECORDED',?,?,?,?)",
-    id,a.cell(),a.facility(),q.kind(),q.patientRef(),anc?q.obstetricEpisodeRef():null,anc?null:q.campaignRound(),q.productCode(),q.quantity(),q.unit(),q.deliveryStatus(),missed,
+    id,a.cell(),a.facility(),q.kind(),q.patientRef(),anc?q.obstetricEpisodeRef():null,anc||vac?null:q.campaignRound(),q.productCode(),q.quantity(),q.unit(),q.deliveryStatus(),missed,
     Timestamp.from(q.deliveredAt()),q.policyVersion(),list.get("id"),event,q.synthetic(),why,a.id());
    db.audit(a,cmd,"INTERVENTION",id,"RECORDED",null,"RECORDED",1,m("kind",q.kind(),"event",event.toString()));
    return new Reply(201,db.one("SELECT * FROM "+S+"interventions WHERE id=?",id));
@@ -314,7 +322,7 @@ public class Care {
    if(!"RECORDED".equals(r.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
    Map<String,Object> p=new TreeMap<>();
-   p.put("intervention_ref",id.toString());p.put("programme","MAL");p.put("campaign_round","ANTENATAL".equals(r.get("kind"))?"antenatal":r.get("campaignRound"));p.put("product_code",r.get("productCode"));
+   p.put("intervention_ref",id.toString());p.put("programme","MAL");p.put("campaign_round","ANTENATAL".equals(r.get("kind"))?"antenatal":"VACCINATION".equals(r.get("kind"))?"vaccination":r.get("campaignRound"));p.put("product_code",r.get("productCode"));
    p.put("quantity",r.get("quantity"));p.put("unit",r.get("unit"));p.put("delivery_status","voided");p.put("delivered_at",r.get("deliveredAt"));p.put("policy_version",r.get("policyVersion"));
    exchange.enqueue(a,cmd,new Exchange.Event(UUID.randomUUID(),PRODUCT_DATASET,"1.0.0","PROGRAMMES",id.toString(),"intervention",id.toString(),2,(UUID)r.get("eventId"),"retract",
     Instant.parse((String)r.get("deliveredAt")),db.clock.instant(),id,null,(Boolean)r.get("synthetic"),(UUID)r.get("patientRef"),null,null,p));

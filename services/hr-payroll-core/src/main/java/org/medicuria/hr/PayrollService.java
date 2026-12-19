@@ -482,4 +482,20 @@ public class PayrollService {
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE i.run_id=? ORDER BY s.staff_number,i.created_at",runId)));
  }
+ /**
+  * The signed-in person's own payslips: lines of APPROVED or RECONCILED runs for the staff record linked to the account (self_staff()).
+  * Read-only; facility scoped by row-level security; a draft or unapproved run is never shown to the employee.
+  */
+ public Map<String,Object> myPayslips(Actor a){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   List<Map<String,Object>> own=db.rows("SELECT id,staff_number,given_name,family_name FROM medicuria_hr.self_staff()");
+   if(own.size()!=1)return m("linked",false,"items",List.of());
+   Map<String,Object> me=own.getFirst();
+   UUID staff=UUID.fromString(String.valueOf(me.get("id")));
+   return m("linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
+    "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
+    "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
+  });
+ }
 }

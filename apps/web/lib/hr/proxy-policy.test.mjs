@@ -26,3 +26,20 @@ test("expiry and kind filters pass, unknown keys do not",async()=>{
  assert.equal(safeQuery(new URLSearchParams("kind=LICENCE,REGISTRATION&expiringWithinDays=90"),"credentials")?.get("kind"),"LICENCE,REGISTRATION");
  assert.equal(safeQuery(new URLSearchParams("sql=1"),"credentials"),null);
 });
+test("staff records register routes (V510) are reachable and nothing else under them",async()=>{
+ const {safeQuery}=await import("./proxy-policy.ts");
+ assert.equal(isAllowed("GET","staff-records"),true);
+ assert.equal(isAllowed("POST","staff-records"),true);
+ assert.equal(isAllowed("POST",`staff-records/${ID}/steps`),true);
+ assert.equal(isAllowed("POST",`staff-records/${ID}`),false);
+ assert.equal(isAllowed("GET",`staff-records/${ID}/steps`),false);
+ assert.equal(safeQuery(new URLSearchParams("kind=leave-plan,absences&staffId="+ID),"staff-records")?.get("kind"),"leave-plan,absences");
+});
+test("payroll register routes (V525-V529) are reachable and nothing else under them",()=>{
+ for(const p of ["advances",`advances/${ID}`,"part-month-pay",`part-month-pay/${ID}`,"final-settlements",`final-settlements/${ID}`,"pay-questions",`pay-questions/${ID}`])assert.equal(isAllowed("GET",p),true,p);
+ for(const p of ["advances",`advances/${ID}/decision`,`advances/${ID}/stop`,`advances/${ID}/repayments`,"part-month-pay",`part-month-pay/${ID}/check`,
+  "final-settlements",`final-settlements/${ID}/check`,`final-settlements/${ID}/decision`,"pay-questions",`pay-questions/${ID}/answer`])assert.equal(isAllowed("POST",p),true,p);
+ assert.equal(isAllowed("POST",`advances/${ID}/delete`),false);
+ assert.equal(isAllowed("POST",`pay-questions/${ID}`),false);
+ assert.equal(isAllowed("GET","advances/not-an-id"),false);
+});

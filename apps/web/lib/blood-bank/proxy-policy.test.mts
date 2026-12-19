@@ -1,0 +1,27 @@
+// node --test --experimental-strip-types lib/blood-bank/proxy-policy.test.mts
+import test from "node:test";
+import assert from "node:assert/strict";
+import {policy,upstreamRoute,scopedQuery} from "./proxy-policy.ts";
+
+const id="3f2b8c1e-9a4d-4b6e-8f1a-2c3d4e5f6a7b";
+test("doctor blood requests: list, send and decide are allowed and mapped",()=>{
+ assert.equal(policy("GET","requests"),true);
+ assert.equal(policy("POST","requests"),true);
+ assert.equal(policy("POST","request-decision/"+id),true);
+ assert.equal(policy("GET","request-decision/"+id),false);
+ assert.equal(upstreamRoute("requests"),"/api/v1/operations/M15/requests");
+ assert.equal(upstreamRoute("request-decision/"+id),"/api/v1/operations/M15/requests/"+id+"/decision");
+});
+test("request filters are checked",()=>{
+ assert.equal(scopedQuery("GET",new URLSearchParams({status:"REQUESTED",patientRef:id}))?.toString(),"status=REQUESTED&patientRef="+id);
+ assert.equal(scopedQuery("GET",new URLSearchParams({status:"DONE"})),null);
+ assert.equal(scopedQuery("GET",new URLSearchParams({patientRef:"x"})),null);
+});
+test("donor routes (V621) are explicit",()=>{
+ assert.equal(policy("GET","donors"),true);
+ assert.equal(policy("POST","donors"),true);
+ assert.equal(policy("POST","donor-step/"+id),true);
+ assert.equal(policy("GET","donor-step/"+id),false);
+ assert.equal(upstreamRoute("donors"),"/api/v1/operations/M15/donors");
+ assert.equal(upstreamRoute("donor-step/"+id),"/api/v1/operations/M15/donors/"+id+"/step");
+});

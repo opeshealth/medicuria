@@ -8,6 +8,9 @@
  * Reads and commands are the existing ones of "My profile" (GET /api/hr/proxy/me/profile, the contact form, the credential form, the
  * schedule, leave and pay records, the PIN change page), today's shifts (me/workday) for "On duty", and the shell's own lock and sign-out
  * (asked through window events the shell listens to). What the staff record does not send is drawn with the reason; nothing is invented.
+ * 19 Dec: Privileges reads the person's own capabilities (GET /api/clinical/my-capabilities); Activity reads the person's own recent actions
+ * (GET /api/nursing/proxy/my-activity, V614); Signature & stamp shows the stamp printed under a signed document from the staff record;
+ * Text size is kept with the workforce preferences and applied by the shell.
  * Staff ID card, Schedule, Leave, My pay and Licence are drawn in ProfileTabs.tsx with the same reads and commands.
  */
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -23,6 +26,9 @@ import {NotificationPrefs} from "./NotificationPrefs";
 import {SignerKeys} from "./SignerKeys";
 import {COPY,day,label,LoadFailure,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import {useJsonRead} from "../DrawnMore";
+import {OWN_ACTIVITY_URL,activityWords,parseOwnActivity} from "../../../../lib/clinical/own-activity";
+import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../../../lib/workforce-preferences.mjs";
+import {showTime} from "../../../../lib/facility-profile";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 
@@ -43,11 +49,12 @@ const T={
   appointment:"Appointment",position:"Position",department:"Department",grade:"Grade",employment:"Employment",joined:"Date joined",reportsTo:"Reports to",room:"Room",
   extension:"Extension",onCall:"On call",notSent:"Not sent by the staff record service.",licenceTitle:"Licence and qualifications",noCredentials:"No licence or qualification recorded.",
   expires:"Expires",contractTitle:"Employment contract",employer:"Employer",basis:"Pay basis",from:"Valid from",to:"Valid until",open:"Open-ended",noContract:"No contract is recorded for you.",
-  status:"Status",privilegesWhy:"Not connected yet: the list of what your jobs allow (prescribe, sign notes, order tests, admit and discharge) has no read for staff.",
-  signatureWhy:"Not connected yet: storing your signature and stamp images for printed documents has no service. Your digital signing key above signs documents.",activityWhy:"Not connected yet: a list of your own recent actions has no read for staff.",
+  status:"Status",privilegesWhy:"What your jobs allow you to do here, as the hospital granted it. Human resources and the administrator change it.",allowed:"Allowed",noPrivileges:"No permission could be read for you.",
+  signatureWhy:"Printed under every document you sign with the key above: your name, position, staff ID and licence.",stampName:"Name",stampLicence:"Licence",
+  activityWhy:"Your own recent actions, newest first. Nobody else's actions are shown.",when:"When",what:"What",noActivity:"No action recorded yet.",
   prefsTitle:"Preferences",language:"Language",startPage:"Start page",myWork:"My work",queue:"Patient queue",textSize:"Text size",standard:"Standard",large:"Large",
   notify:"Notify me of results",all:"All",critical:"Critical only",save:"Save",
-  prefsWhy:"Not connected yet: the start page and text size must be kept with your account, and no service keeps them. Language changes at once; notification choices below are saved with your account.",
+  prefsWhy:"Not connected yet: the start page must be kept with your account, and no service keeps it. Language and text size change at once and are kept on this device; notification choices below are saved with your account.",
   securityTitle:"Security",signin:"Sign-in",signinValue:"Staff ID and PIN",sessionsWhy:"Not connected yet: your last sign-in and signed-in devices have no read.",
   notLinked:"Your account is not yet linked to a staff record. Human resources link it; My profile shows the request.",reading:"Reading your staff record…",
   editTitle:"My contact details",saved:"Saved."},
@@ -62,11 +69,12 @@ const T={
   appointment:"Affectation",position:"Poste",department:"Service",grade:"Grade",employment:"Emploi",joined:"Date d’entrée",reportsTo:"Rend compte à",room:"Salle",
   extension:"Poste téléphonique",onCall:"Garde",notSent:"Non envoyé par le service du dossier du personnel.",licenceTitle:"Autorisation et diplômes",noCredentials:"Aucune autorisation ni diplôme enregistré.",
   expires:"Expire le",contractTitle:"Contrat de travail",employer:"Employeur",basis:"Base de paie",from:"Valable depuis",to:"Valable jusqu’au",open:"Durée indéterminée",noContract:"Aucun contrat n’est enregistré pour vous.",
-  status:"Statut",privilegesWhy:"Pas encore relié : la liste de ce que vos emplois permettent (prescrire, signer des notes, demander des examens, admettre et faire sortir) n’a pas de lecture pour le personnel.",
-  signatureWhy:"Pas encore relié : l’enregistrement des images de votre signature et de votre cachet n’a pas de service. Votre clé de signature numérique ci-dessus signe les documents.",activityWhy:"Pas encore relié : la liste de vos propres actions récentes n’a pas de lecture pour le personnel.",
+  status:"Statut",privilegesWhy:"Ce que vos emplois vous permettent de faire ici, tel que l’hôpital l’a accordé. Les ressources humaines et l’administrateur le modifient.",allowed:"Autorisé",noPrivileges:"Aucune autorisation n’a pu être lue pour vous.",
+  signatureWhy:"Imprimé sous chaque document que vous signez avec la clé ci-dessus : votre nom, votre poste, votre matricule et votre autorisation d’exercer.",stampName:"Nom",stampLicence:"Autorisation",
+  activityWhy:"Vos propres actions récentes, les plus récentes d’abord. Les actions des autres ne sont pas affichées.",when:"Quand",what:"Quoi",noActivity:"Aucune action enregistrée pour l’instant.",
   prefsTitle:"Préférences",language:"Langue",startPage:"Page d’accueil",myWork:"Mon travail",queue:"File des patients",textSize:"Taille du texte",standard:"Normale",large:"Grande",
   notify:"Me signaler les résultats",all:"Tous",critical:"Critiques seulement",save:"Enregistrer",
-  prefsWhy:"Pas encore relié : la page d’accueil et la taille du texte doivent être gardées avec votre compte, et aucun service ne les garde. La langue change aussitôt ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
+  prefsWhy:"Pas encore relié : la page d’accueil doit être gardée avec votre compte, et aucun service ne la garde. La langue et la taille du texte changent aussitôt et sont gardées sur cet appareil ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
   securityTitle:"Sécurité",signin:"Connexion",signinValue:"Matricule et code PIN",sessionsWhy:"Pas encore relié : votre dernière connexion et les appareils connectés n’ont pas de lecture.",
   notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Les ressources humaines l’associent ; Mon profil montre la demande.",reading:"Lecture de votre dossier du personnel…",
   editTitle:"Mes coordonnées",saved:"Enregistré."}
@@ -75,6 +83,21 @@ type W=(typeof T)[keyof typeof T];
 
 const parseShifts=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {shifts?:unknown}).shifts:null;return Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object") as {startsAt?:unknown;endsAt?:unknown}[]:null;};
 const ask=(name:string)=>window.dispatchEvent(new CustomEvent(name));
+const parseCaps=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {capabilities?:unknown}).capabilities:null;return Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):null;};
+/** Plain words for the permissions a doctor's job commonly holds; any other is shown by its own name (never an invented meaning). */
+const CAP_WORDS:Record<string,{en:string;fr:string}>={
+ "medication:prescribe":{en:"Prescribe medicines",fr:"Prescrire des médicaments"},"lab:order":{en:"Order laboratory tests",fr:"Demander des examens de laboratoire"},
+ "imaging:request":{en:"Request imaging",fr:"Demander de l’imagerie"},"bed:assign":{en:"Admit to a bed",fr:"Admettre dans un lit"},"bed:manage":{en:"Manage beds",fr:"Gérer les lits"},
+ "triage:read":{en:"See the waiting board",fr:"Voir le tableau d’attente"},"triage:queue":{en:"Call patients from the queue",fr:"Appeler les patients de la file"},
+ "patient:view":{en:"Open patient records",fr:"Ouvrir les dossiers des patients"},"patient:register":{en:"Register patients",fr:"Enregistrer des patients"},
+ "lab:critical_ack":{en:"Acknowledge critical results",fr:"Prendre connaissance des résultats critiques"},"emergency:request":{en:"Ask for emergency access",fr:"Demander un accès d’urgence"},
+ "appointment:request":{en:"Book appointments",fr:"Prendre des rendez-vous"},"facility:view":{en:"Work in this hospital",fr:"Travailler dans cet hôpital"},
+ "maternity:write":{en:"Record maternity care",fr:"Enregistrer les soins de maternité"},"incident:report":{en:"Report incidents",fr:"Déclarer des incidents"},
+};
+function setTextSize(size:"standard"|"large"){
+ try{const cur=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));window.localStorage.setItem(PREFERENCE_KEY,encodePreferences({...cur,textSize:size}));}catch{/* storage unavailable: this page only */}
+ document.documentElement.dataset.medicuriaTextSize=size;
+}
 
 function Sheet({icon,title,id,actions,full,children}:{icon?:typeof User;title:string;id:string;actions?:ReactNode;full?:boolean;children:ReactNode}){
  return <section className={p.sheet+(full?" "+p.full:"")} aria-labelledby={id}>
@@ -117,6 +140,10 @@ export function DoctorProfile(){
  const has=(...v:(string|null|undefined)[])=>v.some(Boolean)?t.onFile:t.notRecorded;
  const creds=(data?.credentials??[]).filter(x=>x.status!=="WITHDRAWN");
  const contract=data?.pay?.contract??null;
+ const caps=useJsonRead(tab==="privileges"?"/api/clinical/my-capabilities":null,parseCaps);
+ const activity=useJsonRead(tab==="activity"?OWN_ACTIVITY_URL+"?limit=50":null,parseOwnActivity);
+ const [textSize,setSize]=useState<"standard"|"large">("standard");
+ useEffect(()=>{try{setSize(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).textSize==="large"?"large":"standard");}catch{/* storage unavailable */}},[]);
  const choose=(on:boolean,label:string,onClick?:()=>void,why?:string)=><button type="button" aria-pressed={on} onClick={onClick} disabled={!onClick} aria-describedby={why?"dp-prefs-why":undefined}>{label}</button>;
 
  const head=<>
@@ -151,9 +178,16 @@ export function DoctorProfile(){
   pay:<DrawnPay lang={L} pay={data?.pay}/>,
   licence:<DrawnLicence lang={L} items={data?.credentials??[]} onDone={done}/>,
   privileges:<Sheet icon={ShieldCheck} title={t.tabs.privileges} id="dp-privileges"><table className="list-rows"><caption><Missing why={t.privilegesWhy}/></caption>
-   <thead><tr><th scope="col">{L==="fr"?"Autorisé à":"Allowed to"}</th><th scope="col">{t.status}</th></tr></thead><tbody><tr><td colSpan={2}>—</td></tr></tbody></table></Sheet>,
-  signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><SignerKeys lang={L}/><Missing why={t.signatureWhy}/></Sheet>,
-  activity:<Sheet icon={History} title={t.tabs.activity} id="dp-activity"><Missing why={t.activityWhy}/></Sheet>,
+   <thead><tr><th scope="col">{L==="fr"?"Autorisé à":"Allowed to"}</th><th scope="col">{t.status}</th></tr></thead><tbody>
+   {caps.phase==="reading"?<tr><td colSpan={2} role="status">…</td></tr>:(caps.data??[]).length===0?<tr><td colSpan={2}>{t.noPrivileges}</td></tr>
+    :(caps.data??[]).map(c=><tr key={c}><td>{CAP_WORDS[c]?.[L]??c}</td><td><Pill tone="ok">{t.allowed}</Pill></td></tr>)}</tbody></table></Sheet>,
+  signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><SignerKeys lang={L}/><Missing why={t.signatureWhy}/>
+   <Facts t={t} rows={[[t.stampName,[emp.givenName,emp.familyName].filter(Boolean).join(" ")||null],[t.position,emp.positionTitle],[t.staffId,staffId],
+    [t.stampLicence,creds[0]?[creds[0].title,creds[0].number].filter(Boolean).join(" · "):null]]}/></Sheet>,
+  activity:<Sheet icon={History} title={t.tabs.activity} id="dp-activity"><table className="list-rows"><caption><Missing why={t.activityWhy}/></caption>
+   <thead><tr><th scope="col">{t.when}</th><th scope="col">{t.what}</th></tr></thead><tbody>
+   {activity.phase==="reading"?<tr><td colSpan={2} role="status">…</td></tr>:(activity.data??[]).length===0?<tr><td colSpan={2}>{t.noActivity}</td></tr>
+    :(activity.data??[]).map(a=><tr key={a.id||a.at}><td>{showTime(a.at)}</td><td>{activityWords(a,L)}</td></tr>)}</tbody></table></Sheet>,
   contact:<div className={p.grid}>
    <Sheet icon={Contact} title={t.editTitle} id="dp-contact" actions={<Btn icon={Pencil} onClick={()=>setEditing(true)}>{t.requestChange}</Btn>}>
     <Facts t={t} rows={[[t.telephone,has(c?.workPhone,c?.personalPhone)],[t.address,has(c?.addressLine,c?.city)]]}/></Sheet>
@@ -164,7 +198,7 @@ export function DoctorProfile(){
    <div className={p.prefs}>
     <span id="dp-lang">{t.language}</span><div className={p.choice} role="group" aria-labelledby="dp-lang">{choose(L==="en","English",()=>setLang("en"))}{choose(L==="fr","Français",()=>setLang("fr"))}</div>
     <span id="dp-start">{t.startPage}</span><div className={p.choice} role="group" aria-labelledby="dp-start">{choose(false,t.myWork,undefined,t.prefsWhy)}{choose(false,t.queue,undefined,t.prefsWhy)}</div>
-    <span id="dp-size">{t.textSize}</span><div className={p.choice} role="group" aria-labelledby="dp-size">{choose(false,t.standard,undefined,t.prefsWhy)}{choose(false,t.large,undefined,t.prefsWhy)}</div>
+    <span id="dp-size">{t.textSize}</span><div className={p.choice} role="group" aria-labelledby="dp-size">{choose(textSize==="standard",t.standard,()=>{setSize("standard");setTextSize("standard");})}{choose(textSize==="large",t.large,()=>{setSize("large");setTextSize("large");})}</div>
    </div>
    <p className={p.note} id="dp-prefs-why">{t.prefsWhy}</p>
    <div className={p.prefs}><span id="dp-notify">{t.notify}</span></div>

@@ -49,7 +49,7 @@ import {NurseTellDoctor} from "../../nursing/NurseTellDoctor";
 import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePatientRecord";
 import {MyLeave} from "../../hr/MyLeave";
 import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
-import {AskSwapButton,ReportDeathButton} from "../../nursing/NurseDrawnForms";
+import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -89,7 +89,7 @@ const HOME_TEXT={
   activityTitle:"Latest activity",activitySub:"What was recorded on this shift",activityNotYet:"No list of what was recorded on this shift is connected yet.",
   waitingTriage:"Waiting for triage",notConnected:"No list connected yet",
   inpatientsTitle:"Inpatients",inpatientsSub:"The same patients as the ward round and medication round",wardRoundBtn:"Ward round",recordBtn:"Patient record",
-  wardAndBed:"Ward and bed",inFor:"In for",warningScore:"Warning score",doctorsOrders:"Doctor's orders",noReadings:"No readings",openBtn:"Open",admissionBtn:"Admission",
+  wardAndBed:"Ward and bed",inFor:"In for",noAdmissionReason:"No admission reason recorded",warningScore:"Warning score",doctorsOrders:"Doctor's orders",noReadings:"No readings",openBtn:"Open",admissionBtn:"Admission",
   inpatientsEmpty:"No patient is in a bed on this ward.",inpatientsNone:"No patient matches this search.",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
   checksTitle:"Checks still to do",checksSub:"Ward round past its time",scoreChartSub:"Last score per patient",wardLists:"Ward lists",
   vitalsTitle:"Vital signs",vitalsSub:"Readings outside the normal range are flagged and sent to the doctor",where:"Where",dueCol:"Due",state:"State",record:"Record",
@@ -116,7 +116,7 @@ const HOME_TEXT={
   activityTitle:"Activité récente",activitySub:"Ce qui a été noté pendant ce poste",activityNotYet:"Aucune liste de ce qui a été enregistré pendant ce poste n’est encore connectée.",
   waitingTriage:"En attente de triage",notConnected:"Aucune liste connectée",
   inpatientsTitle:"Hospitalisés",inpatientsSub:"Les mêmes patients que le tour de salle et la tournée",wardRoundBtn:"Tour de salle",recordBtn:"Dossier patient",
-  wardAndBed:"Service et lit",inFor:"Motif",warningScore:"Score d’alerte",doctorsOrders:"Prescriptions médicales",noReadings:"Aucune mesure",openBtn:"Ouvrir",admissionBtn:"Admission",
+  wardAndBed:"Service et lit",inFor:"Motif",noAdmissionReason:"Aucun motif d’admission enregistré",warningScore:"Score d’alerte",doctorsOrders:"Prescriptions médicales",noReadings:"Aucune mesure",openBtn:"Ouvrir",admissionBtn:"Admission",
   inpatientsEmpty:"Aucun patient n’occupe un lit dans ce service.",inpatientsNone:"Aucun patient ne correspond à cette recherche.",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmières ; une seconde approuve",
   checksTitle:"Contrôles restants",checksSub:"Tour de salle en retard",scoreChartSub:"Dernier score par patient",wardLists:"Listes du service",
   vitalsTitle:"Signes vitaux",vitalsSub:"Les valeurs anormales sont signalées au médecin",where:"Lieu",dueCol:"À faire",state:"État",record:"Saisir",
@@ -960,7 +960,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     :teamTab==="all"?(directory.phase==="loading"?<StateMessage kind="loading" message={t.loading}/>:directory.phase==="failed"?<StateMessage kind="unavailable" message={t.unavailable}/>:!directory.entries.length?<p className="g" role="status">{w.noStaff}</p>
      :<table className={listClass} aria-labelledby="nurse-team-list">{head([w.staff,w.area,w.phone,h.action])}
       <tbody>{directory.entries.map(x=><tr key={x.id}><td data-label={w.staff}><b>{x.displayName}</b><small>{lang==="fr"?frenchRoleTitle(x.role)??x.role:x.role}</small></td><td data-label={w.area}>{x.department||"—"}</td><td data-label={w.phone}>{phoneOf(x)}</td><td data-label={h.action} data-action>{assign}</td></tr>)}</tbody></table>)
-    :<><div className="cx-row end"><AskSwapButton lang={lang}/></div><p className="g" role="status">{w.swapsNotYet}</p></>;
+    :<><div className="cx-row end"><AskSwapButton lang={lang}/></div><MySwapRequests lang={lang}/></>;
    body=<>
     <DrawnHead icon={UsersRound} title={<span id={id}>{w.team}</span>} sub={`${w.nursing}${dept?", "+dept:""}.`}><Link className="button-secondary" href={screenRoute("M37-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M37-S01"))} data-nurse-messages=""><MessagesSquare aria-hidden="true"/>{w.messages}</Link></DrawnHead>
     <MoreTabs idPrefix="nurse-team" label={w.team} active={teamTab} onChange={setTeamTab} tabs={[
@@ -1026,7 +1026,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // are the drawn pages with their real lists and actions (NurseDoctorOrders, NurseSamples). R07 and R57 keep the pages below.
  if(page==="vitals"&&recording)return <section lang={lang} data-role-home data-nurse-page="vitals-record"><>
   <NurseVitalsRecord patientId={recording.patientId} encounterId={recording.encounterId} where={recording.where} onClose={m=>{setRecording(null);if(m)setVitalsToast(m);home.refresh();window.scrollTo(0,0);}}/></></section>;
- if(dashboardProfile(state.roleProfile)==="R06"&&(page==="orders"||page==="samples"))return <section lang={lang} data-role-home data-nurse-page={page}><>
+ // every nurse profile (R06, R07 charge nurse, R57) gets the real orders and samples pages; a session with no nurse profile keeps the honest empty pages below
+ if(["R06","R07","R57"].includes(dashboardProfile(state.roleProfile)??"")&&(page==="orders"||page==="samples"))return <section lang={lang} data-role-home data-nurse-page={page}><>
   {page==="orders"?<NurseDoctorOrders/>:<NurseSamples/>}</></section>;
  // <total-nurse-3> end
  if(page==="vitals"||page==="orders"||page==="samples"){
@@ -1107,7 +1108,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
      <tbody>{inShown.map(r=><tr key={r.bedId} data-patient-row>
       <td data-label={h.wardAndBed}><b>{[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · ")}</b></td>
       <td data-label={t.patient}><b>{nameOnly(r.patientId)}</b><small>{patientRef(r.patientId)}</small></td>
-      <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className="g" title={h.notConnected}>—</span>;})()}</td>
+      <td data-label={h.inFor}>{(()=>{const v=inFor(r);return v===null?"…":v||<span className="g" title={h.noAdmissionReason}>—</span>;})()}</td>
       <td data-label={h.warningScore}>{typeof r.lastNews2==="number"?<span className={"pill "+scoreTone(r.lastNews2)}>{r.lastNews2}</span>:<span className="g">{h.noReadings}</span>}</td>
       <td data-label={h.doctorsOrders}>{(()=>{const o=ordersFor(r);return o===null?"…":o.length?o.map((x,i)=><span key={i} className={styles.orderLine}>{x}</span>):<span className="g">—</span>;})()}</td>
       <td data-label={h.action} data-action><div className="cx-row">

@@ -28,6 +28,8 @@ const GET_ROUTES = [
   "staff-resources",
   "roster/shifts",
   "facility/settings",
+  // Doctor follow-ups (V100): own list, or the facility's with m02:read.
+  "follow-ups",
 ].map(re);
 
 const POST_ROUTES = [
@@ -45,6 +47,8 @@ const POST_ROUTES = [
   "facility/settings",
   // PA-08: link, move or switch off one staff member's roster link (m02:facility_settings, optimistic version). Shift ingest/revoke stay machine to machine.
   "staff-resources",
+  "follow-ups",
+  `follow-ups/${UUID}/actions`,
 ].map(re);
 
 export function validSegments(parts: unknown): parts is string[] {
@@ -85,6 +89,7 @@ const rules: Record<string, Record<string, (v: string) => boolean>> = {
   day: {from: instantOk, to: instantOk, limit: limitOk},
   roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},
   history: {limit: limitOk},
+  followUps: {limit: limitOk, from: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), to: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v)},
   none: {},
 };
 const required: Record<string, string[]> = {availability:["from","to"],day:["from","to"],roster:["resourceId","from","to"]};
@@ -96,6 +101,7 @@ function kindOf(route: string): string | null {
   if (route === "roster/shifts") return "roster";
   if (route==="appointments/day") return "day";
   if (history.test(route)) return "history";
+  if (route === "follow-ups") return "followUps";
   if (single.test(route) || links.test(route) || route === "facility/settings") return "none";
   return null;
 }

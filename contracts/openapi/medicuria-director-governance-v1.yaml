@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Medicuria director governance (complaints, follow-up actions, budgets)
+  version: 1.0.0
+  description: >
+    operations-core, migration V610. Cell and facility come from the verified token. Permissions gov:read,
+    gov:complaints_manage, gov:actions_manage, gov:budget_manage (the owner of an action may mark it done).
+    Every change is audited with its outbox event in the same transaction; commandId makes a retry replay, never duplicate.
+servers: [{url: /api/v1/operations/governance}]
+security: [{bearer: []}]
+components:
+  securitySchemes: {bearer: {type: http, scheme: bearer}}
+  schemas:
+    Result:
+      type: object
+      required: [id, version]
+      properties: {id: {type: string, format: uuid}, state: {type: [string, "null"]}, version: {type: integer}, code: {type: string}, replayed: {type: boolean}}
+    Items: {type: object, required: [items], properties: {items: {type: array, items: {type: object}}}}
+    Step:
+      type: object
+      required: [commandId, expectedVersion]
+      properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}, assignedTo: {type: string, format: uuid}, response: {type: string, maxLength: 2000}}
+  responses:
+    Ok: {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+    List: {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Items'}}}}
+    Refused: {description: Refused (capability_denied, stale_version, invalid_state, complaint_not_answered, not_found)}
+paths:
+  /complaints:
+    get:
+      operationId: listComplaints
+      parameters: [{name: state, in: query, schema: {enum: [OPEN, ASSIGNED, ANSWERED, CLOSED]}}, {name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}, '403': {$ref: '#/components/responses/Refused'}}
+    post:
+      operationId: registerComplaint
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, source, subject, detail], properties: {commandId: {type: string, format: uuid}, source: {enum: [PATIENT, FAMILY, STAFF, VISITOR, OTHER]}, subject: {type: string, maxLength: 200}, detail: {type: string, maxLength: 2000}, departmentId: {type: string, format: uuid}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /complaints/{id}/{step}:
+    post:
+      operationId: complaintStep
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}, {name: step, in: path, required: true, schema: {enum: [assign, answer, close]}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Refused'}}
+  /actions:
+    get:
+      operationId: listActions
+      parameters: [{name: state, in: query, schema: {enum: [OPEN, DONE]}}, {name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
+    post:
+      operationId: giveAction
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, title, ownerId, dueOn], properties: {commandId: {type: string, format: uuid}, title: {type: string, maxLength: 200}, ownerId: {type: string, format: uuid}, dueOn: {type: string, format: date}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}}
+  /actions/{id}/done:
+    post:
+      operationId: markActionDone
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, expectedVersion], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}, note: {type: string, maxLength: 500}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}}
+  /budgets:
+    get:
+      operationId: listBudgets
+      parameters: [{name: from, in: query, schema: {type: string, format: date}}, {name: to, in: query, schema: {type: string, format: date}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
+    post:
+      operationId: setBudget
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, departmentId, periodFrom, periodTo, amountMinor, currency], properties: {commandId: {type: string, format: uuid}, departmentId: {type: string, format: uuid}, periodFrom: {type: string, format: date}, periodTo: {type: string, format: date}, amountMinor: {type: integer, minimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}, expectedVersion: {type: integer}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}}

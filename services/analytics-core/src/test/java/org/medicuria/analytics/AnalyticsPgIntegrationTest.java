@@ -655,6 +655,9 @@ class AnalyticsPgIntegrationTest {
   Actor schedulerWithoutReportGrant=new Actor(k(),cell,f1.facility,Set.of(Perm.SCHEDULE_MANAGE));
   assertEquals("permission_denied",code(()->reports.schedule(schedulerWithoutReportGrant,k(),id(draft),new ScheduleRequest(60,1))));
   ok(reports.schedule(f1.maker,k(),id(draft),new ScheduleRequest(60,1)));
+  @SuppressWarnings("unchecked") List<Map<String,Object>> sched=(List<Map<String,Object>>)reports.listSchedules(f1.maker,0,25).get("items");
+  assertEquals(1,sched.size());assertEquals(60,((Number)sched.getFirst().values().stream().filter(v->v instanceof Number n&&n.intValue()==60).findFirst().orElse(-1)).intValue());
+  assertTrue(((List<?>)reports.listSchedules(new Actor(k(),cell,f1.facility,Set.of(Perm.REPORT_READ)),0,25).get("items")).isEmpty(),"a schedule of a report the reader may not read is hidden");
   assertEquals(0,((Number)body(ok(reports.runDue(f1.maker,k()))).get("enqueued")).intValue());
   clock.now=clock.now.plus(Duration.ofMinutes(61));
   assertEquals(0,body(ok(reports.runDue(schedulerWithoutReportGrant,k()))).get("enqueued"));

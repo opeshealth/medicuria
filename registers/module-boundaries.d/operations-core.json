@@ -31,7 +31,9 @@
     "blood_*",
     "medicuria_operations.blood_*"
    ],
-   "dependsOn": []
+   "dependsOn": [
+    "OPS-ROOT"
+   ]
   },
   {
    "code": "M19",

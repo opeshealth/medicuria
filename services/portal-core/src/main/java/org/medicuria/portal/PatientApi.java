@@ -113,6 +113,13 @@ public class PatientApi {
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Correction body){
   return reply(patient.requestCorrection(session(jwt),key(key),body));}
 
+ @GetMapping("/me/notices") public ResponseEntity<List<Object>> notices(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.notices(session(jwt),subject));}
+ @GetMapping("/me/care") public ResponseEntity<List<Object>> care(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.care(session(jwt),subject));}
+ @GetMapping("/me/family") public ResponseEntity<List<Object>> family(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.family(session(jwt),subject));}
+
  // ---- staff counterparts
  @GetMapping("/appointments") public ResponseEntity<List<Object>> staffAppointments(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"appointment_requests",limit));}

@@ -3,10 +3,12 @@
 import {call,type Failure,type Result} from "../../../lib/hr/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
 import {pick,type Lang} from "../../../lib/hr/people/model";
-import type {Row} from "../../../lib/hr/people/source";
+import {RECORD_KINDS,type Row} from "../../../lib/hr/people/source";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {FormField,FormSpec} from "./Frame";
+/** Drops empty values: the service keeps only what was filled in. */
+const clean=(v:Record<string,string|undefined>)=>Object.fromEntries(Object.entries(v).filter(([,x])=>typeof x==="string"&&x.trim()!=="").map(([k,x])=>[k,(x as string).trim()]));
 
 export type Env={lang:Lang;t:(en:string,fr:string)=>string;role:Role;openForm:(f:FormSpec)=>void;say:(m:string)=>void};
 const local=(message:string):Failure=>({ok:false,kind:"invalid",status:0,code:"local",details:[message]});
@@ -55,6 +57,9 @@ export function createSpec(c:Collection,env:Env,o:{staffId?:string;onDone?:()=>v
     :call("POST","leave-requests",{key,body:{staffId:o.staffId??v.staff,leaveTypeId:id,fromDate:v.from,toDate:v.to}});
   };
  }
+ if((RECORD_KINDS as readonly string[]).includes(c.key)){
+  run=(v,key)=>{const {staff,...rest}=v;return call("POST","staff-records",{key,body:{kind:c.key,staffId:o.staffId??(staff||undefined),fields:clean(rest)}});};
+ }
  return {title:pick(c.createLabel??["New","Nouveau"],lang),fields,ok:sendWord(c,env),run,note,notConnected:notConnectedText(c,env),onDone:o.onDone};
 }
 
@@ -73,15 +78,21 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
  if(c.key==="leave"&&["head","hr","reject"].includes(a.k)&&r.version!==undefined){
   run=(v,key)=>call("POST",`leave-requests/${r.id}/decision`,{key,body:{expectedVersion:r.version,approve:a.k!=="reject",note:(v.note??"").trim()||undefined}});
  }
+ if((RECORD_KINDS as readonly string[]).includes(c.key)&&r.version!==undefined){
+  run=(v,key)=>{const {note,...rest}=v;return call("POST",`staff-records/${r.id}/steps`,{key,body:{expectedVersion:r.version,action:a.k,note:(note??"").trim()||undefined,fields:clean(rest)}});};
+ }
  return {title:pick(a.l,lang),fields,ok:pick(a.l,lang),run,notConnected:notConnectedText(c,env),onDone:done};
 }
 
-export function noteSpec(env:Env,ref:string):FormSpec{
- return {title:env.t("Add note","Ajouter une note")+" · "+ref,fields:[{k:"note",label:env.t("Note","Note"),type:"area",req:true}],ok:env.t("Save","Enregistrer"),
+export function noteSpec(env:Env,ref:string,staffId?:string,onDone?:()=>void):FormSpec{
+ return {title:env.t("Add note","Ajouter une note")+" · "+ref,fields:[{k:"note",label:env.t("Note","Note"),type:"area",req:true}],ok:env.t("Save","Enregistrer"),onDone,
+  run:(v,key)=>call("POST","staff-records",{key,body:{kind:"note",staffId,fields:clean({note:v.note,on:ref})}}),
   notConnected:env.t("Not connected: the HR service does not keep notes on records yet.","Non connecté : le service RH ne conserve pas encore de notes sur les fiches.")};
 }
-export function attachSpec(env:Env,ref:string):FormSpec{
- return {title:env.t("Attach file","Joindre un fichier")+" · "+ref,fields:[{k:"file",label:env.t("File","Fichier"),type:"file",req:true}],ok:env.t("Attach","Joindre"),
+export function attachSpec(env:Env,ref:string,staffId?:string,onDone?:()=>void):FormSpec{
+ return {title:env.t("Attach file","Joindre un fichier")+" · "+ref,fields:[{k:"file",label:env.t("File","Fichier"),type:"file",req:true}],ok:env.t("Attach","Joindre"),onDone,
+  note:env.t("The file’s name is recorded on the record; the file itself is kept in the hospital’s paper or document store.","Le nom du fichier est noté sur la fiche ; le fichier lui-même est conservé dans le dossier papier ou la GED de l’hôpital."),
+  run:(v,key)=>call("POST","staff-records",{key,body:{kind:"attachment",staffId,fields:clean({file:v.file,on:ref})}}),
   notConnected:env.t("Not connected: the HR service does not store attached files yet.","Non connecté : le service RH ne stocke pas encore les fichiers joints.")};
 }
 
@@ -103,8 +114,9 @@ export const EXTRA_KINDS:Record<string,ExtraKind[]>={
   {k:"past",title:["Previous job","Emploi précédent"],fields:[{k:"a",en:"Job",fr:"Poste",type:"text",req:true},{k:"b",en:"Employer",fr:"Employeur",type:"text",req:true},{k:"c",en:"Years",fr:"Années",type:"text"}]}],
  training:[{k:"course",title:["Completed course","Formation suivie"],fields:[{k:"a",en:"Course",fr:"Formation",type:"text",req:true},{k:"b",en:"Result",fr:"Résultat",type:"text"},{k:"c",en:"Date",fr:"Date",type:"date",req:true}]}]
 };
-export function extraSpec(x:ExtraKind,env:Env):FormSpec{
- return {title:pick(x.title,env.lang),ok:env.t("Save","Enregistrer"),fields:x.fields.map(f=>({k:f.k,label:env.lang==="fr"?f.fr:f.en,type:f.type,req:f.req})),
+export function extraSpec(x:ExtraKind,env:Env,staffId?:string,onDone?:()=>void):FormSpec{
+ return {title:pick(x.title,env.lang),ok:env.t("Save","Enregistrer"),fields:x.fields.map(f=>({k:f.k,label:env.lang==="fr"?f.fr:f.en,type:f.type,req:f.req})),onDone,
+  run:staffId?(v,key)=>call("POST","staff-records",{key,body:{kind:x.k,staffId,fields:clean(v)}}):undefined,
   notConnected:env.t("Not connected: the HR service has no record for this yet (see contracts-needed/9-hr.yaml).","Non connecté : le service RH n’a pas encore de fiche pour cela (voir contracts-needed/9-hr.yaml).")};
 }
 

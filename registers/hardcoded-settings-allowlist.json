@@ -10,6 +10,70 @@
  },
  "entries": [
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardTaskRules.java",
+   "kind": "duration",
+   "text": "MAX_MINUTES=10080",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound (one week) of the minutes a hospital may choose in a ward task rule; same as the V661 CHECK."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java",
+   "kind": "duration",
+   "text": "DEFAULT_LEFT_LIST_DAYS=30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the registered facility setting m04.wards.leftListDays, used only when the hospital has stored no value; WardListSettingsTest checks it equals the register default."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java",
+   "kind": "duration",
+   "text": "MIN_DAYS=1",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Lower bound of the m04.wards.leftListDays setting; same as the V660 CHECK and the register min."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the m04.wards.leftListDays setting; same as the V660 CHECK, the register max and the outcomes-confirmed window cap."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayRegisterService.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Repayment schedule of an advance: one line per calendar month (pay is monthly), a calendar step, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/M14CssdService.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for sterile-until dates only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Fallback of the use and access report only when the page names no zone; the page passes the facility's configured time zone, whose product default is Africa/Douala (AGENTS.md section 4)."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "End of one calendar month in the use and access report; a calendar step, not a hospital choice."
+  },
+  {
    "file": "apps/web/app/ui/printables/catalog-lab.json",
    "kind": "currency",
    "text": "INR",
@@ -965,9 +1029,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 7,
+   "count": 8,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
@@ -1277,9 +1341,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 5,
+   "count": 6,
    "category": "technical_timeout",
-   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility); software timing, not a hospital choice."
+   "reason": "Poll intervals of the outbox relays (clinical outbox, laboratory and observation alerts, identity proofs, OHN merges, programmes, eligibility, task reminders); software timing, not a hospital choice."
   },
   {
    "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
@@ -4117,6 +4181,142 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound on the look-ahead a list request may ask for (ten years); limits what a hospital may choose."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/MaternityJdbc.java",
+   "kind": "duration",
+   "text": "GESTATION_DAYS=280",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Naegele's rule: gestational age is computed from the due date, which is 280 days after the last menstrual period. An obstetric definition, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(2)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(4)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(8)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(12)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Meaning of the V600 repeat code itself (EVERY_2H is two hours, TWICE_DAILY is twelve hours apart, DAILY one day, WEEKLY seven days): a definition of the code the hospital picks per task, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NurseDeathReportJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/nursing/NurseDrawnForms.tsx",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Clock-skew tolerance between the browser and the server for the nurse's 'time found' on a death report (V602 keeps the same bound): a validation bound against a time in the future, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminders.java",
+   "kind": "duration",
+   "text": "DEFAULT_LEAD_MINUTES=15",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the facility setting m10.tasks.reminderLeadMinutes (registers/facility-settings.d/nursing-task-reminders.json), used only until an administrator stores a value in nursing_task_reminder_settings."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingReminderSweepWorker.java",
+   "kind": "duration",
+   "text": "MIN_SECONDS=30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Accepted range of MEDICURIA_M10_REMINDER_SWEEP_SECONDS (the deployment chooses the interval); same bounds as the M11 critical-result sweep. A value outside is refused, never clamped."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingReminderSweepWorker.java",
+   "kind": "duration",
+   "text": "MAX_SECONDS=900",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Accepted range of MEDICURIA_M10_REMINDER_SWEEP_SECONDS (the deployment chooses the interval); same bounds as the M11 critical-result sweep. A value outside is refused, never clamped."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminderRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off of the M37 reminder relay, as the laboratory alert relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskReminderRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Outbox retry back-off ceiling of the M37 reminder relay, as the laboratory alert relay; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/MyWorkTotalsJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(93)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "API guard on the longest period one 'My reports' totals read may cover (a quarter plus a day); limits query cost, not a hospital choice."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/FollowUpStore.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Calendar arithmetic: a follow-up due date may be no earlier than yesterday (tolerates a clinic-day boundary across time zones); not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java",
+   "kind": "duration",
+   "text": "plusDays(366)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "A department budget period may span at most one year (366 days covers a leap year); input validation bound, not a hospital choice."
   }
  ]
 }
