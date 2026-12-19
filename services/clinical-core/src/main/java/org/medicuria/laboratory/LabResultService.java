@@ -230,6 +230,27 @@ public final class LabResultService {
  }
 
  /** Results of one order with provenance. Delta / QC are reported as NOT_CONFIGURED: their policies are reviewer-owned and empty. */
+ /**
+  * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED, newest first, at most 200,
+  * each with its sample's accession number. Read-only; only patients in the caller's scope are listed (row-level security applies too).
+  */
+ public List<Map<String, Object>> pendingSubmissions(TrustedAccessContext a) {
+  k.guard(a, "lab:read");
+  return k.tx(c -> {
+   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.order_id,r.specimen_id,s.accession_no,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source_system,r.interpretation,r.status,r.entered_at FROM lab_results r JOIN lab_specimens s ON s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.specimen_id=r.specimen_id WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' ORDER BY r.entered_at DESC, r.result_id LIMIT 200",
+    LabRows.map("resultId", "orderId", "specimenId", "accessionNo", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "sourceSystem", "interpretation", "status", "enteredAt"));
+   List<Map<String, Object>> out = new ArrayList<>();
+   for (var m : rows) {
+    Object p = m.get("patientId");
+    UUID patient = p instanceof UUID u ? u : p == null ? null : UUID.fromString(p.toString());
+    if (patient == null || !inScope(a, patient)) continue;
+    if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");
+    out.add(m);
+   }
+   return out;
+  });
+ }
+
  public Map<String, Object> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {

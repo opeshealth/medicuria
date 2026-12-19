@@ -5,7 +5,9 @@
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
 import {Check,ClipboardList,FileText,FlaskConical,Printer,Plus} from "lucide-react";
+import {useEffect,useState} from "react";
 import {Card,Empty,Table} from "../drawn-work/DrawnWork";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
@@ -41,15 +43,35 @@ export function WardViewScreen({view}:{view:"handover"|"orders"|"registers"|"new
   {view==="registers"&&<p className="cx-row"><PrintListButton l={l} title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p>}</>}/></WardShell></div>;
 }
 
-/** Drawn handover record (Accept by another person, Print, Message, Patients on this ward). No handover service yet: the buttons stay off. */
+type Ho={handoverId:string;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
+/** Drawn handover record (Accept by another person, Print, Message, Patients on this ward). The unit's handovers are read from M10
+ *  (nursing handovers, scope=unit; nursing_handover:read on the server). Accepting is done per handover on the nursing handover screen,
+ *  so Accept and Print stay off here. */
 function HandoverDetail({l}:{l:"en"|"fr"}){
  const w=(x:string)=>w14(l,x);
- const off=l==="fr"?"Non connecté : aucun service n'enregistre encore les relèves.":"Not connected: no service stores ward handovers yet.";
+ const off=l==="fr"?"Accepter et imprimer se font sur l'écran des relèves infirmières.":"Accepting and printing are done on the nursing handover screen.";
+ const [list,setList]=useState<Ho[]|"off"|null>(null);
+ useEffect(()=>{
+  let live=true;
+  void (async()=>{try{
+   const r=await fetch("/api/nursing/proxy/handovers?scope=unit&limit=20",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
+   const j=r.status===200?await r.json().catch(()=>null):null;
+   const rows=Array.isArray(j?.handovers)?j.handovers:Array.isArray(j?.data?.handovers)?j.data.handovers:null;
+   if(live)setList(rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):"off");
+  }catch{if(live)setList("off");}})();
+  return()=>{live=false;};
+ },[]);
+ const items=Array.isArray(list)?list:[];
+ const who=usePatientIdentities(items.flatMap(h=>h.patientId?[h.patientId]:[]));
+ const latest=items[0];
+ const state=(st:string)=>st==="ACKNOWLEDGED"?(l==="fr"?"Acceptée":"Accepted"):st==="SUBMITTED"?(l==="fr"?"À accepter":"To accept"):st==="REJECTED"?(l==="fr"?"Refusée":"Refused"):st==="WITHDRAWN"?(l==="fr"?"Retirée":"Withdrawn"):st;
+ const rows=items.map(h=>({key:h.handoverId,cells:["—",h.patientId?patientLabel(who[h.patientId],l):"—","—",state(h.status),""]}));
+ const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
   <button type="button" className="button-primary b" disabled aria-disabled="true" title={off}><Check aria-hidden="true"/>{w("Accept")}</button>
   <button type="button" className="button-secondary b" disabled aria-disabled="true" title={off}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
   <p className="fnote">{w("Another person accepts.")}</p>
-  <h3>{w("Message")}</h3><Empty>{off}</Empty>
-  <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={[]}/>
+  <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:latest?.situation?<p>{latest.situation}</p>:<Empty>{w("Nothing here.")}</Empty>}
+  <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={rows}/>
  </Card>;
 }

@@ -22,6 +22,7 @@ import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useJsonRead} from "../DrawnMore";
+import {QueueTriageRecord} from "../../../triage/QueueTriageRecord";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {EmergencyIntakeDrawn,TriageAssessmentDrawn,TriageReassessmentDrawn} from "./DoctorTriageForms";
 import {Acts,Btn,Drawer,Bars,Chart,Charts,Ic,Page,PatientWho,Pill,Ring,cx,matches,useLang,type Lang} from "./Kit";
@@ -30,10 +31,10 @@ import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from 
 const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
   noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting",more:"More",triageSummary:"View triage summary",handTo:"Hand over to a colleague",dna:"Mark as did not attend",
-  triageNc:"Not connected: the queue entry does not carry its triage answers to the doctor yet.",dnaNc:"Not connected: no queue command records a did-not-attend yet."},
+  triageNc:"Open the patient from the queue list to read the triage answers.",dnaNc:"Not connected: no queue command records a did-not-attend yet."},
  fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Avec le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
   noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente",more:"Plus",triageSummary:"Voir le tri",handTo:"Transférer à un collègue",dna:"Marquer absent",
-  triageNc:"Pas encore relié : l’entrée de file ne transmet pas encore ses réponses de tri au médecin.",dnaNc:"Pas encore relié : aucune commande de file n’enregistre encore une absence."},
+  triageNc:"Ouvrez le patient depuis la liste de la file pour lire les réponses du tri.",dnaNc:"Pas encore relié : aucune commande de file n’enregistre encore une absence."},
 } as const;
 /** G["Patient queue"] of the drawing, in the drawn order. */
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
@@ -65,15 +66,16 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
  const who=usePatientIdentities([...(queue.data??[]).map(e=>e.patientId),...(visits.data??[]).map(v=>v.patientId)]);
- const [more,setMore]=useState<string|null>(null);
- const open=(patient:string,encounter:string|null)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
-  <Btn icon={MoreHorizontal} onClick={()=>setMore(patient)} label={t.more}>{t.more}</Btn></span>;
+ const [more,setMore]=useState<{patient:string;entryId?:string;encounterId?:string|null}|null>(null);
+ const [showTriage,setShowTriage]=useState(false);
+ const open=(patient:string,encounter:string|null,entryId?:string)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
+  <Btn icon={MoreHorizontal} onClick={()=>{setShowTriage(false);setMore({patient,entryId,encounterId:encounter});}} label={t.more}>{t.more}</Btn></span>;
  const state=(x:string)=>x==="WAITING"?<Pill tone="warn">{t.waitingW}</Pill>:x==="CALLED"?<Pill tone="rou">{t.calledW}</Pill>:x==="IN_CONSULTATION"?<Pill tone="ok">{t.withDoctor}</Pill>
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
  const wired={
   1:(q:string)=>({phase:queue.phase,what:t.queueWhat,rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
    <td><PatientWho who={who[e.patientId]} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
-   <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId)}</td></tr>)}),
+   <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId)}</td></tr>)}),
   2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
    <td><PatientWho who={who[v.patientId]} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
@@ -87,10 +89,12 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
   </Charts>}
   {more&&<Drawer title={t.more} onClose={()=>setMore(null)} lang={lang}>
    <Acts>
-    <Btn icon={ClipboardList} why={t.triageNc}>{t.triageSummary}</Btn>
-    <PatientTaskLink screen="M10-S04" patient={more} className={cx.sm}><Ic icon={ArrowRightLeft}/>{t.handTo}</PatientTaskLink>
+    <Btn icon={ClipboardList} onClick={()=>setShowTriage(v=>!v)} why={more.entryId||more.encounterId?null:t.triageNc}>{t.triageSummary}</Btn>
+    <PatientTaskLink screen="M10-S04" patient={more.patient} className={cx.sm}><Ic icon={ArrowRightLeft}/>{t.handTo}</PatientTaskLink>
     <Btn icon={UserRoundX} why={t.dnaNc}>{t.dna}</Btn>
-   </Acts></Drawer>}
+   </Acts>
+   {showTriage&&(more.entryId||more.encounterId)&&<QueueTriageRecord entryId={more.entryId} encounterId={more.entryId?undefined:more.encounterId??undefined} patientId={more.patient} lang={lang}/>}
+  </Drawer>}
   <div className={cx.end}/>
  </Page>;
 }

@@ -253,7 +253,7 @@
     min-height: 0 !important;
     max-width: 100% !important;
     transform: none !important;
-    font-family: var(--font-ui) !important;
+    font-family: var(--font-ui);
     font-size: 15px !important;
     line-height: 1.45 !important
 }
@@ -331,7 +331,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-behind);
     background: var(--hospital-seal) no-repeat center 190px/min(640px,72%);
     opacity: .16;
     pointer-events: none

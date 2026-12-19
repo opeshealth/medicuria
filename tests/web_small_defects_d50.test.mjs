@@ -21,13 +21,15 @@ test("every print frame built in the browser is sandboxed the same way and can n
  const frames={
   "components/consultation/print-document.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
   "components/lab/specimen-label.ts":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
-  "components/blood-bank/BloodBankWorkbenchPrint.tsx":/frame\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);\s*frame\.srcdoc=/,
+  // Updated 2026-12-19: the blood bank sheets print through the drawn two-view preview (DualPreview, 6ab07df7d), which owns the one frame.
+  "components/drawn-support/DualPreview.tsx":/f\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);f\.srcdoc=/,
   "components/consultation/PointPosters.tsx":/f\.setAttribute\("sandbox",PRINT_FRAME_SANDBOX\);[^\n]*\s*document\.body\.appendChild\(f\)/
  };
+ assert.ok(read("components/blood-bank/BloodBankWorkbenchPrint.tsx").includes('from "../drawn-support/DualPreview"')||read("components/blood-bank/BloodBankWorkbenchPrint.tsx").includes("usePreview"),"blood bank prints through the preview");
  for(const [file,sandboxedBeforeContent] of Object.entries(frames)){
   const source=read(file);
   assert.match(source,sandboxedBeforeContent,file);
-  assert.equal(source.match(/createElement\("iframe"\)/g).length,1,file);
+  assert.equal((source.match(/createElement\("iframe"\)|<iframe\b/g)||[]).length,1,file);
  }
  const rule=read("components/consultation/print-document.ts").match(/export const PRINT_FRAME_SANDBOX="([^"]*)";/)[1];
  // The page calls print() on the frame, which needs the same origin and the print dialog; nothing else is granted.

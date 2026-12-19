@@ -929,7 +929,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
          <IncidentReportForm lang={lang} presetCategory="MISSED_OR_DELAYED_CARE" presetText={x.description||x.category||""} onReported={()=>setIncReload(n=>n+1)}/>
         </div></td></tr>;})}</tbody></table></>}
     </MoreCard>
-    <MoreTabs idPrefix="nurse-inc" label={w.incidents} active={incTab} onChange={setIncTab} tabs={[{key:"open",label:w.open,icon:LayoutGrid},{key:"mine",label:w.reportedByMe,icon:FileText},{key:"closed",label:w.closed,icon:LayoutGrid}]}/>
+    <MoreTabs idPrefix="nurse-inc" label={w.incidents} active={incTab} onChange={setIncTab} tabs={[{key:"open",label:w.open,icon:LayoutGrid,count:incCounts.open},{key:"mine",label:w.reportedByMe,icon:FileText,count:incCounts.mine},{key:"closed",label:w.closed,icon:LayoutGrid}]}/>
     <div id="nurse-inc-panel" role="tabpanel" aria-labelledby={"nurse-inc-"+incTab}>
      <MoreCard icon={ClipboardList} title={incTab==="open"?w.openReports:incTab==="mine"?w.reportedByMe:w.closed} id="nurse-reports-list" data-nurse-incident-reports="">
       <IncidentReportsList lang={lang} scope={incTab} reloadKey={incReload}/>
@@ -996,7 +996,6 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {key:"inpatients",label:w.inpatients,Icon:BedDouble,value:inpatients,state:stateFor(loaded.occupancy)} as KpiProps,
        pend("samples",w.samplesSent,TestTube)].map(x=><Kpi {...x} key={x.key}/>)}
     </ul>
-    <MoreCard icon={FileText} title={w.docsTitle} id="nurse-docs" data-nurse-documents=""><NurseDocuments lang={lang}/></MoreCard>
     <MoreTabs idPrefix="nurse-rep" label={w.reports} active={reportTab} onChange={setReportTab} tabs={[{key:"triage",label:w.tabTriage,icon:Users},{key:"meds",label:w.tabMeds,icon:Pill},{key:"ward",label:w.tabWard,icon:BedDouble},{key:"orders",label:w.tabOrders,icon:ClipboardList}]}/>
     <div id="nurse-rep-panel" role="tabpanel" aria-labelledby={"nurse-rep-"+reportTab}>
      {reportTab==="triage"?<ChartGrid data-nurse-report-charts="triage">
@@ -1018,6 +1017,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        
       </ChartGrid>}
     </div>
+    <MoreCard icon={FileText} title={w.docsTitle} id="nurse-docs" data-nurse-documents=""><NurseDocuments lang={lang}/></MoreCard>
    </>;
   }
   return <section aria-labelledby={id} lang={lang} data-role-home data-nurse-home={charge?"charge":"ward"} data-nurse-page={page}><Dw3Page>{body}</Dw3Page></section>;

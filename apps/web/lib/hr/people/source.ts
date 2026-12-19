@@ -13,7 +13,31 @@ const ref=(x:Item)=>s(x.reference??x.code??x.runNo??String(x.id??"").slice(0,8).
 const base=(x:Item,status:string):Row=>({id:s(x.id),ref:ref(x),createdAt:s(x.createdAt??x.requestedAt??x.workDate??x.fromDate??x.effectiveDate??x.periodStart??""),status,staffId:x.staffId?s(x.staffId):undefined,staffName:name(x)||undefined,staffNo:x.staffNumber?s(x.staffNumber):undefined,version:typeof x.version==="number"?x.version:undefined,f:{}});
 const remap=(m:Record<string,string>)=>(v:unknown)=>m[s(v)]??s(v);
 
-type Adapter={path:string;query?:Record<string,string|number>;items?:(d:any)=>Item[];map:(x:Item)=>Row|null};
+type Adapter={path:string;query?:Record<string,string|number>;items?:(d:any)=>Item[];map:(x:Item)=>Row|null;
+ /** When the list needs more than one read (for example the latest pay period first). Returns the raw response the items() reader takes. */
+ load?:(signal?:AbortSignal)=>Promise<Result<any>>};
+const listOf=(d:any):Item[]=>d?.items??(Array.isArray(d)?d:[]);
+const changesOf=(kinds:string[])=>(d:any)=>(d?.items??[]).filter((x:Item)=>kinds.includes(s(x.kind)));
+const credential=(x:Item):Row=>{const r=base({...x,createdAt:x.enteredAt},s(x.status??"PENDING"));r.staffName=name(x)||undefined;return r;};
+/** The adjustments of the most recent pay period: the service lists adjustments per period only. */
+async function latestPeriodAdjustments(signal?:AbortSignal):Promise<Result<any>>{
+ const p=await call<any>("GET","periods",{signal});
+ if(!p.ok)return p;
+ const latest=[...listOf(p.data)].sort((a,b)=>s(b.periodStart).localeCompare(s(a.periodStart)))[0];
+ if(!latest?.id)return {ok:true,status:p.status,data:{items:[]}};
+ const r=await call<any>("GET",`periods/${s(latest.id)}/adjustments`,{signal});
+ if(!r.ok)return r;
+ return {ok:true,status:r.status,data:{items:listOf(r.data).map((x:Item)=>({...x,_period:s(latest.month??latest.code??day(latest.periodStart).slice(0,7))}))}};
+}
+/** Days from today (local calendar) to an ISO date; NaN when there is no date. */
+const daysTo=(v:unknown)=>{const d=day(v);if(!d)return NaN;const t=new Date();const a=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate());return Math.round((Date.parse(d+"T00:00:00Z")-a)/86_400_000);};
+/** Fallback only while the facility setting hr_expiry_warning_days is read (its install default). Screens pass the setting's value. */
+export const EXPIRY_FALLBACK_DAYS=90;
+let WATCH_DAYS=EXPIRY_FALLBACK_DAYS;
+/** Called once the facility setting is read, so the lists' ENDING / EXPIRING status uses the hospital's window. */
+export const setExpiryWindow=(days:number)=>{if(Number.isInteger(days)&&days>0)WATCH_DAYS=days;};
+const contractStatus=(x:Item)=>{const st=s(x.status);if(st==="DRAFT")return "SUBMITTED";if(st==="SUPERSEDED")return "ENDED";const n=daysTo(x.effectiveTo);return st==="ACTIVE"&&n>=0&&n<=WATCH_DAYS?"ENDING":st;};
+const licenceStatus=(x:Item)=>{const st=s(x.status);if(st!=="VERIFIED")return st==="WITHDRAWN"?"REJECTED":st;const n=daysTo(x.expiresOn);return n<0?"EXPIRED":n<=WATCH_DAYS?"EXPIRING":"VALID";};
 const ADAPTERS:Record<string,Adapter>={
  attendance:{path:"attendance",map:x=>{const r=base(x,remap({CAPTURED:"RECORDED",DISPUTED:"DISPUTED",APPROVED:"APPROVED",REJECTED:"REJECTED",RETURNED:"REJECTED"})(x.status));
   r.f={date:day(x.workDate),in:clock(x.clockIn),out:clock(x.clockOut),hours:hours(x.clockIn,x.clockOut),overtime:s(x.overtime===true?"1":""),source:s(x.source),comment:s(x.reason??x.note)};return r;}},
@@ -27,6 +51,26 @@ const ADAPTERS:Record<string,Adapter>={
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
  transfers:{path:"changes",query:{size:100},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
+ suspensions:{path:"changes",query:{size:100},items:changesOf(["SUSPEND","REINSTATE"]),map:x=>{
+  const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate)};return r;}},
+ exits:{path:"changes",query:{size:100},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={last:day(x.effectiveDate),notes:s(x.reason)};return r;}},
+ units:{path:"organisation",items:d=>d?.departments??[],map:x=>{const r=base(x,"ACTIVE");r.f={name:s(x.name),dept:s(x.code)};return r;}},
+ positions:{path:"organisation",items:d=>d?.positions??[],map:x=>{const r=base(x,"");r.f={job:s(x.title),dept:s(x.departmentId)};return r;}},
+ "account-links":{path:"profile-reviews",items:d=>d?.links??[],map:x=>{const r=base({...x,createdAt:x.requestedAt},"REQUESTED");r.staffName=name(x)||undefined;r.f={login:s(x.staffNumber)};return r;}},
+ licences:{path:"credentials",query:{kind:"LICENCE,REGISTRATION"},map:x=>{const r=credential(x);r.status=licenceStatus(x);r.f={body:s(x.issuer),number:s(x.number),issued:day(x.issuedOn),expires:day(x.expiresOn),file:s(x.documentRef)};return r;}},
+ qualifications:{path:"credentials",query:{kind:"QUALIFICATION,CERTIFICATE,SPECIALITY"},map:x=>{const r=credential(x);r.f={title:s(x.title),school:s(x.issuer),year:s(x.issuedOn).slice(0,4)};return r;}},
+ adjustments:{path:"periods",load:latestPeriodAdjustments,map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED"})(x.status));r.f={kind:s(x.kind),period:s(x._period),value:s(x.amount),reason:s(x.reason)};return r;}},
+ contracts:{path:"contracts",map:x=>{const r=base({...x,createdAt:x.effectiveFrom},contractStatus(x));
+  r.f={type:s(x.payBasis),from:day(x.effectiveFrom),to:day(x.effectiveTo),base:x.baseAmount===undefined?"":[s(x.baseAmount),s(x.currency)].filter(Boolean).join(" "),probation:"",hours:""};return r;}},
+ "id-cards":{path:"badges",map:x=>{const r=base({...x,createdAt:x.issuedAt},s(x.status));r.f={why:""};return r;}},
+ cover:{path:"roster-revisions",map:x=>{const r=base({...x,createdAt:x.createdAt},remap({DRAFT:"SUBMITTED",SUBMITTED:"SUBMITTED",PUBLISHED:"APPROVED",SUPERSEDED:"APPROVED"})(x.status));
+  r.f={date:day(x.periodStart),shift:[s(x.departmentCode),x.revision?"rev. "+s(x.revision):""].filter(Boolean).join(" · "),by:"",why:s(x.reviewNote)};return r;}},
+ "attendance-imports":{path:"attendance/imports",map:x=>{const n=Number(x.records)||0,ok=Number(x.approved)||0;const r=base({...x,createdAt:x.importedAt},n>0&&ok===n?"APPLIED":"UPLOADED");
+  r.f={name:[day(x.fromDate),day(x.toDate)].filter(Boolean).join(" → "),rows:s(x.records),errors:s(x.skipped)};return r;}},
+ overtime:{path:"overtime",map:x=>{const r=base({...x,createdAt:x.startsAt},x.worked===true?"WORKED":remap({REQUESTED:"SUBMITTED",AUTHORIZED:"AUTHORISED"})(x.status));
+  r.f={date:day(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
+ visitors:{path:"visitors/on-site",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
+  r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel)};return r;}},
  rehires:{path:"changes",query:{size:100},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="REHIRE"),map:x=>{const r=base(x,remap({APPLIED:"ACTIVE"})(x.status));r.f={from:day(x.effectiveDate),why:s(x.reason)};return r;}}
 };
 export const connectedKeys=new Set([...Object.keys(ADAPTERS),"staff"]);
@@ -38,7 +82,7 @@ export type Loaded={rows:Row[];total:number;capped:boolean};
 export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:string}):Promise<Result<Loaded>>{
  const a=ADAPTERS[key];
  if(!a)return {ok:false,kind:"notconfigured",status:0,code:"not_connected",details:[]};
- const res=await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
+ const res=a.load?await a.load(signal):await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
  if(!res.ok)return res;
  const list=a.items?a.items(res.data):(res.data as Page<Item>)?.items??[];
  const total=typeof res.data?.total==="number"?res.data.total:list.length;
@@ -53,3 +97,57 @@ export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName
 export const loadStaffPage=(q:{q?:string;departmentId?:string;status?:string;page:number;size:number},signal?:AbortSignal)=>
  call<Page<StaffRow>>("GET","staff",{signal,query:{q:q.q?.trim()||undefined,departmentId:q.departmentId||undefined,status:q.status||undefined,page:q.page,size:q.size}});
 export type Failed=Failure;
+
+/** A person's shifts in the most recent rosters (the service serves shifts per roster only). Read-only, newest rosters first. */
+export type PersonShift={id:string;startsAt:string;endsAt:string;template:string;overtime:boolean};
+export async function loadPersonShifts(staffId:string,signal?:AbortSignal,rosters=4):Promise<Result<PersonShift[]>>{
+ const l=await call<any>("GET","rosters",{signal,query:{size:rosters}});
+ if(!l.ok)return l;
+ const out:PersonShift[]=[];
+ for(const r of listOf(l.data).slice(0,rosters)){
+  const g=await call<any>("GET",`rosters/${s(r.id)}`,{signal});
+  if(!g.ok)return g;
+  for(const x of (g.data?.shifts??[]) as Item[])if(s(x.staffId)===staffId)out.push({id:s(x.id),startsAt:s(x.startsAt),endsAt:s(x.endsAt),template:s(x.templateCode),overtime:x.overtime===true});
+ }
+ out.sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
+ return {ok:true,status:l.status,data:out};
+}
+/** A person's lines in the most recent payroll run. */
+export type PersonPay={runRef:string;runStatus:string;currency:string;gross:string;deductions:string;net:string}|null;
+export async function loadPersonPay(staffId:string,signal?:AbortSignal):Promise<Result<PersonPay>>{
+ const l=await call<any>("GET","runs",{signal,query:{size:1}});
+ if(!l.ok)return l;
+ const run=listOf(l.data)[0];
+ if(!run?.id)return {ok:true,status:l.status,data:null};
+ const g=await call<any>("GET",`runs/${s(run.id)}`,{signal});
+ if(!g.ok)return g;
+ const line=((g.data?.lines??[]) as Item[]).find(x=>s(x.staffId)===staffId);
+ return {ok:true,status:g.status,data:line?{runRef:ref(g.data),runStatus:s(g.data?.status),currency:s(line.currency),gross:s(line.gross),deductions:s(line.totalDeductions),net:s(line.net)}:null};
+}
+/** The latest payment-account change of a person: only the masked account is served, never the number. */
+export type PersonAccount={method:string;mask:string;status:string;at:string}|null;
+export async function loadPersonAccount(staffId:string,signal?:AbortSignal):Promise<Result<PersonAccount>>{
+ const l=await call<any>("GET","payment-account-changes",{signal,query:{staffId,size:20}});
+ if(!l.ok)return l;
+ const rows=listOf(l.data).filter(x=>!x.staffId||s(x.staffId)===staffId);
+ const x=rows.find(r=>s(r.status)==="APPROVED")??rows[0];
+ return {ok:true,status:l.status,data:x?{method:s(x.method??x.kind),mask:s(x.accountMask??x.mask),status:s(x.status),at:day(x.decidedAt??x.createdAt)}:null};
+}
+
+/** Contracts ending and verified credentials expiring within the window: the counts the HR home shows. */
+export type Expiring={contracts:number;credentials:number};
+export async function loadExpiring(days:number=WATCH_DAYS,signal?:AbortSignal):Promise<Result<Expiring>>{
+ const c=await call<any>("GET","contracts",{signal,query:{expiringWithinDays:days,size:1}});
+ if(!c.ok)return c;
+ const k=await call<any>("GET","credentials",{signal,query:{expiringWithinDays:days,size:1}});
+ if(!k.ok)return k;
+ return {ok:true,status:k.status,data:{contracts:Number(c.data?.total)||0,credentials:Number(k.data?.total)||0}};
+}
+/** Whether a staff record is linked to a sign-in account, and its latest link request. */
+export type AccountLink={linked:boolean;request:{status:string;requestedAt:string;decidedAt:string;note:string}|null};
+export async function loadAccountLink(staffId:string,signal?:AbortSignal):Promise<Result<AccountLink>>{
+ const r=await call<any>("GET",`staff/${encodeURIComponent(staffId)}/account-link`,{signal});
+ if(!r.ok)return r;
+ const q=r.data?.request;
+ return {ok:true,status:r.status,data:{linked:r.data?.linked===true,request:q?{status:s(q.status),requestedAt:s(q.requestedAt),decidedAt:s(q.decidedAt),note:s(q.decisionNote)}:null}};
+}

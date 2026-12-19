@@ -19,6 +19,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
+import {plainCode} from "../../../lib/dashboards/plain-code";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
@@ -35,7 +36,7 @@ const TEXT={
   none:"No result is waiting for your review.",reading:"Reading results…",
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
-  waitingNotYet:"Results still being processed are not connected to this list yet.",reviewedNotYet:"Results you have already reviewed are not connected to this list yet.",
+  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",expected:"Expected",reviewedNotYet:"Results you have already reviewed are not connected to this list yet.",
   bloodNotYet:"Blood bank results are not connected to this list yet.",mrnNotYet:"No medical record number scheme is configured, so the MRN column stays empty.",
   charts:"Result charts",byKind:"To review, by kind",critVsOther:"Critical against others",other:"Other",imaging:"Imaging"},
  fr:{title:"Boîte des résultats",line:"Résultats de laboratoire, de sang, d’imagerie, d’échographie et cardiaques. Les critiques d’abord.",tabs:"Listes de résultats",kinds:"Type de résultat",
@@ -46,7 +47,7 @@ const TEXT={
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
-  waitingNotYet:"Les résultats encore en cours ne sont pas encore reliés à cette liste.",reviewedNotYet:"Les résultats déjà examinés ne sont pas encore reliés à cette liste.",
+  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",expected:"Attendu",reviewedNotYet:"Les résultats déjà examinés ne sont pas encore reliés à cette liste.",
   bloodNotYet:"Les résultats de la banque de sang ne sont pas encore reliés à cette liste.",mrnNotYet:"Aucun schéma de numéro de dossier n’est configuré : la colonne reste vide.",
   charts:"Graphiques des résultats",byKind:"À examiner, par type",critVsOther:"Critiques et autres",other:"Autres",imaging:"Imagerie"},
 } as const;
@@ -62,6 +63,14 @@ export function resultKind(r:Result):Exclude<Kind,"all"|"blood">{
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 
+type Waiting={itemId:string;orderId:string;patientId:string;testCode:string;dueAt:string|null;timing:string};
+const WUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function parseWaiting(body:unknown):Waiting[]|null{
+ const items=body&&typeof body==="object"?(body as {items?:unknown}).items:null;
+ if(!Array.isArray(items))return null;
+ return (items.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]).filter(x=>WUUID.test(String(x.itemId))&&WUUID.test(String(x.patientId))&&WUUID.test(String(x.orderId)))
+  .map(x=>({itemId:String(x.itemId),orderId:String(x.orderId).toLowerCase(),patientId:String(x.patientId).toLowerCase(),testCode:String(x.testCode??""),dueAt:typeof x.dueAt==="string"?x.dueAt:null,timing:String(x.timing??"")}));
+}
 export function ResultsInbox({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
  const [shell]=useShellLanguage();
@@ -73,7 +82,9 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const reads:[string,ReadPhase][]=[[t.srcLab,critical.phase],[t.srcLab,lab.phase],[t.srcImaging,imaging.phase]];
  const all=useMemo(()=>resultsToReview({labCritical:(critical.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:imaging.data??[]}),[critical.data,lab.data,imaging.data]);
  const [review,setReview]=useState<{p:string;w:string}|null>(null),[tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
- const who=usePatientIdentities(all.map(r=>r.patientId));
+ // "Waiting": laboratory results this doctor expects (owner or offered), from the lab's expected-results list (lab:order).
+ const waiting=useJsonRead<Waiting[]>(tab==="waiting"?"/api/lab/proxy/expected-results":null,parseWaiting);
+ const who=usePatientIdentities([...all.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
  const inTab=tab==="critical"?all.filter(r=>r.critical):all;
@@ -129,7 +140,17 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
      <NotConnected>{t.bloodNotYet}</NotConnected>
     </DrawnCard>
    </>}
-   {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waiting} titleId="res-wait-h"><NotConnected>{t.waitingNotYet}</NotConnected></DrawnCard>}
+   {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waiting} titleId="res-wait-h">
+    {waiting.phase!=="ready"?<StateMessage kind={waiting.phase==="reading"?"loading":"error"} message={waiting.phase==="reading"?t.reading:waiting.phase==="denied"?fill(t.denied,{which:t.srcLab}):t.waitingNotYet}/>
+     :waiting.data!.length===0?<p className={drawnMore.none}>{t.waitingNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+      <caption className="visually-hidden">{t.waiting}</caption>
+      <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={FlaskConical}/>{t.test}</th><th scope="col"><ThIcon icon={Clock}/>{t.due}</th><th scope="col"><ThIcon icon={AlertTriangle}/>{t.flag}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+      <tbody>{waiting.data!.map(w=><tr key={w.itemId}><td data-primary="" data-label={t.patient}>{name(w.patientId)}</td><td data-label={t.test}>{plainCode(w.testCode,lang)}</td>
+       <td data-time="" data-label={t.due}>{w.dueAt?showTime(w.dueAt):"—"}</td>
+       <td data-label={t.flag}><span className={drawn.pill} data-tone={w.timing==="OVERDUE"?"urgent":"info"}>{w.timing==="OVERDUE"?t.overdue:t.expected}</span></td>
+       <td data-action=""><PatientTaskLink screen="M11-S09" patient={w.patientId} order={w.orderId} className={"button-primary "+drawn.rowAction}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td></tr>)}</tbody>
+     </table></div>}
+   </DrawnCard>}
    {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed} titleId="res-done-h"><NotConnected>{t.reviewedNotYet}</NotConnected></DrawnCard>}
   </div>
   {anyReady&&<DrawnCharts label={t.charts}>

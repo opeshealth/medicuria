@@ -30,6 +30,13 @@ public final class V120RegistrationTest {
   var actor=new TrustedAccessContext(tenant,facility,UUID.randomUUID(),Set.of("patient:register","patient:identity-review"),Set.of());
   var draft=new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true,RegistrationDraft.AdministrativeSex.FEMALE);
   ok(draft.legalName()==null&&draft.plausibleAt(LocalDate.parse("2026-10-30")));
+  // Emergency intake may not know the language: null is "not recorded" and is kept null, never guessed; any other value is still refused.
+  var noLang=new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,null,false);
+  ok(noLang.language()==null);
+  byte[] fpKey=new byte[32];for(int i=0;i<32;i++)fpKey[i]=(byte)(i+1);
+  ok(!RegistrationFingerprint.same(RegistrationFingerprint.sign(fpKey,tenant,facility,noLang),
+   RegistrationFingerprint.sign(fpKey,tenant,facility,new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",false))));
+  for(String l:List.of("de","EN","","english"))bad(()->new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,l,false));
   bad(()->new RegistrationDraft("",null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true));
   bad(()->new RegistrationDraft("A",LocalDate.now(),5,RegistrationDraft.BirthInformation.KNOWN,"en",true));
   bad(()->new RegistrationDraft(null,null,131,RegistrationDraft.BirthInformation.ESTIMATED_AGE,"en",true));

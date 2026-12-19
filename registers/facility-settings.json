@@ -1828,7 +1828,7 @@
    "labelEn": "Name shown for each currency code on screens and printouts",
    "labelFr": "Nom affiché pour chaque code de devise à l'écran et sur les impressions",
    "type": "CODES",
-   "default": [],
+   "default": [{"code": "XAF", "en": "FCFA", "fr": "FCFA"}, {"code": "XOF", "en": "FCFA", "fr": "FCFA"}],
    "allowed": "1 to 40 entries of ISO 4217 currency code (3 capital letters) with an English and a French name",
    "scope": "facility",
    "ownerService": "operations-core",
@@ -1839,7 +1839,7 @@
    "effect": "immediate",
    "state": "working",
    "clinical": false,
-   "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships empty: a currency with no entry is shown by its ISO 4217 code.",
+   "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships with XAF and XOF shown as FCFA (Cameroon and CEMAC/UEMOA practice, as drawn); any other currency with no entry is shown by its ISO 4217 code.",
    "web": {
     "read": "/api/billing-and-cashier/proxy/settings",
     "valuePath": "settings.key=currency_display_names.value"

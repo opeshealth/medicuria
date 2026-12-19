@@ -5,13 +5,17 @@ const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ids=["M17-S01","M17-S02","M17-S03","M17-S04"];
 const U="17200000-0000-4000-8000-000000000001";
-test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",()=>{
+test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",async()=>{
  const route=read(root+"app/workforce/specialties/[screen]/page.tsx");
  const ui=read(root+"components/specialty/SpecialtyWorkbench.tsx");
  const canon=JSON.parse(read("registers/canonical-screens.json"));
  const shared=canon.screen_register.filter(r=>r.module==="M17"&&/^M17-S0\d$/.test(r.id)).map(r=>r.id).sort();
  assert.deepEqual(shared,ids);
- for(const id of ids){assert.ok(route.includes(id));assert.ok(ui.includes(id));}
+ // Updated 2026-12-19: the route resolves any registered specialty screen code to its plain address (0ffed1cb5) instead of naming each id.
+ assert.match(route,/screenPath\(screen\)\.split\("\/"\)\[2\]==="specialties"/);assert.match(route,/if\(!registered\(screen\)\)notFound\(\);\s*redirect\(screenPath\(screen\)\);/);
+ const {screenPath}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+ assert.equal(new Set(ids.map(id=>screenPath(id))).size,ids.length,"distinct workstations");
+ for(const id of ids){assert.ok(screenPath(id).startsWith("/workforce/specialties/"),id);assert.ok(ui.includes(id));}
  for(const needle of ["Français","aria-live","StateMessage","role=\"alert\"","useConfirmDialog","signin","forbidden"])assert.ok(ui.includes(needle),needle);
  assert.ok(!ui.includes("mockData"));
  assert.ok(read(root+"app/workforce/specialties/page.tsx").includes('redirect(screenPath("M17-S01"))'),"the specialties entry resolves the registered workstation");

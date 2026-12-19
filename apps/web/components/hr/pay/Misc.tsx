@@ -16,6 +16,7 @@ import {componentsDoc,payslipDoc,yearDoc} from "./docs";
 import {useRunLines} from "./hooks";
 import {Crumb,Failed,NotConnected,PayBtn,PayHead,PayList,useApi,usePay,usePayRole,type PayRow} from "./kit";
 import {payHref} from "./routes";
+import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 
 /* ---------------------------------------------------------------- payslips */
 export function Payslips(){
@@ -108,6 +109,12 @@ export function PaySettings(){
  const {t,l}=usePay();
  const [sec,setSec]=useState(SETTINGS[0].id);
  const cur=SETTINGS.find(s=>s.id===sec)??SETTINGS[0];
+ // Pay day, cut-off and 13th month are M24 facility settings (GET /api/v1/hr/facility-settings); the other rows are not settings yet.
+ const [held,setHeld]=useState<Record<string,unknown>|null>(null);
+ useEffect(()=>{const ctl=new AbortController();void call<{settings?:{key?:string;value?:unknown}[]}>("GET","facility-settings",{signal:ctl.signal}).then(r=>{
+  if(!ctl.signal.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,x.value])));}).catch(()=>undefined);return()=>ctl.abort();},[]);
+ const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled"};
+ const heldOf=(k:string)=>held&&SETTING_OF[k]?held[SETTING_OF[k]]:undefined;
  return <>
   <PayHead title={t("settings.title")} sub={t("settings.sub")} icon={Settings}/>
   <NotConnected reason={t("settings.off")}/>
@@ -119,9 +126,9 @@ export function PaySettings(){
      const label=l(r.en,r.fr);
      return <div className="su-row" key={r.k}><div><b>{label}</b><small>{r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
-       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={label}/><span/><em>—</em></label>
+       :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={label} checked={heldOf(r.k)===1} readOnly/><span/><em>{heldOf(r.k)===undefined?"—":heldOf(r.k)===1?l("Yes","Oui"):l("No","Non")}</em></label>
        :r.type==="select"?<select disabled aria-label={label}><option>—</option></select>
-       :<div className="su-in"><input disabled aria-label={label} value="" placeholder="—" readOnly/>{r.unit&&<b>{l(r.unit[0],r.unit[1])}</b>}</div>}</div>;})}
+       :<div className="su-in"><input disabled aria-label={label} value={heldOf(r.k)===undefined?"":String(heldOf(r.k))} placeholder="—" readOnly/>{r.unit&&<b>{l(r.unit[0],r.unit[1])}</b>}</div>}</div>;})}
    </section>
    <div className="su-bar"><span>{t("settings.noChange")}</span>
     <input disabled placeholder={t("settings.reasonFor")} aria-label={t("c.reason")}/>
@@ -184,11 +191,11 @@ export function Notifications(){
  </>;
 }
 export function NotificationSettings(){
- const {t}=usePay();
+ const {t,lang}=usePay();
  return <>
   <Crumb label={t("notes.title")} href={payHref("notifications")} id={t("notes.settings")}/>
   <PayHead title={t("notes.settingsTitle")} sub={t("notes.settingsSub")} icon={Settings}/>
-  <DwCard title={t("notes.canTurnOff")}><NotConnected reason={t("notes.settingsOff")}/></DwCard>
+  <DwCard title={t("notes.canTurnOff")}><M37PrefToggles lang={lang==="fr"?"fr":"en"}/></DwCard>
   <DwCard title={t("notes.urgentOnes")}><p><Lock aria-hidden="true"/> {t("notes.urgentAlways")}</p></DwCard>
  </>;
 }

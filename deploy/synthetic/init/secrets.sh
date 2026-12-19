@@ -272,9 +272,9 @@ MORTH="m27:read,m27:handover"
 MORTC="m27:read,m27:custody_receive"
 HRM="m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request"
 HRA="m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide"
-DIETP="m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read"
-DIETC="m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read"
-KITCH="m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray"
+DIETP="m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose"
+DIETC="m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve"
+KITCH="m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record"
 PHARM=medicuria-synthetic-pharmacy
 CLIN=medicuria-synthetic-clinical
 PRIV=medicuria-synthetic-privacy
@@ -367,9 +367,9 @@ mortuaryhandover|SYNTHETIC M27 handover officer|$MORTHANDOVER|$TENANT|$FACILITY|
 mortuarycustody|SYNTHETIC M27 custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:custody_receive
 hrofficer|SYNTHETIC M24 HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
 hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
-dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read
-dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read
-kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray
+dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose
+dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve
+kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record
 PERS
 # Personas from init/personas.catalog, one uuid each; existing rows reuse the actors above. operations-audience personas get a workforce grant in seed.sh.
 : > "$OUT/seed/ops_roster.txt"

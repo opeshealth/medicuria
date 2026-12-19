@@ -94,6 +94,8 @@ public final class Domain {
 
  private static final Set<String> EARNING_TYPES=Set.of("FIXED","PERCENT_OF_BASIC","OVERTIME");
  private static final Set<String> DEDUCTION_TYPES=Set.of("FIXED","PERCENT_OF_BASIC","PERCENT_OF_GROSS","BRACKETS");
+ /** EMPLOYER_CONTRIBUTION: paid by the hospital on top of gross (e.g. employer social security). Same calculation types as deductions; never reduces net. */
+ private static final Set<String> EMPLOYER_TYPES=DEDUCTION_TYPES;
 
  /** Money and rates in rule JSON MUST be decimal strings. A JSON number could carry binary floating-point error. */
  static BigDecimal dec(Object o){
@@ -119,9 +121,9 @@ public final class Domain {
    if(c==null||!(c.get("code") instanceof String code)||!validCode(code)){e.add("INVALID_COMPONENT_CODE");continue;}
    if(!codes.add(code))e.add("DUPLICATE_COMPONENT:"+code);
    String kind=String.valueOf(c.get("kind")),type=String.valueOf(c.get("type"));
-   boolean earning=kind.equals("EARNING"),deduction=kind.equals("DEDUCTION");
-   if(!earning&&!deduction){e.add("INVALID_KIND:"+code);continue;}
-   if(!(earning?EARNING_TYPES:DEDUCTION_TYPES).contains(type)){e.add("INVALID_TYPE:"+code);continue;}
+   boolean earning=kind.equals("EARNING"),deduction=kind.equals("DEDUCTION"),employer=kind.equals("EMPLOYER_CONTRIBUTION");
+   if(!earning&&!deduction&&!employer){e.add("INVALID_KIND:"+code);continue;}
+   if(!(earning?EARNING_TYPES:deduction?DEDUCTION_TYPES:EMPLOYER_TYPES).contains(type)){e.add("INVALID_TYPE:"+code);continue;}
    try{
     switch(type){
      case "FIXED"->{if(dec(c.get("amount")).signum()<0)e.add("NEGATIVE_AMOUNT:"+code);}
@@ -152,7 +154,8 @@ public final class Domain {
  public record Adjustment(String kind,BigDecimal amount){}
  public record PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments){}
  public record LineItem(String code,String kind,BigDecimal amount){}
- public record PayLine(String currency,BigDecimal gross,BigDecimal totalDeductions,BigDecimal net,List<LineItem> items){}
+ /** employerCharges: total of EMPLOYER_CONTRIBUTION items; reported separately, not part of gross, deductions or net. */
+ public record PayLine(String currency,BigDecimal gross,BigDecimal totalDeductions,BigDecimal net,BigDecimal employerCharges,List<LineItem> items){}
 
  /**
   * Exact decimal calculation. Every line is rounded once with the rule set's mode/scale; totals are sums of rounded lines,
@@ -192,18 +195,28 @@ public final class Domain {
   }
   for(Map<String,Object> c:rs.components()){
    if(!"DEDUCTION".equals(c.get("kind")))continue;
-   BigDecimal amt=switch((String)c.get("type")){
-    case "FIXED"->r(rs,dec(c.get("amount")));
-    case "PERCENT_OF_BASIC"->capped(rs,basic.multiply(dec(c.get("rate"))),c);
-    case "PERCENT_OF_GROSS"->capped(rs,gross.multiply(dec(c.get("rate"))),c);
-    case "BRACKETS"->r(rs,brackets(gross,c));
-    default->throw new IllegalStateException();
-   };
+   BigDecimal amt=componentOnPay(rs,basic,gross,c);
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"DEDUCTION",amt));deductions=deductions.add(amt);}
   }
   BigDecimal net=gross.subtract(deductions);
   if(net.signum()<0)throw new Violation("negative_net");
-  return new PayLine(contractCurrency,gross,deductions,net,items);
+  BigDecimal employer=BigDecimal.ZERO;
+  for(Map<String,Object> c:rs.components()){
+   if(!"EMPLOYER_CONTRIBUTION".equals(c.get("kind")))continue;
+   BigDecimal amt=componentOnPay(rs,basic,gross,c);
+   if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"EMPLOYER_CONTRIBUTION",amt));employer=employer.add(amt);}
+  }
+  return new PayLine(contractCurrency,gross,deductions,net,employer,items);
+ }
+ /** Deduction-style component (also employer contributions): fixed, percent of basic/gross with optional cap, or brackets on gross. */
+ private static BigDecimal componentOnPay(RuleSetSpec rs,BigDecimal basic,BigDecimal gross,Map<String,Object> c){
+  return switch((String)c.get("type")){
+   case "FIXED"->r(rs,dec(c.get("amount")));
+   case "PERCENT_OF_BASIC"->capped(rs,basic.multiply(dec(c.get("rate"))),c);
+   case "PERCENT_OF_GROSS"->capped(rs,gross.multiply(dec(c.get("rate"))),c);
+   case "BRACKETS"->r(rs,brackets(gross,c));
+   default->throw new IllegalStateException();
+  };
  }
  private static BigDecimal r(RuleSetSpec rs,BigDecimal v){return v.setScale(rs.scale(),rs.mode());}
  private static BigDecimal capped(RuleSetSpec rs,BigDecimal v,Map<String,Object> c){

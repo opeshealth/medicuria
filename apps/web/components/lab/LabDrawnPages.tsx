@@ -7,7 +7,7 @@
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
-import {Check,ClipboardCheck,FileText,History,Phone,Plus,X} from "lucide-react";
+import {Check,ClipboardCheck,FileText,Phone,Plus,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
@@ -23,6 +23,7 @@ import {Reagents,Reports} from "./drawn/LabReagentsReports";
 import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
+import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
 
@@ -75,10 +76,43 @@ function useConfig(){
 const bounds=(r:Row)=>r.lowerBound!=null||r.upperBound!=null?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):"—";
 const words=(v:unknown)=>Array.isArray(v)?v.map(s).filter(Boolean):[];
 
+/**
+ * The test prices from billing (M19), read-only: the hospital's ACTIVE service tariffs of kind LAB_TEST (test code to charge code) and the
+ * ACTIVE tariff prices of those charge codes. null while reading; "refused" when billing does not open its configuration to this job (the
+ * drawn dash and the reason stay). Nothing is priced here: the amount is billing's own.
+ */
+function useLabTestPrices():Map<string,string>|null|"refused"{
+ const [v,setV]=useState<Map<string,string>|null|"refused">(null);
+ useEffect(()=>{let live=true;void (async()=>{
+  const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
+  if(!live)return;
+  if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
+  const now=Date.now();
+  const price=new Map<string,string>();
+  for(const p of prices.data){
+   if(s(p.status)!=="ACTIVE")continue;
+   const from=Date.parse(s(p.effective_from)),until=Date.parse(s(p.effective_until));
+   if(Number.isFinite(from)&&from>now||Number.isFinite(until)&&until<=now)continue;
+   const minor=Number(p.unit_price_minor);if(!Number.isFinite(minor))continue;
+   const cur=s(p.currency);
+   // The currency's own minor unit (ISO 4217 through Intl: none for XAF, two for EUR); an unknown code shows the stored figure.
+   let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+   const amount=(minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp});
+   price.set(s(p.charge_code),amount+" "+cur);
+  }
+  const out=new Map<string,string>();
+  for(const m of maps.data){if(s(m.status)==="ACTIVE"&&s(m.source_kind)==="LAB_TEST"){const x=price.get(s(m.charge_code));if(x)out.set(s(m.source_code),x);}}
+  setV(out);
+ })();return()=>{live=false;};},[]);
+ return v;
+}
+
 function TestCatalog({t}:{t:LabPageText}){
  const {lang,post,busy,confirm,t:lt}=useLab();
  const {lists,failed,load}=useConfig();
  const staff=useStaffNames();
+ const prices=useLabTestPrices();
+ const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))??"—":"—";
  const [query,setQuery]=useState("");
  const [tab,setTab]=useState<Tab>("tests"),[open,setOpen]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[noteError,setNoteError]=useState("");
  const active=(k:Kind)=>(lists?.[k]??[]).filter(r=>r.status==="ACTIVE");
@@ -135,10 +169,10 @@ function TestCatalog({t}:{t:LabPageText}){
   if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&failed)return <Empty>{lt.listFailedTitle}</Empty>;
   switch(tab){
    // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
-   // the price is read from billing in the drawing and is not a laboratory setting, so it stays a dash here.
+   // the price is read from billing (M19 service tariffs LAB_TEST and tariff prices); a dash when billing has no price or refuses the read.
    case "tests":return tests.length?<Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,t.cols.analytes,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
      {tests.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
-      <td>{words(r.requiredAnalytes).length||"—"}</td><td title={t.priceFromBilling}>—</td><td>{readyText(r)}</td><td>{state}</td>
+      <td>{words(r.requiredAnalytes).length||"—"}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
       <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>
     :<Empty>{needle||sec?t.noMatch:t.noTests}</Empty>;
    // Drawn rows: sample type, container, volume, Edit; the sample types are those of the hospital's tests, the container and volume those the tests of that type carry.
@@ -181,7 +215,7 @@ function TestCatalog({t}:{t:LabPageText}){
     {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>}</div>
   {tab==="tests"&&<div className={css.bar}><span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} title={t.proposeTest} disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.addTest}</button></div>}
   {body()}
-  {tab==="tests"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
+  {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
   {proposeKind&&<div className={css.formBox} aria-label={t.pfSend+" "+t.kinds[proposeKind]}>
    <h3 className={css.secTitle}>{t.pfSend} - {t.kinds[proposeKind]}</h3>
    <div className={css.formGrid}>
@@ -200,7 +234,7 @@ function TestCatalog({t}:{t:LabPageText}){
   </div>}
   <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
-    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: — ({t.priceFromBilling})</small></div>
+    <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?"":" ("+t.priceFromBilling+")"}</small></div>
     <Table label={t.cols.analytes} head={[t.cols.analyte,t.cols.unit,t.cols.range,t.cols.criticalWhen]}>{analyteRows.map(x=><tr key={x[0]}>{x.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</Table>
     {(s(chosen.containerText)||volumeText(chosen)||s(chosen.collectionNote))&&<div className={css.m}><b>{t.howToCollect}</b>
      <small>{[plainCode(s(chosen.specimenTypeCode),lang),s(chosen.containerText),volumeText(chosen)].filter(Boolean).join(" · ")}</small>{s(chosen.collectionNote)&&<small>{s(chosen.collectionNote)}</small>}</div>}
@@ -293,6 +327,12 @@ function Results({t}:{t:LabPageText}){
 }
 
 // ---------------- patients: the patients of the latest laboratory orders ----------------
+/** The drawn state pill colours (6-laboratory.html Patients): to collect amber, collected blue, received and done green, entered amber. */
+function statusTone(code:unknown):string{const c=s(code);
+ if(/RELEASED|VERIFIED|RECEIVED/.test(c))return css.ok??"";
+ if(/COLLECTED|TRANSIT/.test(c))return css.info??"";
+ if(/PROCESSED|ENTERED|COLLECT|PENDING/.test(c))return css.warn??"";
+ return "";}
 function Patients({t}:{t:LabPageText}){
  const {lang,t:lt}=useLab();
  const orders=useLabList("orders","orders");
@@ -314,8 +354,8 @@ function Patients({t}:{t:LabPageText}){
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
     <><b>{patient(id)}</b><small>{recordNumber(id)}</small></>,
     <><b>{testNames(order.testCodes)}</b><small>{t.lastRequest}: {when(order.requestedAt)} · {t.ordersCount}: {count}</small></>,
-    <span className={css.pill}>{labStatus(lt,lang,order.status)}</span>,
-    <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}><History aria-hidden="true"/>{t.openHistory}</button>]}</DrawnRow>)}</div>
+    <span className={css.pill+" "+statusTone(order.status)}>{labStatus(lt,lang,order.status)}</span>,
+    <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}>{t.openHistory}</button>]}</DrawnRow>)}</div>
    :<Empty>{needle?lt.noMatch:t.noPatients}</Empty>}
   {orders.failed&&orders.rows&&<Empty>{lt.refreshFailed}</Empty>}
  </div>;

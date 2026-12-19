@@ -238,10 +238,16 @@ test("P02 shows the professional, the department and the patient's language, nev
 test("the letterhead comes from the M29 hospital profile and is never invented",()=>{
  const profile={configured:true,values:{hospitalName:"Synthetic Hospital",address:"1 Example Road",phone:"+000 000",email:"desk@example.org",logoMediaType:"image/png",logoBase64:"iVBORw0KGgo="}};
  const en=letterhead(profile,{footerEn:"Footer EN",footerFr:"Pied FR",nameFr:"Hôpital synthétique"},"en");
- assert.deepEqual(en,{name:"Synthetic Hospital",logo:"data:image/png;base64,iVBORw0KGgo=",lines:["1 Example Road","+000 000 / desk@example.org"],footer:"Footer EN"});
+ // Updated 2026-12-19: the letterhead model grew the drawn parts (cf543aaef): the other-language name, seal, both footers, tax and authorisation
+ // numbers, the confidentiality line, verification and copy number; phone and e-mail are separate lines. Nothing absent is invented.
+ assert.deepEqual(en,{name:"Synthetic Hospital",altName:"Hôpital synthétique",logo:"data:image/png;base64,iVBORw0KGgo=",seal:null,lines:["1 Example Road","+000 000","desk@example.org"],
+  footer:"Footer EN",footerEn:"Footer EN",footerFr:"Pied FR",taxNumber:null,authorisationNumber:null,confidentiality:"Confidential: protected medical information.",
+  verificationCode:null,verificationPayload:null,copyNumber:null});
  assert.equal(letterhead(profile,{nameFr:"Hôpital synthétique"},"fr").name,"Hôpital synthétique");
  assert.equal(letterhead(profile,{},"fr").name,"Synthetic Hospital");
- assert.deepEqual(letterhead(null,{},"en"),{name:null,logo:null,lines:[],footer:null},"no profile, no name: the print says so");
+ const none=letterhead(null,{},"en");
+ assert.deepEqual({name:none.name,altName:none.altName,logo:none.logo,seal:none.seal,lines:none.lines,footer:none.footer,taxNumber:none.taxNumber,authorisationNumber:none.authorisationNumber},
+  {name:null,altName:null,logo:null,seal:null,lines:[],footer:null,taxNumber:null,authorisationNumber:null},"no profile, no name: the print says so");
  assert.equal(letterhead({values:{...profile.values,logoMediaType:"image/svg+xml"}},{},"en").logo,null,"only PNG or JPEG logos");
  assert.equal(letterhead({values:{...profile.values,logoBase64:"\"><script>"}},{},"en").logo,null);
  const src=read("apps/web/components/print-bound/BoundDocument.tsx");

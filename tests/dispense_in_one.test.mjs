@@ -28,7 +28,7 @@ test("a new prescription is reserved, released, prepared, authorised and handed 
  const r=await dispenseInOne(s,INPUT);
  assert.deepEqual(r,{done:true,dispenseId:ID});
  assert.deepEqual(s.calls.map(c=>c[0]),["dispenses","release-request","preparation","release-consumption","handover"]);
- assert.deepEqual(s.calls[0][1],{orderRef:ORDER,productCode:"SYNTH_PARACETAMOL",quantity:"9",unit:"UNIT",locationCode:"MAIN",substitutionId:null});
+ assert.deepEqual(s.calls[0][1],{orderRef:ORDER,productCode:"SYNTH_PARACETAMOL",quantity:"9",unit:"UNIT",locationCode:"MAIN",substitutionId:null,partialReasonCode:null}); // updated 2026-12-19: the M13 reservation carries partialReasonCode (cf543aaef)
  assert.deepEqual(s.calls[2][1],{checks:["PRODUCT","LABEL"]});
  assert.deepEqual(s.calls[4][1],{recipientRef:"Patient",recipientCheckCode:"NAME_CHECKED",quantity:"9",instructionsAcknowledged:true,witnessId:null,occurredAt:"2026-12-10T12:00:00.000Z"});
 });

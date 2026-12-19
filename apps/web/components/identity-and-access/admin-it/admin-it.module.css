@@ -32,7 +32,7 @@
 .classicBand{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 0 14px;color:var(--muted);font-size:13px}
 .classicBand b{color:var(--text);font-size:14px}
 .seal{position:relative;isolation:isolate}
-.seal::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.seal::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
 .seal :global(.cx-card),.seal :global(.cx-kpi),.seal :global(.greet){background-color:rgba(255,255,255,.55)}
 .seal table td,.seal table th{background-color:transparent}
 .urgRow td{border-top-color:var(--danger)!important;border-bottom-color:var(--danger)!important}

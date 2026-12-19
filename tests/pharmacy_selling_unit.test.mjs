@@ -48,8 +48,9 @@ test("every pack note on the hospital list is either understood or left as writt
 
 test("the pharmacy reads the whole medicines list, not only its first page", () => {
   const src = readFileSync(new URL("../apps/web/components/pharmacy/PharmacyWorkbench.tsx", import.meta.url), "utf8");
-  assert.ok(src.includes('formulary?status=APPROVED&size=100&page="+page'));
-  assert.ok(!src.includes('formulary?status=APPROVED&size=100"'));
+  // Every status is read so an order or batch pointing at a superseded formulary version still shows its name.
+  assert.ok(src.includes('formulary?size=100&page="+page'));
+  assert.ok(!src.includes('formulary?size=100"')&&!src.includes('formulary?status=APPROVED&size=100"'));
 });
 
 test("the prescriber, the pharmacist and the medicine page all show it", () => {

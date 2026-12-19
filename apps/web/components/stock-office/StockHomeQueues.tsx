@@ -79,10 +79,14 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   const [adj,dsp,reorder,expiry,orders,reqns,budgets,q]=await Promise.all([get("M22/stores/adjustments?state=PENDING&limit=100"),get(OFFICE+"disposals?limit=100"),get("M22/stores/reports/reorder?limit=100"),
    get("M22/stores/reports/expiry?limit=100"),role==="auditor"?get(BUY+"orders?limit=100"):null,role==="auditor"?get(BUY+"requisitions?limit=100"):null,role==="auditor"?get(BUY+"budgets?limit=100"):null,
    role==="manager"?listRequests({scope:"queue"}).then(r=>r as unknown as Row[],()=>null):null]);
+  // Losses this month (auditor): units written down in the stores ledger this calendar month: decreasing adjustments and disposed returns (GET office/ledger, m22:read).
+  const ledger=role==="auditor"?await get(OFFICE+"ledger?limit=100"):null;
+  const month=new Date().toISOString().slice(0,7);
+  const losses=ledger?ledger.filter(r=>s(r.occurredAt).slice(0,7)===month&&((s(r.movement)==="ADJUST"&&Number(r.signed??0)<0)||s(r.movement)==="RETURN_DISPOSED")).reduce((n,r)=>n+Math.abs(Number(r.signed??r.quantity??0)),0):null;
   if(!live)return;
   const waiting=adj&&dsp?adj.length+dsp.filter(r=>s(r.status)==="REQUESTED").length+(role==="auditor"?(orders&&reqns?[...orders,...reqns].filter(r=>s(r.status)==="SUBMITTED").length:0):0):null;
   setF({waiting,open:q?q.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length:null,low:reorder?reorder.filter(r=>r.belowReorderPoint===true).length:null,
-   expiring:n(expiry),budget:budgets?budgets.reduce((t,r)=>t+Number(r.remainingMinor??0),0):null});})();return ()=>{live=false;};},[role]);
+   expiring:n(expiry),losses,budget:budgets?budgets.reduce((t,r)=>t+Number(r.remainingMinor??0),0):null});})();return ()=>{live=false;};},[role]);
  const v=(k:string)=>f[k]==null?"—":new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(f[k] as number);
  const T=(key:string,label:[string,string],sub:[string,string],icon:Icon,href?:string)=>({key,icon,label:label[fr?1:0],value:v(key),sub:sub[fr?1:0]||undefined,href});
  const NC=fr?"Non connecté : aucun service ne donne encore ce chiffre.":"Not connected: no service gives this figure yet.";
@@ -91,7 +95,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   :role==="manager"?[T("waiting",["Waiting for you","En attente de vous"],["approvals and inspections","approbations et inspections"],CheckCheck,"/workforce/stores/approval-queue"),T("open",["Open requests","Demandes ouvertes"],["all departments","tous les services"],ClipboardList,"/workforce/stores/approval-queue"),
    T("low",["Low stock","Stock bas"],["items","articles"],ShoppingCart,"/workforce/procurement/reorder"),T("expiring",["Expiring or expired","Périmés ou bientôt"],["batches","lots"],CalendarClock,"/workforce/stores/batches-and-expiry"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports")]
   :[T("waiting",["Waiting for you","En attente de vous"],["decisions","décisions"],CheckCheck,"/workforce/stores/approval-queue"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports"),
-   T("losses",["Losses this month","Pertes du mois"],["counts, damage, disposal","inventaires, dommages, destruction"],TrendingDown,"/workforce/stores/stock-ledger"),T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
+   T("losses",["Losses this month","Pertes du mois"],["units: counts, damage, disposal","unités : inventaires, dommages, destruction"],TrendingDown,"/workforce/stores/stock-ledger"),T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
  const statuses=["DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED"];
  return <><Kpis label={fr?"Chiffres":"Figures"} items={items}/>
   <div className={css.grid}>{role==="requester"?<>
@@ -99,7 +103,8 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
    <Card id="req-par" title={fr?"Armoire par rapport au niveau":"Cupboard against par"}>{par&&par.length?<Bars label={fr?"Armoire par rapport au niveau":"Cupboard against par"} data={par.slice(0,10).map(r=>[s(r.title)||s(r.sku),Math.round(Number(r.cupboardQuantity??0)/Math.max(1,Number(r.parQuantity??1))*100)] as [string,number])}/>:<Line>{par?(fr?"Aucun niveau d’armoire.":"No cupboard par levels."):NC}</Line>}</Card></>
    :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}><Line>{NC}</Line></Card><Card id="mgr-issued" title={fr?"Servi aux services":"Issued to departments"}><Line>{NC}</Line></Card></>}
   </div>
-  {(role!=="requester")&&<Line>{(fr?"Valeur du stock":"Stock value")+(role==="auditor"?(fr?" et pertes":" and losses"):"")+" — "+NC}</Line>}</>;
+  {(role!=="requester")&&<Line>{(fr?"Valeur du stock":"Stock value")+" — "+NC}</Line>}
+  {role==="auditor"&&<Line>{fr?"Pertes du mois : unités sorties par ajustement négatif ou retour détruit, d’après le registre du magasin (100 derniers mouvements).":"Losses this month: units written down by negative adjustments or disposed returns, from the stores ledger (last 100 movements)."}</Line>}</>;
 }
 
 /** The drawn icon of each home queue tab (queues() in 7-stock-office.html, Tabler icons drawn with their Lucide counterparts). */

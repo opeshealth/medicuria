@@ -108,4 +108,4 @@
 .tpBar>input{flex:1;min-width:0}
 @media(max-width:600px){.tpIn{min-height:var(--control-height-bedside)}.tpBar{flex-wrap:wrap}}
 .pill[data-tone="info"]{background:var(--info-bg);color:var(--info)}
-.pill[data-tone="off"]{background:var(--neutral-bg);color:var(--neu
+.pill[data-tone="off"]{background:var(--neutral-bg);color:var(--neutral-fg)}

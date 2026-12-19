@@ -1,7 +1,7 @@
 ﻿"use client";
 /** The shared pages of 19-health-programmes besides the registers: My work, Reports, Notifications, Help and Settings. */
 import Link from "next/link";
-import {useMemo} from "react";
+import {useMemo,useState} from "react";
 import {CheckCheck,Eye,Play,Printer,Settings as SettingsIcon,Clock} from "lucide-react";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {SPEC as DRAWN_SPEC} from "../../../lib/programmes/drawn/spec.generated.ts";
@@ -11,6 +11,7 @@ import {canSetUp,hrefOf,menuOf,roleLabel,type RoleId} from "../../../lib/program
 import {W} from "../../../lib/programmes/drawn/words";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {showDate,showTime} from "../../../lib/facility-profile";
+import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {iconOf} from "./icons";
 import {Bars,Card,Empty,Head,Kv,NotConnected,Pill,Timeline,cx} from "./parts";
@@ -86,16 +87,29 @@ export function ReportsPage({role}:{role:RoleId}){
  </Frame>;
 }
 
+/** Notifications: the signed-in person's own M37 inbox in the drawn table, with Mark all read and one Mark read per row. */
 export function NoticesPage(){
  const lang=useLang(),w=W[lang];
+ const inbox=useM37Inbox();
+ const fr=lang!=="en";
+ const [problem,setProblem]=useState("");
+ const unread=inbox.items.some(x=>!x.read);
+ const off=inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.");
  return <Frame area="notices">
   <Head icon="bell" title={w.notifications} sub={w.notificationsSub}>
    <Link className="button-secondary b" href={hrefOf("settings")}><SettingsIcon aria-hidden="true"/><span>{w.settings}</span></Link>
-   <button type="button" className="button-secondary b" disabled title={w.notifyNote}><CheckCheck aria-hidden="true"/><span>{w.markAll}</span></button>
+   <button type="button" className="button-secondary b" disabled={inbox.phase!=="ready"||!unread} onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}><CheckCheck aria-hidden="true"/><span>{w.markAll}</span></button>
   </Head>
-  <NotConnected lang={lang} why={w.notifyNote}/>
-  <div className="cx-card"><div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.when}</th><th scope="col">{w.message}</th><th scope="col">{w.priority}</th></tr></thead><tbody/></table></div>
-   <Empty text={lang==="en"?"No notification.":"Aucune notification."}/></div>
+  {problem&&<p className="note" role="alert">{problem}</p>}
+  <div className="cx-card"><div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{w.when}</th><th scope="col">{w.message}</th><th scope="col">{w.priority}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
+   <tbody>{inbox.phase==="ready"?inbox.items.map(n=><tr key={n.id}>
+    <td data-l={w.when}>{m37When(n.at)}</td>
+    <td data-l={w.message}>{n.read?n.title:<b>{n.title}</b>}</td>
+    <td data-l={w.priority}><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?"Urgent":n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></td>
+    <td>{n.link?<Link className="button-secondary b" href={n.link} onClick={()=>void inbox.ack(n.id)}><Eye aria-hidden="true"/><span>{fr?"Ouvrir":"Open"}</span></Link>
+     :!n.read&&<button type="button" className="button-secondary b" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}><Eye aria-hidden="true"/><span>{fr?"Marquer lu":"Mark read"}</span></button>}</td></tr>):null}</tbody></table></div>
+   {inbox.phase==="ready"?(!inbox.items.length&&<Empty text={fr?"Aucune notification.":"No notification."}/>)
+    :inbox.phase==="loading"?<Empty text={fr?"Chargement…":"Loading…"}/>:<p className="note" role="alert">{off}</p>}</div>
  </Frame>;
 }
 

@@ -50,6 +50,7 @@ export const REFUSAL_LABELS:Record<string,Pair>={
  referral_already_used:p("This referral already belongs to another specialty episode.","Cette référence appartient déjà à un autre épisode de spécialité."),
  stale_version:p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer."),
  malformed_request:p("The request was not understood. Nothing was saved.","La demande n'a pas été comprise. Rien n'a été enregistré."),
+ internal_error:p("The specialty service could not finish the request. Check the record before you try again.","Le service de spécialité n'a pas pu terminer la demande. Vérifiez le dossier avant de réessayer."),
  integrity_violation:p("The record conflicts with existing data. Nothing was changed.","Le dossier est en conflit avec des données existantes. Rien n'a été modifié."),
  specialty_database_unavailable:p("The specialty database is unavailable. Nothing was saved.","La base de données de spécialité est indisponible. Rien n'a été enregistré."),
  module_not_authorized:p("The specialty module is not authorized at this deployment.","Le module de spécialité n'est pas autorisé sur ce déploiement."),

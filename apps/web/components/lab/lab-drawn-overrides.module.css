@@ -122,3 +122,7 @@
 .host:global(.dw-6) :global(.page) h2{font-weight:700;color:var(--text)}
 .host:global(.dw-6) :global(.page) h3{color:var(--text)}
 .host:global(.dw-6) :global(.row),.host:global(.dw-6) :global(.row) :is(b,small,span){line-height:normal}
+/* Drawn table cells: 13px, normal line height (app had 14px/20px, rows 37px against the drawing's 33px). */
+.host:global(.dw-6) .table :is(td,th){line-height:normal}
+.host:global(.dw-6) .table td{font-size:13px}
+.host:global(.dw-6) :global(.tile),.host:global(.dw-6) :global(.tile) :is(b,span,small){line-height:normal}

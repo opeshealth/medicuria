@@ -38,6 +38,26 @@ type Ward={wardId:string;ward:string;name:string;free:number;occupied:number};
 type BedMeta={evs:string;iso:string;cohort:string;acuity:string;expectedDischarge:string};
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;evs:string|null;reserved:boolean;meta:BedMeta;metaRevision:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** The active diagnoses of a stay (M05 lineage, GET /api/v1/clinical/encounters/{id}/diagnoses through /api/diagnoses/proxy/lineage). */
+export type StayDx="reading"|"unread"|string[];
+export function activeDiagnoses(body:unknown):string[]|null{
+ const o=body&&typeof body==="object"?body as Record<string,unknown>:null;
+ const list=o&&Array.isArray(o.diagnoses)?o.diagnoses:o&&Array.isArray(o.items)?o.items:null;
+ if(!list)return null;
+ return (list.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]).filter(d=>{const st=String(d.status??"ACTIVE").toUpperCase();return st==="ACTIVE"||st==="CONFIRMED";})
+  .map(d=>{const name=typeof d.display==="string"&&d.display?d.display:typeof d.text==="string"?d.text:"";const code=typeof d.code==="string"?d.code:"";return name&&code?name+" ("+code+")":name||code;}).filter(Boolean);
+}
+/** Reads the diagnoses of at most 30 stays, once each; a refusal or failure is "unread", never "none". */
+function useStayDiagnoses(encounters:readonly string[]):Record<string,StayDx>{
+ const [out,setOut]=useState<Record<string,StayDx>>({});
+ const key=encounters.slice(0,30).join(",");
+ useEffect(()=>{const ids=key?key.split(","):[];const c=new AbortController();
+  for(const id of ids){if(!UUID.test(id))continue;setOut(o=>id in o?o:{...o,[id]:"reading"});
+   void fetch("/api/diagnoses/proxy/lineage/"+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal})
+    .then(async r=>{const v=r.status===200?activeDiagnoses(await r.json().catch(()=>null)):null;if(!c.signal.aborted)setOut(o=>({...o,[id]:v??"unread"}));},()=>{if(!c.signal.aborted)setOut(o=>({...o,[id]:"unread"}));});}
+  return()=>c.abort();},[key]);
+ return out;
+}
 const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 function parseVisits(body:unknown):Visit[]|null{
  const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
@@ -66,7 +86,7 @@ const TEXT={
   summary:"Summary for the patient",fuDate:"Follow-up date",sign:"Sign discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",
   notBuilt:"Not built yet: the theatre list and the death record are other modules' pages (theatre is a gated module), not drawn for the doctor here.",tasksWhat:"your tasks",me:"Me",due:"Due",
   dueW:"Due",lateW:"Late",doneW:"Done",notWired:"Not connected yet: this drawn command is not wired to the beds service in this round.",
-  noDetail:"Not connected yet: the record number, diagnosis, latest vital signs and state are not sent with the list.",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed",
+  noDetail:"Not connected yet: the record number and latest vital signs are not sent with the list.",dxUnread:"Diagnoses could not be read.",dxNone:"No diagnosis recorded",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed",
   noteSaved:"Ward round note saved as a draft note on the visit.",writeNoteFirst:"Write the ward round note first.",refused:"Not recorded: ",saved:"Saved.",
   taskWhat:"What needs doing",taskTo:"Give to",taskDue:"Due",taskPriority:"Priority",taskAssign:"Assign task",taskSaved:"Task given to {n}.",needTask:"Write what to do, choose who does it and when it is due.",
   noPolicy:"No active task category is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task categories could not be read.",
@@ -92,7 +112,7 @@ const TEXT={
   summary:"Résumé pour le patient",fuDate:"Date de suivi",sign:"Signer la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",
   notBuilt:"Pas encore construit : le programme opératoire et l’acte de décès sont des pages d’autres modules (le bloc est un module soumis à autorisation), non dessinées ici pour le médecin.",tasksWhat:"vos tâches",me:"Moi",due:"Échéance",
   dueW:"À faire",lateW:"En retard",doneW:"Fait",notWired:"Pas encore relié : cette commande dessinée n’est pas encore branchée sur le service des lits.",
-  noDetail:"Pas encore relié : le n° de dossier, le diagnostic, les dernières constantes et l’état ne sont pas envoyés avec la liste.",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit",
+  noDetail:"Pas encore relié : le n° de dossier et les dernières constantes ne sont pas envoyés avec la liste.",dxUnread:"Les diagnostics n’ont pas pu être lus.",dxNone:"Aucun diagnostic enregistré",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit",
   noteSaved:"Note de tournée enregistrée comme brouillon sur la visite.",writeNoteFirst:"Écrivez d’abord la note de tournée.",refused:"Non enregistré : ",saved:"Enregistré.",
   taskWhat:"Ce qu’il faut faire",taskTo:"La confier à",taskDue:"Échéance",taskPriority:"Priorité",taskAssign:"Confier la tâche",taskSaved:"Tâche confiée à {n}.",needTask:"Écrivez quoi faire, choisissez qui le fait et l’échéance.",
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",
@@ -259,6 +279,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
  if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>{sub===3?<AdmissionAssessmentDrawn lang={lang}/>:sub===4?<TransferCoordinationDrawn lang={lang}/>:undefined}</GenericDrawn><div className={cx.end}/></Page>;
+ const dx=useStayDiagnoses(visits.map(v=>v.encounterId));
+ const dxText=(id:string)=>{const d=dx[id];return d===undefined||d==="reading"?"…":d==="unread"?<span className={cx.why}>{t.dxUnread}</span>:d.length?d.join("; "):t.dxNone;};
  const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   <Links label={t.pageButtons}><Btn primary tall icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn></Links>
@@ -293,7 +315,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
      {list.map(v=><tr key={v.encounterId}>
       <td>{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/></td>
       <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></td><td>{daysSince(v.startedAt,now)??"—"}</td>
-      <td><span aria-hidden="true">—</span></td><td><span aria-hidden="true">—</span></td>
+      <td>{dxText(v.encounterId)}</td><td><span aria-hidden="true">—</span></td>
       <td>{v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
       <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>setDrawer({kind:"stay",v})}>{t.open}</Btn></span></td>
      </tr>)}
@@ -311,7 +333,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   <div className={cx.end}/>
   {drawer?.kind==="stay"&&<Drawer title={where(drawer.v)} onClose={()=>setDrawer(null)} lang={lang}>
    <PatientWho who={who[drawer.v.patientId]} lang={lang}/><div className={cx.gap10}/>
-   <Detail lang={lang} rows={[[t.diagnosis,"—"],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,"—"],[t.nurse,"—"]]}/><span className={cx.why}>{t.noDetail}</span>
+   <Detail lang={lang} rows={[[t.diagnosis,dxText(drawer.v.encounterId)],[t.day,String(daysSince(drawer.v.startedAt,now)??"—")],[t.vitals,"—"],[t.nurse,"—"]]}/><span className={cx.why}>{t.noDetail}</span>
    <div className={cx.gap10}/>
    <Field id="ip-note" label={t.note}><textarea id="ip-note" className={cx.in} placeholder={t.notePh} value={noteText} onChange={e=>setNoteText(e.target.value)}/></Field>
    {showTask&&<><div className={cx.gap10}/>

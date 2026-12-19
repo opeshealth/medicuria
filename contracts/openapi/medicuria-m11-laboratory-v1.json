@@ -1122,6 +1122,158 @@
     ]
    }
   },
+  "/api/v1/clinical/lab/results/submissions": {
+   "get": {
+    "operationId": "listPendingAnalyzerResults",
+    "summary": "Analyser results waiting for review: inbound submissions still ENTERED (newest first, at most 200), patients in the caller scope only; read-only",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "post": {
+    "operationId": "submitInboundLabResult",
+    "summary": "Inbound contract for the analyzer gateway (M36): idempotent per source message, source-attributed, held for verification",
+    "x-required-capability": "lab:result_submit",
+    "x-outbox-events": [
+     "lab.result.entered"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "accessionNo",
+         "analyteCode",
+         "observedAt",
+         "sourceMessageId",
+         "sourceSystem",
+         "testCode",
+         "value",
+         "valueKind"
+        ],
+        "properties": {
+         "accessionNo": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "analyteCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "analyzerCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "methodCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "observedAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "sourceMessageId": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "sourceSystem": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "testCode": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "unit": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "value": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "valueKind": {
+          "type": "string",
+          "enum": [
+           "QUANTITY",
+           "TEXT",
+           "NOT_PERFORMED"
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/critical": {
    "get": {
     "operationId": "listCriticalNotifications",
@@ -3984,121 +4136,6 @@
          "note": {
           "type": "string",
           "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/results/submissions": {
-   "post": {
-    "operationId": "submitInboundLabResult",
-    "summary": "Inbound contract for the analyzer gateway (M36): idempotent per source message, source-attributed, held for verification",
-    "x-required-capability": "lab:result_submit",
-    "x-outbox-events": [
-     "lab.result.entered"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "accessionNo",
-         "analyteCode",
-         "observedAt",
-         "sourceMessageId",
-         "sourceSystem",
-         "testCode",
-         "value",
-         "valueKind"
-        ],
-        "properties": {
-         "accessionNo": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "analyteCode": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "analyzerCode": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "methodCode": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "observedAt": {
-          "type": "string",
-          "format": "date-time"
-         },
-         "sourceMessageId": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "sourceSystem": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "testCode": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "unit": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "value": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "valueKind": {
-          "type": "string",
-          "enum": [
-           "QUANTITY",
-           "TEXT",
-           "NOT_PERFORMED"
-          ]
          }
         }
        }

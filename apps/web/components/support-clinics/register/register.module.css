@@ -13,7 +13,7 @@
 .lnk{color:inherit;text-decoration:none}
 .state{margin:0 0 10px;font-size:13.5px}
 .bad{color:var(--danger)}
-.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:30;max-width:92vw;padding:11px 20px;border-radius:8px;background:var(--navy);color:var(--surface)}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:var(--layer-toast);max-width:92vw;padding:11px 20px;border-radius:8px;background:var(--navy);color:var(--surface)}
 .plain{list-style:none;margin:0;padding:0}
 .tabs button{min-height:44px}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
@@ -33,7 +33,7 @@
 @media print{.toast{display:none}}
 
 .glass{position:relative;isolation:isolate}
-.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
 .glass :global(.cx-card),.glass :global(.cx-kpi){background-color:rgba(255,255,255,.55)}
 @media print{.glass::before{display:none}}
 .root :global(.bars)>div>b{display:inline;height:auto;background:none;border-radius:0;font-weight:600;font-size:13px;white-space:nowrap;text-align:right}

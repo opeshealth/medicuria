@@ -8,24 +8,25 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {Lang,Row} from "./kit";
 import {s} from "./kit";
 
-/** Medicine names for product references: one read of the approved formulary (the same read as the pharmacy screens). */
+/** Medicine names for product references: one read of the formulary (the same read as the pharmacy screens). Every status is read so a
+ * reference to a superseded version still shows its name; product codes (the pick list) come from APPROVED entries only. */
 export type MedicineDetailInfo={permittedUse:string;route:string;formulation:string;restrictions:string[]};
 type MedicineRead={names:Record<string,string>;details:Record<string,MedicineDetailInfo>};
 let medicineRead:Promise<MedicineRead|null>|null=null;
 function readMedicines(){
  if(!medicineRead)medicineRead=(async()=>{try{
-  type Page={items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
+  type Page={items?:{id:string;status?:string;productCode?:string;productDisplayEn?:string;formulation?:string;route?:string;permittedUse?:string;restrictions?:string[]}[];total?:number};
   const items:NonNullable<Page["items"]>=[];
   for(let page=0;page<50;page++){
-   const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+   const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    const p=r.ok?await r.json() as Page:null;
    if(!p||!Array.isArray(p.items)){medicineRead=null;return null;}
    items.push(...p.items);
    if(p.items.length<100||(typeof p.total==="number"&&items.length>=p.total))break;
   }
   const detailOfEntry=(e:NonNullable<Page["items"]>[number]):MedicineDetailInfo=>({permittedUse:s(e.permittedUse),route:s(e.route),formulation:s(e.formulation),restrictions:Array.isArray(e.restrictions)?e.restrictions.map(String).filter(Boolean):[]});
-   return {names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode?[[e.productCode.toLowerCase(),n]]:[])];})),
-    details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
+   return {names:Object.fromEntries(items.flatMap(e=>{const n=(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"");return [[s(e.id).toLowerCase(),n],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),n]]:[])];})),
+    details:Object.fromEntries(items.flatMap(e=>[[s(e.id).toLowerCase(),detailOfEntry(e)],...(e.productCode&&s(e.status)==="APPROVED"?[[e.productCode.toLowerCase(),detailOfEntry(e)]]:[])]))};
  }catch{medicineRead=null;return null;}})();
  return medicineRead;
 }

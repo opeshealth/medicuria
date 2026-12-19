@@ -22,6 +22,7 @@ import {Busy,Fail,Nothing,StatProvider,useStat} from "../../../statistics/ui";
 import {durationText,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCommand,useMass,type Casualty,type Level} from "./ed-m29";
 import {edForm} from "./ed-forms";
+import {useThroughput} from "./useEdAdt";
 import {useEd,useTrEd} from "./ed-context";
 
 /** CSV the drawing's way: semicolons, a byte-order mark for Excel, and a leading quote in front of anything a spreadsheet would run as a formula. */
@@ -135,6 +136,8 @@ function ReportsBody(){
  const stages=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"].map(s=>[t[("st"+s) as keyof typeof t] as string,queue.filter(r=>r.stage===s).length] as [string,number]).filter(x=>x[1]);
  const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
  const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
+ const flow=useThroughput(true,1);
+ const flowBars:[string,number][]=flow&&typeof flow==="object"?([[tr("Admitted","Admis"),flow.admissions],[tr("Discharged","Sortis"),flow.discharged],[tr("Transferred out","Transférés"),flow.transfersOut],[tr("Died","Décédés"),flow.deceased]] as [string,number|null][]).filter((x):x is [string,number]=>x[1]!==null):[];
  const ncOut=tr("Outcomes, arrival mode and sex are not in the triage queue, and no emergency service records them yet.","L’issue, le mode d’arrivée et le sexe ne sont pas dans la file de triage, et aucun service des urgences ne les enregistre encore.");
  const late=queue.filter(r=>!["HANDED_OVER","CLOSED"].includes(r.stage)).map(r=>[nameOf(r.patientId),waitMinutes(r.arrivedAt,now)??0] as [string,number]).filter(x=>x[1]>=60).sort((a,b)=>b[1]-a[1]).slice(0,8);
  return <>
@@ -149,7 +152,7 @@ function ReportsBody(){
    <Card title={tr("Arrivals by mode","Arrivées par mode")} id="rp-mode"><NotConnected why={ncOut}/></Card>
    <Card title={tr("By priority","Par priorité")} id="rp-prio"><Bars items={byPrio} empty={t.nothingHere}/></Card>
    <Card title={tr("By stage","Par étape")} id="rp-stage"><Bars items={stages} empty={t.nothingHere}/></Card>
-   <Card title={tr("Outcomes","Issues")} id="rp-out"><NotConnected why={ncOut}/></Card>
+   <Card title={tr("Outcomes","Issues")} id="rp-out">{flow&&typeof flow==="object"?<><Bars items={flowBars} empty={t.nothingHere}/><Fnote>{tr("Today, whole hospital (bed service). Emergency-only outcomes are not separated.","Aujourd’hui, tout l’hôpital (service des lits). Les issues des seules urgences ne sont pas séparées.")}</Fnote></>:flow===null?<Busy/>:<NotConnected why={flow==="denied"?tr("Your role may not read how stays ended.","Votre rôle ne peut pas lire l’issue des séjours."):tr("The bed service did not answer.","Le service des lits n’a pas répondu.")}/>}</Card>
    <Card title={tr("Waiting beyond target now","Attente au-delà de la cible")} id="rp-late">
     <Bars items={late} fmt={v=>durationText(v,L)} empty={t.nothingHere}/><Fnote>{tr("Patients waiting an hour or more. The hospital's target times are not connected here.","Patients en attente depuis une heure ou plus. Les délais cibles de l’hôpital ne sont pas reliés ici.")}</Fnote></Card>
    <Card title={tr("By sex","Par sexe")} id="rp-sex"><NotConnected why={ncOut}/></Card></Grid>

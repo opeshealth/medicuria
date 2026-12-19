@@ -92,7 +92,7 @@ test("drawn parts: outlined title box, two-column patient table, two signature a
  assert.match(renderHtml(patientNode([["Patient","A"],["Record no.","B"]],"a4","en")),/<div><span>Patient<\/span><b>A<\/b><\/div><div><span>Record no\.<\/span><b>B<\/b><\/div>/);
  const signs=renderHtml(signsNode("a4","fr"));assert.ok(signs.includes("Établi par")&&signs.includes("Signature et cachet")&&signs.includes("Nom, signature, date"));
  assert.ok(renderHtml(signsNode("a4","en")).includes("Prepared by"));
- assert.ok(LETTERHEAD_CSS.includes(".mc-lh-title{")&&LETTERHEAD_CSS.includes("border-left:6px solid var(--navy,#073656)"),"outlined title box");
+ assert.ok(LETTERHEAD_CSS.includes(".mc-lh-title{")&&LETTERHEAD_CSS.includes("border:1px solid var(--navy,#073656)"),"outlined title box"); // updated 2026-12-19: drawn 1px outline all round (0f2fef2be)
  assert.ok(LETTERHEAD_CSS.includes(".mc-lh-who{display:grid;grid-template-columns:1fr 1fr;"),"two-column patient table");
  assert.ok(LETTERHEAD_CSS.includes(".mc-lh-wm{")&&LETTERHEAD_CSS.includes("opacity:.06"),"pale seal watermark");
  assert.match(LETTERHEAD_CSS,/@page\{@bottom-right\{content:"Page " counter\(page\) " \/ " counter\(pages\)/,"page numbers at print time");

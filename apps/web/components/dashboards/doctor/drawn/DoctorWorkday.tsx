@@ -98,7 +98,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
      {r.href?<Btn primary icon={ListChecks} href={r.href}>{t.openAction}</Btn>:r.patient&&<span data-row-actions=""><PatientTaskLink screen="M01-S03" patient={r.patient} className={cx.sm+" "+cx.p}>{t.openAction}</PatientTaskLink></span>}
     </li>)}</ol>;})()}
   </Card>
-  <div className={cx.acts}><Btn icon={Plane} why={t.noLeave}>{t.leave}</Btn></div>
+  <div className={cx.acts}><Btn icon={Plane} href="/workforce/my-profile?tab=leave">{t.leave}</Btn></div>
   <div className={cx.gap10}/>
   <Card icon={Users} title={t.soFar} id="wd-sofar">
    <ul className={cx.tiles} data-n="3" aria-label={t.soFar}>

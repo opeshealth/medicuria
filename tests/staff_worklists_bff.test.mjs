@@ -56,7 +56,9 @@ test("contracts document both staff worklists with a total",()=>{
  const m09=JSON.parse(readFileSync(new URL("../contracts/openapi/medicuria-m09-medication-administration-v1.json",import.meta.url),"utf8"));
  const m05=JSON.parse(readFileSync(new URL("../contracts/openapi/medicuria-m05-note-signature-worklist-v1.json",import.meta.url),"utf8"));
  const w=m09.paths["/api/v1/clinical/medication-administration-worklist"].get,n=m05.paths["/api/v1/clinical/notes/awaiting-signature"].get;
- for(const op of [w,n]){assert.deepEqual(op.parameters.map(p=>p.name),["page","size"]);assert.ok(op.responses["200"].content["application/json"].schema.required.includes("total"));}
+ // Updated 2026-12-19: the note worklist also takes scope=signed-today (V513, 34905b711), the notes the caller signed today.
+ assert.deepEqual(n.parameters.find(p=>p.name==="scope")?.schema?.enum,["signed-today"]);
+ for(const op of [w,n]){assert.deepEqual(op.parameters.map(p=>p.name).filter(x=>x!=="scope"),["page","size"]);assert.ok(op.responses["200"].content["application/json"].schema.required.includes("total"));}
  assert.equal(w["x-capability"],"medication:read");assert.equal(n["x-capability"],"note.read");
  const java=readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteSignatureWorklistHttpHandler.java",import.meta.url),"utf8");
  assert.ok(java.includes('PATH="/api/v1/clinical/notes/awaiting-signature"')&&java.includes('"note.read"'));

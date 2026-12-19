@@ -554,7 +554,7 @@ function ReportsPage(){
 
 // ---------------- Users & Roles, Settings ----------------
 function UsersPage(){const {say}=useSay();return <p>{say("Staff accounts are managed by the hospital administrator, not at the pharmacy.","Les comptes du personnel sont gérés par l’administrateur de l’hôpital, pas à la pharmacie.")}</p>;}
-const RULE_KINDS:[string,string,string][]=[["CONTROLLED_PRODUCTS","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"]];
+const RULE_KINDS:[string,string,string][]=[["PRODUCT_CONTROL","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"]];
 function ConfigReviewForm({r,done}:{r:{configId:string;status:string};done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [dec,setDec]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
  return <>{r.status==="PROPOSED"?<><Field label={say("Decision","Décision")}><select value={dec} onChange={e=>setDec(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option><option value="1">{say("Approve","Approuver")}</option><option value="0">{say("Reject","Rejeter")}</option></select></Field>
@@ -583,10 +583,33 @@ function SettingsProposeForm({done}:{done:(m:string)=>void}){
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{const body=pharmacySettingBody(kind,f),key=keyOf(),source=(f.source??"").trim();if(!body||!/^[A-Z0-9_.-]{2,80}$/.test(key)||source.length<3||source.length>400)return setErr(say("Check the values: list entries in capital letters, numbers of at least 1, and a source.","Vérifiez les valeurs : éléments en majuscules, nombres d’au moins 1, et une source."));
    void post("config/"+kind,{key,body,sourceCitation:source}).then(x=>x.ok?done(say("Proposed. Another person approves.","Proposé. Une autre personne approuve.")):setErr(serverMessage(x.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
+/** One pharmacy setting in words (never a raw key such as DEFAULT): the list entries, the release times, the medicine's control limits or the hours. */
+const MOVE_WORDS:Record<string,[string,string]>={RECEIPT:["Receipt","Réception"],RETURN:["Return","Retour"],ADJUST_IN:["Adjustment in","Ajustement positif"],ADJUST_OUT:["Adjustment out","Ajustement négatif"]};
+const STAT_WORDS:Record<string,[string,string]>={TRACER_MEDICINES:["Tracer medicines","Médicaments traceurs"],LOSS_REASONS:["Adjustment reasons that are losses","Motifs d’ajustement qui sont des pertes"],RELEASE_WAIT_HOURS:["Stuck in release after","Bloquée en libération après"],MOVEMENT_WAIT_HOURS:["Movement request waiting too long after","Demande de mouvement en attente trop longue après"]};
+export function durationWords(sec:number,lang:"en"|"fr"):string{
+ const fr=lang==="fr";const parts:[number,string,string][]=[[86400,"day","jour"],[3600,"hour","heure"],[60,"minute","minute"],[1,"second","seconde"]];
+ const out:string[]=[];let r=Math.max(0,Math.floor(sec));
+ for(const [n,en,f] of parts){const q=Math.floor(r/n);if(q>0){out.push(q+" "+(fr?f:en)+(q>1?"s":""));r-=q*n;}if(out.length===2)break;}
+ return out.length?out.join(fr?" et ":" and "):(fr?"0 seconde":"0 seconds");
+}
+export function ruleWords(kind:string,r:Row,lang:"en"|"fr",med:(code:unknown)=>string):string{
+ const fr=lang==="fr";const say=(en:string,f:string)=>fr?f:en;let b:Record<string,unknown>|null=null;
+ try{const v=typeof r.body==="string"?JSON.parse(r.body):r.body;b=v&&typeof v==="object"?v as Record<string,unknown>:null;}catch{b=null;}
+ const key=s(r.configKey);
+ const codes=Array.isArray(b?.codes)?(b!.codes as unknown[]).map(c=>kind==="STATISTICS"&&key==="TRACER_MEDICINES"?med(c):stateLabel(String(c),lang)).join(", "):"";
+ if(kind==="RELEASE_TIMING"&&b){const a=Number(b.unconfirmedExceptionSeconds),e=Number(b.escalationSeconds);
+  return say("Unconfirmed release becomes an exception after ","Une libération non confirmée devient une exception après ")+(Number.isFinite(a)?durationWords(a,lang):"—")+say("; escalated after ","; escalade après ")+(Number.isFinite(e)?durationWords(e,lang):"—");}
+ if(kind==="PRODUCT_CONTROL"&&b)return med(key)+" · "+(b.controlled===true?say("controlled","contrôlé"):say("not controlled","non contrôlé"))+" · "+(b.witnessRequired===true?say("witness required","témoin requis"):say("no witness","sans témoin"))+" · "+say("at most ","au plus ")+s(b.maxDispenseQuantity)+" "+s(b.unit);
+ if(kind==="STATISTICS"&&b&&typeof b.hours==="number"){const w=STAT_WORDS[key];return (w?say(w[0],w[1]):key)+" "+b.hours+" "+say(b.hours===1?"hour":"hours",b.hours===1?"heure":"heures");}
+ const head=kind==="MOVEMENT_REASONS"&&MOVE_WORDS[key]?say(MOVE_WORDS[key][0],MOVE_WORDS[key][1])+": ":kind==="STATISTICS"&&STAT_WORDS[key]?say(STAT_WORDS[key][0],STAT_WORDS[key][1])+": ":"";
+ if(codes)return head+codes;
+ return key&&key!=="DEFAULT"?stateLabel(key,lang):say("Whole pharmacy","Toute la pharmacie");
+}
 function SettingsPage(){
  const {lang,say}=useSay();const {toast}=useIo();const drawer=useDrawer();const [tick,setTick]=useState(0);
  const reads=RULE_KINDS.map(([k])=>useRead<Row[]>("config/"+k,tick)); // fixed list: same hooks every render
- const rows=reads.every(r=>r!==null)?RULE_KINDS.flatMap(([k,en,fr],i)=>(rowsOf(reads[i])??[]).map(r=>({k,group:say(en,fr),rule:(()=>{try{const b=typeof r.body==="string"?JSON.parse(r.body):r.body;return Array.isArray(b?.codes)?b.codes.map((c:unknown)=>stateLabel(String(c),lang)).join(", "):s(r.configKey);}catch{return s(r.configKey);}})(),st:s(r.status)==="ACTIVE"?"In use":"Waiting for review",id:s(r.configId)||k+s(r.configKey)+s(r.version),configId:s(r.configId),status:s(r.status)}))):null;
+ const med=useMedicineNames(lang);
+ const rows=reads.every(r=>r!==null)?RULE_KINDS.flatMap(([k,en,fr],i)=>(rowsOf(reads[i])??[]).map(r=>({k,group:say(en,fr),rule:ruleWords(k,r,lang,med),st:s(r.status)==="ACTIVE"?"In use":"Waiting for review",id:s(r.configId)||k+s(r.configKey)+s(r.version),configId:s(r.configId),status:s(r.status)}))):null;
  const done=(m:string)=>{drawer.close();toast(m);setTick(n=>n+1);};
  return <><p style={{marginBottom:14}}>{say("Pharmacy rules (second check, witness, reasons) are set by the hospital administrator.","Les règles de la pharmacie (second contrôle, témoin, motifs) sont définies par l’administrateur de l’hôpital.")}</p>
   <Bar><B icon={Plus} primary onClick={()=>drawer.open({title:say("Propose a pharmacy rule","Proposer une règle de pharmacie"),body:<SettingsProposeForm done={done}/>})}>{say("Propose a change","Proposer un changement")}</B></Bar>

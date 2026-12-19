@@ -31,6 +31,12 @@ info:
     subtracted.
 
 
+    **Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with
+    optional cap, BRACKETS on gross); rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET
+    /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges`
+    and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.
+
+
     **Idempotency / concurrency.** Every POST needs `Idempotency-Key` (replays return the stored response); transitions carry `expectedVersion`
     (mismatch is `409 stale_version`).'
 servers:
@@ -2711,6 +2717,295 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /contracts:
+    get:
+      operationId: contracts
+      summary: Contracts
+      description: Requires `m24:staff_read`. Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts
+        ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: expiringWithinDays
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /credentials:
+    get:
+      operationId: credentials
+      summary: Credentials
+      description: Requires `m24:staff_read`. Licences, registrations, certificates, qualifications and specialities with expiry. `kind` is a
+        comma-separated list of those kinds; `expiringWithinDays` (0..3650) keeps VERIFIED credentials expiring on or before today+N, already-expired
+        included. No writes.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: expiringWithinDays
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /badges:
+    get:
+      operationId: badges
+      summary: Badges
+      description: Requires `m24:staff_read`. Badge state per person (`status` ISSUED or REVOKED, `issuedAt`, `revokedAt` from the badge audit
+        trail, `revision`). The badge code and its hash are never returned. No writes.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/account-link:
+    get:
+      operationId: accountLink
+      summary: Account link
+      description: Requires `m24:staff_read`. Whether the staff record is linked to a sign-in account (`linked`) and the latest link request for
+        its staff number. The account reference is never returned. No writes.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /roster-revisions:
+    get:
+      operationId: rosterRevisions
+      summary: Roster revisions
+      description: Requires `m24:roster_read`. Rosters after their first revision (revision > 1) with reviewer and note. Cover between colleagues
+        is `GET /roster-swaps`. No writes.
+      parameters:
+      - name: departmentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:roster_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /attendance/imports:
+    get:
+      operationId: attendanceImports
+      summary: Attendance imports
+      description: 'Requires a read permission checked in the service. Attendance device imports, one row per import command: `importedAt`, `importedBy`,
+        `records`, `skipped`, `approved`, `disputed`, `fromDate`, `toDate`. Requires `m24:attendance_review` or `m24:attendance_capture`. Derived
+        from the capture audit trail; no writes.'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /overtime:
+    get:
+      operationId: overtimeList
+      summary: Overtime list
+      description: Requires `m24:roster_read`. Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then
+        AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:roster_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /visitors/passes:
     post:
       operationId: issueVisitorPass

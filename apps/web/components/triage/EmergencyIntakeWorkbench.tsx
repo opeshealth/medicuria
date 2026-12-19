@@ -5,7 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,Plus,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
+import {Ambulance,ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,Plus,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -15,17 +15,16 @@ import {setPatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
-const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
-const ARRIVAL_ORDER=["WALK_IN","REFERRAL","TRANSFER","APPOINTMENT"] as const;
+const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"] as const;
+const ARRIVAL_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as const;
 const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
-/** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. Ambulance is drawn but the server's closed set has no such
- *  channel yet, so it is listed switched off with the reason (no other value is sent in its place). */
+/** 10-emergency drawn select order: Walk-in, Ambulance, Referral, Transfer, Appointment. */
 const DRAWN_ORDER=["WALK_IN","AMBULANCE","REFERRAL","TRANSFER","APPOINTMENT"] as const;
 type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
 type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
 type FieldError="dob"|"age"|"name";
 type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
-const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
+const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,AMBULANCE:Ambulance,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
 const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
 const CONCERN_PRESETS:Record<Locale,readonly string[]>={
  en:["Chest pain","Shortness of breath","Trauma / injury","Fever / suspected sepsis","Altered mental status","Severe abdominal pain"],
@@ -34,7 +33,7 @@ const CONCERN_PRESETS:Record<Locale,readonly string[]>={
 const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
 const dict={
  en:{title:"Emergency intake",language:"Language",
-  arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
+  arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",AMBULANCE:"Ambulance",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
   birth:"Date of birth",birthNames:{UNKNOWN:"Unknown",ESTIMATED_AGE:"Estimated age",KNOWN:"Known"} as Record<Birth,string>,
   name:"Name (optional)",nameHint:"Leave empty if unknown",dob:"Date of birth",dobHint:"YYYY-MM-DD",age:"Estimated age (years)",lang2:"Patient's preferred language",
   submit:"Register emergency arrival",sending:"Registering…",
@@ -45,11 +44,11 @@ const dict={
   errDob:"Enter a real date as YYYY-MM-DD, not in the future.",errAge:"Enter a whole number of years from 0 to 130.",errName:"Use 200 characters or fewer.",
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
   e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival.",
-  dKnown:"Already registered? Choose the record",dKnownWhy:"Not connected: choosing an existing record at arrival needs the intake service to accept a record.",dArrival:"Arrival mode",ambulance:"Ambulance",ambulanceWhy:"Not connected: the intake service does not take Ambulance as an arrival mode yet.",
+  dKnown:"Already registered? Choose the record",dKnownWhy:"Not connected: choosing an existing record at arrival needs the intake service to accept a record.",dArrival:"Arrival mode",
   dName:"Name (leave empty if unknown)",dSex:"Sex (leave empty until examined)",male:"Male",female:"Female",dSexWhy:"Not connected: the intake service does not take the sex yet; it is recorded at triage.",
   dAge:"Estimated age (years)",dConcern:"Presenting concern",dKin:"Accompanying person",dKinWhy:"Not connected: the intake service does not store an accompanying person yet.",dSubmit:"Register arrival"},
  fr:{title:"Admission en urgence",language:"Langue",
-  arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
+  arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",AMBULANCE:"Ambulance",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
   birth:"Date de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Connue"} as Record<Birth,string>,
   name:"Nom (facultatif)",nameHint:"Laisser vide si inconnu",dob:"Date de naissance",dobHint:"AAAA-MM-JJ",age:"Âge estimé (années)",lang2:"Langue préférée du patient",
   submit:"Enregistrer l’arrivée en urgence",sending:"Enregistrement…",
@@ -60,7 +59,7 @@ const dict={
   errDob:"Saisissez une date réelle au format AAAA-MM-JJ, non future.",errAge:"Saisissez un nombre entier d’années entre 0 et 130.",errName:"200 caractères au maximum.",
   retry:"Renvoyer la demande initiale",next:"Enregistrer un autre patient",reconcile:"Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée.",
-  dKnown:"Déjà enregistré ? Choisir le dossier",dKnownWhy:"Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.",dArrival:"Mode d’arrivée",ambulance:"Ambulance",ambulanceWhy:"Non relié : le service d’admission ne prend pas encore « Ambulance » comme mode d’arrivée.",
+  dKnown:"Déjà enregistré ? Choisir le dossier",dKnownWhy:"Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.",dArrival:"Mode d’arrivée",
   dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Homme",female:"Femme",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
   dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
@@ -86,7 +85,9 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  const locked=busy||pending!==null||done!==null;
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!locked)setF(s=>({...s,[k]:v}));};
  const body=()=>{
-  const name=f.name.trim();const out:Record<string,unknown>={commandId:uuidV4(),arrivalMode:f.arrival,birthInformation:f.birth,language:embedded?lang:f.lang};
+  const name=f.name.trim();const out:Record<string,unknown>={commandId:uuidV4(),arrivalMode:f.arrival,birthInformation:f.birth};
+  // The drawn (embedded) form has no patient-language field: send none, so Reception records the real one later. The staff screen language is never patient data.
+  if(!embedded)out.language=f.lang;
   if(name)out.legalName=name;
   if(f.birth==="KNOWN")out.dateOfBirth=f.dob.trim();
   if(f.birth==="ESTIMATED_AGE")out.estimatedAgeYears=Number(f.age);
@@ -174,7 +175,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <label><span>{t.dKnown}</span><select name="known" disabled title={t.dKnownWhy} aria-describedby="ei-nc"><option value="">—</option></select></label>
     <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>
-     {DRAWN_ORDER.map(x=>x==="AMBULANCE"?<option key={x} value="" disabled title={t.ambulanceWhy}>{t.ambulance}</option>:<option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
+     {DRAWN_ORDER.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
     <label htmlFor="ei-name"><span>{t.dName}</span><input id="ei-name" name="name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
     <label><span>{t.dSex}</span><select name="sex" disabled title={t.dSexWhy} aria-describedby="ei-nc"><option value="">—</option><option>{t.male}</option><option>{t.female}</option></select></label>
     <label htmlFor="ei-age"><span>{t.dAge}</span><input id="ei-age" name="age" type="number" min={0} max={130} step={1} inputMode="numeric" value={f.age} autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined}

@@ -18,13 +18,13 @@ export const LAB_PAGE_ROUTES:Record<LabPage,string>={
 export const LAB_CONFIG_ROUTE="/workforce/laboratory/laboratory-orders?view=settings";
 
 const en={
- title:{results:"Results",analyser:"Analyser results",sendout:"Sent out tests",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
- sub:{results:"Validate, release, call critical values and correct a report.",analyser:"Results sent by the machines. Check each one before it enters the patient record.",sendout:"Tests the laboratory sends to outside laboratories, and the results that come back.",patients:"Find a patient to see their requests, samples and results.",
-  catalog:"Tests the laboratory offers, the sample needed, price and expected time.",
+ title:{results:"Results",analyser:"Analyser results",sendout:"Tests sent to outside laboratories",patients:"Patients",catalog:"Test catalog",qc:"Quality control",equipment:"Equipment",reagents:"Reagents and inventory",reports:"Reports",team:"Team and tasks",settings:"Laboratory settings",stock:"Stock requests"} as Record<LabPage,string>,
+ sub:{results:"Validate, release, call critical values and correct a report.",analyser:"Results sent by the machines. Check each one before it enters the patient record.",sendout:"From the request to the reviewed result in the patient record.",patients:"Find a patient to see their requests, samples and results.",
+  catalog:"Everything the laboratory can do. A change is proposed with its source and approved by a second person.",
   qc:"Run the daily controls before patient samples; a failed control stops that analyzer.",
   equipment:"State of each machine, faults and planned maintenance.",
   reagents:"Laboratory stock with lot and expiry. Requests go to the hospital store.",
-  reports:"What the laboratory did, by section, priority and time taken.",
+  reports:"Pick a report and a period. Every report can be printed or exported.",
   team:"Seen by the laboratory Major: who works when, and who does what. Each technician sees their own tasks and hours.",
   settings:"Each hospital sets these; nothing is fixed in the program.",
   stock:"Laboratory requests to the stock office, and where each one stands."} as Record<LabPage,string>,
@@ -117,13 +117,13 @@ const en={
   stockNewInSystem:"New request in the stock system",stockOpenSystem:"Open the stock requests",
 };
 const fr:typeof en={
- title:{results:"Résultats",analyser:"Résultats des automates",sendout:"Analyses envoyées à l’extérieur",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
- sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",analyser:"Résultats envoyés par les appareils. À vérifier un par un avant qu’ils n’entrent dans le dossier du patient.",sendout:"Analyses que le laboratoire envoie à des laboratoires extérieurs, et résultats qui reviennent.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
-  catalog:"Examens proposés par le laboratoire, l’échantillon demandé, le prix et le délai prévu.",
+ title:{results:"Résultats",analyser:"Résultats des automates",sendout:"Analyses envoyées à des laboratoires extérieurs",patients:"Patients",catalog:"Catalogue des analyses",qc:"Contrôle qualité",equipment:"Équipements",reagents:"Réactifs et stock",reports:"Rapports",team:"Équipe et tâches",settings:"Paramètres du laboratoire",stock:"Demandes de stock"},
+ sub:{results:"Valider, libérer, appeler pour les valeurs critiques et rectifier un rapport.",analyser:"Résultats envoyés par les appareils. À vérifier un par un avant qu’ils n’entrent dans le dossier du patient.",sendout:"De la demande au résultat vérifié dans le dossier du patient.",patients:"Trouver un patient pour voir ses demandes, ses échantillons et ses résultats.",
+  catalog:"Tout ce que le laboratoire sait faire. Une modification est proposée avec sa source et approuvée par une deuxième personne.",
   qc:"Passez les contrôles du jour avant les échantillons des patients ; un contrôle en échec arrête cet analyseur.",
   equipment:"État de chaque appareil, pannes et maintenance prévue.",
   reagents:"Stock du laboratoire avec lot et péremption. Les demandes partent au magasin de l’hôpital.",
-  reports:"Ce que le laboratoire a fait, par section, priorité et délai.",
+  reports:"Choisissez un rapport et une période. Chaque rapport peut être imprimé ou exporté.",
   team:"Vu par le Major du laboratoire : qui travaille quand, et qui fait quoi. Chaque technicien voit ses propres tâches et horaires.",
   settings:"Chaque hôpital les règle ; rien n’est figé dans le programme.",
   stock:"Demandes du laboratoire au magasin, et où en est chacune."},

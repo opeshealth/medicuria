@@ -8,3 +8,15 @@
 .timeline small{display:block;font-size:13px;color:var(--muted)}
 .steps{margin:0 0 12px;padding-left:20px;font-size:16px;line-height:1.5}
 @media(max-width:700px){.timeline>li{flex-wrap:wrap;gap:8px}}
+/* Visual pass 19 Dec (drawing 3 rendered .g4 sheet): card head = 32px icon tile (radius 8, light blue) + title, 1px rule under it, 12px below;
+   screen tabs = bordered pill buttons with an icon and the count, the chosen one navy-filled (Incidents: "Open (2)"). */
+.cardHead.cardHead{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}
+.cardTitle.cardTitle{display:flex;align-items:center;gap:10px;flex:1;margin:0;color:var(--navy)}
+.cardTile{width:32px;height:32px;flex:none;border-radius:8px;background:var(--selected-bg);color:var(--navy);display:grid;place-items:center}
+.cardTile svg{width:18px;height:18px}
+.pillTabs.pillTabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:0;margin:0 0 12px}
+.pillTab.pillTab{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);box-shadow:none}
+.pillTab.pillTab svg{width:15px;height:15px}
+.pillTab.pillTab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--on-action)}
+.pillTab.pillTab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:767px){.pillTab.pillTab{min-height:48px}}

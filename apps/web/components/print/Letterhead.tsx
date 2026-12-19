@@ -37,6 +37,6 @@ export function PrintTitle({title,paper="a4",lang,...meta}:{title:string;paper?:
 }
 export function PrintPatient({rows,paper="a4",lang}:{rows:[string,string][];paper?:Paper;lang:PrintLang}){return toReact(patientNode(rows,paper,lang));}
 export function PrintSigns({paper="a4",lang}:{paper?:Paper;lang:PrintLang}){return toReact(signsNode(paper,lang));}
-export function PrintFooter({model,paper="a4",lang,printedAt,printedBy}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null}){
- return toReact(footNode(model,paper,lang,{printedAt,printedBy}));
+export function PrintFooter({model,paper="a4",lang,printedAt,printedBy,copyNumber,checkCode}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null}){
+ return toReact(footNode(model,paper,lang,{printedAt,printedBy,copyNumber,checkCode}));
 }

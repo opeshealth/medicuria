@@ -241,7 +241,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   <BatchSupplyTabs lang={lang} batchId={batchId} moves={moves||[]}/>
   <Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),s(d.quantity)+" "+s(d.unit),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:locations},stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
-   <NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["The pharmacy service has no read for the supplier directory, purchase orders and receipts, or purchase cost and margin of a medicine.","Le service de la pharmacie n’a aucune lecture de l’annuaire des fournisseurs, des commandes et réceptions, ni du coût d’achat et de la marge d’un médicament."]}/>
+   <NotConnected lang={lang} parts={[["Supplier and receipt","Fournisseur et réception"],["Price","Prix"]]} reason={["Procurement orders and goods received notes do not yet record which batch they delivered, and no service gives the purchase cost or margin of a medicine.","Les bons de commande et de réception n’enregistrent pas encore le lot livré, et aucun service ne donne le coût d’achat ni la marge d’un médicament."]}/>
  </div>;
 }
 
@@ -402,7 +402,7 @@ export function InteractionListPage({lang}:{lang:Lang}){
   void (async()=>{try{
    const map:Record<string,string>={};
    for(let page=0;page<50;page++){
-    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+    const r=await fetch("/api/content/proxy/formulary?size=100&page="+page,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
     const body=r.ok?await r.json() as {items?:Row[];total?:number}:null;
     if(!body||!Array.isArray(body.items))return;
     for(const e of body.items){const nm=s(e.productDisplayEn)||s(e.productDisplayFr)||s(e.productCode);if(nm)map[s(e.id).toLowerCase()]=nm+(e.formulation?" · "+s(e.formulation):"");}

@@ -68,6 +68,7 @@ META = {
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
     ("GET", "/qc-runs"): ("listQcRuns", "Quality-control runs of the facility, newest first (V512)", "lab:read", []),
     ("POST", "/qc-runs"): ("recordQcRun", "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given", "lab:result_enter", ["lab.qc.recorded"]),
+    ("GET", "/results/submissions"): ("listPendingAnalyzerResults", "Analyser results waiting for review: inbound submissions still ENTERED (newest first, at most 200), patients in the caller scope only; read-only", "lab:read", []),
     ("GET", "/analyzers"): ("listAnalyzers", "Registered analyzers with their latest QC outcome and recent equipment events (V512)", "lab:read", []),
     ("POST", "/analyzers"): ("registerAnalyzer", "Register an analyzer of this laboratory", "lab:config_propose", ["lab.analyzer.registered"]),
     ("POST", "/analyzers/{id}/fault"): ("reportAnalyzerFault", "Record an analyzer fault; an unusable machine leaves service", "lab:result_enter", ["lab.equipment.event"]),

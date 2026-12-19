@@ -7,10 +7,11 @@
  * "Not connected" panel with its reason. No sample value from the drawing is ever shown. Contracts: docs/drawings/contracts-needed/5-pharmacy.yaml.
  */
 import Link from "next/link";
-import {useState,type ReactNode} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,Receipt,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime} from "../../../lib/facility-profile";
+import {useCurrencyCode} from "../../../lib/facility-currency";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
 
@@ -21,8 +22,8 @@ const list=(v:unknown):Row[]=>Array.isArray(v)?v.filter(r=>r&&typeof r==="object
 const day=(v:unknown)=>{const t=s(v);if(!t)return "—";try{return showTime(t,{part:"date"});}catch{return t;}};
 type Pair=[string,string];
 
-const SUPPLY_REASON:Pair=["The pharmacy service has no read for the supplier directory, purchase orders, goods received notes, purchase cost or selling price yet.",
- "Le service de la pharmacie n’a encore aucune lecture de l’annuaire des fournisseurs, des bons de commande, des bons de réception, du coût d’achat ni du prix de vente."];
+const SUPPLY_REASON:Pair=["Procurement orders and goods received notes do not yet record which medicine or batch they were for, and no service gives a purchase cost or selling price. The supplier profile shows the recorded suppliers, orders and receipts.",
+ "Les bons de commande et de réception n’enregistrent pas encore le médicament ni le lot concerné, et aucun service ne donne de coût d’achat ni de prix de vente. La fiche fournisseur montre les fournisseurs, commandes et réceptions enregistrés."];
 
 /** The drawing's tab bar of a record page (tabbar360): one button per tab, the current one primary. */
 export function TabBar360<K extends string>({lang,label,tabs,active,onChange}:{lang:Lang;label:Pair;tabs:[K,LucideIcon,Pair][];active:K;onChange:(k:K)=>void}){
@@ -76,30 +77,57 @@ const SUP_TABS:[SK,LucideIcon,Pair][]=[["info",Building2,["Business information"
  ["claims",Undo2,["Returns and claims","Retours et réclamations"]],["docs",Files,["Documents","Documents"]]];
 /** The head of pharmacy's money tabs (drawing: shown only when HEAD()), placed after Purchase orders. */
 const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","Solde et paiements"]],["invoices",Receipt,["Invoices","Factures"]],["receipts",ReceiptText,["Receipts","Reçus"]]];
-/** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<reference>. Every tab keeps its drawn card and columns; no supplier read exists yet. */
+/** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
+ * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
+ * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,
+ * payment receipts and supplier documents keep their drawn tables with the "Not connected" panel: procurement records no product or
+ * payment against a supplier yet. */
 /** `accounts`: the viewer holds the head-of-pharmacy permission (pharmacy.stock.approve), checked on the server by the page that renders this. */
+type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[]}|"denied"|"failed"|null;
+const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n=Number(minor);const c=s(cur)||fallback||"";if(minor===null||minor===undefined||!Number.isFinite(n)||!c)return "—";
+ try{const f=new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
 export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
- const kv=(items:Pair[])=><Card title={p(SUP_TABS[0][2])}>{items.map(k=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{k[0]==="Legal name"?supplier:"—"}</b></div>)}</Card>;
- const tbl=(title:Pair,head:Pair[],none:Pair)=><Card title={p(title)}><Table lang={lang} head={head} none={none} rows={[]}/></Card>;
+ const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();
+ useEffect(()=>{let live=true;setRead(null);(async()=>{const {call,OperationsError}=await import("../../../lib/facility-configuration/api");
+  try{const B="M21/procurement/office/";const [sups,orders,receipts,invoices]=await Promise.all([call<Row[]>(B+"suppliers?limit=100"),call<Row[]>(B+"orders?limit=100"),call<Row[]>(B+"receipts?limit=100"),accounts?call<Row[]>(B+"invoices?limit=100"):Promise.resolve([] as Row[])]);
+   const key=supplier.trim().toLowerCase();const sup=list(sups).find(r=>s(r.supplierId).toLowerCase()===key||s(r.title).trim().toLowerCase()===key)??null;
+   const id=sup?s(sup.supplierId).toLowerCase():key;const mine=(r:Row)=>s(r.supplierRef).toLowerCase()===id;
+   if(live)setRead({sup,orders:list(orders).filter(mine),receipts:list(receipts).filter(mine),invoices:list(invoices).filter(mine)});}
+  catch(e){if(live)setRead(e instanceof OperationsError&&(e.status===403||e.status===401)?"denied":"failed");}})();return ()=>{live=false;};},[supplier,accounts]);
+ const ok=read&&typeof read==="object"?read:null;const sup=ok?.sup??null;
+ const stateWord=(v:unknown)=>s(v).replace(/_/g," ").toLowerCase()||"—";
+ const kv=(items:[Pair,string][])=><Card title={p(SUP_TABS[0][2])}>{items.map(([k,v])=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{v||"—"}</b></div>)}</Card>;
+ const tbl=(title:Pair,head:Pair[],none:Pair,rows:ReactNode[][]=[])=><Card title={p(title)}><Table lang={lang} head={head} none={none} rows={rows}/></Card>;
+ const orderRows=(ok?.orders??[]).map(o=>[s(o.purchaseRef)||"—",day(o.orderedAt),s(o.title)||"—",dash(lang),stateWord(o.state??o.status)]);
  const body:Record<SK,ReactNode>={
-  info:kv([["Legal name","Raison sociale"],["What they supply","Ce qu’il fournit"],["Address","Adresse"],["Tax number (NIU)","Numéro fiscal (NIU)"],["Status","État"],["Batches supplied","Lots fournis"]]),
-  contacts:tbl(["Contacts","Contacts"],[["Person","Personne"],["Role","Rôle"],["Telephone","Téléphone"],["Email","E-mail"]],["No contact","Aucun contact"]),
+  info:kv([[["Legal name","Raison sociale"],sup?s(sup.title):supplier],[["What they supply","Ce qu’il fournit"],""],[["Address","Adresse"],""],[["Tax number (NIU)","Numéro fiscal (NIU)"],""],
+   [["Status","État"],sup?stateWord(sup.status):""],[["Batches supplied","Lots fournis"],ok?String(ok.receipts.length):""]]),
+  contacts:tbl(["Contacts","Contacts"],[["Person","Personne"],["Role","Rôle"],["Telephone","Téléphone"],["Email","E-mail"]],["No contact","Aucun contact"],
+   sup&&(s(sup.phone)||s(sup.email))?[[s(sup.title)||"—","—",s(sup.phone)||"—",s(sup.email)||"—"]]:[]),
   products:tbl(["Every product supplied","Tous les produits fournis"],[["Medicine","Médicament"],["Batches","Lots"],["In stock","En stock"]],["No product","Aucun produit"]),
-  history:<Card title={say("Supply history","Historique des livraisons")}><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistrée"]} rows={[]}/></Card>,
-  expected:tbl(["Next expected supplies","Prochaines livraisons attendues"],[["Order","Commande"],["Due","Échéance"],["Medicines","Médicaments"],["State","État"]],["Nothing expected","Rien d’attendu"]),
-  orders:tbl(["Purchase orders","Bons de commande"],[["Order","Commande"],["Date","Date"],["Medicine","Médicament"],["Quantity","Quantité"],["State","État"]],["No order","Aucune commande"]),
+  history:<Card title={say("Supply history","Historique des livraisons")}><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistrée"]}
+   rows={(ok?.receipts??[]).map(r=>[s(r.purchaseRef)||"—",s(r.receiptRef)||"—",dash(lang),s(r.supplierTitle)||s(sup?.title)||"—",day(r.receivedAt),s(r.accepted)||"0"])}/></Card>,
+  expected:tbl(["Next expected supplies","Prochaines livraisons attendues"],[["Order","Commande"],["Due","Échéance"],["Medicines","Médicaments"],["State","État"]],["Nothing expected","Rien d’attendu"],
+   (ok?.orders??[]).filter(o=>s(o.state??o.status)==="ORDERED"&&!s(o.receiptRef)).map(o=>[s(o.purchaseRef)||"—",dash(lang),s(o.title)||"—",stateWord(o.state??o.status)])),
+  orders:tbl(["Purchase orders","Bons de commande"],[["Order","Commande"],["Date","Date"],["Medicine","Médicament"],["Quantity","Quantité"],["State","État"]],["No order","Aucune commande"],orderRows),
   claims:tbl(["Returns and claims","Retours et réclamations"],[["Batch","Lot"],["Medicine","Médicament"],["Problem","Problème"],["State","État"]],["No return or claim","Aucun retour ni réclamation"]),
-  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map(k=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>—</b></div>)}</Card>
+  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{i===0&&ok&&ok.invoices.length?money(ok.invoices.reduce((n,v)=>n+Number(v.amountMinor??0),0),ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
    {tbl(["Payments","Paiements"],[["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],["No payment","Aucun paiement"])}</>,
-  invoices:tbl(["Invoices","Factures"],[["Invoice","Facture"],["Order","Commande"],["Received note","Bon de réception"],["Amount","Montant"],["Paid","Payé"],["Due","Dû"],["State","État"]],["No invoice","Aucune facture"]),
+  invoices:tbl(["Invoices","Factures"],[["Invoice","Facture"],["Order","Commande"],["Received note","Bon de réception"],["Amount","Montant"],["Paid","Payé"],["Due","Dû"],["State","État"]],["No invoice","Aucune facture"],
+   (ok?.invoices??[]).map(v=>[s(v.invoiceRef)||"—",s(v.purchaseRef)||"—",dash(lang),money(v.amountMinor,v.currency,lang,cur),dash(lang),dash(lang),stateWord(v.matchState??v.matchstate)])),
   receipts:tbl(["Payment receipts","Reçus de paiement"],[["Receipt","Reçu"],["Invoice","Facture"],["Amount","Montant"],["",""]],["No receipt","Aucun reçu"]),
   docs:tbl(["Documents","Documents"],[["Document","Document"],["Valid until","Valide jusqu’au"],["State","État"]],["No document","Aucun document"])};
+ const unread:SK[]=["products","claims","money","receipts","docs"];
  return <div className={css.page} data-pharmacy-page="supplier" lang={lang}>
   <h1>{say("Supplier profile","Fiche fournisseur")}</h1>
   <div className={css.bar}><Link className={css.b} href={screenPath("M22-S01")}><ArrowLeft aria-hidden="true"/><span>{say("Back to Inventory","Retour à l’inventaire")}</span></Link><b>{supplier}</b></div>
   <TabBar360<SK> lang={lang} label={["Supplier profile","Fiche fournisseur"]} active={t} onChange={setT} tabs={accounts?[...SUP_TABS.slice(0,6),...HEAD_TABS,...SUP_TABS.slice(6)]:SUP_TABS}/>
+  {read===null&&<p className={css.g} role="status">{say("Loading…","Chargement…")}</p>}
   {body[t]}
-  {gap(lang,[[ "Supplier profile","Fiche fournisseur"]])}
+  {read==="denied"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["Your role does not hold the procurement read permission (m21:read) the supplier records need.","Votre rôle n’a pas la permission de lecture des achats (m21:read) que demandent les fiches fournisseurs."]}/>}
+  {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
+  {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
+  {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}
  </div>;
 }

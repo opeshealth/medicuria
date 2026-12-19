@@ -50,7 +50,7 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
    <Kpis items={[
     {label:t("run.staffPaid"),value:last?last.staffCount:"—",icon:Users,href:payHref("staff")},
     {label:t("home.netLatest"),value:last?`${showMoney(last.totalNet,lang)} ${String(last.currency).trim()}`:"—",icon:Wallet,href:payHref("runs")},
-    {label:t("run.employerCharges"),value:"—",icon:Building2,href:payHref("declarations")},
+    {label:t("run.employerCharges"),value:last&&last.totalEmployerCharges!==undefined?`${showMoney(last.totalEmployerCharges,lang)} ${String(last.currency).trim()}`:"—",icon:Building2,href:payHref("declarations")},
     {label:t("home.waiting"),value:ready?waiting:"—",icon:Clock,tone:waiting>0?"warn":undefined,href:payHref("approvals")}]}/>
    <div className="home2"><div>
     <DwCard title={t("home.thisMonth")}>

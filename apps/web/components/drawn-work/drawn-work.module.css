@@ -141,7 +141,6 @@
 :global(.dw-13).root :global(.cx-card),:global(.dw-14).root :global(.cx-card),:global(.dw-13) .root :global(.cx-card),:global(.dw-14) .root :global(.cx-card){line-height:normal}
 
 /* 7-stock-office.html .hero>.b{flex:1}: the home actions share the row equally (drawing 217px each at 1366; the app left them at content width, 200/170px). W4, 18 Dec */
-:global(.dw-7) :global(.hero)>:global(.b){flex:1 1 0
 /* 7-stock-office.html .hero>.b{flex:1}: the home actions share the row equally (drawing 217px each at 1366; the app kept them at content
  * width, 200/170px, because .b is flex:none above). W4, 18 Dec. */
 .root.root:global(.dw-7) :global(.hero)>:global(.b){flex:1 1 0%}
@@ -163,3 +162,15 @@
 :global(.dw-14).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
 :global(.dw-14).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:32px}
 @media(max-width:700px){:global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}
+/* drawing 13 case tabs (.ptabs button): the drawing leaves the browser's button font size, 13.33px (measured at 375 and 1366); the app inherited 14px */
+:global(.dw-13).root :global(.ptabs) button{font-size:13.3333px}
+/* drawing 13 dialogs (#box), measured on New set, Start a cycle, Daily test, Biological test at 375 and 1366:
+   the drawing's #box is ".page.cx", a 560px sheet on the right, full height, padding 22px 24px (375: the full screen); the app's box had no
+   page classes and fell to the centred 860px box, padding 18px, line-height 24px. Title 17px/700 normal line (app 600/28px), labels normal line (app 20px).
+   Fields 14px as drawn (app 16px); kept at 16px on phones so the page does not zoom on focus. Field border stays #64748B (drawing #CBD2D5 is 1.5:1, under WCAG 1.4.11). */
+:global(.dw-13).root :global(#box){position:absolute;right:0;left:auto;top:0;bottom:0;width:560px;max-width:100%;height:auto;margin:0;padding:22px 24px;overflow:auto;line-height:normal}
+:global(.dw-13).root :global(#box)[style*="max-width"]{width:980px}
+:global(.dw-13).root :global(#box) h2{font-weight:700;line-height:normal}
+:global(.dw-13).root :global(#box) label{line-height:normal}
+:global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:14px}
+@media(max-width:700px){:global(.dw-13).root :global(#box) :is(input,select,textarea){font-size:16px}}

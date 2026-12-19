@@ -2,8 +2,8 @@
 /**
  * The drawn "Notifications" screen (When, Message, Priority, Open; Settings, Mark all read), shared by the emergency and director workspaces.
  * It reads the signed-in person's own inbox (the operations M37 connector) and acknowledges one message at a time with its own Idempotency-Key,
- * kept until the server answers. Urgent messages cannot be turned off; the delivery choices have no read or write for the person, so the
- * Settings page is drawn read only with the reason. A message links only to a page inside /workforce.
+ * kept until the server answers. Urgent messages cannot be turned off; the Settings page reads and saves the
+ * person's own per-type delivery choices (M37 notification-preferences). A message links only to a page inside /workforce.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Bell,CheckCheck,Settings,Eye,Mail} from "lucide-react";
@@ -11,6 +11,7 @@ import {StateMessage} from "../kit";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {showTime} from "../../../lib/facility-profile";
+import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {Btn,Card,Crumb,Empty,Head,NotConnected,Pill,SetupPage,Table,useTr,type SetSection} from "./dw";
 
 type Item={id:string;title:string;severity:string;read:boolean;createdAt:string|null;deepLink:string|null};
@@ -80,9 +81,9 @@ export function NotificationsView({sub}:{sub?:string}){
   :phase==="unavailable"?{kind:"unavailable" as const,message:tr("Your notifications could not be read. Nothing was changed.","Vos notifications n’ont pas pu être lues. Rien n’a été modifié."),onRetry:reload,retryLabel:tr("Try again","Réessayer")}:null;
 
  if(view==="settings"){
-  const off=tr("Not connected: your delivery choices have no read or write for you yet, so nothing can be changed here.","Non relié : vos choix de réception n’ont pas encore de lecture ni d’écriture pour vous ; rien ne peut être changé ici.");
+  const off=tr("Each choice is saved as soon as you change it.","Chaque choix est enregistré dès que vous le changez.");
   const sections:SetSection[]=[
-   {id:"off",name:tr("Messages you can turn off","Messages désactivables"),icon:Mail,desc:tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immédiat."),rows:[{k:"ordinary",label:tr("Ordinary messages","Messages ordinaires"),help:tr("Shown in your notifications.","Affiché dans vos notifications."),type:"toggle",value:true}]},
+   {id:"off",name:tr("Messages you can turn off","Messages désactivables"),icon:Mail,desc:tr("Choose what you receive. Changes apply at once.","Choisissez ce que vous recevez. Effet immédiat."),rows:[{k:"ordinary",label:tr("Ordinary messages","Messages ordinaires"),help:tr("Shown in your notifications.","Affiché dans vos notifications."),type:"info",info:<M37PrefToggles lang={tr("en","fr")==="fr"?"fr":"en"}/>}]},
    {id:"urgent",name:tr("Urgent messages","Messages urgents"),icon:Bell,desc:tr("Urgent: cannot be turned off.","Urgent : toujours actif."),rows:[{k:"urgent",label:tr("Urgent messages","Messages urgents"),help:tr("Urgent: cannot be turned off.","Urgent : toujours actif."),type:"lock"}]},
   ];
   return <>

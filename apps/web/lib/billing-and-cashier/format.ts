@@ -4,7 +4,7 @@ export function formatMinor(minor: number | string | bigint, digits: number, cur
  const abs = String(minor).replace("-", "");
  const d = Math.max(0, Math.min(4, Math.trunc(digits)));
  const padded = abs.padStart(d + 1, "0");
- const whole = padded.slice(0, padded.length - d).replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? " " : ",");
+ const whole = padded.slice(0, padded.length - d).replace(/\B(?=(\d{3})+(?!\d))/g, " "); // thousands grouped by a narrow space in both languages, as drawn ("5 000 FCFA"; SI/ISO 80000-1 grouping)
  const frac = d > 0 ? padded.slice(padded.length - d) : "";
  const sep = lang === "fr" ? "," : ".";
  return (neg ? "-" : "") + whole + (frac ? sep + frac : "") + (currency ? " " + currency : "");

@@ -154,6 +154,17 @@ public class Api {
  @GetMapping("/runs/{id}/reconciliation") public ResponseEntity<Map<String,Object>> reconciliation(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(payroll.getReconciliation(actor(j),id));}
  @PostMapping("/runs/{id}/reconcile") public ResponseEntity<Object> reconcile(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PayrollService.Transition b,@AuthenticationPrincipal Jwt j){return out(payroll.reconcile(actor(j),key(k),id,req(b)));}
 
+ // ---- read-only lists for the HR screens: permission-checked, facility scoped by RLS, no writes
+ @GetMapping("/contracts") public ResponseEntity<Map<String,Object>> contracts(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(required=false)Integer expiringWithinDays,
+   @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(staff.listContracts(actor(j),staffId,status,expiringWithinDays,page,size));}
+ @GetMapping("/credentials") public ResponseEntity<Map<String,Object>> credentials(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String kind,@RequestParam(required=false)String status,
+   @RequestParam(required=false)Integer expiringWithinDays,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(staff.listCredentials(actor(j),staffId,kind,status,expiringWithinDays,page,size));}
+ @GetMapping("/badges") public ResponseEntity<Map<String,Object>> badges(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(staff.listBadges(actor(j),status,page,size));}
+ @GetMapping("/staff/{id}/account-link") public ResponseEntity<Map<String,Object>> accountLink(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(staff.accountLink(actor(j),id));}
+ @GetMapping("/roster-revisions") public ResponseEntity<Map<String,Object>> rosterRevisions(@RequestParam(required=false)UUID departmentId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listRosterRevisions(actor(j),departmentId,status,page,size));}
+ @GetMapping("/attendance/imports") public ResponseEntity<Map<String,Object>> attendanceImports(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listAttendanceImports(actor(j),page,size));}
+ @GetMapping("/overtime") public ResponseEntity<Map<String,Object>> overtimeList(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listOvertime(actor(j),staffId,status,page,size));}
+
  // ---- visitor gate passes: reception issues, the gate attendant looks up and checks in/out by the pass code
  @PostMapping("/visitors/passes") public ResponseEntity<Object> issueVisitorPass(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody VisitorService.IssueRequest b,@AuthenticationPrincipal Jwt j){return out(visitors.issuePass(actor(j),key(k),req(b)));}
  @GetMapping("/visitors/passes/{code}") public ResponseEntity<Map<String,Object>> findVisitorPass(@PathVariable String code,@AuthenticationPrincipal Jwt j){return ok(visitors.findPass(actor(j),code));}

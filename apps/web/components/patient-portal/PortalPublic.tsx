@@ -34,8 +34,8 @@ const T={
 };
 export function PortalPublic({initialLocale="en"}:{initialLocale?:Locale}){
  const lang=usePortalLocale(initialLocale),t=T[lang],q=useSearchParams();
- const asked=q.get("screen") as Id|null,screen:Id=asked&&MENU.includes(asked)?asked:"home";
- const href=(id:Id)=>"/portal/public?screen="+id+"&lang="+lang;
+ const asked=q.get("view") as Id|null,screen:Id=asked&&MENU.includes(asked)?asked:"home";
+ const href=(id:Id)=>"/portal/public?view="+id+"&lang="+lang;
  const live=(id:Id,label:string):ReactNode=>LIVE[id]?<Link className="button-primary b" href={LIVE[id]+"?lang="+lang}><Ico name={ICON[id]}/><span>{label}</span></Link>:null;
  const body=screen==="home"?<>
    <Head icon="home" title={t.home[0]} sub={t.home[1]}/>
@@ -51,7 +51,7 @@ export function PortalPublic({initialLocale="en"}:{initialLocale?:Locale}){
   <header className="top" lang={lang}>
    <div className={styles.topin}>
     <span className="brand" data-logo=""><Link href={"/portal?lang="+lang} aria-label={t.title}><Logo height={30}/></Link></span>
-    <div className={styles.tools}><Link className="button-secondary b" href={"/portal/public?screen="+screen+"&lang="+(lang==="fr"?"en":"fr")} hrefLang={lang==="fr"?"en":"fr"}>{lang==="fr"?"English":"Français"}</Link></div>
+    <div className={styles.tools}><Link className="button-secondary b" href={"/portal/public?view="+screen+"&lang="+(lang==="fr"?"en":"fr")} hrefLang={lang==="fr"?"en":"fr"}>{lang==="fr"?"English":"Français"}</Link></div>
    </div>
   </header>
   <nav id="side" aria-label={t.title}>{MENU.map(id=><Link key={id} href={href(id)} className={cx("nav",id===screen&&"on")} aria-current={id===screen?"page":undefined} style={{textDecoration:"none"}}><Ico name={ICON[id]}/><span>{t[id][0]}</span></Link>)}</nav>

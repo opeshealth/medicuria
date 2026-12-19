@@ -1,6 +1,7 @@
 package org.medicuria.hr;
 
 import org.medicuria.hr.domain.StaffIds;
+import org.medicuria.hr.domain.ReadQueries;
 
 import static org.medicuria.hr.Db.m;
 
@@ -361,6 +362,82 @@ public class StaffService {
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
    return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.family_name,c.account_mask,c.status,c.requested_by,c.decided_by,c.decided_at,c.decision_note,c.applied_at,c.version,c.created_at"+f+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
+
+ // ---------------------------------------------------------------- read-only lists (no writes, facility scoped by RLS)
+ private static final Set<String> CONTRACT_STATUSES=Set.of("DRAFT","ACTIVE","SUPERSEDED","ENDED","REJECTED");
+ /**
+  * Contracts with their end dates. {@code expiringWithinDays} keeps ACTIVE contracts whose end date falls between today and today+N
+  * (hospital calendar). The base amount and currency are returned only to holders of COMP_READ.
+  */
+ public Map<String,Object> listContracts(Actor a,UUID staffId,String status,Integer expiringWithinDays,int page,int size){
+  a.require(Perm.STAFF_READ);
+  ReadQueries.page(page,size);
+  ReadQueries.status(status,CONTRACT_STATUSES);
+  Integer within=ReadQueries.withinDays(expiringWithinDays);
+  boolean pay=a.has(Perm.COMP_READ);
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(staffId!=null){w.append(" AND c.staff_id=?");args.add(staffId);}
+   if(status!=null){w.append(" AND c.status=?");args.add(status);}
+   if(within!=null){LocalDate t=today();w.append(" AND c.status='ACTIVE' AND c.effective_to IS NOT NULL AND c.effective_to BETWEEN ? AND ?");args.add(Date.valueOf(t));args.add(Date.valueOf(t.plusDays(within)));}
+   String f=" FROM medicuria_hr.contracts c JOIN medicuria_hr.staff s ON s.id=c.staff_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.contract_version,c.employer_code,c.pay_basis,"+(pay?"c.currency,c.base_amount,":"")+
+    "c.effective_from,c.effective_to,c.status,c.approved_at,c.version,c.created_at"+f+w+" ORDER BY c.effective_to NULLS LAST,c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
+ private static final Set<String> BADGE_STATUSES=Set.of("ISSUED","REVOKED");
+ /** Badge state per person: never the badge code or its hash. Times come from the badge audit trail. */
+ public Map<String,Object> listBadges(Actor a,String status,int page,int size){
+  a.require(Perm.STAFF_READ);
+  ReadQueries.page(page,size);
+  ReadQueries.status(status,BADGE_STATUSES);
+  return db.scoped(a,()->{
+   String w=status==null?"":status.equals("ISSUED")?" WHERE b.badge_hash IS NOT NULL":" WHERE b.badge_hash IS NULL";
+   String f=" FROM medicuria_hr.staff_badges b JOIN medicuria_hr.staff s ON s.id=b.staff_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class);
+   return db.pageOf(db.rows("SELECT s.id,s.id AS staff_id,s.staff_number,s.given_name,s.family_name,(b.badge_hash IS NOT NULL) AS active,"+
+    "CASE WHEN b.badge_hash IS NOT NULL THEN 'ISSUED' ELSE 'REVOKED' END AS status,b.revision,"+
+    "(SELECT max(e.occurred_at) FROM medicuria_hr.audit_events e WHERE e.aggregate_type='STAFF_BADGE' AND e.aggregate_id=b.staff_id AND e.action='ISSUE') AS issued_at,"+
+    "(SELECT max(e.occurred_at) FROM medicuria_hr.audit_events e WHERE e.aggregate_type='STAFF_BADGE' AND e.aggregate_id=b.staff_id AND e.action='REVOKE') AS revoked_at"+
+    f+w+" ORDER BY s.family_name,s.given_name,s.id LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
+  });
+ }
+ /** Whether a staff record is linked to a sign-in account, and the latest link request for its staff number. The account id is never returned. */
+ public Map<String,Object> accountLink(Actor a,UUID staffId){
+  a.require(Perm.STAFF_READ);
+  return db.scoped(a,()->{
+   Map<String,Object> s=db.one("SELECT id,staff_number,(user_ref IS NOT NULL) AS linked FROM medicuria_hr.staff WHERE id=?",staffId);
+   List<Map<String,Object>> r=db.rows("SELECT id,staff_number,status,requested_at,decided_at,decision_note,version FROM medicuria_hr.account_link_requests "+
+    "WHERE staff_number=? ORDER BY requested_at DESC,id LIMIT 1",s.get("staffNumber"));
+   return m("staffId",s.get("id"),"staffNumber",s.get("staffNumber"),"linked",s.get("linked"),"request",r.isEmpty()?null:r.getFirst());
+  });
+ }
+ private static final Set<String> CREDENTIAL_STATUSES=Set.of("PENDING","VERIFIED","REJECTED","WITHDRAWN");
+ /**
+  * Credentials (licences, registrations, certificates, qualifications, specialities) with their expiry. {@code expiringWithinDays} keeps
+  * VERIFIED credentials whose expiry is on or before today+N, already-expired ones included, so the watch list shows both.
+  */
+ public Map<String,Object> listCredentials(Actor a,UUID staffId,String kindCsv,String status,Integer expiringWithinDays,int page,int size){
+  a.require(Perm.STAFF_READ);
+  ReadQueries.page(page,size);
+  ReadQueries.status(status,CREDENTIAL_STATUSES);
+  List<String> kinds=ReadQueries.kinds(kindCsv);
+  Integer within=ReadQueries.withinDays(expiringWithinDays);
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(staffId!=null){w.append(" AND c.staff_id=?");args.add(staffId);}
+   if(status!=null){w.append(" AND c.status=?");args.add(status);}
+   if(!kinds.isEmpty()){w.append(" AND c.kind IN (").append(String.join(",",Collections.nCopies(kinds.size(),"?"))).append(")");args.addAll(kinds);}
+   if(within!=null){w.append(" AND c.status='VERIFIED' AND c.expires_on IS NOT NULL AND c.expires_on<=?");args.add(Date.valueOf(today().plusDays(within)));}
+   String f=" FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,"+
+    "c.status,c.entered_at,c.decided_at,c.version"+f+w+" ORDER BY c.expires_on NULLS LAST,c.entered_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
 }

@@ -247,6 +247,10 @@ public class SchedulingStore {
    return project(a,rows.get(0));
   });
  }
+ /** Appointment rows joined to their slot (starts_at, ends_at) and resource (resource_id, resource_code); same cell and facility on every join. */
+ static final String APPOINTMENT_PAGE_FROM="p.*,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code FROM medicuria_schedule.appointments p "+
+  "JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+  "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id";
  /** Keyset (cursor) page over the same scoped collections; ordered like list(): newest first, id ascending as the tie-break. */
  public Map<String,Object> page(Actor a,String table,int limit,String cursor){
   a.require("m02:read");
@@ -262,10 +266,12 @@ public class SchedulingStore {
     after=Timestamp.from(Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
    }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Denied("invalid_cursor");}
   }
+  // Appointments carry their slot's start and end and the booked resource (service), so a list can show When and Service without a second read.
+  final String from=table.equals("appointments")?APPOINTMENT_PAGE_FROM:"* FROM medicuria_schedule."+table+" p";
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
-    ?jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",a.cell(),a.facility(),limit+1)
-    :jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? AND ("+order+"<? OR ("+order+"=? AND id>?)) ORDER BY "+order+" DESC,id LIMIT ?",
+    ?jdbc.queryForList("SELECT "+from+" WHERE p.cell_id=? AND p.facility_id=? ORDER BY p."+order+" DESC,p.id LIMIT ?",a.cell(),a.facility(),limit+1)
+    :jdbc.queryForList("SELECT "+from+" WHERE p.cell_id=? AND p.facility_id=? AND (p."+order+"<? OR (p."+order+"=? AND p.id>?)) ORDER BY p."+order+" DESC,p.id LIMIT ?",
       a.cell(),a.facility(),after,after,afterId,limit+1);
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
@@ -301,12 +307,13 @@ public class SchedulingStore {
   }
   Timestamp f=Timestamp.from(from),t=Timestamp.from(to);
   String base="FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+   "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
    "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<? ";
   return scoped(a,()->{
    Long total=jdbc.queryForObject("SELECT count(*) "+base,Long.class,a.cell(),a.facility(),f,t);
    List<Map<String,Object>> rows=after==null
-    ?jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at "+base+"ORDER BY s.starts_at,p.id LIMIT ?",a.cell(),a.facility(),f,t,limit+1)
-    :jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at "+base+"AND (s.starts_at>? OR (s.starts_at=? AND p.id>?)) ORDER BY s.starts_at,p.id LIMIT ?",
+    ?jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code "+base+"ORDER BY s.starts_at,p.id LIMIT ?",a.cell(),a.facility(),f,t,limit+1)
+    :jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code "+base+"AND (s.starts_at>? OR (s.starts_at=? AND p.id>?)) ORDER BY s.starts_at,p.id LIMIT ?",
       a.cell(),a.facility(),f,t,after,after,afterId,limit+1);
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
