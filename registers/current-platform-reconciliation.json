@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-19T07:38:37+00:00",
-  "mainShaInspected": "bf3c570627fc40a3489855e4e9760cfc08cb8cda",
+  "generatedAtUtc": "2026-12-19T08:56:39+00:00",
+  "mainShaInspected": "0c90ef72719eed83fd1b80f21fe8b03becc7b266",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -252,7 +252,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 17,
+      "codeSignals": 18,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -275,7 +275,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 29,
+      "codeSignals": 33,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -301,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 23,
+      "codeSignals": 27,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -425,7 +425,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 16,
+      "codeSignals": 24,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -435,10 +435,10 @@
         "services/clinical-core/db/migration/V496__m10_nursing_task_direction.sql",
         "services/clinical-core/db/migration/V497__m10_nursing_handover_carry_over.sql",
         "services/clinical-core/db/migration/V515__m10_handover_ward_batches_and_notes.sql",
-        "services/clinical-core/db/runtime-authority/R080__m10_nursing_task_policy_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R082__m10_nursing_tasks_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R083__m10_nursing_handovers_runtime_scope.sql"
+        "services/clinical-core/db/migration/V610__m10_handover_todo_items.sql",
+        "services/clinical-core/db/migration/V611__m10_handover_questions.sql",
+        "services/clinical-core/db/migration/V612__m10_handover_stability_marks.sql",
+        "services/clinical-core/db/migration/V613__m10_nursing_task_reminders.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -448,7 +448,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 22,
+      "codeSignals": 24,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -471,7 +471,7 @@
     },
     {
       "id": "M12",
-      "codeSignals": 23,
+      "codeSignals": 27,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
@@ -517,14 +517,16 @@
     },
     {
       "id": "M14",
-      "codeSignals": 6,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
         "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
         "services/operations-core/db/migration/V082__m14_readiness_checklist_emergency.sql",
         "services/operations-core/db/migration/V083__m14_perioperative_records_and_gates.sql",
         "services/operations-core/db/migration/V084__m14_receiver_acknowledgement.sql",
-        "services/operations-core/db/migration/V182__m14_operative_summary_versions.sql"
+        "services/operations-core/db/migration/V182__m14_operative_summary_versions.sql",
+        "services/operations-core/db/migration/V538__m14_cssd_sterilisation.sql",
+        "services/operations-core/db/migration/V539__m14_case_incidents_and_implants.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -534,12 +536,15 @@
     },
     {
       "id": "M15",
-      "codeSignals": 4,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V090__m15_blood_bank_transfusion.sql",
         "services/operations-core/db/migration/V091__m15_compatibility_authority_fence.sql",
         "services/operations-core/db/migration/V210__m15_policy_proposals.sql",
-        "services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql"
+        "services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql",
+        "services/operations-core/db/migration/V600__m15_doctor_blood_requests.sql",
+        "services/operations-core/db/migration/V621__m15_blood_donors_and_collection.sql",
+        "services/operations-core/db/migration/V630__m15_blood_request_lifecycle.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -549,7 +554,7 @@
     },
     {
       "id": "M16",
-      "codeSignals": 9,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
@@ -558,6 +563,7 @@
         "services/referrals-core/db/migration/V006__m16_evidence_issuance.sql",
         "services/referrals-core/db/migration/V007__m16_statistics_settings.sql",
         "services/referrals-core/db/migration/V008__m16_foreign_key_indexes.sql",
+        "services/referrals-core/db/migration/V100__m16_received_referrals_read.sql",
         "services/referrals-core/db/runtime-authority/R001__m16_evidence_issuer_scope.sql",
         "services/referrals-core/db/runtime-authority/R002__m16_policy_named_roles.sql"
       ],
@@ -648,14 +654,15 @@
     },
     {
       "id": "M21",
-      "codeSignals": 6,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
         "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
         "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql",
         "services/operations-core/db/migration/V023__m21_procurement_policy_minimum_quotations.sql",
         "services/operations-core/db/migration/V024__m21_supplier_contracts.sql",
-        "services/operations-core/db/migration/V045__m21_procurement_governed_code_sets.sql"
+        "services/operations-core/db/migration/V045__m21_procurement_governed_code_sets.sql",
+        "services/operations-core/db/migration/V620__m21_supplier_payments_and_documents.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -705,7 +712,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 16,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
         "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
@@ -728,12 +735,13 @@
     },
     {
       "id": "M25",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V017__m25_vehicle_positions.sql",
         "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql",
         "services/operations-core/db/migration/V035__m25_transfer_proofs.sql",
-        "services/operations-core/db/migration/V036__m25_trip_exceptions.sql"
+        "services/operations-core/db/migration/V036__m25_trip_exceptions.sql",
+        "services/operations-core/db/migration/V622__m25_fleet_vehicle_checks_trip_cost_decisions.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
