@@ -29,7 +29,7 @@ public class AdminRequestService {
    db.jdbc.update("INSERT INTO "+S+"admin_requests(request_id,cell_id,facility_id,staff_ref,change_asked,status,requested_by) VALUES (?,?,?,?,?,'SENT',?)",
     id,a.cell(),a.facility(),b.staffRef(),what,a.id());
    db.audit(a,key,"ADMIN_REQUEST",id,"REQUESTED",null,"SENT",m("staffRef",b.staffRef().toString()));
-   return new Reply(201,m("requestId",id,"status","SENT"));
+   return new Reply(201,m("requestId",id.toString(),"status","SENT"));
   });
  }
 
@@ -48,7 +48,7 @@ public class AdminRequestService {
    if(a.id().equals(Db.uuid(r.get("requestedBy"))))throw new Violation("self_approval_denied");
    db.jdbc.update("UPDATE "+S+"admin_requests SET status='CLOSED',closed_by=?,closed_at=?,close_note=?,row_version=row_version+1 WHERE request_id=?",a.id(),db.ts(db.now()),note,id);
    db.audit(a,key,"ADMIN_REQUEST",id,"CLOSED","SENT","CLOSED",m());
-   return new Reply(200,m("requestId",id,"status","CLOSED"));
+   return new Reply(200,m("requestId",id.toString(),"status","CLOSED"));
   });
  }
 }

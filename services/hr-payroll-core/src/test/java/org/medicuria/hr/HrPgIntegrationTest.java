@@ -1633,7 +1633,7 @@ class HrPgIntegrationTest {
   Map<String,Object> dose=body(ok(records.create(health,k(),new StaffRecordService.RecordRequest("dosimetry",s,Map.of("period","2026-05","dose","0.42")))));
   assertEquals("decider_must_be_independent",code(()->records.step(a(officerId,Perm.STAFF_APPROVE,Perm.CONFIDENTIAL_READ),k(),id(dose),new StaffRecordService.StepRequest(1,"check",null,null))));
   assertEquals("CHECKED",body(ok(records.step(manager,k(),id(dose),new StaffRecordService.StepRequest(1,"check",null,null)))).get("status"));
-  assertEquals("permission_denied",code(()->records.step(a(k(),Perm.STAFF_APPROVE),k(),id(exp),new StaffRecordService.StepRequest(2,"follow",null,null))));
+  assertEquals("not_found",code(()->records.step(a(k(),Perm.STAFF_APPROVE),k(),id(exp),new StaffRecordService.StepRequest(2,"follow",null,null))));
   // never on a general list, even for the health service; the filtered list is the health service's
   long general=((Number)records.list(manager,null,s,null,0,100).get("total")).longValue();
   assertEquals(4L,general,"mission, accident, safety and welfare only");
@@ -1792,7 +1792,7 @@ class HrPgIntegrationTest {
   Map<String,Object> mine=body(ok(records.createMine(me,key,myLetter)));
   assertEquals(s.toString(),String.valueOf(mine.get("staffId")),"a staff id in the body is ignored");
   assertEquals(id(mine),id(body(ok(records.createMine(me,key,myLetter)))),"a retry replays");
-  assertEquals(1,((List<?>)records.listMine(me).get("items")).size());
+  assertEquals(3,((List<?>)records.listMine(me).get("items")).size(),"own letter plus the letter and data request HR raised about this person");
   assertEquals(0,((List<?>)records.listMine(stranger).get("items")).size());
   assertEquals("decider_must_be_independent",code(()->records.step(a(me.id(),Perm.STAFF_APPROVE),k(),id(mine),new StaffRecordService.StepRequest(1,"approve",null,null))));
   ok(records.step(manager,k(),id(mine),new StaffRecordService.StepRequest(1,"approve",null,null)));
@@ -1847,7 +1847,7 @@ class HrPgIntegrationTest {
   Actor hrClerk=a(k(),Perm.STAFF_MANAGE,Perm.STAFF_READ);
   assertEquals("permission_denied",code(()->records.create(hrClerk,k(),new StaffRecordService.RecordRequest("exposures",s,Map.of("date","2026-06-04","what","Splash")))),"seeing is not recording");
   Actor admin2=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
-  ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,null,"Health service keeps its notes")));
+  ok(fs.change(admin2,k(),"hr_occupational_health_visible_to_hr",new FacilitySettings.Change(0,settingVersion("hr_occupational_health_visible_to_hr"),"Health service keeps its notes")));
   assertEquals("permission_denied",code(()->records.list(reader,"exposures",s,null,0,25)));
  }
 

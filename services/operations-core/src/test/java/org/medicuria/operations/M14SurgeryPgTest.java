@@ -455,7 +455,7 @@ final class M14SurgeryPgTest {
 
  @Test void cancellationPreservesPreparationAndRoomsCannotDoubleBook(){
   ready();var e=new Env();e.fullConfig();
-  var when=Instant.now().plus(2,ChronoUnit.DAYS);
+  var when=Instant.now().plus(2,ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
   UUID one=e.book("PROC2","NOT_APPLICABLE","ELECTIVE"),two=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
   e.sched(one,"R1",when,1);
   assertEquals("m14_room_turnover_conflict",code(()->e.sched(two,"R1",when.plus(1,ChronoUnit.HOURS),1)));

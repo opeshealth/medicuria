@@ -112,7 +112,7 @@ public class PayRegisters {
  public Reply retireLayout(Actor a,UUID cmd,UUID id,RetireRequest r){
   a.require(Perm.PAYROLL_APPROVE);
   if(r==null)throw new Violation("malformed_request");
-  String why=note(r.reason(),false);
+  String why=note(r.reason(),true);
   return db.command(a,cmd,"BANK_LAYOUT_RETIRE|"+id,r,()->{
    List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.bank_file_layouts WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");

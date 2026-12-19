@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 // M05 clinical notes and diagnoses - NAVIGATION browser evidence (worker w5). SYNTHETIC DATA ONLY.
 // Drives system Chrome through the deploy/synthetic e2e stack: shell group -> module -> screen clicks, deep link, refresh,
 // Back/Forward, single active item and breadcrumb, M04 -> M05 journey with persisted readback, next-task hand-off, unsaved-change
@@ -58,8 +59,7 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function shellLang(page, lang) {
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await setShellLanguage(page, lang);
 }
 // Exactly one active sidebar item, pointing at the screen, and a breadcrumb ending with the screen's catalog label.
 async function assertActive(page, screen, lang) {

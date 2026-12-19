@@ -28,12 +28,12 @@ nl "$OUT/issuer/service_clients"; touch "$OUT/seed/ops_grants.txt"; nl "$OUT/see
 if ! grep -q '^medicuria-synthetic-m18-privacy|' "$OUT/issuer/service_clients"; then
   S=$(hex)
   printf 'medicuria-synthetic-m18-privacy|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$S" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
-  printf "export MEDICURIA_PORTAL_PRIVACY_CLIENT_SECRET='%s'\n" "$S" >> "$OUT/portal-core/service.env"
+  printf '[ -z "${MEDICURIA_PORTAL_PRIVACY_BASE_URL:-}" ] || export MEDICURIA_PORTAL_PRIVACY_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
 fi
 if ! grep -q '^medicuria-synthetic-m18-scheduling|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
   printf 'medicuria-synthetic-m18-scheduling|%s|medicuria-synthetic-scheduling|%s|%s|m02:read,m02:read_patient|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
-  printf "export MEDICURIA_PORTAL_SCHEDULING_CLIENT_SECRET='%s'\n" "$S" >> "$OUT/portal-core/service.env"
+  printf '[ -z "${MEDICURIA_PORTAL_SCHEDULING_BASE_URL:-}" ] || export MEDICURIA_PORTAL_SCHEDULING_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
 fi
 
 # Portal patient files (portal V350 -> operations document store V1140): a service principal with documents:read and documents:attach only
@@ -41,7 +41,7 @@ fi
 if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
   S=$(hex); A=$(uuid)
   printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
-  printf "export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET='%s'\n" "$S" >> "$OUT/portal-core/service.env"
+  printf '[ -z "${MEDICURIA_PORTAL_DOCUMENTS_BASE_URL:-}" ] || export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
   printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 

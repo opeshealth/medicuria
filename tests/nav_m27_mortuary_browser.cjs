@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
+const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M27 (Mortuary), screens M27-S01..M27-S05.
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml), the same stack as tests/e2e_synthetic_browser.cjs.
 // Each case gets exactly one status: PASS, BROKEN (observed behaviour contradicts the navigation contract), BLOCKED (cannot run in
@@ -71,16 +73,14 @@ const notVerified = (screen, kase, why) => record(screen, kase, "NOT_VERIFIED", 
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({ timeout: 15000 });
+  await revealAccount(page, button);
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
   if (!page.url().includes("/workforce")) throw new Error("sign-in did not reach the workforce area");
   await page.waitForTimeout(800);
 }
 async function shellLang(page, lang) {
-  await page.locator("header button[aria-pressed]", { hasText: lang.toUpperCase() }).first().click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 5000 });
-  await page.waitForTimeout(300);
+  await setShellLanguage(page, lang);
 }
 const sidebar = page => page.locator("aside#app-sidebar");
 async function activeState(page, id, lang) {

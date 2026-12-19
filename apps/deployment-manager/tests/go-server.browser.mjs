@@ -171,8 +171,9 @@ try {
   await page.getByRole("button",{name:"Save configuration draft",exact:true}).click();
   await page.getByRole("status").filter({hasText:"A newer draft exists on the server"}).waitFor();
   assert.ok((await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).inputValue()).includes("Local Unsaved"));
-  page.once("dialog",dialog=>dialog.accept());
+  // Unsaved edits: the page asks in its own modal dialog (not window.confirm) before replacing them.
   await page.getByRole("button",{name:"Reload saved draft",exact:true}).click();
+  await page.getByRole("dialog",{name:"Discard unsaved configuration edits?"}).getByRole("button",{name:"Reload saved draft",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#deployment-json").value.includes("Concurrent Draft"));
   assert.equal(await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).inputValue(),configuration);
   passed++;

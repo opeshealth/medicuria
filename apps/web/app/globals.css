@@ -238,6 +238,7 @@ html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-paddi
 .intake-grid fieldset{border:1px solid var(--border);border-radius:8px;min-width:0;padding:12px;display:flex;flex-wrap:wrap;gap:12px}
 .intake-grid legend{font-size:14px;font-weight:600}.intake-grid .intake-option{display:flex;align-items:center;flex-direction:row;gap:8px;min-height:44px;flex-wrap:wrap}
 .intake-grid input[type="radio"]{width:18px;height:18px;accent-color:var(--action)}
+.intake-card button{max-width:100%;overflow-wrap:anywhere}
 .intake-card button:focus-visible,.intake-grid input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:600px){.intake-grid{grid-template-columns:minmax(0,1fr)}.intake-page{padding:16px}}
 /* French breadcrumb must wrap at 320px even at large text scaling. */

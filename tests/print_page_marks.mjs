@@ -18,14 +18,16 @@ const codes=Array.from({length:18},(_,i)=>"P"+String(i+1).padStart(2,"0"));
 const failures=[],files=[];
 const flat=s=>s.replace(/\s+/g," ");
 
-function inspect(name,id){
+// Staff never see screen or template codes (formReference hides P01-P18), so a page's identity is the document title the mark
+// prints, read from the rendered mark; the code still counts where a template shows one.
+function inspect(name,id,title){
  const text=execFileSync(process.env.PDFTOTEXT||"pdftotext",["-enc","UTF-8",resolve(out,name+".pdf"),"-"],{encoding:"utf8"});
  const pages=text.split("\f").slice(0,-1).map(flat);
  pages.forEach((p,i)=>{
   const missing=[];
   if(!/NOT VALID/.test(p))missing.push("english-marker");
   if(!/NON VALIDE/.test(p))missing.push("french-marker");
-  if(!new RegExp("\\b"+id+"\\b").test(p))missing.push("identity");
+  if(!new RegExp("\\b"+id+"\\b").test(p)&&!(title&&p.includes(title)))missing.push("identity");
   if(!p.includes("Page "+(i+1)+" / "+pages.length))missing.push("page-x-of-y");
   if(missing.length)failures.push({name,page:i+1,of:pages.length,missing});
  });
@@ -37,9 +39,10 @@ async function print(page,name,id){
  await page.emulateMedia({media:"print"});
  const ink=await page.evaluate(()=>{const m=document.querySelector(".print-mark");if(!m)return null;const s=getComputedStyle(m),b=getComputedStyle(m.firstElementChild);return [s.color,s.display,b.borderTopStyle].join("|");});
  if(ink!=="rgb(0, 0, 0)|table-header-group|solid")failures.push({name,issue:"monochrome-mark",ink});
+ const title=await page.evaluate(()=>{const s=document.querySelector(".print-mark>div>span:last-child");return s?s.textContent.replace(/\s+/g," ").trim():null;});
  await page.pdf({path:resolve(out,name+".pdf"),preferCSSPageSize:true,printBackground:false,format:"A4"});
  await page.emulateMedia({media:"screen"});
- return inspect(name,id);
+ return inspect(name,id,title);
 }
 const labels=page=>page.evaluate(()=>["h2",".syn-doc-field>span",".syn-doc-check-row span","th",".syn-doc-signer strong",".syn-doc-release-notice p",".syn-doc-proof-hint"]
  .flatMap(q=>[...document.querySelectorAll(".syn-doc-sheet "+q)].map(e=>e.textContent.trim())));

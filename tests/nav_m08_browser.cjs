@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 // Navigation and read-only browser evidence for M08. Only the synthetic stack is supported.
 // The enabled synthetic profile exercises the real prescriber reads. The dark profile verifies
 // the Issue #71 gate before admission. Neither profile creates or authorizes medication orders.
@@ -51,8 +52,7 @@ async function signIn(page, persona) {
   await page.waitForLoadState("domcontentloaded");
 }
 async function shellLang(page, lang) {
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await setShellLanguage(page, lang);
 }
 const taskRoute = id => M08.screens.find(screen => screen.id === id).route;
 function medicationNav(page, lang) {

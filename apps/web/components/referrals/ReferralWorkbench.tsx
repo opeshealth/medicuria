@@ -23,7 +23,7 @@ import {Badge,FacilityDateTimeInput,Field,FormSection,FormActions,Panel,PanelAct
 import type {Column,Tone} from "../dashboards/kit";
 import {EncounterPicker,NotePicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {REFERRAL_REASONS,DOCUMENT_KIND_LABELS,TRANSPORT_MODES,isReferralReason,referralReasonLabel} from "../../lib/referrals/reason-codes";
-import {DOCUMENT_KINDS} from "../../lib/referrals/summary-digest.mjs";
+import {DOCUMENT_KINDS} from "../../lib/referrals/document-kinds.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";

@@ -228,7 +228,9 @@ public final class M14Service {
  }
  public Map<String,Object> schedule(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:schedule");
-  String room=code(b.get("roomCode"),"invalid_room");Instant s=instant(b.get("scheduledStart"),"invalid_time"),e=instant(b.get("scheduledEnd"),"invalid_time");
+  String room=code(b.get("roomCode"),"invalid_room");
+  // PostgreSQL keeps microseconds: compare and store the same instants the database will hold, so the clash check and the trigger agree at the boundary.
+  Instant s=instant(b.get("scheduledStart"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS),e=instant(b.get("scheduledEnd"),"invalid_time").truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   if(!e.isAfter(s))throw new WorkflowViolation("invalid_time");
   Map<String,Object> req=Map.of("case",caseId.toString(),"room",room,"s",s.toString(),"e",e.toString(),"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"SCHEDULE",req,()->{

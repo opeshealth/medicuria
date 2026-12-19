@@ -58,6 +58,9 @@ const notVerified = (screen, kase, why) => record(screen, kase, "NOT_VERIFIED", 
 async function signIn(page) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${PERSONA}"]`);
+  await button.waitFor({ state: "attached", timeout: 15000 });
+  // Accounts outside the featured cards sit in the collapsed "More existing accounts" list of the synthetic issuer.
+  if (!(await button.isVisible())) await page.locator("details summary").click();
   await button.waitFor({ timeout: 15000 });
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
