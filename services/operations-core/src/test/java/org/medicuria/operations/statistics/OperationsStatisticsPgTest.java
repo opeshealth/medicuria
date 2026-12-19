@@ -474,13 +474,14 @@ final class OperationsStatisticsPgTest {
  }
 
  /**
-  * The hospital's payer categories are the facility setting M19 / statistics_payer_categories. The settings table accepts that module only once the
-  * coordinator's migration has widened its module list; until then this test is skipped and says so.
+  * The hospital's payer categories are the facility setting M19 / statistics_payer_categories. The settings table
+  * module list includes it since V441.
   */
  @Test void financeUsesTheHospitalsOwnPayerCategoriesOnceTheyAreSet(){
   ready();
   String modules=admin().queryForObject("SELECT string_agg(pg_get_constraintdef(oid),' ') FROM pg_constraint WHERE conrelid='medicuria_operations.facility_settings'::regclass AND contype='c'",String.class);
-  Assumptions.assumeTrue(modules!=null&&modules.contains("'M19'"),"facility_settings does not accept module M19 yet");
+  // V441 widened the list; later migrations (V538, V621) rewrite it as ANY('{...}'::text[]), so M19 may appear without quotes.
+  assertTrue(modules!=null&&modules.matches("(?s).*\\bM19\\b.*"),"facility_settings must accept module M19 (V441)");
   Billing f=new Billing();
   payerScenario(f);
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",cell,fac,

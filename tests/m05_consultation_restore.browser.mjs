@@ -135,7 +135,7 @@ try{
   // 1b. Found by the signed-in journey: the first thing a doctor entered in a consultation drawer was thrown away (the first key press of
   //     a typed title; the whole text when it was pasted or filled in one go). Every character stays, and the unsaved-input guard is armed.
   {
-   const noteTitle=page.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=page.getByRole("textbox",{name:word(/^Subjective/,/^Subjectif/)});
+   const noteTitle=page.getByRole("textbox",{name:word(/^Note title/,/^Titre de la note/)}),subjective=page.getByRole("textbox",{name:word(/^History — starts from the triage answers/,/^Anamnèse — part des réponses du triage/)});
    const drawer=page.locator('[data-clinical-drawer="note"]');
    await page.locator('button[data-open-drawer="note"]').first().click();
    await noteTitle.click();

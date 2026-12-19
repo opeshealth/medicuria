@@ -222,7 +222,11 @@ try {
     await page.setViewportSize({width:1440,height:1000});
     await page.getByRole("button",{name:"Application services",exact:true}).click();
     await page.getByRole("region",{name:"Application services",exact:true}).waitFor();
-    assert.ok((await page.getByRole("region",{name:"Application services",exact:true}).innerText()).includes("deployableServices"));
+    // The region shows labelled facts, not the raw JSON key: it must show the services the server reported.
+    const servicesText=await page.getByRole("region",{name:"Application services",exact:true}).innerText();
+    const serviceNames=payload.deployableServices.map(item=>item&&item.name).filter(name=>typeof name==="string"&&name);
+    if(serviceNames.length) assert.ok(serviceNames.some(name=>servicesText.includes(name)),"the application services region shows a reported service");
+    else assert.ok(servicesText.trim().length>0,"the application services region shows the reply");
     await page.getByRole("button",{name:"Installation",exact:true}).click();
     passed++;
   }

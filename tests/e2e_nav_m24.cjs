@@ -8,6 +8,7 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const shellControls = require("./helpers/shell-controls.cjs");
 
 const MODULE = "M24";
 const PERSONA = "hrmanager"; // holds m24:staff_read,leave_read,leave_decide,roster_read,roster_review
@@ -39,13 +40,7 @@ const signIn = (page, persona = PERSONA) => staffArea.signIn(page, WEB, persona)
 function taskControl(page, screen) {
   return page.locator('nav a[data-screen-id="' + screen.id + '"][href="' + screen.route + '"]');
 }
-async function setShellLang(page, lang) {
-  const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
-  const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
-  const btn = page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first();
-  await btn.click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
-}
+const setShellLang = shellControls.setShellLang;
 // M24 renders its own HrFrame; worker w10 added data-real-screen-id on its <main> (components/hr/ui.tsx, M24-owned).
 const REAL = "main[data-real-screen-id]";
 async function assertRealScreen(page, screen) {
@@ -163,7 +158,7 @@ async function screenCases(ctx, screen, lang) {
       await page.goto(WEB + screen.route);
       await ctx.clearCookies();
       await page.reload();
-      await page.locator('header a[href="/login"]').waitFor();
+      await shellControls.waitSignedOut(page);
       const response = await pageGet(page, API);
       if (response.status !== 401) throw new Error("signed-out protected read returned " + response.status);
     });
@@ -179,7 +174,7 @@ async function unsignedCase(browser, screen) {
   const page = await ctx.newPage();
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-    await page.locator('header a[href="/login"]').waitFor();
+    await shellControls.waitSignedOut(page);
     if (await page.locator('main[data-real-screen-id] a[href*="staffId="]').count()) throw new Error("unsigned visitor sees staff records");
     const api = await pageGet(page, API);
     if (api.status !== 401) throw new Error("unsigned HR read returned " + api.status);

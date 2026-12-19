@@ -8,6 +8,7 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const shellControls = require("./helpers/shell-controls.cjs");
 
 const MODULE = "M10";
 const PERSONA = "nurseplanner";
@@ -44,13 +45,7 @@ function taskControl(page, screen, lang) {
   const nav = page.getByRole("navigation", {name: lang === "fr" ? "Espace infirmier" : "Nursing workspace", exact: true});
   return nav.getByRole("button", {name: nursingTasks[lang][mod.screens.findIndex(s => s.id === screen.id)], exact: true});
 }
-async function setShellLang(page, lang) {
-  const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
-  const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
-  const btn = page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first();
-  await btn.click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
-}
+const setShellLang = shellControls.setShellLang;
 async function assertRealScreen(page, screen) {
   const real = page.locator(`[data-real-screen-id="${screen.id}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
@@ -147,7 +142,7 @@ async function screenCases(ctx, screen, lang) {
       await page.goto(WEB + screen.route);
       await ctx.clearCookies();
       await page.reload();
-      await page.locator('header a[href="/login"]').waitFor();
+      await shellControls.waitSignedOut(page);
       const response = await pageGet(page, API);
       if (response.status !== 401) throw new Error("signed-out protected read returned " + response.status);
     });
@@ -168,7 +163,7 @@ async function unsignedCase(browser, screen) {
   const page = await ctx.newPage();
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-    await page.locator('header a[href="/login"]').waitFor();
+    await shellControls.waitSignedOut(page);
     if (await page.locator('main[data-real-screen-id] table tbody tr').count()) throw new Error("unsigned visitor sees nursing rows");
     const api = await pageGet(page, API);
     if (api.status !== 401) throw new Error("unsigned nursing read returned " + api.status);

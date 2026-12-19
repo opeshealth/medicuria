@@ -122,7 +122,7 @@ class PharmacyPgIntegrationTest {
   dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(UUID.randomUUID(),"Synthetic Patient",1,PROD,qty,UNIT,"urn:synthetic:units",UNIT,"SYN_ROUTINE","ACTIVE",UUID.randomUUID()));
   return o;
  }
- DispenseService.Reserve res(UUID o,String q){return new DispenseService.Reserve(o,PROD,q,UNIT,LOC,null);}
+ DispenseService.Reserve res(UUID o,String q){return new DispenseService.Reserve(o,PROD,q,UNIT,LOC,null,"LOW_STOCK");}
  UUID reserved(UUID o,String q){return id(dispense.reserve(pharm,k(),res(o,q)),"dispenseId");}
  UUID prepared(UUID o,String q){
   UUID d=reserved(o,q);

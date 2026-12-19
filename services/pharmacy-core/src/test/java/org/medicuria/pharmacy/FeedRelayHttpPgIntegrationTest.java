@@ -36,7 +36,7 @@ import org.medicuria.pharmacy.Domain.*;
  * The relay against the real clinical-core schema (all migrations and overlays, read through the restricted reader role and the printed authority SQL) and the real M13 HTTP API with signed JWTs,
  * on PostgreSQL 18.6. M08's release authority is the labelled TEST DOUBLE of PharmacyPgIntegrationTest; synthetic data only, seeded straight into the M08 tables.
  */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,CountsCounsellingService.class,ReportsService.class,FeedRelayHttpPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class FeedRelayHttpPgIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-pharmacy",READER_PW="m13-feed-reader-ci-only",UNIT="SYN-UNIT",LOC="SYN-LOC",SYSTEM="urn:synthetic:units",PROD_ACTOR="SYN-PROD-A";
@@ -149,7 +149,7 @@ class FeedRelayHttpPgIntegrationTest {
   UUID batch=id(stock.createBatch(pharm,k(),new StockService.NewBatch(product,"B"+k().toString().substring(0,8),LocalDate.now(ZoneOffset.UTC).plusDays(30).toString(),UNIT)),"batchId");
   UUID mv=id(stock.proposeMovement(pharm,k(),new StockService.NewMovement("RECEIPT",batch,LOC,"10","SYN-SOURCE","SYN_RECEIPT")),"movementId");
   stock.decideMovement(second,k(),mv,new StockService.Decide(true,null));
-  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(order,product,"2",UNIT,LOC,null)),"dispenseId");
+  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(order,product,"2",UNIT,LOC,null,"LOW_STOCK")),"dispenseId");
   dispense.requestRelease(pharm,k(),d);
   dispense.prepare(pharm,k(),d,new DispenseService.Prepare(List.of("SYN_CHECK_A")));
   assertEquals("AUTHORIZED",((Map<?,?>)dispense.consume(pharm,k(),d).body()).get("status"));

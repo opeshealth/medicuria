@@ -7,6 +7,7 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const shellControls = require("./helpers/shell-controls.cjs");
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const staffArea = require("./e2e_staff_work_area.cjs");
 
@@ -36,12 +37,7 @@ async function run(cfg) {
     catch (e) { record(screen, lang, name, e instanceof Blocked ? "BLOCKED" : "BROKEN", String(e.message).slice(0, 300)); }
   };
   const sidebar = page => page.locator("#app-sidebar");
-  const setShellLang = async (page, lang) => {
-    const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
-    const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
-    await page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first().click();
-    await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
-  };
+  const setShellLang = shellControls.setShellLang;
   const pageGet = async (page, url) => {
     if (!page.url().startsWith(WEB)) await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
     return page.evaluate(async u => { const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "same-origin" }); return { status: r.status, text: await r.text() }; }, url);
@@ -127,7 +123,7 @@ async function run(cfg) {
         await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
         await ctx.clearCookies();
         await page.reload({ waitUntil: "domcontentloaded" });
-        await page.locator('header a[href="/login"]').waitFor();
+        await shellControls.waitSignedOut(page);
         const api = await pageGet(page, cfg.api);
         if (api.status !== 401) throw new Error("Signed-out request returned HTTP " + api.status);
       });
@@ -143,7 +139,7 @@ async function run(cfg) {
     const page = await ctx.newPage();
     await check(screen.id, "en", "unsigned deep link", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-      await page.locator('header a[href="/login"]').waitFor();
+      await shellControls.waitSignedOut(page);
       if (await page.locator(cfg.marker).count()) throw new Error("an unsigned visitor sees the drawn page");
       const api = await pageGet(page, cfg.api);
       if (api.status !== 401) throw new Error("Unsigned request returned HTTP " + api.status);
@@ -172,7 +168,7 @@ async function run(cfg) {
       await assertDrawn(page, "en");
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (overflow > 1) throw new Error(`horizontal page scroll of ${overflow}px`);
-      await page.locator('header button[aria-controls="app-sidebar"]').click();
+      await shellControls.openPhoneMenu(page);
       if (!(await sidebar(page).getByRole("link", { name: screen.en, exact: true }).isVisible())) throw new Error("the page is unreachable from the menu at 375px");
     });
     await page.screenshot({ path: path.join(OUT, screenEvidenceName(`mobile-${cfg.role}-${screen.route.split("/").pop()}.png`)), fullPage: true }).catch(() => {});

@@ -8,6 +8,7 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const shellControls = require("./helpers/shell-controls.cjs");
 
 const MODULE = "M06";
 const PERSONA = "clinician";
@@ -39,19 +40,16 @@ async function check(screen, lang, name, fn) {
 async function signIn(page) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${PERSONA}"]`);
-  await button.waitFor({ timeout: 10000 }).catch(() => { throw new Blocked(`persona ${PERSONA} not offered by the synthetic issuer`); });
+  await button.waitFor({ state: "attached", timeout: 10000 }).catch(() => { throw new Blocked(`persona ${PERSONA} not offered by the synthetic issuer`); });
+  // The issuer groups personas in disclosures: open the one that holds this persona.
+  const disclosure = page.locator("details:not([open])").filter({ has: button });
+  if (await disclosure.count()) await disclosure.first().locator(":scope > summary").click();
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
   await page.waitForTimeout(800);
 }
-async function setShellLang(page, lang) {
-  const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
-  const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
-  const btn = page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first();
-  await btn.click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
-}
+const setShellLang = shellControls.setShellLang;
 async function assertRealScreen(page, screen) {
   const real = page.locator(`[data-real-screen-id="${screen.id}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
@@ -138,9 +136,7 @@ async function screenCases(ctx, screen, lang) {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
       await ctx.clearCookies();
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(800);
-      const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
-      if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
+      await shellControls.waitSignedOut(page, 10000).catch(() => { throw new Error("after the session cookie is gone the shell still shows a signed-in state"); });
       const statusRes = await page.request.get(WEB + "/api/operations/auth/session").catch(() => null);
       if (statusRes && statusRes.status() === 200 && /"signedIn"\s*:\s*true/.test(await statusRes.text())) throw new Error("session endpoint still reports signed in");
     });
@@ -156,8 +152,7 @@ async function unsignedCase(browser, screen) {
   const page = await ctx.newPage();
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(800);
-    if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
+    await shellControls.waitSignedOut(page, 10000).catch(() => { throw new Error("unsigned visitor is not offered sign-in"); });
     if (await page.locator('[data-observation-id]').count()) throw new Error("unsigned visitor sees observation rows");
   });
   await ctx.close();
@@ -172,7 +167,7 @@ async function mobileCase(browser, screen) {
     await assertRealScreen(page, screen);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) throw new Error(`horizontal page scroll of ${overflow}px`);
-    await page.locator('header button[aria-controls="app-sidebar"]').click();
+    await shellControls.openPhoneMenu(page);
     const link = page.locator(`#app-sidebar a[href="${screen.route}"]`);
     if (!(await link.isVisible())) {
       await page.locator("#app-sidebar details", { has: page.locator("summary", { hasText: mod.en }) }).first().locator("summary").click().catch(() => {});

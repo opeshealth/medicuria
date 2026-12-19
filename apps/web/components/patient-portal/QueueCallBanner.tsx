@@ -3,7 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import {BellRing,Ticket} from "lucide-react";
 import {pcall} from "../../lib/patient-portal/patient-client";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {callText,readPatientStatus} from "../../lib/queue-calls/queue-calls.mjs";
+import {callText,readPatientStatus} from "../../lib/queue-calls/queue-call-text.mjs";
 import styles from "./patient-portal.module.css";
 
 type Status={queueNumber:number|null;call:{queueNumber:number|null;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION";calledAt:string}|null};

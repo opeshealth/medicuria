@@ -20,6 +20,7 @@ const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:
 const ts=require.resolve("typescript");
 const json=async p=>JSON.parse(await readFile(path.join(root,p),"utf8"));
 const catalog=await json("registers/hospital-document-template-catalog-v1.json"),library=await json("registers/hospital-document-field-library.json");
+const french=await json("apps/web/components/print-marks/print-fr.json");
 const temporary=await mkdtemp(path.join(tmpdir(),"print-bound-"));
 const R="11111111-1111-4111-8111-111111111111",P="22222222-2222-4222-8222-222222222222",N="44444444-4444-4444-8444-444444444444",STAFF="55555555-5555-4555-8555-555555555555";
 const long=Array.from({length:150},(_,i)=>"Synthetic course line "+(i+1)).join("\n");
@@ -35,13 +36,13 @@ const replies=()=>({
  [L+"/note-index"]:wrap({notes:[{id:N,status:"SIGNED",title:"Discharge summary",confidential:false,parent:null}],nextId:null}),
  [L+"/notes/"+N]:wrap({id:N,status:"SIGNED",author:STAFF,title:"Discharge summary",body:long,confidential:false,signer:STAFF,signedAt:"2026-12-01T10:00:00Z",cosignPending:false,sections:{}}),
  ["/api/operations/proxy/M14/cases/"+R]:{case:{caseId:R,patientRef:P,procedureCode:"PROC1",laterality:"LEFT",surgeonId:STAFF,state:"RECOVERY",version:5},anaesthesia:[],intraop:[],outcome:{completedAt:"2026-12-01T09:10:00Z",summary:long,recordedBy:STAFF},handover:null,audit:[{action:"PROCEDURE_STARTED",occurredAt:"2026-12-01T07:20:00Z"}]}});
-let fixture=replies(),server,browser,documents=0;
+let fixture=replies(),server,browser,documents=0,templates;
 const reply=(res,status,value)=>{res.writeHead(status,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(value));};
 try{
  const loader=path.join(temporary,"loader.cjs"),empty=path.join(temporary,"empty.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(ts)});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(empty,'module.exports=function(){return "";};');
- const templates=Object.fromEntries(["P01","P02","P08","P13"].map(c=>[c,resolveTemplate(catalog.templates.find(t=>t.id===c),library.fieldGroups)]));
+ templates=Object.fromEntries(["P01","P02","P08","P13"].map(c=>[c,resolveTemplate(catalog.templates.find(t=>t.id===c),library.fieldGroups)]));
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {BoundDocument} from ${JSON.stringify(path.join(root,"apps/web/components/print-bound/BoundDocument.tsx"))};const t=${JSON.stringify(templates)};const code=location.pathname.slice(1);createRoot(document.getElementById("root")).render(<React.StrictMode><BoundDocument code={code} tpl={t[code]} reference=${JSON.stringify(R)}/></React.StrictMode>);`);
  await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:empty}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||new Error(stats.toString({all:false,errors:true}))):resolve()));
  server=createServer(async(req,res)=>{
@@ -68,8 +69,11 @@ try{
    await page.locator(`.syn-doc-app[lang=${lang}]`).waitFor();
    const pages=await sheets(code+"-"+lang),all=pages.join(" ");
    if(code==="P08"||code==="P13")assert.ok(pages.length>1,code+" overflows onto more sheets");
+   // Staff never see template codes (formReference hides P01-P18): a sheet's identity is the printed title, or the code where one shows.
+   const title=lang==="fr"?(french[templates[code].title]??templates[code].title):templates[code].title;
    pages.forEach((text,i)=>{
-    for(const mark of ["PREVIEW · NOT VALID","APERÇU · NON VALIDE",code,R,`Page ${i+1} / ${pages.length}`])assert.ok(text.includes(mark),`${code} ${lang} page ${i+1}: ${mark}`);
+    assert.ok(new RegExp("\\b"+code+"\\b").test(text)||text.includes(title),`${code} ${lang} page ${i+1}: identity (${title})`);
+    for(const mark of ["PREVIEW · NOT VALID","APERÇU · NON VALIDE",R,`Page ${i+1} / ${pages.length}`])assert.ok(text.includes(mark),`${code} ${lang} page ${i+1}: ${mark}`);
    });
    assert.ok(all.includes("SYNTHETIC PERSON")&&!all.includes("____")&&!/undefined|null|\[object/.test(all),code+" "+lang+" content");
    assert.ok(all.includes(lang==="en"?"Release status: blocked":"Statut de délivrance : bloqué"));documents++;

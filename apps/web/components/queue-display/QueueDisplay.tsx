@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {DoorOpen,LogIn,RefreshCw,Users,Volume2,VolumeX} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
-import {callText,readDisplay,speechText,toAnnounce} from "../../lib/queue-calls/queue-calls.mjs";
+import {callText,readDisplay,speechText,toAnnounce} from "../../lib/queue-calls/queue-call-text.mjs";
 import styles from "./queue-display.module.css";
 
 type Lang="en"|"fr";

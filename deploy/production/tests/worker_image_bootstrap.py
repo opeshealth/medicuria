@@ -6,6 +6,7 @@ The isolated instance holds one empty real M32 source, scoped reader logins and 
 Requires Docker, PyYAML and the pinned PostgreSQL image. No host ports are published.
 """
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -40,14 +41,25 @@ def wait_for(check, reason):
     raise RuntimeError(reason)
 
 
-def trust_options(directory, password):
+def write_private(path, text):
+    """Create a throwaway credential file once, never overwriting, inside the private (0700) scratch directory.
+
+    Mode 0644 is the narrowest the containers can use: they run as uid 10001, not the runner's uid, and only reach the
+    file through a read-only bind mount. Other host users cannot traverse the 0700 scratch directory.
+    """
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def trust_options(directory, credential):
     """Write the argument file that the ExternalSecret template projects and return its mount."""
     path = directory / ("jvm-trust-" + secrets.token_hex(4) + ".options")
-    path.write_text('"-Djavax.net.ssl.trustStorePassword=' + password + '"')
+    write_private(path, '"-Djavax.net.ssl.trustStorePassword=' + credential + '"')
     return ["--mount", f"type=bind,source={path},target={OPTIONS_FILE},readonly"]
 
 
-def exercise(workload, db, root, password, reader_password):
+def exercise(workload, db, root, db_credential, reader_credential):
     name = workload["metadata"]["name"]
     feed = name == "analytics-feed"
     role = "medicuria_" + name.replace("-", "_") + "_runtime"
@@ -75,23 +87,23 @@ def exercise(workload, db, root, password, reader_password):
         config.update(relayDatabase=state, auditBaseUrl="https://audit.invalid",
                       signing={"keyId": "disposable", "privateKeyFile": MOUNT + "signing-private-key"})
         pem = docker("exec", db, "openssl", "genpkey", "-algorithm", "Ed25519").stdout
-        (fixture / "signing-private-key").write_text(pem)
+        write_private(fixture / "signing-private-key", pem)
     (fixture / "config.json").write_text(json.dumps(config))
-    (fixture / "db-password").write_text(password)
-    (fixture / "source-privacy-password").write_text(reader_password)
-    (fixture / "oidc-client-secret").write_text(secrets.token_hex(24))
+    write_private(fixture / "db-password", db_credential)
+    write_private(fixture / "source-privacy-password", reader_credential)
+    write_private(fixture / "oidc-client-secret", secrets.token_hex(24))
     opts = ["--network", "container:" + db, "--read-only", "--cap-drop=ALL", "--security-opt", "no-new-privileges",
             "--tmpfs", "/tmp", "--mount", f"type=bind,source={fixture},target={MOUNT.rstrip('/')},readonly",
             "--mount", f"type=bind,source={registry_file},target={registry_path},readonly"]
-    trust_password = "space " + secrets.token_hex(12)
-    opts += trust_options(root, trust_password)
+    trust_credential = "space " + secrets.token_hex(12)
+    opts += trust_options(root, trust_credential)
     for key, value in env.items():
         opts.extend(("--env", key + "=" + value))
     command = container["command"] + container["args"]
     prefix = ["--entrypoint", command[0], image]
     def sql(query):
         return docker("exec", "-i", db, "psql", "-XAqt", "-U", "postgres", "-v", "ON_ERROR_STOP=1", stdin=query).stdout.strip()
-    sql("CREATE ROLE " + reader + " LOGIN NOINHERIT PASSWORD '" + reader_password + "';")
+    sql("CREATE ROLE " + reader + " LOGIN NOINHERIT PASSWORD '" + reader_credential + "';")
     authority = docker("run", "--rm", *opts, "--entrypoint", "java", image, "-jar", "/app/app.jar", "source-authority", "m32.privacy")
     sql(authority.stdout)
     for required in (["source-privacy-password", "oidc-client-secret", "db-password"] + ([] if feed else ["signing-private-key"])):
@@ -127,7 +139,7 @@ def exercise(workload, db, root, password, reader_password):
             raise RuntimeError(name + " did not report its M28 registry error in its status")
         if len(rows) != 1 or (not feed and rows[0].get("captureBlockedCode") is not None):
             raise RuntimeError(name + " did not expose the expected status")
-        if trust_password in docker("exec", process, "cat", "/proc/1/cmdline").stdout:
+        if trust_credential in docker("exec", process, "cat", "/proc/1/cmdline").stdout:
             raise RuntimeError(name + " exposes the trust-store password on its command line")
         logs = docker("logs", process)
         if "SOURCE_CAPTURE_FAILED" in logs.stderr or "SOURCE_READ_FAILED" in logs.stderr:
@@ -152,13 +164,13 @@ def check_gated_image_entrypoints(scratch, deployments):
         if "JAVA_OPTS" in env or container.get("command") or "@" + OPTIONS_FILE not in container["args"]:
             raise RuntimeError(service + " must use its image entrypoint with structured JVM arguments")
         # The stand-in contains whitespace and shell metacharacters.
-        password = "two words * $HOME " + secrets.token_hex(8)
+        stand_in = "two words * $HOME " + secrets.token_hex(8)
         args = container["args"]
         # Version mode starts the real image JVM without serving clinical routes. Keep property output private.
-        probe = docker(*options, *trust_options(scratch, password), image, *args, "-XshowSettings:properties", "-version", check=False)
+        probe = docker(*options, *trust_options(scratch, stand_in), image, *args, "-XshowSettings:properties", "-version", check=False)
         properties = {line.strip() for line in probe.stderr.splitlines()}
         if (probe.returncode or 'openjdk version "25' not in probe.stderr
-                or "javax.net.ssl.trustStorePassword = " + password not in properties
+                or "javax.net.ssl.trustStorePassword = " + stand_in not in properties
                 or "javax.net.ssl.trustStore = /run/medicuria/trust/truststore.p12" not in properties
                 or "javax.net.ssl.trustStoreType = PKCS12" not in properties):
             raise RuntimeError(service + " did not preserve its rendered Java 25 TLS settings")

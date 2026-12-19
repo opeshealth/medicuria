@@ -3,7 +3,7 @@
  * point (M03 calling, GET /api/clinical/triage/queue-calls/display/{point}, read with the signed-in display account). Numbers and
  * doors only, never names. Reports: the board by state, with a printed copy. Notifications: the numbers being called now. */
 import {useEffect,useState} from "react";
-import {readDisplay} from "../../lib/queue-calls/queue-calls.mjs";
+import {readDisplay} from "../../lib/queue-calls/queue-call-text.mjs";
 import {Card,Empty,Kpis,NotConnected} from "./portal-kit";
 
 type Called={callId:string;queueNumber:number;door:string|null;outcome:string;calledAt:string};
