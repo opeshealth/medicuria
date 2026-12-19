@@ -31,7 +31,9 @@ function contractRoutes(file){
  const text=readFileSync(join(ROOT,"contracts/openapi",file),"utf8");
  const out=[];
  if(file.endsWith(".json")){
-  for(const [path,ops] of Object.entries(JSON.parse(text).paths??{}))for(const m of Object.keys(ops))if(/^(get|post|put|patch|delete)$/.test(m))out.push([m.toUpperCase(),path]);
+  const doc=JSON.parse(text);
+  const base=/^\/[^/]/.test(doc.servers?.[0]?.url??"")?doc.servers[0].url.replace(/\/$/,""):""; // a relative server URL is the base of every path
+  for(const [path,ops] of Object.entries(doc.paths??{}))for(const m of Object.keys(ops))if(/^(get|post|put|patch|delete)$/.test(m))out.push([m.toUpperCase(),path.startsWith("/api/")?path:base+path]);
   return out;
  }
  // Minimal OpenAPI YAML reader: the path keys sit two spaces in under "paths:", the operations four spaces in.
@@ -172,6 +174,7 @@ const MODULES=[
  {proxy:"devices-and-gateways",policy:"lib/devices-and-gateways/proxy-policy.mjs",allow:m=>m.allowed,up:(_,__,r)=>"/api/v1/operations/M36/"+r,service:"operations-core",contracts:[]},
  {proxy:"beds",policy:"lib/beds/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),handlers:"clinical-core",contracts:["medicuria-m04-bed-occupancy-v1.json","medicuria-m04-adt-workflow-v1.json","medicuria-m040506-restricted-v1.json"]},
  {proxy:"registry",policy:"lib/registry/proxy-policy.ts",allow:m=>m.policy,up:(m,_,r)=>m.upstreamRoute(r),handlers:"clinical-core",contracts:["medicuria-m01-patient-registry-v1.json","medicuria-m01-patient-attributes-v1.json","medicuria-m01-identity-extensions-fail-closed-v1.json"]},
+ {proxy:"maternity",policy:"lib/maternity/proxy-policy.ts",allow:m=>(meth,r)=>m.validSegments(r.split("/"))&&m.policy(meth,r.split("/")),up:(m,_,r)=>m.upstreamRoute(r.split("/")),contracts:["medicuria-maternity-v1.json"]}, // segment-array policy
  {proxy:"attachments",policy:"lib/attachments/proxy-policy.ts",allow:m=>m.policy,up:(m,meth,r)=>m.upstreamRoute(meth,r),contracts:["medicuria-m05-attachments-authority-v1.json"]},
 ];
 /** Verb-table BFFs: the browser route is "<verb>[/<subject id>]"; the verb names its upstream method and path. */

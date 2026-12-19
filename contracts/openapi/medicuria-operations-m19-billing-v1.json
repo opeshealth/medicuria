@@ -7246,6 +7246,49 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/credit-notes": {
+   "get": {
+    "operationId": "BillingApi_get_credit_notes",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "billing.creditNotes",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
   "/api/v1/operations/M19/billing/invoices/{id}/cancellation-requests": {
    "post": {
     "operationId": "BillingApi_post_invoices_id_cancellation_requests",

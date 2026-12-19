@@ -316,6 +316,7 @@ public final class NursingHandoverJdbc {
    List<Object> binds=new ArrayList<>();
    if("mine".equals(sc)){sql.append(" AND sender_id=?");binds.add(a.actorId());}
    else if("history".equals(sc))sql.append(" AND status<>'SUBMITTED'");
+   else if("myHistory".equals(sc)){sql.append(" AND status<>'SUBMITTED' AND (sender_id=? OR receiver_id=?)");binds.add(a.actorId());binds.add(a.actorId());}
    else if(!"unit".equals(sc))throw new Refused("invalid_filter");
    if(wardId!=null){sql.append(" AND ward_id=?");binds.add(wardId);}
    if(from!=null){sql.append(" AND submitted_at>=?");binds.add(java.sql.Timestamp.from(from));}

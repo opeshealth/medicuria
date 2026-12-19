@@ -30,6 +30,7 @@ import {ImagingShell} from "./ImagingShell";
 import stageCss from "./imaging-drawn.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
+import {decimalsFor} from "../../lib/billing-and-cashier/amount";
 import {BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
 import {FormDialog} from "../drawn-work/DrawnKit";
 import {ChartExtras,DrawnBtn,HomeExtras,JumpBtn,PRINT_WHY,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
@@ -658,7 +659,7 @@ function tariffLines(tariffs:TariffRead,lang:Lang,t:ImagingText):PrintLine[]{
 function TariffsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].tariffs;
  const {tariffs,load}=useTariffs();
- const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[ask,setAsk]=useState<string|null>(null);
+ const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[ask,setAsk]=useState<TariffLine|null>(null),postPrice=useImagingPost();
  const all=tariffs?.lines??null;const n=q.trim().toLowerCase();
  const shown=(all??[]).filter(l=>(tab==="all"||(tab==="with"&&l.minor!==null)||(tab==="without"&&l.minor===null))&&(!n||[l.sourceCode,l.chargeCode,l.name].join(" ").toLowerCase().includes(n)));
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
@@ -673,12 +674,17 @@ function TariffsPage(){
     :tariffs.lines===null?<StateMessage kind="unavailable" lang={lang} message={t.refused+(tariffs.failure??"")} onRetry={()=>void load()}/>
     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lang==="fr"?"Aucun tarif d'imagerie n'est encore relié aux examens.":"No imaging tariff is linked to an examination yet."}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((l,i)=>({key:l.chargeCode+"-"+i,cells:[
-      <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—",<button key="a" type="button" className="b s" aria-haspopup="dialog" onClick={()=>setAsk(l.name)}><MessageSquare aria-hidden="true"/>{lang==="fr"?"Demander un changement aux finances":"Ask finance for a change"}</button>]}))}/>}
+      <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals),"—",<button key="a" type="button" className="b s" aria-haspopup="dialog" onClick={()=>setAsk(l)}><MessageSquare aria-hidden="true"/>{lang==="fr"?"Demander un changement aux finances":"Ask finance for a change"}</button>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
-  {ask&&<FormDialog title={(lang==="fr"?"Demander aux finances un changement de prix":"Ask finance for a price change")+" · "+ask} ok={lang==="fr"?"Envoyer":"Send"} lang={lang} close={lang==="fr"?"Fermer":"Close"}
+  {ask&&<FormDialog title={(lang==="fr"?"Demander aux finances un changement de prix":"Ask finance for a price change")+" · "+ask.name} ok={lang==="fr"?"Envoyer":"Send"} lang={lang} close={lang==="fr"?"Fermer":"Close"}
    fields={[{name:"p",label:(lang==="fr"?"Prix comptant proposé":"Proposed cash price")+" ("+(facilityCurrencyCode()??"—")+")",type:"number",required:true,min:0},{name:"why",label:lang==="fr"?"Motif":"Reason",type:"textarea",required:true}]}
-   notConnected={lang==="fr"?"aucun service ne transmet encore une demande de prix aux finances.":"no service sends a price request to finance yet."} onClose={()=>setAsk(null)}/>}
+   onSubmit={async v=>{
+    const d=decimalsFor(tariffs?.decimals,ask.currency),n=Number(v.p),why=(v.why??"").trim();
+    if(d===null||!Number.isFinite(n)||n<0||!why)return lang==="fr"?"Vérifiez le prix et le motif.":"Check the price and the reason.";
+    const r=await postPrice("price-requests",{chargeCode:ask.chargeCode,proposedMinor:Math.round(n*10**d),reason:why.slice(0,1000)});
+    if(!r.ok)return t.refused+refusalText(r.error,lang);
+    setAsk(null);return null;}} onClose={()=>setAsk(null)}/>}
  </ImagingShell>;
 }
 function paymentLines(rows:PayRow[],lang:Lang,t:ImagingText,nameOf:(id:string)=>string):PrintLine[]{

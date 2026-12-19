@@ -412,3 +412,6 @@ html[data-medicuria-theme="dark"]{
  html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:#073656;--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
   --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
+
+/* 19 Dec: My profile > Preferences > Text size "Large" (workforce preferences textSize); standard changes nothing */
+html[data-medicuria-text-size="large"] body{zoom:1.125}

@@ -120,6 +120,28 @@ public final class FacilitySettings {
    SettingSpec.codes("exception_kinds","Trip exception types","Types d'incident de trajet",24,Set.of("DELAY","CANCELLATION_REQUEST","ESCALATION"),
     "DELAY","Delay","Retard","VEHICLE_ISSUE","Vehicle issue","Problème de véhicule","CANCELLATION_REQUEST","Cancellation request","Demande d'annulation",
     "ESCALATION","Escalation","Escalade","OTHER","Other","Autre")));
+  // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
+  // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
+  // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
+  m.put("M14",List.of(
+   SettingSpec.codes("cssd_programmes","Steriliser programmes offered when a cycle is started","Programmes de stérilisateur proposés au lancement d'un cycle",40,Set.of(),
+    "PREVAC_134","Prevacuum 134 °C","Prévide 134 °C","PREVAC_121","Prevacuum 121 °C (heat-sensitive)","Prévide 121 °C (thermosensible)",
+    "GRAVITY_121","Gravity 121 °C","Gravité 121 °C"),
+   SettingSpec.number("cssd_sterile_shelf_life_days","Days a wrapped set stays usable after its cycle is released","Jours pendant lesquels une boîte emballée reste utilisable après la libération de son cycle",30,1,365),
+   SettingSpec.number("cssd_daily_test_required","A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no)",
+    "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle (1 = oui, 0 = non)",1,0,1),
+   // Theatre case incidents (M14CaseRecordsService, V539): the kinds offered in "Report an incident". OTHER stays so any event can be reported.
+   SettingSpec.codes("theatre_incident_kinds","Kinds of incident offered when one is reported on a theatre case","Types d'incident proposés lors d'un signalement sur une intervention",40,Set.of("OTHER"),
+    "WRONG_COUNT","Wrong count","Comptage erroné","EQUIPMENT_FAILURE","Equipment failure","Panne d'équipement",
+    "BURN_OR_PRESSURE_INJURY","Burn or pressure injury","Brûlure ou lésion de pression","MEDICINE_ERROR","Medicine error","Erreur médicamenteuse",
+    "WRONG_SITE_NEAR_MISS","Wrong site near miss","Erreur de site évitée","OTHER","Other","Autre")));
+  // Blood donor eligibility (BloodDonorStore, V621). Defaults: WHO Blood donor selection guidelines (2012): age 18-65, haemoglobin at least
+  // 130 g/L for men and 120 g/L for women. The limits applied are stamped on the donor row and checked again by the database.
+  m.put("M15",List.of(
+   SettingSpec.number("donor_min_age_years","Youngest age at which a blood donor may give","Âge minimal pour donner du sang",18,16,25),
+   SettingSpec.number("donor_max_age_years","Oldest age at which a blood donor may give","Âge maximal pour donner du sang",65,50,75),
+   SettingSpec.number("donor_min_haemoglobin_male_g_l","Lowest haemoglobin (g/L) for a male donor","Hémoglobine minimale (g/L) d'un donneur",130,110,150),
+   SettingSpec.number("donor_min_haemoglobin_female_g_l","Lowest haemoglobin (g/L) for a female donor","Hémoglobine minimale (g/L) d'une donneuse",120,110,150)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120)));
   return Collections.unmodifiableMap(m);

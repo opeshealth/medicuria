@@ -18,3 +18,15 @@ export async function call<T>(method:"GET"|"POST",path:string,body?:object,key?:
   return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
  }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
 }
+/** Same-origin proxies of the modules that own a list shown on a programme page (read only). */
+const VIA={billing:"/api/billing-and-cashier/proxy/",insurance:"/api/insurance/proxy/"} as const;
+/** A read through another module's browser proxy; same failure shape as call(). */
+export async function readVia<T>(via:keyof typeof VIA,path:string):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline",details:[]};
+ try{
+  const r=await fetch(VIA[via]+path,{method:"GET",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+  const data=await r.json() as {error?:unknown;details?:unknown};
+  if(r.ok)return {ok:true,status:r.status,data:data as T};
+  return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
+ }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
+}

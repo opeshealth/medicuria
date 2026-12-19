@@ -193,6 +193,12 @@ class HrJwtHttpIntegrationTest {
   assertEquals(200,ok.statusCode(),ok.body());
   assertEquals(USER_B.toString(),admin().queryForObject("SELECT decided_by::text FROM medicuria_hr.staff_changes WHERE id=?::uuid",String.class,cid),"the recorded checker is the verified token subject");
   assertEquals(USER_A.toString(),admin().queryForObject("SELECT requested_by::text FROM medicuria_hr.staff_changes WHERE id=?::uuid",String.class,cid));
+  // the change list filters by kind and carries the names and department the drawn lists show
+  var byKind=call("GET","/changes?kind=ACTIVATE&size=100",as(USER_B,"m24:staff_read"),null);
+  assertEquals(200,byKind.statusCode(),byKind.body());
+  assertTrue(byKind.body().contains(cid)&&byKind.body().contains("\"departmentCode\":\"WARD7\"")&&byKind.body().contains("\"givenName\""),byKind.body());
+  assertFalse(call("GET","/changes?kind=TRANSFER&size=100",as(USER_B,"m24:staff_read"),null).body().contains(cid),"kind filter excludes other kinds");
+  assertEquals(422,call("GET","/changes?kind=PROMOTE",as(USER_B,"m24:staff_read"),null).statusCode(),"unknown kind refused");
   // compensation is invisible to a directory reader even on the same record
   var detail=call("GET","/staff/"+sid,as(USER_B,"m24:staff_read"),null);
   assertEquals(200,detail.statusCode());assertFalse(detail.body().contains("contracts"),"no compensation without comp_read");

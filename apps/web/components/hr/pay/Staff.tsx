@@ -20,6 +20,7 @@ type Contract={id:string;contractVersion:number;employerCode:string;countryCode:
 type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
 
 const METHODS=["BANK","MOMO","CASH"];
+const METHOD_CHIP:Record<string,string>={BANK:"BANK",MOBILE_MONEY:"MOMO",CASH:"CASH"};
 
 export function StaffList(){
  const {t,lang}=usePay();
@@ -27,7 +28,10 @@ export function StaffList(){
  const lines=useRunLines(undefined,1);
  const last=lines.runs[0];
  const byStaff=new Map(lines.items.map(x=>[x.line.staffId,x.line]));
- const rows:PayRow[]=(staff.data?.items??[]).map(s=>{
+ const methods=useApi<{items:{staffId:string;method:string}[];counts:{method:string;people:number|string}[]}>("payment-methods",undefined,[],true);   // V521
+ const methodOf=new Map((methods.data?.items??[]).map(m=>[m.staffId,METHOD_CHIP[m.method]??m.method]));
+ const [chip,setChip]=useState<string|null>(null);
+ const rows:PayRow[]=(staff.data?.items??[]).filter(s=>!chip||methodOf.get(s.id)===chip).map(s=>{
   const l=byStaff.get(s.id);
   const name=`${s.familyName} ${s.givenName}`;
   return {key:s.id,search:`${name} ${s.staffNumber} ${s.departmentCode}`,
@@ -42,9 +46,10 @@ export function StaffList(){
   <PayList title={t("staff.title")} exportName="staff-pay" cols={[t("c.employee"),t("c.gross"),t("c.net"),""]} rows={rows}
    loading={staff.phase==="loading"} failure={staff.phase==="failed"?staff.failure:null} onRetry={staff.reload}
    top={<><div className="cx-chips" role="group" aria-label={t("c.method")}>
-    <button type="button" aria-pressed="true">{t("c.all")}<em>{rows.length}</em></button>
-    {METHODS.map(m=><button key={m} type="button" aria-pressed="false" disabled title={t("staff.methodOff")}>{m}<em>—</em></button>)}</div>
-    <div className="cx-bar"><p className="fnote">{t("staff.methodOff")}</p></div></>}/>
+    <button type="button" aria-pressed={chip===null} onClick={()=>setChip(null)}>{t("c.all")}<em>{(staff.data?.items??[]).length}</em></button>
+    {METHODS.map(m=>{const ready=methods.phase==="ready";const n=[...methodOf.values()].filter(x=>x===m).length;
+     return <button key={m} type="button" aria-pressed={chip===m} disabled={!ready} title={ready?undefined:t("staff.methodOff")} onClick={()=>setChip(chip===m?null:m)}>{m}<em>{ready?n:"—"}</em></button>;})}</div>
+    {methods.phase==="failed"&&<div className="cx-bar"><p className="fnote">{t("staff.methodOff")}</p></div>}</>}/>
  </>;
 }
 

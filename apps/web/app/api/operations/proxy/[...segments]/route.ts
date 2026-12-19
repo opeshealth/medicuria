@@ -108,6 +108,16 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
 const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
 extraGet.push(m21OfficeReads);
 extraLimited.push(m21OfficeReads);
+// M21 supplier payments and supplier documents (V620): list (m21:read, optional supplierRef) and record (m21:match / m21:qualify, checked by the service).
+const m21SupplierRecords=/^M21\/procurement\/office\/(?:supplier-payments|supplier-documents)$/;
+extraGet.push(m21SupplierRecords);
+extraLimited.push(m21SupplierRecords);
+extraPost.push(m21SupplierRecords);
+extraQuery.push({test:p=>m21SupplierRecords.test(p),keys:["supplierRef"],validate:(sp,url)=>{
+ const v=sp.get("supplierRef");
+ if(v!==null){if(!/^[A-Za-z0-9_.:-]{1,80}$/.test(v))return "invalid_filter";url.searchParams.set("supplierRef",v);}
+ return null;
+}});
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
@@ -198,6 +208,12 @@ const m25ExtraReads=new RegExp(m25Trip+"events$|^M25/transport/exceptions$");
 extraGet.push(m25ExtraReads);
 extraLimited.push(m25ExtraReads);
 extraPost.push(m25Writes);
+// M25 fleet, vehicle checks and trip cost decisions (V622, TransportFleetApi): lists (m25:read) and writes (checked by the service).
+const m25FleetLists=/^M25\/transport\/(?:vehicles|vehicle-checks|costs)$/;
+const m25FleetWrites=new RegExp("^M25/transport/(?:vehicles|vehicle-checks)$|^M25/transport/(?:vehicles|vehicle-checks)/"+uuid+"/step$|^M25/transport/costs/"+uuid+"/decision$");
+extraGet.push(m25FleetLists);
+extraLimited.push(m25FleetLists);
+extraPost.push(m25FleetWrites);
 extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],validate:(sp,url)=>{
  const st=sp.get("state"),trip=sp.get("tripId");
  if(st!==null){if(!/^(?:OPEN|CLOSED|ALL)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
@@ -287,6 +303,25 @@ extraGet.push(m14Reads);
 extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary(?:/signatures)?$"));
 extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
+// M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
+const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
+const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
+extraGet.push(m14CssdReads);
+extraPost.push(m14CssdWrites);
+extraLimited.push(/^M14\/cssd\/(?:sets|cycles)$/);
+// M14 case incidents and implants and their registers (contracts/openapi/medicuria-m14-case-records-v1.json).
+const m14CaseRecordReads=new RegExp(m14Case+"/(?:incidents|implants)$|^M14/registers/(?:incidents|implants)$");
+const m14CaseRecordWrites=new RegExp(m14Case+"/(?:incidents|implants)$");
+extraGet.push(m14CaseRecordReads);
+extraPost.push(m14CaseRecordWrites);
+extraLimited.push(/^M14\/registers\/(?:incidents|implants)$/);
+extraQuery.push({test:p=>p==="M14/cssd/sets"||p==="M14/cssd/cycles",keys:["state"],validate:(sp,url)=>{
+ const state=sp.get("state");
+ if(state===null)return null;
+ if(!/^[A-Z_]{2,20}$/.test(state))return "invalid_state";
+ url.searchParams.set("state",state);
+ return null;
+}});
 extraQuery.push({test:p=>p==="M14/config",keys:["kind"],validate:(sp,url)=>{
  const kind=sp.get("kind");
  if(kind===null)return null;
@@ -305,6 +340,11 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
  return null;
 }});
 // ===== proxy slot M14 end =====
+// ===== proxy slot governance begin =====
+// Director governance (contracts/openapi/medicuria-director-governance-v1.yaml, V610): complaints, follow-up actions, budgets. The service checks gov:* permissions.
+extraGet.push(/^governance\/(?:complaints|actions|budgets)$/);
+extraPost.push(new RegExp("^governance/(?:complaints|actions|budgets)$|^governance/complaints/"+uuid+"/(?:assign|answer|close)$|^governance/actions/"+uuid+"/done$"));
+// ===== proxy slot governance end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

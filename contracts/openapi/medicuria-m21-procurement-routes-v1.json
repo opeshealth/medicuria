@@ -1061,6 +1061,326 @@
      }
     ]
    }
+  },
+  "/api/v1/operations/M21/procurement/office/supplier-payments": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_supplier_payments",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-required-permission": "m21:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "description": "Payments recorded to suppliers (append-only), newest first, optionally for one supplier.",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierRef",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ]
+   },
+   "post": {
+    "operationId": "ProcurementOfficeApi_post_supplier_payments",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-required-permission": "m21:match",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "description": "Record a payment (and its receipt reference) against a supplier invoice. Never more than the amount still owed; the person who recorded the invoice may not record its payment; a correction is a reversal line naming the payment it reverses. Audited in the same transaction.",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the earlier record for the same commandId)."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "invoiceRef",
+         "paymentRef",
+         "amountMinor",
+         "method",
+         "paidOn",
+         "commandId"
+        ],
+        "properties": {
+         "invoiceRef": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "paymentRef": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "amountMinor": {
+          "type": "integer",
+          "description": "Positive; negative only for a reversal"
+         },
+         "method": {
+          "type": "string",
+          "enum": [
+           "BANK_TRANSFER",
+           "CHEQUE",
+           "CASH",
+           "MOBILE_MONEY"
+          ]
+         },
+         "paidOn": {
+          "type": "string",
+          "format": "date"
+         },
+         "receiptRef": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 80
+         },
+         "reversesPaymentId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/office/supplier-documents": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_supplier_documents",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-required-permission": "m21:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "description": "Supplier documents with validity state (VALID, EXPIRING_SOON, EXPIRED, NO_EXPIRY).",
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierRef",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ]
+   },
+   "post": {
+    "operationId": "ProcurementOfficeApi_post_supplier_documents",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-required-permission": "m21:qualify",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "description": "Record a supplier document (append-only; a newer row supersedes). Audited in the same transaction.",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the earlier record for the same commandId)."
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "supplierRef",
+         "kind",
+         "title",
+         "commandId"
+        ],
+        "properties": {
+         "supplierRef": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "LICENCE",
+           "TAX_CERTIFICATE",
+           "CONTRACT",
+           "REGISTRATION",
+           "QUALITY_CERTIFICATE",
+           "OTHER"
+          ]
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "documentRef": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "maxLength": 120
+         },
+         "validUntil": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date"
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  }
 }

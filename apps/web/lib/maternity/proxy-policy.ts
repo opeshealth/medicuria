@@ -1,0 +1,36 @@
+/**
+ * Maternity BFF policy (V524, rides the M10 gate, Issue #71): the browser may reach only the maternity routes of
+ * contracts/openapi/medicuria-maternity-v1.json through /api/maternity/proxy. Scope (tenant, facility, actor) comes from the verified
+ * bearer only; the web app holds no rule and no SQL.
+ */
+import {moduleAuthorized} from "../nursing/proxy-policy.ts";
+export {moduleAuthorized};
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LISTS=new Set(["settings","pregnancies","labours","births","newborns"]);
+const PAIRS:Record<string,{get:boolean;post:boolean}>={
+ "pregnancies/background":{get:false,post:true},"pregnancies/visits":{get:true,post:true},
+ "labours/readings":{get:true,post:true},"labours/birth":{get:false,post:true},
+ "births/notification":{get:false,post:true},"newborns/tag-check":{get:false,post:true}};
+export function validSegments(parts: unknown): parts is string[] {
+  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
+    parts.every(x => typeof x === "string" && x.length > 0 && x.length <= 80 && /^[a-z0-9-]+$/.test(x));
+}
+export function policy(method: "GET" | "POST", segments: string[]) {
+  if (segments.length === 1) return LISTS.has(segments[0]) && (method === "GET" || !["births", "newborns"].includes(segments[0]));
+  if (segments.length !== 3 || !UUID.test(segments[1])) return false;
+  const p = PAIRS[segments[0] + "/" + segments[2]];
+  return !!p && (method === "GET" ? p.get : p.post);
+}
+export function upstreamRoute(segments: string[]) {
+  return "/api/v1/clinical/maternity/" + segments.join("/");
+}
+export function scopedQuery(method: "GET" | "POST", segments: string[], search: URLSearchParams) {
+  if (search.size === 0) return new URLSearchParams();
+  if (method !== "GET" || segments.length !== 1 || search.size !== 1) return null;
+  const out = new URLSearchParams();
+  const patient = search.get("patientId"), state = search.get("state");
+  if (segments[0] === "pregnancies" && patient && UUID.test(patient)) out.set("patientId", patient);
+  else if (segments[0] === "labours" && (state === "ACTIVE" || state === "DELIVERED")) out.set("state", state);
+  else return null;
+  return out;
+}

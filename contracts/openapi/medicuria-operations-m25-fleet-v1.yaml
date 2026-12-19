@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations M25 fleet, vehicle checks and trip cost decisions
+  version: 1.0.0
+  description: >-
+    Fleet register (registration, kind, insurance and service dates; sent for service and back, m25:dispatch), pre-shift vehicle checks
+    (recorded, signed or reported faulty by crew with m25:respond; fault fixed by m25:dispatch) and trip cost decisions (approve or refuse
+    a cost added with POST /trips/{tripId}/costs; m25:cost, never by the person who recorded it). Lists need m25:read. Every write
+    carries a commandId for exactly-once retry and is audited with an outbox row in the same transaction. Storage: operations-core V622.
+servers:
+  - url: https://operations.invalid
+security:
+  - hospitalWorkforceBearer: []
+paths:
+  /api/v1/operations/M25/transport/vehicles:
+    get:
+      operationId: listVehicles
+      parameters: [{$ref: '#/components/parameters/limit'}]
+      responses:
+        '200': {description: Vehicles by registration, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Vehicle'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: addVehicle
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VehicleRequest'}}}}
+      responses:
+        '201': {description: Registered or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Vehicle'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/vehicles/{vehicleId}/step:
+    post:
+      operationId: vehicleStep
+      summary: OUT (send for service) or BACK (back from service), with a note.
+      parameters: [{name: vehicleId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}}
+      responses:
+        '200': {description: Vehicle after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Vehicle'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/vehicle-checks:
+    get:
+      operationId: listVehicleChecks
+      parameters: [{$ref: '#/components/parameters/limit'}]
+      responses:
+        '200': {description: Checks, newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/VehicleCheck'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: recordVehicleCheck
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CheckRequest'}}}}
+      responses:
+        '201': {description: Recorded or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/VehicleCheck'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/vehicle-checks/{checkId}/step:
+    post:
+      operationId: vehicleCheckStep
+      summary: SIGN or FAULT (note required) on a new check, FIXED (note required, m25:dispatch) on a faulty one.
+      parameters: [{name: checkId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}}
+      responses:
+        '200': {description: Check after the step, content: {application/json: {schema: {$ref: '#/components/schemas/VehicleCheck'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/costs:
+    get:
+      operationId: listTripCosts
+      parameters: [{$ref: '#/components/parameters/limit'}]
+      responses:
+        '200': {description: Trip costs with their decision (PENDING until decided), content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/TripCost'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M25/transport/costs/{costId}/decision:
+    post:
+      operationId: decideTripCost
+      parameters: [{name: costId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CostDecision'}}}}
+      responses:
+        '200': {description: Cost with its decision, content: {application/json: {schema: {$ref: '#/components/schemas/TripCost'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+  responses:
+    Error:
+      description: Refused
+      content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}
+  schemas:
+    VehicleRequest:
+      type: object
+      required: [commandId, registration, kind, insuranceUntil, nextServiceOn]
+      properties:
+        commandId: {type: string, format: uuid}
+        registration: {type: string, pattern: '^[A-Za-z0-9 -]{2,20}$'}
+        kind: {type: string, enum: [AMBULANCE, UTILITY]}
+        insuranceUntil: {type: string, format: date}
+        nextServiceOn: {type: string, format: date}
+    Vehicle:
+      type: object
+      properties:
+        vehicleId: {type: string, format: uuid}
+        registration: {type: string}
+        kind: {type: string}
+        insuranceUntil: {type: string, format: date}
+        nextServiceOn: {type: string, format: date}
+        status: {type: string, enum: [IN_SERVICE, OUT_OF_SERVICE]}
+        statusNote: {type: [string, 'null']}
+        version: {type: integer}
+        createdAt: {type: string}
+    CheckRequest:
+      type: object
+      required: [commandId, vehicleId, fuel, oxygen, kitComplete]
+      properties:
+        commandId: {type: string, format: uuid}
+        vehicleId: {type: string, format: uuid}
+        fuel: {type: string, enum: [FULL, HALF, LOW]}
+        oxygen: {type: string, enum: [FULL, LOW]}
+        kitComplete: {type: boolean}
+        faults: {type: [string, 'null'], maxLength: 1000}
+    VehicleCheck:
+      type: object
+      properties:
+        checkId: {type: string, format: uuid}
+        vehicleId: {type: string, format: uuid}
+        registration: {type: string}
+        fuel: {type: string}
+        oxygen: {type: string}
+        kitComplete: {type: boolean}
+        faults: {type: [string, 'null']}
+        status: {type: string, enum: [NEW, SIGNED, FAULT, FIXED]}
+        statusNote: {type: [string, 'null']}
+        version: {type: integer}
+        recordedBy: {type: string}
+        createdAt: {type: string}
+    Step:
+      type: object
+      required: [commandId, expectedVersion, action]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedVersion: {type: integer, minimum: 1}
+        action: {type: string, enum: [OUT, BACK, SIGN, FAULT, FIXED]}
+        note: {type: [string, 'null'], maxLength: 500}
+    CostDecision:
+      type: object
+      required: [commandId, decision]
+      properties:
+        commandId: {type: string, format: uuid}
+        decision: {type: string, enum: [APPROVED, REFUSED]}
+        note: {type: [string, 'null'], maxLength: 500, description: Required when REFUSED}
+    TripCost:
+      type: object
+      properties:
+        costId: {type: string, format: uuid}
+        tripId: {type: string, format: uuid}
+        amountMinor: {type: integer}
+        currency: {type: string}
+        costCentreRef: {type: string}
+        noteRef: {type: string}
+        recordedBy: {type: string}
+        recordedAt: {type: string}
+        decision: {type: string, enum: [PENDING, APPROVED, REFUSED]}
+        decisionNote: {type: [string, 'null']}
+        decidedAt: {type: [string, 'null']}

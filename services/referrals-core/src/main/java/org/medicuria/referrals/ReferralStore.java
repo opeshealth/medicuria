@@ -191,6 +191,22 @@ public class ReferralStore{
   });
  }
 
+ /**
+  * 19 Dec, My reports: how many referrals the signed-in person created in [from,to). Bound to the caller (creator_id), never a query field;
+  * drafts withdrawn before authorization still count as written. At most 93 days. No patient data is returned.
+  */
+ public Map<String,Object> myTotals(Actor a,java.time.Instant from,java.time.Instant to){
+  a.require("m16:read");
+  if(from==null||to==null||!from.isBefore(to)||java.time.Duration.between(from,to).toDays()>93)throw new Problem("invalid_period");
+  return scoped(a,()->{
+   Long created=jdbc.queryForObject("SELECT count(*) FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND creator_id=? AND created_at>=? AND created_at<?",
+    Long.class,a.cell(),a.facility(),a.id(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("from",from.toString());out.put("to",to.toString());out.put("referralsCreated",created==null?0L:created);
+   return out;
+  });
+ }
+
  private static final Set<String> URGENCIES=Set.of("ROUTINE","URGENT","EMERGENCY");
  private static final Set<String> STATUSES=Set.of("DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN");
  /** Single scoped referral for the preparation/review/closure screens: state, set-once links, open escalations and the latest recorded reason. Proof ids are never exposed. */

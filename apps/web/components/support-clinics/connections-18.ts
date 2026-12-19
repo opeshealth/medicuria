@@ -76,9 +76,18 @@ const delivery:Conn={
  list:({signal})=>nutList<Tray>("trays",{page:0,size:100},t=>({id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
   values:{f0:t.patientLabel||"",f1:codeWords(t.mealType),f2:[codeWords(t.dietCategory),t.texture&&t.texture!=="NONE"?codeWords(t.texture):""].filter(Boolean).join(", "),f3:""}}),signal),
 };
+type Subst={id:string;meal_service_id:string;original_item_code:string;substitute_item_code:string;reason_code:string;status:string;version:number;
+ created_at?:string;patient_ref?:string;ward_code?:string;bed_code?:string;meal_type?:string;meal_date?:string};
+const SUBST_STATE:Record<string,string>={PROPOSED:"PENDING",APPROVED:"OK",REJECTED:"REJECTED"};
 const subst:Conn={
- why:b("The nutrition service gives substitutions only inside a meal batch, not as a list.","Le service de nutrition ne donne les remplacements qu'à l'intérieur d'un lot de repas, pas en liste."),
- actWhy:b("A substitution is proposed and decided from the meal batch in the nutrition workbench.","Un remplacement se propose et se décide depuis le lot de repas du poste nutrition."),link:link("M26-S03"),
+ why:b("The nutrition service did not give the meal substitutions.","Le service de nutrition n'a pas fourni les remplacements de repas."),
+ actWhy:b("A substitution is proposed from the meal batch in the nutrition workbench, where the planned meal is chosen.","Un remplacement se propose depuis le lot de repas du poste nutrition, où le repas prévu est choisi."),link:link("M26-S03"),
+ list:({signal})=>nutList<Subst>("substitutions",{page:0,size:100},x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,state:SUBST_STATE[x.status]??"PENDING",version:x.version,at:x.created_at,
+  values:{f0:[x.ward_code,x.bed_code].filter(Boolean).join(" / "),f1:[codeWords(x.meal_type??""),codeWords(x.original_item_code)].filter(Boolean).join(": "),f2:codeWords(x.substitute_item_code),f3:codeWords(x.reason_code)}}),signal),
+ acts:{
+  a0:async(row,v,key)=>act(await nutrition("POST",`substitutions/${row.id}/decision`,{body:{expectedVersion:row.version,approve:true,note:v.why??""},key})),
+  a1:async(row,v,key)=>act(await nutrition("POST",`substitutions/${row.id}/decision`,{body:{expectedVersion:row.version,approve:false,note:v.why},key})),
+ },
 };
 const kincident:Conn={
  why:NUT_WHY,link:link("M26-S04"),
@@ -266,14 +275,43 @@ const reportforms:Conn={
   return ok||!types.length?{ok:true,rows}:bad;
  }};
 
-const NONE=(why:Both,act:Both):Conn=>({why,actWhy:act});
+type Metric={id:string;metricKey:string;nameEn:string;nameFr:string;domain:string;unit:string;definition?:string;status:string;version:number};
+const METRIC_STATE:Record<string,string>={DRAFT:"PENDING",APPROVED:"ACTIVE",REJECTED:"REJECTED",RETIRED:"OFF"};
+const indicators:Conn={
+ why:b("The analytics service did not give the indicator definitions.","Le service d'analyse n'a pas fourni les définitions d'indicateurs."),
+ actWhy:b("An indicator is defined with its source and formula in the analytics workbench; calculating one needs its period there.","Un indicateur se définit avec sa source et sa formule dans le poste d'analyse ; son calcul demande sa période."),
+ list:async({signal})=>{
+  const r=await analytics<Page<Metric>>("GET","metrics",{query:{size:100},signal});
+  if(!r.ok)return nFail(r);
+  const l=Array.isArray(r.data)?r.data as unknown as Metric[]:r.data?.items;
+  if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:l.map(x=>({id:x.id,ref:x.metricKey,state:METRIC_STATE[x.status]??"PENDING",version:x.version,
+   values:{f0:bi(x.nameEn,x.nameFr),f1:typeof x.definition==="string"?x.definition:"",f2:x.unit??"",f3:""}}))};
+ },
+ acts:{
+  a0:async(row,v,key)=>act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:true,note:v.why??""},key})),
+  a1:async(row,v,key)=>act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:false,note:v.why??""},key})),
+ }};
+type Sched={id:string;reportKey:string;nameEn:string;nameFr:string;everyMinutes:number;lookbackDays:number;nextRunAt:string;enabled:boolean;createdBy?:string};
+const every=(m:number)=>m===1440?bi("Daily","Quotidienne"):m===10080?bi("Weekly","Hebdomadaire"):m>=40320&&m<=44640?bi("Monthly","Mensuelle"):bi(`Every ${m} minutes`,`Toutes les ${m} minutes`);
+const schedules:Conn={
+ why:b("The analytics service did not give the report schedules.","Le service d'analyse n'a pas fourni les programmations de rapports."),
+ actWhy:b("A schedule is set from the report in the analytics workbench; the service cannot stop one yet.","Une programmation se règle depuis le rapport dans le poste d'analyse ; le service ne sait pas encore l'arrêter."),
+ list:async({signal})=>{
+  const r=await analytics<Page<Sched>>("GET","schedules",{query:{size:100},signal});
+  if(!r.ok)return nFail(r);
+  const l=Array.isArray(r.data)?r.data as unknown as Sched[]:r.data?.items;
+  if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:l.map(x=>({id:x.id,ref:x.reportKey,state:x.enabled?"ACTIVE":"OFF",
+   values:{f0:bi(x.nameEn,x.nameFr),f1:every(Number(x.everyMinutes)),f2:day(x.nextRunAt),f3:""}}))};
+ }};
 export const CONNS_18:Conns={
  patients,orders,production,delivery,subst,kincident,
  assets,commissioning,work,execution,returns,
  obg:clinic(CLINICS.obg,"M17-S01"),ped:clinic(CLINICS.ped,"M17-S01"),car:clinic(CLINICS.car,"M17-S01"),den:clinic(CLINICS.den,"M17-S01"),
  der:clinic(CLINICS.der,"M17-S01"),end:clinic(CLINICS.end,"M17-S01"),onc:clinic(CLINICS.onc,"M17-S01"),reh:clinic(CLINICS.reh,"M17-S01"),
- indicators:NONE(b("The analytics service has no list of indicator definitions waiting for approval; only programme indicator values are read.","Le service d'analyse n'a pas de liste de définitions d'indicateurs à approuver ; seules les valeurs des indicateurs de programme se lisent."),b("Indicator definitions are not stored by a service yet.","Les définitions d'indicateurs ne sont pas encore enregistrées par un service.")),
- schedules:NONE(b("The analytics service schedules a report but has no list of schedules to read.","Le service d'analyse programme un rapport mais n'a pas de liste des programmations à lire."),b("A schedule is set from the report in the analytics workbench.","Une programmation se règle depuis le rapport dans le poste d'analyse.")),
+ indicators,
+ schedules,
  operations:statConn(["outpatient","inpatient","appointments","triage"],"ops"),
  clinical:statConn(["mortality","maternity","laboratory","imaging","quality"],"clinical"),
  financial:statConn(["finance"],"finance"),

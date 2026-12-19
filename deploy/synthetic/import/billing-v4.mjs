@@ -1,5 +1,6 @@
 // SYNTHETIC-DEMO ONLY. M19 billing for the v4 dataset importer, through operations-core's own commands, as real billing personas:
-//  cashier (maker for configuration, issues invoices, takes cash), billingapprover (approves configuration), billing (drafts invoices).
+//  orgeditor (administrator: makes billing configuration, m19:config), billingapprover (approves it, a different person),
+//  cashier (charges, issues invoices, takes cash), billing (drafts invoices).
 // Sign-in: issuer client_credentials clients created by add-billing-clients.sh, each carrying its persona's own actor id.
 // The registration charge and its price come from the dataset ("Registration (invented demo tariff)", 500 XAF): demo values,
 // labelled SYNTHETIC-DEMO, never hospital tariffs. Nothing is written with SQL.
@@ -11,6 +12,8 @@ const ISSUER=process.env.ISSUER??"https://oidc-synthetic.test";
 const OPS=process.env.OPS??"http://operations-core:8094";
 const B="/api/v1/operations/M19/billing";
 const CUR="XAF";
+/** Configuration is an administrator job: the maker holds m19:config, the checker m19:config_approve; never the same person. */
+export const CONFIG_MAKER="orgeditor",CONFIG_CHECKER="billingapprover";
 export const REG_CODE="SYN-DEMO-REGISTRATION",REG_PRICE=500;
 
 const cache=new Map();
@@ -32,8 +35,9 @@ export async function ops(who,method,path,body,idem){
  return {status:r.status,body:j};
 }
 
-/** One-time configuration, each entry created by the cashier and approved by the billing approver. Existing ACTIVE entries are kept. */
+/** One-time configuration, each entry created by the configuration administrator (orgeditor) and approved by the billing approver. Existing ACTIVE entries are kept. */
 export async function configure(log=console.log){
+ if(CFG[CONFIG_MAKER]?.actor&&CFG[CONFIG_MAKER].actor===CFG[CONFIG_CHECKER]?.actor)throw new Error("configuration maker and approver are the same person");
  const steps=[
   ["currencies",{code:CUR,minorDigits:0},CUR],
   ["ledger-accounts",{code:"SYN-AR-PATIENT",name:"SYNTHETIC-DEMO patient receivable",accountType:"ASSET",normalSide:"DEBIT"},"SYN-AR-PATIENT"],
@@ -54,13 +58,13 @@ export async function configure(log=console.log){
   ["tender-types",{code:"BANK_TRANSFER",kind:"BANK_TRANSFER",requiresGateway:false,ledgerAccountCode:"SYN-BANK"},"BANK_TRANSFER"],
  ];
  for(const [kind,body,natural] of steps){
-  const list=await ops("cashier","GET","/config/"+kind);
+  const list=await ops(CONFIG_MAKER,"GET","/config/"+kind);
   const rows=Array.isArray(list.body)?list.body:[];
   const same=rows.find(r=>natural?Object.values(r).includes(natural):(r.charge_code??r.chargeCode)===body.chargeCode);
   if(same&&String(same.status)==="ACTIVE"){log(`config ${kind} ${natural??body.chargeCode}: already active`);continue;}
   let k=same?.key??same?.code??same?.role??same?.price_id??same?.priceId;
-  if(!same){const c=await ops("cashier","POST","/config/"+kind,body);if(c.status!==200)throw new Error(`config ${kind} create ${c.status} ${JSON.stringify(c.body)}`);k=c.body.key;}
-  const a=await ops("billingapprover","POST",`/config/${kind}/${encodeURIComponent(k)}/approve`,{});
+  if(!same){const c=await ops(CONFIG_MAKER,"POST","/config/"+kind,body);if(c.status!==200)throw new Error(`config ${kind} create ${c.status} ${JSON.stringify(c.body)}`);k=c.body.key;}
+  const a=await ops(CONFIG_CHECKER,"POST",`/config/${kind}/${encodeURIComponent(k)}/approve`,{});
   if(a.status!==200)throw new Error(`config ${kind} approve ${a.status} ${JSON.stringify(a.body)}`);
   log(`config ${kind} ${k}: approved`);
  }

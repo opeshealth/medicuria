@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M03 emergency shift handover
+  version: 1.0.0
+  description: >-
+    The emergency department's shift handover, drawn in 10-emergency.html (screen "Shift handover", form "Write handover", action "Accept
+    handover"). Served by clinical-core ShiftHandoverHttpHandler over V640 (append-only tables emergency_shift_handovers,
+    emergency_shift_handover_patients and emergency_shift_handover_accepts, FORCE row-level security, R640 grants). Tenant, facility and actor
+    come only from the verified bearer. Every write is idempotent by commandId and writes its consultation_audit row and a references-only outbox
+    event in the same transaction. The outgoing person writes; somebody else accepts (never the writer: enforced by the service and by a database
+    CHECK). Listed patients must be open emergency cases the writer has evidence for; a reader sees only patients they have evidence for, the rest
+    are counted in patientsNotShown. Permissions reuse M03 capabilities triage:read and triage:assess. No clinical approval is implied.
+  license: {name: Proprietary}
+servers:
+  - url: https://{cellHost}/api/v1
+    variables:
+      cellHost: {default: hospital.example.invalid}
+security:
+  - bearerAuth: []
+tags:
+  - name: Emergency shift handover
+paths:
+  /triage/emergency/handovers:
+    get:
+      operationId: listShiftHandovers
+      tags: [Emergency shift handover]
+      summary: Handovers waiting for acceptance, and those written since the hospital's midnight, newest first (at most 200)
+      description: Requires triage:read.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [handovers]
+                properties:
+                  handovers: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/ShiftHandover"}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: writeShiftHandover
+      tags: [Emergency shift handover]
+      summary: Write a handover for the next shift
+      description: Requires triage:assess. A replay of the same commandId answers 200 with the stored handover; the same id with other content answers 409 command_id_reused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, message, patients]
+              properties:
+                commandId: {type: string, format: uuid}
+                message: {type: string, minLength: 1, maxLength: 4000, description: Trimmed; control characters other than line breaks and tabs refused}
+                patients:
+                  type: string
+                  maxLength: 3700
+                  pattern: '^$|^[0-9a-f-]{36}:[0-9a-f-]{36}(,[0-9a-f-]{36}:[0-9a-f-]{36}){0,49}$'
+                  description: Up to 50 "caseId:patientId" pairs separated by commas, in the order shown; empty for none. Each must be an open emergency case of that patient.
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+        "201": {$ref: "#/components/responses/One"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/handovers/{handoverId}:
+    parameters:
+      - {name: handoverId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: readShiftHandover
+      tags: [Emergency shift handover]
+      summary: One handover
+      description: Requires triage:read.
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/handovers/{handoverId}/accept:
+    parameters:
+      - {name: handoverId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: acceptShiftHandover
+      tags: [Emergency shift handover]
+      summary: Accept a handover (never the writer; once)
+      description: Requires triage:assess. 403 own_handover when the writer tries; 409 already_accepted when somebody accepted it first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId]
+              properties:
+                commandId: {type: string, format: uuid}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+        "201": {$ref: "#/components/responses/One"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  responses:
+    One:
+      description: The handover
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [handover]
+            properties:
+              handover: {$ref: "#/components/schemas/ShiftHandover"}
+    Problem:
+      description: Refused
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code]
+            properties:
+              status: {type: integer}
+              code: {type: string}
+  schemas:
+    ShiftHandover:
+      type: object
+      additionalProperties: false
+      required: [handoverId, reference, message, writtenBy, writtenAt, status, acceptedBy, acceptedAt, patientCount, patients, patientsNotShown]
+      properties:
+        handoverId: {type: string, format: uuid}
+        reference: {type: string, pattern: '^HO-[0-9]{8}-[0-9A-F]{6}$'}
+        message: {type: string}
+        writtenBy: {type: string, format: uuid}
+        writtenAt: {type: string, format: date-time}
+        status: {type: string, enum: [WAITING, ACCEPTED]}
+        acceptedBy: {type: [string, "null"], format: uuid}
+        acceptedAt: {type: [string, "null"], format: date-time}
+        patientCount: {type: integer, minimum: 0, maximum: 100}
+        patients:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [caseId, patientId]
+            properties:
+              caseId: {type: string, format: uuid}
+              patientId: {type: string, format: uuid}
+        patientsNotShown: {type: integer, minimum: 0}

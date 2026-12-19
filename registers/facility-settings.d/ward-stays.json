@@ -1,0 +1,52 @@
+[
+ {
+  "key": "m04.wards.leftListDays",
+  "module": "M04",
+  "labelEn": "Days of ended stays shown on the ward Discharges page (\"Left\" card)",
+  "labelFr": "Jours de séjours terminés affichés sur la page Sorties du service (carte « Sortis »)",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/adt/ward-list-settings",
+  "writeApi": "POST /api/v1/clinical/adt/ward-list-settings",
+  "screenId": "M04-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: the discharge list covers the last month (30 days) for follow-up calls and returned results; the server caps any window at 90 days and 100 rows.",
+  "table": "adt_ward_list_settings (V660)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/beds/proxy/ward-list-settings"
+  },
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason. The ward page reads it with bed:read.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif. La page du service le lit avec bed:read."
+ },
+ {
+  "key": "m04.wards.taskRules",
+  "module": "M04",
+  "labelEn": "Ward task rules (overdue time, escalation, second-nurse check per task category)",
+  "labelFr": "Règles de tâches du service (délai, alerte, vérification par un second infirmier par catégorie)",
+  "type": "object",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/adt/ward-task-rules",
+  "writeApi": "POST /api/v1/clinical/adt/ward-task-rules",
+  "screenId": "M04-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "No rule at installation: task due times come from the orders and care plans. A hospital adds rules citing its own nursing policy; one person proposes, a different person approves (never self-approval).",
+  "table": "ward_task_rules (V661)",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": "/api/beds/proxy/ward-task-rules"
+  },
+  "helpEn": "Proposed in Ward settings; applies once a second person approves it. Retiring keeps the rule on tasks already open.",
+  "helpFr": "Proposée dans les paramètres du service ; s'applique après approbation par une autre personne. Le retrait la garde sur les tâches ouvertes."
+ }
+]

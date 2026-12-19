@@ -6,8 +6,9 @@
  *
  * Reads and commands are the nursing task service's (M10): my-tasks, tasks-assigned-by-me, tasks/{id} (with its events); Mark done is the
  * task's perform with the note, Reassign its assign, Cancel task its cancel with a reason code. One command id per intent, kept while the
- * answer is unknown, and the version sent back. Drawn parts with no service are drawn and disabled with the reason: New task (a doctor's
- * task to a colleague), repeating tasks (How often, First time, Number of times, Remind, Stop repeating) and comments.
+ * answer is unknown, and the version sent back. New task (a doctor's task to a doctor or nurse colleague), repeating tasks and comments use
+ * the same service (V496/V519/V600). The assignee is reminded automatically before the due time (V613, facility setting m10.tasks.reminderLeadMinutes,
+ * delivered to the M37 inbox); the drawer shows when. "Remind" still sends an extra message at once (M37 compose).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,ClipboardList,Clock,Eye,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Plus,Send,User,X,Bell,ClipboardCheck} from "lucide-react";
@@ -46,7 +47,7 @@ const TEXT={
   once:"Once",daily:"Every day",weekly:"Every week",noTaskService:"Not connected yet: the task service takes a new task from the head of department, with a ward and a task kind; a doctor's task to a colleague has no service.",
   remindSent:"Reminder sent to {n}.",remindFailed:"The reminder could not be sent. Try again.",scopePatient:"For a patient",scopeWard:"Whole ward",dueAt:"Due",category:"Task kind",
   noPolicy:"No active task kind is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task kinds could not be read.",needFull:"Write what to do, choose who does it, a task kind and when it is due.",taskGiven:"Task given to {n}.",refused2:"Not recorded: ",
-  noRepeat:"Not connected yet: the task service has no repeating tasks.",noRemind:"Not connected yet: the task service has no reminder.",noComment:"Not connected yet: the task service keeps no comments.",
+  noRepeat:"Not connected yet: the task service has no repeating tasks.",noRemind:"Not connected yet: the task service has no reminder.",reminded:"Reminder sent",noComment:"Not connected yet: the task service keeps no comments.",
   noIncident:"Not connected yet: patient-safety incident reporting has no service.",created:"{n} created the task",assignedEv:"{n} gave it to {m}",accepted:"{n} accepted it",performed:"{n} did it",
   notDone:"{n} recorded it was not done",cancelledEv:"{n} cancelled it",escalated:"It was escalated",verified:"{n} checked it",someone:"Someone",you:"You",none:"No task in this list."},
  fr:{title:"Tâches",line:"Ce que vous devez faire, et ce que vous avez demandé aux autres.",incident:"Signaler un incident",newTask:"Nouvelle tâche",tiles:"Tâches",forMe:"Pour moi",urgent:"Urgentes",missed:"Manquées",
@@ -61,7 +62,7 @@ const TEXT={
   once:"Une fois",daily:"Tous les jours",weekly:"Toutes les semaines",noTaskService:"Pas encore relié : le service des tâches reçoit une nouvelle tâche du chef de service, avec un service et un type de tâche ; une tâche d’un médecin à un collègue n’a pas de service.",
   remindSent:"Rappel envoyé à {n}.",remindFailed:"Le rappel n’a pas pu être envoyé. Réessayez.",scopePatient:"Pour un patient",scopeWard:"Tout le service",dueAt:"Échéance",category:"Type de tâche",
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",needFull:"Écrivez quoi faire, choisissez qui le fait, un type de tâche et l’échéance.",taskGiven:"Tâche confiée à {n}.",refused2:"Non enregistré : ",
-  noRepeat:"Pas encore relié : le service des tâches n’a pas de tâches répétées.",noRemind:"Pas encore relié : le service des tâches n’a pas de relance.",noComment:"Pas encore relié : le service des tâches ne garde pas de commentaires.",
+  noRepeat:"Pas encore relié : le service des tâches n’a pas de tâches répétées.",noRemind:"Pas encore relié : le service des tâches n’a pas de relance.",reminded:"Rappel envoyé",noComment:"Pas encore relié : le service des tâches ne garde pas de commentaires.",
   noIncident:"Pas encore relié : le signalement des incidents de sécurité des patients n’a pas de service.",created:"{n} a créé la tâche",assignedEv:"{n} l’a confiée à {m}",accepted:"{n} l’a acceptée",performed:"{n} l’a faite",
   notDone:"{n} a noté qu’elle n’a pas été faite",cancelledEv:"{n} l’a annulée",escalated:"Elle a été signalée en retard",verified:"{n} l’a vérifiée",someone:"Quelqu’un",you:"Vous",none:"Aucune tâche dans cette liste."},
 } as const;
@@ -200,7 +201,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   {UUID.test(pid)&&<div className={cx.card}><PatientWho who={who[pid]} lang={lang}/><div className={cx.gap10}/>
    <PatientTaskLink screen="M01-S03" patient={pid} encounter={s(task.encounterId)||null} className={cx.sm}><Ic icon={User}/>{t.openRecord}</PatientTaskLink></div>}
   <div className={cx.gap10}/>
-  <Detail lang={lang} rows={[[t.from,mineSide?name(detail.assignedBy)??"—":t.me],[t.to,mineSide?t.me:name(detail.assignedTo)??"—"],[t.due,s(detail.dueAt)?showTime(s(detail.dueAt)):"—"],[t.instructions,s(detail.instructions)||t.noInstructions]]}/>
+  <Detail lang={lang} rows={[[t.from,mineSide?name(detail.assignedBy)??"—":t.me],[t.to,mineSide?t.me:name(detail.assignedTo)??"—"],[t.due,s(detail.dueAt)?showTime(s(detail.dueAt)):"—"],[t.instructions,s(detail.instructions)||t.noInstructions],...(s(detail.remindedAt)?[[t.reminded,showTime(s(detail.remindedAt))] as [string,string]]:[])]}/>
   {late!==null&&open&&<><div className={cx.gap10}/><p className={cx.pill+" "+cx.urg} role="alert"><Ic icon={AlertTriangle}/>{fill(t.lateLine,{t:lateBy(late,lang)})}</p>
    <div className={cx.gap10}/><Btn icon={OctagonAlert} why={t.noIncident}>{t.reportIncident}</Btn></>}
   {open&&mineSide&&<><div className={cx.gap10}/><div className={cx.card}><h3 className={cx.chartTitle}><Ic icon={Pencil}/>{t.record}</h3>

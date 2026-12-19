@@ -50,7 +50,8 @@ export function parseQueue(b){
    paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,paymentCheckedAt:time(x.paymentCheckedAt),
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
    assigned:validId(x.assignee),stationSet:validId(x.station),
-   priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128)});
+   priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128),
+   arrivalChannel:["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"].includes(x.arrivalChannel)?x.arrivalChannel:null});
  }
  return rows;
 }

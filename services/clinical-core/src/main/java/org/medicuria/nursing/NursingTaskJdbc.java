@@ -38,6 +38,16 @@ public final class NursingTaskJdbc {
  }
  static final String WARD_ASSIGN="nursing_task:ward_assign";
  private static final Set<String> PRIORITY=Set.of("ROUTINE","URGENT","ASAP","STAT");
+ /** V600 rounds: every 2 / 4 / 8 hours and twice a day (12 hours apart) next to the V519 daily and weekly series. */
+ static final Set<String> REPEAT_INTERVALS=Set.of("EVERY_2H","EVERY_4H","EVERY_8H","TWICE_DAILY","DAILY","WEEKLY");
+ /** The gap between two rounds of a series (a definition of the interval code, not a hospital choice). */
+ static java.time.Duration repeatGap(String code){
+  return switch(code){
+   case "EVERY_2H"->java.time.Duration.ofHours(2);case "EVERY_4H"->java.time.Duration.ofHours(4);case "EVERY_8H"->java.time.Duration.ofHours(8);
+   case "TWICE_DAILY"->java.time.Duration.ofHours(12);case "DAILY"->java.time.Duration.ofDays(1);case "WEEKLY"->java.time.Duration.ofDays(7);
+   default->throw new Refused("invalid_task");
+  };
+ }
  private final BedOccupancyJdbc.Connections connections;private final NursingContext context;private final ShiftAuthority shifts;private final BedOccupancyJdbc beds;private final String authRef;
  public NursingTaskJdbc(BedOccupancyJdbc.Connections connections,NursingContext context,ShiftAuthority shifts,BedOccupancyJdbc beds,String authorizationRef){
   this.connections=Objects.requireNonNull(connections);this.context=Objects.requireNonNull(context);this.shifts=Objects.requireNonNull(shifts);this.beds=Objects.requireNonNull(beds);this.authRef=NursingDb.authRef(authorizationRef);
@@ -105,7 +115,7 @@ public final class NursingTaskJdbc {
   if(ward?(in.ward()==null||in.encounter()!=null||in.carePlanId()!=null):(in.encounter()==null||in.ward()!=null))throw new Refused("invalid_task");
   if(in.instructions()!=null&&(in.instructions().isBlank()||in.instructions().length()>2000))throw new Refused("invalid_instructions");
   boolean repeating=in.repeatInterval()!=null;
-  if(repeating!=((in.repeatTotal()!=null))||(repeating&&(!Set.of("DAILY","WEEKLY").contains(in.repeatInterval())||in.repeatTotal()<2||in.repeatTotal()>366)))throw new Refused("invalid_task");
+  if(repeating!=((in.repeatTotal()!=null))||(repeating&&(!REPEAT_INTERVALS.contains(in.repeatInterval())||in.repeatTotal()<2||in.repeatTotal()>366)))throw new Refused("invalid_task");
   final String instructions=in.instructions()==null?null:in.instructions().strip();
   final Instant due=in.dueAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   return NursingDb.tx(connections,c->{
@@ -306,7 +316,7 @@ public final class NursingTaskJdbc {
   }
   UUID nextId=UUID.randomUUID();
   UUID nextCommand=UUID.nameUUIDFromBytes((command+"|repeat|"+(t.repeatIndex+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-  Instant nextDue=t.dueAt.plus("DAILY".equals(t.repeatInterval)?1:7,java.time.temporal.ChronoUnit.DAYS);
+  Instant nextDue=t.dueAt.plus(repeatGap(t.repeatInterval));
   boolean assigned=assignedTo!=null;
   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'"+(assigned?"ASSIGNED":"PLANNED")+"',?,?,?,?,?,?,?,"+(assigned?"2":"1")+",?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),nextId,nextCommand,patient,encounter,carePlan,catSys,catCode,catDisp,description,priority,nextDue,
@@ -317,6 +327,55 @@ public final class NursingTaskJdbc {
    event(c,a,nextId,UUID.randomUUID(),"ASSIGNED",now,assignShift,assignedTo,null);
    NursingDb.outbox(c,a,"nursing_task",nextId,2,"nursing_task.assigned",nextCommand,authRef,null);
   }
+ }
+
+ /** V600 "Skip this round": the assignee skips the current round of a repeating series with a reason (and an optional
+  *  note). The occurrence ends NOT_DONE with that reason, the ledger keeps a ROUND_SKIPPED event, and the next round is
+  *  created in the same transaction, so the series carries on. Same shift and assignee rules as recording an outcome. */
+ public Result skipRound(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reasonCode,String note,Instant now){
+  NursingDb.need(a,"nursing_task:perform");NursingDb.reason(reasonCode);
+  if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
+  UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+  return NursingDb.tx(connections,c->{
+   T t=lock(c,taskId);
+   if(replayed(c,command,taskId,Set.of("ROUND_SKIPPED")))return now(c,taskId,true);
+   if(t.repeatInterval==null)throw new Refused("not_repeating");
+   if(!"ASSIGNED".equals(t.status()))throw new Refused("task_state");
+   if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
+   if(t.version()!=expectedVersion)throw new Refused("version_conflict");
+   String n=note==null?null:note.strip();
+   bump(c,"status='NOT_DONE',outcome_by=?,outcome_at=?,outcome_shift_id=?,outcome_note=?,exception_reason_code=?",expectedVersion,taskId,a.actorId(),now,shift,n,reasonCode);
+   eventNote(c,a,taskId,command,"ROUND_SKIPPED",now,shift,null,reasonCode,n);
+   NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.round_skipped",command,authRef,null);
+   spawnNext(c,a,command,t,taskId,now);
+   return new Result(taskId,"NOT_DONE",expectedVersion+1,false);
+  });
+ }
+
+ /** V600 "Every round": every occurrence of the task's series, first to last, with who recorded it, when, the result,
+  *  the reason and note, and whether it was skipped. A one-off task lists itself. Visibility is the task read's own. */
+ public Map<String,Object> rounds(TrustedAccessContext a,UUID taskId){
+  get(a,taskId);
+  return NursingDb.tx(connections,c->{
+   T t=lock(c,taskId);
+   UUID series=t.seriesId!=null?t.seriesId:taskId;
+   List<Object> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT k.task_id,k.repeat_index,k.due_at,k.status,k.outcome_by,k.outcome_at,k.exception_reason_code,k.outcome_note,k.verified_by,k.verified_at,"
+     +"EXISTS(SELECT 1 FROM nursing_task_events e WHERE e.task_id=k.task_id AND e.event_type='ROUND_SKIPPED'),k.assigned_to "
+     +"FROM nursing_tasks k WHERE (k.series_id=? OR k.task_id=?) ORDER BY k.repeat_index,k.due_at LIMIT 400")){
+    s.setQueryTimeout(5);s.setObject(1,series);s.setObject(2,series);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("taskId",r.getString(1));m.put("round",r.getInt(2));m.put("dueAt",NursingDb.iso(r,3));m.put("status",r.getString(4));
+     m.put("doneBy",r.getString(5));m.put("doneAt",NursingDb.iso(r,6));m.put("reasonCode",r.getString(7));m.put("note",r.getString(8));
+     m.put("verifiedBy",r.getString(9));m.put("verifiedAt",NursingDb.iso(r,10));m.put("skipped",r.getBoolean(11));m.put("assignedTo",r.getString(12));
+     items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("seriesId",t.repeatInterval==null?null:series.toString());out.put("repeatInterval",t.repeatInterval);out.put("repeatTotal",t.repeatTotal);out.put("repeatStopped",t.repeatStopped);out.put("rounds",items);
+   return out;
+  });
  }
 
  /** Stops a repeating series (drawn "Stop repeating"): future occurrences are no longer created; the current task keeps its state. */
@@ -405,12 +464,13 @@ public final class NursingTaskJdbc {
   m.put("acceptedBy",r.getString(23));m.put("acceptedAt",NursingDb.iso(r,24));m.put("outcomeBy",r.getString(25));m.put("outcomeAt",NursingDb.iso(r,26));
   m.put("exceptionReasonCode",r.getString(27));m.put("outcomeNote",r.getString(28));m.put("handoverId",r.getString(29));
   m.put("repeatInterval",r.getString(30));m.put("repeatTotal",r.getObject(31,Integer.class));m.put("repeatIndex",r.getInt(32));m.put("repeatStopped",r.getBoolean(33));m.put("seriesId",r.getString(34));
+  m.put("remindedAt",NursingDb.iso(r,35)); // V613: when the automatic reminder went to the assignee (null until then)
   return m;
  }
  private static final String COLS="task_id,encounter_id,patient_id,category_system,category_code,category_display,description,priority,status,due_at,grace_seconds,is_critical,requires_verification,assigned_to,version,escalated_at,"
   +"(status IN ('PLANNED','ASSIGNED') AND clock_timestamp() > due_at + make_interval(secs => grace_seconds)) AS overdue,"
   +"CASE WHEN status IN ('PLANNED','ASSIGNED') AND clock_timestamp() > due_at + make_interval(secs => grace_seconds) THEN floor(extract(epoch FROM clock_timestamp() - (due_at + make_interval(secs => grace_seconds))))::bigint END AS overdue_seconds,"
-  +"ward_id,instructions,assigned_by,assigned_at,accepted_by,accepted_at,outcome_by,outcome_at,exception_reason_code,outcome_note,handover_id,repeat_interval_code,repeat_total,repeat_index,repeat_stopped,series_id";
+  +"ward_id,instructions,assigned_by,assigned_at,accepted_by,accepted_at,outcome_by,outcome_at,exception_reason_code,outcome_note,handover_id,repeat_interval_code,repeat_total,repeat_index,repeat_stopped,series_id,reminded_at";
 
  /** Ward worklist, assignee list or encounter list (M10-S01/S03): bounded keyset page ordered by due instant; overdue is computed on the database clock. */
  public Map<String,Object> worklist(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID after,int limit){

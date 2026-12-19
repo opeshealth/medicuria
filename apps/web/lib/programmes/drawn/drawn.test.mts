@@ -71,3 +71,13 @@ test("the hospital's currency is the {currency} token in the drawn labels, never
  assert.ok(!/\b(?:XAF|XOF|EUR|USD|FCFA)\b/.test(text));
  assert.ok(text.includes("{currency}"));
 });
+
+test("coverage checks read the stored eligibility answers; the result word comes from the stored outcome", () => {
+ const c = CONNECTORS.check; assert.ok(c); assert.equal(c.read.path, "uhc/answers?kind=ELIGIBILITY");
+ assert.equal(c.read.list({ items: [{ id: "x" }] })!.length, 1); assert.equal(c.read.list({}), null);
+ const r = c.read.row({ id: "c1", kind: "ELIGIBILITY", outcome: "NOT_COVERED", subjectRef: "p1", sourceRef: "CNAM", recordedAt: "2026-12-18T09:00:00Z", result: { serviceDate: "2026-12-18", schemeRef: "CSU" } });
+ assert.deepEqual([r.v.f0, r.v.f1, r.v.f2, r.v.f3, r.st, r.patientRef], ["p1", "", "2026-12-18", "Not covered|Non couvert", "REJECTED", "p1"]);
+ assert.equal(c.read.row({ id: "c2", outcome: "COVERED" }).v.f3, "Covered|Couvert");
+ assert.equal(c.read.row({ id: "c3", outcome: "PARTIAL" }).st, "PENDING");
+ const u = c.read.row({ id: "c4", outcome: "UNKNOWN" }); assert.equal(u.v.f3, "Unknown|Inconnu"); assert.equal(u.st, "HELD");
+});

@@ -1043,6 +1043,59 @@ public final class ImagingJdbc {
   });
  }
 
+ // ---- V630 study measurements ----------------------------------------------------------------------------------------------------
+ public record Measurement(String code,String value,String unit){}
+ private static final Pattern MEASURE_GROUP=Pattern.compile("^[A-Za-z][A-Za-z ]{1,39}$");
+ private static final Pattern MEASURE_CODE=Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
+ private static final Pattern MEASURE_UNIT=Pattern.compile("^[A-Za-z%/0-9.]{1,16}$");
+ /** Record a set of measurements on an acquired study, one row each. Append-only: a correction is a new row; readers take the latest per code.
+  * Idempotent by command id (same actor, same request). Closed once the report is verified unless a draft amendment is open (database enforced). */
+ public Result recordMeasurements(TrustedAccessContext a,UUID command,UUID requestId,String group,List<Measurement> items,Instant now){
+  need(a,"imaging:report");
+  if(group==null||!MEASURE_GROUP.matcher(group).matches()||items==null||items.isEmpty()||items.size()>40)throw new ImagingRefusal("invalid_measurement");
+  Set<String> seen=new HashSet<>();
+  for(var it:items){
+   if(it==null||it.code()==null||!MEASURE_CODE.matcher(it.code()).matches()||!seen.add(it.code())||it.value()==null||it.value().isBlank()||it.value().strip().length()>120
+    ||(it.unit()!=null&&!MEASURE_UNIT.matcher(it.unit()).matches()))throw new ImagingRefusal("invalid_measurement");
+  }
+  return tx((c,ref)->{
+   lockRequest(c,requestId);
+   var done=one(c,"SELECT recorded_by,request_id FROM imaging_study_measurements WHERE command_id=? LIMIT 1",command);
+   if(done!=null){
+    if(!a.actorId().equals(uid(done.get("recordedBy")))||!requestId.equals(uid(done.get("requestId"))))throw new ImagingRefusal("command_id_reused");
+    return new Result(command,true);
+   }
+   if(one(c,"SELECT 1 AS acq FROM imaging_acquisitions WHERE request_id=?",requestId)==null)throw new ImagingRefusal("illegal_state");
+   for(var it:items)
+    exec(c,"INSERT INTO imaging_study_measurements (tenant_id,facility_id,measurement_id,command_id,request_id,group_code,measurement_code,value_text,unit_code,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,group,it.code(),it.value().strip(),it.unit(),a.actorId(),java.sql.Timestamp.from(now),ref);
+   event(c,a,ref,requestId,command,"MEASUREMENTS_RECORDED",now,m("group",group,"count",items.size()));
+   return new Result(command,false);
+  });
+ }
+
+ // ---- V631 price change requests to finance -----------------------------------------------------------------------------------------
+ private static final Pattern CHARGE_CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$");
+ /** Ask finance to change an imaging price. Recorded append-only; the outbox event imaging.price_change_requested goes to operations
+  * billing in the same transaction. Idempotent by command id. Imaging never changes a price itself. */
+ public Result requestPriceChange(TrustedAccessContext a,UUID command,String chargeCode,Long proposedMinor,String reason,Instant now){
+  need(a,"imaging:config-draft");
+  if(chargeCode==null||!CHARGE_CODE.matcher(chargeCode).matches()||proposedMinor==null||proposedMinor<0||proposedMinor>1_000_000_000_000L
+   ||reason==null||reason.isBlank()||reason.strip().length()>1000)throw new ImagingRefusal("invalid_price_request");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT price_request_id,requested_by,charge_code,proposed_minor FROM imaging_price_requests WHERE command_id=?",command);
+   if(done!=null){
+    if(!a.actorId().equals(uid(done.get("requestedBy")))||!chargeCode.equals(done.get("chargeCode"))||proposedMinor.longValue()!=((Number)done.get("proposedMinor")).longValue())throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("priceRequestId")),true);
+   }
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_price_requests (tenant_id,facility_id,price_request_id,command_id,charge_code,proposed_minor,reason,requested_by,requested_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,chargeCode,proposedMinor,reason.strip(),a.actorId(),java.sql.Timestamp.from(now),ref);
+   outbox(c,a,ref,id,1,"imaging.price_change_requested",command,m("priceRequestId",id.toString(),"chargeCode",chargeCode,"proposedMinor",proposedMinor,"reason",reason.strip(),"requestedBy",a.actorId().toString()));
+   return new Result(id,false);
+  });
+ }
+
  // ---- V509 machine register, maintenance and QC ------------------------------------------------------------------------------------
  public Result createMachine(TrustedAccessContext a,UUID command,String code,String name,String room,String modalityCode,String model,String serialNumber,String aeTitle,java.time.LocalDate nextServiceDate,Instant now){
   need(a,"imaging:config-draft");
@@ -1278,7 +1331,7 @@ public final class ImagingJdbc {
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){
   need(a,"imaging:read");
   return tx((c,ref)->{
-   var req=one(c,"SELECT "+REQ_COLS+",screening_answers FROM imaging_requests WHERE request_id=?",requestId);
+   var req=one(c,"SELECT "+REQ_COLS+",screening_answers,released_at,released_to_code,release_collector_name,release_identity_checked,preparation_code FROM imaging_requests WHERE request_id=?",requestId);
    if(req==null)throw new ImagingRefusal("not_found");
    Map<String,Object> out=new LinkedHashMap<>(req);
    out.put("bookings",rows(c,"SELECT booking_id,appointment_ref,resource_ref,starts_at,ends_at,status,booked_by,booked_at,released_at,release_reason_code FROM imaging_bookings WHERE request_id=? ORDER BY booked_at",requestId));
@@ -1290,6 +1343,7 @@ public final class ImagingJdbc {
    out.put("events",rows(c,"SELECT seq,event_type,actor_id,authorization_ref,occurred_at,detail,encode(digest,'hex') AS digest FROM imaging_events WHERE request_id=? ORDER BY seq",requestId));
    out.put("criticalAlerts",alertRows(c,rows(c,"SELECT "+ALERT_COLS+ALERT_JOIN+" WHERE a.request_id=? ORDER BY a.raised_at,a.alert_id",requestId),a));
    out.put("repeatRejects",rows(c,"SELECT repeat_id,reason_code,rejected_count,note,recorded_by,recorded_at FROM imaging_repeat_rejects WHERE request_id=? ORDER BY recorded_at",requestId));
+   out.put("measurements",rows(c,"SELECT DISTINCT ON (measurement_code) measurement_code,group_code,value_text,unit_code,recorded_by,recorded_at FROM imaging_study_measurements WHERE request_id=? ORDER BY measurement_code,recorded_at DESC,measurement_id",requestId));
    return out;
   });
  }

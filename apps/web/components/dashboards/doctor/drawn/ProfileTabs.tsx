@@ -20,6 +20,7 @@ import type {Pay} from "../../../profile/MyPay";
 import {useSubmit} from "../../../profile/use-submit";
 import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
 import p from "./profile.module.css";
+import type {MyPayslip,MyPayslips} from "../../../../lib/hr/my-payslips";
 import {StaffIdCardFaces} from "../../../profile/StaffIdCard";
 
 const T={
@@ -36,7 +37,7 @@ const T={
   leaveType:"Leave type",firstDay:"First day",lastDay:"Last day",send:"Send request",needs:"Choose a leave type and both dates.",sent:"Leave request sent for approval.",
   payTitle:"My pay",hidden:"Only you can see your pay. Amounts are hidden.",shown:"Amounts are showing. Hide them before you leave the screen.",show:"Show amounts",hide:"Hide amounts",
   base:"Base amount",basis:"Pay basis",paidTo:"Paid to",employer:"Employer",effective:"Effective from",until:"Effective to",noContract:"No active contract is recorded.",noAccount:"No approved pay account.",
-  payslips:"Payslips",payslipsWhy:"Not connected yet: monthly payslips (gross, deductions, net pay, payment date) have no read. Ask human resources for a copy.",
+  payslips:"Payslips",period:"Period",gross:"Gross",deductions:"Deductions",net:"Net pay",reading:"Reading…",slipsFailed:"Your payslips could not be read. Try again later.",
   licTitle:"Licence and qualifications",add:"Add an entry",kind:"Type",title:"Title",number:"Number",issuer:"Issued by",issuedOn:"Issue date",expiresOn:"Expiry date",docRef:"Where the original is filed",
   withdraw:"Withdraw",expiredW:"Expired",noCreds:"No entry recorded yet.",credNote:"A new entry stays pending until a second authorised person verifies it. It never grants a clinical privilege by itself.",
   required:"Required",added:"Entry added. It is pending verification.",training:"Training and experience",trainingWhy:"Not connected yet: the training and posts history has no read.",
@@ -55,7 +56,7 @@ const T={
   leaveType:"Type de congé",firstDay:"Premier jour",lastDay:"Dernier jour",send:"Envoyer la demande",needs:"Choisissez un type de congé et les deux dates.",sent:"Demande de congé envoyée pour approbation.",
   payTitle:"Ma paie",hidden:"Vous seul voyez votre paie. Les montants sont masqués.",shown:"Les montants sont affichés. Masquez-les avant de quitter l’écran.",show:"Afficher les montants",hide:"Masquer les montants",
   base:"Montant de base",basis:"Base de paie",paidTo:"Payé sur",employer:"Employeur",effective:"En vigueur depuis",until:"En vigueur jusqu’au",noContract:"Aucun contrat actif n’est enregistré.",noAccount:"Aucun compte de paie approuvé.",
-  payslips:"Bulletins de paie",payslipsWhy:"Pas encore relié : les bulletins mensuels (brut, retenues, net, date de paiement) n’ont pas de lecture. Demandez une copie aux ressources humaines.",
+  payslips:"Bulletins de paie",period:"Période",gross:"Brut",deductions:"Retenues",net:"Net à payer",reading:"Lecture…",slipsFailed:"Vos bulletins n’ont pas pu être lus. Réessayez plus tard.",
   licTitle:"Autorisation et diplômes",add:"Ajouter une entrée",kind:"Type",title:"Intitulé",number:"Numéro",issuer:"Délivré par",issuedOn:"Date de délivrance",expiresOn:"Date d’expiration",docRef:"Classement de l’original",
   withdraw:"Retirer",expiredW:"Expiré",noCreds:"Aucune entrée enregistrée.",credNote:"Une nouvelle entrée reste en attente jusqu’à sa vérification par une seconde personne autorisée. Elle n’accorde jamais à elle seule un privilège clinique.",
   required:"Obligatoire",added:"Entrée ajoutée. Elle attend sa vérification.",training:"Formation et expérience",trainingWhy:"Pas encore relié : l’historique des formations et postes n’a pas de lecture.",
@@ -189,6 +190,9 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
  const t:W=T[lang];
  const [on,setOn]=useState(false);
  const c=pay?.contract;
+ // The signed-in doctor's own approved payslips (GET /api/v1/hr/me/payslips); amounts stay hidden until "Show" like the contract above.
+ const [slips,setSlips]=useState<MyPayslip[]|"failed"|null>(null);
+ useEffect(()=>{let live=true;void call<MyPayslips>("GET","me/payslips").then(r=>{if(live)setSlips(r.ok?(r.data.items??[]):"failed");});return()=>{live=false;};},[]);
  return <div className={p.stack}>
   <Sheet icon={Wallet} title={t.payTitle} id="dp-pay">
    <div className={p.payBar} data-on={on?"":undefined} role="status">{on?<Eye aria-hidden="true"/>:<Lock aria-hidden="true"/>}<span>{on?t.shown:t.hidden}</span>
@@ -203,8 +207,10 @@ export function DrawnPay({lang,pay}:{lang:Lang;pay:Pay|undefined}){
    </>:<p>{t.noContract}</p>}
   </Sheet>
   <Sheet icon={FileText} title={t.payslips} id="dp-payslips" actions={<Btn icon={Send} why={t.askHrWhy}>{t.askHr}</Btn>}>
-   <p className={p.note}>{t.payslipsWhy}</p>
-   <Btn icon={Eye} why={t.payslipsWhy}>{t.viewPayslip}</Btn>
+   {slips===null?<p className={p.note}>{t.reading}</p>:slips==="failed"?<p className={p.note} role="alert">{t.slipsFailed}</p>:
+    <Table lang={lang} caption={t.payslips} empty={slips.length===0} cols={[{icon:CalendarDays,label:t.period},{icon:Wallet,label:t.gross},{icon:Wallet,label:t.deductions},{icon:Wallet,label:t.net}]}>
+     {slips.map(x=><tr key={x.id}><td>{day(x.periodStart)} – {day(x.periodEnd)}</td><td>{shownAmount(x.gross,lang,on)} {x.currency}</td><td>{shownAmount(x.totalDeductions,lang,on)} {x.currency}</td><td><b>{shownAmount(x.net,lang,on)} {x.currency}</b></td></tr>)}
+    </Table>}
   </Sheet>
  </div>;
 }

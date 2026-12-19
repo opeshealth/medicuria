@@ -2,8 +2,7 @@
 /**
  * "My work" of the six theatre roles of 13-theatre.html (Theatre nurse, Surgeon, Anaesthetist, Recovery nurse, Sterilisation technician, Ward
  * manager), drawn as the drawing does: welcome block with three big buttons, four count tiles, then the lists of that role.
- * The case lists are read live from the M14 endpoints (theatre-data.ts). The sterilisation tiles and lists have no service yet: they keep their
- * drawn place and say "Not connected" once. No patient, set or cycle is ever made up. M14 is a gated module and stays dark until it is switched on.
+ * The case lists are read live from the M14 endpoints (theatre-data.ts). The sterilisation tiles and cycles are read from the M14 sterilisation service. No patient, set or cycle is ever made up. M14 is a gated module and stays dark until it is switched on.
  */
 import {Box,Calendar,CalendarCheck,CalendarPlus,Droplets,Flame,ListChecks,Package,PlayCircle,ShieldCheck,TriangleAlert,Wrench,BedDouble} from "lucide-react";
 import Link from "next/link";
@@ -16,10 +15,11 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn-work/DrawnWork";
-import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
+import {DueRow,Grid2,Hero,HeroLink,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
-import {THEATRE_ROUTES} from "./theatre-routes";
+import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
+import {useCssdHome} from "./TheatreCssd";
 import {dash,screenForState,useTheatreCases,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
 
 const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmier de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmier de salle de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Cadre de service"]};
@@ -45,21 +45,31 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const welcome=<>{w("Welcome back,")}</>;
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
  const dateLine=new Intl.DateTimeFormat(l==="fr"?"fr-FR":"en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:profile.timeZone??undefined}).format(new Date());
- const reason=pick(l,"The hospital has no sterilisation service installed yet, so no instrument set, steriliser cycle or test can be shown or recorded here.","L'hôpital n'a pas encore de service de stérilisation installé : aucune boîte, aucun cycle ni aucun test ne peut être affiché ou enregistré ici.");
+ const cssd=useCssdHome(role==="cssd");
 
- if(role==="cssd")return frame(<>
+ if(role==="cssd"){
+  const by=cssd.by;const cyc=cssd.cycles.data?.items??[];const busyCssd=cssd.sets.phase==="loading";
+  const tile=(st:string)=>busyCssd?"…":cssd.sets.phase==="ready"?(by[st]??0):"—";
+  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):pick(l,"Waiting for release","En attente de libération");
+  const cssdOff=cssd.sets.phase==="dark"?pick(l,"Theatre is not switched on at this hospital.","Le bloc opératoire n'est pas activé dans cet hôpital."):undefined;
+  const active=cyc.filter(c=>c.state==="RUNNING"||c.state==="CHECK");
+  return frame(<>
   <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
-   <HeroLink icon={PlayCircle} label={w("Start a cycle")} primary off={reason}/>
+   <HeroLink icon={PlayCircle} label={w("Start a cycle")} primary href={THEATRE_ROUTES.cycles} off={cssdOff}/>
    <HeroLink icon={Box} label={w("Instrument sets")} href={THEATRE_ROUTES.sets}/>
    <HeroLink icon={Wrench} label={w("Sterilisers")} href={THEATRE_ROUTES.sterilisers}/>
   </Hero>
   <Kpis label={w("Sets by stage")} items={[
-   {key:"clean",icon:Droplets,label:w("To clean"),value:"—",tone:"warn"},{key:"pack",icon:Package,label:w("To pack"),value:"—"},
-   {key:"ster",icon:Flame,label:w("To sterilise"),value:"—"},{key:"ready",icon:ShieldCheck,label:w("Sterile and ready"),value:"—",tone:"ok"}]}/>
+   {key:"clean",icon:Droplets,label:w("To clean"),value:tile("DIRTY"),tone:"warn",href:THEATRE_ROUTES.sets},{key:"pack",icon:Package,label:w("To pack"),value:tile("CLEAN"),href:THEATRE_ROUTES.sets},
+   {key:"ster",icon:Flame,label:w("To sterilise"),value:tile("PACKED"),href:THEATRE_ROUTES.sets},{key:"ready",icon:ShieldCheck,label:w("Sterile and ready"),value:tile("STERILE"),tone:"ok",href:THEATRE_ROUTES.sets}]}/>
   <Stack>
-   <Card id="th-cycles" title={w("Cycles")}><Table caption={w("Cycles")} cols={[w("Cycle"),w("Steriliser"),w("Sets"),w("State"),""]} rows={[]}/><Empty>{reason}</Empty></Card>
-   <Card id="th-stages" title={w("Sets by stage")}><NotConnected lang={l} why={reason}/></Card>
+   <Card id="th-cycles" title={w("Cycles")}>{cssd.cycles.phase==="loading"?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>:active.length===0?<Empty>{w("Nothing here.")}</Empty>
+    :<Table caption={w("Cycles")} cols={[w("Cycle"),w("Steriliser"),w("Sets"),w("State"),""]} rows={active.map(c=>({key:c.cycleId,cells:[<b key="c">{c.code}</b>,c.sterilizerName,c.setIds.length,cycleWord(c.state),
+     <Link key="o" className="button-secondary b" href={cyclePath(c.cycleId)}><Flame aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}</Card>
+   <Card id="th-stages" title={w("Sets by stage")}>{busyCssd?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>
+    :Object.keys(by).length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Sets by stage")} data={[["DIRTY",w("To clean")],["CLEAN",w("To pack")],["PACKED",w("To sterilise")],["LOADED",w("In steriliser")],["STERILE",w("Sterile and ready")],["ISSUED",w("Issued to theatre")]].map(([k,label])=>[label,by[k]??0] as [string,number])}/>}</Card>
   </Stack></>);
+ }
 
  const head=(children:React.ReactNode)=><Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>{children}</Hero>;
  const third=role==="surgeon"||role==="manager"

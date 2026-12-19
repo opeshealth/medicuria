@@ -2,7 +2,7 @@
 /** One record of a drawn list (9-hr.html, recordPage): next action, details, the employee, history, attachments and tools, and its documents. */
 import {MessageSquarePlus,Paperclip,Pencil,Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {useMemo} from "react";
+import {useMemo,useState} from "react";
 import type {Collection,DocSpec,Field} from "../../../lib/hr/people/catalogue";
 import {areaOf,col,offersFor,pick,statusOf,isWaitingAction} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
@@ -11,6 +11,7 @@ import {DwCard,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {Btn,Crumb,NotConnected,Pill,Row as Line} from "./blocks";
 import {actionSpec,attachSpec,editSpec,noteSpec} from "./forms";
 import {usePeople} from "./Frame";
+import {Entries} from "./entries";
 import {icon} from "./icons";
 import {cellValue,useOrg,useRows} from "./lists";
 
@@ -45,6 +46,7 @@ function Inner({c,id}:{c:Collection;id:string}){
  const st=row?statusOf(c,row.status):null;
  const visible=(f:Field)=>!f.secret||role==="health"||role==="officer"||role==="manager"||role==="self";
  const reload=data.reload;
+ const [tick,setTick]=useState(0);const bump=()=>setTick(n=>n+1);
  const docs=c.docs.filter(d=>!row||d.states.includes(row.status));
  const heading=row?.staffName??row?.ref??pick(c.one,lang);
  return <>
@@ -69,15 +71,15 @@ function Inner({c,id}:{c:Collection;id:string}){
    </div>
    <div>
     {(row?.staffName||hasStaffField(c))&&<DwCard title={t("Employee","Employé")}>{row?.staffName?<DwWho name={row.staffName} sub={row.staffNo} onOpen={row.staffId?()=>router.push(HR_PATH.file(row.staffId!)):undefined}/>:<p className="fnote">—</p>}</DwCard>}
-    <DwCard title={t("History","Historique")} extra={<Btn label={t("Add note","Ajouter une note")} icon={MessageSquarePlus} onClick={()=>p.openForm(noteSpec(env,row?.ref??c.key))}/>}>
-     <NotConnected reason={t("The HR service does not return the history of a record in its lists yet (see contracts-needed/9-hr.yaml).","Le service RH ne renvoie pas encore l’historique d’une fiche dans ses listes (voir contracts-needed/9-hr.yaml).")}/>
+    <DwCard title={t("History","Historique")} extra={<Btn label={t("Add note","Ajouter une note")} icon={MessageSquarePlus} onClick={()=>p.openForm(noteSpec(env,row?.ref??c.key,row?.staffId,bump))}/>}>
+     <Entries kinds={["note","attachment"]} on={row?.ref??c.key} tick={tick} labels={{note:t("Note","Note"),attachment:t("Attached file","Fichier joint")}}/>
     </DwCard>
    </div>
   </div>
   <DwCard title={t("Attachments and tools","Pièces jointes et outils")}>
    <Line>
     <Btn label={t("Edit","Modifier")} icon={Pencil} disabled={!row||st?.tone==="g"||st?.tone==="n"} title={t("Only an open record can be edited.","Seule une fiche ouverte peut être modifiée.")} onClick={()=>row&&p.openForm(editSpec(c,row,env))}/>
-    <Btn label={t("Attach file","Joindre un fichier")} icon={Paperclip} onClick={()=>p.openForm(attachSpec(env,row?.ref??c.key))}/>
+    <Btn label={t("Attach file","Joindre un fichier")} icon={Paperclip} onClick={()=>p.openForm(attachSpec(env,row?.ref??c.key,row?.staffId,bump))}/>
    </Line>
    <NotConnected reason={t("Attached files are not stored by the HR service yet.","Les fichiers joints ne sont pas encore stockés par le service RH.")}/>
   </DwCard>

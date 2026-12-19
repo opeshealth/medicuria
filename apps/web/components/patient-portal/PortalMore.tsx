@@ -1,6 +1,6 @@
 "use client";
 /** The drawn screens of the patient portal that no service feeds yet, or that only summarise the others: My care, Family access, Reports, Notifications and Help. */
-import {Bars,Btn,Card,Empty,Head,Ico,Kv,ListCard,NotConnected,Pill} from "./portal-kit";
+import {Bars,Btn,Card,Empty,Head,Ico,Kv,ListCard,Pill} from "./portal-kit";
 import {StateView,useLoad,type Ctx} from "./portal-core";
 import {MENU_ICON,PATIENT_MENU,PROXY_MENU,screenName,screenSub,type Screen} from "./portal-text";
 import {humanize,statusWord} from "../../lib/patient-portal/words";
@@ -8,25 +8,54 @@ import {portalTime} from "../../lib/patient-portal/portal-time.mjs";
 
 const listWords=(x:Ctx["x"])=>({all:x.all,search:x.search,sort:x.sort,asListed:x.asListed,byName:x.byName,nothing:x.nothing,export:x.export,printList:x.printList});
 
-/** My care: What · When · Action needed · State. The portal service gives no care plan or to-do list yet, so the table is drawn empty and says why. */
+/** Words for the codes the care and notification views return; anything else is shown humanized. */
+const CODE_WORDS:Record<string,[string,string]>={
+ AWAIT_CONFIRMATION:["Wait for the hospital to confirm","Attendre la confirmation de l'hôpital"],
+ CHECK_IN:["Check in now","Enregistrez votre arrivée maintenant"],ATTEND:["Come at the time shown","Venez à l'heure indiquée"],
+ READ_REPLY:["Read the reply","Lire la réponse"],AWAIT_REVIEW:["Wait for the review","Attendre l'examen"],
+ NEW_REPLY:["New reply from the care team","Nouvelle réponse de l'équipe de soins"],
+ APPOINTMENT_CONFIRMED:["Appointment confirmed","Rendez-vous confirmé"],APPOINTMENT_DECLINED:["Appointment declined","Rendez-vous refusé"],
+ RESULT_RELEASED:["New item in your record","Nouvel élément dans votre dossier"],
+ CORRECTION_ACCEPTED:["Correction accepted","Correction acceptée"],CORRECTION_DECLINED:["Correction declined","Correction refusée"],
+ ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],UNREAD:["Unread","Non lu"],EXPIRED:["Expired","Expiré"]
+};
+const word=(v:unknown,lang:string)=>{const k=CODE_WORDS[String(v??"")];return k?k[lang==="fr"?1:0]:humanize(v);};
+const st=(v:unknown,lang:"en"|"fr")=>CODE_WORDS[String(v??"")]?word(v,lang):statusWord(v,lang);
+type CareRow={id:string;kind:string;text:string;action:string;state:string;at:string|null};
+type FamilyRow={id:string;relationship:string;scopes:string[];evidenceOnFile:boolean;state:string;expiresAt:string};
+type NoticeRow={id:string;kind:string;text:string;priority:string;at:string};
+
+/** My care: What · When · Action needed · State, from the patient's open appointments, unread replies and open corrections. */
 export function SCareScreen({c}:{c:Ctx}){
- const {x,lang}=c;
+ const {t,x,lang}=c;
+ const r=useLoad<CareRow[]>("care",c.subject);
+ const rows=r.data??[];
+ const plain=(w:CareRow)=>[humanize(w.text),portalTime(w.at,lang,c.zone),word(w.action,lang),st(w.state,lang)];
  return <>
-  <Head icon="home" title={screenName("care",lang)} sub={screenSub("care",lang)} actions={<Btn icon="check" label={x.markSeen} disabled why={x.careNo}/>}/>
-  <NotConnected title={x.notConnected}>{x.careNo}</NotConnected>
-  <ListCard<{id:string}> rows={[]} rowKey={r=>r.id} text={r=>r.id} tableLabel={screenName("care",lang)} exportName="care" t={listWords(x)} plain={r=>[r.id]} onPrint={()=>undefined}
-   columns={[{label:x.what,render:r=>r.id},{label:x.when,render:()=>""},{label:x.actionNeeded,render:()=>""},{label:x.state,render:()=>""}]}/>
+  <Head icon="home" title={screenName("care",lang)} sub={screenSub("care",lang)} actions={<Btn icon="check" label={x.markSeen} disabled why={x.markReadWhy}/>}/>
+  <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
+  <ListCard<CareRow> rows={rows} rowKey={w=>w.kind+w.id} text={w=>plain(w).join(" ")} tableLabel={screenName("care",lang)} exportName="care" t={listWords(x)} plain={plain}
+   onPrint={()=>c.print({title:screenName("care",lang),table:{columns:[x.what,x.when,x.actionNeeded,x.state],rows:rows.map(plain)}})}
+   columns={[{label:x.what,render:w=><b>{humanize(w.text)}</b>},{label:x.when,render:w=>portalTime(w.at,lang,c.zone)},{label:x.actionNeeded,render:w=>word(w.action,lang)},
+    {label:x.state,render:w=><Pill tone={w.action==="CHECK_IN"?"warn":"rou"}>{st(w.state,lang)}</Pill>}]}/>
  </>;
 }
 
-/** Family access: Person · Relationship · Evidence · State. A patient cannot list or add a proxy through the portal; the people they act for are real and listed. */
+/** Family access: Person · Relationship · Evidence · State. The patient sees who may act for them; adding one stays at the desk. */
 export function SFamilyScreen({c,proxies,onAct}:{c:Ctx;proxies:{id:string;name:string;relationship:string}[];onAct:(id:string)=>void}){
- const {x,lang}=c;
+ const {t,x,lang}=c;
+ const own=c.role!=="proxy"&&!c.subject;
+ const r=useLoad<FamilyRow[]>("family","",{},own);
+ const rows=r.data??[];
+ const plain=(g:FamilyRow)=>[humanize(g.relationship),g.scopes.map(humanize).join(", "),g.evidenceOnFile?x.onFile:x.notChecked,st(g.state,lang)];
  return <>
   <Head icon="users" title={screenName("family",lang)} sub={screenSub("family",lang)} actions={<Btn primary icon="plus" label={x.addProxy} disabled why={x.familyNo}/>}/>
-  <NotConnected title={x.notConnected}>{x.familyNo}</NotConnected>
-  <ListCard<{id:string}> rows={[]} rowKey={r=>r.id} text={r=>r.id} tableLabel={screenName("family",lang)} exportName="family-access" t={listWords(x)} plain={r=>[r.id]} onPrint={()=>undefined}
-   columns={[{label:x.person,render:r=>r.id},{label:x.relationship,render:()=>""},{label:x.evidence,render:()=>""},{label:x.state,render:()=>""}]}/>
+  {own&&<StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>}
+  {own&&<ListCard<FamilyRow> rows={rows} rowKey={g=>g.id} text={g=>plain(g).join(" ")} tableLabel={screenName("family",lang)} exportName="family-access" t={listWords(x)} plain={plain}
+   onPrint={()=>c.print({title:screenName("family",lang),table:{columns:[x.person,x.relationship,x.evidence,x.state],rows:rows.map(plain)}})}
+   columns={[{label:x.person,render:g=><b>{humanize(g.relationship)}</b>},{label:x.relationship,render:g=>g.scopes.map(humanize).join(", ")},
+    {label:x.evidence,render:g=>g.evidenceOnFile?x.onFile:x.notChecked},
+    {label:x.state,render:g=><Pill tone={g.state==="ACTIVE"?"ok":g.state==="REVOKED"||g.state==="EXPIRED"?"urg":"warn"}>{st(g.state,lang)}</Pill>}]}/>}
   {proxies.length>0&&<Card title={x.actingFor}>
    <div className="cx-tb"><table className="list-rows" aria-label={x.actingFor}>
     <thead><tr><th scope="col">{x.person}</th><th scope="col">{x.relationship}</th><th scope="col"><span className="visually-hidden">{x.actFor}</span></th></tr></thead>
@@ -46,6 +75,8 @@ export function SReportsScreen({c}:{c:Ctx}){
  const bl=useLoad<{invoices?:{ref:string;description?:string;status?:string}[]}>("bills",c.subject);
  const cl=useLoad<{id:string;targetRef:string;statementText?:string|null;status:string}[]>("corrections",c.subject);
  const menu=c.role==="proxy"?PROXY_MENU:PATIENT_MENU;
+ const care=useLoad<CareRow[]>("care",c.subject,{},menu.includes("care"));
+ const fam=useLoad<FamilyRow[]>("family","",{},menu.includes("family")&&c.role!=="proxy"&&!c.subject);
  const reg=(r:Reg):Reg=>r;
  const regs:Reg[]=[
   reg({screen:"S02",counts:rec.data?[[x.active,rec.data.items.length]]:[],rows:(rec.data?.items??[]).map(i=>[i.title||humanize(i.category||""),x.active]),phase:rec.phase,code:rec.code,reload:()=>void rec.reload()}),
@@ -58,25 +89,33 @@ export function SReportsScreen({c}:{c:Ctx}){
  return <>
   <Head icon="chart-bar" title={screenName("reports",lang)} sub={screenSub("reports",lang)}/>
   <div className="grid3">
-   {menu.includes("care")&&<Card title={screenName("care",lang)}><NotConnected title={x.notConnected}>{x.careNo}</NotConnected></Card>}
+   {menu.includes("care")&&<Card title={screenName("care",lang)}><StateView phase={care.phase} code={care.code} t={t} onRetry={()=>void care.reload()}/>
+    {care.phase==="ready"&&<Bars rows={tally((care.data??[]).map(w=>word(w.action,lang)))} empty={x.reportsNo}/>}</Card>}
    {regs.map(r=><Card key={r.screen} title={screenName(r.screen,lang)} extra={<Btn icon="printer" label={x.register} disabled={!r.rows.length}
     onClick={()=>c.print({title:x.register+" — "+screenName(r.screen,lang),table:{columns:[x.item,x.state],rows:r.rows}})}/>}>
     <StateView phase={r.phase} code={r.code} t={t} onRetry={r.reload}/>
     {r.phase==="ready"&&<Bars rows={r.counts} empty={x.reportsNo}/>}
    </Card>)}
-   {menu.includes("family")&&<Card title={screenName("family",lang)}><NotConnected title={x.notConnected}>{x.familyNo}</NotConnected></Card>}
+   {menu.includes("family")&&<Card title={screenName("family",lang)}>{c.role!=="proxy"&&!c.subject?<><StateView phase={fam.phase} code={fam.code} t={t} onRetry={()=>void fam.reload()}/>
+    {fam.phase==="ready"&&<Bars rows={tally((fam.data??[]).map(g=>st(g.state,lang)))} empty={x.reportsNo}/>}</>:<Empty icon="users">{x.nothing}</Empty>}</Card>}
   </div>
  </>;
 }
 
-/** Notifications: When · Message · Priority. The portal service returns none yet. */
+/** Notifications: When · Message · Priority, drawn from replies, appointment decisions, released results and corrections. */
 export function SNoticesScreen({c}:{c:Ctx}){
- const {x,lang}=c;
+ const {t,x,lang}=c;
+ const r=useLoad<NoticeRow[]>("notices",c.subject);
+ const rows=r.data??[];
  return <>
-  <Head icon="bell" title={screenName("notices",lang)} sub={screenSub("notices",lang)} actions={<><Btn icon="settings" label={x.noticeSettings} disabled why={x.noticesNo}/><Btn icon="check" label={x.markAllRead} disabled why={x.noticesNo}/></>}/>
-  <NotConnected title={x.notConnected}>{x.noticesNo}</NotConnected>
-  <div className="cx-card"><Empty icon="bell">{x.nothing}</Empty></div>
-  <div className="visually-hidden"><Pill tone="rou">{x.priority}</Pill></div>
+  <Head icon="bell" title={screenName("notices",lang)} sub={screenSub("notices",lang)} actions={<><Btn icon="settings" label={x.noticeSettings} disabled why={x.noticesNo}/><Btn icon="check" label={x.markAllRead} disabled why={x.markReadWhy}/></>}/>
+  <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
+  {r.phase==="ready"&&(rows.length?<div className="cx-card"><div className="cx-tb"><table className="list-rows" aria-label={screenName("notices",lang)}>
+   <thead><tr><th scope="col">{x.when2}</th><th scope="col">{x.messageCol}</th><th scope="col">{x.priority}</th></tr></thead>
+   <tbody>{rows.map(n=><tr key={n.id}><td data-l={x.when2}><div>{portalTime(n.at,lang,c.zone)}</div></td>
+    <td data-l={x.messageCol}><div><b>{word(n.kind,lang)}</b> · {humanize(n.text)}</div></td>
+    <td data-l={x.priority}><div><Pill tone={n.priority==="URGENT"?"urg":"rou"}>{word(n.priority,lang)}</Pill></div></td></tr>)}</tbody></table></div></div>
+   :<div className="cx-card"><Empty icon="bell">{x.nothing}</Empty></div>)}
  </>;
 }
 

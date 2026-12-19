@@ -294,4 +294,38 @@ class PatientScreensPgTest {
    Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200),null)));
   assertEquals(before,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events",Long.class));
  }
+
+ @Test void noticesCareAndFamilyAreScopedViewsOfRealRows(){
+  assertTrue(ps.notices(sess(patientAcct),null).isEmpty());
+  assertTrue(ps.care(sess(patientAcct),null).isEmpty());
+  UUID appt=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  var care=ps.care(sess(patientAcct),null);
+  assertEquals(1,care.size());
+  assertEquals("AWAIT_CONFIRMATION",((Map<?,?>)care.get(0)).get("action"));
+  Instant now=Instant.now();
+  ps.decide(who(B),key(),appt,confirm(1,"M02-REF-N",now.minusSeconds(60),now.plusSeconds(600)));
+  assertEquals("CHECK_IN",((Map<?,?>)ps.care(sess(patientAcct),null).get(0)).get("action"));
+  UUID t=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Question","Hello",List.of())));
+  ps.reply(who(B),key(),t,new Post("Answer",List.of()));
+  var kinds=ps.notices(sess(patientAcct),null).stream().map(o->((Map<?,?>)o).get("kind")).toList();
+  assertTrue(kinds.contains("NEW_REPLY"));assertTrue(kinds.contains("APPOINTMENT_CONFIRMED"));
+  ps.markRead(sess(patientAcct),key(),null,t);
+  assertFalse(ps.notices(sess(patientAcct),null).stream().anyMatch(o->"NEW_REPLY".equals(((Map<?,?>)o).get("kind"))));
+  // Another account sees nothing of this patient; a stranger naming the patient is refused section by section.
+  assertTrue(ps.notices(sess(strangerAcct),null).isEmpty());
+  assertTrue(ps.notices(sess(strangerAcct),PATIENT).isEmpty());
+  // Family: the patient sees who acts for them; the proxy may not list the patient's other proxies.
+  assertTrue(ps.family(sess(patientAcct),null).isEmpty());
+  proxyGrant(List.of("VIEW_RECORD"));
+  var fam=ps.family(sess(patientAcct),null);
+  assertEquals(1,fam.size());
+  assertEquals("ACTIVE",((Map<?,?>)fam.get(0)).get("state"));
+  assertEquals(Boolean.TRUE,((Map<?,?>)fam.get(0)).get("evidenceOnFile"));
+  assertFalse(fam.get(0).toString().contains("REL-EVIDENCE"));
+  assertEquals("scope_not_granted",code(()->ps.family(sess(caregiverAcct),PATIENT)));
+  // The proxy sees only the sections their grant allows: no appointment or message notices.
+  assertTrue(ps.notices(sess(caregiverAcct),PATIENT).stream().noneMatch(o->String.valueOf(((Map<?,?>)o).get("kind")).startsWith("APPOINTMENT")));
+  consent.set(false);
+  assertTrue(ps.notices(sess(caregiverAcct),PATIENT).isEmpty());
+ }
 }

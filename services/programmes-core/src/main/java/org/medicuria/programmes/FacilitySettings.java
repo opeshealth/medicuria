@@ -33,7 +33,10 @@ public class FacilitySettings {
   new Spec("ageing_bucket_days","Days in each payer ageing band (four bands; the last is open)","Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",30,7,120),
   new Spec("require_client_certificate","Require a client certificate before a real-data OHN connection is approved (0 off, 1 on)","Exiger un certificat client avant l'approbation d'une connexion OHN en données réelles (0 désactivé, 1 activé)",1,0,1),
   new Spec("certificate_warning_days","Days before the client certificate expires when the warning starts","Jours avant l'expiration du certificat client à partir desquels l'avertissement s'affiche",30,1,365),
-  new Spec("certificate_notify","Send a message to the people who set up the OHN connection when its certificate is about to expire (0 off, 1 on)","Envoyer un message aux personnes qui ont configuré la connexion OHN lorsque son certificat arrive à expiration (0 désactivé, 1 activé)",1,0,1));
+  new Spec("certificate_notify","Send a message to the people who set up the OHN connection when its certificate is about to expire (0 off, 1 on)","Envoyer un message aux personnes qui ont configuré la connexion OHN lorsque son certificat arrive à expiration (0 désactivé, 1 activé)",1,0,1),
+  new Spec("surveillance_weekly_threshold","Cases of one condition in a week that raise an alert on the surveillance board","Cas d'une même affection dans la semaine qui déclenchent une alerte sur le tableau de surveillance",5,1,10000),
+  new Spec("register_single_person_verify","Let the author also take a programme register step drawn for a second person (0 off, 1 on)","Permettre à l'auteur de prendre aussi une étape de registre de programme prévue pour une seconde personne (0 désactivé, 1 activé)",0,0,1),
+  new Spec("estimate_scheme_share_percent","Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent","Part du tarif approuvé d'un acte couvert payée par le régime dans une estimation, en pourcentage",80,0,100));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

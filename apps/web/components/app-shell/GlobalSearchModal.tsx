@@ -1,4 +1,5 @@
 "use client";
+import {orderSearchUrl,parseOrderSearch} from "../../lib/dashboards/order-search";
 import {uuidV4} from "../../lib/uuid";
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
@@ -43,6 +44,9 @@ const T = {
   findPlaceholder: "Name, patient number or order number",
   ordersLabel: "Orders",
   ordersNotConnected: "Not connected: order search",
+  ordersHint: "Type two letters to search your patients' orders",
+  ordersFound: (n: number) => n === 1 ? "1 order found" : `${n} orders found`,
+  ordersDenied: "Your role may not search orders",
  },
  fr: {
   title: "Recherche rapide",
@@ -59,6 +63,9 @@ const T = {
   findPlaceholder: "Nom, numéro de patient ou numéro de demande",
   ordersLabel: "Demandes",
   ordersNotConnected: "Non connecté : recherche de demandes",
+  ordersHint: "Saisissez deux lettres pour chercher les demandes de vos patients",
+  ordersFound: (n: number) => n === 1 ? "1 demande trouvée" : `${n} demandes trouvées`,
+  ordersDenied: "Votre rôle ne peut pas chercher les demandes",
  },
 } as const;
 
@@ -86,6 +93,21 @@ export function GlobalSearchModal({
  const inputRef = useRef<HTMLInputElement>(null);
  const titleId = useId();
  const [query, setQuery] = useState("");
+ /** Doctor order search (clinical-core GET /api/v1/clinical/orders/search through the beds proxy); the server limits it to the doctor's own patients. */
+ const [orders, setOrders] = useState<number | "denied" | "off" | null>(null);
+ useEffect(() => {
+  if (!open || !drawnFind) return;
+  const url = orderSearchUrl(query);
+  if (!url) { setOrders(null); return; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+   void fetch(url, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal })
+    .then(async r => { if (r.status === 401 || r.status === 403) { setOrders("denied"); return; } if (!r.ok) { setOrders("off"); return; }
+     const rows = parseOrderSearch(await r.json().catch(() => null)); setOrders(rows ? rows.length : "off"); })
+    .catch(() => { if (!controller.signal.aborted) setOrders("off"); });
+  }, 250);
+  return () => { clearTimeout(timer); controller.abort(); };
+ }, [open, drawnFind, query]);
  const [patients, setPatients] = useState<PatientHit[]>([]);
  const [loading, setLoading] = useState(false);
  const [activeIndex, setActiveIndex] = useState(0);
@@ -260,7 +282,7 @@ export function GlobalSearchModal({
     </button>
    </div>
    <div className={styles.searchDialogBody}>
-    {drawnFind && <p className={styles.searchDialogMeta} data-order-search="not-connected"><strong>{t.ordersLabel}:</strong> {t.ordersNotConnected}</p>}
+    {drawnFind && <p className={styles.searchDialogMeta} data-order-search={orders === "off" ? "not-connected" : "connected"}><strong>{t.ordersLabel}:</strong> {orders === null ? t.ordersHint : orders === "denied" ? t.ordersDenied : orders === "off" ? t.ordersNotConnected : t.ordersFound(orders)}</p>}
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
     {allResults.length > 0 && (
      <div id="global-search-listbox" role="listbox" aria-label={t.title}>

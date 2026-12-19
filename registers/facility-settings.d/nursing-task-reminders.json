@@ -1,0 +1,28 @@
+[
+ {
+  "key": "m10.tasks.reminderLeadMinutes",
+  "module": "M10",
+  "labelEn": "Minutes before a task is due that its assignee is reminded",
+  "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+  "type": "integer",
+  "default": 15,
+  "min": 1,
+  "max": 240,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reminder-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reminder-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: a nudge a quarter of an hour before the time gives the assignee time to reach the patient; the server accepts 1 to 240 minutes. Each assigned task is reminded once, through the M37 inbox.",
+  "table": "nursing_task_reminder_settings (V613)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/task-reminder-settings"
+  },
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
+ }
+]

@@ -6,7 +6,7 @@ const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "facility-settings",
- "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "exports", "suppression-policies", "sources", "feed-settings",
+ "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "schedules", "exports", "suppression-policies", "sources", "feed-settings",
  "programme-indicators",
  // Hospital statistician: report types, statutory reports, the reporting calendar, hand-entered figures and correction requests.
  "stat-report-types", "stat-reports", `stat-reports/${uuid}`, "stat-calendar", "stat-manual-entries", "stat-corrections",

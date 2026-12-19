@@ -2,8 +2,8 @@
 /**
  * Drawn "New task" (3-nurse.html, Tasks > New task): one card under the page head with Patient (optional), What to do, Give to, Instructions,
  * Due, How often (Once, every day, every week), First time (hour) and Number of times (when it repeats) and Priority, then Cancel and Assign.
- * No patient chosen gives a whole-ward task for the ward the nurse chose. The service repeats daily or weekly only (V519): the drawing's
- * "every 2 / 4 / 8 hours" and "twice a day" have no service field. The markup is the drawing's form() with its own class names (.cx-form, .cx-fields, .in).
+ * No patient chosen gives a whole-ward task for the ward the nurse chose. The service repeats every 2 / 4 / 8 hours, twice a day
+ * (V600), daily or weekly (V519). The markup is the drawing's form() with its own class names (.cx-form, .cx-fields, .in).
  *
  * Wiring (existing M10 directed-task command, V496, unchanged): POST encounters/{stay}/tasks through /api/nursing/proxy, built by
  * directedTaskRequest. Patient = a patient holding a bed on the nurse's ward (M04 bed board, the ward the nurse chose on her pages);
@@ -39,7 +39,7 @@ export const NEW_TASK_TEXT={
   saving:"Saving…",saved:"Task saved and given to {n}.",refused:"Not saved: ",
    ins:"Instructions",patientOpt:"Patient (optional)",noPatient:"No patient (the whole ward)",often:"How often",once:"Once",daily:"Every day",weekly:"Every week",
    hour:"First time (hour)",times:"Number of times",priority:"Priority",routine:"Routine",urgent:"Urgent",repeatBad:"Choose how many times (2 to 366) and when it is due.",assign:"Assign",
-   h2:"Every 2 hours",h4:"Every 4 hours",h8:"Every 8 hours",twice:"Twice a day",off:"not connected",offWhy:"Not connected: the task service repeats a task daily or weekly only, not every few hours or twice a day."},
+   h2:"Every 2 hours",h4:"Every 4 hours",h8:"Every 8 hours",twice:"Twice a day"},
  fr:{title:"Nouvelle tâche",patient:"Patient",what:"À faire",to:"Confier à",due:"Échéance",kind:"Type de tâche",choose:"Choisir",cancel:"Annuler",save:"Enregistrer",
   bed:"Lit",noWard:"Choisissez d’abord votre service dans Hospitalisés : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans votre service.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",
@@ -48,7 +48,7 @@ export const NEW_TASK_TEXT={
   saving:"Enregistrement…",saved:"Tâche enregistrée et confiée à {n}.",refused:"Non enregistré : ",
    ins:"Consignes",patientOpt:"Patient (facultatif)",noPatient:"Aucun patient (tout le service)",often:"Fréquence",once:"Une fois",daily:"Chaque jour",weekly:"Chaque semaine",
    hour:"Première fois (heure)",times:"Nombre de fois",priority:"Priorité",routine:"Routine",urgent:"Urgente",repeatBad:"Choisissez le nombre de fois (2 à 366) et l’échéance.",assign:"Confier",
-   h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour",off:"non relié",offWhy:"Non relié : le service des tâches répète une tâche chaque jour ou chaque semaine seulement, pas toutes les quelques heures ni deux fois par jour."},
+   h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour"},
 } as const;
 
 export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(message:string)=>void}){
@@ -85,7 +85,7 @@ export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(messag
  const active=policies.rows??[];
  const policy=active.length===1?active[0]:active.find(p=>str(p.policyId)===f.policy);
  const people=staff.entries.filter(e=>e.userRef);
- // A repeating task: its first time is the due date at the chosen hour; the service makes the next one each time one is done (daily or weekly).
+ // A repeating task: its first time is the due date at the chosen hour; the service makes the next one each time one is done or skipped.
  const repeats=f.often!=="ONCE",total=Number(f.times);
  const dueIso=f.due?facilityInputToIso(repeats?f.due.slice(0,10)+"T"+f.hour+":00":f.due,profile.timeZone||undefined):"";
  // No patient chosen: a whole-ward task for the ward the nurse chose (the drawn "Patient (optional)").
@@ -122,8 +122,7 @@ export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(messag
     <label>{t.due}<input className="in" id="nt-new-due" type="datetime-local" value={f.due} onChange={e=>set("due")(e.target.value)}/></label>
     <label>{t.often}<select className="in" id="nt-new-often" value={f.often} onChange={e=>set("often")(e.target.value)}>
      <option value="ONCE">{t.once}</option><option value="DAILY">{t.daily}</option><option value="WEEKLY">{t.weekly}</option>
-     {([["H2",t.h2],["H4",t.h4],["H8",t.h8],["TWICE",t.twice]] as const).map(([v,l])=><option key={v} value={v} disabled>{l} ({t.off})</option>)}</select>
-     <small data-not-connected="repeat">{t.offWhy}</small></label>
+     {([["EVERY_2H",t.h2],["EVERY_4H",t.h4],["EVERY_8H",t.h8],["TWICE_DAILY",t.twice]] as const).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     {repeats&&<>
      <label>{t.hour}<select className="in" id="nt-new-hour" value={f.hour} onChange={e=>set("hour")(e.target.value)}>
       {["08","10","12","14","16","18","20"].map(h=><option key={h} value={h}>{h}</option>)}</select></label>

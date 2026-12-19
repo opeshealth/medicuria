@@ -666,6 +666,56 @@
   }
  },
  {
+  "key": "m04.wards.leftListDays",
+  "module": "M04",
+  "labelEn": "Days of ended stays shown on the ward Discharges page (\"Left\" card)",
+  "labelFr": "Jours de séjours terminés affichés sur la page Sorties du service (carte « Sortis »)",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/adt/ward-list-settings",
+  "writeApi": "POST /api/v1/clinical/adt/ward-list-settings",
+  "screenId": "M04-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: the discharge list covers the last month (30 days) for follow-up calls and returned results; the server caps any window at 90 days and 100 rows.",
+  "table": "adt_ward_list_settings (V660)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/beds/proxy/ward-list-settings"
+  },
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason. The ward page reads it with bed:read.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif. La page du service le lit avec bed:read."
+ },
+ {
+  "key": "m04.wards.taskRules",
+  "module": "M04",
+  "labelEn": "Ward task rules (overdue time, escalation, second-nurse check per task category)",
+  "labelFr": "Règles de tâches du service (délai, alerte, vérification par un second infirmier par catégorie)",
+  "type": "object",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/adt/ward-task-rules",
+  "writeApi": "POST /api/v1/clinical/adt/ward-task-rules",
+  "screenId": "M04-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "No rule at installation: task due times come from the orders and care plans. A hospital adds rules citing its own nursing policy; one person proposes, a different person approves (never self-approval).",
+  "table": "ward_task_rules (V661)",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": "/api/beds/proxy/ward-task-rules"
+  },
+  "helpEn": "Proposed in Ward settings; applies once a second person approves it. Retiring keeps the rule on tasks already open.",
+  "helpFr": "Proposée dans les paramètres du service ; s'applique après approbation par une autre personne. Le retrait la garde sur les tâches ouvertes."
+ },
+ {
   "key": "workflowRules.note.second_review_required",
   "module": "M05",
   "labelEn": "A second clinician must review a doctor's note before it is signed",
@@ -999,6 +1049,113 @@
    },
    "read": "/api/nursing/proxy/policies"
   }
+ },
+ {
+  "key": "maternity.partograph.fetal_heart_low",
+  "module": "M10",
+  "labelEn": "Partograph: lowest normal fetal heart rate (beats per minute)",
+  "labelFr": "Partogramme : rythme cardiaque fœtal normal le plus bas (battements par minute)",
+  "type": "integer",
+  "default": 110,
+  "allowed": "Integer 60 to 200, below the high limit",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/settings",
+  "writeApi": "POST /api/v1/clinical/maternity/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_settings (V524)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
+  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
+  "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
+  "helpEn": "A labour reading with a fetal heart rate below this value is flagged and alerts the doctor.",
+  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal est inférieur à cette valeur est signalé et alerte le médecin.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "maternity.partograph.fetal_heart_high",
+  "module": "M10",
+  "labelEn": "Partograph: highest normal fetal heart rate (beats per minute)",
+  "labelFr": "Partogramme : rythme cardiaque fœtal normal le plus haut (battements par minute)",
+  "type": "integer",
+  "default": 160,
+  "allowed": "Integer 60 to 240, above the low limit",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/settings",
+  "writeApi": "POST /api/v1/clinical/maternity/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_settings (V524)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
+  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
+  "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
+  "helpEn": "A labour reading with a fetal heart rate above this value is flagged and alerts the doctor.",
+  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal dépasse cette valeur est signalé et alerte le médecin.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "maternity.partograph.max_contractions_per_10_min",
+  "module": "M10",
+  "labelEn": "Partograph: most contractions in 10 minutes before an alert",
+  "labelFr": "Partogramme : nombre maximal de contractions en 10 minutes avant alerte",
+  "type": "integer",
+  "default": 5,
+  "allowed": "Integer 1 to 10",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/settings",
+  "writeApi": "POST /api/v1/clinical/maternity/settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_reading",
+  "table": "maternity_settings (V524)",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
+  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
+  "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
+  "helpEn": "A labour reading with more contractions in 10 minutes than this is flagged and alerts the doctor.",
+  "helpFr": "Un relevé du travail avec plus de contractions en 10 minutes que cette valeur est signalé et alerte le médecin.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m10.tasks.reminderLeadMinutes",
+  "module": "M10",
+  "labelEn": "Minutes before a task is due that its assignee is reminded",
+  "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+  "type": "integer",
+  "default": 15,
+  "min": 1,
+  "max": 240,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reminder-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reminder-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: a nudge a quarter of an hour before the time gives the assignee time to reach the patient; the server accepts 1 to 240 minutes. Each assigned task is reminded once, through the M37 inbox.",
+  "table": "nursing_task_reminder_settings (V613)",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/nursing/proxy/task-reminder-settings"
+  },
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
  },
  {
   "key": "nursingWardRound.diagnosisChecks",
@@ -2274,6 +2431,101 @@
   }
  },
  {
+  "key": "cssd_programmes",
+  "module": "M14",
+  "labelEn": "Steriliser programmes offered when a cycle is started",
+  "labelFr": "Programmes de stérilisateur proposés au lancement d'un cycle",
+  "type": "CODES",
+  "default": [
+   "PREVAC_134",
+   "PREVAC_121",
+   "GRAVITY_121"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html Start a cycle (Programme). Ships with the usual steam programmes (prevacuum 134 °C, prevacuum 121 °C for heat-sensitive loads, gravity 121 °C, WHO/PAHO Decontamination and Reprocessing of Medical Devices 2016); the hospital lists the programmes its own sterilisers run. The chosen code is stored on the cycle.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "cssd_sterile_shelf_life_days",
+  "module": "M14",
+  "labelEn": "Days a wrapped set stays usable after its cycle is released",
+  "labelFr": "Jours pendant lesquels une boîte emballée reste utilisable après la libération de son cycle",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html Sterile until. 30 days is the common time-related expiry for double-wrapped steam sets where event-related sterility is not validated (WHO/PAHO 2016); stamped on the cycle at release, so a later change does not alter sets already released. Sets past their date cannot be reserved or issued.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "cssd_daily_test_required",
+  "module": "M14",
+  "labelEn": "A steriliser needs today's passing daily test before a cycle starts (1 = yes, 0 = no)",
+  "labelFr": "Un stérilisateur doit avoir réussi le test du jour avant le lancement d'un cycle (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html Sterilisers (Daily test before use). The daily air-removal (Bowie-Dick) test before the first prevacuum load is ISO 17665 / WHO practice, so it ships on; a hospital whose machines have no such test may switch it off as an audited administrator decision. An out-of-service steriliser or one past its maintenance date never starts a cycle.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_incident_kinds",
+  "module": "M14",
+  "labelEn": "Kinds of incident offered when one is reported on a theatre case",
+  "labelFr": "Types d'incident proposés lors d'un signalement sur une intervention",
+  "type": "CODES",
+  "default": [
+   "WRONG_COUNT",
+   "EQUIPMENT_FAILURE",
+   "BURN_OR_PRESSURE_INJURY",
+   "MEDICINE_ERROR",
+   "WRONG_SITE_NEAR_MISS",
+   "OTHER"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html Report an incident (Kind). Ships with the drawn kinds, which follow the WHO Surgical Safety Checklist events (count, equipment, burn or pressure injury, medicine, wrong site); OTHER cannot be removed so any event can be reported. The chosen code is stored on the incident.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
   "key": "m15.compat",
   "module": "M15",
   "labelEn": "Blood compatibility policy",
@@ -2315,6 +2567,94 @@
   "clinical": true,
   "web": {
    "read": "/api/blood-bank/proxy/policy-proposals"
+  }
+ },
+ {
+  "key": "donor_min_age_years",
+  "module": "M15",
+  "labelEn": "Youngest age at which a blood donor may give",
+  "labelFr": "Âge minimal pour donner du sang",
+  "type": "INTEGER",
+  "default": 18,
+  "min": 16,
+  "max": 25,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO Blood donor selection: guidelines on assessing donor suitability for blood donation (2012): donors aged 18-65; haemoglobin at least 130 g/L (men) and 120 g/L (women). Hospital confirms against its national blood transfusion service rules.",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "donor_max_age_years",
+  "module": "M15",
+  "labelEn": "Oldest age at which a blood donor may give",
+  "labelFr": "Âge maximal pour donner du sang",
+  "type": "INTEGER",
+  "default": 65,
+  "min": 50,
+  "max": 75,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO Blood donor selection: guidelines on assessing donor suitability for blood donation (2012): donors aged 18-65; haemoglobin at least 130 g/L (men) and 120 g/L (women). Hospital confirms against its national blood transfusion service rules.",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "donor_min_haemoglobin_male_g_l",
+  "module": "M15",
+  "labelEn": "Lowest haemoglobin (g/L) for a male donor",
+  "labelFr": "Hémoglobine minimale (g/L) d'un donneur",
+  "type": "INTEGER",
+  "default": 130,
+  "min": 110,
+  "max": 150,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO Blood donor selection: guidelines on assessing donor suitability for blood donation (2012): donors aged 18-65; haemoglobin at least 130 g/L (men) and 120 g/L (women). Hospital confirms against its national blood transfusion service rules.",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "donor_min_haemoglobin_female_g_l",
+  "module": "M15",
+  "labelEn": "Lowest haemoglobin (g/L) for a female donor",
+  "labelFr": "Hémoglobine minimale (g/L) d'une donneuse",
+  "type": "INTEGER",
+  "default": 120,
+  "min": 110,
+  "max": 150,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO Blood donor selection: guidelines on assessing donor suitability for blood donation (2012): donors aged 18-65; haemoglobin at least 130 g/L (men) and 120 g/L (women). Hospital confirms against its national blood transfusion service rules.",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
   }
  },
  {
@@ -4187,6 +4527,75 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Not required by the Cameroon Labour Code; paid only where the employer's collective agreement or contract grants it.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "bank_layout_requires_bank_test",
+  "module": "M24",
+  "labelEn": "A bank file layout can be put into use only after it was tested with the bank (1 = yes, 0 = no)",
+  "labelFr": "Un format de fichier bancaire n’est mis en service qu’après un test avec la banque (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Banks normally accept a salary file only after a test file passed their checks; stamped on each layout so PostgreSQL enforces it (V520).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "cash_payment_allowed",
+  "module": "M24",
+  "labelEn": "Staff may be paid in cash (1 = yes, 0 = no)",
+  "labelFr": "Le personnel peut être payé en espèces (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Cash pay remains common for casual and rural staff in Cameroon; a hospital can switch it off. Stamped on each method change (V521).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "pay_grade_max_step",
+  "module": "M24",
+  "labelEn": "Highest step in a salary grade",
+  "labelFr": "Échelon le plus élevé d’un grade",
+  "type": "INTEGER",
+  "default": 12,
+  "min": 0,
+  "max": 40,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "The drawn grade grid has steps 0 to 12, a common public-sector pattern; stamped on each grade (V522).",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -7298,6 +7707,72 @@
   "permission": "programmes:settings:manage",
   "effect": "immediate",
   "basis": "Common 30-day receivable bands as an engineering starting value; the hospital's finance office sets its own bands with an audited reason.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.surveillance_weekly_threshold",
+  "module": "PROGRAMMES",
+  "labelEn": "Cases of one condition in a week that raise an alert on the surveillance board",
+  "labelFr": "Cas d'une même affection dans la semaine qui déclenchent une alerte sur le tableau de surveillance",
+  "type": "integer",
+  "default": 5,
+  "min": 1,
+  "max": 10000,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P02",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Engineering starting value for the board only, not an epidemic threshold: each hospital sets it with its district surveillance officer (IDSR thresholds differ by disease). Changing it is audited.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.register_single_person_verify",
+  "module": "PROGRAMMES",
+  "labelEn": "Let the author also take a programme register step drawn for a second person (0 off, 1 on)",
+  "labelFr": "Permettre à l'auteur de prendre aussi une étape de registre de programme prévue pour une seconde personne (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default: a verification or reversal drawn for a second person is taken by another person (four-eyes practice). A hospital with one surveillance or coverage officer switches it on; the choice is stamped on each record and the database enforces it.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.estimate_scheme_share_percent",
+  "module": "PROGRAMMES",
+  "labelEn": "Share of a covered service's approved tariff paid by the scheme in a benefit estimate, in percent",
+  "labelFr": "Part du tarif approuvé d'un acte couvert payée par le régime dans une estimation, en pourcentage",
+  "type": "integer",
+  "default": 80,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "UHC-F-P06",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "80% scheme and 20% patient co-payment (ticket modérateur) is the common split of francophone African health insurance schemes; each hospital sets its scheme's share at installation, audited.",
   "state": "working",
   "web": {
    "read": ""

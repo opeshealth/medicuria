@@ -1,17 +1,17 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {call} from "../../../lib/programmes/client";
+import {call,readVia} from "../../../lib/programmes/client";
 import {connectorOf,type Item} from "../../../lib/programmes/drawn/connectors.ts";
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"offline"|"unavailable"|"none";
 export type Read={phase:Phase;items:Item[]};
-const GATE=/not_authorized|not_enabled|gate|programmes_not_configured|real_data_not_authorized/;
+const GATE=/not_authorized|not_enabled|gate|programmes_not_configured|real_data_not_authorized|module_not_authorized|billing_not_configured/;
 
 /** Reads one drawn register through the programmes BFF. A read that failed is never shown as an empty list. "none" means no service gives the list yet. */
 export async function readRegister(id:string):Promise<Read>{
  const conn=connectorOf(id);
  if(!conn)return {phase:"none",items:[]};
- const r=await call<unknown>("GET",conn.read.path);
+ const r=conn.read.via?await readVia<unknown>(conn.read.via,conn.read.path):await call<unknown>("GET",conn.read.path);
  if(r.ok){const rows=conn.read.list(r.data);return rows?{phase:"ready",items:rows.map(conn.read.row)}:{phase:"unavailable",items:[]};}
  const phase:Phase=r.code==="offline"?"offline":r.status===401?"login":r.status===403||r.status===404?"denied":GATE.test(r.code)?"off":"unavailable";
  return {phase,items:[]};

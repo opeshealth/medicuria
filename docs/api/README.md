@@ -76,6 +76,8 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m11-laboratory-v1.json`](../../contracts/openapi/medicuria-m11-laboratory-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m12-imaging-v1.json`](../../contracts/openapi/medicuria-m12-imaging-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-v1.json`](../../contracts/openapi/medicuria-m13-pharmacy-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m14-case-records-v1.json`](../../contracts/openapi/medicuria-m14-case-records-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-m14-cssd-v1.json`](../../contracts/openapi/medicuria-m14-cssd-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-recovery-handover-v1.json`](../../contracts/openapi/medicuria-m14-recovery-handover-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m16-referrals-v1.yaml`](../../contracts/openapi/medicuria-m16-referrals-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m20-insurance-v1.json`](../../contracts/openapi/medicuria-m20-insurance-v1.json) | 3.1.0 | 1.0.0 |

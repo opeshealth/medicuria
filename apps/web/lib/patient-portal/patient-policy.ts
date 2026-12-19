@@ -7,7 +7,9 @@ const GET_ROUTES=[
  new RegExp("^appointments/"+id+"$"),/^threads$/,new RegExp("^threads/"+id+"$"),
  /^bills$/,/^bills\/currency-names$/,/^preferences$/,/^corrections$/,/^time-zone$/,
  // M03 calling: the patient's queue number today and the call to act on now ("queue number N, please go to door X").
- /^queue-status$/
+ /^queue-status$/,
+ // Read-only views: notifications, my care, and who may act for the patient (own record only).
+ /^notices$/,/^care$/,/^family$/
 ];
 const POST_ROUTES=[
  /^appointments$/,new RegExp("^appointments/"+id+"/(cancel|check-in)$"),/^threads$/,

@@ -15,7 +15,7 @@ import type {Lang} from "../drawn-work/DrawnWork";
 import "./imaging-drawn-print.css";
 
 export type PrintLine={key:string;cells:string[]};
-export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean}){
+export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,buttonClass}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean;buttonClass?:string}){
  const model=usePrintLetterhead(lang);
  const [preview,setPreview]=useState(startOpen??false),[printedAt,setPrintedAt]=useState("");
  useEffect(()=>{
@@ -34,7 +34,7 @@ export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen}:{la
   <PrintFooter model={model} lang={lang} printedAt={printedAt?showTime(printedAt):null}/>
  </article>;
  return <>
-  <button type="button" className={cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Printer aria-hidden="true"/>{label}</button>
+  <button type="button" className={buttonClass??cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Printer aria-hidden="true"/>{label}</button>
   {preview&&<div className={css.card}>{sheet}
    <button type="button" className={cx("button-primary",css.btn)} disabled={!!printedAt} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print"}</button>
   </div>}

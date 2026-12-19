@@ -5,7 +5,7 @@ Drawn: booking with room clash check, reschedule, cancel; consent with emergency
 ## Still open
 - Procedures, rooms, scores, cycle values and shelf life are samples for the hospital to set.
 - Closed 16 December: anaesthesia chart graph. Readings are typed; no monitor connection.
-- The server today covers only part of this (recovery handover and anaesthesia are in the contracts found); most of CSSD is not built.
+- The server today covers only part of this (recovery handover and anaesthesia are in the contracts found); CSSD (sets, cycles, release, recall, sterilisers, tests, set reservation for a case) is built on 19 December (contract medicuria-m14-cssd-v1.json, V538); case incidents and implants are built too (medicuria-m14-case-records-v1.json, V539).
 - Theatre is a gated module: drawing it does not switch it on.
 - Theatre stock requests are not linked to the stock office drawing.
 - Not tested: paper printing, real phones, accessibility, French proofreading.

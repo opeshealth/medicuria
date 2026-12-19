@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M02 doctor follow-ups
+  version: 1.0.0
+  description: >-
+    A doctor (m02:waitlist) asks to see a patient again by a date, with why and a phone to call when missed. Reception (m02:read) lists the
+    facility's follow-ups; a requester without m02:read lists their own. "stands" is DUE, BOOKED, MISSED, DONE or CANCELLED, read from the
+    linked appointment's status and the facility date. Every write needs an Idempotency-Key. Storage scheduling-core V100.
+servers: [{url: https://scheduling.invalid}]
+security: [{bearer: []}]
+paths:
+  /api/v1/scheduling/follow-ups:
+    get:
+      operationId: listFollowUps
+      parameters:
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {description: Due date order, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FollowUp'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createFollowUp
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientRef, dueOn, reason]
+              properties:
+                patientRef: {type: string, format: uuid}
+                dueOn: {type: string, format: date}
+                reason: {type: string, minLength: 2, maxLength: 500}
+                contactPhone: {type: [string, 'null'], pattern: '^\+?[0-9 ()-]{6,32}$'}
+      responses:
+        '201': {description: Created or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/FollowUp'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/scheduling/follow-ups/{id}/actions:
+    post:
+      operationId: changeFollowUp
+      summary: LINK an appointment (m02:book, same patient), DONE or CANCEL (the requester, or m02:cancel).
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Key'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, expectedVersion]
+              properties:
+                action: {type: string, enum: [LINK, DONE, CANCEL]}
+                expectedVersion: {type: integer, minimum: 1}
+                appointmentId: {type: [string, 'null'], format: uuid}
+      responses:
+        '200': {description: Changed or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/FollowUp'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error: {description: Refused, content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}}
+  schemas:
+    FollowUp:
+      type: object
+      required: [followUpId, patientRef, dueOn, reason, status, stands, version, requestedBy, createdAt]
+      properties:
+        followUpId: {type: string, format: uuid}
+        patientRef: {type: string, format: uuid}
+        dueOn: {type: string, format: date}
+        reason: {type: string}
+        contactPhone: {type: [string, 'null']}
+        status: {type: string, enum: [OPEN, DONE, CANCELLED]}
+        stands: {type: string, enum: [DUE, BOOKED, MISSED, DONE, CANCELLED]}
+        appointmentId: {type: [string, 'null'], format: uuid}
+        appointmentStatus: {type: [string, 'null']}
+        appointmentAt: {type: [string, 'null'], format: date-time}
+        version: {type: integer}
+        requestedBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}

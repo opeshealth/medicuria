@@ -16,6 +16,7 @@ import {componentsDoc,payslipDoc,yearDoc} from "./docs";
 import {useRunLines} from "./hooks";
 import {Crumb,Failed,NotConnected,PayBtn,PayHead,PayList,useApi,usePay,usePayRole,type PayRow} from "./kit";
 import {payHref} from "./routes";
+import {payslipParts,type MyPayslips} from "../../../lib/hr/my-payslips";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 
 /* ---------------------------------------------------------------- payslips */
@@ -24,10 +25,21 @@ export function Payslips(){
  const role=usePayRole();
  const data=useRunLines(undefined,6);
  const prev=usePreview(lang);
- if(role==="staff")return <>
+ const mine=useApi<MyPayslips>(role==="staff"?"me/payslips":null);
+ if(role==="staff"){
+  const items=mine.phase==="ready"?(mine.data?.items??[]):[];
+  const me=mine.phase==="ready"?mine.data?.staff:null;
+  const who=me?`${me.familyName} ${me.givenName??""}`.trim():"";
+  const rows:PayRow[]=items.map(p=>{const {run,line}=payslipParts(p,me);return {key:p.id,search:`${runPeriod(run)} ${who} ${line.staffNumber}`,
+   status:{key:run.status,label:enumLabel(lang,"run",run.status),tone:runTone(run.status)},
+   plain:[runPeriod(run),`${who} ${line.staffNumber}`.trim(),showMoney(p.net,lang),enumLabel(lang,"run",run.status)],
+   cells:[runPeriod(run),<DwWho name={who} sub={line.staffNumber}/>,showMoney(p.net,lang),<DwPill tone={runTone(run.status)}>{enumLabel(lang,"run",run.status)}</DwPill>,
+    <PayBtn label={t("run.payslip")} icon={Printer} reason={null} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]};});
+  return <>
   <PayHead title={t("payslips.title")} sub={t("payslips.sub")} icon={Receipt}/>
-  <PayList title={t("payslips.title")} exportName="my-payslips" cols={[t("c.month"),t("c.employee"),t("c.net"),t("c.state"),""]} rows={[]} notConnected={t("nc.mePayslips")}/>
- </>;
+  <PayList title={t("payslips.title")} exportName="my-payslips" cols={[t("c.month"),t("c.employee"),t("c.net"),t("c.state"),""]} rows={rows}
+   loading={mine.phase==="loading"} failure={mine.phase==="failed"?mine.failure??null:null} onRetry={mine.reload}/>
+ </>;}
  const paid=(r:Run)=>["APPROVED","RECONCILED"].includes(r.status);
  const rows:PayRow[]=data.items.map(({run,line})=>({key:run.id+line.id,search:`${runPeriod(run)} ${line.familyName} ${line.staffNumber}`,
   status:{key:run.status,label:enumLabel(lang,"run",run.status),tone:runTone(run.status)},

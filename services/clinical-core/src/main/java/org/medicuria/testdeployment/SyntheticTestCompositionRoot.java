@@ -99,7 +99,9 @@ public final class SyntheticTestCompositionRoot {
   GatedPlacementGuard.PatientGate patients=(a,p)->new org.medicuria.registration.PatientExistence(()->scoped.forActor(a).open()).requireActive(a,p);
   Map<String,HttpHandler> routes=new LinkedHashMap<>();
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
-  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
+  var adtHandler=new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients);
+  var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,scoped,clock);
+  routes.put("/api/v1/clinical/adt",marked(x->{if(org.medicuria.wardlist.WardListSettingsHttpHandler.handles(x.getRequestURI().getRawPath()))wardListSettings.handle(x);else adtHandler.handle(x);}));
   routes.put("/api/v1/clinical/death-confirmations",marked(new org.medicuria.facility.DeathConfirmationHttpHandler(bearer,scoped,clock,gateway,patients)));
   // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the capability statistics:read.
   routes.put(org.medicuria.statistics.StatisticsHttpHandler.PATH,marked(new org.medicuria.statistics.StatisticsHttpHandler(bearer,scoped,clock,org.medicuria.statistics.StatisticsAreas.all())));
@@ -147,6 +149,7 @@ public final class SyntheticTestCompositionRoot {
     :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
   var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var incidents=new org.medicuria.incidents.IncidentHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  var maternity=new org.medicuria.nursing.MaternityHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
   // M11 overdue critical-result escalation on a schedule, when MEDICURIA_M11_CRITICAL_SWEEP_ACTOR_ID and _FACILITIES are set (synthetic tenant only).
   if(peerTenant!=null){
@@ -154,6 +157,11 @@ public final class SyntheticTestCompositionRoot {
    var labSweep=org.medicuria.laboratory.LabCriticalSweepWorker.configured(env::apply,peerTenant,a->()->scoped.forActor(a).open(),new org.medicuria.laboratory.LabModuleGate(env::apply),moduleClock,sweepWarnings);
    for(String w:sweepWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
    if(labSweep!=null)labSweep.start(org.medicuria.laboratory.LabCriticalSweepWorker.period(env::apply));
+   // M10 task reminders on a schedule, when MEDICURIA_M10_REMINDER_SWEEP_ACTOR_ID, _FACILITIES and _SECONDS are set (V613).
+   var reminderWarnings=new java.util.ArrayList<String>();
+   var reminderSweep=org.medicuria.nursing.NursingReminderSweepWorker.configured(env::apply,peerTenant,a->()->scoped.forActor(a).open(),new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock,reminderWarnings);
+   for(String w:reminderWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
+   if(reminderSweep!=null)reminderSweep.start(org.medicuria.nursing.NursingReminderSweepWorker.period(env::apply));
   }
   var imagingGate=org.medicuria.imaging.ImagingModuleGate.fromEnvironment(env::apply);
   // M12 appointment reader (MEDICURIA_M12_SCHEDULING_*): the refusing reader unless the complete configuration is present. No PACS viewer exists in this stack, so that port keeps refusing.
@@ -164,6 +172,7 @@ public final class SyntheticTestCompositionRoot {
     connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,imagingAppointments,new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
   routes.put("/api/v1/clinical/nursing/",marked(nursing));
   routes.put("/api/v1/clinical/incidents",marked(incidents));
+  routes.put("/api/v1/clinical/maternity/",marked(maternity));
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));
@@ -214,6 +223,12 @@ public final class SyntheticTestCompositionRoot {
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"), same handler as production.
+  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.forActor(a).open()),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
+  // V640 emergency shift handover, same handler as production.
+  var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.forActor(a).open()),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,identifierStore,evidence::resolve,clock);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock)
@@ -227,6 +242,8 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.ConsultationHttpHandler.handles(p))consultationHandler.handle(x);
    else if(org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(p))consultationPatients.handle(x);
    else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
+   else if(org.medicuria.triage.ResuscitationHttpHandler.handles(p))resuscitations.handle(x);
+   else if(org.medicuria.triage.ShiftHandoverHttpHandler.handles(p))shiftHandovers.handle(x);
    else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
@@ -281,6 +298,10 @@ public final class SyntheticTestCompositionRoot {
    for(String p:List.of(org.medicuria.laboratory.LabProgrammeRelay.PREFIX,org.medicuria.laboratory.LabProgrammeRelay.READ_PREFIX,org.medicuria.laboratory.LabProgrammeRelay.CODES_PREFIX))
     for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(p+k);if(v!=null&&!v.isBlank())programmes.put(p+k,v);}
    if(cell!=null&&tenant!=null)laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(programmes,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
+   // M10 task reminders to the M37 inbox (V613), off unless MEDICURIA_M10_REMINDERS_* is set.
+   Map<String,String> reminders=new HashMap<>();
+   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.nursing.NursingTaskReminderRelay.PREFIX+k);if(v!=null&&!v.isBlank())reminders.put(org.medicuria.nursing.NursingTaskReminderRelay.PREFIX+k,v);}
+   if(cell!=null&&tenant!=null){var taskReminders=org.medicuria.nursing.NursingTaskReminderRelay.configured(reminders,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);if(taskReminders!=null)taskReminders.start(java.time.Duration.ofSeconds(5));}
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
   return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);

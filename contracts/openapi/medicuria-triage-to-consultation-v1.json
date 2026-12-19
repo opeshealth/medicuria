@@ -3937,6 +3937,21 @@
               "string",
               "null"
             ]
+          },
+          "arrivalChannel": {
+            "description": "How the patient arrived (intake arrival channel); null when not recorded.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WALK_IN",
+              "AMBULANCE",
+              "APPOINTMENT",
+              "REFERRAL",
+              "TRANSFER",
+              null
+            ]
           }
         }
       },

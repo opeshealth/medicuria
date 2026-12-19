@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M03 emergency resuscitation record
+  version: 1.0.0
+  description: >-
+    The timed resuscitation record of an emergency (triage) case, drawn in 10-emergency.html (tab "Resuscitation", forms "Start resuscitation",
+    "Timed entry" and "End resuscitation", list "Resuscitation"). Replaces the draft paths /emergency/files/{caseId}/resuscitation* and
+    /emergency/resuscitations of docs/drawings/contracts-needed/10-emergency.yaml. Served by clinical-core ResuscitationHttpHandler over V531
+    (append-only table emergency_resuscitation_events, FORCE row-level security, R531 grants). Tenant, facility and actor come only from the
+    verified bearer. Every patient needs the caller's own evidence; a patient outside it answers 404. Every write is idempotent by commandId,
+    writes its consultation_audit row and a references-only outbox event in the same transaction. Entries are only ever added; a correction is a
+    new entry. Permissions reuse existing M03 capabilities: triage:read to read, triage:assess to write (the draft proposed emergency:read_clinical
+    and emergency:resuscitate). No clinical approval is implied.
+  license: {name: Proprietary}
+servers:
+  - url: https://{cellHost}/api/v1
+    variables:
+      cellHost: {default: hospital.example.invalid}
+security:
+  - bearerAuth: []
+tags:
+  - name: Emergency resuscitation
+paths:
+  /triage/emergency/resuscitations:
+    get:
+      operationId: listResuscitations
+      tags: [Emergency resuscitation]
+      summary: Resuscitations running now, and those started or ended since the hospital's midnight (its own time zone), most recent first
+      description: Requires triage:read. Only patients the caller has evidence for are listed. At most 200 cases.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [resuscitations]
+                properties:
+                  resuscitations: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/ResuscitationRecord"}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/files/{caseId}/resuscitation:
+    parameters:
+      - {$ref: "#/components/parameters/CaseId"}
+    get:
+      operationId: getResuscitationRecord
+      tags: [Emergency resuscitation]
+      summary: The running or last resuscitation episode of a case; record is null when the case never had one
+      description: Requires triage:read and evidence for the case's patient.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecordEnvelope"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: startResuscitation
+      tags: [Emergency resuscitation]
+      summary: Start resuscitation with its team leader
+      description: >-
+        Requires triage:assess and evidence for the patient. The case must be an open triage case of that patient. Refused with 409
+        already_running while an episode of the case is open. A replay of the same command answers 200 with the stored record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, patientId, leaderStaffId]
+              properties:
+                commandId: {type: string, format: uuid}
+                patientId: {type: string, format: uuid}
+                leaderStaffId: {type: string, format: uuid}
+      responses:
+        "200": {description: Replay of the same command, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "201": {description: Started, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/files/{caseId}/resuscitation/entries:
+    parameters:
+      - {$ref: "#/components/parameters/CaseId"}
+    post:
+      operationId: addResuscitationEntry
+      tags: [Emergency resuscitation]
+      summary: Add a timed entry to the running episode (rhythm checks, shocks and CPR cycles are CIRCULATION; drugs are MEDICINE_GIVEN)
+      description: Requires triage:assess. 409 not_running when no episode is open. The time and the author are the server's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, kind, note]
+              properties:
+                commandId: {type: string, format: uuid}
+                kind: {$ref: "#/components/schemas/EntryKind"}
+                note: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        "200": {description: Replay, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "201": {description: Added, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/files/{caseId}/resuscitation/end:
+    parameters:
+      - {$ref: "#/components/parameters/CaseId"}
+    post:
+      operationId: endResuscitation
+      tags: [Emergency resuscitation]
+      summary: End the running episode with its result
+      description: Requires triage:assess. 409 not_running when no episode is open.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, result]
+              properties:
+                commandId: {type: string, format: uuid}
+                result: {$ref: "#/components/schemas/Result"}
+      responses:
+        "200": {description: Replay, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "201": {description: Ended, content: {application/json: {schema: {$ref: "#/components/schemas/RecordEnvelope"}}}}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    CaseId: {name: caseId, in: path, required: true, schema: {type: string, format: uuid, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}
+  responses:
+    Problem:
+      description: Refusal with a stable code (permission_denied, not_found, invalid_request, command_id_reused, already_running, not_running, constraint_violation, service_unavailable)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, code]
+            properties:
+              status: {type: integer}
+              code: {type: string}
+  schemas:
+    EntryKind: {type: string, enum: [AIRWAY, BREATHING, CIRCULATION, MEDICINE_GIVEN, READING, OTHER]}
+    Result: {type: string, enum: [STABILISED, TRANSFERRED_THEATRE_OR_ICU, DIED]}
+    RecordEnvelope:
+      type: object
+      additionalProperties: false
+      required: [record]
+      properties:
+        record:
+          oneOf:
+            - {$ref: "#/components/schemas/ResuscitationRecord"}
+            - {type: "null"}
+    ResuscitationRecord:
+      type: object
+      additionalProperties: false
+      required: [caseId, patientId, episodeId, running, startedAt, startedBy, leaderStaffId, endedAt, endedBy, result, earlierEpisodes, entries]
+      properties:
+        caseId: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        episodeId: {type: string, format: uuid}
+        running: {type: boolean}
+        startedAt: {type: string, format: date-time}
+        startedBy: {type: string, format: uuid}
+        leaderStaffId: {type: string, format: uuid}
+        endedAt: {type: [string, "null"], format: date-time}
+        endedBy: {type: [string, "null"], format: uuid}
+        result: {oneOf: [{$ref: "#/components/schemas/Result"}, {type: "null"}]}
+        earlierEpisodes: {type: integer, minimum: 0}
+        entries:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [entryId, seq, at, by, kind, note]
+            properties:
+              entryId: {type: string, format: uuid}
+              seq: {type: integer, minimum: 2}
+              at: {type: string, format: date-time}
+              by: {type: string, format: uuid}
+              kind: {$ref: "#/components/schemas/EntryKind"}
+              note: {type: string}

@@ -6,6 +6,7 @@ import {PayHome} from "./Home";
 import {Declarations,NotificationSettings,Notifications,PayHelp,PaySettings,Payslips,Reports} from "./Misc";
 import {PayApprovals} from "./PayApprovals";
 import {PaymentDetail,PaymentsList} from "./Payments";
+import {GradeRecord,LayoutRecord} from "./PayRegistersLive";
 import {NC_REGISTERS,NcRecord,NcRegisterList} from "./Registers";
 import {RunDetail,RunLine,RunsList} from "./Runs";
 import {StaffList,StaffRecord} from "./Staff";
@@ -32,6 +33,8 @@ function Screen({path}:{path:string[]}){
   case "help":return <PayHelp/>;
   default:{
    const reg=NC_REGISTERS.find(r=>r===head);
+   if(reg==="bank-layouts"&&a&&a!=="layout")return <LayoutRecord id={a}/>;
+   if(reg==="structures"&&a&&a!=="layout")return <GradeRecord id={a}/>;
    if(reg)return a?<NcRecord reg={reg} id={a}/>:<NcRegisterList reg={reg}/>;
    return <Missing/>;
   }

@@ -10,6 +10,7 @@ import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtTime} from "../ui";
 import {requestTone,runPeriod,type AccountChange,type Adjustment,type Run} from "./data";
 import {NcForm} from "./forms";
+import {useAccountNewSend} from "./PayRegistersLive";
 import {useAllAdjustments,useStaffOptions} from "./hooks";
 import {Acts,ActionFail,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,useApi,useCommand,usePay,refusal,type FieldSpec,type PayRow} from "./kit";
 import {payHref} from "./routes";
@@ -102,6 +103,7 @@ export function AccountsList(){
  const list=useApi<Page<AccountChange>>("payment-account-changes",{size:100},[],true);
  const cmd=useCommand();
  const [dlg,setDlg]=useState<null|"new"|{id:string;version:number}>(null);
+ const sendAccount=useAccountNewSend(list.reload);   // V521 payment method, approved by another person
  const decide=(a:AccountChange,approve:boolean,note?:string)=>call("POST",`payment-account-changes/${a.id}/decision`,{body:{expectedVersion:a.version,approve,...(note?{note}:{})}});
  const rows:PayRow[]=(list.data?.items??[]).map(a=>({key:a.id,search:`${a.familyName??""} ${a.staffNumber??""}`,
   status:{key:a.status,label:enumLabel(lang,"acct",a.status),tone:requestTone(a.status)},
@@ -115,7 +117,7 @@ export function AccountsList(){
   <ActionFail failure={cmd.failure} onReload={()=>{list.reload();cmd.clear();}}/>
   <PayList title={t("accounts.title")} exportName="payment-account-changes" cols={[t("c.employee"),t("accounts.newAccount"),t("c.askedBy"),t("c.state"),""]} rows={rows}
    loading={list.phase==="loading"} failure={list.phase==="failed"?list.failure:null} onRetry={list.reload}/>
-  {dlg==="new"&&<NcForm kind="accountNew" onClose={()=>setDlg(null)}/>}
+  {dlg==="new"&&<NcForm kind="accountNew" onClose={()=>setDlg(null)} onSend={sendAccount}/>}
   {dlg&&typeof dlg==="object"&&<PayForm title={t("c.refuse")} fields={[{name:"why",label:t("c.reason"),type:"area",required:true,maxLength:300}]} submit={t("c.save")} onClose={()=>setDlg(null)}
    onSubmit={async v=>{const a=(list.data?.items??[]).find(x=>x.id===dlg.id);if(!a)return t("c.notFound");const r=await decide(a,false,v.why.trim());if(r.ok){list.reload();return null;}return refusal(lang,r);}}/>}
  </>;

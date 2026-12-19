@@ -29,6 +29,7 @@
       "medicuria_clinical_fence.*",
       "safety_*",
       "patient_safety_state",
+      "clinician_own_activity",
       "flyway_schema_history"
     ]
   },
@@ -54,7 +55,9 @@
         "triage_*",
         "consultation_*",
         "m03_*",
-        "medicuria_triage_open_patients"
+        "medicuria_triage_open_patients",
+        "emergency_resuscitation_events",
+        "emergency_shift_handover*"
       ],
       "dependsOn": [
         "M01",
@@ -65,7 +68,8 @@
       "code": "M04",
       "name": "Admission, beds and wards",
       "packages": [
-        "org.medicuria.facility"
+        "org.medicuria.facility",
+        "org.medicuria.wardlist"
       ],
       "tables": [
         "bed_*",
@@ -75,7 +79,8 @@
         "death_confirmations",
         "encounter_worklist_index",
         "practitioner_*",
-        "professional_authority_grants"
+        "professional_authority_grants",
+        "adt_ward_list_settings"
       ],
       "dependsOn": [
         "M01"
@@ -96,7 +101,10 @@
       ],
       "dependsOn": [
         "M01",
-        "M04"
+        "M04",
+        "M08",
+        "M11",
+        "M12"
       ]
     },
     {
@@ -167,11 +175,18 @@
       "tables": [
         "nursing_*",
         "nurse_*",
-        "incident_*"
+        "incident_*",
+        "maternity_*"
       ],
       "dependsOn": [
         "M01",
-        "M04"
+        "M04",
+        "M03",
+        "M05",
+        "M08",
+        "M09",
+        "M11",
+        "M12"
       ]
     },
     {

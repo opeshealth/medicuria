@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations M15 doctor blood requests
+  version: 1.1.0
+  description: >-
+    A doctor (m15:request) asks the blood bank for a blood product for one patient. The blood bank (m15:read) lists the facility's
+    requests and acknowledges them (m15:reserve, never the requester). The requester may cancel while the request is REQUESTED.
+    Every write carries a commandId for exactly-once retry after a lost reply. Storage: operations-core V600. Engineering contract,
+    not clinical acceptance. V630 (1.1.0): requiredBy; lifecycle REQUESTED -> ACKNOWLEDGED -> CROSSMATCHED -> RESERVED -> ISSUED -> CLOSED
+    or CANCELLED. RESERVED and ISSUED are set by the unit actions RESERVE and ISSUE (/api/v1/operations/M15/units/{id}/actions) when
+    requestRef is this request's requestId; the reservation must be for the request's patient.
+servers:
+  - url: https://operations.invalid
+security:
+  - hospitalWorkforceBearer: []
+paths:
+  /api/v1/operations/M15/requests:
+    get:
+      operationId: listBloodRequests
+      summary: Blood requests. The blood bank sees the facility's; a requester without m15:read sees only their own.
+      parameters:
+        - {name: patientRef, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Requests, newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodRequest'}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBloodRequest
+      summary: Send a blood request (m15:request). A repeated commandId returns the same request; changed content is 409.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewBloodRequest'}}}
+      responses:
+        '201': {description: Created or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/requests/{id}/decision:
+    post:
+      operationId: decideBloodRequest
+      summary: ACKNOWLEDGE (m15:reserve, not the requester), CROSSMATCH or CLOSE (m15:reserve), CANCEL (the requester, m15:request) along the lifecycle.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, expectedVersion, action]
+              properties:
+                commandId: {type: string, format: uuid}
+                expectedVersion: {type: integer, minimum: 1}
+                action: {type: string, enum: [ACKNOWLEDGE, CROSSMATCH, CLOSE, CANCEL]}
+      responses:
+        '200': {description: Decided or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequest'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: Refused
+      content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}
+  schemas:
+    NewBloodRequest:
+      type: object
+      additionalProperties: false
+      required: [commandId, patientRef, product, units, urgency, indication, consentRecorded]
+      properties:
+        commandId: {type: string, format: uuid}
+        patientRef: {type: string, format: uuid}
+        product: {type: string, enum: [PACKED_RED_CELLS, WHOLE_BLOOD, PLATELETS, PLASMA]}
+        units: {type: integer, minimum: 1, maximum: 20}
+        urgency: {type: string, enum: [ROUTINE, URGENT, EMERGENCY]}
+        haemoglobin: {type: [number, 'null'], minimum: 0, maximum: 30, description: g/dL}
+        indication: {type: string, minLength: 3, maxLength: 1000}
+        consentRecorded: {type: boolean}
+        requiredBy: {type: [string, 'null'], format: date-time, description: When the blood is needed at the bedside}
+    BloodRequest:
+      type: object
+      required: [requestId, patientRef, product, units, urgency, indication, consentRecorded, status, version, requestedBy, createdAt]
+      properties:
+        requestId: {type: string, format: uuid}
+        patientRef: {type: string, format: uuid}
+        product: {type: string}
+        units: {type: integer}
+        urgency: {type: string}
+        haemoglobin: {type: [number, 'null']}
+        indication: {type: string}
+        consentRecorded: {type: boolean}
+        status: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED]}
+        version: {type: integer}
+        requestedBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        requiredBy: {type: [string, 'null'], format: date-time}

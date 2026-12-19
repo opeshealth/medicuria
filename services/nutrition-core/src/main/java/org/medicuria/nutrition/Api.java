@@ -115,6 +115,9 @@ public class Api {
  @PostMapping("/batches/{id}/cancel")
  public ResponseEntity<Object> cancelBatch(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody ProductionService.Transition b,@AuthenticationPrincipal Jwt jwt){return out(production.cancel(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/substitutions")
+ public ResponseEntity<Map<String,Object>> substitutions(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,
+   @RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt jwt){return ok(production.listSubstitutions(actor(jwt),status,page,size));}
  @PostMapping("/substitutions")
  public ResponseEntity<Object> propose(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProductionService.SubstitutionRequest b,
    @AuthenticationPrincipal Jwt jwt){return out(production.propose(actor(jwt),key(k),req(b)));}

@@ -5,9 +5,9 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request
+clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
-wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
+wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
 registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:create,nursing_task:read
 # Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
@@ -239,7 +239,7 @@ labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,la
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
 clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
-clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox
+clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m37:create
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print
 # Triage nurse: records vital signs at triage; verification stays with another person.
@@ -308,6 +308,7 @@ portalstaffphone|portal||m18:read
 portalstaffphone|clinical|aggregate|patient:read
 selfcheckin|portal||m18:read
 selfcheckin|clinical|aggregate|patient:read
-midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
+midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
+# 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.

@@ -1,0 +1,386 @@
+package org.medicuria.operations;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.domain.OperationWorkflow.Actor;
+import org.medicuria.operations.domain.WorkflowViolation;
+
+/**
+ * Theatre sterilisation (CSSD) of the drawing 13-theatre.html, inside M14 (V538, contract medicuria-m14-cssd-v1.json): instrument sets from use
+ * back to sterile, steriliser cycles, release by a second person, failure, recall to the patients who received a set, sterilisers with their daily
+ * and biological tests, and the reservation of a sterile set for a theatre case.
+ *
+ * Every write is one idempotent command of M14Service.cmd (scoped transaction, row-level security, m14_commands replay) and writes its
+ * m14_audit_events row and m14_outbox event in the same transaction. Permissions reuse the M14 grants that the theatre jobs already hold:
+ * reading needs m14:read; recording needs m14:readiness (sterilisation technician) or m14:intraop (theatre nurse); adding a steriliser needs
+ * m14:configure. The database refuses a release by the person who started the cycle whatever the caller is.
+ */
+@Service
+public final class M14CssdService {
+ static final String MODULE="M14";
+ private static final String S="medicuria_operations.";
+ private final OperationsStore store;private final JdbcTemplate jdbc;private final M14Service theatre;
+ public M14CssdService(OperationsStore store,JdbcTemplate jdbc,M14Service theatre){this.store=store;this.jdbc=jdbc;this.theatre=theatre;}
+
+ private static void requireRecorder(Actor a){
+  if(!a.permissions().contains("m14:readiness"))a.require("m14:intraop");
+ }
+ private static Object out(Object v){
+  if(v instanceof java.sql.Timestamp t)return t.toInstant().toString();
+  if(v instanceof java.sql.Date d)return d.toLocalDate().toString();
+  if(v instanceof UUID u)return u.toString();
+  if(v instanceof BigDecimal b)return b.stripTrailingZeros().toPlainString();
+  return v;
+ }
+ private List<Map<String,Object>> rows(String sql,Object...args){
+  return jdbc.queryForList(sql,args).stream().map(r->{Map<String,Object> m=new LinkedHashMap<>();r.forEach((k,v)->m.put(k,out(v)));return m;}).toList();
+ }
+ /** Product default of the facility time zone (AGENTS.md section 4) when neither M02 nor the deployment names one. */
+ private static final java.time.ZoneId DEFAULT_ZONE=java.time.ZoneId.of("Africa/Douala");
+ private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_",System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE",""),java.time.Clock.systemUTC());
+ private java.time.ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElse(DEFAULT_ZONE);}
+ /** Today in the hospital's time zone; also binds it for the database checks (m14_cssd_today) of this transaction. */
+ private LocalDate today(Actor a){
+  java.time.ZoneId z=zone(a);
+  jdbc.queryForObject("SELECT set_config('medicuria.facility_zone',?,true)",String.class,z.getId());
+  return LocalDate.now(z);
+ }
+ private void bindActor(Actor a){jdbc.queryForObject("SELECT set_config('medicuria.m14_actor',?,true)",String.class,a.actor().toString());}
+ private String nextCode(Actor a,String table,String prefix){
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text","m14-cssd|"+table+"|"+a.cell()+"|"+a.facility());
+  long n=jdbc.queryForObject("SELECT count(*) FROM "+S+table+" WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility())+1;
+  return prefix+String.format(Locale.ROOT,"%04d",n);
+ }
+ private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note){
+  jdbc.update("INSERT INTO "+S+"m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,note,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+   a.cell(),a.facility(),UUID.randomUUID(),setId,action,from,to,caseId,cycleId,note,a.actor());
+ }
+ private void machineEvent(Actor a,UUID machine,String kind,String result,String note){
+  jdbc.update("INSERT INTO "+S+"m14_cssd_steriliser_events(cell_id,facility_id,event_id,sterilizer_id,kind,result,note,actor_id) VALUES(?,?,?,?,?,?,?,?)",
+   a.cell(),a.facility(),UUID.randomUUID(),machine,kind,result,note,a.actor());
+ }
+ private Map<String,Object> lockSet(Actor a,UUID id){
+  var r=jdbc.queryForList("SELECT * FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND set_id=? FOR UPDATE",a.cell(),a.facility(),id);
+  if(r.size()!=1)throw new WorkflowViolation("not_found");return r.getFirst();
+ }
+ private Map<String,Object> lockCycle(Actor a,UUID id){
+  var r=jdbc.queryForList("SELECT * FROM "+S+"m14_cssd_cycles WHERE cell_id=? AND facility_id=? AND cycle_id=? FOR UPDATE",a.cell(),a.facility(),id);
+  if(r.size()!=1)throw new WorkflowViolation("not_found");return r.getFirst();
+ }
+ private Map<String,Object> lockMachine(Actor a,UUID id){
+  var r=jdbc.queryForList("SELECT * FROM "+S+"m14_cssd_sterilisers WHERE cell_id=? AND facility_id=? AND sterilizer_id=? FOR UPDATE",a.cell(),a.facility(),id);
+  if(r.size()!=1)throw new WorkflowViolation("not_found");return r.getFirst();
+ }
+ private static LocalDate date(Object v){return v==null?null:v instanceof java.sql.Date d?d.toLocalDate():(LocalDate)v;}
+ private static long ver(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
+
+ private static final String SET_COLS="set_id AS \"setId\",code,name,pieces,state,last_cycle_id AS \"lastCycleId\",sterile_until AS \"sterileUntil\",reserved_case_id AS \"reservedCaseId\",version";
+ private static final String CYCLE_COLS="c.cycle_id AS \"cycleId\",c.code,c.sterilizer_id AS \"sterilizerId\",m.name AS \"sterilizerName\",c.programme_code AS \"programme\",c.state,"+
+  "c.started_at AS \"startedAt\",c.started_by AS \"startedBy\",c.temperature_c AS \"temperatureC\",c.pressure_bar AS \"pressureBar\",c.holding_minutes AS \"holdingMinutes\","+
+  "c.indicator,c.values_by AS \"valuesBy\",c.values_at AS \"valuesAt\",c.decided_by AS \"decidedBy\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\","+
+  "c.recalled_by AS \"recalledBy\",c.recalled_at AS \"recalledAt\",c.recall_reason AS \"recallReason\",c.version,"+
+  "(SELECT COALESCE(string_agg(x.set_id::text,',' ORDER BY x.set_id),'') FROM "+S+"m14_cssd_cycle_sets x WHERE x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.cycle_id=c.cycle_id) AS \"setIds\"";
+ private static final String CYCLE_FROM=" FROM "+S+"m14_cssd_cycles c JOIN "+S+"m14_cssd_sterilisers m ON m.cell_id=c.cell_id AND m.facility_id=c.facility_id AND m.sterilizer_id=c.sterilizer_id ";
+ private static Map<String,Object> arrays(Map<String,Object> r){
+  Object ids=r.get("setIds");
+  r.put("setIds",ids==null||ids.toString().isEmpty()?List.of():List.of(ids.toString().split(",")));
+  return r;
+ }
+
+ // ---------------------------------------------------------------- reads
+ public Map<String,Object> listSets(Actor a,String state,Integer limit){
+  a.require("m14:read");
+  if(state!=null&&!M14CssdRules.SET_STATES.contains(state))throw new WorkflowViolation("invalid_state");
+  int n=M14CssdRules.limit(limit);
+  return store.scoped(a,()->{
+   var items=state==null?rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? ORDER BY code LIMIT ?",a.cell(),a.facility(),n)
+    :rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND state=? ORDER BY code LIMIT ?",a.cell(),a.facility(),state,n);
+   return Map.of("items",items,"today",today(a).toString());
+  });
+ }
+ public Map<String,Object> setDetails(Actor a,UUID id){
+  a.require("m14:read");
+  return store.scoped(a,()->{
+   var set=rows("SELECT "+SET_COLS+" FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND set_id=?",a.cell(),a.facility(),id);
+   if(set.isEmpty())throw new WorkflowViolation("not_found");
+   Object cycleId=set.getFirst().get("lastCycleId");
+   Map<String,Object> cycle=null;
+   if(cycleId!=null){var c=rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.cycle_id=?",a.cell(),a.facility(),UUID.fromString((String)cycleId));
+    cycle=c.isEmpty()?null:arrays(new LinkedHashMap<>(c.getFirst()));}
+   var used=rows("SELECT e.case_id AS \"caseId\",e.cycle_id AS \"cycleId\",e.occurred_at AS \"reservedAt\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\","+
+    "k.procedure_code AS \"procedureCode\",k.room_code AS \"roomCode\",k.state FROM "+S+"m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id "+
+    "WHERE e.cell_id=? AND e.facility_id=? AND e.set_id=? AND e.action='RESERVED' ORDER BY e.occurred_at DESC LIMIT 200",a.cell(),a.facility(),id);
+   var history=rows("SELECT occurred_at AS \"at\",actor_id AS \"by\",action,from_state AS \"fromState\",to_state AS \"toState\",cycle_id AS \"cycleId\",case_id AS \"caseId\",note FROM "+S+
+    "m14_cssd_set_events WHERE cell_id=? AND facility_id=? AND set_id=? ORDER BY occurred_at DESC,event_id LIMIT 500",a.cell(),a.facility(),id);
+   var m=new LinkedHashMap<String,Object>();
+   m.put("set",set.getFirst());m.put("cycle",cycle);m.put("usedFor",used);m.put("history",history);m.put("today",today(a).toString());
+   return m;
+  });
+ }
+ public Map<String,Object> listCycles(Actor a,String state,Integer limit){
+  a.require("m14:read");
+  if(state!=null&&!M14CssdRules.CYCLE_STATES.contains(state))throw new WorkflowViolation("invalid_state");
+  int n=M14CssdRules.limit(limit);
+  return store.scoped(a,()->{
+   var items=(state==null?rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.started_at DESC LIMIT ?",a.cell(),a.facility(),n)
+    :rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.state=? ORDER BY c.started_at DESC LIMIT ?",a.cell(),a.facility(),state,n))
+    .stream().map(r->arrays(new LinkedHashMap<>(r))).toList();
+   var m=new LinkedHashMap<String,Object>();m.put("items",items);
+   Object programmes=FacilitySettings.stored(jdbc,a.cell(),a.facility(),MODULE,"cssd_programmes");
+   m.put("programmes",programmes==null?programmesFallback():programmes);
+   return m;
+  });
+ }
+ private static Object programmesFallback(){
+  return FacilitySettings.SPECS.get(MODULE).stream().filter(s->s.key().equals("cssd_programmes")).findFirst().orElseThrow().fallback();
+ }
+ public Map<String,Object> cycleDetails(Actor a,UUID id){
+  a.require("m14:read");
+  return store.scoped(a,()->{
+   var c=rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.cycle_id=?",a.cell(),a.facility(),id);
+   if(c.isEmpty())throw new WorkflowViolation("not_found");
+   var load=rows("SELECT s.set_id AS \"setId\",s.code,s.name,s.state,s.last_cycle_id=x.cycle_id AS \"fromThisCycle\" FROM "+S+"m14_cssd_cycle_sets x JOIN "+S+"m14_cssd_sets s "+
+    "ON s.cell_id=x.cell_id AND s.facility_id=x.facility_id AND s.set_id=x.set_id WHERE x.cell_id=? AND x.facility_id=? AND x.cycle_id=? ORDER BY s.code",a.cell(),a.facility(),id);
+   var m=new LinkedHashMap<String,Object>();
+   m.put("cycle",arrays(new LinkedHashMap<>(c.getFirst())));m.put("load",load);m.put("patients",patients(a,id));
+   m.put("history",rows("SELECT occurred_at AS \"at\",actor_id AS \"by\",action,to_state AS \"toState\",case_id AS \"caseId\" FROM "+S+"m14_audit_events WHERE cell_id=? AND facility_id=? AND subject=? ORDER BY occurred_at DESC LIMIT 200",
+    a.cell(),a.facility(),"cycle:"+id));
+   return m;
+  });
+ }
+ private List<Map<String,Object>> patients(Actor a,UUID cycleId){
+  return rows("SELECT DISTINCT ON (e.case_id) e.case_id AS \"caseId\",e.set_id AS \"setId\",k.scheduled_start AS \"scheduledStart\",k.patient_ref AS \"patientRef\",k.procedure_code AS \"procedureCode\","+
+   "k.room_code AS \"roomCode\",k.state FROM "+S+"m14_cssd_set_events e JOIN "+S+"m14_cases k ON k.cell_id=e.cell_id AND k.facility_id=e.facility_id AND k.case_id=e.case_id "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.cycle_id=? AND e.action='RESERVED' ORDER BY e.case_id,e.occurred_at",a.cell(),a.facility(),cycleId);
+ }
+ public Map<String,Object> listSterilisers(Actor a){
+  a.require("m14:read");
+  return store.scoped(a,()->{
+   var m=new LinkedHashMap<String,Object>();
+   m.put("items",rows("SELECT sterilizer_id AS \"sterilizerId\",name,state,daily_test_on AS \"dailyTestOn\",daily_test_result AS \"dailyTestResult\",maintenance_due AS \"maintenanceDue\",version FROM "+S+
+    "m14_cssd_sterilisers WHERE cell_id=? AND facility_id=? ORDER BY name",a.cell(),a.facility()));
+   m.put("history",rows("SELECT e.occurred_at AS \"at\",e.actor_id AS \"by\",e.kind,e.result,e.note,e.sterilizer_id AS \"sterilizerId\",m.name AS \"sterilizerName\" FROM "+S+"m14_cssd_steriliser_events e JOIN "+S+
+    "m14_cssd_sterilisers m ON m.cell_id=e.cell_id AND m.facility_id=e.facility_id AND m.sterilizer_id=e.sterilizer_id WHERE e.cell_id=? AND e.facility_id=? ORDER BY e.occurred_at DESC LIMIT 200",a.cell(),a.facility()));
+   m.put("dailyTestRequired",FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_daily_test_required")==1);
+   m.put("today",today(a).toString());
+   return m;
+  });
+ }
+ public Map<String,Object> listBiologicalTests(Actor a){
+  a.require("m14:read");
+  return store.scoped(a,()->Map.of("items",rows("SELECT e.event_id AS \"testId\",e.occurred_at AS \"at\",e.result,e.actor_id AS \"by\",e.sterilizer_id AS \"sterilizerId\",m.name AS \"sterilizerName\" FROM "+S+
+   "m14_cssd_steriliser_events e JOIN "+S+"m14_cssd_sterilisers m ON m.cell_id=e.cell_id AND m.facility_id=e.facility_id AND m.sterilizer_id=e.sterilizer_id "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.kind='BIOLOGICAL_TEST' ORDER BY e.occurred_at DESC LIMIT 200",a.cell(),a.facility())));
+ }
+
+ // ---------------------------------------------------------------- sets
+ public Map<String,Object> createSet(Actor a,Map<String,Object> b){
+  requireRecorder(a);
+  String name=M14CssdRules.text(b.get("name"),"invalid_name",1,120);int pieces=M14CssdRules.whole(b.get("pieces"),"invalid_pieces",1,500);
+  var req=new TreeMap<String,Object>(Map.of("name",name,"pieces",pieces));
+  UUID id=UUID.randomUUID();
+  return theatre.cmd(a,b.get("commandId"),"CSSD_SET_CREATE",req,()->{
+   String code=nextCode(a,"m14_cssd_sets","SET-");
+   jdbc.update("INSERT INTO "+S+"m14_cssd_sets(cell_id,facility_id,set_id,code,name,pieces,state,created_by) VALUES(?,?,?,?,?,?,'DIRTY',?)",a.cell(),a.facility(),id,code,name,pieces,a.actor());
+   setEvent(a,id,"CREATED",null,"DIRTY",null,null,null);
+   theatre.audit(a,b.get("commandId"),null,"set:"+id,"CSSD_SET_CREATED",null,"DIRTY",1L,req);
+   return Map.of("setId",id.toString(),"code",code,"state","DIRTY","version",1);
+  });
+ }
+ public Map<String,Object> advanceSet(Actor a,UUID setId,Map<String,Object> b){
+  requireRecorder(a);
+  String to=M14CssdRules.oneOf(b.get("to"),M14CssdRules.ADVANCE_TARGETS,"invalid_target_state");long expected=M14CssdRules.expectedVersion(b.get("expectedVersion"));
+  Boolean countOk=b.get("countOk") instanceof Boolean x?x:null;String note=M14CssdRules.optionalText(b.get("note"),"invalid_note",500);
+  var req=new TreeMap<String,Object>();req.put("set",setId.toString());req.put("to",to);req.put("v",expected);req.put("count",String.valueOf(countOk));req.put("note",note==null?"":note);
+  return theatre.cmd(a,b.get("commandId"),"CSSD_SET_ADVANCE",req,()->{
+   var s=lockSet(a,setId);
+   if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
+   String from=(String)s.get("state");
+   String action=M14CssdRules.advanceAction(from,to,date(s.get("sterile_until")),today(a),countOk);
+   boolean back="DIRTY".equals(to);
+   jdbc.update("UPDATE "+S+"m14_cssd_sets SET state=?,version=version+1"+(back?",reserved_case_id=NULL,sterile_until=NULL":"")+" WHERE cell_id=? AND facility_id=? AND set_id=?",to,a.cell(),a.facility(),setId);
+   setEvent(a,setId,action,from,to,null,(UUID)s.get("last_cycle_id"),note);
+   theatre.audit(a,b.get("commandId"),null,"set:"+setId,"CSSD_SET_"+action,from,to,expected+1,req);
+   return Map.of("setId",setId.toString(),"state",to,"version",expected+1);
+  });
+ }
+ /** Reserve a STERILE, in-date set for one theatre case (Case Summary, "Reserve a sterile set"). */
+ public Map<String,Object> reserveSet(Actor a,UUID caseId,Map<String,Object> b){
+  requireRecorder(a);
+  UUID setId=M14CssdRules.uuid(b.get("setId"),"invalid_set");long expected=M14CssdRules.expectedVersion(b.get("expectedVersion"));
+  var req=new TreeMap<String,Object>(Map.of("case",caseId.toString(),"set",setId.toString(),"v",expected));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_SET_RESERVE",req,()->{
+   var c=theatre.lockCase(a,caseId,true);
+   if(Set.of("COMPLETED","CANCELLED").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
+   var s=lockSet(a,setId);
+   if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
+   if(s.get("reserved_case_id")!=null)throw new WorkflowViolation("m14_cssd_set_already_reserved");
+   LocalDate until=date(s.get("sterile_until"));
+   if(!"STERILE".equals(s.get("state"))||until==null||until.isBefore(today(a)))throw new WorkflowViolation("m14_cssd_set_not_sterile");
+   jdbc.update("UPDATE "+S+"m14_cssd_sets SET reserved_case_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",caseId,a.cell(),a.facility(),setId);
+   setEvent(a,setId,"RESERVED","STERILE","STERILE",caseId,(UUID)s.get("last_cycle_id"),null);
+   theatre.audit(a,b.get("commandId"),caseId,"set:"+setId,"CSSD_SET_RESERVED","STERILE","STERILE",expected+1,req);
+   return Map.of("setId",setId.toString(),"caseId",caseId.toString(),"version",expected+1);
+  });
+ }
+ /** Sets reserved for one case, for the case card "Sterile sets" (Set / Cycle / State / Trace). */
+ public List<Map<String,Object>> caseSets(Actor a,UUID caseId){
+  a.require("m14:read");
+  return store.scoped(a,()->{
+   theatre.lockCase(a,caseId,false);
+   return rows("SELECT DISTINCT ON (s.set_id) s.set_id AS \"setId\",s.code,s.name,s.state,s.sterile_until AS \"sterileUntil\",e.cycle_id AS \"cycleId\",c.code AS \"cycleCode\",c.state AS \"cycleState\" FROM "+S+
+    "m14_cssd_set_events e JOIN "+S+"m14_cssd_sets s ON s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.set_id=e.set_id LEFT JOIN "+S+"m14_cssd_cycles c ON c.cell_id=e.cell_id AND c.facility_id=e.facility_id "+
+    "AND c.cycle_id=e.cycle_id WHERE e.cell_id=? AND e.facility_id=? AND e.case_id=? AND e.action='RESERVED' ORDER BY s.set_id,e.occurred_at DESC",a.cell(),a.facility(),caseId);
+  });
+ }
+
+ // ---------------------------------------------------------------- cycles
+ public Map<String,Object> startCycle(Actor a,Map<String,Object> b){
+  requireRecorder(a);
+  UUID machine=M14CssdRules.uuid(b.get("sterilizerId"),"invalid_steriliser");String programme=M14CssdRules.code(b.get("programmeCode"),"invalid_programme");
+  List<UUID> sets=M14CssdRules.setIds(b.get("setIds"));
+  var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"programme",programme,"sets",sets.stream().map(UUID::toString).sorted().toList()));
+  UUID id=UUID.randomUUID();
+  return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_START",req,()->{
+   FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),MODULE,"cssd_programmes",programme,"m14_cssd_programme_not_configured");
+   var m=lockMachine(a,machine);LocalDate today=today(a);
+   M14CssdRules.requireUsable((String)m.get("state"),date(m.get("maintenance_due")),date(m.get("daily_test_on")),(String)m.get("daily_test_result"),today,
+    FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_daily_test_required")==1);
+   String code=nextCode(a,"m14_cssd_cycles","C-");
+   jdbc.update("INSERT INTO "+S+"m14_cssd_cycles(cell_id,facility_id,cycle_id,code,sterilizer_id,programme_code,started_by) VALUES(?,?,?,?,?,?,?)",a.cell(),a.facility(),id,code,machine,programme,a.actor());
+   for(UUID setId:sets){
+    var s=lockSet(a,setId);
+    if(!"PACKED".equals(s.get("state")))throw new WorkflowViolation("m14_cssd_set_not_packed");
+    jdbc.update("INSERT INTO "+S+"m14_cssd_cycle_sets(cell_id,facility_id,cycle_id,set_id) VALUES(?,?,?,?)",a.cell(),a.facility(),id,setId);
+    jdbc.update("UPDATE "+S+"m14_cssd_sets SET state='LOADED',last_cycle_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",id,a.cell(),a.facility(),setId);
+    setEvent(a,setId,"LOADED","PACKED","LOADED",null,id,null);
+   }
+   theatre.audit(a,b.get("commandId"),null,"cycle:"+id,"CSSD_CYCLE_STARTED",null,"RUNNING",1L,req);
+   return Map.of("cycleId",id.toString(),"code",code,"state","RUNNING","version",1);
+  });
+ }
+ public Map<String,Object> recordValues(Actor a,UUID cycleId,Map<String,Object> b){
+  requireRecorder(a);
+  BigDecimal t=M14CssdRules.measure(b.get("temperatureC"),"invalid_temperature",0,200),p=M14CssdRules.measure(b.get("pressureBar"),"invalid_pressure",0,10),
+   h=M14CssdRules.measure(b.get("holdingMinutes"),"invalid_holding_time",0,600);
+  String ind=M14CssdRules.oneOf(b.get("indicator"),M14CssdRules.PASS_FAIL,"invalid_indicator");
+  var req=new TreeMap<String,Object>(Map.of("cycle",cycleId.toString(),"t",t.toPlainString(),"p",p.toPlainString(),"h",h.toPlainString(),"ind",ind));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_VALUES",req,()->{
+   var c=lockCycle(a,cycleId);
+   if(!"RUNNING".equals(c.get("state")))throw new WorkflowViolation("m14_cssd_invalid_cycle_transition");
+   jdbc.update("UPDATE "+S+"m14_cssd_cycles SET state='CHECK',temperature_c=?,pressure_bar=?,holding_minutes=?,indicator=?,values_by=?,values_at=clock_timestamp(),version=version+1 "+
+    "WHERE cell_id=? AND facility_id=? AND cycle_id=?",t,p,h,ind,a.actor(),a.cell(),a.facility(),cycleId);
+   theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_VALUES_RECORDED","RUNNING","CHECK",ver(c)+1,req);
+   return Map.of("cycleId",cycleId.toString(),"state","CHECK","version",ver(c)+1);
+  });
+ }
+ /** Release or fail, by a person other than the one who started the cycle. FAIL holds every set of the load and sends it back to cleaning. */
+ public Map<String,Object> decideCycle(Actor a,UUID cycleId,Map<String,Object> b){
+  requireRecorder(a);
+  String decision=M14CssdRules.oneOf(b.get("decision"),Set.of("RELEASE","FAIL"),"invalid_decision");
+  String note="FAIL".equals(decision)?M14CssdRules.text(b.get("note"),"note_required",3,500):M14CssdRules.optionalText(b.get("note"),"invalid_note",500);
+  var req=new TreeMap<String,Object>();req.put("cycle",cycleId.toString());req.put("decision",decision);req.put("note",note==null?"":note);
+  return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_DECIDE",req,()->{
+   bindActor(a);
+   var c=lockCycle(a,cycleId);
+   if(!"CHECK".equals(c.get("state")))throw new WorkflowViolation("m14_cssd_invalid_cycle_transition");
+   if(a.actor().equals(c.get("started_by")))throw new WorkflowViolation("m14_cssd_second_person_required");
+   boolean release="RELEASE".equals(decision);
+   if(release&&!"PASS".equals(c.get("indicator")))throw new WorkflowViolation("m14_cssd_indicator_failed");
+   String to=release?"RELEASED":"FAILED";
+   int days=(int)FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_sterile_shelf_life_days");LocalDate today=today(a);
+   jdbc.update("UPDATE "+S+"m14_cssd_cycles SET state=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,shelf_life_days=?,version=version+1 WHERE cell_id=? AND facility_id=? AND cycle_id=?",
+    to,a.actor(),note,release?days:null,a.cell(),a.facility(),cycleId);
+   for(var s:jdbc.queryForList("SELECT set_id FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND last_cycle_id=? AND state='LOADED' FOR UPDATE",UUID.class,a.cell(),a.facility(),cycleId)){
+    if(release)jdbc.update("UPDATE "+S+"m14_cssd_sets SET state='STERILE',sterile_until=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",today.plusDays(days),a.cell(),a.facility(),s);
+    else jdbc.update("UPDATE "+S+"m14_cssd_sets SET state='DIRTY',version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",a.cell(),a.facility(),s);
+    setEvent(a,s,release?"STERILE":"FAILED","LOADED",release?"STERILE":"DIRTY",null,cycleId,note);
+   }
+   theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,release?"CSSD_CYCLE_RELEASED":"CSSD_CYCLE_FAILED","CHECK",to,ver(c)+1,req);
+   return Map.of("cycleId",cycleId.toString(),"state",to,"version",ver(c)+1);
+  });
+ }
+ /** Recall a released load: every set of it still sterile or issued goes to quarantine; each case that received one is named and notified. */
+ public Map<String,Object> recallCycle(Actor a,UUID cycleId,Map<String,Object> b){
+  requireRecorder(a);
+  String reason=M14CssdRules.text(b.get("reason"),"invalid_reason",8,500);
+  var req=new TreeMap<String,Object>(Map.of("cycle",cycleId.toString(),"reason",reason));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_CYCLE_RECALL",req,()->{
+   bindActor(a);
+   var c=lockCycle(a,cycleId);
+   if(!"RELEASED".equals(c.get("state")))throw new WorkflowViolation("m14_cssd_invalid_cycle_transition");
+   jdbc.update("UPDATE "+S+"m14_cssd_cycles SET state='RECALLED',recalled_by=?,recalled_at=clock_timestamp(),recall_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND cycle_id=?",
+    a.actor(),reason,a.cell(),a.facility(),cycleId);
+   for(var s:jdbc.queryForList("SELECT set_id,state FROM "+S+"m14_cssd_sets WHERE cell_id=? AND facility_id=? AND last_cycle_id=? AND state IN('STERILE','ISSUED') FOR UPDATE",a.cell(),a.facility(),cycleId)){
+    UUID setId=(UUID)s.get("set_id");
+    jdbc.update("UPDATE "+S+"m14_cssd_sets SET state='QUARANTINE',version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",a.cell(),a.facility(),setId);
+    setEvent(a,setId,"QUARANTINED",(String)s.get("state"),"QUARANTINE",null,cycleId,reason);
+   }
+   var affected=patients(a,cycleId);
+   theatre.audit(a,b.get("commandId"),null,"cycle:"+cycleId,"CSSD_CYCLE_RECALLED","RELEASED","RECALLED",ver(c)+1,req);
+   // One event per case that received a set of this load, so the outbox consumer reaches its surgeon and theatre nurse.
+   for(var p:affected)theatre.audit(a,b.get("commandId"),UUID.fromString((String)p.get("caseId")),"cycle:"+cycleId,"CSSD_RECALL_CASE_AFFECTED",null,null,null,Map.of("cycle",cycleId.toString()));
+   var out=new LinkedHashMap<String,Object>();
+   out.put("cycleId",cycleId.toString());out.put("state","RECALLED");out.put("version",ver(c)+1);
+   out.put("affectedCases",affected.stream().map(p->Map.of("caseId",p.get("caseId"),"patientRef",String.valueOf(p.get("patientRef")),"procedureCode",String.valueOf(p.get("procedureCode")))).toList());
+   return out;
+  });
+ }
+
+ // ---------------------------------------------------------------- sterilisers
+ public Map<String,Object> addSteriliser(Actor a,Map<String,Object> b){
+  a.require("m14:configure");
+  String name=M14CssdRules.text(b.get("name"),"invalid_name",1,120);
+  LocalDate due;
+  try{due=LocalDate.parse(M14CssdRules.text(b.get("maintenanceDue"),"invalid_maintenance_due",10,10));}catch(java.time.format.DateTimeParseException e){throw new WorkflowViolation("invalid_maintenance_due");}
+  var req=new TreeMap<String,Object>(Map.of("name",name,"due",due.toString()));
+  UUID id=UUID.randomUUID();
+  return theatre.cmd(a,b.get("commandId"),"CSSD_STERILISER_ADD",req,()->{
+   if(jdbc.queryForObject("SELECT count(*) FROM "+S+"m14_cssd_sterilisers WHERE cell_id=? AND facility_id=? AND name=?",Long.class,a.cell(),a.facility(),name)>0)throw new WorkflowViolation("m14_cssd_steriliser_name_taken");
+   jdbc.update("INSERT INTO "+S+"m14_cssd_sterilisers(cell_id,facility_id,sterilizer_id,name,maintenance_due,created_by) VALUES(?,?,?,?,?,?)",a.cell(),a.facility(),id,name,due,a.actor());
+   machineEvent(a,id,"ADDED",null,null);
+   theatre.audit(a,b.get("commandId"),null,"steriliser:"+id,"CSSD_STERILISER_ADDED",null,"IN_SERVICE",1L,req);
+   return Map.of("sterilizerId",id.toString(),"state","IN_SERVICE","version",1);
+  });
+ }
+ public Map<String,Object> dailyTest(Actor a,UUID machine,Map<String,Object> b){
+  requireRecorder(a);
+  String result=M14CssdRules.oneOf(b.get("result"),M14CssdRules.PASS_FAIL,"invalid_result");
+  var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"result",result));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_DAILY_TEST",req,()->{
+   var m=lockMachine(a,machine);
+   jdbc.update("UPDATE "+S+"m14_cssd_sterilisers SET daily_test_on=?,daily_test_result=?,version=version+1 WHERE cell_id=? AND facility_id=? AND sterilizer_id=?",today(a),result,a.cell(),a.facility(),machine);
+   machineEvent(a,machine,"DAILY_TEST",result,null);
+   theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,"CSSD_DAILY_TEST_RECORDED",null,result,ver(m)+1,req);
+   return Map.of("sterilizerId",machine.toString(),"result",result,"version",ver(m)+1);
+  });
+ }
+ public Map<String,Object> changeService(Actor a,UUID machine,Map<String,Object> b){
+  requireRecorder(a);
+  if(!(b.get("inService") instanceof Boolean in))throw new WorkflowViolation("invalid_service_state");
+  String note=M14CssdRules.text(b.get("note"),"note_required",3,500);
+  var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"in",in,"note",note));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_STERILISER_SERVICE",req,()->{
+   var m=lockMachine(a,machine);String to=in?"IN_SERVICE":"OUT_OF_SERVICE";
+   if(to.equals(m.get("state")))throw new WorkflowViolation("m14_cssd_steriliser_already_"+to.toLowerCase(Locale.ROOT));
+   jdbc.update("UPDATE "+S+"m14_cssd_sterilisers SET state=?,version=version+1 WHERE cell_id=? AND facility_id=? AND sterilizer_id=?",to,a.cell(),a.facility(),machine);
+   machineEvent(a,machine,to,null,note);
+   theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,"CSSD_STERILISER_"+to,(String)m.get("state"),to,ver(m)+1,req);
+   return Map.of("sterilizerId",machine.toString(),"state",to,"version",ver(m)+1);
+  });
+ }
+ public Map<String,Object> biologicalTest(Actor a,Map<String,Object> b){
+  requireRecorder(a);
+  UUID machine=M14CssdRules.uuid(b.get("sterilizerId"),"invalid_steriliser");String result=M14CssdRules.oneOf(b.get("result"),M14CssdRules.PASS_FAIL,"invalid_result");
+  var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"result",result));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_BIOLOGICAL_TEST",req,()->{
+   lockMachine(a,machine);
+   machineEvent(a,machine,"BIOLOGICAL_TEST",result,null);
+   theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,"CSSD_BIOLOGICAL_TEST_RECORDED",null,result,null,req);
+   return Map.of("sterilizerId",machine.toString(),"result",result);
+  });
+ }
+}

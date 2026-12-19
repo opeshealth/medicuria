@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations M15 blood donors and collection
+  version: 1.0.0
+  description: >-
+    A blood bank technician (m15:intake) registers a donor with screening answers and haemoglobin, records eligibility against the
+    facility's donor limits (M15 facility settings donor_min_age_years, donor_max_age_years, donor_min_haemoglobin_male_g_l,
+    donor_min_haemoglobin_female_g_l; the limits applied are stamped on the row and checked by the database), records the collected bag,
+    or defers the donor with a reason. Reading needs m15:read. Every write carries a commandId for exactly-once retry. Status moves
+    REGISTERED -> ELIGIBLE -> COLLECTED, or to DEFERRED from REGISTERED or ELIGIBLE; never deleted. Storage: operations-core V621.
+    Engineering contract, not clinical acceptance.
+servers:
+  - url: https://operations.invalid
+security:
+  - hospitalWorkforceBearer: []
+paths:
+  /api/v1/operations/M15/donors:
+    get:
+      operationId: listBloodDonors
+      summary: Donors of the facility, newest first (m15:read).
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [REGISTERED, ELIGIBLE, COLLECTED, DEFERRED]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {description: Donors, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodDonor'}}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: registerBloodDonor
+      summary: Register a donor (m15:intake). A repeated commandId returns the same donor.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewBloodDonor'}}}
+      responses:
+        '201': {description: Registered or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodDonor'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/donors/{id}/step:
+    post:
+      operationId: stepBloodDonor
+      summary: ELIGIBLE (refused with donor_not_eligible outside the limits), COLLECT (bagRef required, unique) or DEFER (reason required). m15:intake.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DonorStep'}}}
+      responses:
+        '200': {description: Donor after the step (or replayed), content: {application/json: {schema: {$ref: '#/components/schemas/BloodDonor'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: Refused
+      content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}
+  schemas:
+    NewBloodDonor:
+      type: object
+      additionalProperties: false
+      required: [commandId, name, sex, ageYears, screeningAnswers, haemoglobinGdl]
+      properties:
+        commandId: {type: string, format: uuid}
+        name: {type: string, minLength: 2, maxLength: 160}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        ageYears: {type: integer, minimum: 1, maximum: 120}
+        telephone: {type: [string, 'null'], pattern: '^[+0-9 ()-]{6,32}$'}
+        screeningAnswers: {type: string, minLength: 2, maxLength: 2000}
+        haemoglobinGdl: {type: number, minimum: 0, maximum: 30}
+        bagRef: {type: [string, 'null'], pattern: '^[A-Za-z0-9_.:/-]{2,40}$', description: Bag number labelled before collection; COLLECT uses it when the step gives none}
+    DonorStep:
+      type: object
+      additionalProperties: false
+      required: [commandId, expectedVersion, action]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedVersion: {type: integer, minimum: 1}
+        action: {type: string, enum: [ELIGIBLE, COLLECT, DEFER]}
+        bagRef: {type: [string, 'null'], pattern: '^[A-Za-z0-9_.:/-]{2,40}$'}
+        reason: {type: [string, 'null'], minLength: 3, maxLength: 500}
+    BloodDonor:
+      type: object
+      properties:
+        donorId: {type: string, format: uuid}
+        donorRef: {type: string}
+        name: {type: string}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        ageYears: {type: integer}
+        telephone: {type: [string, 'null']}
+        screeningAnswers: {type: string}
+        haemoglobinGdl: {type: number}
+        status: {type: string, enum: [REGISTERED, ELIGIBLE, COLLECTED, DEFERRED]}
+        bagRef: {type: [string, 'null']}
+        deferralReason: {type: [string, 'null']}
+        minAgeYears: {type: [integer, 'null']}
+        maxAgeYears: {type: [integer, 'null']}
+        minHaemoglobinGdl: {type: [number, 'null']}
+        version: {type: integer}
+        registeredBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}

@@ -11,6 +11,7 @@ import {isConnected,loadAccountLink,loadPersonAccount,loadPersonPay,loadPersonSh
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
+import {Entries} from "./entries";
 import {createSpec,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {usePeople,type FormField,type FormSpec} from "./Frame";
 import {icon} from "./icons";
@@ -104,10 +105,13 @@ function RecRows({c,staffId}:{c:Collection;staffId:string}){
   rows={d.rows.map(r=>{const st=statusOf(c,r.status);return [<span key="a"><b>{pick(c.one,lang)}</b><small>{r.ref}</small></span>,cols.map(f=>`${pick(f.l,lang)}: ${cellValue(f,r.f[f.k],lang,org)}`).join(" · "),<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>,<Btn key="o" label={t("Open","Ouvrir")} icon={icon("Eye")} href={HR_PATH.record(c.key,r.id)}/>];})}/>;
 }
 
-function ExtraButtons({tab,env,p}:{tab:string;env:Env;p:ReturnType<typeof usePeople>}){
+function ExtraButtons({tab,env,p,staffId,only}:{tab:string;env:Env;p:ReturnType<typeof usePeople>;staffId:string;only?:string[];buttons?:boolean}){
  const kinds=EXTRA_KINDS[tab];
+ const [tick,setTick]=useState(0);
  if(!kinds)return null;
- return <Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env))}/>)}</Row>;
+ const shown=kinds.filter(x=>!only||only.includes(x.k));
+ return <><Entries kinds={shown.map(x=>x.k)} staffId={staffId} tick={tick} labels={Object.fromEntries(shown.map(x=>[x.k,pick(x.title,env.lang)]))}/>
+  <Row>{kinds.map(x=><Btn key={x.k} label={env.t("Add","Ajouter")+": "+pick(x.title,env.lang)} icon={Plus} onClick={()=>p.openForm(extraSpec(x,env,staffId,()=>setTick(n=>n+1)))}/>)}</Row></>;
 }
 
 export function StaffFile({id}:{id:string}){
@@ -234,13 +238,13 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <Two a={<DwCard title={t("Identity","Identité")}><DwKv rows={[[t("Family name","Nom"),s.familyName],[t("Given name","Prénom"),s.givenName],[t("Languages","Langues"),join(...(contacts?.languages??[]))]]}/>
      <NotConnected reason={t("Sex, birth, nationality, identity card and marital status are not served by the HR service yet.","Sexe, naissance, nationalité, carte d’identité et situation familiale ne sont pas encore servis par le service RH.")}/></DwCard>}
     b={<DwCard title={t("Family and next of kin","Famille et proches")}><DwKv rows={[[t("Emergency contact","Personne à prévenir"),join(contacts?.emergencyName,contacts?.emergencyRelationship,contacts?.emergencyPhone)]]}/>
-     <NotConnected reason={t("Spouse and children are not stored by the HR service yet.","Le conjoint et les enfants ne sont pas encore enregistrés par le service RH.")}/><ExtraButtons tab="personal" env={env} p={p}/></DwCard>}/>
+     <ExtraButtons tab="personal" env={env} p={p} staffId={s.id}/></DwCard>}/>
    {rc(t("Changes and dependants","Modifications et personnes à charge"),["profile","civil-changes","dependants"])}</>;
   case "education":return <>
    {/* 9-hr drawn order: Education, Skills, Work before this hospital, then Licences (18 Dec 2026 guide audit). */}
-   <DwCard title={t("Education","Études")}><NotConnected reason={t("Education is not stored by the HR service yet.","Les études ne sont pas encore enregistrées par le service RH.")}/></DwCard>
-   <DwCard title={t("Skills","Compétences")}><NotConnected reason={t("Skills are not stored by the HR service yet.","Les compétences ne sont pas encore enregistrées par le service RH.")}/></DwCard>
-   <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><NotConnected reason={t("Previous jobs are not stored by the HR service yet.","Les emplois précédents ne sont pas encore enregistrés par le service RH.")}/><ExtraButtons tab="education" env={env} p={p}/></DwCard>
+   <DwCard title={t("Education","Études")}><Entries kinds={["edu"]} staffId={s.id} labels={{edu:t("Qualification","Diplôme")}}/></DwCard>
+   <DwCard title={t("Skills","Compétences")}><Entries kinds={["skill"]} staffId={s.id} labels={{skill:t("Skill","Compétence")}}/></DwCard>
+   <DwCard title={t("Work before this hospital","Expérience avant cet hôpital")}><ExtraButtons tab="education" env={env} p={p} staffId={s.id} only={["past"]} buttons/></DwCard>
    <DwCard title={t("Licences, qualifications and competence","Autorisations, diplômes et compétences")}>{credentials.length?<DwTable cols={[t("Kind","Nature"),t("Title","Intitulé"),t("Number","Numéro"),t("Valid until","Valable jusqu’au"),t("Status","Statut")]} keys={credentials.map(c=>c.id)}
      rows={credentials.map(c=>[c.kind,<b key="t">{c.title}</b>,c.number||"—",fmtDate(c.expiresOn,lang),c.status])}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
@@ -248,7 +252,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...(s.history??[]).map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})),{title:`${s.positionTitle}, ${deptName}`,sub:`${fmtDate(s.hireDate,lang)} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
      rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>:<DwEmpty>{t("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}
-    <NotConnected reason={t("Renewals, probation and offers have no service yet.","Les renouvellements, l’essai et les offres n’ont pas encore de service.")}/></DwCard>
+    {["renewals","probation"].map(col).filter((c):c is Collection=>!!c).map(c=><RecRows key={c.key} c={c} staffId={s.id}/>)}</DwCard>
    {rc(t("Assignments and movements","Affectations et mouvements"),["assignments","transfers","promotions","secondments","acting","missions"])}
    {rc(t("Leaving","Départ"),["exits","retirement","redundancy","clearances","settlements","exit-interviews","rehires"])}
    <Row>{(role==="officer"||role==="manager"||own)&&<Btn label={t("Request a letter","Demander un courrier")} icon={Plus} onClick={()=>p.openForm(createSpec(col("letters")!,env,{staffId:s.id}))}/>}
@@ -266,14 +270,14 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
     b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><PersonAccountCard staffId={s.id}/></DwCard>}/>
    <DwCard title={t("Payslips","Bulletins")}><NotConnected reason={t("Payslips are not served as a list yet.","Les bulletins ne sont pas encore servis en liste.")}/></DwCard>
    {rc(t("Advances, items and benefits","Avances, éléments et avantages"),["advances","adjustments","accounts","bonuses","claims","attachments","medical-cover","housing","transport","meals","payment-issues","cnps-registration"])}</>;
-  case "training":return <><DwCard title={t("Training completed","Formations suivies")}><NotConnected reason={t("Past training is not stored by the HR service yet.","Les formations passées ne sont pas encore enregistrées par le service RH.")}/><ExtraButtons tab="training" env={env} p={p}/></DwCard>
+  case "training":return <><DwCard title={t("Training completed","Formations suivies")}><ExtraButtons tab="training" env={env} p={p} staffId={s.id}/></DwCard>
    {rc(t("Training and bonds","Formations et engagements"),["training","mandatory","training-plan","bonds"])}{rc(t("Appraisal and objectives","Évaluation et objectifs"),["appraisals","improvement-plans"])}</>;
   case "conduct":return <>{rc(t("Discipline and suspension","Discipline et suspension"),["discipline","suspensions"])}{rc(t("Grievances","Réclamations"),["grievances"])}</>;
   case "health":return <>
    <DwCard title={t("Medical profile (confidential)","Profil médical (confidentiel)")}><NotConnected reason={t("The medical profile is held by the health service and is not served to this screen yet.","Le profil médical est détenu par le service de santé et n’est pas encore servi à cet écran.")}/></DwCard>
    {rc(t("Visits, accidents and exposures","Visites, accidents et expositions"),["medical","accidents","exposures","safety","dosimetry","welfare"])}</>;
   case "documents":return <>
-   <DwCard title={t("Staff file documents","Pièces du dossier")}><NotConnected reason={t("Documents are not stored by the HR service yet.","Les pièces ne sont pas encore stockées par le service RH.")}/></DwCard>
+   <DwCard title={t("Staff file documents","Pièces du dossier")}><Entries kinds={["attachment"]} staffId={s.id} labels={{attachment:t("Attached file","Fichier joint")}}/></DwCard>
    <DwCard title={t("Print for this person","Imprimer pour cette personne")}><Row><Btn label={t("Staff card","Fiche individuelle")} icon={Printer} onClick={card}/><Btn label={t("Work certificate","Certificat de travail")} icon={Printer} onClick={()=>letter("cert")}/><Btn label={t("Employment attestation","Attestation d’emploi")} icon={Printer} onClick={()=>letter("attest")}/></Row></DwCard>
    {rc(t("Document requests and letters","Demandes de pièces et courriers"),["documents","letters","data-requests"])}</>;
   case "access":return <>

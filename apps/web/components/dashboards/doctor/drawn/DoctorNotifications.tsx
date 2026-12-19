@@ -41,16 +41,12 @@ const TEXT={
   types:"Type",allTypes:"All types",results:"Results",imaging:"Imaging",patients:"Patients",appointments:"Appointments",dates:"Date",allDates:"All dates",today:"Today",earlier:"Earlier",
   notification:"Notification",type:"Type",when:"When",marks:"Marks",actionCol:"Action",open:"Open",critical:"Critical",preview:"Choose a notification to preview it here.",what:"your notifications",
   partial:"Some notifications could not be marked read. Try again.",acknowledge:"Acknowledge",ackFailed:"Not acknowledged. Try again.",shown:"{n} shown",
-  noType:"Not connected yet: the inbox sends no type for a notification.",noAction:"Not connected yet: the inbox sends no “action needed” mark.",
-  settingsTitle:"Notification settings",backList:"Back to list",always:"Urgent and critical",alwaysLine:"Always on. They cannot be turned off.",ordinary:"Ordinary {k} notifications",stock:"Stock requests",
-  noPrefs:"Not connected yet: your delivery choices have no read or write for you."},
+  typeNames:{"staff-message":"Message","staff-reply":"Reply"} as Record<string,string>,settingsTitle:"Notification settings",backList:"Back to list",always:"Urgent and critical",alwaysLine:"Always on. They cannot be turned off.",ordinary:"Ordinary {k} notifications",stock:"Stock requests",},
  fr:{title:"Notifications",unreadN:"{n} non lues",markAll:"Tout marquer comme lu",settings:"Réglages",close:"Fermer",tabs:"Listes des notifications",all:"Toutes",unread:"Non lues",action:"Action requise",urgent:"Urgentes",read:"Lues",
   types:"Type",allTypes:"Tous les types",results:"Résultats",imaging:"Imagerie",patients:"Patients",appointments:"Rendez-vous",dates:"Date",allDates:"Toutes les dates",today:"Aujourd’hui",earlier:"Plus tôt",
   notification:"Notification",type:"Type",when:"Quand",marks:"Marques",actionCol:"Action",open:"Ouvrir",critical:"Critique",preview:"Choisissez une notification pour l’afficher ici.",what:"vos notifications",
   partial:"Certaines notifications n’ont pas pu être marquées comme lues. Réessayez.",acknowledge:"Acquitter",ackFailed:"Non acquittée. Réessayez.",shown:"{n} affichées",
-  noType:"Pas encore relié : la boîte n’envoie pas le type d’une notification.",noAction:"Pas encore relié : la boîte n’envoie pas la marque « action requise ».",
-  settingsTitle:"Réglages des notifications",backList:"Retour à la liste",always:"Urgentes et critiques",alwaysLine:"Toujours actives. Elles ne peuvent pas être coupées.",ordinary:"Notifications ordinaires : {k}",stock:"Demandes de stock",
-  noPrefs:"Pas encore relié : vos choix de réception n’ont ni lecture ni écriture pour vous."},
+  typeNames:{"staff-message":"Message","staff-reply":"Réponse"} as Record<string,string>,settingsTitle:"Réglages des notifications",backList:"Retour à la liste",always:"Urgentes et critiques",alwaysLine:"Toujours actives. Elles ne peuvent pas être coupées.",ordinary:"Notifications ordinaires : {k}",stock:"Demandes de stock",},
 } as const;
 
 export function DoctorNotifications({lang:asked}:{lang?:Lang}){
@@ -71,6 +67,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const ackOne=async(id:string)=>{setBusy(true);setProblem("");const ok=await ack(id);setBusy(false);if(!ok)setProblem(t.ackFailed);setAgain(n=>n+1);};
  const today=facilityToday(),zone=hospital.timeZone??null;
  const byTab=tab==="unread"?items.filter(i=>!i.read):tab==="urgent"?items.filter(urgent):tab==="read"?items.filter(i=>i.read):tab==="action"?items.filter(actionNeeded):items;
+ /** Type, from the inbox template_ref: known kinds in words, any other shown by its reference with dashes as spaces. */
+ const typeName=(ref:string)=>t.typeNames[ref]??ref.replace(/[-_]+/g," ");
  const types=useMemo(()=>[...new Set(items.map(i=>i.templateRef).filter((x):x is string=>!!x))].sort(),[items]);
  const list=byTab.filter(i=>(!typeF||i.templateRef===typeF)&&(day==="all"||!i.createdAt?day==="all":(facilityDay(i.createdAt,zone)===today)===(day==="today")));
  const ready=inbox.phase==="ready";
@@ -88,8 +86,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
    {key:"all",label:t.all,icon:Bell,count:ready?items.length:null},{key:"unread",label:t.unread,icon:Bell,count:ready?items.filter(i=>!i.read).length:null},
    {key:"action",label:t.action,icon:Bell,count:ready?items.filter(actionNeeded).length:null},{key:"urgent",label:t.urgent,icon:Bell,count:ready?items.filter(urgent).length:null},{key:"read",label:t.read,icon:Bell,count:ready?items.filter(i=>i.read).length:null}]}/>
   <div className={cx.bar}>
-   <label className={cx.f}><span className={cx.keep}>{t.types}</span> <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length} aria-describedby={types.length?undefined:"nt-notype"}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-   {!types.length&&<span id="nt-notype" className={cx.why}>{t.noType}</span>}
+   <label className={cx.f}><span className={cx.keep}>{t.types}</span> <select className={cx.in} value={typeF} onChange={e=>setTypeF(e.target.value)} disabled={!types.length}><option value="">{t.allTypes}</option>{types.map(x=><option key={x} value={x}>{typeName(x)}</option>)}</select></label>
    <label className={cx.f}><span className={cx.keep}>{t.dates}</span> <select className={cx.in} value={day} onChange={e=>setDay(e.target.value as typeof day)}><option value="all">{t.allDates}</option><option value="today">{t.today}</option><option value="earlier">{t.earlier}</option></select></label>
   </div>
   <Panel idPrefix="nt" active={tab}>
@@ -99,7 +96,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
      <Unread phase={inbox.phase} lang={lang} what={t.what}/>
      {ready&&<><Table lang={lang} caption={t.title} empty={list.length===0} cols={[{icon:Bell,label:t.notification},{icon:Shapes,label:t.type},{icon:Clock,label:t.when},{icon:Tag,label:t.marks},{icon:MousePointerClick,label:t.actionCol}]}>
       {list.map(i=><tr key={i.id} data-unread={i.read?undefined:""}><td><b className={cx.n}>{i.title||"—"}</b>{i.patientName&&<small>{i.patientName}</small>}</td>
-       <td>{i.templateRef||<><span aria-hidden="true">—</span><span className={cx.why}>{t.noType}</span></>}</td><td>{i.createdAt?showTime(i.createdAt):"—"}</td>
+       <td>{i.templateRef?typeName(i.templateRef):"—"}</td><td>{i.createdAt?showTime(i.createdAt):"—"}</td>
        <td>{urgent(i)&&<Pill tone="urg">{i.severity==="CRITICAL"?t.critical:t.urgent}</Pill>}</td>
        <td><span data-row-actions=""><Btn primary icon={Eye} onClick={()=>setChosen(i.id)}>{t.open}</Btn></span></td></tr>)}
      </Table><p className={cx.showing}>{fill(t.shown,{n:list.length})}</p></>}

@@ -39,7 +39,7 @@ const en={
  stopTitle:"Stop: this dose cannot be given",holdTell:"Tell the doctor and hold",
  // record (drawn)
  result:"Result",by:"By",batch:"Batch",lateBecause:"Late because",witness:"Witness",given:"Given",
- effect:"Effect after 30 minutes",effectOff:"Not connected: the medication service keeps no effect check after a dose yet, so nothing can be saved here.",saveCheck:"Save check",
+ effect:"Effect after 30 minutes",effectOff:"No effect check recorded yet for this dose.",effLast:"Last check: {e} at {t} by {n}",effSaved:"Effect check saved",saveCheck:"Save check",
  effHelped:"Helped",effNoChange:"No change",effSide:"Side effect — tell the doctor",
  addNote:"Add a correction note",noteField:"Correction or note (the record itself is never changed)",addNoteBtn:"Add note",
  kind:"What is corrected (not drawn)",kind_ENTERED_IN_ERROR:"Recorded in error",kind_AMEND:"Change the time",corrReason:"Reason",corrWitness:"Witness of the correction",corrNone:"No witness has confirmed this correction from their list yet.",
@@ -88,7 +88,7 @@ const fr:Record<K,string>={
  stillDue:"Reste à donner. Réessayer à {t}",
  stopTitle:"Arrêt : cette dose ne peut pas être donnée",holdTell:"Prévenir le médecin et suspendre",
  result:"Résultat",by:"Par",batch:"Lot",lateBecause:"En retard parce que",witness:"Témoin",given:"Donné",
- effect:"Effet après 30 minutes",effectOff:"Non relié : le service des médicaments ne garde pas encore de contrôle de l'effet après une dose ; rien ne peut être enregistré ici.",saveCheck:"Enregistrer le contrôle",
+ effect:"Effet après 30 minutes",effectOff:"Aucun contrôle de l’effet enregistré pour cette dose.",effLast:"Dernier contrôle : {e} à {t} par {n}",effSaved:"Contrôle de l’effet enregistré",saveCheck:"Enregistrer le contrôle",
  effHelped:"A aidé",effNoChange:"Pas de changement",effSide:"Effet indésirable — prévenir le médecin",
  addNote:"Ajouter une note de correction",noteField:"Correction ou note (l’enregistrement lui-même n’est jamais modifié)",addNoteBtn:"Ajouter la note",
  kind:"Ce qui est corrigé (non dessiné)",kind_ENTERED_IN_ERROR:"Enregistré par erreur",kind_AMEND:"Changer l’heure",corrReason:"Motif",corrWitness:"Témoin de la correction",corrNone:"Aucun témoin n’a encore confirmé cette correction depuis sa liste.",

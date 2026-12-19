@@ -5,11 +5,12 @@ import type {Failure,Page} from "../../../lib/hr/client";
 import type {Adjustment,Line,Period,Run} from "./data";
 
 /** Every change of the month the service holds, read period by period (the service lists them per period). A failed period is a failure, never "none". */
-export function useAllAdjustments(limit=12){
+export function useAllAdjustments(limit=12,on=true){
  const [state,setState]=useState<{phase:"loading"|"ready"|"failed";items:Adjustment[];periods:Period[];failure?:Failure}>({phase:"loading",items:[],periods:[]});
  const [tick,setTick]=useState(0);
  useEffect(()=>{
   const ctl=new AbortController();
+  if(!on)return()=>ctl.abort();
   setState(s=>({...s,phase:"loading"}));
   void (async()=>{
    const per=await call<{items:Period[]}>("GET","periods",{signal:ctl.signal});
@@ -23,7 +24,7 @@ export function useAllAdjustments(limit=12){
    setState({phase:"ready",periods,items:all.flatMap((x,i)=>x.ok?x.data.items.map(a=>({...a,periodId:periods[i].id})):[])});
   })();
   return()=>ctl.abort();
- },[tick,limit]);
+ },[tick,limit,on]);
  return {...state,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
 

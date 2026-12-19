@@ -832,4 +832,62 @@ class ExchangePgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"ohn_merge_notices SET retired_health_id='HID-x',version=version+1"));
   var stranger=new Actor(k(),cell,k(),Perm.ALL);assertEquals(0,((List<?>)merges.notices(stranger,null).get("items")).size(),"another facility sees nothing");
  }
+ @Test void theOutcomeRegisterListsEveryOutcomeWithItsCase(){
+  var s=sur();var c=care(s);UUID patient=k();approvedCondition(s,"SYN-COND");UUID kase=accepted(s,"OL1",patient);
+  var p=b(c.proposeOutcome(maker,k(),kase,new Care.OutcomeRequest("UNKNOWN","UNKNOWN",null,null,"Synthetic outcome")));
+  var all=(List<?>)c.allOutcomes(maker,null).get("items");
+  var row=(Map<?,?>)all.stream().filter(x->id(p).equals(((Map<?,?>)x).get("id"))).findFirst().orElseThrow();
+  assertEquals(patient,row.get("patientRef"));assertEquals(kase,row.get("caseId"));assertEquals("PROPOSED",row.get("status"));
+  assertEquals(0,((List<?>)c.allOutcomes(maker,"REVIEWED").get("items")).stream().filter(x->id(p).equals(((Map<?,?>)x).get("id"))).count());
+  assertEquals("invalid_field",code(()->c.allOutcomes(maker,"BOGUS")));
+ }
+
+ // ---- programmes part B: vaccination, overview breakdown, weekly board, payer billed/received, pre-authorisations
+ @Test void vaccinationNeedsThePatientAndAVaccineFromTheApprovedVaccineList(){
+  var s=sur();var c=care(s);UUID patient=k();
+  Care.InterventionRequest vac=new Care.InterventionRequest("VACCINATION",patient,null,null,"SYN-VAC","1","dose","DELIVERED",null,clock.now.minusSeconds(60),"POL-SYN-1",true,"Synthetic vaccination");
+  assertEquals("code_list_not_approved",code(()->c.recordIntervention(maker,k(),vac)));
+  activeList(c,"MAL","PRODUCT","SYN-PROD");
+  assertEquals("code_list_not_approved",code(()->c.recordIntervention(maker,k(),vac)),"the PRODUCT list does not stand for the VACCINE list");
+  activeList(c,"MAL","VACCINE","SYN-VAC");
+  assertEquals("invalid_field",code(()->c.recordIntervention(maker,k(),new Care.InterventionRequest("VACCINATION",null,null,null,"SYN-VAC","1","dose","DELIVERED",null,clock.now,"POL-SYN-1",true,"Synthetic vaccination"))));
+  assertEquals("code_not_approved",code(()->c.recordIntervention(maker,k(),new Care.InterventionRequest("VACCINATION",patient,null,null,"SYN-PROD","1","dose","DELIVERED",null,clock.now,"POL-SYN-1",true,"Synthetic vaccination"))));
+  var d=b(c.recordIntervention(maker,k(),vac));
+  assertEquals("VACCINATION",d.get("kind"));assertNull(d.get("campaignRound"));
+  assertEquals("vaccination",admin.queryForObject("SELECT payload->>'campaign_round' FROM "+T+"outbox_messages WHERE event_id=?",String.class,d.get("eventId")));
+  assertEquals(1,((List<?>)c.interventions(maker,"VACCINATION",null).get("items")).size());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"interventions SET patient_ref=NULL,version=version+1 WHERE id=?",id(d)));
+ }
+ @SuppressWarnings("unchecked") @Test void breakdownAndWeeklyBoardCountTheCaseRecordAgainstTheFacilityThreshold(){
+  var s=sur();approvedCondition(s,"SYN-COND");
+  var o=new ProgrammeOverviews(db);
+  for(int i=0;i<3;i++)accepted(s,"W"+i,k());
+  var month=(List<Map<String,Object>>)o.malBreakdown(maker,null).get("items");
+  assertEquals(1,month.size());assertEquals("2026-06",month.getFirst().get("period"));assertEquals(3L,((Number)month.getFirst().get("feverCases")).longValue());
+  assertNull(month.getFirst().get("unit"));assertEquals(0L,((Number)month.getFirst().get("deaths")).longValue());
+  assertEquals("invalid_field",code(()->o.malBreakdown(maker,25)));
+  var week=o.weeklyCounts(maker);assertEquals(5L,((Number)week.get("threshold")).longValue());
+  var row=((List<Map<String,Object>>)week.get("items")).stream().filter(r->"SYN-COND".equals(r.get("conditionCode"))).findFirst().orElseThrow();
+  assertEquals(3L,((Number)row.get("thisWeek")).longValue());assertEquals("OPEN",row.get("status"));
+  settings.change(maker,k(),"surveillance_weekly_threshold",new FacilitySettings.Change(3L,0L,"Synthetic threshold"));
+  row=((List<Map<String,Object>>)o.weeklyCounts(maker).get("items")).stream().filter(r->"SYN-COND".equals(r.get("conditionCode"))).findFirst().orElseThrow();
+  assertEquals("ALERT",row.get("status"),"the threshold follows the facility setting");
+  assertEquals("permission_denied",code(()->o.weeklyCounts(new Actor(k(),cell,facility,Set.of(Perm.FINANCE_READ)))));
+ }
+ @SuppressWarnings("unchecked") @Test void payersCarryBilledAndReceivedAndPreauthorisationsAreReadFromInsurance(){
+  var views=new OwnerViews(db,ownerReads());UUID i1=k();
+  ownerAnswers.put("M19 "+OwnerViews.M19_ISSUED,List.of(invoice(i1,9000,2000,clock.now.minus(Duration.ofDays(5)))));
+  ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i1),List.of(allocation("CSU","CLM-1",7000,"ALLOCATED"),allocation("CSU","CLM-2",2000,"SETTLED")));
+  var csu=((List<Map<String,Object>>)views.payerAgeing(maker).get("payers")).getFirst();
+  assertEquals(9000L,((Number)csu.get("billedMinor")).longValue());assertEquals(2000L,((Number)csu.get("receivedMinor")).longValue());assertEquals(7000L,((Number)csu.get("openMinor")).longValue());
+  assertEquals("UNAVAILABLE",views.preauthorisations(maker).get("state"));
+  UUID auth=k();
+  ownerAnswers.put("M20 "+OwnerViews.M20_AUTHORIZATIONS,List.of(Map.of("id",auth.toString(),"patient_ref",k().toString(),"status","SUBMITTED","estimate_minor",15000,"currency","XAF","requested_to","2026-07-01","version",2)));
+  var p=views.preauthorisations(maker);assertEquals("READ",p.get("state"));
+  var item=((List<Map<String,Object>>)p.get("items")).getFirst();
+  assertEquals("SUBMITTED",item.get("status"));assertEquals(15000L,((Number)item.get("estimateMinor")).longValue());
+  var many=new ArrayList<Object>();for(int i=0;i<OwnerViews.M20_PAGE;i++)many.add(Map.of("id",k().toString(),"status","DRAFT"));
+  ownerAnswers.put("M20 "+OwnerViews.M20_AUTHORIZATIONS,many);assertEquals("INCOMPLETE",views.preauthorisations(maker).get("state"));
+  assertEquals("permission_denied",code(()->views.preauthorisations(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)))));
+ }
 }

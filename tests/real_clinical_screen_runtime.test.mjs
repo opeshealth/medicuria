@@ -126,9 +126,9 @@ test("cell health needs both live and ready, never claims clinical certification
 });
 test("nonclinical preferences are allowlisted and exclude tokens, patient data and arbitrary HTML",()=>{
  // The allowlist gained the display theme (light by default; dark stays preview-only), still a closed set of nonclinical values.
- assert.deepEqual(defaultPreferences(),{language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light"});
+ assert.deepEqual(defaultPreferences(),{language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light",textSize:"standard"});
  const restored=decodePreferences(JSON.stringify({language:"fr",timeFormat:"12h",contrast:"high",patientId:patient,accessToken:token,html:"<script/>"}));
- assert.deepEqual(restored,{language:"fr",timeFormat:"12h",density:"comfortable",contrast:"high",motion:"system",theme:"light"});
+ assert.deepEqual(restored,{language:"fr",timeFormat:"12h",density:"comfortable",contrast:"high",motion:"system",theme:"light",textSize:"standard"});
  assert.equal(decodePreferences(JSON.stringify({theme:"<script/>"})).theme,"light");
  assert.equal(decodePreferences(JSON.stringify({theme:"dark"})).theme,"dark");
  const serialized=encodePreferences({...restored,bearer:token});

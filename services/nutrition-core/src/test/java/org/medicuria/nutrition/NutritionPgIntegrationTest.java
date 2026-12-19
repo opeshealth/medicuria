@@ -463,6 +463,10 @@ class NutritionPgIntegrationTest {
   assertEquals("decider_must_be_independent",code(()->production.decide(
    actor(plannerId,cell,facility,Perm.SUBST_DECIDE),k(),id(s),new ProductionService.Decision(1,true,"self"))));
   ok(production.decide(approver,k(),id(s),new ProductionService.Decision(1,true,"ok")));
+  @SuppressWarnings("unchecked") List<Map<String,Object>> listed=(List<Map<String,Object>>)production.listSubstitutions(planner,"APPROVED",0,25).get("items");
+  assertTrue(listed.stream().anyMatch(x->String.valueOf(x.get("id")).equals(String.valueOf(id(s)))&&meal.equals(x.get("meal_service_id"))&&x.get("ward_code")!=null));
+  assertEquals("invalid_status",code(()->production.listSubstitutions(planner,"BOGUS",0,25)));
+  assertThrows(RuntimeException.class,()->production.listSubstitutions(actor(cookId,cell,facility,Perm.PREP_RECORD),null,0,25));
   Map<String,Object> prep=body(ok(production.prepared(cook,k(),id(b),new ProductionService.Transition(ver(b)))));
   Actor plannerAsDispatcher=actor(plannerId,cell,facility,Perm.DISPATCH_APPROVE);
   assertEquals("dispatch_must_be_independent",code(()->production.approveDispatch(plannerAsDispatcher,k(),id(prep),new ProductionService.Transition(ver(prep)))));

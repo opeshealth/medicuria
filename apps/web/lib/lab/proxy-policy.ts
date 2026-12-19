@@ -27,6 +27,9 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^results/submissions$"),
  new RegExp("^reports/(?:today|week|month)$"),
  new RegExp("^lab-settings$"),
+ // Send-outs to outside laboratories (V620).
+ new RegExp("^outside-labs$"),
+ new RegExp("^sendouts$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -45,6 +48,10 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^analyzers$"),
  new RegExp("^analyzers/"+U+"/(fault|service|return)$"),
  new RegExp("^lab-settings$"),
+ new RegExp("^outside-labs$"),
+ new RegExp("^outside-labs/"+U+"/(approve|retire)$"),
+ new RegExp("^sendouts$"),
+ new RegExp("^sendouts/"+U+"/(dispatch|result|review|cancel)$"),
 ];
 export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
 export const LAB_GET_ROUTE_COUNT=GET_ROUTES.length;

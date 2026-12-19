@@ -110,4 +110,22 @@ public final class ProcurementOfficeApi {
  public Map<String, Object> recordCredit(@PathVariable UUID returnId, @RequestBody ProcurementService.CreditNoteRequest r, @AuthenticationPrincipal Jwt jwt) {
   return procurementService.recordCreditNote(actor(jwt), returnId, r);
  }
+ @GetMapping("/supplier-payments")
+ public List<Map<String, Object>> supplierPayments(@RequestParam(required = false) String supplierRef,
+   @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.supplierPayments(actor(jwt), supplierRef == null || supplierRef.isBlank() ? null : supplierRef.strip(), limit);
+ }
+ @PostMapping("/supplier-payments") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> recordSupplierPayment(@RequestBody ProcurementOfficeService.SupplierPaymentRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.recordSupplierPayment(actor(jwt), r);
+ }
+ @GetMapping("/supplier-documents")
+ public List<Map<String, Object>> supplierDocuments(@RequestParam(required = false) String supplierRef,
+   @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.supplierDocuments(actor(jwt), supplierRef == null || supplierRef.isBlank() ? null : supplierRef.strip(), limit);
+ }
+ @PostMapping("/supplier-documents") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> recordSupplierDocument(@RequestBody ProcurementOfficeService.SupplierDocumentRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.recordSupplierDocument(actor(jwt), r);
+ }
 }

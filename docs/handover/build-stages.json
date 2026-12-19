@@ -1,0 +1,17 @@
+[
+  {"work": "Doctor booking (appointments, follow-ups, waitlist)", "stage": "live", "notes": "PR #681; booking from the screen not yet clicked through"},
+  {"work": "Theatre nurse menu (stock requests, anaesthesia chart, notifications)", "stage": "live", "notes": "was already on main"},
+  {"work": "Demo billing for the v4 import", "stage": "built", "notes": "client fix applied on demo; import rerun with billing in progress; demo only"},
+  {"work": "Wards: Left list (confirmed outcomes)", "stage": "built", "notes": "clinical-core read; not compiled yet"},
+  {"work": "HR pay: My payslips, overtime, allowances registers", "stage": "built", "notes": "not compiled yet"},
+  {"work": "HR pay: bank layouts, payment method, grades", "stage": "assigned", "notes": "migrations V520-V524"},
+  {"work": "HR pay: advances, court deductions, part-month, settlement, pay questions", "stage": "assigned", "notes": "migrations V525-V529"},
+  {"work": "HR people, leave, time", "stage": "assigned", "notes": ""},
+  {"work": "Health programmes part A (13 pages)", "stage": "assigned", "notes": "1 wired (check); 12 backends being built in programmes-core"},
+  {"work": "Health programmes part B (12 pages)", "stage": "assigned", "notes": ""},
+  {"work": "Theatre sterilisation", "stage": "assigned", "notes": ""},
+  {"work": "Maternity", "stage": "assigned", "notes": ""},
+  {"work": "Emergency resuscitation record", "stage": "assigned", "notes": ""},
+  {"work": "Other Not connected items (nursing, doctor, lab, imaging, portal)", "stage": "assigned", "notes": ""},
+  {"work": "Director overview", "stage": "waiting", "notes": "owner decision: read-only overview permission"}
+]

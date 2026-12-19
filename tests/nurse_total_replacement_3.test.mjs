@@ -28,7 +28,8 @@ test("routes: the five drawn pages open for the nurse only, in marked blocks",()
   'if(nurse&&screenId==="M11-S03")return <NurseSamples/>;','if(nurse&&screenId==="M03-S04")return <NurseTriage again/>;'])assert.ok(page.includes(line),line);
  const begin=page.lastIndexOf("// <total-nurse-3> begin"),end=page.lastIndexOf("// <total-nurse-3> end");
  assert.ok(begin>0&&end>begin&&page.indexOf('screenId==="M03-S04")return <NurseTriage again/>')>begin);
- assert.match(dash,/dashboardProfile\(state\.roleProfile\)==="R06"&&\(page==="orders"\|\|page==="samples"\)/);
+ // 2026-12-19: the charge nurse (R07) and R57 share the nurse's real orders and samples pages; nobody else does.
+ assert.match(dash,/\["R06","R07","R57"\]\.includes\(dashboardProfile\(state\.roleProfile\)\?\?""\)&&\(page==="orders"\|\|page==="samples"\)/);
  assert.match(bench,/if\(drawnOnly&&view==="M10-S04"&&writingHandover&&!locked\)return/);
  assert.match(triage,/data-nurse-triage-again="" onClick=/);
 });

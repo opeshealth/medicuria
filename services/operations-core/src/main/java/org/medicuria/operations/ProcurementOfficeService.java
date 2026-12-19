@@ -78,7 +78,9 @@ public final class ProcurementOfficeService {
     + "o.purchase_ref AS \"purchaseRef\",o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","
     + "v.amount_minor AS \"amountMinor\",v.currency,v.recorded_at::text AS \"recordedAt\","
     + "o.amount_minor AS \"orderedMinor\",m.accepted_minor AS \"acceptedMinor\",m.invoice_minor AS \"invoiceMinor\","
-    + "CASE WHEN m.match_id IS NULL THEN 'WAITING' ELSE 'MATCHED' END AS matchState"
+    + "CASE WHEN m.match_id IS NULL THEN 'WAITING' ELSE 'MATCHED' END AS matchState,"
+    + "COALESCE((SELECT sum(p.amount_minor) FROM medicuria_operations.procurement_supplier_payments p WHERE p.cell_id=v.cell_id"
+    + " AND p.facility_id=v.facility_id AND p.invoice_ref=v.invoice_ref),0) AS \"paidMinor\""
     + " FROM medicuria_operations.procurement_invoices v JOIN medicuria_operations.items i"
     + "  ON i.cell_id=v.cell_id AND i.facility_id=v.facility_id AND i.id=v.item_id"
     + " LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id"
@@ -240,6 +242,122 @@ public final class ProcurementOfficeService {
    }
    return supplierCategoryView(id);
   });
+ }
+ // ---------------------------------------------------------------- supplier payments and documents (V620)
+ public record SupplierPaymentRequest(String invoiceRef, String paymentRef, long amountMinor, String method, String paidOn,
+   String receiptRef, UUID reversesPaymentId, UUID commandId) {}
+ public record SupplierDocumentRequest(String supplierRef, String kind, String title, String documentRef, String validUntil, UUID commandId) {}
+ private static final java.util.Set<String> PAY_METHODS = java.util.Set.of("BANK_TRANSFER", "CHEQUE", "CASH", "MOBILE_MONEY");
+ private static final java.util.Set<String> DOC_KINDS = java.util.Set.of("LICENCE", "TAX_CERTIFICATE", "CONTRACT", "REGISTRATION", "QUALITY_CERTIFICATE", "OTHER");
+ private static String ref(String v, int max, String code) {
+  String s = v == null ? "" : v.strip();
+  if (s.isEmpty() || s.length() > max || s.chars().anyMatch(c -> c < 32)) throw new WorkflowViolation(code);
+  return s;
+ }
+ private static java.time.LocalDate date(String v, boolean required, String code) {
+  if (v == null || v.isBlank()) { if (required) throw new WorkflowViolation(code); return null; }
+  try { return java.time.LocalDate.parse(v.strip()); } catch (RuntimeException e) { throw new WorkflowViolation(code); }
+ }
+ private void registerAudit(OperationWorkflow.Actor a, String action, UUID commandId, String digest) {
+  UUID subject = UUID.nameUUIDFromBytes((a.cell() + ":" + a.facility() + ":M21:stock-office-registers").getBytes(StandardCharsets.UTF_8));
+  jdbc.update("INSERT INTO medicuria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,"
+    + "created_by,last_actor,fields) VALUES (?,?,?,?, 'STOCK_REGISTER','REGISTERED',1,?,?,"
+    + "'{\"title\":\"Stock office registers (audit subject)\"}'::jsonb) ON CONFLICT DO NOTHING",
+    subject, a.cell(), a.facility(), "M21", a.actor(), a.actor());
+  Long ver = jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?", Long.class, subject);
+  jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,"
+    + "action,from_status,to_status,item_version,actor_id,command_id,field_digest) VALUES (?,?,?,?,'M21',?,?,'RECORDED',?,?,?,?)",
+    UUID.randomUUID(), a.cell(), a.facility(), subject, action, action, ver == null ? 1 : ver, a.actor(), commandId,
+    StockOfficeService.sha(digest));
+ }
+ /** Records a payment made to a supplier against one of its invoices (append-only; a correction is a reversal line).
+  * Never more than what is still owed; the person who recorded the invoice may not record its payment. */
+ public Map<String, Object> recordSupplierPayment(OperationWorkflow.Actor a, SupplierPaymentRequest r) {
+  a.require("m21:match");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_supplier_payment");
+  String invoice = ref(r.invoiceRef(), 80, "invalid_supplier_payment"), pref = ref(r.paymentRef(), 80, "invalid_supplier_payment");
+  String method = r.method() == null ? "" : r.method().strip().toUpperCase(Locale.ROOT);
+  if (!PAY_METHODS.contains(method)) throw new WorkflowViolation("invalid_supplier_payment");
+  var paidOn = date(r.paidOn(), true, "invalid_supplier_payment");
+  String receipt = r.receiptRef() == null || r.receiptRef().isBlank() ? null : ref(r.receiptRef(), 80, "invalid_supplier_payment");
+  boolean reversal = r.reversesPaymentId() != null;
+  if (reversal ? r.amountMinor() >= 0 : r.amountMinor() <= 0) throw new WorkflowViolation("invalid_supplier_payment");
+  if (Math.abs(r.amountMinor()) > 1_000_000_000_000L) throw new WorkflowViolation("invalid_supplier_payment");
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT payment_id FROM medicuria_operations.procurement_supplier_payments WHERE recorded_by=? AND command_id=?",
+     a.actor(), r.commandId());
+   if (!prev.isEmpty()) return supplierPaymentView((UUID) prev.getFirst().get("payment_id"));
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext('m21-pay:'||?::text||':'||?))", a.facility().toString(), invoice);
+   var inv = jdbc.queryForList("SELECT v.amount_minor,v.currency,v.recorded_by,o.supplier_ref FROM medicuria_operations.procurement_invoices v"
+     + " LEFT JOIN medicuria_operations.procurement_orders o ON o.cell_id=v.cell_id AND o.facility_id=v.facility_id AND o.item_id=v.item_id"
+     + " WHERE v.cell_id=? AND v.facility_id=? AND v.invoice_ref=?", a.cell(), a.facility(), invoice);
+   if (inv.isEmpty() || inv.getFirst().get("supplier_ref") == null) throw new WorkflowViolation("supplier_invoice_not_found");
+   var v = inv.getFirst();
+   if (a.actor().equals(v.get("recorded_by"))) throw new WorkflowViolation("supplier_payment_same_person");
+   long amount = StockOfficeService.num(v.get("amount_minor"));
+   Long paid = jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0) FROM medicuria_operations.procurement_supplier_payments"
+     + " WHERE cell_id=? AND facility_id=? AND invoice_ref=?", Long.class, a.cell(), a.facility(), invoice);
+   if (!reversal && (paid == null ? 0 : paid) + r.amountMinor() > amount) throw new WorkflowViolation("supplier_payment_exceeds_balance");
+   if (!jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_supplier_payments WHERE cell_id=? AND facility_id=? AND payment_ref=?",
+     a.cell(), a.facility(), pref).isEmpty()) throw new WorkflowViolation("supplier_payment_ref_taken");
+   UUID id = UUID.randomUUID();
+   try {
+    jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_payments (payment_id,cell_id,facility_id,supplier_ref,invoice_ref,payment_ref,"
+      + "amount_minor,currency,method,paid_on,receipt_ref,reverses_payment_id,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      id, a.cell(), a.facility(), v.get("supplier_ref"), invoice, pref, r.amountMinor(), String.valueOf(v.get("currency")).trim(), method,
+      paidOn, receipt, r.reversesPaymentId(), a.actor(), r.commandId());
+   } catch (org.springframework.dao.DataIntegrityViolationException e) { throw new WorkflowViolation("supplier_payment_reversal_invalid"); }
+   registerAudit(a, reversal ? "SUPPLIER_PAYMENT_REVERSED" : "SUPPLIER_PAYMENT_RECORDED", r.commandId(), "supplier-payment|" + id);
+   return supplierPaymentView(id);
+  });
+ }
+ private Map<String, Object> supplierPaymentView(UUID id) {
+  return jdbc.queryForMap("SELECT payment_id::text AS \"paymentId\",supplier_ref AS \"supplierRef\",invoice_ref AS \"invoiceRef\","
+    + "payment_ref AS \"paymentRef\",amount_minor AS \"amountMinor\",currency,method,paid_on::text AS \"paidOn\",receipt_ref AS \"receiptRef\","
+    + "reverses_payment_id::text AS \"reversesPaymentId\",recorded_at::text AS \"recordedAt\""
+    + " FROM medicuria_operations.procurement_supplier_payments WHERE payment_id=?", id);
+ }
+ public List<Map<String, Object>> supplierPayments(OperationWorkflow.Actor a, String supplierRef, int limit) {
+  a.require("m21:read"); bounded(limit);
+  return q(a, "SELECT payment_id::text AS \"paymentId\",supplier_ref AS \"supplierRef\",invoice_ref AS \"invoiceRef\","
+    + "payment_ref AS \"paymentRef\",amount_minor AS \"amountMinor\",currency,method,paid_on::text AS \"paidOn\",receipt_ref AS \"receiptRef\","
+    + "reverses_payment_id::text AS \"reversesPaymentId\",recorded_at::text AS \"recordedAt\""
+    + " FROM medicuria_operations.procurement_supplier_payments WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR supplier_ref=?)"
+    + " ORDER BY paid_on DESC,recorded_at DESC LIMIT ?", a.cell(), a.facility(), supplierRef, supplierRef, limit);
+ }
+ /** Records a supplier document (licence, tax certificate, contract copy...) with its validity; never edited, a newer row supersedes. */
+ public Map<String, Object> recordSupplierDocument(OperationWorkflow.Actor a, SupplierDocumentRequest r) {
+  a.require("m21:qualify");
+  if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_supplier_document");
+  String sup = ref(r.supplierRef(), 80, "invalid_supplier_document"), title = ref(r.title(), 200, "invalid_supplier_document");
+  String kind = r.kind() == null ? "" : r.kind().strip().toUpperCase(Locale.ROOT);
+  if (!DOC_KINDS.contains(kind)) throw new WorkflowViolation("invalid_supplier_document");
+  String dref = r.documentRef() == null || r.documentRef().isBlank() ? null : ref(r.documentRef(), 120, "invalid_supplier_document");
+  var until = date(r.validUntil(), false, "invalid_supplier_document");
+  return store.scoped(a, () -> {
+   var prev = jdbc.queryForList("SELECT document_id FROM medicuria_operations.procurement_supplier_documents WHERE recorded_by=? AND command_id=?",
+     a.actor(), r.commandId());
+   if (!prev.isEmpty()) return supplierDocumentView((UUID) prev.getFirst().get("document_id"));
+   if (jdbc.queryForList("SELECT 1 FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M21'"
+     + " AND record_type='SUPPLIER' AND id::text=?", a.cell(), a.facility(), sup).isEmpty()) throw new WorkflowViolation("supplier_not_found");
+   UUID id = UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (document_id,cell_id,facility_id,supplier_ref,kind,title,"
+     + "document_ref,valid_until,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+     id, a.cell(), a.facility(), sup, kind, title, dref, until, a.actor(), r.commandId());
+   registerAudit(a, "SUPPLIER_DOCUMENT_RECORDED", r.commandId(), "supplier-document|" + id);
+   return supplierDocumentView(id);
+  });
+ }
+ private static final String DOC_COLS = "document_id::text AS \"documentId\",supplier_ref AS \"supplierRef\",kind,title,document_ref AS \"documentRef\","
+   + "valid_until::text AS \"validUntil\",recorded_at::text AS \"recordedAt\","
+   + "CASE WHEN valid_until IS NULL THEN 'NO_EXPIRY' WHEN valid_until<current_date THEN 'EXPIRED' WHEN valid_until<=current_date+30 THEN 'EXPIRING_SOON' ELSE 'VALID' END AS state";
+ private Map<String, Object> supplierDocumentView(UUID id) {
+  return jdbc.queryForMap("SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE document_id=?", id);
+ }
+ public List<Map<String, Object>> supplierDocuments(OperationWorkflow.Actor a, String supplierRef, int limit) {
+  a.require("m21:read"); bounded(limit);
+  return q(a, "SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE cell_id=? AND facility_id=?"
+    + " AND (?::text IS NULL OR supplier_ref=?) ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), supplierRef, supplierRef, limit);
  }
  private Map<String, Object> supplierCategoryView(UUID id) {
   return jdbc.queryForMap("SELECT c.category_id::text AS \"categoryId\",c.name_en AS \"nameEn\",c.name_fr AS \"nameFr\","

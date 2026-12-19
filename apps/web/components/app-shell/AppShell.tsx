@@ -170,6 +170,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    document.documentElement.dataset.medicuriaContrast=prefs.contrast;
    document.documentElement.dataset.medicuriaMotion=prefs.motion;
    document.documentElement.dataset.medicuriaTheme=appliedTheme(prefs.theme);
+   document.documentElement.dataset.medicuriaTextSize=prefs.textSize;
    setThemePreview(appliedTheme(prefs.theme));
   };
   try{apply(window.localStorage.getItem(PREFERENCE_KEY));}catch{/* storage unavailable */}

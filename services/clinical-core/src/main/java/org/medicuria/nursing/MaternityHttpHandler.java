@@ -1,0 +1,155 @@
+package org.medicuria.nursing;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.nursing.NursingDb.Refused;
+
+/**
+ * Maternity HTTP adapter (V524), riding the M10 gate like the incident reports: every request is refused 503 module_not_authorized
+ * until MEDICURIA_M10_ENABLED=true AND a well-formed authorization ref are configured. Scope comes only from the verified bearer;
+ * bodies are closed JSON (unknown fields refused). Contract: contracts/openapi/medicuria-maternity-v1.json.
+ */
+public final class MaternityHttpHandler implements HttpHandler {
+ static final String B="/api/v1/clinical/maternity";
+ private static final int MAX_BYTES=32768;
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private final BearerAdmission bearer;
+ private final NursingHttpHandler.ScopedConnections connections;
+ private final NursingModuleGate gate;
+ private final Clock clock;
+ public MaternityHttpHandler(BearerAdmission bearer,NursingHttpHandler.ScopedConnections connections,NursingModuleGate gate,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);
+  this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
+ }
+ /** A parsed route: name and optional id. Null when the path is not a maternity route. Package-visible for MaternityHttpHandlerTest. */
+ record Route(String name,UUID id){}
+ static Route route(String path){
+  if(path==null||!path.startsWith(B+"/"))return null;
+  String[] p=path.substring(B.length()+1).split("/",-1);
+  if(p.length==1&&Set.of("settings","pregnancies","labours","births","newborns").contains(p[0]))return new Route(p[0],null);
+  if(p.length==3&&p[1].matches(U)){
+   String key=p[0]+"/"+p[2];
+   if(Set.of("pregnancies/background","pregnancies/visits","labours/readings","labours/birth","births/notification","newborns/tag-check").contains(key))
+    return new Route(key,UUID.fromString(p[1]));
+  }
+  return null;
+ }
+ static boolean allowed(String route,boolean read){
+  return switch(route){
+   case "settings","pregnancies","labours","pregnancies/visits","labours/readings"->true;
+   case "births","newborns"->read;
+   default->!read;
+  };
+ }
+ static int statusFor(String code){
+  return switch(code){
+   case "permission_denied","forbidden"->403;
+   case "not_found"->404;
+   case "version_conflict","conflict","labour_closed","already_notified"->409;
+   case "module_not_authorized","unavailable"->503;
+   default->422;
+  };
+ }
+ private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
+ private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
+ private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
+ private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n))throw new IllegalArgumentException(k);return n;}
+ private static BigDecimal dec(Map<String,Object> b,String k){Object v=b.get(k);if(v instanceof Long n)return BigDecimal.valueOf(n);if(v instanceof BigDecimal d)return d;throw new IllegalArgumentException(k);}
+ private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
+ private static LocalDate date(Map<String,Object> b,String k){String s=text(b,k);if(!s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IllegalArgumentException(k);return LocalDate.parse(s);}
+ static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
+  if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
+  Set<String> all=new HashSet<>(required);all.addAll(optional);
+  if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+ }
+ private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   Optional<String> authRef=gate.authorizationRef();
+   if(authRef.isEmpty()){send(x,503,ClinicalResponse.problem(503,NursingModuleGate.REFUSAL),rid);return;}
+   var uri=x.getRequestURI();
+   Route r=uri.getRawFragment()==null?route(uri.getRawPath()):null;
+   if(r==null){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   String method=x.getRequestMethod();
+   boolean read=method.equals("GET");
+   if((!read&&!method.equals("POST"))||!allowed(r.name(),read)){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   UUID patientFilter=null;String stateFilter=null;
+   String q=uri.getRawQuery();
+   if(q!=null){
+    boolean ok=read&&q.matches("(patientId="+U+"|state=(ACTIVE|DELIVERED))")&&
+     ((r.name().equals("pregnancies")&&q.startsWith("patientId="))||(r.name().equals("labours")&&q.startsWith("state=")));
+    if(!ok){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    if(q.startsWith("patientId="))patientFilter=UUID.fromString(q.substring(10));else stateFilter=q.substring(6);
+   }
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   if(!read){
+    var ct=h.get("Content-Type");var len=h.get("Content-Length");
+    if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,ClinicalResponse.problem(415,"unsupported_media_type"),rid);return;}
+    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,4}")||Integer.parseInt(len.get(0))>MAX_BYTES){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }else if(h.containsKey("Content-Type")||(h.containsKey("Content-Length")&&!"0".equals(h.getFirst("Content-Length")))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Instant now=clock.instant();
+   var identity=bearer.admit(h,now);
+   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+   var a=identity.get();
+   Map<String,Object> b=null;
+   if(!read){
+    byte[] raw=x.getRequestBody().readNBytes(MAX_BYTES+1);
+    if(raw.length>MAX_BYTES||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{b=NursingJson.parseRichObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }
+   var svc=new MaternityJdbc(connections,authRef.get());
+   try{
+    if(read){
+     Object out=switch(r.name()){
+      case "settings"->svc.readSettings(a);
+      case "pregnancies"->svc.pregnancies(a,patientFilter);
+      case "pregnancies/visits"->svc.visits(a,r.id());
+      case "labours"->svc.labours(a,stateFilter);
+      case "labours/readings"->svc.readings(a,r.id());
+      case "births"->svc.births(a);
+      default->svc.newborns(a);
+     };
+     send(x,200,NursingJson.render(out),rid);return;
+    }
+    MaternityJdbc.Result res=switch(r.name()){
+     case "settings"->{allow(b,Set.of("commandId","expectedVersion","fetalHeartLow","fetalHeartHigh","maxContractionsPer10Min","reasonCode"),Set.of());
+      yield svc.changeSettings(a,uuid(b.get("commandId")),num(b,"expectedVersion"),(int)num(b,"fetalHeartLow"),(int)num(b,"fetalHeartHigh"),(int)num(b,"maxContractionsPer10Min"),text(b,"reasonCode"),now);}
+     case "pregnancies"->{allow(b,Set.of("commandId","patientId","gravida","para","dueDate","bloodGroup"),Set.of());
+      yield svc.registerPregnancy(a,uuid(b.get("commandId")),uuid(b.get("patientId")),num(b,"gravida"),num(b,"para"),date(b,"dueDate"),text(b,"bloodGroup"),now);}
+     case "pregnancies/background"->{allow(b,Set.of("commandId","expectedVersion","hivStatus"),Set.of("risk"));
+      yield svc.background(a,uuid(b.get("commandId")),r.id(),num(b,"expectedVersion"),text(b,"hivStatus"),optText(b,"risk"),now);}
+     case "pregnancies/visits"->{allow(b,Set.of("commandId","bloodPressure","weightKg","fundalHeightCm","fetalHeartRate","nextVisitOn"),Set.of("note"));
+      yield svc.recordVisit(a,uuid(b.get("commandId")),r.id(),text(b,"bloodPressure"),dec(b,"weightKg"),num(b,"fundalHeightCm"),num(b,"fetalHeartRate"),optText(b,"note"),date(b,"nextVisitOn"),now);}
+     case "labours"->{allow(b,Set.of("commandId","pregnancyId","bed","membranes"),Set.of());
+      yield svc.startLabour(a,uuid(b.get("commandId")),uuid(b.get("pregnancyId")),text(b,"bed"),text(b,"membranes"),now);}
+     case "labours/readings"->{allow(b,Set.of("commandId","dilationCm","fetalHeartRate","contractionsPer10Min","bloodPressure"),Set.of("note"));
+      yield svc.recordReading(a,uuid(b.get("commandId")),r.id(),dec(b,"dilationCm"),num(b,"fetalHeartRate"),num(b,"contractionsPer10Min"),text(b,"bloodPressure"),optText(b,"note"),now);}
+     case "labours/birth"->{allow(b,Set.of("commandId","mode","outcome","babySex","weightGrams","apgar1","apgar5","bloodLossMl","placentaComplete"),Set.of("perineum"));
+      yield svc.recordBirth(a,uuid(b.get("commandId")),r.id(),new MaternityJdbc.BirthInput(text(b,"mode"),text(b,"outcome"),text(b,"babySex"),num(b,"weightGrams"),num(b,"apgar1"),num(b,"apgar5"),num(b,"bloodLossMl"),bool(b,"placentaComplete"),optText(b,"perineum")),now);}
+     case "births/notification"->{allow(b,Set.of("commandId"),Set.of());yield svc.notifyBirth(a,uuid(b.get("commandId")),r.id(),now);}
+     case "newborns/tag-check"->{allow(b,Set.of("commandId","motherChecked","tagApplied"),Set.of());
+      yield svc.tagCheck(a,uuid(b.get("commandId")),r.id(),bool(b,"motherChecked"),bool(b,"tagApplied"),now);}
+     default->throw new IllegalArgumentException("route");
+    };
+    Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
+    send(x,res.replayed()?200:201,NursingJson.render(m),rid);
+   }catch(Refused rf){
+    int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);
+   }catch(IllegalArgumentException e){
+    send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
+   }
+  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+}

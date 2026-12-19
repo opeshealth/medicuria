@@ -15,6 +15,10 @@ import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
 import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
+import {useAllowanceRows,useOvertimeRows} from "./RegisterData";
+import {LiveRegisterForm,hasLiveForm,liveAct,useLiveRecord,useLiveRows,type LiveAct} from "./RegisterLive";
+import {PayForm} from "./kit";
+import {useGradeRegister,useLayoutRegister} from "./PayRegistersLive";
 import type {LucideIcon} from "lucide-react";
 import type {PayKey} from "../../../lib/hr/pay-i18n";
 
@@ -65,6 +69,10 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
  const r=REGS[reg];
  const [form,setForm]=useState<NcKind|null>(null);
  const cols=[...r.cols.map(c=>l(c[0],c[1])),""];
+ const ot=useOvertimeRows(reg==="overtime"),al=useAllowanceRows(reg==="allowances");
+ const lv=useLiveRows(reg);
+ const lay=useLayoutRegister(reg==="bank-layouts"),gr=useGradeRegister(reg==="structures");   // V520-V522
+ const live=ot??al??lv??lay??gr;
  return <>
   <PayHead title={t(r.titleKey)} sub={l(r.sub[0],r.sub[1])} icon={r.icon} acts={<>{r.create.map(a=>
    <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} need={M24.payrollPrepare} onClick={a.form?()=>setForm(a.form!):undefined}/>)}
@@ -72,9 +80,11 @@ export function NcRegisterList({reg,children}:{reg:RegKey;children?:React.ReactN
   {reg==="allowances"&&<DwCard title={l("Allowance types","Types")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Allowance types","Types")} keys={[]} cols={[l("Code","Code"),l("Name","Nom"),l("Usual amount","Montant usuel"),l("Taxable","Imposable")]} rows={[]}/></DwCard>}
   {reg==="overtime"&&<DwCard title={l("Rates (sample)","Taux (exemple)")}><NotConnected reason={t(r.nc)}/><DwTable label={l("Rates","Taux")} keys={[]} cols={[l("When","Quand"),l("Extra","Majoration")]} rows={[]}/></DwCard>}
   {children}
-  <PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>
+  {live?<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={live.rows} loading={live.loading} failure={live.failure} onRetry={live.reload}/>
+   :<PayList title={t(r.titleKey)} exportName={r.slug} cols={cols} rows={[]} notConnected={t(r.nc)}/>}
   <p><Link className="lnk" href={payHref(r.slug,"layout")}>{t("nc.layout")}</Link></p>
-  {form&&<NcForm kind={form} onClose={()=>setForm(null)}/>}
+  {form&&hasLiveForm(form,reg,false)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>lv?.reload()}/>}
+  {form&&!hasLiveForm(form,reg,false)&&<NcForm kind={form} onClose={()=>setForm(null)} onSend={(lay??gr)?v=>(lay??gr)!.send(form,v):undefined}/>}
  </>;
 }
 
@@ -87,6 +97,12 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
  const {lang}=usePay();
  const prev=usePreview(lang);
  const title=id==="layout"?l(rec.en,rec.fr):`${l(rec.en,rec.fr)} ${id}`;
+ /* Live registers (V525-V529): the record's values, schedule and history from hr-payroll-core, and its buttons send real commands. */
+ const lr=useLiveRecord(reg,id);
+ const [dec,setDec]=useState<LiveAct|null>(null);
+ const [decErr,setDecErr]=useState<string|null>(null);
+ const val=(en:string)=>lr?.values[en]??"—";
+ const runAct=async(act:LiveAct)=>{if(!lr)return;if(act.note){setDec(act);return;}setDecErr(await lr.send(act.path,act.body(lr.version,"")));};
  /* Paper preview of this record: its own drawn fields, values shown as a dash until the payroll service holds the record (never sample data). */
  const paper=():PaperSection[]=>{
   const blank=(rows:[string,string][])=>rows.map(([en,fr])=>[l(en,fr),null] as [string,string|null]);
@@ -100,17 +116,25 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
  return <>
   <Crumb label={t(r.titleKey)} href={payHref(r.slug)} id={id==="layout"?"—":id}/>
   <PayHead title={title} sub={t("nc.recordSub")} icon={rec.kind==="question"?CircleHelp:FileText} acts={<Acts>{rec.acts.map(a=>
-   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off?t(a.off):undefined} onClick={a.print?()=>prev.open({title,sections:paper(),warning:t(r.nc)}):a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
-  <NotConnected reason={t(r.nc)}/>
-  {rec.kind==="question"?<><DwCard title={l("Question","Question")}><DwEmpty>—</DwEmpty></DwCard><DwCard title={l("Answer","Réponse")}><DwEmpty>{l("Not answered yet.","Pas encore de réponse.")}</DwEmpty></DwCard></>
+   <PayBtn key={a.en} kind={a.kind??"s"} label={l(a.en,a.fr)} icon={a.icon} reason={a.off&&!(lr&&liveAct(reg,a.en,lr.status))?t(a.off):undefined}
+    onClick={a.print?()=>prev.open({title,sections:paper(),warning:lr?undefined:t(r.nc)}):lr&&liveAct(reg,a.en,lr.status)?()=>void runAct(liveAct(reg,a.en,lr.status)!):a.form?()=>setForm(a.form!):undefined}/>)}</Acts>}/>
+  {!lr&&<NotConnected reason={t(r.nc)}/>}
+  {decErr&&<p role="alert">{decErr}</p>}
+  {rec.kind==="question"?<><DwCard title={l("Question","Question")}><DwEmpty>{lr?.row?`${val("Employee")} · ${val("Month")} · ${val("Question")}`:"—"}</DwEmpty></DwCard><DwCard title={l("Answer","Réponse")}><DwEmpty>{lr?.row?.answer?String(lr.row.answer):l("Not answered yet.","Pas encore de réponse.")}</DwEmpty></DwCard></>
    :rec.kind==="grade"?<>
     <DwCard title={l("Steps","Échelons")}><DwKv rows={[[l("Step","Échelon"),"—"],[l("Monthly base","Base mensuelle"),"—"]]}/></DwCard>
     <DwCard title={l("Staff on this grade","Employés de ce grade")}><DwEmpty>—</DwEmpty></DwCard></>
-   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={rec.fields.map(([en,fr])=>[l(en,fr),"—"] as [string,string])}/></DwCard>}
-  {rec.extra==="schedule"&&<DwCard title={l("Repayment schedule","Échéancier")}><DwKv rows={[[l("Month","Mois"),"—"],[l("Taken","Retenu"),"—"],[l("Left","Reste"),"—"]]}/></DwCard>}
+   :<DwCard title={rec.kind==="register"?l("Details","Détails"):l("Request","Demande")}><DwKv rows={rec.fields.map(([en,fr])=>[l(en,fr),val(en)] as [string,string])}/></DwCard>}
+  {rec.extra==="schedule"&&<DwCard title={l("Repayment schedule","Échéancier")}>{lr?.schedule.length
+   ?<DwTable label={l("Repayment schedule","Échéancier")} keys={lr.schedule.map(x=>x.month)} cols={[l("Month","Mois"),l("Taken","Retenu"),l("Left","Reste")]}
+     rows={lr.schedule.map(x=>[x.month.slice(0,7),x.taken,x.left])}/>
+   :<DwKv rows={[[l("Month","Mois"),"—"],[l("Taken","Retenu"),"—"],[l("Left","Reste"),"—"]]}/>}</DwCard>}
   {rec.kind==="register"&&<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>}
-  <DwCard title={rec.kind==="register"?l("History (added to, never edited)","Historique (ajouts seulement)"):l("History","Historique")}><DwEmpty>{l("Nothing recorded.","Rien d’enregistré.")}</DwEmpty></DwCard>
-  {form&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
+  <DwCard title={rec.kind==="register"?l("History (added to, never edited)","Historique (ajouts seulement)"):l("History","Historique")}>{lr?.history.length?<DwKv rows={lr.history.map((h,i)=>[String(i+1),h] as [string,string])}/>:<DwEmpty>{l("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
+  {form&&lr&&hasLiveForm(form,reg,true)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>setForm(null)} record={{row:lr.row,version:lr.version,send:lr.send}}/>}
+  {form&&!(lr&&hasLiveForm(form,reg,true))&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
+  {dec&&lr&&dec.note&&<PayForm title={l(dec.note[0],dec.note[1])} fields={[{name:"note",label:l(dec.note[0],dec.note[1]),type:"area",required:true,maxLength:300}]} submit={l("Send","Envoyer")}
+   onClose={()=>setDec(null)} onSubmit={v=>lr.send(dec.path,dec.body(lr.version,v.note))}/>}
   {prev.node}
  </>;
 }

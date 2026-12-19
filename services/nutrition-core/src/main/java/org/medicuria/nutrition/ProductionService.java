@@ -239,4 +239,20 @@ public class ProductionService {
    return db.pageOf(db.rows("SELECT * FROM medicuria_nutrition.production_batches"+w+" ORDER BY meal_date DESC,ward_code,id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
+ /** Substitutions across meal batches (M26-S03 list), newest first, optionally by status. Patient reference only, no name. */
+ public Map<String,Object> listSubstitutions(Actor a,String status,int page,int size){
+  a.require(Perm.WORKLIST_READ);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  if(status!=null&&!List.of("PROPOSED","APPROVED","REJECTED").contains(status))throw new Violation("invalid_status");
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(status!=null){w.append(" AND s.status=?");args.add(status);}
+   long total=db.jdbc.queryForObject("SELECT count(*) FROM medicuria_nutrition.substitutions s"+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT s.id,s.meal_service_id,s.original_item_code,s.substitute_item_code,s.substitute_allergens,s.reason_code,s.status,"+
+    "s.proposed_by,s.decided_by,s.decided_at,s.decision_note,s.version,s.created_at,m.batch_id,m.patient_ref,m.ward_code,m.bed_code,m.meal_date,m.meal_type"+
+    " FROM medicuria_nutrition.substitutions s JOIN medicuria_nutrition.meal_services m ON m.id=s.meal_service_id AND m.cell_id=s.cell_id AND m.facility_id=s.facility_id"+
+    w+" ORDER BY s.created_at DESC,s.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
 }

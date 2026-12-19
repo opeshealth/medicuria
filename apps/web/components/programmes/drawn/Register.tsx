@@ -91,7 +91,17 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  };
  const openCreate=()=>{
   if(!s.create)return;
-  setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:whyNoCreate(id)[lang==="en"?0:1],send:async()=>w.refused});
+  const cr=conn?.create;
+  if(!cr){setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:whyNoCreate(id)[lang==="en"?0:1],send:async()=>w.refused});return;}
+  setForm({title:pick(s.create,lang),fields:s.f,submit:w.save,notConnected:null,send:async vals=>{
+   const body=cr.body(vals);
+   if(!body)return w.refused;
+   const intent=requestIntent("POST",cr.path,body);
+   const out=await call<unknown>("POST",cr.path,body,keys.id(intent));
+   keys.settle(intent,out.ok?200:out.status);
+   if(out.ok){read.reload();say(w.saved);return null;}
+   return errorText(lang,out.code)+(out.details.length?" "+out.details.join(" · "):"");
+  }});
  };
  const openCorrect=(r:Item)=>setForm({title:w.correct,fields:s.f,values:r.v,reason:true,reasonLabel:w.correctReason,submit:w.save,notConnected:WHY_CORRECT[lang==="en"?0:1],send:async()=>w.refused});
  const openAttach=()=>setForm({title:w.attachFile,fields:[],file:true,submit:w.attach,notConnected:WHY_ATTACH[lang==="en"?0:1],send:async()=>w.refused});

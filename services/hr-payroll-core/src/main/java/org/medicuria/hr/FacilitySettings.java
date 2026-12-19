@@ -24,7 +24,22 @@ public class FacilitySettings {
   SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay","Dernier jour du mois où les changements entrent dans la paie du mois",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
-  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no)","Verser un 13e mois (1 = oui, 0 = non)",0,0,1));
+  SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no)","Verser un 13e mois (1 = oui, 0 = non)",0,0,1),
+  // Payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement. Cameroon-standard defaults; each hospital sets its own.
+  SettingSpec.number("advance_max_months","Longest repayment of an advance or deduction, in months","Durée maximale de remboursement d’une avance ou retenue, en mois",12,1,120),
+  SettingSpec.number("advance_max_percent_of_base","Most that may be taken each month, as a percentage of the monthly base salary","Retenue mensuelle maximale, en pourcentage du salaire de base",33,1,100),
+  SettingSpec.number("pay_register_rounding_scale","Decimals kept in part-month and settlement amounts (0 for whole francs)","Décimales conservées pour le prorata et le solde (0 pour des francs entiers)",0,0,4),
+  SettingSpec.number("settlement_day_divisor","Days a monthly salary is divided by for one day's pay","Nombre de jours par lequel le salaire mensuel est divisé pour un jour",30,20,31),
+  SettingSpec.number("settlement_notice_months","Notice pay owed on dismissal when notice is not worked, in months","Préavis dû en cas de licenciement sans préavis effectué, en mois",1,0,12),
+  SettingSpec.number("severance_min_years","Years of service before end-of-service pay is owed on dismissal","Années d’ancienneté avant l’indemnité de licenciement",2,0,10),
+  SettingSpec.number("severance_percent_years_1_5","End-of-service pay per year, years 1 to 5, % of monthly salary","Indemnité par année, années 1 à 5, % du salaire mensuel",20,0,100),
+  SettingSpec.number("severance_percent_years_6_10","End-of-service pay per year, years 6 to 10, % of monthly salary","Indemnité par année, années 6 à 10, % du salaire mensuel",25,0,100),
+  SettingSpec.number("severance_percent_years_over_10","End-of-service pay per year beyond 10 years, % of monthly salary","Indemnité par année au-delà de 10 ans, % du salaire mensuel",30,0,100),
+  // Payroll registers (V520-V522). Defaults: a bank file layout is used only after a test file was accepted by the bank (usual bank
+  // onboarding practice); cash pay is allowed (common for casual staff in Cameroon); grades have steps 0 to 12 (the drawn grid).
+  SettingSpec.number("bank_layout_requires_bank_test","A bank file layout can be put into use only after it was tested with the bank (1 = yes, 0 = no)","Un format de fichier bancaire n’est mis en service qu’après un test avec la banque (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("cash_payment_allowed","Staff may be paid in cash (1 = yes, 0 = no)","Le personnel peut être payé en espèces (1 = oui, 0 = non)",1,0,1),
+  SettingSpec.number("pay_grade_max_step","Highest step in a salary grade","Échelon le plus élevé d’un grade",12,0,40));
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

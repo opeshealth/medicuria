@@ -24,6 +24,7 @@ import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {useNurseSheet} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
+import {nursingCall} from "../../lib/nursing/client";
 import {allergyCall} from "../../lib/allergies/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -43,7 +44,7 @@ import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
 import css from "./nurse-medication-round.module.css";
 
-type Due={doseId:string;patientId:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null;witnessRequired?:boolean|null};
+type Due={doseId:string;patientId:string;orderId?:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean;doseValue?:string|null;unit?:string|null;route?:string|null;witnessRequired?:boolean|null};
 type Worklist={items:Due[];total:number;overdue:number};
 type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;status:string;late:boolean;record:{occurredAt:string}|null;witnessRequired?:boolean|null};
 type Mar={patientId:string;doses:Dose[]};
@@ -76,6 +77,16 @@ export function NurseMedicationRound(){
  const [refusal,setRefusal]=useState("");
  const [busy,setBusy]=useState(false);
  // ---- lists ----
+ // "Awaiting pharmacy": the M13 pharmacy read of each order's dispenses (GET orders/{order}/dispenses, as the consultation uses);
+ // an order with no dispense yet is awaiting pharmacy. Unknown (read failed or not yet read) is never counted.
+ const [awaitPh,setAwaitPh]=useState<Record<string,boolean>>({});
+ const readPharmacy=useCallback(async(list:Due[])=>{
+  const orders=[...new Set(list.map(d=>d.orderId).filter((x):x is string=>typeof x==="string"&&uuid.test(x)))].slice(0,40);
+  const got=await Promise.all(orders.map(async o=>{try{const r=await fetch("/api/pharmacy/proxy/orders/"+encodeURIComponent(o.toLowerCase())+"/dispenses",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   if(!r.ok)return null;const b=await r.json() as Record<string,unknown>;const l=Array.isArray(b.dispenses)?b.dispenses:Array.isArray(b.items)?b.items:Array.isArray(b)?b:null;
+   return l?[o,l.length===0] as const:null;}catch{return null;}}));
+  setAwaitPh(p=>{const n={...p};for(const g of got)if(g)n[g[0]]=g[1];return n;});
+ },[]);
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState(false),[workStale,setWorkStale]=useState(false);
  const [pick,setPick]=useState<{state:"loading"|"ok"|"failed"|"unconfigured";data:PickLists|null}>({state:"loading",data:null});
  const [witnessQ,setWitnessQ]=useState<{state:"loading"|"ok"|"failed"|"hidden";items:WitnessRequest[]}>({state:"loading",items:[]});
@@ -98,6 +109,11 @@ export function NurseMedicationRound(){
  const [alg,setAlg]=useState({choice:"",source:"",substance:{system:"",code:"",display:"",text:""} as Substance});
  const [algLocal,setAlgLocal]=useState<AllergyState|null>(null);
  const [hist,setHist]=useState<Record<string,Hist|"failed">>({});
+ // V601 effect check after a dose (append-only, through the M10 nursing proxy): the choice per dose and the checks already kept.
+ const [effPick,setEffPick]=useState<Record<string,string>>({});
+ const [effChecks,setEffChecks]=useState<Record<string,Record<string,unknown>[]>>({});
+ const effCmds=useRef<Record<string,string>>({});
+ const loadEffects=useCallback(async(doseId:string)=>{const r=await nursingCall("GET","doses/"+doseId.toLowerCase()+"/effect-checks");if(r.ok&&Array.isArray(r.data.items))setEffChecks(p=>({...p,[doseId]:r.data.items as Record<string,unknown>[]}));},[]);
  const [note,setNote]=useState(""),[noteForm,setNoteForm]=useState({kind:"",reason:"",tm:""});
  const allergyRead=usePatientAllergyStatus(cur,lang as Lang);
  const allergy=algLocal??allergyRead;
@@ -117,7 +133,7 @@ export function NurseMedicationRound(){
  }
  async function loadWork(quiet=false){
   const r=await medicationCall<Worklist>("GET","worklist");
-  if(r.ok&&Array.isArray(r.data.items)){setWork(r.data);setWorkFail(false);setWorkStale(false);}
+  if(r.ok&&Array.isArray(r.data.items)){setWork(r.data);setWorkFail(false);setWorkStale(false);void readPharmacy(r.data.items);}
   else if(!r.ok&&isRefusalCode(r.error)){setWork(null);setRefusal(r.error);}
   else if(quiet&&work)setWorkStale(true);
   else{setWork(null);setWorkFail(true);}
@@ -140,7 +156,7 @@ export function NurseMedicationRound(){
   if(ticket!==marTicket.current)return;
   if(r.ok&&String(r.data.patientId??"").toLowerCase()===patient.toLowerCase()&&Array.isArray(r.data.doses)){
    setMar(r.data);
-   for(const d of r.data.doses)if(DONE.has(d.status))void loadHist(d.doseId);
+   for(const d of r.data.doses)if(DONE.has(d.status)){void loadHist(d.doseId);if(d.status==="ADMINISTERED")void loadEffects(d.doseId);}
   }else{setMar(null);setMarFail(true);}
  }
  async function loadHist(dose:string){
@@ -395,6 +411,16 @@ export function NurseMedicationRound(){
     <div className={css.end}>{btn(t("notGiven"),()=>{clearPin();setMode("no");},{icon:<X aria-hidden="true"/>})}{btn(t("recordGiven"),()=>void give(d),{primary:true,icon:<Check aria-hidden="true"/>})}</div>
    </>;
   };
+  const effWord=(code:unknown)=>code==="HELPED"?t("effHelped"):code==="NO_CHANGE"?t("effNoChange"):code==="SIDE_EFFECT"?t("effSide"):String(code??"");
+  const effHint=(doseId:string)=>{const list=effChecks[doseId];const last=list&&list.length?list[list.length-1]:null;
+   return last?t("effLast").replace("{e}",effWord(last.effect)).replace("{t}",typeof last.checkedAt==="string"?showTime(last.checkedAt,{part:"time"}):"—").replace("{n}",staffName(last.checkedBy)):t("effectOff");};
+  const saveEffect=async(doseId:string)=>{
+   const effect=effPick[doseId];if(!effect){toast(t("tEffect"));return;}
+   const key=doseId+"|"+effect;const commandId=effCmds.current[key]??=uuidV4();
+   const r=await nursingCall("POST","doses/"+doseId.toLowerCase()+"/effect-checks",{commandId,effect});
+   if(!r.ok){toast(t("denied")+errorText(lang as Lang,r.error));return;}
+   delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));toast(t("effSaved"));void loadEffects(doseId);
+  };
   const record=(d:Dose)=>{
    const h=hist[d.doseId];
    if(!h)return <StateMessage kind="loading" message={t("loading")}/>;
@@ -406,7 +432,7 @@ export function NurseMedicationRound(){
      ...(r.lateReasonCode?[[t("lateBecause"),labelOf(String(r.lateReasonCode))] as [string,ReactNode]]:[]),...(r.reasonCode?[[t("why"),labelOf(String(r.reasonCode))] as [string,ReactNode]]:[]),
      ...(r.witnessId?[[t("witness"),staffName(r.witnessId)] as [string,ReactNode]]:[])])}
     {h.corrections.map((c,i)=><div key={i} className={css.note}><small className={css.small}>{t("corrections")} · {typeof c.recordedAt==="string"?showTime(c.recordedAt,{part:"time"}):""} · {staffName(c.actorId)}</small>{t(("kind_"+String(c.kind)) as MedKey)??String(c.kind)} — {labelOf(String(c.reasonCode??""))}</div>)}
-    {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"}><option value="">{t("choose")}</option><option>{t("effHelped")}</option><option>{t("effNoChange")}</option><option>{t("effSide")}</option></select>,t("effectOff"))}{btn(t("saveCheck"),()=>toast(t("notConnected")),{icon:<Check aria-hidden="true"/>})}</div>}
+    {out==="ADMINISTERED"&&<div className={css.row}>{field("mr-eff-"+d.doseId,t("effect"),<select className={css.in} id={"mr-eff-"+d.doseId} aria-describedby={"mr-eff-"+d.doseId+"-h"} value={effPick[d.doseId]??""} onChange={e=>setEffPick(p=>({...p,[d.doseId]:e.target.value}))}><option value="">{t("choose")}</option><option value="HELPED">{t("effHelped")}</option><option value="NO_CHANGE">{t("effNoChange")}</option><option value="SIDE_EFFECT">{t("effSide")}</option></select>,effHint(d.doseId))}{btn(t("saveCheck"),()=>void saveEffect(d.doseId),{icon:<Check aria-hidden="true"/>})}</div>}
     {note===d.doseId?<div className={css.row}>
      {field("mr-nk",t("kind"),<select className={css.in} id="mr-nk" value={noteForm.kind} onChange={e=>setNoteForm(f=>({...f,kind:e.target.value}))}><option value="">{t("choose")}</option><option value="ENTERED_IN_ERROR">{t("kind_ENTERED_IN_ERROR")}</option>{out==="ADMINISTERED"&&<option value="AMEND">{t("kind_AMEND")}</option>}</select>)}
      {reasonSelect("mr-nt",t("noteField"),noteForm.reason,v=>setNoteForm(f=>({...f,reason:v})),pick.data?.reasonCodes.CORRECTION)}
@@ -440,13 +466,14 @@ export function NurseMedicationRound(){
  }
 
  // ================= list =================
+ const phOf=(d:Due)=>!!d.orderId&&awaitPh[d.orderId]===true;
  const items=(work?.items??[]);
  const todo=items.filter(d=>!given[d.doseId]);
  const chipOf=(d:Due)=>given[d.doseId]?"done":stops[d.doseId]==="outside_time_window"?"soon":stops[d.doseId]?"stop":d.overdue?"overdue":"due";
  const shown=todo.filter(d=>{
   const c=chipOf(d);
   if(chip==="due"&&c!=="due")return false;if(chip==="overdue"&&c!=="overdue")return false;if(chip==="soon"&&c!=="soon")return false;
-  if(chip==="allergy"&&c!=="stop")return false;if(chip==="pharmacy")return false;
+  if(chip==="allergy"&&c!=="stop")return false;if(chip==="pharmacy"&&!phOf(d))return false;
   const q=query.trim().toLocaleLowerCase();
   return !q||[name(d.patientId),d.medicationDisplay??""].some(x=>x.toLocaleLowerCase().includes(q));
  }).sort((a,b)=>{const k=sort.key,v=(d:Due)=>k==="patient"?name(d.patientId):k==="medicine"?d.medicationDisplay??"":k==="state"?(d.overdue?"0":"1"):k==="ward"?"":String(d.scheduledAt??"~");
@@ -467,9 +494,9 @@ export function NurseMedicationRound(){
    {!work?(workFail?<StateMessage kind="error" message={t("workFailed")} action={retry}/>:<StateMessage kind="loading" message={t("loading")}/>):todo.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
     <ListTools lang={lang as Lang} query={query} onQuery={setQuery} shown={shown.length} total={todo.length} label={t("search")} chip={chip} onChip={setChip}
      chips={[{id:"all",label:DRAWN_TEXT[lang as Lang].all,count:todo.length},{id:"due",label:t("chipDue"),count:todo.filter(d=>chipOf(d)==="due").length},{id:"soon",label:t("chipTooSoon"),count:todo.filter(d=>chipOf(d)==="soon").length},
-      {id:"overdue",label:t("chipOverdue"),count:todo.filter(d=>chipOf(d)==="overdue").length},{id:"allergy",label:t("chipAllergy"),count:todo.filter(d=>chipOf(d)==="stop").length},{id:"pharmacy",label:t("chipPharmacy"),count:0}]}/>
+      {id:"overdue",label:t("chipOverdue"),count:todo.filter(d=>chipOf(d)==="overdue").length},{id:"allergy",label:t("chipAllergy"),count:todo.filter(d=>chipOf(d)==="stop").length},{id:"pharmacy",label:t("chipPharmacy"),count:todo.filter(phOf).length}]}/>
     {work.total>items.length&&<p className={css.small}>{t("moreDue")}</p>}
-    {shown.length===0?<StateMessage kind="empty" message={chip==="pharmacy"?t("notConnectedList"):t("noMatch")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}>
+    {shown.length===0?<StateMessage kind="empty" message={t("noMatch")}/>:<div className={"list-rows-wrap "+listIn}><table className={listClass}>
      <caption className="visually-hidden">{t("title")}</caption>
      <thead><tr>{head("ward",t("colWardBed"))}{head("patient",t("colPatient"))}{head("medicine",t("colMedicine"))}<th scope="col">{t("colAmount")}</th>{head("due",t("colDue"))}{head("state",t("colState"))}<th scope="col">{t("colAction")}</th></tr></thead>
      <tbody>{shown.map(d=>{const c=chipOf(d),check=c==="soon"||c==="stop";

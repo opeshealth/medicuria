@@ -34,12 +34,12 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   // the GET (analyser results waiting for review) is a read the laboratory screen makes
   if (concrete==="results/submissions"&&method==="post") { assert.ok(!lab.policy("POST",concrete),"server-to-server route closed"); continue; }
   assert.ok(lab.policy(method.toUpperCase(),concrete), method+" "+concrete);
-  assert.ok(!lab.policy(method==="get"?"POST":"GET",concrete)||concrete==="orders"||concrete==="config/TEST"||concrete==="order-flow-settings"||concrete==="qc-runs"||concrete==="analyzers"||concrete==="lab-settings", "method confusion on "+concrete);
+  assert.ok(!lab.policy(method==="get"?"POST":"GET",concrete)||concrete==="orders"||concrete==="config/TEST"||concrete==="order-flow-settings"||concrete==="qc-runs"||concrete==="analyzers"||concrete==="lab-settings"||concrete==="outside-labs"||concrete==="sendouts", "method confusion on "+concrete);
   if (method==="get") gets++; else posts++;
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
- assert.equal(gets,28);
- assert.equal(posts,32);
+ assert.equal(gets,30);
+ assert.equal(posts,40);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }

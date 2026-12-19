@@ -55,7 +55,8 @@ test("the home is the drawing and nothing else: the lists and notes to sign are 
   // No yellow "Not available yet" banners: a card with no API says so in one short line, inside the card.
   assert.doesNotMatch(html,/data-kind="unavailable"/,lang);
   {const hours=html.slice(html.indexOf('data-chart="hours"'),html.indexOf('data-chart="acuity"')>0?html.indexOf('data-chart="acuity"'):html.indexOf('data-chart="orders"'));
-   assert.equal((html.match(/data-not-connected=""/g)||[]).length,2+(hours.includes('data-not-connected=""')?1:0),"Today's orders, latest activity (and the hours chart only without its clinic read); the investigations tile and follow-ups are read");}
+   // 2026-12-19: latest activity is read (the doctor's own audited actions), so only Today's orders still says it is not connected.
+   assert.equal((html.match(/data-not-connected=""/g)||[]).length,1+(hours.includes('data-not-connected=""')?1:0),"Today's orders (and the hours chart only without its clinic read); the investigations tile, follow-ups and latest activity are read");}
   // View all: Needs attention opens Patients to attend; Follow-ups opens the follow-ups page of the menu.
   assert.match(html,/href="\/workforce\/admissions\/encounter-worklist\?list=needs"/);
   assert.match(html,/href="\/workforce\/appointments\/waitlist-and-rescheduling"/);

@@ -7,13 +7,17 @@ const reads=new RegExp("^(unit|screening|transfusion|trace)/"+uuid+"$");
 const writes=new RegExp("^action/"+uuid+"$");
 const decision=new RegExp("^policy-decision/"+uuid+"$");
 const labDecision=new RegExp("^lab-decision/"+uuid+"$");
+/** Doctor blood requests (V600): list and send (m15:request), acknowledge or cancel. */
+const requestDecision=new RegExp("^request-decision/"+uuid+"$");
+/** Blood donors and collection (V621): list (m15:read), register and step (m15:intake). */
+const donorStep=new RegExp("^donor-step/"+uuid+"$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||reads.test(route)
-  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route);
+ return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||route==="requests"||route==="donors"||reads.test(route)
+  :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||route==="donors"||donorStep.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
@@ -25,6 +29,12 @@ export function upstreamRoute(route:string){
  if(route==="custody-receivers")return base+"/custody-receivers";
  if(route==="lab-results")return base+"/lab-results";
  if(route==="open-reactions")return base+"/open-reactions";
+ if(route==="requests")return base+"/requests";
+ if(route==="donors")return base+"/donors";
+ const ds=route.match(new RegExp("^donor-step/("+uuid+")$"));
+ if(ds)return base+"/donors/"+ds[1]+"/step";
+ const q=route.match(new RegExp("^request-decision/("+uuid+")$"));
+ if(q)return base+"/requests/"+q[1]+"/decision";
  const l=route.match(new RegExp("^lab-decision/("+uuid+")$"));
  if(l)return base+"/lab-results/"+l[1]+"/decision";
  const d=route.match(new RegExp("^policy-decision/("+uuid+")$"));
@@ -34,7 +44,8 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^action/("+uuid+")$"));
  return m?base+"/units/"+m[1]+"/actions":null;
 }
-const ALLOWED_GET=new Set(["limit","state"]);
+const ALLOWED_GET=new Set(["limit","state","status","patientRef"]);
+const REQUEST_STATUS=["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED","CLOSED","CANCELLED"];
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  const keys=[...search.keys()];
@@ -49,6 +60,16 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
   const v=search.get("state")!;
   if(!STATES.includes(v))return null;
   out.set("state",v);
+ }
+ if(search.has("status")){
+  const v=search.get("status")!;
+  if(!REQUEST_STATUS.includes(v))return null;
+  out.set("status",v);
+ }
+ if(search.has("patientRef")){
+  const v=search.get("patientRef")!;
+  if(!new RegExp("^"+uuid+"$").test(v))return null;
+  out.set("patientRef",v);
  }
  return out;
 }

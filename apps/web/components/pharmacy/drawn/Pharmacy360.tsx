@@ -80,45 +80,54 @@ const HEAD_TABS:[SK,LucideIcon,Pair][]=[["money",Coins,["Balance and payments","
 /** The supplier profile page (drawing: Supplier profile), opened with ?supplier=<supplier id or name>. Business information, contacts,
  * supply history, expected deliveries, purchase orders and (head of pharmacy) invoices come from the procurement office reads
  * (GET M21/procurement/office/suppliers|orders|receipts|invoices, m21:read checked by the service). Products supplied, returns, payments,
- * payment receipts and supplier documents keep their drawn tables with the "Not connected" panel: procurement records no product or
- * payment against a supplier yet. */
+ * payment receipts and supplier documents read supplier-returns, supplier-payments (V620), supplier-documents (V620) and contracts.
+ * "In stock" per product stays "—": pharmacy stock is held by pharmacy-core, not procurement. */
 /** `accounts`: the viewer holds the head-of-pharmacy permission (pharmacy.stock.approve), checked on the server by the page that renders this. */
-type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[]}|"denied"|"failed"|null;
+type SupplyRead={sup:Row|null;orders:Row[];receipts:Row[];invoices:Row[];returns:Row[];payments:Row[];docs:Row[];contracts:Row[]}|"denied"|"failed"|null;
 const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n=Number(minor);const c=s(cur)||fallback||"";if(minor===null||minor===undefined||!Number.isFinite(n)||!c)return "—";
  try{const f=new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency:c});const d=f.resolvedOptions().maximumFractionDigits??0;return f.format(n/Math.pow(10,d));}catch{return String(n);}};
 export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
  const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();
  useEffect(()=>{let live=true;setRead(null);(async()=>{const {call,OperationsError}=await import("../../../lib/facility-configuration/api");
-  try{const B="M21/procurement/office/";const [sups,orders,receipts,invoices]=await Promise.all([call<Row[]>(B+"suppliers?limit=100"),call<Row[]>(B+"orders?limit=100"),call<Row[]>(B+"receipts?limit=100"),accounts?call<Row[]>(B+"invoices?limit=100"):Promise.resolve([] as Row[])]);
+  try{const B="M21/procurement/office/";const [sups,orders,receipts,invoices,returns,payments,docs,contracts]=await Promise.all([call<Row[]>(B+"suppliers?limit=100"),call<Row[]>(B+"orders?limit=100"),call<Row[]>(B+"receipts?limit=100"),accounts?call<Row[]>(B+"invoices?limit=100"):Promise.resolve([] as Row[]),
+    call<Row[]>(B+"supplier-returns?limit=100"),accounts?call<Row[]>(B+"supplier-payments?limit=100"):Promise.resolve([] as Row[]),call<Row[]>(B+"supplier-documents?limit=100"),call<Row[]>(B+"contracts?limit=100")]);
    const key=supplier.trim().toLowerCase();const sup=list(sups).find(r=>s(r.supplierId).toLowerCase()===key||s(r.title).trim().toLowerCase()===key)??null;
    const id=sup?s(sup.supplierId).toLowerCase():key;const mine=(r:Row)=>s(r.supplierRef).toLowerCase()===id;
-   if(live)setRead({sup,orders:list(orders).filter(mine),receipts:list(receipts).filter(mine),invoices:list(invoices).filter(mine)});}
+   if(live)setRead({sup,orders:list(orders).filter(mine),receipts:list(receipts).filter(mine),invoices:list(invoices).filter(mine),returns:list(returns).filter(mine),
+    payments:list(payments).filter(mine),docs:list(docs).filter(mine),contracts:list(contracts).filter(r=>s(r.supplierId).toLowerCase()===id)});}
   catch(e){if(live)setRead(e instanceof OperationsError&&(e.status===403||e.status===401)?"denied":"failed");}})();return ()=>{live=false;};},[supplier,accounts]);
  const ok=read&&typeof read==="object"?read:null;const sup=ok?.sup??null;
  const stateWord=(v:unknown)=>s(v).replace(/_/g," ").toLowerCase()||"—";
  const kv=(items:[Pair,string][])=><Card title={p(SUP_TABS[0][2])}>{items.map(([k,v])=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{v||"—"}</b></div>)}</Card>;
  const tbl=(title:Pair,head:Pair[],none:Pair,rows:ReactNode[][]=[])=><Card title={p(title)}><Table lang={lang} head={head} none={none} rows={rows}/></Card>;
+ const inv=(ok?.invoices??[]).reduce((n,v)=>n+Number(v.amountMinor??0),0),paid=(ok?.payments??[]).reduce((n,v)=>n+Number(v.amountMinor??0),0);
  const orderRows=(ok?.orders??[]).map(o=>[s(o.purchaseRef)||"—",day(o.orderedAt),s(o.title)||"—",dash(lang),stateWord(o.state??o.status)]);
  const body:Record<SK,ReactNode>={
   info:kv([[["Legal name","Raison sociale"],sup?s(sup.title):supplier],[["What they supply","Ce qu’il fournit"],""],[["Address","Adresse"],""],[["Tax number (NIU)","Numéro fiscal (NIU)"],""],
    [["Status","État"],sup?stateWord(sup.status):""],[["Batches supplied","Lots fournis"],ok?String(ok.receipts.length):""]]),
   contacts:tbl(["Contacts","Contacts"],[["Person","Personne"],["Role","Rôle"],["Telephone","Téléphone"],["Email","E-mail"]],["No contact","Aucun contact"],
    sup&&(s(sup.phone)||s(sup.email))?[[s(sup.title)||"—","—",s(sup.phone)||"—",s(sup.email)||"—"]]:[]),
-  products:tbl(["Every product supplied","Tous les produits fournis"],[["Medicine","Médicament"],["Batches","Lots"],["In stock","En stock"]],["No product","Aucun produit"]),
+  products:tbl(["Every product supplied","Tous les produits fournis"],[["Medicine","Médicament"],["Batches","Lots"],["In stock","En stock"]],["No product","Aucun produit"],
+   Object.entries((ok?.receipts??[]).reduce<Record<string,number>>((m,r)=>{const k=s(r.title)||s(r.purchaseRef)||"—";m[k]=(m[k]??0)+1;return m;},{})).map(([k,n])=>[k,String(n),dash(lang)])),
   history:<Card title={say("Supply history","Historique des livraisons")}><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistrée"]}
    rows={(ok?.receipts??[]).map(r=>[s(r.purchaseRef)||"—",s(r.receiptRef)||"—",dash(lang),s(r.supplierTitle)||s(sup?.title)||"—",day(r.receivedAt),s(r.accepted)||"0"])}/></Card>,
   expected:tbl(["Next expected supplies","Prochaines livraisons attendues"],[["Order","Commande"],["Due","Échéance"],["Medicines","Médicaments"],["State","État"]],["Nothing expected","Rien d’attendu"],
    (ok?.orders??[]).filter(o=>s(o.state??o.status)==="ORDERED"&&!s(o.receiptRef)).map(o=>[s(o.purchaseRef)||"—",dash(lang),s(o.title)||"—",stateWord(o.state??o.status)])),
   orders:tbl(["Purchase orders","Bons de commande"],[["Order","Commande"],["Date","Date"],["Medicine","Médicament"],["Quantity","Quantité"],["State","État"]],["No order","Aucune commande"],orderRows),
-  claims:tbl(["Returns and claims","Retours et réclamations"],[["Batch","Lot"],["Medicine","Médicament"],["Problem","Problème"],["State","État"]],["No return or claim","Aucun retour ni réclamation"]),
-  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{i===0&&ok&&ok.invoices.length?money(ok.invoices.reduce((n,v)=>n+Number(v.amountMinor??0),0),ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
-   {tbl(["Payments","Paiements"],[["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],["No payment","Aucun paiement"])}</>,
+  claims:tbl(["Returns and claims","Retours et réclamations"],[["Batch","Lot"],["Medicine","Médicament"],["Problem","Problème"],["State","État"]],["No return or claim","Aucun retour ni réclamation"],
+   (ok?.returns??[]).map(r=>[s(r.returnRef)||"—",s(r.title)||"—",stateWord(r.reasonCode),say("Returned ","Retourné le ")+day(r.returnedAt)])),
+  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{ok&&ok.invoices.length?money([inv,paid,inv-paid][i],ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
+   {tbl(["Payments","Paiements"],[["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],["No payment","Aucun paiement"],
+    (ok?.payments??[]).map(v=>[s(v.paymentRef)||"—",s(v.invoiceRef)||"—",day(v.paidOn),money(v.amountMinor,v.currency,lang,cur)]))}</>,
   invoices:tbl(["Invoices","Factures"],[["Invoice","Facture"],["Order","Commande"],["Received note","Bon de réception"],["Amount","Montant"],["Paid","Payé"],["Due","Dû"],["State","État"]],["No invoice","Aucune facture"],
-   (ok?.invoices??[]).map(v=>[s(v.invoiceRef)||"—",s(v.purchaseRef)||"—",dash(lang),money(v.amountMinor,v.currency,lang,cur),dash(lang),dash(lang),stateWord(v.matchState??v.matchstate)])),
-  receipts:tbl(["Payment receipts","Reçus de paiement"],[["Receipt","Reçu"],["Invoice","Facture"],["Amount","Montant"],["",""]],["No receipt","Aucun reçu"]),
-  docs:tbl(["Documents","Documents"],[["Document","Document"],["Valid until","Valide jusqu’au"],["State","État"]],["No document","Aucun document"])};
- const unread:SK[]=["products","claims","money","receipts","docs"];
+   (ok?.invoices??[]).map(v=>[s(v.invoiceRef)||"—",s(v.purchaseRef)||"—",dash(lang),money(v.amountMinor,v.currency,lang,cur),money(v.paidMinor??0,v.currency,lang,cur),money(Number(v.amountMinor??0)-Number(v.paidMinor??0),v.currency,lang,cur),stateWord(v.matchState??v.matchstate)])),
+  receipts:tbl(["Payment receipts","Reçus de paiement"],[["Receipt","Reçu"],["Invoice","Facture"],["Amount","Montant"],["",""]],["No receipt","Aucun reçu"],
+   (ok?.payments??[]).filter(v=>s(v.receiptRef)).map(v=>[s(v.receiptRef),s(v.invoiceRef)||"—",money(v.amountMinor,v.currency,lang,cur),day(v.paidOn)])),
+  docs:tbl(["Documents","Documents"],[["Document","Document"],["Valid until","Valide jusqu’au"],["State","État"]],["No document","Aucun document"],
+   [...(ok?.docs??[]).map(d=>[s(d.title)||stateWord(d.kind),s(d.validUntil)?day(d.validUntil):"—",stateWord(d.state)]),
+    ...(ok?.contracts??[]).map(c=>[say("Contract ","Contrat ")+(s(c.contractRef)||"—"),s(c.validUntil)?day(c.validUntil):"—",stateWord(c.state)])])};
+ const unread:SK[]=[];
  return <div className={css.page} data-pharmacy-page="supplier" lang={lang}>
   <h1>{say("Supplier profile","Fiche fournisseur")}</h1>
   <div className={css.bar}><Link className={css.b} href={screenPath("M22-S01")}><ArrowLeft aria-hidden="true"/><span>{say("Back to Inventory","Retour à l’inventaire")}</span></Link><b>{supplier}</b></div>

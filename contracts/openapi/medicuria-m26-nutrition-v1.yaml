@@ -334,6 +334,19 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchTransition'}}}}
       responses: *batchTransitionResponses
   /substitutions:
+    get:
+      tags: [Production]
+      operationId: listSubstitutions
+      summary: Substitutions across meal batches, newest first, with the meal's batch, ward, bed, date and type (m26:worklist_read)
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [PROPOSED, APPROVED, REJECTED]}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+      responses:
+        '200': {description: Page of substitutions (items, page, size, total), content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Invalid'}
     post:
       tags: [Production]
       operationId: proposeSubstitution

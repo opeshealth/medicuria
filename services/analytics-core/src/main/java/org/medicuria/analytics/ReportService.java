@@ -219,6 +219,18 @@ public class ReportService {
    return new Reply(200,m("reportId",reportId.toString(),"everyMinutes",r.everyMinutes(),"lookbackDays",r.lookbackDays()));
   });
  }
+ /** Report schedules the caller may see (only reports whose required permission the caller holds), soonest next run first. */
+ public Map<String,Object> listSchedules(Actor a,int page,int size){
+  a.require(Perm.REPORT_READ);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  return db.scoped(a,()->{
+   String[] grants=a.grants().toArray(String[]::new);
+   String f=" FROM medicuria_analytics.schedules s JOIN medicuria_analytics.report_definitions d ON d.id=s.report_id AND d.cell_id=s.cell_id AND d.facility_id=s.facility_id WHERE d.required_permission=ANY(?)";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f,Long.class,(Object)grants);
+   return db.pageOf(db.rows("SELECT s.id,s.report_id,d.report_key,d.name_en,d.name_fr,s.every_minutes,s.lookback_days,s.next_run_at,s.enabled,s.created_by"+f
+    +" ORDER BY s.enabled DESC,s.next_run_at,s.id LIMIT ? OFFSET ?",grants,size,(long)page*size),page,size,total);
+  });
+ }
  /** Enqueues a run for each due schedule (idempotent per due slot) and advances it. */
  public Reply runDue(Actor a,UUID cmd){
   a.require(Perm.SCHEDULE_MANAGE);

@@ -4,7 +4,7 @@
  * Analyser results (results sent by the machines, checked one by one before they enter the record) and Sent out tests (tests sent to outside
  * laboratories). Each keeps its drawn place, tabs, columns and buttons; no row is made up and no button pretends to work: each part carries a
  * "Not connected" panel with the reason. Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
- * the service still has no send-out record. The endpoints to build are in docs/drawings/contracts-needed/6-laboratory.yaml.
+ * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
 import {useState,type ReactNode} from "react";
 import {Check,Eye,Filter,Link2,List,Plus,Printer,RefreshCw,X} from "lucide-react";
@@ -21,13 +21,13 @@ const WORDS={
   anNone:"The laboratory service does not list analyser results waiting for review. A result from a machine reaches the patient record only through the service.",
   anCols:["Received","Analyser","Sample","Patient","Values","Machine note","State"],anEmpty:"No analyser result is waiting for review.",anFailed:"The analyser results could not be read. This does not mean there are none.",anLabel:"Analyser results",review:"Review",log:"Connection log",printList:"Print worklist of analyser results",
   soTabs:["All","To send","Sent","Result received","Reviewed"],soCols:["N°","Patient","Test","Outside laboratory","Result due","State"],soLabel:"Tests sent to outside laboratories",
-  soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",
+  soNone:"The laboratory service has no record of tests sent to outside laboratories.",soNew:"New send-out",soFailed:"The send-outs could not be read. This does not mean there are none.",soEmpty:"No send-out in this list.",labsFailed:"The outside laboratories could not be read.",labsEmpty:"No outside laboratory is registered yet. Add one; another person approves it.",
   labsTitle:"Outside laboratories",labsCols:["Name","Does","Telephone"],labsNone:"The laboratory service keeps no list of the hospital's outside laboratories.",labsAdd:"Add a laboratory",logCols:["Time","Analyser","Message"],steps:"Steps for one result (not connected)",logNone:"The laboratory service does not keep a log of analyser connections."},
  fr:{later:"Non connecté",
   anNone:"Le service du laboratoire ne liste pas les résultats d’automate à vérifier. Un résultat d’appareil n’entre dans le dossier du patient que par le service.",
   anCols:["Reçu","Automate","Échantillon","Patient","Valeurs","Note de l’appareil","État"],anEmpty:"Aucun résultat d’automate n’attend de vérification.",anFailed:"Les résultats des automates n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",anLabel:"Résultats des automates",review:"Vérifier",log:"Journal de connexion",printList:"Imprimer la liste des résultats d’automate",
   soTabs:["Toutes","À envoyer","Envoyées","Résultat reçu","Vérifiées"],soCols:["N°","Patient","Analyse","Laboratoire extérieur","Résultat attendu","État"],soLabel:"Analyses envoyées à des laboratoires extérieurs",
-  soNone:"Le service du laboratoire n’a aucun enregistrement des analyses envoyées à l’extérieur.",soNew:"Nouvel envoi",
+  soNone:"Le service du laboratoire n’a aucun enregistrement des analyses envoyées à l’extérieur.",soNew:"Nouvel envoi",soFailed:"Les envois n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas.",soEmpty:"Aucun envoi dans cette liste.",labsFailed:"Les laboratoires extérieurs n’ont pas pu être lus.",labsEmpty:"Aucun laboratoire extérieur enregistré. Ajoutez-en un ; une autre personne l’approuve.",
   labsTitle:"Laboratoires extérieurs",labsCols:["Nom","Fait","Téléphone"],labsNone:"Le service du laboratoire ne tient aucune liste des laboratoires extérieurs de l’hôpital.",labsAdd:"Ajouter un laboratoire",logCols:["Heure","Automate","Message"],steps:"Étapes pour un résultat (non connecté)",logNone:"Le service du laboratoire ne tient pas de journal des connexions des automates."},
 };
 
@@ -129,30 +129,138 @@ export function AnalyserResults(){
  </div>;
 }
 
+const SO_STATUS=["","TO_SEND","SENT","RESULT_RECEIVED","REVIEWED"] as const;
+const SO_WORD:Record<string,[string,string]>={TO_SEND:["To send","À envoyer"],SENT:["Sent","Envoyée"],RESULT_RECEIVED:["Result received","Résultat reçu"],REVIEWED:["Reviewed","Vérifiée"],CANCELLED:["Cancelled","Annulée"],
+ PROPOSED:["Awaiting approval","En attente d’approbation"],ACTIVE:["Approved","Approuvé"],INACTIVE:["No longer used","Plus utilisé"]};
+const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site","Non réalisé sur place"],["ANALYZER_OUT_OF_SERVICE","Analyzer out of service","Automate hors service"],["CONFIRMATION","Confirmation","Confirmation"],["DOCTOR_ASKED","Doctor asked","Demandé par le médecin"]];
+const SO_TEMPS:[string,string,string][]=[["COLD_2_8","2–8 °C","2–8 °C"],["ROOM","Room temperature","Température ambiante"],["FROZEN","Frozen","Congelé"]];
+const pick=(list:[string,string,string][],code:unknown,i:number)=>list.find(x=>x[0]===str(code))?.[i+1]??(str(code)||"—");
+const lastEvent=(r:Row,kind:string)=>(Array.isArray(r.events)?r.events as Row[]:[]).filter(e=>e.eventKind===kind).at(-1);
+
+/** A working form in the drawing's dialog frame (6-laboratory.html MP.form): the same box, fields and buttons as DrawnDialog, now saving. */
+function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"fr";title:string;onClose:()=>void;onSave?:()=>void;save?:string;busy:boolean;children:ReactNode}){
+ const id="lab-dlg-"+title.replace(/\W+/g,"-").toLowerCase();
+ return <div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}><div className={f.box} role="dialog" aria-modal="true" aria-labelledby={id}>
+  <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={onClose} autoFocus><X aria-hidden="true"/></button>
+  <h3 id={id}>{title}</h3>{children}
+  {save&&onSave&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={onSave}>{save}</button>
+   <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
+ </div></div>;
+}
+function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div className={f.f}><label htmlFor={id}>{label}</label>{children}</div>;}
+
+function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row)=>void}){
+ const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;
+ return <tr>
+  <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
+  <td>{str(r.resultDueOn)||"—"}</td><td>{SO_WORD[str(r.status)]?.[i]??plainCode(str(r.status),lang)}</td>
+  <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r)}><Eye aria-hidden="true"/>{SO_DLG.open!.title[i]}</button></td>
+ </tr>;
+}
+function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
+ const who=usePatientLabel(o.patientId);
+ return <option value={str(o.orderId)}>{(who||str(o.patientId).slice(0,8))+" · "+(Array.isArray(o.testCodes)?(o.testCodes as unknown[]).map(c=>plainCode(str(c),lang)).join(", "):"")+" · "+when(o.requestedAt)}</option>;
+}
+
 export function SentOutTests(){
- const {lang}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];
- const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[pv,setPv]=useState<PreviewContent|null>(null);const cur=useCurrencyCode()??"";
- const reasons:[string,string][]=[["Not done on site","Non réalisé sur place"],["Analyzer out of service","Automate hors service"],["Confirmation","Confirmation"],["Doctor asked","Demandé par le médecin"]];
+ const {lang,post,busy,confirm}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
+ const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
+ const money=useCurrencyCode()??"";
+ const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
+ const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
+ const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
+ const all=so.rows??[];const count=(k:number)=>so.rows?String(k===0?all.length:all.filter(r=>r.status===SO_STATUS[k]).length):"—";
+ const shown=tab===0?all:all.filter(r=>r.status===SO_STATUS[tab]);
+ const activeLabs=(labs.rows??[]).filter(x=>x.status==="ACTIVE");
+ const reload=()=>{void so.load();void labs.load();};
+ const close=()=>{setOpen("");setDlg("");setErr("");};
+ const need=(ok:boolean)=>{if(!ok)setErr(l==="fr"?"Remplissez les champs obligatoires.":"Fill in the required fields.");return ok;};
+ const submitNew=async()=>{
+  if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why))return;
+  if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(nf.cost.trim()?{quotedPrice:nf.cost.trim()}:{})})){
+   setNf({order:"",test:"",lab:"",why:"",due:"",cost:""});close();reload();}
+ };
+ const submitLab=async()=>{
+  if(!need(!!lf.n.trim()))return;
+  if(await post("outside-labs",{name:lf.n.trim(),...(lf.d.trim()?{testsDone:lf.d.trim()}:{}),...(lf.t.trim()?{telephone:lf.t.trim()}:{})})){setLf({n:"",d:"",t:""});close();reload();}
+ };
+ const labAction=async(x:Row,act:"approve"|"retire")=>{
+  const title=act==="approve"?(i?"Approuver":"Approve"):(i?"Ne plus utiliser":"Stop using");
+  if(!await confirm({title,message:title+" : "+str(x.name),confirmLabel:title,tone:act==="retire"?"danger":"primary"}))return;
+  if(await post("outside-labs/"+str(x.outsideLabId)+"/"+act,{}))reload();
+ };
+ const submitStep=async()=>{
+  if(!cur)return;const id=str(cur.sendoutId);let route="",body:Record<string,unknown>={};
+  if(dlg==="courier"){if(!need(!!sf.who.trim()&&!!sf.temp))return;route="dispatch";body={courierName:sf.who.trim(),transportTemperature:sf.temp,...(sf.n?{containerCount:Number(sf.n)}:{})};}
+  else if(dlg==="result"){if(!need(!!sf.res.trim()))return;route="result";body={resultText:sf.res.trim(),...(sf.ref.trim()?{theirReportNo:sf.ref.trim()}:{})};}
+  else if(dlg==="review"){if(!need(sf.ok==="yes"))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
+  else if(dlg==="cancel"){if(!need(!!sf.why.trim()))return;route="cancel";body={reason:sf.why.trim()};}
+  if(route&&await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
+ };
+ const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),str(r.patientId).slice(0,8),str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
+ const paperOf=(k:string,r:Row):PreviewContent=>{
+  const base=paper(k,l,"");const res=lastEvent(r,"RESULT_RECEIVED"),rev=lastEvent(r,"REVIEWED");
+  const rowsK=k==="manifest"?rowsFor(all.filter(x=>x.status==="TO_SEND"||x.outsideLabId===r.outsideLabId&&x.status==="SENT"))
+   :k==="report"?[[str(r.patientId).slice(0,8),str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?when(rev.performedAt):"—"]]:rowsFor([r]);
+  return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
+ };
+ const step=SO_DLG[dlg];const st=str(cur?.status);
+ const inp=(k:keyof typeof sf,label:string,extra:Record<string,unknown>={})=><Fld id={"so-"+k} label={label}><input id={"so-"+k} className={f.in} value={sf[k]} onChange={e=>setSf({...sf,[k]:e.target.value})} {...extra}/></Fld>;
  return <div className={css.page}>
-  {dlg&&<StepDialog d={SO_DLG[dlg]!} lang={l} why={w.soNone} onClose={()=>setDlg("")} onPaper={dlg==="open"?k=>setPv(paper(k,l,w.soNone)):undefined}/>}
+  {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
+   <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
+    [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,when(cur.requestedAt)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
+   <div className={f.acts}>
+    {st==="TO_SEND"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}
+    {st==="SENT"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("result")}>{SO_DLG.result!.title[i]}</button>}
+    {st==="RESULT_RECEIVED"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("review")}><Check aria-hidden="true"/>{SO_DLG.review!.title[i]}</button>}
+    {(st==="TO_SEND"||st==="SENT")&&<button type="button" className={css.chip} onClick={()=>setDlg("cancel")}><X aria-hidden="true"/>{SO_DLG.cancel!.title[i]}</button>}
+    <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setPv(paperOf("form",cur))}><Printer aria-hidden="true"/>{i?"Demande d’examen":"Request form"}</button>
+    <button type="button" className={css.chip} onClick={()=>setPv(paperOf("manifest",cur))}><Printer aria-hidden="true"/>{i?"Bordereau d’envoi":"Dispatch list"}</button>
+    <button type="button" className={css.chip} onClick={()=>setPv(paperOf("report",cur))}><Printer aria-hidden="true"/>{i?"Compte rendu":"Result report"}</button>
+   </div>
+  </LiveDialog>}
+  {cur&&step&&dlg!=="open"&&<LiveDialog lang={l} title={step.title[i]} save={step.save?.[i]} busy={busy} onSave={()=>void submitStep()} onClose={()=>setDlg("open")}>
+   {dlg==="courier"&&<>{inp("who",i?step.fields![0]!.fr:step.fields![0]!.en,{autoComplete:"off"})}
+    <Fld id="so-temp" label={i?step.fields![1]!.fr:step.fields![1]!.en}><select id="so-temp" className={f.in} value={sf.temp} onChange={e=>setSf({...sf,temp:e.target.value})}><option value="">—</option>{SO_TEMPS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
+    {inp("n",i?step.fields![2]!.fr:step.fields![2]!.en,{type:"number",min:1,max:99,inputMode:"numeric"})}</>}
+   {dlg==="result"&&<>{inp("res",i?step.fields![0]!.fr:step.fields![0]!.en)}{inp("ref",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
+   {dlg==="review"&&<><Fld id="so-ok" label={i?step.fields![0]!.fr:step.fields![0]!.en}><select id="so-ok" className={f.in} value={sf.ok} onChange={e=>setSf({...sf,ok:e.target.value})}><option value="">—</option><option value="yes">{i?"Oui":"Yes"}</option><option value="no">{i?"Non":"No"}</option></select></Fld>
+    {inp("c",i?step.fields![1]!.fr:step.fields![1]!.en)}</>}
+   {dlg==="cancel"&&inp("why",i?step.fields![0]!.fr:step.fields![0]!.en)}
+   {err&&<p role="alert">{err}</p>}
+  </LiveDialog>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
-  {open==="new"&&<DrawnDialog lang={l} title={w.soNew} save={l==="fr"?"Créer":"Create"} why={w.soNone} onClose={()=>setOpen("")} fields={[
-   {id:"n",en:"Patient",fr:"Patient",kind:"select"},{id:"test",en:"Test",fr:"Examen"},{id:"lab",en:"Outside laboratory",fr:"Laboratoire extérieur",kind:"select"},
-   {id:"why",en:"Reason",fr:"Motif",kind:"select",options:reasons},{id:"due",en:"Result expected",fr:"Résultat attendu",kind:"date"},
-   {id:"cost",en:`Price told to the patient${cur?` (${cur})`:""}`,fr:`Prix annoncé au patient${cur?` (${cur})`:""}`,kind:"number"}]}/>}
-  {open==="lab"&&<DrawnDialog lang={l} title={w.labsAdd} save={l==="fr"?"Envoyer pour approbation":"Send for approval"} why={w.labsNone} onClose={()=>setOpen("")} fields={[
-   {id:"n",en:"Name",fr:"Nom"},{id:"d",en:"Tests done",fr:"Examens réalisés"},{id:"t",en:"Telephone",fr:"Téléphone",kind:"tel"}]}/>}
+  {open==="new"&&<LiveDialog lang={l} title={w.soNew} save={l==="fr"?"Créer":"Create"} busy={busy} onSave={()=>void submitNew()} onClose={close}>
+   <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>setNf({...nf,order:e.target.value})}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} lang={l}/>)}</select></Fld>
+   <Fld id="so-new-test" label={i?"Examen":"Test"}><input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/></Fld>
+   <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
+   <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
+   <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><input id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
+   <Fld id="so-new-cost" label={(i?"Prix annoncé au patient":"Price told to the patient")+(money?` (${money})`:"")}><input id="so-new-cost" type="number" min={0} step="0.01" inputMode="decimal" className={f.in} value={nf.cost} onChange={e=>setNf({...nf,cost:e.target.value})}/></Fld>
+   {err&&<p role="alert">{err}</p>}
+  </LiveDialog>}
+  {open==="lab"&&<LiveDialog lang={l} title={w.labsAdd} save={l==="fr"?"Envoyer pour approbation":"Send for approval"} busy={busy} onSave={()=>void submitLab()} onClose={close}>
+   <Fld id="so-lab-n" label={i?"Nom":"Name"}><input id="so-lab-n" className={f.in} value={lf.n} onChange={e=>setLf({...lf,n:e.target.value})}/></Fld>
+   <Fld id="so-lab-d" label={i?"Examens réalisés":"Tests done"}><input id="so-lab-d" className={f.in} value={lf.d} onChange={e=>setLf({...lf,d:e.target.value})}/></Fld>
+   <Fld id="so-lab-t" label={i?"Téléphone":"Telephone"}><input id="so-lab-t" type="tel" className={f.in} value={lf.t} onChange={e=>setLf({...lf,t:e.target.value})}/></Fld>
+   {err&&<p role="alert">{err}</p>}
+  </LiveDialog>}
   <div className={css.bar} role="group" aria-label={w.soLabel}>
-   {w.soTabs.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={tab===i} onClick={()=>setTab(i)}><Filter aria-hidden="true"/>{n} (—)</button>)}
+   {w.soTabs.map((n,k)=><button key={n} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}><Filter aria-hidden="true"/>{n} ({count(k)})</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>setOpen("new")}><Plus aria-hidden="true"/>{w.soNew}</button>
+   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>
   </div>
-  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{w.later}</span>]}>{null}</DrawnTable>
-  <NotConnected lang={l} title={w.soLabel} reason={w.soNone}/>
-  <Steps lang={l} list={SO_DLG} open={setDlg} label={w.steps}/>
+  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={x=>{setCur(x);setDlg("open");}}/>)}</DrawnTable>
+  {so.failed&&!so.rows?<NotConnected lang={l} title={w.soLabel} reason={w.soFailed}/>:so.rows&&!shown.length?<EmptyLine>{w.soEmpty}</EmptyLine>:null}
   <h3 className={css.secTitle}>{w.labsTitle}</h3>
-  <DrawnTable label={w.labsTitle} head={w.labsCols}>{null}</DrawnTable>
-  <NotConnected lang={l} title={w.labsTitle} reason={w.labsNone}/>
-  <div className={css.bar}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen("lab")}><Plus aria-hidden="true"/>{w.labsAdd}</button></div>
+  <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
+   <td><b>{str(x.name)}</b>{x.status!=="ACTIVE"&&<small> · {SO_WORD[str(x.status)]?.[i]}</small>}</td><td>{str(x.testsDone)||"—"}</td><td>{str(x.telephone)||"—"}</td>
+   <td>{x.status==="PROPOSED"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
+    {x.status!=="INACTIVE"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
+  </tr>)}</DrawnTable>
+  {labs.failed&&!labs.rows?<NotConnected lang={l} title={w.labsTitle} reason={w.labsFailed}/>:labs.rows&&!labs.rows.length?<EmptyLine>{w.labsEmpty}</EmptyLine>:null}
+  <div className={css.bar}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button></div>
  </div>;
 }
+function PatientName({id}:{id:unknown}){return <>{usePatientLabel(id)||"—"}</>;}

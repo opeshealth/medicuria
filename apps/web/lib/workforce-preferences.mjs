@@ -1,13 +1,15 @@
 /** Non-clinical appearance settings. No identifiers, PHI, sessions or permission grants. */
 export const PREFERENCE_KEY="medicuria.ui.preferences.v1";
-const defaults=Object.freeze({language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light"});
+const defaults=Object.freeze({language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system",theme:"light",textSize:"standard"});
 const accepted={
  language:new Set(["en","fr"]),
  timeFormat:new Set(["12h","24h"]),
  density:new Set(["comfortable","compact"]),
  contrast:new Set(["standard","high"]),
  motion:new Set(["system","reduced"]),
- theme:new Set(["light","dark"])
+ theme:new Set(["light","dark"]),
+ // 19 Dec, My profile > Preferences: text size, applied by the shell as html[data-medicuria-text-size]
+ textSize:new Set(["standard","large"])
 };
 export function defaultPreferences(){return {...defaults};}
 export function sanitizePreferences(raw){

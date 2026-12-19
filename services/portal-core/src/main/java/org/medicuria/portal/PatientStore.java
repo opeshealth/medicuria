@@ -553,4 +553,76 @@ public class PatientStore {
     "ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),sub);
   });
  }
+
+ // ---- S11 notifications, S10 my care, S12 family access: read-only views over the registers above.
+ // Each section passes the same account, grant, scope and consent check as its own screen; a section the
+ // caller may not see is left out, never estimated. No new tables: nothing here is stored twice.
+ private interface Section{List<Object> rows(UUID subject);}
+ private List<Object> sections(PatientSession s,Actor a,UUID requested,Map<String,Section> parts){
+  List<Object> out=new ArrayList<>();
+  for(var e:parts.entrySet()){
+   UUID sub;
+   try{sub=authorize(s,a,requested,e.getKey(),null,SCOPE_RECORD.equals(e.getKey()));}catch(Problem p){continue;}
+   out.addAll(e.getValue().rows(sub));
+  }
+  out.sort(Comparator.comparing((Object o)->String.valueOf(((Map<?,?>)o).get("at"))).reversed());
+  return out.size()>100?new ArrayList<>(out.subList(0,100)):out;
+ }
+ public List<Object> notices(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   Map<String,Section> parts=new LinkedHashMap<>();
+   parts.put(SCOPE_MESSAGES,sub->jsonRows("SELECT jsonb_build_object('id','MSG-'||t.id,'kind','NEW_REPLY','targetId',t.id,'text',t.subject_line,"+
+    "'priority','ROUTINE','count',count(*),'at',max(m.created_at))::text FROM medicuria_portal.messages m JOIN medicuria_portal.message_threads t "+
+    "ON t.id=m.thread_id AND t.cell_id=m.cell_id AND t.facility_id=m.facility_id WHERE m.cell_id=? AND m.facility_id=? AND t.subject_ref=? "+
+    "AND m.sender_kind='STAFF' AND m.read_at IS NULL GROUP BY t.id,t.subject_line",a.cell(),a.facility(),sub));
+   parts.put(SCOPE_APPOINTMENTS,sub->jsonRows("SELECT jsonb_build_object('id','APPT-'||id||'-'||version,'kind','APPOINTMENT_'||status,'targetId',id,"+
+    "'text',service_code,'priority',CASE WHEN status='DECLINED' THEN 'URGENT' ELSE 'ROUTINE' END,'startsAt',starts_at,'at',updated_at)::text "+
+    "FROM medicuria_portal.appointment_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? AND status IN ('CONFIRMED','DECLINED') "+
+    "ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub));
+   parts.put(SCOPE_RECORD,sub->jsonRows("SELECT jsonb_build_object('id','REL-'||id,'kind','RESULT_RELEASED','targetId',id,'text',resource_ref,"+
+    "'priority','ROUTINE','at',updated_at)::text FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    "AND status='RELEASED' ORDER BY updated_at DESC LIMIT 50",a.cell(),a.facility(),sub));
+   parts.put(SCOPE_CORRECTIONS,sub->jsonRows("SELECT jsonb_build_object('id','COR-'||id,'kind','CORRECTION_'||status,'targetId',id,'text',target_ref,"+
+    "'priority','ROUTINE','at',resolved_at)::text FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    "AND resolved_at IS NOT NULL ORDER BY resolved_at DESC LIMIT 50",a.cell(),a.facility(),sub));
+   return sections(s,a,requested,parts);
+  });
+ }
+ public List<Object> care(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  Timestamp now=Timestamp.from(clock.instant());
+  return store.scoped(a,()->{
+   Map<String,Section> parts=new LinkedHashMap<>();
+   parts.put(SCOPE_APPOINTMENTS,sub->jsonRows("SELECT jsonb_build_object('id',id,'kind','APPOINTMENT','text',service_code,"+
+    "'action',CASE WHEN status='REQUESTED' THEN 'AWAIT_CONFIRMATION' WHEN checkin_opens_at<=?::timestamptz AND checkin_closes_at>?::timestamptz "+
+    "THEN 'CHECK_IN' ELSE 'ATTEND' END,'state',status,'at',coalesce(starts_at,window_start))::text "+
+    "FROM medicuria_portal.appointment_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? AND status IN ('REQUESTED','CONFIRMED') "+
+    "AND coalesce(starts_at,window_end)>?::timestamptz ORDER BY coalesce(starts_at,window_start) LIMIT 50",now,now,a.cell(),a.facility(),sub,now));
+   parts.put(SCOPE_MESSAGES,sub->jsonRows("SELECT jsonb_build_object('id',t.id,'kind','MESSAGE','text',t.subject_line,'action','READ_REPLY',"+
+    "'state','UNREAD','at',max(m.created_at))::text FROM medicuria_portal.messages m JOIN medicuria_portal.message_threads t "+
+    "ON t.id=m.thread_id AND t.cell_id=m.cell_id AND t.facility_id=m.facility_id WHERE m.cell_id=? AND m.facility_id=? AND t.subject_ref=? "+
+    "AND m.sender_kind='STAFF' AND m.read_at IS NULL GROUP BY t.id,t.subject_line",a.cell(),a.facility(),sub));
+   parts.put(SCOPE_CORRECTIONS,sub->jsonRows("SELECT jsonb_build_object('id',id,'kind','CORRECTION','text',target_ref,'action','AWAIT_REVIEW',"+
+    "'state',status,'at',created_at)::text FROM medicuria_portal.correction_requests WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    "AND status='OPEN' ORDER BY created_at DESC LIMIT 50",a.cell(),a.facility(),sub));
+   return sections(s,a,requested,parts);
+  });
+ }
+ /** The people who may act for the signed-in patient. Only the patient themself sees this: a proxy never lists
+  * who else holds access to the person they act for. Evidence is shown as present, never its reference text. */
+ public List<Object> family(PatientSession s,UUID requested){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT subject_ref FROM medicuria_portal.accounts WHERE cell_id=? AND facility_id=? AND id=? AND status='ACTIVE'",
+    a.cell(),a.facility(),s.accountId());
+   if(rows.isEmpty())throw new Problem("account_not_found");
+   UUID own=(UUID)rows.get(0).get("subject_ref");
+   if(requested!=null&&!requested.equals(own))throw new Problem("scope_not_granted");
+   return jsonRows("SELECT jsonb_build_object('id',id,'proxyAccountId',proxy_account_id,'relationship',relationship_code,'scopes',to_jsonb(scopes),"+
+    "'evidenceOnFile',verification_ref IS NOT NULL,'state',CASE WHEN status='ACTIVE' AND expires_at<=clock_timestamp() THEN 'EXPIRED' ELSE status END,"+
+    "'effectiveAt',effective_at,'expiresAt',expires_at)::text FROM medicuria_portal.proxy_grants WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    "ORDER BY created_at DESC,id LIMIT 100",a.cell(),a.facility(),own);
+  });
+ }
 }

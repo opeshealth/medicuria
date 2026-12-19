@@ -17,6 +17,11 @@ public class Api {
  private static final String K="Idempotency-Key";
  private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;private final UhcAdapters uhc;private final OwnerViews views;private final Indicators ind;private final IdentityMerges merges;
  public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov,UhcAdapters uhc,OwnerViews views,Indicators ind,IdentityMerges merges){this.merges=merges;this.uhc=uhc;this.views=views;this.ind=ind;this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
+ /** Part B programme pages: read-only overviews (MAL-F-P01 breakdown, surveillance board). Field injection keeps the constructor above unchanged. */
+ @org.springframework.beans.factory.annotation.Autowired private ProgrammeOverviews overviews;
+ @GetMapping("/mal/overview/breakdown") public ResponseEntity<Map<String,Object>> malBreakdown(@RequestParam(required=false)Integer months,@AuthenticationPrincipal Jwt j){return ok(overviews.malBreakdown(actor(j),months));}
+ @GetMapping("/sur/weekly") public ResponseEntity<Map<String,Object>> surWeekly(@AuthenticationPrincipal Jwt j){return ok(overviews.weeklyCounts(actor(j)));}
+ @GetMapping("/uhc/preauthorisations") public ResponseEntity<Map<String,Object>> uhcPreauthorisations(@AuthenticationPrincipal Jwt j){return ok(views.preauthorisations(actor(j)));}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -101,6 +106,7 @@ public class Api {
  @PostMapping("/mal/links") public ResponseEntity<Object> malLink(@RequestHeader(value=K,required=false)String k,@RequestBody Care.CareLinkRequest b,@AuthenticationPrincipal Jwt j){return out(care.link(actor(j),key(k),req(b)));}
  @PostMapping("/mal/links/{id}/withdraw") public ResponseEntity<Object> malLinkWithdraw(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.Withdraw b,@AuthenticationPrincipal Jwt j){return out(care.withdraw(actor(j),key(k),id,req(b)));}
  @PostMapping("/mal/lab-evidence") public ResponseEntity<Object> malLabEvidence(@RequestHeader(value=K,required=false)String k,@RequestBody Care.LabEvidence b,@AuthenticationPrincipal Jwt j){return out(care.labEvidence(actor(j),key(k),req(b)));}
+ @GetMapping("/mal/outcomes") public ResponseEntity<Map<String,Object>> malAllOutcomes(@RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(care.allOutcomes(actor(j),status));}
  @GetMapping("/mal/cases/{id}/outcomes") public ResponseEntity<Map<String,Object>> malOutcomes(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(care.outcomes(actor(j),id));}
  @PostMapping("/mal/cases/{id}/outcomes") public ResponseEntity<Object> malOutcome(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.OutcomeRequest b,@AuthenticationPrincipal Jwt j){return out(care.proposeOutcome(actor(j),key(k),id,req(b)));}
  @PostMapping("/mal/outcomes/{id}/review") public ResponseEntity<Object> malOutcomeReview(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.OutcomeReview b,@AuthenticationPrincipal Jwt j){return out(care.reviewOutcome(actor(j),key(k),id,req(b)));}
@@ -152,4 +158,12 @@ public class Api {
  // ---- FIN-F-P13: M19 expenditure feed
  @GetMapping("/fin/expenditure-feeds") public ResponseEntity<Map<String,Object>> finFeeds(@AuthenticationPrincipal Jwt j){return ok(ind.feeds(actor(j)));}
  @PostMapping("/fin/expenditure-feeds") public ResponseEntity<Object> finFeed(@RequestHeader(value=K,required=false)String k,@RequestBody Indicators.FeedRequest b,@AuthenticationPrincipal Jwt j){return out(ind.recordFeed(actor(j),key(k),req(b)));}
+ // ---- Drawn programme registers, part A (Registers, V097): check-in exceptions, fever, community events and visits, investigations, contacts,
+ // district feedback, benefit estimates, covered services used, and the computed use and access report. Field injection keeps the constructor unchanged.
+ @org.springframework.beans.factory.annotation.Autowired private Registers reg;
+ @GetMapping("/registers/{register}") public ResponseEntity<Map<String,Object>> registerList(@PathVariable String register,@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(reg.list(actor(j),register,status,page,size));}
+ @PostMapping("/registers/{register}") public ResponseEntity<Object> registerCreate(@PathVariable String register,@RequestHeader(value=K,required=false)String k,@RequestBody Registers.RegisterEntry b,@AuthenticationPrincipal Jwt j){return out(reg.create(actor(j),key(k),register,req(b)));}
+ @GetMapping("/registers/{register}/{id}") public ResponseEntity<Map<String,Object>> registerRecord(@PathVariable String register,@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(reg.history(actor(j),register,id));}
+ @PostMapping("/registers/{register}/{id}/{step}") public ResponseEntity<Object> registerStep(@PathVariable String register,@PathVariable UUID id,@PathVariable String step,@RequestHeader(value=K,required=false)String k,@RequestBody Registers.RegisterStep b,@AuthenticationPrincipal Jwt j){return out(reg.step(actor(j),key(k),register,id,step,req(b)));}
+ @GetMapping("/uhc/access-report") public ResponseEntity<Map<String,Object>> uhcAccessReport(@RequestParam(required=false)Integer months,@RequestParam(required=false)String zone,@AuthenticationPrincipal Jwt j){return ok(reg.accessReport(actor(j),months,zone));}
 }

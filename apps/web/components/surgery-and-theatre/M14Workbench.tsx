@@ -98,6 +98,8 @@ const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 
 /** The viewer's job in drawing 13 (13-theatre.html can()): chooses which Summary "Next action" buttons are offered. Offers only; the service still decides. */
 import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
+import {CaseSterileSets} from "./CaseSterileSets";
+import {CaseImplants,CaseIncidents} from "./CaseIncidentsImplants";
 export {theatreViewerRole,type TheatreViewerRole};
 export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
  useFacilityProfile();
@@ -374,8 +376,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      })())}
      {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
      {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),s(e.value)]),t.none))}
-     {section(w("Sterile sets"),<>{<DTable caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={[]}/>}{nc(x.setsWhy)}{ncButtons("set",w("Reserve a sterile set"),<Scissors aria-hidden="true"/>)}</>)}
-     {section(w("Incidents on this case"),<>{nc(x.incidentWhy)}{ncButtons("incident",w("Report an incident"),<ShieldAlert aria-hidden="true"/>)}</>)}
+     {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l}/>)}
+     {section(w("Incidents on this case"),<CaseIncidents caseId={selected} lang={l}/>)}
     </>;}
    case "pre":return <>
     {ownerLink("pre")}
@@ -387,7 +389,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}</>;
    case "op":return <>{ownerLink("op")}
     {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
-    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<Line>{x.notConnected+x.implantsWhy}</Line>{ncButtons("implant",(l==="fr"?"Ajouter un implant":"Add implant"),<Plus aria-hidden="true"/>)}</>)}
+    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<CaseImplants caseId={selected} lang={l} canRecord/></>)}
     {section(w("Operation record"),d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:<Empty>{w("Not written.")}</Empty>)}
    </>;
    case "rec":return <>{ownerLink("rec")}

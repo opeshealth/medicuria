@@ -694,7 +694,7 @@ public class BillingService implements BillingLedgerPort {
  /** Credit notes of one invoice, newest first. */
  public List<Map<String,Object>> creditNotes(OperationWorkflow.Actor a,UUID invoiceId){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT credit_note_id AS \"creditNoteId\",credit_note_number AS \"creditNoteNumber\",amount_minor AS \"amountMinor\",currency,reason,net_minor AS \"netMinor\",tax_minor AS \"taxMinor\",journal_id AS \"journalId\",credited_by AS \"creditedBy\",credited_at AS \"creditedAt\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT credit_note_id AS \"creditNoteId\",invoice_id AS \"invoiceId\",credit_note_number AS \"creditNoteNumber\",amount_minor AS \"amountMinor\",currency,reason,net_minor AS \"netMinor\",tax_minor AS \"taxMinor\",journal_id AS \"journalId\",credited_by AS \"creditedBy\",credited_at AS \"creditedAt\" "+
    "FROM medicuria_operations.m19_credit_notes WHERE cell_id=? AND facility_id=? AND (?::uuid IS NULL OR invoice_id=?) ORDER BY credited_at DESC,credit_note_number DESC LIMIT 200",a.cell(),a.facility(),invoiceId,invoiceId));
  }
  /** Cancellation request (V516): a reason is required; one open request per invoice. Decided by {@link #decideCancellation}. */
