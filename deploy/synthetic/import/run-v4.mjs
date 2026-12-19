@@ -74,7 +74,7 @@ const KEY = createPrivateKey({key: readFileSync(env.MEDICURIA_IMPORT_SIGNING_KEY
 const personasFile = env.MEDICURIA_IMPORT_PERSONAS ?? "/s/issuer/personas.txt";
 const catalog = existsSync(personasFile) ? Object.fromEntries(readFileSync(personasFile, "utf8").split("\n").filter(l => l.includes("|")).map(l => { const c = l.split("|"); return [c[0], c[2]]; })) : {};
 // Commissioned synthetic personas only (init/secrets.sh). Fixture staff numbers are never used as bearer identities.
-const ACTORS = {registrar: ids.ACTOR, doctor: ids.CLINICIAN, admitApprover: ids.ADMITAPPROVER, nurse: env.NURSE_ACTOR ?? catalog.triagenurse, labOrderer: env.LAB_ORDER_ACTOR ?? catalog.labordering};
+const ACTORS = {registrar: env.REGISTRAR_ACTOR ?? catalog.registrar ?? ids.ACTOR, doctor: ids.CLINICIAN, admitApprover: ids.ADMITAPPROVER, nurse: env.NURSE_ACTOR ?? catalog.triagenurse, labOrderer: env.LAB_ORDER_ACTOR ?? catalog.labordering};
 for (const [k, v] of Object.entries(ACTORS)) if (!v) { console.error(`persona ${k} has no actor id (ids.env / ${personasFile} / env)`); process.exit(5); }
 const CLINICAL = env.CLINICAL_URL ?? "http://clinical-core:8480";
 const ISSUER = env.ISSUER ?? env.MEDICURIA_SYNTHETIC_ISSUER ?? "https://oidc-synthetic.test";
@@ -89,7 +89,7 @@ async function call(method, path, persona, body) {
   const headers = {Authorization: "Bearer " + token(ACTORS[persona]), Accept: "application/json"};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   try {
-    const r = await fetch(CLINICAL + path, {method, headers, body: body === undefined ? (method === "POST" ? "" : undefined) : JSON.stringify(body)});
+    const r = await fetch(CLINICAL + path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body)});
     const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
     return {status: r.status, body: j};
   } catch (e) { return {status: 0, body: String(e)}; }
