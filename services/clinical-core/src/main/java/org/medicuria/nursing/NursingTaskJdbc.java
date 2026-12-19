@@ -303,14 +303,14 @@ public final class NursingTaskJdbc {
   }
   java.sql.Timestamp dueTs;UUID patient=null,encounter=null,carePlan=null,policy=null,ward=null,assignedTo=null,assignedBy=null,assignShift=null;
   String catSys=null,catCode=null,catDisp=null,description=null,priority=null,instructions=null;
-  long polVer=0,grace=0,escAfter=0;boolean critical=false,requiresVerification=false;java.sql.Timestamp assignedAt=null;
+  long polVer=0,grace=0;Long escAfter=null;boolean critical=false,requiresVerification=false;java.sql.Timestamp assignedAt=null;
   try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,instructions,ward_id,assigned_to,assigned_by,assigned_at,assignment_shift_id FROM nursing_tasks WHERE task_id=?")){
    s.setQueryTimeout(5);s.setObject(1,taskId);
    try(ResultSet r=s.executeQuery()){
     if(!r.next())return;
     patient=r.getObject(1,UUID.class);encounter=r.getObject(2,UUID.class);carePlan=r.getObject(3,UUID.class);
     catSys=r.getString(4);catCode=r.getString(5);catDisp=r.getString(6);description=r.getString(7);priority=r.getString(8);
-    policy=r.getObject(9,UUID.class);polVer=r.getLong(10);grace=r.getLong(11);critical=r.getBoolean(12);requiresVerification=r.getBoolean(13);escAfter=r.getLong(14);
+    policy=r.getObject(9,UUID.class);polVer=r.getLong(10);grace=r.getLong(11);critical=r.getBoolean(12);requiresVerification=r.getBoolean(13);escAfter=r.getObject(14)==null?null:r.getLong(14);
     instructions=r.getString(15);ward=r.getObject(16,UUID.class);assignedTo=r.getObject(17,UUID.class);assignedBy=r.getObject(18,UUID.class);assignedAt=r.getTimestamp(19);assignShift=r.getObject(20,UUID.class);
    }
   }

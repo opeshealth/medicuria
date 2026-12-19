@@ -8,6 +8,10 @@
     {
       "path": "services/pharmacy-core/db/runtime-authority/R005__m13_admin_requests_authority.sql",
       "reason": "2026-12-19: R005 created admin_requests_scope without DROP POLICY IF EXISTS, so re-applying the runtime-authority overlay failed with 'policy admin_requests_scope already exists' (M13 PG CI). Added DROP POLICY IF EXISTS before CREATE POLICY, as R002-R004 do. Same end state; databases that already applied R005 refresh the stored checksum (docs/operations/RELEASE-AND-DEPLOY.md)."
+    },
+    {
+      "path": "services/pharmacy-core/db/runtime-authority/R007__m13_medicine_reference_authority.sql",
+      "reason": "2026-12-19: R007 created medicine_reference_scope and medicine_relations_scope without DROP POLICY IF EXISTS, so re-applying the runtime-authority overlay failed ('policy already exists'; synthetic stack boot and M39 CI). Added DROP POLICY IF EXISTS before CREATE POLICY, as R003 and R005. Same end state; databases that already applied R007 refresh the stored checksum (docs/operations/RELEASE-AND-DEPLOY.md)."
     }
   ]
 }

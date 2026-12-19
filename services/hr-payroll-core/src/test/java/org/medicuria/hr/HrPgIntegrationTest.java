@@ -52,7 +52,7 @@ class HrPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_hr_runtime') THEN CREATE ROLE medicuria_hr_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_hr CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
-   for(Path f:files.filter(x->x.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));   // V001, V002, ... exactly as the migration role applies them
+   for(Path f:files.filter(x->x.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingLong((Path q)->Long.parseLong(q.getFileName().toString().replaceAll("^V([0-9]+)__.*$","$1")))).toList())s.execute(Files.readString(f));   // V001, V002, ... exactly as the migration role applies them
   }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();

@@ -170,7 +170,7 @@ final class OperationsStatisticsPgTest {
   s.recordChecklist(a,done,cmd("phase","SIGN_OUT","itemCode","SO1","result","CONFIRMED"));
   // the end the theatre team enters: 90 seconds after the recorded start is one whole minute of operating time
   s.recordOutcome(a,done,cmd("completedAt",Instant.now().plusSeconds(90).toString(),"summary","synthetic outcome text","expectedVersion",4));
-  s.assessRecovery(a,done,cmd("criterionCode","RC1","met",true));
+  s.assessRecovery(a,done,cmd("criterionCode","RC1","met",true,"aldreteScore",10));
   admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
    "VALUES(?,?,?,1,string_to_array('m14:receive',','),true,now()-interval '1 hour',now()+interval '1 hour',now()+interval '12 hours',?,'SYNTHETIC-M14')",cell,fac,p2,UUID.randomUUID());
   Object request=s.requestHandover(a,done,cmd("receiverId",p2.toString(),"receiverName","Synthetic receiver","destinationCode","DEST1","expectedVersion",5,

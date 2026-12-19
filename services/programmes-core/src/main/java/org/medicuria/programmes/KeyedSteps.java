@@ -89,7 +89,7 @@ public class KeyedSteps {
     if(o.isEmpty()){r.put("drawnStatus",k.startOf().apply(r));r.put("drawnVersion",0L);}
     else{var x=o.getFirst();r.put("drawnId",s(x.get("recordId")));r.put("drawnStatus",x.get("status")==null?k.startOf().apply(r):x.get("status"));r.put("drawnVersion",x.get("version")==null?0L:x.get("version"));}
    }
-   return null;
+   return Boolean.TRUE;
   });
   return v;
  }

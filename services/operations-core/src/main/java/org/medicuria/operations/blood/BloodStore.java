@@ -754,7 +754,8 @@ public final class BloodStore {
    grp=null;result=code(r.resultCode(),80);unit=req(r.unitId());
   }else throw new WorkflowViolation("invalid_blood_action");
   String sample=code(r.sampleRef(),160);
-  Instant until=req(r.validUntil());
+  // PostgreSQL keeps microseconds: normalise first so a replay of the same command compares equal to the stored row.
+  Instant until=req(r.validUntil()).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
   if(!until.isAfter(Instant.now())||until.isAfter(Instant.now().plus(MAX_VALIDITY)))throw new WorkflowViolation("invalid_range");
   return scoped(a,()->{
    var prior=jdbc.queryForList("SELECT result_id,kind,patient_ref,group_code,unit_id,result_code,sample_ref,valid_until FROM medicuria_operations.blood_lab_results "+

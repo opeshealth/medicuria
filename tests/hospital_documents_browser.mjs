@@ -104,7 +104,7 @@ try{
     }
     if(template.id==="P01"&&width===1440){
        await page.evaluate(()=>{window.__medicuriaPrintCount=0;window.print=()=>{window.__medicuriaPrintCount++;};});
-       await page.getByRole("button",{name:/Print blank sample/i}).click();
+       await page.getByRole("button",{name:/Print (blank sample|sample preview)/i}).click();
        const calls=await page.evaluate(()=>window.__medicuriaPrintCount);
        if(calls!==1)note(template,width,"print-button",{calls});
        await page.getByRole("button",{name:"About this template"}).click();
