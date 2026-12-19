@@ -233,7 +233,7 @@ export const DEMO_ROLES=Object.freeze([
  role("community-agent","communityagent",home("programmes"),"R51C","Community health agent","Agent de santé communautaire"),
  role("staff-phone","portalstaffphone",home("M18"),"R18S","Staff member (phone app)","Membre du personnel (application mobile)"),
  role("self-check-in","selfcheckin",home("M18"),"R18K","Self check-in and public screens","Enregistrement libre-service et écrans publics"),
- role("midwife","midwife",home("M10"),"R06","Midwife","Sage-femme"),
+ role("midwife","midwife",home("M10"),"R57","Midwife","Sage-femme"),
  role("recovery-nurse","recoverynurse",home("M14"),"R22R","Recovery nurse","Infirmier ou infirmière de salle de réveil"),
  role("sterilisation-technician","sterilisationtech",home("M14"),"R22S","Sterilisation technician","Technicien de stérilisation"),
  role("imaging-reception","imagingreception",home("M12"),"R18","Imaging reception clerk","Agent d’accueil de l’imagerie"),
