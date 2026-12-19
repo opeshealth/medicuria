@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-18T23:46:17+00:00",
-  "mainShaInspected": "bf11d1b1a84b5be90d081ebf153fe0b34e33e1f5",
+  "generatedAtUtc": "2026-12-19T01:27:44+00:00",
+  "mainShaInspected": "68811fd86728dff1cf94129ad32dc43d44d4a6ab",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -705,7 +705,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 15,
+      "codeSignals": 16,
       "exampleSourcePaths": [
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
         "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
@@ -955,8 +955,9 @@
     },
     {
       "id": "M37",
-      "codeSignals": 11,
+      "codeSignals": 12,
       "exampleSourcePaths": [
+        "apps/web/lib/m37-client.ts",
         "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
         "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
         "services/operations-core/db/migration/V016__m37_hospital_settings_redrive.sql",
