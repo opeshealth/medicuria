@@ -107,8 +107,8 @@ test("exact drawing: Samples and Worklist chips with their buttons on the same r
 test("exact drawing: test catalog, reports and team toolbars and words",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
  assert.ok(text.includes('catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",'),"drawn tab order first");
- assert.ok(text.includes('catalog:"Tests the laboratory offers, the sample needed, price and expected time."'));
- assert.ok(text.includes('reports:"What the laboratory did, by section, priority and time taken."'));
+ assert.ok(text.includes('catalog:"Everything the laboratory can do. A change is proposed with its source and approved by a second person."'));
+ assert.ok(text.includes('reports:"Pick a report and a period. Every report can be printed or exported."'));
  assert.match(pages,/\{t\.addTest\}/);assert.match(pages,/aria-label=\{t\.findTest\}/,"catalog search filters tests and ranges");
  const rr=read(web+"components/lab/drawn/LabReagentsReports.tsx"),team=read(web+"components/lab/drawn/LabTeamSettings.tsx");
  assert.match(rr,/reports\//,"reports read real aggregates for the period");assert.match(rr,/t\.reportTiles\[0\]/,"report tiles are drawn from the read totals");

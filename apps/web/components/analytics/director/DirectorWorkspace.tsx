@@ -5,7 +5,8 @@
  * second signature) comes from the shell's role profile; `?role=acting|deputy` previews another. Real reads: the statistics service (activity, money,
  * departments, reports), the facility profile (hospital settings), the incidents list, the M37 inbox. A tile or card whose area the server refuses to
  * this person is left out; a figure the service did not send is a word, never zero. Approvals, announcements, follow-up, delegation, the director's
- * account, cash and bank, supplier debts, staff figures and budgets have no service: they are drawn in full, "Not connected", actions disabled
+ * account, cash and bank, supplier debts, staff figures other than the active headcount (M24 staff register) and budgets are not readable by this
+ * job (its token holds m24:staff_read and statistics reads only; AGENTS §6): they are drawn in full, "Not connected", actions disabled
  * (see docs/drawings/contracts-needed/12-director.yaml). Links to other modules open the drawn page when one exists.
  */
 import {Activity,Banknote,BedDouble,Building2,CircleHelp,ClipboardCheck,FileText,Eye,ListChecks,Megaphone,PackageOpen,Play,Plus,Printer,Settings,ShieldAlert,Stethoscope,UserCog,Users,Wallet,Bell,Signature,Send,Check,X,MessageCircleQuestion,Pencil,Clock,UserPlus,Download,ArrowLeft,Search,type LucideIcon} from "lucide-react";
@@ -69,7 +70,7 @@ function useIncidents(on:boolean){
   if(!on)return;
   const c=new AbortController();
   void (async()=>{try{
-   const r=await fetch("/api/clinical/incidents?scope=unit&limit=50",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+   const r=await fetch("/api/incidents/proxy/reports?scope=unit&limit=50",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
    if(r.status===401||r.status===403||r.status===404){setRows("denied");return;}
    const b=await r.json().catch(()=>null) as {incidents?:Incident[]}|null;
    setRows(r.ok&&Array.isArray(b?.incidents)?b!.incidents!:"unavailable");
@@ -77,6 +78,23 @@ function useIncidents(on:boolean){
   return()=>c.abort();
  },[on]);
  return rows;
+}
+
+/** Active staff headcount from the M24 staff register (m24:staff_read, held by the director). The server counts; a refusal leaves the tile "Not connected". */
+function useStaffCount(on:boolean){
+ const [n,setN]=useState<number|null|"denied"|"unavailable">(null);
+ useEffect(()=>{
+  if(!on)return;
+  const c=new AbortController();
+  void (async()=>{try{
+   const r=await fetch("/api/hr/proxy/staff?status=ACTIVE&size=1",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+   if(r.status===401||r.status===403||r.status===404){setN("denied");return;}
+   const b=await r.json().catch(()=>null) as {total?:unknown}|null;
+   setN(r.ok&&typeof b?.total==="number"&&Number.isFinite(b.total)?b.total:"unavailable");
+  }catch{if(!c.signal.aborted)setN("unavailable");}})();
+  return()=>c.abort();
+ },[on]);
+ return n;
 }
 
 function Body({state,profile}:{state:ShellState;profile:string|null}){
@@ -109,6 +127,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const perRows=useMemo(()=>flatRows(period.responses,facility,lang) as FlatRow[],[period.responses,facility,lang]);
  const monRows=useMemo(()=>flatRows(month.responses,facility,lang) as FlatRow[],[month.responses,facility,lang]);
  const incidents=useIncidents(view==="quality");
+ const staffCount=useStaffCount(view==="staff");
 
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  const links=(v:View)=>(LINKS[v]??[]).filter(l=>allowedModule(l.module));
@@ -267,7 +286,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
  const staffKpi=(label:string,icon:LucideIcon,tone?:Kpi["tone"]):Kpi=>({label,value:"—",icon,tone:"off",hint:tr("Not connected","Non relié"),go:()=>dialog(label,<NotConnected why={tr("Staff figures are not published to the statistics service. The staff records and roster screens hold the people.","Les chiffres du personnel ne sont pas publiés au service de statistiques. Les écrans des dossiers et du planning détiennent les personnes.")}/>)});
  const staff=<>
   <Head icon={Users} title={PAGE.staff[L]} sub={tr("Numbers only; the staff files are with HR.","Effectifs ; les dossiers sont aux RH.")}><Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} why={ncWhy}/></Head>
-  <Kpis items={[staffKpi(tr("Employed","Employés"),Users),staffKpi(tr("On duty now","En service"),Clock),staffKpi(tr("On leave today","En congé"),UserCog),staffKpi(tr("Posts vacant","Postes vacants"),UserPlus)]}/>
+  <Kpis items={[typeof staffCount==="number"?{label:tr("Employed","Employés"),value:String(staffCount),icon:Users,hint:tr("Active in the staff register","Actifs au registre du personnel")}:staffKpi(tr("Employed","Employés"),Users),staffKpi(tr("On duty now","En service"),Clock),staffKpi(tr("On leave today","En congé"),UserCog),staffKpi(tr("Posts vacant","Postes vacants"),UserPlus)]}/>
   <Grid n={3}>{[[tr("By department","Par service")],[tr("Expiring in 90 days","Expire sous 90 jours")],[tr("Absence this month","Absences")]].map(([t0])=><Card key={t0} title={t0} id={"st-"+t0}><NotConnected why={ncWhy}/></Card>)}</Grid>
   {linksCard("staff")}</>;
 

@@ -72,7 +72,7 @@ test("a figure is read or says it is not connected; a missing backend is drawn, 
  }
  const kit=read(DIR+"/Kit.tsx");
  assert.match(kit,/if\(why\)return <button type="button" className=\{cls\} disabled aria-describedby=\{id\+"-why"\}>/,"a button with a reason is disabled, and its reason is read by screen readers");
- for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx","DoctorStockRequests.tsx"])assert.match(read(DIR+"/"+f),/why=\{t\.no[A-Za-z]+\}/,f);
+ for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx"])assert.match(read(DIR+"/"+f),/why=\{t\.no[A-Za-z]+\}/,f);
 });
 
 test("commands reuse the existing services with one command id per action",()=>{

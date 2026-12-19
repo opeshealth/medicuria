@@ -16,13 +16,14 @@ import org.medicuria.registration.RegistrationDraft;
  * M03-S02 emergency intake HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Tenant, facility and actor come ONLY from the verified
  * bearer; any scope header is refused. Required capabilities (checked again by the service): triage:emergency-intake, triage:intake, patient:register, patient:identity-review.
  *   POST /api/v1/triage/emergency-intake
- *        {commandId, arrivalMode, birthInformation, language[, legalName, dateOfBirth, estimatedAgeYears]}
+ *        {commandId, arrivalMode, birthInformation[, language, legalName, dateOfBirth, estimatedAgeYears]}
  * Creates a PROVISIONAL M01 patient and the M03 case in one transaction. No acuity, priority or disposition exists in this request or response.
  */
 public final class EmergencyIntakeHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/triage/emergency-intake";
  private static final Set<String> FIELDS=Set.of("commandId","arrivalMode","birthInformation","language","legalName","dateOfBirth","estimatedAgeYears");
- private static final Set<String> REQUIRED=Set.of("commandId","arrivalMode","birthInformation","language");
+ private static final Set<String> REQUIRED=Set.of("commandId","arrivalMode","birthInformation");
+ // language is optional here only: an emergency arrival may not know it. Absent = not recorded (null), never a guess; when present it must be en or fr.
  private final BearerAdmission bearer;private final EmergencyIntakeService service;
  private final PatientRegistryHttpHandler.Posture posture;private final Clock clock;
  public EmergencyIntakeHttpHandler(BearerAdmission bearer,EmergencyIntakeService service,PatientRegistryHttpHandler.Posture posture,Clock clock){
@@ -67,7 +68,7 @@ public final class EmergencyIntakeHttpHandler implements HttpHandler {
     if(age!=null&&!(age instanceof Long))throw new IllegalArgumentException("age");
     String dob=text(body,"dateOfBirth");
     var draft=new RegistrationDraft(text(body,"legalName"),dob==null?null:LocalDate.parse(dob),age==null?null:Math.toIntExact((Long)age),
-      RegistrationDraft.BirthInformation.valueOf(Objects.requireNonNull(text(body,"birthInformation"))),Objects.requireNonNull(text(body,"language")),false);
+      RegistrationDraft.BirthInformation.valueOf(Objects.requireNonNull(text(body,"birthInformation"))),text(body,"language"),false);
     String mode=text(body,"arrivalMode");
     var gate=new EmergencyIntakeService.Gate(posture.facilityActive(actor),posture.shiftValid(actor,now),posture.grantsCurrent(actor,now));
     var r=service.intake(actor,gate,command,draft,mode,now);

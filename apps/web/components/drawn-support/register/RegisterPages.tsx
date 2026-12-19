@@ -18,6 +18,7 @@ import {iconOf} from "./icons";
 import {SPECS,useLang,useRegisterRows} from "./RegisterApp";
 import {AREA_DW,REPORT_SCOPE,screenHref,type Area} from "./routes";
 import {R} from "./text";
+import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import type {RegScreen,RegSpec} from "./types";
 import type {Lang} from "../support-text";
 
@@ -85,16 +86,25 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
  </div></Wrap>;
 }
 
-/** Notifications of drawing 17: the drawn table (When · Message · Priority) with Settings and Mark all read. No notification service is wired to these
- * workspaces yet, so the page says so instead of showing sample messages. */
+/** Notifications of drawing 17: the drawn table (When · Message · Priority) with Settings and Mark all read, read from the person's own M37 inbox. */
 export function RegisterNotifications({area,workingSettings}:{area:Area;workingSettings?:string}){
  const lang=useLang(),r=R[lang],dw=AREA_DW[area];
+ const inbox=useM37Inbox();
+ const fr=lang==="fr";
+ const [problem,setProblem]=useState("");
+ const unread=inbox.items.some(x=>!x.read);
+ const off=inbox.phase==="denied"?r.denied:r.unreadable;
  return <Wrap dw={dw}><div data-register-page="notifications">
   <div className="cx-head"><div className="cx-title"><span className="cx-mark"><Bell aria-hidden="true"/></span><div><h1 style={H1}>{r.notifications}</h1><p>{r.notificationsSub}</p></div></div>
    <div className="cx-acts">{workingSettings?<Link className="button-secondary b" href={workingSettings}><Settings aria-hidden="true"/><span>{r.settings}</span></Link>:<button type="button" className="button-secondary b" disabled><Settings aria-hidden="true"/><span>{r.settings}</span></button>}
-    <button type="button" className="button-secondary b" disabled><CheckCheck aria-hidden="true"/><span>{r.markAllRead}</span></button></div></div>
-  <p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}:</b> {r.notifOff}</p>
+    <button type="button" className="button-secondary b" disabled={inbox.phase!=="ready"||!unread} onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}><CheckCheck aria-hidden="true"/><span>{r.markAllRead}</span></button></div></div>
+  {(inbox.phase==="failed"||inbox.phase==="denied")&&<p className={cx("note",css.notConnected)} role="alert"><TriangleAlert aria-hidden="true" size={14}/> {off}</p>}
+  {problem&&<p className={cx("note",css.notConnected)} role="alert"><TriangleAlert aria-hidden="true" size={14}/> {problem}</p>}
   <div className="cx-card"><table className="list-rows"><thead><tr><th scope="col">{r.notifWhen}</th><th scope="col">{r.notifMessage}</th><th scope="col">{r.notifPriority}</th></tr></thead>
-   <tbody><tr><td colSpan={3}><div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.nothing}</b></div></td></tr></tbody></table></div>
+   <tbody>{inbox.phase==="ready"&&inbox.items.length?inbox.items.map(n=><tr key={n.id}>
+    <td data-l={r.notifWhen}>{m37When(n.at)}</td>
+    <td data-l={r.notifMessage}>{n.read?n.title:<b>{n.title}</b>}{!n.read&&<> <button type="button" className="button-secondary b" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}>{fr?"Marquer lu":"Mark read"}</button></>}</td>
+    <td data-l={r.notifPriority}><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?"Urgent":n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></td></tr>)
+    :<tr><td colSpan={3}><div className="cx-empty" role="status"><CircleCheck aria-hidden="true"/><b>{inbox.phase==="loading"?r.loading:inbox.phase==="ready"?r.nothing:off}</b></div></td></tr>}</tbody></table></div>
  </div></Wrap>;
 }

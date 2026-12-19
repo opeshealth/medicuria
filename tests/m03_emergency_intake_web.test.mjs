@@ -35,7 +35,8 @@ test("parseEmergencyIntake refuses scope, clinical and unknown members and bad v
  assert.ok(parseEmergencyIntake(good({birthInformation:"KNOWN",dateOfBirth:"1990-02-03"})));
  for(const extra of [{tenantId:tenant},{facilityId:facility},{actorId:actor},{patientId:patient},{acuity:"RED"},{priority:1},{disposition:"OPEN"},{presentingConcern:"x"},{at:"2026-01-01T00:00:00Z"}])
   assert.equal(parseEmergencyIntake(good(extra)),null,Object.keys(extra)[0]);
- assert.equal(parseEmergencyIntake(good({arrivalMode:"AMBULANCE"})),null);
+ assert.ok(parseEmergencyIntake(good({arrivalMode:"AMBULANCE"})),"Ambulance is in the server channel set");
+ assert.equal(parseEmergencyIntake(good({arrivalMode:"HELICOPTER"})),null);
  assert.equal(parseEmergencyIntake(good({arrivalMode:"walk_in"})),null);
  assert.equal(parseEmergencyIntake(good({birthInformation:"GUESS"})),null);
  assert.equal(parseEmergencyIntake(good({language:"de"})),null);
@@ -113,8 +114,8 @@ test("the route file is POST-only and the M03-S02 screen is a bedside intake wit
  assert.ok(!/synthetic|certified|engineering|demo|not integrated|pas encore intégré/i.test(ui),"no engineering or demo wording on a production screen");
  assert.ok(!/disabled aria-disabled|ei-disp|openEncounter|ei-blocked/.test(ui),"no dead encounter or disposition controls");
  assert.equal((ui.match(/className=\{styles\.primary\}/g)||[]).length,1,"exactly one primary button");
- assert.ok(ui.includes("ARRIVAL=[\"WALK_IN\",\"APPOINTMENT\",\"REFERRAL\",\"TRANSFER\"]"));
- assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|localStorage/i.test(ui)&&!/value="AMBULANCE"|arrivalMode:"AMBULANCE"/.test(ui),"no acuity, scope, invented fields or storage; drawn Ambulance stays switched off");
+ assert.ok(ui.includes("ARRIVAL=[\"WALK_IN\",\"AMBULANCE\",\"APPOINTMENT\",\"REFERRAL\",\"TRANSFER\"]"));
+ assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|localStorage/i.test(ui)&&!/ambulanceWhy/.test(ui),"no acuity, scope, invented fields or storage; drawn Ambulance is a real, enabled arrival mode");
  const css=read("apps/web/components/triage/EmergencyIntakeWorkbench.module.css");
  assert.ok(css.includes("min-height:var(--control-height-touch)")&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
 });

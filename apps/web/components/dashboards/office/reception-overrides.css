@@ -130,7 +130,7 @@
     color: var(--surface);
     padding: 11px 20px;
     border-radius: 8px;
-    font-size: 14px;
+    font-size: 0.875rem;
     z-index: var(--layer-toast)
 }
 .dw-4 .sr {
@@ -165,7 +165,7 @@
     justify-content: center;
     gap: 8px;
     min-height: 48px;
-    font-size: 16px;
+    font-size: 1rem;
     width: 100%;
     text-decoration: none
 }
@@ -211,12 +211,12 @@
     min-height: 0 !important;
     max-width: 100% !important;
     transform: none !important;
-    font-family: var(--font-ui) !important;
-    font-size: 15px !important;
+    font-family: var(--font-ui);
+    font-size: 0.9375rem !important;
     line-height: 1.45 !important
 }
 .dw-4 .mcv h1, .dw-4 .mcv h2, .dw-4 .mcv h3, .dw-4 .mcv .lh-title, .dw-4 .mcv .lh-title * {
-    font-size: 18px !important;
+    font-size: 1.125rem !important;
     color: var(--navy) !important
 }
 .dw-4 .mcv table {
@@ -289,7 +289,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-behind);
     background: var(--hospital-seal) no-repeat center 190px/min(640px,72%);
     opacity: .16;
     pointer-events: none
@@ -332,14 +332,14 @@
 .dw-4 .rc-row-acts{display:flex;gap:6px;flex-wrap:wrap}
 .dw-4 .rc-row-acts>a{text-decoration:none}
 .dw-4 .rc-only-poster figure:has([data-sheet="card"]),.dw-4 .rc-only-card figure:has([data-sheet="poster"]){display:none}
-.dw-4 .rc-tick{display:flex;gap:10px;align-items:center;min-height:var(--control-height);font-size:14px;font-weight:600}
+.dw-4 .rc-tick{display:flex;gap:10px;align-items:center;min-height:var(--control-height);font-size:.875rem;font-weight:600}
 .dw-4 .rc-tick input{width:20px;height:20px}
 .dw-4 .rc-id-other{display:grid;gap:10px;margin-top:12px;max-width:640px}
 .dw-4 .rc-find{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
-.dw-4 .rc-find label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin:0}
+.dw-4 .rc-find label{display:flex;flex-direction:column;gap:4px;font-size:0.8125rem;font-weight:600;margin:0}
 .dw-4 .rc-find input{min-height:var(--control-height);width:100%}
-.dw-4 .rc-pick-field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;min-width:0}
-.dw-4 .rc-pick{display:flex;flex-direction:column;gap:4px;max-width:360px;margin:0 auto 12px;font-size:13px;font-weight:700}
+.dw-4 .rc-pick-field{display:flex;flex-direction:column;gap:4px;font-size:0.8125rem;font-weight:600;min-width:0}
+.dw-4 .rc-pick{display:flex;flex-direction:column;gap:4px;max-width:360px;margin:0 auto 12px;font-size:0.8125rem;font-weight:700}
 .dw-4 .rc-pick select{min-height:var(--control-height);font:inherit;font-weight:400}
 .dw-4 .rc-phone{max-width:360px;margin:0 auto;border:8px solid var(--text);border-radius:28px;background:var(--canvas);padding:14px;box-sizing:border-box}
 .dw-4 .rc-phone .rc-phone-card{padding:0;margin:0;overflow:hidden}
@@ -348,8 +348,8 @@
 .dw-4 .rc-screen-head{font-size:22px}
 .dw-4 .rc-screen-call{font-size:clamp(34px,8vw,64px);font-weight:700}
 .dw-4 .rc-screen-where{font-size:20px}
-.dw-4 .rc-screen-next{margin-top:18px;font-size:18px}
-.dw-4 .rc-screen-earlier{margin-top:8px;font-size:15px;color:var(--sidebar-muted)}
+.dw-4 .rc-screen-next{margin-top:18px;font-size:1.125rem}
+.dw-4 .rc-screen-earlier{margin-top:8px;font-size:0.9375rem;color:var(--sidebar-muted)}
 .dw-4 .rc-screen-links{margin-top:12px}
 .dw-4 .rc-pv-note{margin:0 auto;text-align:center;color:var(--text)}
 .dw-4 .rc-sheet-host{display:contents}
@@ -380,3 +380,5 @@
 .dw-4 [data-reception-charts]{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1100px){.dw-4 [data-reception-charts]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.dw-4 [data-reception-charts]{grid-template-columns:minmax(0,1fr)}}
+/* Visual pass 19 Dec: a KPI tile that opens a list is a link, but the drawing shows its words plain (no underline); focus ring stays. */
+.dw-4 a.cx-kpi,.dw-4 a.cx-kpi *,.dw-4 .cx-kpi a{text-decoration:none}

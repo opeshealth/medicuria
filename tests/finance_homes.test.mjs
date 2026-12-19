@@ -57,7 +57,8 @@ test("cashier home: the drawn blocks in order, one primary action, and the only 
  const at=order.map(k=>html.indexOf(k));assert.ok(at.every(i=>i>=0),order.filter((k,i)=>at[i]<0).join());assert.deepEqual([...at].sort((a,b)=>a-b),at);
  assert.equal((html.match(/data-finance-chart=/g)||[]).length,1);
  const nav=html.slice(html.indexOf("data-home-actions"),html.indexOf("</nav>"));assert.equal((nav.match(/data-primary="true"/g)||[]).length,1);
- assert.match(html,/To collect, by category/);assert.match(html,/18,000\sFCFA/);assert.match(html,/5,000\sFCFA/);assert.match(html,/Take payment/);
+// Updated 2026-12-19: amounts are grouped by a narrow space in both languages, as drawn ("5 000 FCFA"; lib/billing-and-cashier/format.ts).
+ assert.match(html,/To collect, by category/);assert.match(html,/18\s000\sFCFA/);assert.match(html,/5\s000\sFCFA/);assert.match(html,/Take payment/);
  assert.match(html,/Your shift is closed/,"no open shift of mine is an alert");
  assert.match(html,/The unpaid bills do not say which service they are for/,"no category in the read: said, not invented");
  assert.match(html,/list-rows/);
@@ -132,7 +133,7 @@ test("cashier home: next to pay is one row per patient with the drawn service ch
  const plain=cashier({...base,unpaid:R({total:3,items})});
  const next=plain.slice(plain.indexOf('data-finance-card="next"'),plain.indexOf('data-finance-card="shift"'));
  assert.equal((next.match(/<tr>/g)||[]).length-1,2,"two patients, one row each (plus the header row)");
- assert.match(next,/Laboratory[\s\S]*Pharmacy[\s\S]*14,000\sFCFA/,"both services of patient A, balance summed");
+ assert.match(next,/Laboratory[\s\S]*Pharmacy[\s\S]*14\s000\sFCFA/,"both services of patient A, balance summed");
  assert.match(next,/<svg/,"each service chip has its drawn icon");
  assert.match(plain,/3 bills/,"no emergency field in the read: the figure keeps the bill count");
  assert.doesNotMatch(plain,/Emergency|emergency patient/,"no patient is marked an emergency without the read saying so");

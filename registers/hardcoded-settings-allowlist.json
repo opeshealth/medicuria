@@ -4061,6 +4061,62 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Time zone choices offered in the hospital settings form (reference list to choose from)."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+   "kind": "currency",
+   "text": "FCFA",
+   "count": 4,
+   "category": "validation_bound",
+   "reason": "Shipped default of the registered M19 setting currency_display_names (XAF/XOF shown as FCFA, Cameroon practice); administrators change it in Billing setup."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Shipped default of the registered M19 setting currency_display_names (XAF/XOF shown as FCFA, Cameroon practice); administrators change it in Billing setup."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+   "kind": "currency",
+   "text": "XOF",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Shipped default of the registered M19 setting currency_display_names (XAF/XOF shown as FCFA, Cameroon practice); administrators change it in Billing setup."
+  },
+  {
+   "file": "apps/web/components/hr/people/StaffFile.tsx",
+   "kind": "duration",
+   "text": "7*86_400_000",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Length of a calendar week (7 days) for the roster week view; not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/hr/people/source.ts",
+   "kind": "duration",
+   "text": "EXPIRY_FALLBACK_DAYS=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of facility setting hr_expiry_warning_days, used only until the setting is read."
+  },
+  {
+   "file": "apps/web/lib/hr/proxy-policy.test.mjs",
+   "kind": "duration",
+   "text": "expiringWithinDays=90",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test query string checking the proxy passes the parameter through; not a real value."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/ReadQueries.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=3650",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound on the look-ahead a list request may ask for (ten years); limits what a hospital may choose."
   }
  ]
 }

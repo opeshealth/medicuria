@@ -1,12 +1,12 @@
 {
   "catalog": {
     "G-S01": "/ui/catalog/workspace/sign-in",
-    "G-S02": "/ui/catalog/workspace/mfa-and-account-recovery",
+    "G-S02": "/ui/catalog/workspace/forgot-pin",
     "G-S03": "/ui/catalog/workspace/facility-role-and-shift-selection",
     "G-S04": "/ui/catalog/workspace/role-home-and-task-hub",
     "G-S05": "/ui/catalog/workspace/global-patient-search",
     "G-S06": "/ui/catalog/workspace/personal-settings-and-accessibility",
-    "G-S07": "/ui/catalog/workspace/session-lock-and-reauthentication",
+    "G-S07": "/ui/catalog/workspace/session-locked",
     "G-S08": "/ui/catalog/workspace/access-denied-and-access-request",
     "G-S09": "/ui/catalog/workspace/emergency-access-request",
     "G-S10": "/ui/catalog/workspace/connectivity-and-service-interruption",

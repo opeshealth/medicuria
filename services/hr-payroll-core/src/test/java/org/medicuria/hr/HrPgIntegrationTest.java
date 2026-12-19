@@ -411,6 +411,34 @@ class HrPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.payroll_runs"));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_hr.payroll_lines WHERE net<>gross-total_deductions"));
  }
+ @Test void employerChargesComeFromTheRuleSetLeaveNetUnchangedAndAreRefusedToOtherRolesAndFacilities(){
+  activeStaff("S1","400000");
+  Map<String,Object> rules=new LinkedHashMap<>(synthRules());
+  List<Map<String,Object>> comps=new ArrayList<>(synthRulesComponents());
+  comps.add(Map.of("code","SYNTH_ER_SOCIAL","kind","EMPLOYER_CONTRIBUTION","type","PERCENT_OF_GROSS","rate","0.10","cap","30000"));
+  comps.add(Map.of("code","SYNTH_ER_FIXED","kind","EMPLOYER_CONTRIBUTION","type","FIXED","amount","1000"));
+  rules.put("components",comps);
+  Map<String,Object> r=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2026-01-01"),rules,"SYNTHETIC test fixture, not a statutory instrument"))));
+  ok(payroll.decideRuleSet(rulesChecker,k(),id(r),new PayrollService.Decision(ver(r),true,null)));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),openPeriod())));
+  // gross 450000, net 389000 exactly as without employer components; employer = min(45000,30000) + 1000 = 31000
+  assertEquals(0,new BigDecimal("389000").compareTo((BigDecimal)run.get("totalNet")));
+  assertEquals(0,new BigDecimal("31000").compareTo((BigDecimal)run.get("totalEmployerCharges")));
+  @SuppressWarnings("unchecked") Map<String,Object> line=((List<Map<String,Object>>)payroll.getRun(prep,id(run)).get("lines")).get(0);
+  assertEquals(0,new BigDecimal("31000").compareTo((BigDecimal)line.get("employerCharges")));
+  // the stored hash covers the employer figure and still verifies at approval
+  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET total_employer_charges=0 WHERE id=?",id(run)),"employer total is immutable");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_lines SET employer_charges=0"),"lines are append-only");
+  // wrong role is refused; another facility sees no run
+  assertEquals("permission_denied",code(()->payroll.getRun(a(UUID.randomUUID(),Perm.STAFF_READ),id(run))));
+  assertEquals("permission_denied",code(()->payroll.listRuns(a(UUID.randomUUID(),Perm.STAFF_READ),null,0,10)));
+  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  assertEquals("not_found",code(()->payroll.getRun(elsewhere,id(run))));
+  assertEquals(0,((Number)payroll.listRuns(elsewhere,null,0,10).get("total")).intValue());
+ }
+ @SuppressWarnings("unchecked") List<Map<String,Object>> synthRulesComponents(){return (List<Map<String,Object>>)synthRules().get("components");}
  @Test void rulesAreVersionedApprovedInDataNeverHardCoded(){
   activeStaff("S1","400000");UUID p=openPeriod();
   assertEquals("rules_not_approved",code(()->payroll.calculate(prep,k(),p)),"no approved rules => no payroll, no assumed rates");
@@ -1423,5 +1451,80 @@ class HrPgIntegrationTest {
   assertEquals(s2,admin.queryForObject("SELECT staff_id FROM medicuria_hr.roster_shifts WHERE id=?",UUID.class,shift));
   assertEquals("invalid_transition",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(done),true,null))),"a decision is final");
   assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM medicuria_hr.roster_swap_requests"));
+ }
+ @Test void readOnlyHrListsAreScopedRefuseTheWrongRoleAndWriteNothing()throws Exception{
+  UUID s1=activeStaff("RL01","500000");
+  // a fixed-term contract ending in 30 days
+  Map<String,Object> p=body(ok(staff.onboard(officer,k(),new OnboardRequest("RL02","GivenRL02","FamilyRL02",dept,pos,HIRE,"STANDARD",null))));
+  Map<String,Object> ch=body(ok(staff.requestChange(officer,k(),id(p),new ChangeRequest(ver(p),"ACTIVATE",HIRE,"start",null,null))));
+  ok(staff.decideChange(manager,k(),id(ch),new StaffService.Decision(ver(ch),true,null)));
+  LocalDate today=LocalDate.ofInstant(clock.now,ZoneOffset.UTC);
+  Map<String,Object> c=body(ok(staff.draftContract(officer,k(),id(p),new ContractRequest(EMP,CTRY,CUR,"MONTHLY","300000",pos,HIRE,today.plusDays(30)))));
+  ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
+  // badge, credential, roster with overtime and a revision, one attendance import
+  ok(staff.issueBadge(officer,k(),s1));
+  ProfileService profile=new ProfileService(db);
+  Actor doctor=a(k(),Perm.SELF_PROFILE);
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",doctor.id(),s1);
+  var lic=body(ok(profile.addMyCredential(doctor,k(),new ProfileService.CredentialRequest("LICENCE","Nursing licence","L-9","Council",LocalDate.parse("2025-01-01"),today.plusDays(20),"File 9"))));
+  ok(profile.decideCredential(manager,k(),id(lic),new ProfileService.CredentialDecision(ver(lic),true,null)));
+  UUID tpl=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("RLD","07:00",480)))));
+  LocalDate d=today.plusDays(3);
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d,d))));
+  ok(time.authorizeOvertime(rosterRev,k(),id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(tpl,s1,d,true)))))));
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(ver(ro)))));
+  Map<String,Object> pub=body(ok(time.review(rosterRev,k(),id(ro),new TimeService.Decision(ver(sub),true,null))));
+  ok(time.revise(rosterMgr,k(),id(ro),new TimeService.Transition(ver(pub))));
+  Instant in=Instant.parse("2026-10-05T07:00:00Z");
+  ok(time.importBatch(attendance,k(),new ImportRequest(List.of(new AttendanceRequest(s1,LocalDate.parse("2026-10-05"),in,in.plus(Duration.ofHours(8)),"IMPORT","RL-0001")))));
+
+  long audits=admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events",Long.class);
+  Actor hr=a(k(),Perm.STAFF_READ,Perm.ROSTER_READ,Perm.ATTENDANCE_REVIEW);
+  assertEquals(2L,((Number)staff.listContracts(hr,null,null,null,0,25).get("total")).longValue());
+  var ending=staff.listContracts(hr,null,null,90,0,25);
+  assertEquals(1L,((Number)ending.get("total")).longValue());
+  @SuppressWarnings("unchecked") Map<String,Object> e0=((List<Map<String,Object>>)ending.get("items")).getFirst();
+  assertEquals(id(p),id(Map.of("id",e0.get("staffId"))));
+  assertFalse(e0.containsKey("baseAmount"),"pay is shown only to COMP_READ");
+  @SuppressWarnings("unchecked") Map<String,Object> paid=((List<Map<String,Object>>)staff.listContracts(officer,null,null,90,0,25).get("items")).getFirst();
+  assertTrue(paid.containsKey("baseAmount"));
+  assertEquals(0L,((Number)staff.listContracts(hr,null,null,10,0,25).get("total")).longValue(),"30 days out is outside a 10-day window");
+  assertEquals(1L,((Number)staff.listCredentials(hr,null,"LICENCE,REGISTRATION","VERIFIED",30,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)staff.listCredentials(hr,null,"QUALIFICATION",null,null,0,25).get("total")).longValue());
+  var badges=staff.listBadges(hr,"ISSUED",0,25);
+  assertEquals(1L,((Number)badges.get("total")).longValue());
+  @SuppressWarnings("unchecked") Map<String,Object> b0=((List<Map<String,Object>>)badges.get("items")).getFirst();
+  assertNotNull(b0.get("issuedAt"));assertFalse(b0.containsKey("badgeHash"),"the badge hash is never served");
+  var link=staff.accountLink(hr,s1);
+  assertEquals(true,link.get("linked"));assertFalse(link.containsKey("userRef"));
+  assertEquals(false,staff.accountLink(hr,id(p)).get("linked"));
+  assertEquals(1L,((Number)time.listRosterRevisions(hr,null,null,0,25).get("total")).longValue());
+  var imports=time.listAttendanceImports(hr,0,25);
+  assertEquals(1L,((Number)imports.get("total")).longValue());
+  @SuppressWarnings("unchecked") Map<String,Object> i0=((List<Map<String,Object>>)imports.get("items")).getFirst();
+  assertEquals(1L,((Number)i0.get("records")).longValue());assertEquals(0L,((Number)i0.get("skipped")).longValue());
+  assertEquals(1L,((Number)time.listOvertime(hr,s1,"AUTHORIZED",0,25).get("total")).longValue(),"the published shift was authorised");
+  assertEquals(1L,((Number)time.listOvertime(hr,s1,"REQUESTED",0,25).get("total")).longValue(),"the revision copies the flag but not the authorisation");
+  assertEquals(audits,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events",Long.class),"reads write nothing");
+
+  // the wrong role is refused
+  Actor payrollOnly=a(k(),Perm.PAYROLL_READ);
+  assertEquals("permission_denied",code(()->staff.listContracts(payrollOnly,null,null,null,0,25)));
+  assertEquals("permission_denied",code(()->staff.listCredentials(payrollOnly,null,null,null,null,0,25)));
+  assertEquals("permission_denied",code(()->staff.listBadges(payrollOnly,null,0,25)));
+  assertEquals("permission_denied",code(()->staff.accountLink(payrollOnly,s1)));
+  assertEquals("permission_denied",code(()->time.listRosterRevisions(payrollOnly,null,null,0,25)));
+  assertEquals("permission_denied",code(()->time.listAttendanceImports(payrollOnly,0,25)));
+  assertEquals("permission_denied",code(()->time.listOvertime(payrollOnly,null,null,0,25)));
+
+  // another facility sees nothing
+  Actor elsewhere=new Actor(k(),cell,k(),hr.grants());
+  assertEquals(0L,((Number)staff.listContracts(elsewhere,null,null,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)staff.listCredentials(elsewhere,null,null,null,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)staff.listBadges(elsewhere,null,0,25).get("total")).longValue());
+  assertEquals("not_found",code(()->staff.accountLink(elsewhere,s1)));
+  assertEquals(0L,((Number)time.listRosterRevisions(elsewhere,null,null,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)time.listAttendanceImports(elsewhere,0,25).get("total")).longValue());
+  assertEquals(0L,((Number)time.listOvertime(elsewhere,null,null,0,25).get("total")).longValue());
  }
 }

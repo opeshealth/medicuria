@@ -2,8 +2,8 @@
 /**
  * "My work" of the five ward roles of 14-wards-maternity.html (Ward nurse, Ward manager, Ward doctor, Midwife, Admissions clerk), drawn as the
  * drawing does: welcome block with three big buttons, four count tiles, the role's main list, then "Beds used by ward" and "Needs attention".
- * Beds, patients and overdue rounds are read from the bed board (occupancy and board reads). Requests waiting for a bed, discharges to authorise
- * and women in labour have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
+ * Beds, patients and overdue rounds are read from the bed board (occupancy and board reads); discharges to authorise from M04 adt/outcomes and
+ * vital-sign alerts from M06 observation alerts. Requests waiting for a bed and women in labour have no service that lists them yet: their tiles keep the drawn place and show "—" with one honest line. Nothing is made up.
  */
 import {Baby,Bed,BedDouble,Clock,DoorOpen,HeartPulse,Play,UserPlus,Users} from "lucide-react";
 import Link from "next/link";
@@ -47,6 +47,24 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   setWards(ws);setBeds(all);setPhase("ready");
  },[]);
  useEffect(()=>{void load();},[load]);
+/* M06 unresolved observation alerts of the facility and M04 outcomes awaiting a second person. Each read is optional: a refusal or a failure
+    keeps the drawn line saying so, never an empty list or a zero. */
+ const [alerts,setAlerts]=useState<{alertId:string;patientId:string;kind:string;reason:string|null}[]|"off"|null>(null);
+ const [toAuthorise,setToAuthorise]=useState<number|null>(null);
+ useEffect(()=>{
+  let live=true;
+  void (async()=>{
+   try{
+    const r=await fetch("/api/clinical/observation-governance/alerts",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
+    const j=r.status===200?await r.json().catch(()=>null):null;
+    if(live)setAlerts(Array.isArray(j?.items)?j.items.filter((a:{alertId?:unknown;patientId?:unknown})=>typeof a?.alertId==="string"&&typeof a?.patientId==="string"):"off");
+   }catch{if(live)setAlerts("off");}
+   const o=await bff<{items:unknown[]}>("beds","GET","outcomes-pending");
+   if(live)setToAuthorise(o.ok&&Array.isArray(o.data?.items)?o.data.items.length:null);
+  })();
+  return()=>{live=false;};
+ },[]);
+ const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
  const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
@@ -78,7 +96,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
    {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:"—",tone:"warn",href:screenPath("M04-S03")},
-   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:"—",tone:"warn",href:screenPath("M04-S07")}]}/>
+   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
   <Stack>
    {m?<Card id="wh-labour" title={w("In labour")}><Table caption={w("In labour")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={[]}/><Empty>{reason(pick(l,"Labour","Le travail"))}</Empty></Card>
    :c?<Card id="wh-wait" title={w("Waiting for a bed")}><Table caption={w("Waiting for a bed")} cols={[w("Patient"),w("Ward asked"),w("Reason"),""]} rows={[]}/><Empty>{reason(pick(l,"The list of admission requests","La liste des demandes d'admission"))}</Empty></Card>
@@ -86,8 +104,9 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
-     {overdue.length===0?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
-     <NotConnected lang={l} why={pick(l,"Vital-sign alerts are not listed by a service yet; only overdue rounds are shown.","Les alertes de constantes ne sont pas encore listées par un service ; seules les tournées en retard sont affichées.")}/>
+     {overdue.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
+     {Array.isArray(alerts)&&alerts.slice(0,8).map(a=><DueRow key={a.alertId} title={patientLabel(alertWho[a.patientId],l)} sub={pick(l,"Vital-sign alert","Alerte de constantes")+(a.reason?" · "+a.reason:"")}/>)}
+     {alerts==="off"&&<NotConnected lang={l} why={pick(l,"Vital-sign alerts could not be read for your role; only overdue rounds are shown.","Les alertes de constantes n'ont pas pu être lues pour votre rôle ; seules les tournées en retard sont affichées.")}/>}
     </Card>
    </Grid2>
   </Stack></>);

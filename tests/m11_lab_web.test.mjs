@@ -31,13 +31,14 @@ test("the laboratory BFF allows exactly the documented routes", () => {
  for (const [path,ops] of Object.entries(spec.paths)) for (const method of Object.keys(ops)) {
   const concrete=path.slice(base.length).replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED");
   // the instrument/LIS submission route is server-to-server only and must not be reachable from the browser (PA-14)
-  if (concrete==="results/submissions") { assert.ok(!lab.policy("POST",concrete)&&!lab.policy("GET",concrete),"server-to-server route closed"); continue; }
+  // the GET (analyser results waiting for review) is a read the laboratory screen makes
+  if (concrete==="results/submissions"&&method==="post") { assert.ok(!lab.policy("POST",concrete),"server-to-server route closed"); continue; }
   assert.ok(lab.policy(method.toUpperCase(),concrete), method+" "+concrete);
   assert.ok(!lab.policy(method==="get"?"POST":"GET",concrete)||concrete==="orders"||concrete==="config/TEST"||concrete==="order-flow-settings"||concrete==="qc-runs"||concrete==="analyzers"||concrete==="lab-settings", "method confusion on "+concrete);
   if (method==="get") gets++; else posts++;
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
- assert.equal(gets,27);
+ assert.equal(gets,28);
  assert.equal(posts,32);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);

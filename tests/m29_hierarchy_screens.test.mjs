@@ -69,7 +69,8 @@ test("screens are mounted on the canonical routes and proxied read-only",()=>{
  const slot=proxy.slice(proxy.indexOf("proxy slot M29 begin"),proxy.indexOf("proxy slot M29 end"));
  assert.match(slot,/M29\\\/hierarchy/);assert.match(slot,/impact/);
  // The hierarchy and impact routes stay read-only; the only write of the slot is the hospital areas list (tests/hospital_areas.test.mjs).
- assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)"]);
+ // Updated 2026-12-19: the emergency status and casualty commands of the drawn emergency screens are also posted here (6ab07df7d).
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
 });
 
 test("the settings screens leave navigation to the shell and use the shared state messages",()=>{

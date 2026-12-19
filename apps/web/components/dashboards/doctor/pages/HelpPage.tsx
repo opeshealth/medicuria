@@ -13,15 +13,16 @@ import {ArrowLeft,ArrowRight,CircleHelp,LifeBuoy,Send,ListChecks} from "lucide-r
 import {DrawnCard,DrawnHead} from "../DrawnPage";
 import {NotConnected,drawnMore} from "../DrawnMore";
 import {pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
+import {useFacilityProfile} from "../../../../lib/facility-profile";
 
 const TEXT={
  en:{title:"Help",line:"How to do common tasks",back:"Back",howTo:"How to",open:"Open guide",stuck:"Still stuck?",
   stuckText:"Contact the hospital IT help desk. Never send patient details by personal email or chat.",describe:"Describe the problem",send:"Send to support",
-  notBuilt:"Not built yet: messages to support cannot be sent from here yet.",phoneNotYet:"The support telephone line is not a hospital setting yet, so it is not shown.",
+  notBuilt:"Not built yet: messages to support cannot be sent from here yet.",phoneNotYet:"No support telephone line is set in the hospital profile yet.",
   offlineNotYet:"Not built yet: the app cannot yet keep your work on this device without a connection. Follow the hospital's downtime procedure."},
  fr:{title:"Aide",line:"Comment faire les tâches courantes",back:"Retour",howTo:"Comment faire",open:"Ouvrir le guide",stuck:"Toujours bloqué ?",
   stuckText:"Contactez l’assistance informatique de l’hôpital. N’envoyez jamais de données patient par e-mail ou messagerie personnels.",describe:"Décrivez le problème",send:"Envoyer au support",
-  notBuilt:"Pas encore construit : les messages au support ne peuvent pas encore être envoyés d’ici.",phoneNotYet:"La ligne téléphonique du support n’est pas encore un paramètre de l’hôpital : elle n’est pas affichée.",
+  notBuilt:"Pas encore construit : les messages au support ne peuvent pas encore être envoyés d’ici.",phoneNotYet:"Aucune ligne téléphonique de support n’est encore saisie dans le profil de l’hôpital.",
   offlineNotYet:"Pas encore construit : l’application ne peut pas encore garder votre travail sur cet appareil sans connexion. Suivez la procédure de panne de l’hôpital."},
 } as const;
 /** The drawn topics, in the drawn order, and the page each one opens (shown as a link only when the person may open it). */
@@ -36,6 +37,7 @@ export const HELP_TOPICS=[
 export function HelpPage({lang:asked}:{lang?:Lang}){
  const lang=usePageLang(asked),t=TEXT[lang],open=useOpenable(),id=useId();
  const [text,setText]=useState("");
+ const phone=useFacilityProfile().values.phone;
  return <div className={drawnMore.page} data-drawn-help="">
   <DrawnHead icon={CircleHelp} title={t.title} line={t.line} id="hp-title" actions={<button type="button" className="button-secondary" onClick={()=>window.history.back()}><ArrowLeft aria-hidden="true"/>{t.back}</button>}/>
   <div className={k.two}>
@@ -46,7 +48,7 @@ export function HelpPage({lang:asked}:{lang?:Lang}){
    </DrawnCard>
    <DrawnCard icon={LifeBuoy} title={t.stuck} titleId="hp-stuck-h">
     <p className={k.muted}>{t.stuckText}</p>
-    <NotConnected>{t.phoneNotYet}</NotConnected>
+    {phone?<p className={k.muted}><a href={"tel:"+phone.replace(/\s+/g,"")}>{phone}</a></p>:<NotConnected>{t.phoneNotYet}</NotConnected>}
     <label htmlFor={id+"-describe"}>{t.describe}</label>
     <textarea id={id+"-describe"} rows={4} maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/>
     <p><button type="button" className="button-primary" disabled aria-describedby={id+"-why"}><Send aria-hidden="true"/>{t.send}</button></p>

@@ -156,6 +156,20 @@ class SchedulingConcurrencyIsolationIntegrationTest{
   assertNull(store.page(actor("m02:read"),"resources",50,null).get("nextCursor"),"the last page carries no cursor");
  }
 
+ @Test void appointmentPageCarriesSlotStartAndServiceAndStaysScoped(){
+  UUID res=resource(),s=slot(res,7200);UUID p=proof();
+  UUID a=id(store.book(actor("m02:book"),key(),new Booking(PATIENT,p,s)));
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)store.page(actor("m02:read"),"appointments",100,null).get("items");
+  var row=items.stream().filter(r->a.toString().equals(String.valueOf(r.get("id")))).findFirst().orElseThrow();
+  assertNotNull(row.get("starts_at"),"When column");assertNotNull(row.get("ends_at"));
+  assertEquals(res.toString(),String.valueOf(row.get("resource_id")));
+  assertEquals(admin.queryForObject("SELECT resource_code FROM medicuria_schedule.resources WHERE id=?",String.class,res),row.get("resource_code"),"Service column");
+  assertNull(row.get("patient_ref"),"patient linkage only with m02:read_patient");
+  @SuppressWarnings("unchecked") var strangerItems=(List<Map<String,Object>>)store.page(stranger("m02:read"),"appointments",100,null).get("items");
+  assertTrue(strangerItems.stream().noneMatch(r->a.toString().equals(String.valueOf(r.get("id")))),"another cell or facility sees none of it");
+  code("permission_denied",()->store.page(actor("m02:book"),"appointments",10,null));
+ }
+
  @Test void boundedListsRejectUnknownCollectionsAndOversizedLimits(){
   code("invalid_collection",()->store.list(actor("m02:read"),"patient_proofs",10));
   code("invalid_collection",()->store.list(actor("m02:read"),"audit_events",10));

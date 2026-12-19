@@ -149,7 +149,10 @@ test("programme workspace slugs are readable and unique within their area",()=>{
 test("programme areas are addressed in words; an abbreviated saved link only redirects",async()=>{
  const {canonicalRedirect,programmeAreaPaths}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
  const base="apps/web/app/workforce/programmes";
- const folders=readdirSync(join(root,base)).filter(name=>statSync(join(root,base,name)).isDirectory()).sort();
+ // Updated 2026-12-19: the drawn programmes menu (0ffed1cb5) adds Help, Notifications, Reports and Settings as plain-word pages next to the areas.
+ const SHARED_PAGES=["help","notifications","reports","settings"];
+ for(const name of SHARED_PAGES)assert.deepEqual(addressProblems([["programmes "+name,"/workforce/programmes/"+name]]),[],name);
+ const folders=readdirSync(join(root,base)).filter(name=>statSync(join(root,base,name)).isDirectory()&&!SHARED_PAGES.includes(name)).sort();
  assert.deepEqual(folders,["exchange","health-financing","malaria","surveillance","universal-health-coverage"]);
  assert.deepEqual({...programmeAreaPaths},{fin:"health-financing",mal:"malaria",sur:"surveillance",uhc:"universal-health-coverage"});
  const areas=[...read("apps/web/lib/programmes/pages.ts").match(/const programmePages=(.*) as const;/)[1].matchAll(/\["([^"]+)",/g)].map(m=>m[1]).sort();
@@ -212,6 +215,10 @@ test("pages that take an identifier in their address only render behind a readab
   if(file==="apps/web/app/workforce/hospital-areas/[area]/page.tsx"){assert.match(read(file),/if\(!codeFromSlug\(area\)\)notFound\(\);/,file);continue;}
   // 2026-12-13: a stock request is addressed by its readable number (/workforce/stock-requests/REQ-0207); the page refuses anything else first.
   if(file==="apps/web/app/workforce/stock-requests/[requestNo]/page.tsx"||file==="apps/web/app/workforce/stores/requests/[requestNo]/page.tsx"){assert.match(read(file),/requestNoParam\(\(await params\)\.requestNo\)/,file);continue;}
+  // 2026-12-19: drawing 16 gives the blood bank Reports, Settings and Help plain-word addresses on this page (0ffed1cb5); every other value is
+  // an old screen code that only redirects, and anything else is refused first.
+  if(file==="apps/web/app/workforce/blood-bank/[screen]/page.tsx"){const src=read(file);
+   assert.match(src,/const EXTRA=\["reports","settings","help"\] as const;/,file);assert.match(src,/if\(!\(SCREEN_IDS as readonly string\[\]\)\.includes\(screen\)\)notFound\(\);\s*redirect\(screenPath\(screen\)\);/,file);continue;}
   if(Object.hasOwn(rewritten,file)){if(rewritten[file]!=="workstation")assert.ok(config.includes(rewritten[file]+":"),file);continue;}
   // A one-record page sits under its work area's readable address; the record reference is the only variable part and the
   // server guard rejects a malformed one before anything renders or is read (components/record-detail/guard.ts).

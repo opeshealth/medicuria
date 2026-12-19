@@ -2824,7 +2824,18 @@
   "labelEn": "Name shown for each currency code on screens and printouts",
   "labelFr": "Nom affiché pour chaque code de devise à l'écran et sur les impressions",
   "type": "CODES",
-  "default": [],
+  "default": [
+   {
+    "code": "XAF",
+    "en": "FCFA",
+    "fr": "FCFA"
+   },
+   {
+    "code": "XOF",
+    "en": "FCFA",
+    "fr": "FCFA"
+   }
+  ],
   "allowed": "1 to 40 entries of ISO 4217 currency code (3 capital letters) with an English and a French name",
   "scope": "facility",
   "ownerService": "operations-core",
@@ -2835,7 +2846,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships empty: a currency with no entry is shown by its ISO 4217 code.",
+  "basis": "How the hospital names its money (for example the ISO code XAF shown as FCFA), on billing screens and printed invoices and receipts, in the language of the screen or print. Ships with XAF and XOF shown as FCFA (Cameroon and CEMAC/UEMOA practice, as drawn); any other currency with no entry is shown by its ISO 4217 code.",
   "web": {
    "read": "/api/billing-and-cashier/proxy/settings",
    "valuePath": "settings.key=currency_display_names.value"
@@ -4087,6 +4098,98 @@
   "basis": "hr-payroll-core reads the M02 zone (cached one minute); MEDICURIA_HR_FACILITY_ZONE is only the fallback when M02 is not connected.",
   "web": {
    "read": "/api/scheduling/proxy/facility/settings"
+  }
+ },
+ {
+  "key": "hr_expiry_warning_days",
+  "module": "M24",
+  "labelEn": "Days ahead the HR home warns of contracts ending and licences expiring",
+  "labelFr": "Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",
+  "type": "INTEGER",
+  "default": 90,
+  "min": 1,
+  "max": 3650,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Three months' notice is common HR practice for renewing contracts and professional licences; each hospital sets its own.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "pay_day_of_month",
+  "module": "M24",
+  "labelEn": "Day of the month salaries are paid",
+  "labelFr": "Jour du mois où les salaires sont payés",
+  "type": "INTEGER",
+  "default": 28,
+  "min": 1,
+  "max": 31,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Month-end pay is usual practice in Cameroon; day 28 exists in every month. Each employer sets its own.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "payroll_cutoff_day",
+  "module": "M24",
+  "labelEn": "Last day of the month on which changes are taken into that month's pay",
+  "labelFr": "Dernier jour du mois où les changements entrent dans la paie du mois",
+  "type": "INTEGER",
+  "default": 20,
+  "min": 1,
+  "max": 31,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Common payroll practice: changes close about a week before pay day so the run can be checked and approved.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "thirteenth_month_enabled",
+  "module": "M24",
+  "labelEn": "Pay a 13th month (1 = yes, 0 = no)",
+  "labelFr": "Verser un 13e mois (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Not required by the Cameroon Labour Code; paid only where the employer's collective agreement or contract grants it.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
   }
  },
  {

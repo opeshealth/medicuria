@@ -179,7 +179,7 @@ public class PayrollService {
    UUID runId=UUID.randomUUID();
    int runNo=db.jdbc.queryForObject("SELECT coalesce(max(run_no),0)+1 FROM medicuria_hr.payroll_runs WHERE period_id=?",Integer.class,periodId);
    List<Object[]> lines=new ArrayList<>();List<String[]> hashRows=new ArrayList<>();
-   BigDecimal totalGross=BigDecimal.ZERO,totalNet=BigDecimal.ZERO;
+   BigDecimal totalGross=BigDecimal.ZERO,totalNet=BigDecimal.ZERO,totalEmployer=BigDecimal.ZERO;
    for(Map<String,Object> s:staff){
     UUID sid=(UUID)s.get("id");
     // Each worked minute once: the union of the period's approved intervals, less any time an earlier work date already covers.
@@ -207,14 +207,14 @@ public class PayrollService {
      line=Domain.calculate(spec,(String)s.get("currency"),(String)s.get("payBasis"),(BigDecimal)s.get("baseAmount"),new PeriodInputs(worked,ot,unpaid,workingDays,adj));
     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.get("staffNumber")));}
     List<Map<String,Object>> items=line.items().stream().map(i->m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString())).toList();
-    lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,s.get("contractId"),line.currency(),line.gross(),line.totalDeductions(),line.net(),db.encode(items)});
-    hashRows.add(new String[]{sid.toString(),s.get("contractId").toString(),canonical(line.gross()),canonical(line.net())});
-    totalGross=totalGross.add(line.gross());totalNet=totalNet.add(line.net());
+    lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,s.get("contractId"),line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
+    hashRows.add(hashRow(sid,s.get("contractId"),line.gross(),line.net(),line.employerCharges()));
+    totalGross=totalGross.add(line.gross());totalNet=totalNet.add(line.net());totalEmployer=totalEmployer.add(line.employerCharges());
    }
    String hash=Domain.batchHash(periodId,(String)rule.get("rulesHash"),hashRows);
-   db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,1,true)",
-    runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,hash,a.id());
-   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
+   db.jdbc.update("INSERT INTO medicuria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,total_employer_charges,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,?,1,true)",
+    runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,totalEmployer,hash,a.id());
+   db.jdbc.batchUpdate("INSERT INTO medicuria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,employer_charges,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
    db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString()));
    return new Reply(201,runView(runId,false));
   });
@@ -228,7 +228,7 @@ public class PayrollService {
  }
  Map<String,Object> runView(UUID id,boolean withLines){
   Map<String,Object> r=new LinkedHashMap<>(db.one("SELECT * FROM medicuria_hr.payroll_runs WHERE id=?",id));
-  if(withLines)r.put("lines",db.rows("SELECT l.id,l.staff_id,s.staff_number,s.family_name,s.given_name,l.currency,l.gross,l.total_deductions,l.net,l.breakdown FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? ORDER BY s.staff_number",id));
+  if(withLines)r.put("lines",db.rows("SELECT l.id,l.staff_id,s.staff_number,s.family_name,s.given_name,l.currency,l.gross,l.total_deductions,l.net,l.employer_charges,l.breakdown FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? ORDER BY s.staff_number",id));
   return r;
  }
  public Reply submit(Actor a,UUID cmd,UUID id,Transition t){
@@ -241,12 +241,18 @@ public class PayrollService {
    return new Reply(200,runView(id,false));
   });
  }
+ /** One batch-hash row. Employer charges join the row only when non-zero, so runs calculated before V505 (all 0) keep their stored hash. */
+ static String[] hashRow(Object staffId,Object contractId,BigDecimal gross,BigDecimal net,BigDecimal employer){
+  return employer==null||employer.signum()==0
+   ?new String[]{staffId.toString(),contractId.toString(),canonical(gross),canonical(net)}
+   :new String[]{staffId.toString(),contractId.toString(),canonical(gross),canonical(net),"ER:"+canonical(employer)};
+ }
  /** Recomputes the batch hash from the stored lines; a mismatch means the lines were altered after calculation. */
  private String storedHash(Map<String,Object> run){
   Map<String,Object> rs=db.one("SELECT rules_hash FROM medicuria_hr.rule_sets WHERE id=?",run.get("ruleSetId"));
   List<String[]> rows=new ArrayList<>();
-  for(Map<String,Object> l:db.rows("SELECT staff_id,contract_id,gross,net FROM medicuria_hr.payroll_lines WHERE run_id=?",run.get("id")))
-   rows.add(new String[]{l.get("staffId").toString(),l.get("contractId").toString(),canonical((BigDecimal)l.get("gross")),canonical((BigDecimal)l.get("net"))});
+  for(Map<String,Object> l:db.rows("SELECT staff_id,contract_id,gross,net,employer_charges FROM medicuria_hr.payroll_lines WHERE run_id=?",run.get("id")))
+   rows.add(hashRow(l.get("staffId"),l.get("contractId"),(BigDecimal)l.get("gross"),(BigDecimal)l.get("net"),(BigDecimal)l.get("employerCharges")));
   return Domain.batchHash((UUID)run.get("periodId"),((String)rs.get("rulesHash")).trim(),rows);
  }
  /** A run calculated before V005 that summed overlapping approved attendance; it must be rejected or reversed and recalculated. */
@@ -300,7 +306,7 @@ public class PayrollService {
    String f=" FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.pay_periods p ON p.id=r.period_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
-   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.batch_hash,r.prepared_by,r.approved_by,r.version"+f+w+
+   return db.pageOf(db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,p.employer_code,p.country_code,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges,r.batch_hash,r.prepared_by,r.approved_by,r.version"+f+w+
     " ORDER BY p.period_start DESC,r.run_no DESC LIMIT ? OFFSET ?",args),page,size,total);
   });
  }
@@ -327,7 +333,7 @@ public class PayrollService {
   */
  Map<String,Object> variance(Map<String,Object> run){
   Map<String,Object> period=db.one("SELECT employer_code,country_code,period_start FROM medicuria_hr.pay_periods WHERE id=?",run.get("periodId"));
-  List<Map<String,Object>> prev=db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net FROM medicuria_hr.payroll_runs r "+
+  List<Map<String,Object>> prev=db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net,r.total_employer_charges FROM medicuria_hr.payroll_runs r "+
    "JOIN medicuria_hr.pay_periods p ON p.id=r.period_id WHERE p.employer_code=? AND p.country_code=? AND p.period_start<? AND r.status IN ('APPROVED','RECONCILED') "+
    "ORDER BY p.period_start DESC,r.run_no DESC LIMIT 1",period.get("employerCode"),period.get("countryCode"),Date.valueOf((String)period.get("periodStart")));
   if(prev.isEmpty())return m("basis","NO_EARLIER_APPROVED_RUN","previousRunId",null);

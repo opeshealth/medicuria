@@ -23,6 +23,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^order-flow-settings$"),
  new RegExp("^qc-runs$"),
  new RegExp("^analyzers$"),
+ // GET only: the analyser results waiting for review (read-only). POSTing a submission stays server-to-server (PA-14).
+ new RegExp("^results/submissions$"),
  new RegExp("^reports/(?:today|week|month)$"),
  new RegExp("^lab-settings$"),
 ];

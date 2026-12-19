@@ -7,7 +7,10 @@ const GET_ROUTES = [
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`, "roster-swaps",
  "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
- `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`
+ `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
+ // read-only lists for the drawn HR screens
+ "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
+ "visitors/on-site", "visitors/blocked"
 ].map(re);
 const POST_ROUTES = [
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
@@ -28,7 +31,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to"]);
+const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to", "kind", "expiringWithinDays"]);
 export function safeQuery(search: URLSearchParams, path?: string): URLSearchParams | null {
  const out = new URLSearchParams();
  if(path&&(path.startsWith("gate/")||/^staff\/[^/]+\/badge(?:\/revoke)?$/.test(path)))return search.size===0?out:null;

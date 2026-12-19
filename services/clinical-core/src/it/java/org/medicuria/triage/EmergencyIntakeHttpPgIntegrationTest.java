@@ -90,6 +90,10 @@ final class EmergencyIntakeHttpPgIntegrationTest {
    var o=call("POST",P,tok("OTHER"),body(cmd,"WALK_IN"));assertEquals(201,o.statusCode(),o.body());
    assertEquals(fac2.toString(),str("SELECT home_facility_id::text FROM patient_master_index WHERE patient_id=?",UUID.fromString(field(o.body(),"patientId"))));
    assertNotEquals(patient.toString(),field(o.body(),"patientId"));
+   // language is optional for emergency intake only: absent is stored as not recorded (null), never the staff screen language
+   var nl=call("POST",P,tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"arrivalMode\":\"AMBULANCE\",\"birthInformation\":\"UNKNOWN\"}");
+   assertEquals(201,nl.statusCode(),nl.body());
+   assertEquals(1L,count("SELECT count(*) FROM patient_registration_demographics WHERE patient_id=? AND preferred_language IS NULL",UUID.fromString(field(nl.body(),"patientId"))),"language not recorded");
   }finally{server.stop(0);}
  }
 
@@ -109,6 +113,9 @@ final class EmergencyIntakeHttpPgIntegrationTest {
    assertEquals(400,call("POST",P,tok("NURSE"),body(UUID.randomUUID(),"walk_in")).statusCode());
    assertEquals(400,call("POST",P,tok("NURSE"),"{\"commandId\":\"not-a-uuid\",\"arrivalMode\":\"WALK_IN\",\"birthInformation\":\"UNKNOWN\",\"language\":\"en\"}").statusCode());
    assertEquals(400,call("POST",P,tok("NURSE"),"{\"arrivalMode\":\"WALK_IN\",\"birthInformation\":\"UNKNOWN\",\"language\":\"en\"}").statusCode(),"commandId required");
+   for(String lang:List.of("de","EN","","english"))
+    assertEquals(400,call("POST",P,tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"arrivalMode\":\"WALK_IN\",\"birthInformation\":\"UNKNOWN\",\"language\":\""+lang+"\"}").statusCode(),"bad language "+lang);
+   assertEquals(400,call("POST",P,tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"arrivalMode\":\"WALK_IN\",\"birthInformation\":\"UNKNOWN\",\"language\":1}").statusCode(),"language must be a string");
    assertEquals(400,call("POST",P,tok("NURSE"),"{").statusCode());
    assertEquals(415,call("POST",P,tok("NURSE"),base0,"Content-Type","text/plain").statusCode());
    assertEquals(405,call("GET",P,tok("NURSE"),null).statusCode());

@@ -113,7 +113,7 @@
 /* Seal and glass home (drawn 17 December 2026, SHARED-STYLE .mc-glass): the hospital seal behind the home, the cards as flat glass: no blur, no shadow.
    Only the home carries it; the colour mix keeps text at the same contrast over the faint seal. Not printed. */
 .glass{position:relative;isolation:isolate}
-.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
 .glass section[id^="triage-"],.glass [data-critical-alerts] li{background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
 .glass table td,.glass table th{background-color:transparent}
 @media print{.glass::before{display:none}}

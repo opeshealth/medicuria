@@ -7,7 +7,7 @@
  * Flat: 1px borders, no shadow, no gradient. Controls 44px desktop, 48px phone.
  */
 .glass{position:relative;isolation:isolate}
-.glass::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.glass::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
 .glass .gl{background-color:rgba(255,255,255,.55)}
 .glass table td,.glass table th{background-color:transparent}
 @media print{.glass::before{display:none}}

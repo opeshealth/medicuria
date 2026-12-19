@@ -123,7 +123,7 @@ export function RunDetail({id}:{id:string}){
    {label:t("c.gross"),value:r.totalGross!==undefined?`${showMoney(r.totalGross,lang)} ${c}`:"—",icon:Banknote},
    {label:t("run.netToPay"),value:`${showMoney(r.totalNet,lang)} ${c}`,icon:Wallet,tone:"ok"},
    {label:t("run.staffPaid"),value:r.staffCount,icon:Users},
-   {label:t("run.employerCharges"),value:"—",icon:Building2},
+   {label:t("run.employerCharges"),value:r.totalEmployerCharges!==undefined?`${showMoney(r.totalEmployerCharges,lang)} ${c}`:"—",icon:Building2},
   ]}/>
   {warnings.length>0&&<DwCard title={t("run.checkBefore")}><Timeline items={warnings.map(w=>({what:w}))} empty=""/></DwCard>}
   <DwCard title={hrt("pa.var.title")}>
@@ -185,7 +185,7 @@ export function RunLine({runId,lineId}:{runId:string;lineId:string}){
  const c=cur(line)||cur(r),name=[line.familyName,line.givenName].filter(Boolean).join(" ");
  const paid=["APPROVED","RECONCILED"].includes(r.status);
  const rows:PayRow[]=[
-  ...line.breakdown.map((b,i)=>({key:`b${i}`,search:b.code,plain:[],cells:[b.code,`${b.kind==="EARNING"?"":"− "}${showMoney(b.amount,lang)}`]})),
+  ...line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=>({key:`b${i}`,search:b.code,plain:[],cells:[b.code,`${b.kind==="EARNING"?"":"− "}${showMoney(b.amount,lang)}`]})),
  ];
  return <>
   <Crumb label={`${t("run.payroll")} ${runPeriod(r)}`} href={payHref("runs",r.id)} id={name}/>

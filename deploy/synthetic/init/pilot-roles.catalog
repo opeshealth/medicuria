@@ -118,7 +118,7 @@ dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
 identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:attribute-code-decide,patient:attribute-read
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
-labtech|clinical||lab:amend
+labtech|clinical||lab:amend,nursing_task:read
 # Portal staff sign in through the workforce session and exchange it for the portal audience. m37:inbox is only the smallest workforce grant that opens a session (own inbox).
 # Account activation needs three different people: portalsupport invites, portalverifier verifies, portalactivator activates (the database refuses the same person twice).
 portalsupport|operations||m37:inbox
@@ -289,8 +289,8 @@ itadmin|privacy||m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m37:inbox
 gateattendant|operations||m37:inbox
-labtech|operations||m37:inbox
-pharmacist|operations||m37:inbox
+labtech|operations||m37:inbox,m22:read
+pharmacist|operations||m37:inbox,m21:read,m22:read
 pharmacist|clinical||m22:request
 # Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).
 storesapprover|operations||m21:read
@@ -309,3 +309,5 @@ portalstaffphone|clinical||patient:read
 selfcheckin|portal||m18:read
 selfcheckin|clinical||patient:read
 midwife|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
+# 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
+pharmacychecker|content||m30:formulary_read

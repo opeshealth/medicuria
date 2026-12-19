@@ -8,12 +8,13 @@ import {enumLabel} from "../../../lib/hr/i18n";
 import {fullName,runPeriod} from "./data";
 import type {Line,Run} from "./data";
 
+const EMPLOYER="EMPLOYER_CONTRIBUTION";
 const cur=(r:{currency?:string})=>String(r.currency??"").trim();
 const m=(lang:Lang,v:string|null|undefined,c:string)=>v===null||v===undefined?null:`${showMoney(v,lang)}${c?" "+c:""}`;
 
 export function payslipDoc(lang:Lang,run:Run,line:Line):PreviewContent{
  const c=cur(line)||cur(run);
- const earn=line.breakdown.filter(b=>b.kind==="EARNING"),ded=line.breakdown.filter(b=>b.kind!=="EARNING");
+ const earn=line.breakdown.filter(b=>b.kind==="EARNING"),ded=line.breakdown.filter(b=>b.kind==="DEDUCTION");
  return {title:`${pt(lang,"doc.payslip")} · ${runPeriod(run)} · ${line.staffNumber}`,sections:[
   {heading:pt(lang,"doc.employee"),rows:[[pt(lang,"doc.name"),fullName(line)],[pt(lang,"doc.number"),line.staffNumber],[pt(lang,"doc.period"),runPeriod(run)],[pt(lang,"doc.runNo"),String(run.runNo)]]},
   {heading:pt(lang,"doc.earnings"),rows:earn.map(b=>[b.code,m(lang,b.amount,c)] as [string,string|null])},
@@ -37,6 +38,7 @@ export function componentsDoc(lang:Lang,run:Run):PreviewContent|null{
  const lines=run.lines??[];
  const by=new Map<string,{kind:string;code:string;values:string[]}>();
  for(const l of lines)for(const b of l.breakdown){
+  if(b.kind===EMPLOYER)continue; // employer charges are paid by the hospital, not taken from the payslip
   const k=b.kind+"|"+b.code,e=by.get(k);
   if(e)e.values.push(b.amount);else by.set(k,{kind:b.kind,code:b.code,values:[b.amount]});
  }

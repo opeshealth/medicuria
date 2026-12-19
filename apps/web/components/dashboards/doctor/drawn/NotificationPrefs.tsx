@@ -3,8 +3,7 @@
  * Per-type notification delivery choices (M37, V519): one toggle per ordinary notification type; urgent and critical are
  * always on and have no toggle. Read and written through the person's own preferences endpoint
  * (GET/PUT /api/operations/connectors/M37/notification-preferences, m37:inbox; types with no stored row are enabled).
- * NOTE for integration: the operations BFF allow-list does not yet include this route (it allows the older channel
- * preferences path) — the calls are wired here and will refuse with route_denied until that one-line BFF addition lands.
+ * The operations proxy allows the path (app/api/operations/proxy, m37TypePreferences); the doctor job holds m37:inbox through clinician.
  */
 import {useEffect,useState} from "react";
 import {Save} from "lucide-react";

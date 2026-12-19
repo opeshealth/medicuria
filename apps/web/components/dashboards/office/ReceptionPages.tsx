@@ -631,7 +631,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const nameOf=(r:SRow)=>r.patient_ref?names[r.patient_ref]||"—":"—";
  const W:Record<string,string>={REQUESTED:t.requested,CONFIRMED:t.confirmed,ARRIVED:t.arrivedS,FULFILLED:t.completed,CANCELLED:t.cancelled,NO_SHOW:t.missed,
   WAITING:t.waiting,OFFERED:t.offered,BOOKED:t.booked,EXPIRED:t.expired,OPEN:t.openS,BLOCKED:t.blocked};
- const tone=(s:string):"ok"|"warn"|"info"|"off"=>["ARRIVED","FULFILLED","OPEN"].includes(s)?"ok":["CONFIRMED","BOOKED"].includes(s)?"info":["CANCELLED","BLOCKED","EXPIRED"].includes(s)?"off":"warn";
+ const tone=(s:string):"ok"|"warn"|"info"|"off"=>["ARRIVED","FULFILLED","OPEN","CONFIRMED","BOOKED"].includes(s)?"ok":["CANCELLED","BLOCKED","EXPIRED"].includes(s)?"off":"warn"; // drawing 4: Confirmed is green like Arrived (visual pass 19 Dec)
  const badge=(s:string)=><Pill tone={tone(s)}>{W[s]??s}</Pill>;
  const live=(r:SRow)=>r.status==="REQUESTED"||r.status==="CONFIRMED",isToday=(r:SRow)=>!!r.starts_at&&facilityDay(new Date(r.starts_at),ctx.timeZone)===today;
  const btn=(route:string,label:string,icon:LucideIcon,primary?:boolean,body:object={})=>{const I=icon;

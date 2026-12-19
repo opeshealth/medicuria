@@ -1,0 +1,61 @@
+"use client";
+import {useEffect,useState} from "react";
+import {bff,uuid} from "../../../../lib/clinical-bff";
+
+/**
+ * Reads of the drawn emergency workspace that come from services other than the triage queue:
+ *  - outcomes proposed and waiting for a second person (M04 adt/outcomes, through the beds proxy),
+ *  - how stays ended over a window of days (M04 adt/throughput/{days}),
+ *  - provisional identities left to complete (M01 registry provisional-worklist).
+ * The server decides who may read each; a refusal is "denied" and a failure "unavailable", never an empty list or a zero.
+ */
+export type EdRead<T>=T|"denied"|"unavailable"|null;
+export type PendingOutcome={outcomeId:string;encounterId:string;patientId:string;outcome:string;reason:string;proposedAt:string;ownProposal:boolean};
+export type Throughput={admissions:number|null;discharged:number|null;deceased:number|null;transfersOut:number|null};
+export type Provisional={patientId:string;reason:string;recordedAt:string};
+
+const phaseOf=(status:number)=>status===401||status===403?"denied" as const:"unavailable" as const;
+const int=(v:unknown)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:null;
+
+export function usePendingOutcomes(on:boolean):EdRead<PendingOutcome[]>{
+ const [v,setV]=useState<EdRead<PendingOutcome[]>>(null);
+ useEffect(()=>{
+  if(!on)return;let live=true;
+  void bff<{items:PendingOutcome[]}>("beds","GET","outcomes-pending").then(r=>{
+   if(!live)return;
+   if(!r.ok){setV(phaseOf(r.status));return;}
+   setV(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId))?r.data.items:"unavailable");
+  });
+  return()=>{live=false;};
+ },[on]);
+ return v;
+}
+
+export function useThroughput(on:boolean,days:number):EdRead<Throughput>{
+ const [v,setV]=useState<EdRead<Throughput>>(null);
+ useEffect(()=>{
+  if(!on||!Number.isInteger(days)||days<1||days>90)return;let live=true;
+  void bff<{facility?:Record<string,unknown>}>("beds","GET","throughput/"+days).then(r=>{
+   if(!live)return;
+   if(!r.ok){setV(phaseOf(r.status));return;}
+   const f=r.data?.facility;
+   setV(f&&typeof f==="object"?{admissions:int(f.admissions),discharged:int(f.discharged),deceased:int(f.deceased),transfersOut:int(f.transfersOut)}:"unavailable");
+  });
+  return()=>{live=false;};
+ },[on,days]);
+ return v;
+}
+
+export function useProvisional(on:boolean):EdRead<Provisional[]>{
+ const [v,setV]=useState<EdRead<Provisional[]>>(null);
+ useEffect(()=>{
+  if(!on)return;let live=true;
+  void bff<{items:Provisional[]}>("registry","GET","provisional-worklist").then(r=>{
+   if(!live)return;
+   if(!r.ok){setV(phaseOf(r.status));return;}
+   setV(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId))?r.data.items:"unavailable");
+  });
+  return()=>{live=false;};
+ },[on]);
+ return v;
+}

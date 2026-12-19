@@ -8,5 +8,5 @@ export const dynamic="force-dynamic";
 export async function generateMetadata(){return recordTitle({en:"Stock item",fr:"Article en stock"});}
 export default async function StockItemPage({params}:{params:Promise<{itemId:string}>}){
  const id=await guardRecordPage("stockItem",(await params).itemId);
- return <><OperationsItemDetail kind="stockItem" itemId={id}/><Stock360 kind="item" shown={["over"]} money={(await loadShellState()).stockAccounts===true}/></>;
+ return <><OperationsItemDetail kind="stockItem" itemId={id}/><Stock360 kind="item" itemId={id} shown={["over"]} money={(await loadShellState()).stockAccounts===true}/></>;
 }

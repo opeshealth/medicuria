@@ -271,7 +271,7 @@ export function BenchList({id,list,action,onOpen,tools,after,drawn}:{id:string;l
   {key:"accession",label:t.accession,render:row=><span className={css.accession}>{s(row.accessionNo)}</span>},
   {key:"patient",label:t.patient,render:row=><OpenPatient name={patientName(row.patientId)} open={onOpen&&(()=>onOpen(row))}/>},
   {key:"tests",label:t.tests,render:row=>testNames(row.testCodes)},
-  {key:"type",label:t.specimenType,render:row=>plainCode(s(row.specimenTypeCode))||"—"},
+  {key:"type",label:t.specimenType,render:row=>plainCode(s(row.specimenTypeCode),lang)||"—"},
   {key:"priority",label:t.priority,render:row=><PriorityBadge code={row.priority}/>},
   {key:"received",label:t.received,render:row=><Waiting since={row.receivedAt}/>},
   {key:"action",label:t.action,render:row=><div className={css.rowActions}>{action(row)}</div>},

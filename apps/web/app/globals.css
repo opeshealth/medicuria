@@ -62,7 +62,7 @@
  /* Layers: the ONE stacking scale, lowest to highest. Never a raw z-index number in a stylesheet.
     sticky (table heads, sticky form actions) < menu (dropdowns, popovers) < bar (sticky top bar) < drawer < modal < toast < tooltip < skip link.
     The skip link is highest so a focused "Skip to content" is never hidden under the bar or a dialog (WCAG 2.4.11). */
- --layer-base:0;--layer-sticky:10;--layer-menu:30;--layer-bar:40;--layer-drawer-backdrop:45;--layer-drawer:50;
+ --layer-behind:-1;--layer-base:0;--layer-inset:2;--layer-inset-top:3;--layer-sticky:10;--layer-menu:30;--layer-bar:40;--layer-drawer-backdrop:45;--layer-drawer:50;
  --layer-modal-backdrop:60;--layer-modal:70;--layer-toast:80;--layer-tooltip:85;--layer-skip:90;
  /* Older --z-* names: aliases of the scale above. */
  --z-base:var(--layer-base);--z-sticky:var(--layer-sticky);--z-dropdown:var(--layer-menu);--z-drawer-backdrop:var(--layer-drawer-backdrop);--z-drawer:var(--layer-drawer);

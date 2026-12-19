@@ -22,7 +22,7 @@ import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
-import {Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {Bars,Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
 import {FinancePostingButton} from "./StockFinancePosting";
@@ -577,7 +577,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "stores-and-bins" && <RestrictedAreasPanel lang={lang}/>}
   {page === "suppliers" && <SupplierPerformancePanel lang={lang}/>}
   {page === "reports" && <KpiPanel lang={lang}/>}
-  {page === "reports" && <div className={css.grid}>{([["Ordered by supplier", "Commandé par fournisseur"], ["On time delivery, %", "Livraison à temps, %"], ["By department", "Par service"]] as const).map(([en, frw]) => <section key={en} className={css.card} aria-label={lang === "fr" ? frw : en}><div className={css.cardHead}><h2>{lang === "fr" ? frw : en}</h2></div><p className={css.line} role="status">{(lang === "fr" ? "Non connecté : aucun service ne donne encore ce graphique." : "Not connected: no service gives this chart yet.")}</p></section>)}</div>}
+  {page === "reports" && <ReportCharts lang={lang}/>}
   {page === "suppliers" && <p className={css.line}><Link className={css.link} href="/workforce/stores/supplier-returns">{lang === "fr" ? "Retours fournisseurs : tous les fournisseurs" : "Supplier returns: all suppliers"}<ArrowRight aria-hidden="true"/></Link> · <Link className={css.link} href="/workforce/procurement/contracts">{lang === "fr" ? "Contrats : tous les fournisseurs" : "Contracts: all suppliers"}<ArrowRight aria-hidden="true"/></Link></p>}
   <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>
   {spec.cards?.map((c, i) => <p key={c} className={css.line} role="status">{c}: {page === "reports" ? w.noValue : w.partial}</p>)}
@@ -964,6 +964,27 @@ function RestrictedAreasPanel({lang}: {lang: Lang}) {
  </section>;
 }
 /** Supplier performance from recorded receipts (on-time stays honest: no due dates are recorded). */
+/** The drawn Reports charts: Ordered by supplier (purchase orders per supplier, GET M21 office orders) and By department (requisitions
+ * per cost centre, GET M21 office requisitions), both m21:read. On-time delivery stays "Not connected": no order records a due date. */
+function ReportCharts({lang}: {lang: Lang}) {
+ const fr = lang === "fr";
+ const [orders, setOrders] = useState<Read>({state: "loading"});
+ const [reqs, setReqs] = useState<Read>({state: "loading"});
+ useEffect(() => { let live = true; void Promise.all([readRows(BUY + "orders?limit=100"), readRows(BUY + "requisitions?limit=100")]).then(([o, r]) => { if (live) { setOrders(o); setReqs(r); } }); return () => { live = false; }; }, []);
+ const str = (v: unknown) => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+ const tally = (rows: Row[], key: (r: Row) => string): [string, number][] => { const m = new Map<string, number>(); for (const r of rows) { const k = key(r) || (fr ? "Non indiqué" : "Not given"); m.set(k, (m.get(k) ?? 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10); };
+ const body = (read: Read, title: string, key: (r: Row) => string) => read.state === "loading" ? <p className={css.line} role="status">{fr ? "Chargement…" : "Loading…"}</p>
+  : read.state === "failed" ? <p className={css.line} role="status">{fr ? "Ce graphique n’a pas pu être lu. Cela ne signifie pas qu’il est vide." : "This chart could not be read. This does not mean it is empty."}</p>
+  : read.rows.length === 0 ? <p className={css.line} role="status">{fr ? "Aucune donnée enregistrée." : "Nothing recorded yet."}</p>
+  : <Bars label={title} data={tally(read.rows, key)}/>;
+ const card = (en: string, frw: string, node: ReactNode) => <section key={en} className={css.card} aria-label={fr ? frw : en}><div className={css.cardHead}><h2>{fr ? frw : en}</h2></div>{node}</section>;
+ return <div className={css.grid}>
+  {card("Ordered by supplier", "Commandé par fournisseur", body(orders, fr ? "Commandé par fournisseur" : "Ordered by supplier", r => str(r.supplierTitle) || str(r.supplierRef)))}
+  {card("On time delivery, %", "Livraison à temps, %", <p className={css.line} role="status">{fr ? "Non connecté : aucune commande n’enregistre de date de livraison prévue." : "Not connected: no order records a due delivery date yet."}</p>)}
+  {card("By department", "Par service", body(reqs, fr ? "Par service" : "By department", r => str(r.costCentre)))}
+ </div>;
+}
+
 function SupplierPerformancePanel({lang}: {lang: Lang}) {
  const fr = lang === "fr";
  const L = fr ? {title: "Performance des fournisseurs (réceptions enregistrées)", supplier: "Fournisseur", complete: "Complet (accepté/reçu)", quality: "Problèmes qualité", returns: "Retours", onTime: "À temps"}

@@ -26,10 +26,11 @@ public final class FacilitySettings {
    // Cash counting at the cashier: the notes and coins of the hospital's currency, in minor units. No default: until set, nothing is assumed.
    SettingSpec.amounts("cash_denominations","Notes and coins counted at the cash desk, in the smallest currency unit",
     "Billets et pièces comptés à la caisse, dans la plus petite unité monétaire",1,1_000_000_000_000L),
-   // The name shown for a currency on screens and printouts (for example the code XAF shown as FCFA). Ships empty: a currency with no
-   // entry is shown by its code; nothing is assumed about how a hospital names its money.
+   // The name shown for a currency on screens and printouts. Ships with the CFA franc names used in Cameroon and the CEMAC/UEMOA zones
+   // (XAF and XOF shown as FCFA, as drawn); any other currency with no entry is shown by its code. Administrators change it in Billing setup.
    SettingSpec.codes("currency_display_names","Name shown for each currency code on screens and printouts",
-    "Nom affiché pour chaque code de devise à l'écran et sur les impressions",3,Set.of()),
+    "Nom affiché pour chaque code de devise à l'écran et sur les impressions",3,Set.of(),
+    "XAF","FCFA","FCFA","XOF","FCFA","FCFA"),
    // Charge capture (ChargeCaptureWorker): each run re-reads this many minutes of already-read clinical and pharmacy activity, so a service
    // recorded late is still billed. Capture is idempotent, so a longer window only re-reads; the floor is the value fixed in code before,
    // so a hospital can widen it but never make capture miss more.

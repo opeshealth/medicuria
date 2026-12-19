@@ -18,7 +18,7 @@ import {LoadFence,CONFIG_CODE,CONFIG_KINDS,CONFIG_PHASES,configKindLabel,errorTe
 type Entry={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string;createdBy?:string|null;approvedBy?:string|null};
 const base="/api/operations/proxy/M14/";
 const T={
- en:{title:"Theatre configuration",intro:"Each entry is proposed by one person and approved by a second person. Only approved entries appear on the theatre screens. Nothing is pre-filled.",
+ en:{title:"Theatre configuration",intro:"Chosen at installation; changed here afterwards. A second person approves.",
   loading:"Loading theatre configuration…",unavailable:"The theatre configuration could not be loaded. Nothing was changed.",retry:"Retry",refresh:"Refresh",
   denied:"Your role cannot view theatre configuration. Ask your administrator.",cannotChange:"Your role cannot change theatre configuration. Ask your administrator.",
   empty:"Nothing is configured yet. Before the theatre screens can be used, propose and have a second person approve:",missing:"Still needed before every theatre screen can be used:",
@@ -28,7 +28,7 @@ const T={
   codeHint:"Capital letters, digits and underscores, starting with a letter. It cannot be changed later.",badCode:"Use capital letters, digits and underscores, starting with a letter.",
   badLabel:"Enter both names (up to 200 characters).",choosePhase:"Choose the checklist phase.",chooseKind:"Choose the type.",
   saved:"Recorded.",notSaved:"Not recorded: ",choose:"Choose…",nameMissing:"Name not available",none:"Nothing in this list yet."},
- fr:{title:"Configuration du bloc opératoire",intro:"Chaque entrée est proposée par une personne et approuvée par une seconde personne. Seules les entrées approuvées apparaissent sur les écrans du bloc. Rien n’est pré-rempli.",
+ fr:{title:"Configuration du bloc opératoire",intro:"Choisis à l’installation ; modifiables ici avec approbation.",
   loading:"Chargement de la configuration du bloc…",unavailable:"La configuration du bloc n’a pas pu être chargée. Rien n’a été modifié.",retry:"Réessayer",refresh:"Actualiser",
   denied:"Votre rôle ne permet pas de voir la configuration du bloc. Adressez-vous à votre administrateur.",cannotChange:"Votre rôle ne permet pas de modifier la configuration du bloc. Adressez-vous à votre administrateur.",
   empty:"Rien n’est encore configuré. Avant d’utiliser les écrans du bloc, proposez puis faites approuver par une seconde personne :",missing:"Encore nécessaire avant que tous les écrans du bloc soient utilisables :",

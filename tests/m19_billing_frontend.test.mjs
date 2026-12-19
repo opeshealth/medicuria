@@ -76,9 +76,9 @@ test("clearance and the P11 receipt register: routes, states and the official ma
 });
 
 test("money is formatted and parsed exactly, with no floating point", () => {
- assert.equal(fmt.formatMinor(123456, 2, "XTS", "en"), "1,234.56 XTS");
+ assert.equal(fmt.formatMinor(123456, 2, "XTS", "en"), "1 234.56 XTS");
  assert.equal(fmt.formatMinor(5, 2), "0.05");
- assert.equal(fmt.formatMinor(1234567, 0), "1,234,567");
+ assert.equal(fmt.formatMinor(1234567, 0), "1 234 567");
  assert.equal(fmt.formatMinor(123456, 2, "", "fr"), "1 234,56");
  assert.equal(fmt.formatMinor(-5, 2), "-0.05");
  assert.equal(fmt.parseMajor("12.50", 2), 1250);
@@ -413,7 +413,7 @@ test("the currency name shown is the hospital's setting, else the ISO code; noth
  assert.equal(fmt.currencyDisplayName(null, "XAF", "en"), "XAF", "not read yet: the code");
  assert.equal(fmt.currencyDisplayName({settings: [{key: "currency_display_names", value: null}]}, "XAF"), "XAF", "never set: the code");
  const spec = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"), "utf8");
- assert.match(spec, /SettingSpec\.codes\("currency_display_names",[^;]*,3,Set\.of\(\)\)/, "a governed M19 setting that ships empty");
+ assert.match(spec, /SettingSpec\.codes\("currency_display_names",[^;]*,3,Set\.of\(\),\s*"XAF","FCFA","FCFA"/, "an M19 setting that ships XAF shown as FCFA");
  const ui = readFileSync(join(web, "components/billing-and-cashier/ui.tsx"), "utf8");
  assert.ok(ui.includes("formatMinor(minor,known,name,lang)") && ui.includes('call<unknown>("GET","settings"'), "every amount shows the hospital's name for its currency");
  for (const s of [readFileSync(join(web, "components/billing-and-cashier/Screens.tsx"), "utf8"), ui]) assert.ok(!/FCFA/.test(s), "FCFA is never hard-coded");

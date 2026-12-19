@@ -66,10 +66,12 @@ const converted=[
  "components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
+ assert.match(read("components/drawn-support/DualPreview.tsx"),/<InFrontDialog\b/);
  for(const file of converted){
   const src=read(file);
   assert.doesNotMatch(src,/<details\b/,file);
-  assert.match(src,/<InFront(Dialog|Disclosure)\b/,file);
+  // Updated 2026-12-19: the drawn two-view preview (DualPreview, itself an InFrontDialog) counts as in front (6ab07df7d).
+  assert.match(src,/<(?:InFront(Dialog|Disclosure)|DualPreview)\b/,file);
  }
  assert.match(read("components/surgery-and-theatre/M14Workbench.tsx"),/caseDialog\(caseRow&&details&&/);
  // Imaging: every opened request, booking, acquisition, study and report is shown in front (7 places).

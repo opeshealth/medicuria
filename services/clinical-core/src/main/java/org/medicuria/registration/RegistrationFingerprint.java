@@ -19,7 +19,7 @@ public final class RegistrationFingerprint {
    field(d,draft.legalName()==null?"<absent>":"<present>"+draft.legalName());
    field(d,draft.birthInformation().name());field(d,draft.dateOfBirth()==null?"":draft.dateOfBirth().toString());
    field(d,draft.estimatedAgeYears()==null?"":draft.estimatedAgeYears().toString());
-   field(d,draft.language());
+   field(d,draft.language()==null?"<absent>":draft.language());
    Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(key,"HmacSHA256"));return mac.doFinal(buf.toByteArray());
   }catch(Exception e){throw new IllegalStateException("Fingerprint unavailable",e);}
  }

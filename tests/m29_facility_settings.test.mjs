@@ -56,9 +56,11 @@ test("the operations proxy opens only the three profile routes and the read-only
  assert.ok(slot.includes(String.raw`const m29ProfileDisplay=/^M29\/facility-profile\/display$/;`)&&slot.includes("extraGet.push(m29ProfileDisplay)"));
  assert.equal(proxy.split("m29ProfileDisplay").length-1,2,"declared and opened for GET, nowhere else");
  // The only write of the slot is the hospital areas list (m29:settings_manage, checked by the service).
- assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)"]);
+ // Updated 2026-12-19: the emergency status and casualty commands of the drawn emergency screens are also posted here (6ab07df7d).
+ assert.deepEqual(slot.match(/extraPost\.push\([^)]*\)/g),["extraPost.push(m29Areas)",String.raw`extraPost.push(/^M29\/emergency-status$/,/^M29\/casualties$/,new RegExp("^M29/casualties/"+uuid+"/commands$")`]);
  assert.ok(slot.includes(String.raw`const m29Areas=/^M29\/hospital-areas$/;`));
- assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
+ // Updated 2026-12-19: per-type notification preferences are also saved with PUT (m37TypePreferences, cf543aaef).
+ assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
 });
 test("no clinical setting can be activated here and every form path is allowed by its proxy",async()=>{
  const policies={m19:(await load("apps/web/lib/billing-and-cashier/proxy-policy.ts")).isAllowed};

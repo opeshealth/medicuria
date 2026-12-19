@@ -7,7 +7,7 @@ import {call,type Failure,type Result} from "../../../lib/hr/client";
 import type {Collection,Role} from "../../../lib/hr/people/catalogue";
 import {col,hasStaff,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected} from "../../../lib/hr/people/source";
+import {isConnected,loadAccountLink,loadPersonAccount,loadPersonPay,loadPersonShifts,type PersonAccount,type PersonPay,type PersonShift} from "../../../lib/hr/people/source";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
@@ -39,6 +39,43 @@ function useLoaded<T>(path:string|null,deps:unknown[]){
   return()=>c.abort();
  },[path,...deps]);// eslint-disable-line react-hooks/exhaustive-deps
  return st;
+}
+
+function useAsync<T>(load:(signal:AbortSignal)=>Promise<Result<T>>,key:string){
+ const [st,setSt]=useState<{phase:"loading"|"ready"|"failed";data?:T;failure?:Failure}>({phase:"loading"});
+ useEffect(()=>{const c=new AbortController();setSt({phase:"loading"});
+  void load(c.signal).then(r=>{if(c.signal.aborted)return;setSt(r.ok?{phase:"ready",data:r.data}:{phase:"failed",failure:r});});
+  return()=>c.abort();},[key]);// eslint-disable-line react-hooks/exhaustive-deps
+ return st;
+}
+const hhmm=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false});};
+/** The person's shifts read from the latest rosters. days limits to the coming week; otherwise the month of today. */
+function PersonShifts({staffId,span}:{staffId:string;span:"week"|"month"}){
+ const {t,lang}=usePeople();
+ const d=useAsync<PersonShift[]>(sig=>loadPersonShifts(staffId,sig),staffId);
+ if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
+ if(d.phase==="failed")return <NotConnected reason={t("The rosters could not be read for this person (not allowed or not answered).","Les plannings n’ont pas pu être lus pour cette personne (non autorisé ou sans réponse).")}/>;
+ const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),span==="week"?now.getDate():1),end=span==="week"?new Date(start.getTime()+7*86_400_000):new Date(now.getFullYear(),now.getMonth()+1,1);
+ const list=(d.data??[]).filter(x=>{const a=Date.parse(x.startsAt);return a>=start.getTime()&&a<end.getTime();});
+ return list.length?<DwTable cols={[t("Date","Date"),t("Shift","Garde"),t("From","De"),t("To","À"),t("Overtime","Heures sup.")]} keys={list.map(x=>x.id)}
+  rows={list.map(x=>[fmtDate(x.startsAt.slice(0,10),lang),x.template||"—",hhmm(x.startsAt),hhmm(x.endsAt),x.overtime?t("Yes","Oui"):"—"])}/>:<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings pour cette période.")}</DwEmpty>;
+}
+function PersonPayCard({staffId}:{staffId:string}){
+ const {t}=usePeople();
+ const d=useAsync<PersonPay>(sig=>loadPersonPay(staffId,sig),staffId);
+ if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
+ if(d.phase==="failed")return <NotConnected reason={t("Pay lines are not shown: not allowed for your role or not answered.","Lignes de paie non affichées : non autorisé pour votre rôle ou sans réponse.")}/>;
+ const x=d.data;
+ return x?<DwKv rows={[[t("Run","Paie"),`${x.runRef} · ${x.runStatus}`],[t("Gross","Brut"),`${x.gross} ${x.currency}`],[t("Deductions","Retenues"),`${x.deductions} ${x.currency}`],[t("Net","Net"),`${x.net} ${x.currency}`]]}/>:<DwEmpty>{t("No line for this person in the latest run.","Aucune ligne pour cette personne dans la dernière paie.")}</DwEmpty>;
+}
+function PersonAccountCard({staffId}:{staffId:string}){
+ const {t,lang}=usePeople();
+ const d=useAsync<PersonAccount>(sig=>loadPersonAccount(staffId,sig),staffId);
+ if(d.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
+ if(d.phase==="failed")return <NotConnected reason={t("The payment account is not shown: not allowed for your role or not answered.","Le compte de paiement n’est pas affiché : non autorisé pour votre rôle ou sans réponse.")}/>;
+ const x=d.data;
+ return <>{x?<DwKv rows={[[t("Payment method","Mode de paiement"),x.method||"—"],[t("Account","Compte"),x.mask||"—"],[t("Status","Statut"),x.status],[t("Since","Depuis"),fmtDate(x.at,lang)]]}/>:<DwEmpty>{t("No payment account recorded.","Aucun compte de paiement enregistré.")}</DwEmpty>}
+  <NotConnected reason={t("CNPS and tax numbers are not served by the payroll service yet.","Les numéros CNPS et fiscal ne sont pas encore servis par le service de paie.")}/></>;
 }
 
 /** The person's live records of some lists, with Open and Add. Lists the service does not serve are named once under "Not connected". */
@@ -192,7 +229,7 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),fmtDate(s.hireDate,lang)],
      [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${credentials.find(c=>c.kind==="LICENCE").status} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
     b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
-   <DwCard title={t("Week of the roster","Semaine du planning")}><NotConnected reason={t("A person’s weekly shifts are not read from the HR service here yet. Open the weekly roster.","Les gardes de la semaine d’une personne ne sont pas encore lues ici. Ouvrez le planning de la semaine.")}/>{weekly}</DwCard></>;
+   <DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard></>;
   case "personal":return <>
    <Two a={<DwCard title={t("Identity","Identité")}><DwKv rows={[[t("Family name","Nom"),s.familyName],[t("Given name","Prénom"),s.givenName],[t("Languages","Langues"),join(...(contacts?.languages??[]))]]}/>
      <NotConnected reason={t("Sex, birth, nationality, identity card and marital status are not served by the HR service yet.","Sexe, naissance, nationalité, carte d’identité et situation familiale ne sont pas encore servis par le service RH.")}/></DwCard>}
@@ -219,14 +256,14 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
     <Btn label={t("Request a mission","Demander une mission")} icon={Plus} onClick={()=>p.openForm(createSpec(col("missions")!,env,{staffId:s.id}))}/>
     {(own||role==="officer"||role==="manager")&&s.status!=="TERMINATED"&&<Btn label={t("Start exit","Lancer le départ")} icon={DoorOpen} onClick={exit}/>}</Row></>;
   case "time":return <>
-   <Two a={<DwCard title={t("Week of the roster","Semaine du planning")}><NotConnected reason={t("A person’s weekly shifts are not read from the HR service here yet.","Les gardes de la semaine d’une personne ne sont pas encore lues ici.")}/>{weekly}</DwCard>}
-    b={<DwCard title={t("Month","Mois")}><NotConnected reason={t("The month view needs the published roster and approved leave of this person; neither is read here yet.","La vue du mois exige le planning publié et les congés approuvés de la personne ; ni l’un ni l’autre ne sont lus ici.")}/></DwCard>}/>
+   <Two a={<DwCard title={t("Week of the roster","Semaine du planning")}><PersonShifts staffId={s.id} span="week"/>{weekly}</DwCard>}
+    b={<DwCard title={t("Month","Mois")}><PersonShifts staffId={s.id} span="month"/><Balances id={s.id}/></DwCard>}/>
    {rc(t("Swaps, on-call and cover","Échanges, astreintes et remplacements"),["shifts","oncall","callbacks","cover","overtime","time-off","premiums","permissions"])}</>;
   case "attendance":return <><Attendance id={s.id} name={name} staffNo={s.staffNumber}/>{rc(t("Exceptions and follow-up","Anomalies et suivi"),["attendance","absences"])}</>;
   case "leave":return <><Balances id={s.id}/>{rc(t("Leave requests and plan","Demandes et plan de congés"),["leave","leave-plan"])}</>;
   case "pay":return <>
-   <Two a={<DwCard title={t("Monthly pay","Paie mensuelle")}><NotConnected reason={t("Pay lines of a person are not read from the HR service here. See Payroll.","Les lignes de paie d’une personne ne sont pas lues ici. Voir la Paie.")}/><Btn label={t("Payroll","Paie")} icon={icon("Calculator")} href={screenPath("M24-S05")}/></DwCard>}
-    b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><NotConnected reason={t("Account, CNPS and tax numbers are held back from this screen until the payroll service serves them.","Compte, numéros CNPS et fiscal : non affichés tant que le service de paie ne les sert pas.")}/></DwCard>}/>
+   <Two a={<DwCard title={t("Monthly pay","Paie mensuelle")}><PersonPayCard staffId={s.id}/><Btn label={t("Payroll","Paie")} icon={icon("Calculator")} href={screenPath("M24-S05")}/></DwCard>}
+    b={<DwCard title={t("Payment and registration","Paiement et immatriculation")}><PersonAccountCard staffId={s.id}/></DwCard>}/>
    <DwCard title={t("Payslips","Bulletins")}><NotConnected reason={t("Payslips are not served as a list yet.","Les bulletins ne sont pas encore servis en liste.")}/></DwCard>
    {rc(t("Advances, items and benefits","Avances, éléments et avantages"),["advances","adjustments","accounts","bonuses","claims","attachments","medical-cover","housing","transport","meals","payment-issues","cnps-registration"])}</>;
   case "training":return <><DwCard title={t("Training completed","Formations suivies")}><NotConnected reason={t("Past training is not stored by the HR service yet.","Les formations passées ne sont pas encore enregistrées par le service RH.")}/><ExtraButtons tab="training" env={env} p={p}/></DwCard>
@@ -240,8 +277,17 @@ function TabBody({tab,s,id,own,contacts,credentials,years,deptName,env,p,transfe
    <DwCard title={t("Print for this person","Imprimer pour cette personne")}><Row><Btn label={t("Staff card","Fiche individuelle")} icon={Printer} onClick={card}/><Btn label={t("Work certificate","Certificat de travail")} icon={Printer} onClick={()=>letter("cert")}/><Btn label={t("Employment attestation","Attestation d’emploi")} icon={Printer} onClick={()=>letter("attest")}/></Row></DwCard>
    {rc(t("Document requests and letters","Demandes de pièces et courriers"),["documents","letters","data-requests"])}</>;
   case "access":return <>
-   <DwCard title={t("Identifiers","Identifiants")}><DwKv rows={[[t("Staff ID","Matricule"),s.staffNumber],[t("Sign-in account","Compte de connexion"),"—"]]}/><NotConnected reason={t("Whether a sign-in account is linked is not read here yet.","L’état du compte de connexion n’est pas encore lu ici.")}/></DwCard>
+   <DwCard title={t("Identifiers","Identifiants")}><SignInLink staffId={s.id} staffNumber={s.staffNumber} t={t}/></DwCard>
    {rc(t("Accounts, access, cards, keys and equipment","Comptes, accès, cartes, clés et matériel"),["account-links","access","revocations","id-cards","keys","assets"])}</>;
   default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={[...(s.changes??[]),...(s.history??[])].map((h:any)=>({title:String(h.kind??h.changeKind??h.status??"—"),sub:fmtDate(String(h.effectiveDate??h.effectiveFrom??h.at??h.createdAt??"").slice(0,10),lang),note:h.reason?String(h.reason):undefined})).concat([{title:t("Hired","Embauche"),sub:fmtDate(s.hireDate,lang),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:fmtDate(s.hireDate,lang)}]}/>}</DwCard>;
  }
+}
+
+/** Whether the staff record is linked to a sign-in account (GET staff/{id}/account-link). */
+function SignInLink({staffId,staffNumber,t}:{staffId:string;staffNumber:string;t:(en:string,fr:string)=>string}){
+ const [d,setD]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";linked:boolean;pending:boolean}>({phase:"loading"});
+ useEffect(()=>{const ctl=new AbortController();void loadAccountLink(staffId,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",linked:r.data.linked,pending:r.data.request?.status==="REQUESTED"}:{phase:"failed"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});return()=>ctl.abort();},[staffId]);
+ const v=d.phase==="loading"?t("Loading…","Chargement…"):d.phase==="failed"?"—":d.linked?t("Linked","Relié"):d.pending?t("Not linked (request waiting)","Non relié (demande en attente)"):t("Not linked","Non relié");
+ return <><DwKv rows={[[t("Staff ID","Matricule"),staffNumber],[t("Sign-in account","Compte de connexion"),v]]}/>
+  {d.phase==="failed"&&<NotConnected reason={t("The sign-in link is not shown: not allowed for your role or not answered.","Le lien de connexion n’est pas affiché : non autorisé pour votre rôle ou sans réponse.")}/>}</>;
 }

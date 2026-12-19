@@ -5,7 +5,7 @@
  */
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
-export const ARRIVAL_MODES=Object.freeze(["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"]);
+export const ARRIVAL_MODES=Object.freeze(["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"]);
 export const BIRTH_INFORMATION=Object.freeze(["KNOWN","ESTIMATED_AGE","UNKNOWN"]);
 const required=["arrivalMode","birthInformation","commandId","language"];
 const optional=["dateOfBirth","estimatedAgeYears","legalName"];

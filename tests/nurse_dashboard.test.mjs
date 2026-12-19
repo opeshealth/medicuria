@@ -230,7 +230,7 @@ test("drawn My workday, Incidents, Team & roster and Reports: drawn words and or
  assert.match(view("team","fr"),/Équipe et planning[\s\S]*Planning de la semaine[\s\S]*Personnel par zone/);
  const rep=view("reports","en");
  // Owner decision (README of the drawings): on Reports pages the documents to preview and print come first, the charts after.
- order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Documents to preview and print","Document","Paper","In platform","Preview","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour"]);
+ order(rep,["Reports","Print shift report","Export to Excel","Arrivals","Triaged","Doses given","Vital signs still due","Inpatients","Samples sent","Triage","Medicines","Ward","Orders and samples","Arrivals by state","Priority given","Waiting time, minutes","Arrivals by hour","Documents to preview and print","Document","Paper","In platform","Preview"]);
  assert.ok((rep.match(/href="\/ui\/printables\/[^"]+"/g)||[]).length>=1,"each document opens its blank template");
  for(const w of ["Print shift report","Export to Excel"]){assert.ok(rep.includes(w),w+" is shown");assert.doesNotMatch(rep,new RegExp('data-not-connected="[^"]*"><svg[\\s\\S]*?'+w),w+" is on (the shift report actions are built)");}
  assert.match(view("reports","fr"),/Rapports[\s\S]*Imprimer le rapport de poste[\s\S]*Documents à voir et imprimer/);

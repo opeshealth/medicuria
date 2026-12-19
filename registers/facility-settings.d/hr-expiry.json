@@ -1,0 +1,21 @@
+[
+ {
+  "key": "hr_expiry_warning_days",
+  "module": "M24",
+  "labelEn": "Days ahead the HR home warns of contracts ending and licences expiring",
+  "labelFr": "Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",
+  "type": "INTEGER",
+  "default": 90,
+  "min": 1,
+  "max": 3650,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Three months' notice is common HR practice for renewing contracts and professional licences; each hospital sets its own."
+ }
+]

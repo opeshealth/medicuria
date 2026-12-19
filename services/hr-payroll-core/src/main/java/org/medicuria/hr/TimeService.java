@@ -10,6 +10,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain;
+import org.medicuria.hr.domain.ReadQueries;
 import org.medicuria.hr.domain.Domain.*;
 import org.medicuria.hr.gate.GateProof;
 
@@ -772,5 +773,67 @@ public class TimeService {
   a.require(Perm.LEAVE_READ);
   return db.scoped(a,()->m("leaveTypes",db.rows("SELECT id,code,paid,accrual_per_month,max_balance FROM medicuria_hr.leave_types ORDER BY code"),
    "holidays",db.rows("SELECT holiday_date,name FROM medicuria_hr.holidays ORDER BY holiday_date")));
+ }
+
+ // ---------------------------------------------------------------- read-only lists (no writes, facility scoped by RLS)
+ private static final Set<String> ROSTER_STATUSES=Set.of("DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED");
+ /** Roster revisions: every roster after its first revision, with who reviewed it and the note. Cover between colleagues is GET roster-swaps. */
+ public Map<String,Object> listRosterRevisions(Actor a,UUID department,String status,int page,int size){
+  a.require(Perm.ROSTER_READ);
+  ReadQueries.page(page,size);
+  ReadQueries.status(status,ROSTER_STATUSES);
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE r.revision>1");
+   if(department!=null){w.append(" AND r.department_id=?");args.add(department);}
+   if(status!=null){w.append(" AND r.status=?");args.add(status);}
+   String f=" FROM medicuria_hr.rosters r JOIN medicuria_hr.departments d ON d.id=r.department_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT r.id,r.department_id,d.code AS department_code,d.name AS department_name,r.period_start,r.period_end,r.revision,r.status,"+
+    "r.created_by,r.reviewed_by,r.reviewed_at,r.review_note,r.version,r.created_at,"+
+    "(SELECT count(*) FROM medicuria_hr.roster_shifts sh WHERE sh.roster_id=r.id) AS shift_count"+f+w+
+    " ORDER BY r.created_at DESC,r.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
+ /**
+  * Attendance device imports, one row per import command: when, by whom, how many records it added, how many it skipped as already
+  * imported, and how far review has gone. Derived from the capture audit trail; nothing is stored for this read.
+  */
+ public Map<String,Object> listAttendanceImports(Actor a,int page,int size){
+  if(!a.has(Perm.ATTENDANCE_REVIEW))a.require(Perm.ATTENDANCE_CAPTURE);
+  ReadQueries.page(page,size);
+  return db.scoped(a,()->{
+   String f=" FROM medicuria_hr.audit_events e JOIN medicuria_hr.attendance_records r ON r.id=e.aggregate_id "+
+    "WHERE e.aggregate_type='ATTENDANCE' AND e.action='CAPTURE' AND r.source='IMPORT'";
+   long total=db.jdbc.queryForObject("SELECT count(DISTINCT e.command_id)"+f,Long.class);
+   return db.pageOf(db.rows("SELECT e.command_id AS id,e.actor_id AS imported_by,min(e.occurred_at) AS imported_at,count(*) AS records,"+
+    "count(*) FILTER (WHERE r.status='APPROVED') AS approved,count(*) FILTER (WHERE r.status='DISPUTED') AS disputed,"+
+    "min(r.work_date) AS from_date,max(r.work_date) AS to_date,"+
+    "(SELECT (ci.response->>'skipped')::int FROM medicuria_hr.command_idempotency ci WHERE ci.actor_id=e.actor_id AND ci.command_id=e.command_id) AS skipped"+
+    f+" GROUP BY e.command_id,e.actor_id ORDER BY min(e.occurred_at) DESC,e.command_id LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
+  });
+ }
+ private static final Set<String> OVERTIME_STATUSES=Set.of("REQUESTED","AUTHORIZED");
+ /**
+  * Overtime: rostered shifts carrying the overtime flag. REQUESTED until a second person authorises it; {@code worked} is true once an
+  * APPROVED attendance record overlaps the shift.
+  */
+ public Map<String,Object> listOvertime(Actor a,UUID staff,String status,int page,int size){
+  a.require(Perm.ROSTER_READ);
+  ReadQueries.page(page,size);
+  ReadQueries.status(status,OVERTIME_STATUSES);
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE sh.overtime");
+   if(staff!=null){w.append(" AND sh.staff_id=?");args.add(staff);}
+   if(status!=null)w.append(status.equals("AUTHORIZED")?" AND sh.overtime_authorized_by IS NOT NULL":" AND sh.overtime_authorized_by IS NULL");
+   String f=" FROM medicuria_hr.roster_shifts sh JOIN medicuria_hr.rosters r ON r.id=sh.roster_id JOIN medicuria_hr.shift_templates t ON t.id=sh.template_id "+
+    "JOIN medicuria_hr.staff s ON s.id=sh.staff_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT sh.id,sh.roster_id,r.status AS roster_status,sh.staff_id,s.staff_number,s.given_name,s.family_name,t.code AS template_code,sh.starts_at,sh.ends_at,"+
+    "CASE WHEN sh.overtime_authorized_by IS NULL THEN 'REQUESTED' ELSE 'AUTHORIZED' END AS status,sh.overtime_authorized_by,sh.overtime_authorized_at,"+
+    "EXISTS(SELECT 1 FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=sh.staff_id AND ar.status='APPROVED' AND ar.clock_in<sh.ends_at "+
+    "AND coalesce(ar.clock_out,ar.clock_in)>sh.starts_at) AS worked"+f+w+" ORDER BY sh.starts_at DESC,sh.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
  }
 }

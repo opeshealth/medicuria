@@ -377,7 +377,7 @@ const D = {
  // ---- settings
  "settings.title": ["Payroll settings", "Paramètres de paie"],
  "settings.sub": ["Hospital settings. A change takes effect after a second person approves it.", "Un changement prend effet après approbation par une seconde personne."],
- "settings.off": ["Not connected: the payroll settings (pay day, cut-off, 13th month, hours, advance limit, payslip language, payment methods) are not registered as facility settings yet, so no value is shown and none can be saved.", "Non relié : les paramètres de paie (jour de paie, date limite, 13e mois, heures, plafond d’avance, langue du bulletin, modes de paiement) ne sont pas encore enregistrés comme paramètres d’établissement : aucune valeur n’est affichée ni enregistrée."],
+ "settings.off": ["Pay day, cut-off day and the 13th month are read from the hospital settings and changed in the settings panel. Hours, advance limit, payslip language, approval steps and payment methods are not hospital settings yet, so no value is shown for them.", "Le jour de paie, le jour limite et le 13e mois sont lus dans les paramètres de l’hôpital et se modifient dans le panneau des paramètres. Les heures, l’avance maximale, la langue du bulletin, les étapes d’approbation et les modes de paiement ne sont pas encore des paramètres : aucune valeur n’est affichée."],
  "settings.sections": ["Settings sections", "Sections des paramètres"],
  "settings.readOnly": ["You can read these settings. Nothing can be changed until they are registered.", "Lecture seule : rien ne peut être modifié tant qu’ils ne sont pas enregistrés."],
  "settings.always": ["Always on", "Toujours actif"],

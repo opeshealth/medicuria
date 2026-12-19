@@ -37,6 +37,31 @@ class DomainRulesTest {
   assertEquals(new BigDecimal("900.36"),l.net());
   assertEquals(l.net(),l.items().stream().map(i->i.kind().equals("EARNING")?i.amount():i.amount().negate()).reduce(BigDecimal.ZERO,BigDecimal::add),"payslip lines add up exactly");
  }
+ @Test void employerContributionsAreTotalledSeparatelyAndNeverChangeNet(){
+  var without=rules("XAF","HALF_UP",0,"160",comp("H","EARNING","FIXED","amount","50000"),comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.10"));
+  var with=rules("XAF","HALF_UP",0,"160",comp("H","EARNING","FIXED","amount","50000"),comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.10"),
+   comp("ER1","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","0.112","cap","40000"),
+   comp("ER2","EMPLOYER_CONTRIBUTION","PERCENT_OF_BASIC","rate","0.025"),
+   comp("ER3","EMPLOYER_CONTRIBUTION","BRACKETS","brackets",List.of(br("300000","0"),br(null,"0.01"))));
+  PayLine a=calc(without,"MONTHLY","400000",none()),b=calc(with,"MONTHLY","400000",none());
+  assertEquals(a.gross(),b.gross());assertEquals(a.totalDeductions(),b.totalDeductions());assertEquals(a.net(),b.net(),"employer charges never touch net pay");
+  assertEquals(new BigDecimal("405000"),b.net());
+  // gross 450000: ER1 min(50400,40000)=40000; ER2 2.5% of 400000=10000; ER3 1% of 150000=1500 => 51500
+  assertEquals(new BigDecimal("51500"),b.employerCharges());
+  assertEquals(new BigDecimal("0"),a.employerCharges());
+  assertEquals(b.employerCharges(),b.items().stream().filter(i->i.kind().equals("EMPLOYER_CONTRIBUTION")).map(LineItem::amount).reduce(BigDecimal.ZERO,BigDecimal::add));
+  assertEquals(b.net(),b.items().stream().filter(i->!i.kind().equals("EMPLOYER_CONTRIBUTION")).map(i->i.kind().equals("EARNING")?i.amount():i.amount().negate()).reduce(BigDecimal.ZERO,BigDecimal::add));
+  assertEquals(List.of("INVALID_TYPE:E"),Domain.validateRules(rules("XAF","HALF_UP",0,"160",comp("E","EMPLOYER_CONTRIBUTION","OVERTIME","multiplier","1.5")),"XAF"));
+  assertEquals(List.of("RATE_OUT_OF_RANGE:E"),Domain.validateRules(rules("XAF","HALF_UP",0,"160",comp("E","EMPLOYER_CONTRIBUTION","PERCENT_OF_GROSS","rate","1.5")),"XAF"));
+ }
+ @Test void batchHashIncludesNonZeroEmployerChargesAndKeepsOldRunsStable(){
+  UUID p=UUID.randomUUID(),s=UUID.randomUUID(),c=UUID.randomUUID();
+  BigDecimal g=new BigDecimal("1000.0000"),n=new BigDecimal("900.0000");
+  String old=Domain.batchHash(p,"h",List.<String[]>of(new String[]{s.toString(),c.toString(),"1000.0000","900.0000"}));
+  assertEquals(old,Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,BigDecimal.ZERO))),"a run with no employer charges hashes as before V505");
+  assertNotEquals(old,Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))));
+  assertNotEquals(Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("100.0000")))),Domain.batchHash(p,"h",List.of(PayrollService.hashRow(s,c,g,n,new BigDecimal("101.0000")))));
+ }
  @Test void configuredRoundingModeAndScaleAreApplied(){
   var half=rules("XAF","HALF_UP",0,"160",comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.025"));
   var even=rules("XAF","HALF_EVEN",0,"160",comp("T","DEDUCTION","PERCENT_OF_GROSS","rate","0.025"));

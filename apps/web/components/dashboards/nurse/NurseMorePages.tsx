@@ -61,10 +61,12 @@ export const MORE_TEXT={
 export type MoreWords={[K in keyof typeof MORE_TEXT.en]:string};
 
 /** A drawn .cx-card with its title (and the card's own actions on the right of the title). Must sit inside a drawn nurse screen (Dw3Page).
- *  icon is kept so every call keeps compiling; the drawing's NURX card has no icon tile. */
-export function MoreCard({icon:_icon,title,id,actions,children,narrow,...rest}:{icon:LucideIcon;title:ReactNode;id:string;actions?:ReactNode;children:ReactNode;narrow?:boolean}&Record<`data-${string}`,string|boolean|undefined>){
+ *  The drawn render (3-nurse.html, .g4card) shows the icon tile and a rule under the head. */
+export function MoreCard({icon:Icon,title,id,actions,children,narrow,...rest}:{icon:LucideIcon;title:ReactNode;id:string;actions?:ReactNode;children:ReactNode;narrow?:boolean}&Record<`data-${string}`,string|boolean|undefined>){
+ // Drawn .g4card head (visual pass 19 Dec): a 32px icon tile, the title, then a 1px rule under the head.
+ const head=<h2 id={id} className={more.cardTitle}><span className={more.cardTile} aria-hidden="true"><Icon/></span>{title}</h2>;
  return <section className={narrow?"cx-card narrow":"cx-card"} aria-labelledby={id} {...rest}>
-  {actions?<div className="cx-row between"><h2 id={id}>{title}</h2><div className="cx-row">{actions}</div></div>:<h2 id={id}>{title}</h2>}
+  <div className={"cx-row between "+more.cardHead}>{head}{actions?<div className="cx-row">{actions}</div>:null}</div>
   {children}
  </section>;
 }
@@ -72,9 +74,9 @@ export const moreStyles=more;
 
 /** Drawn .cx-tabs: the underlined screen tabs, each with its count; the chosen one is underlined in navy. */
 export function MoreTabs<K extends string>({label,tabs,active,onChange,idPrefix}:{label:string;idPrefix:string;tabs:{key:K;label:string;icon:LucideIcon;count?:number|null}[];active:K;onChange:(k:K)=>void}){
- return <div className="cx-tabs" role="tablist" aria-label={label}>
-  {tabs.map(x=><button key={x.key} id={idPrefix+"-"+x.key} type="button" role="tab" aria-selected={active===x.key} aria-controls={idPrefix+"-panel"} onClick={()=>onChange(x.key)}>
-   {x.label}{typeof x.count==="number"?` (${x.count})`:""}</button>)}
+ return <div className={"cx-tabs "+more.pillTabs} role="tablist" aria-label={label}>
+  {tabs.map(x=><button key={x.key} id={idPrefix+"-"+x.key} type="button" role="tab" aria-selected={active===x.key} aria-controls={idPrefix+"-panel"} className={more.pillTab} onClick={()=>onChange(x.key)}>
+   <x.icon aria-hidden="true"/>{x.label}{typeof x.count==="number"?` (${x.count})`:""}</button>)}
  </div>;
 }
 

@@ -4,7 +4,7 @@
  * the paper unchanged in a frame; "On screen" lays the same content out to read in the app (no letterhead, marks or footer). The frame stays
  * mounted while On screen is shown, so Print prints the paper from either view. Nothing is stored or issued here.
  */
-import {useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Printer,X} from "lucide-react";
 import {InFrontDialog} from "../dashboards/kit";
 import {usePrintLetterhead} from "../print/Letterhead";
@@ -24,6 +24,8 @@ export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;
  const html=content?content.html??paperHtml({lang,title:content.title,hospital:head,printedAt:showTime(new Date().toISOString()),sections:content.sections,table:content.table,warning:content.warning,landscape:content.landscape}):"";
  const read=content?screenSections(content):[];
  const close=()=>{setView("paper");onClose();};
+ // The paper goes into the frame only after the frame carries its sandbox (set in the markup): the same order as every print frame.
+ useEffect(()=>{const f=frame.current;if(f){f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);f.srcdoc=html;}},[html,content]);
  return <InFrontDialog open={!!content} onClose={close} title={content?.title??""} icon={Printer} size="wide" lang={lang} initialFocus="close"
   footer={<div className={css.pvActs}>
    <button type="button" className="button-primary" onClick={()=>frame.current?.contentWindow?.print()}><Printer aria-hidden="true"/>{w.print}</button>
@@ -33,7 +35,7 @@ export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;
     <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{w.printPreview}</button>
     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{w.onScreen}</button>
    </div>
-   <div className={view==="screen"?css.pvHide:css.pvPaper}><iframe ref={frame} title={content.title} sandbox={PRINT_FRAME_SANDBOX} srcDoc={html}/></div>
+   <div className={view==="screen"?css.pvHide:css.pvPaper}><iframe ref={frame} title={content.title} sandbox={PRINT_FRAME_SANDBOX}/></div>
    {view==="screen"&&<article className={css.pvScreen} aria-label={content.title}>
     <h3>{content.title}</h3>
     {content.warning&&<p className={css.pvWarn} role="alert">{content.warning}</p>}

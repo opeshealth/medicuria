@@ -232,6 +232,11 @@ function DayButton({t,lang,now,timeZone,day,onDay}:{t:T;lang:Lang;now:Date;timeZ
 
 /** One drawn count tile (button.card): the icon on its pale square, the label above the figure, the chevron at the right. The figure is shown
  * only when the read succeeded; otherwise the tile keeps its size and says why there is no figure. The whole tile opens its list. */
+/** The number of expected laboratory results in one read (the service returns {items:[…]}); anything else is not a count. */
+export function parseExpectedCount(body:unknown):number|null{
+ const items=body&&typeof body==="object"?(body as {items?:unknown}).items:null;
+ return Array.isArray(items)?items.length:null;
+}
 function CountTile({icon:I,label,value,state,none,href,linkLabel}:{icon:LucideIcon;label:string;value?:number;state?:StateProps;none?:string;href?:string;linkLabel:string}){
  return <li className={styles.tile}>
   <span className={styles.tileIcon}><I aria-hidden="true"/></span>
@@ -344,6 +349,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const queueHref="#doctor-queue";
  const resultsScreen=results[0]?.source==="imaging"?"M12-S01":"M11-S08";
  const resultsHref=routes.get(resultsScreen),ordersHref=routes.get("M08-S01");
+ // "Awaiting investigations": the laboratory's expected results this doctor ordered or was offered (GET expected-results, lab:order; first page of 50).
+ const investigations=useJsonRead<number>("/api/lab/proxy/expected-results",parseExpectedCount);
  // "View all" of Needs attention opens the full list of patients to attend (the encounter worklist's My patients, ?list=needs);
  // "View all" of Follow-ups opens the follow-ups page of the drawn menu. Each only when this session may open it.
  const worklist=navigable(state.statuses.M04)?routes.get("M04-S01"):undefined;
@@ -373,14 +380,15 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
     href={routes.get(firstCritical.source==="imaging"?"M12-S07":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 
-  {/* The four drawn count tiles. "Awaiting investigations" has no count behind it yet: the tile keeps its place and says so in one short line. */}
+  {/* The four drawn count tiles. "Awaiting investigations" counts the expected laboratory results read from the lab service. */}
   <div id="doctor-counts" data-doctor-counts><ul className={styles.tiles} aria-label={t.counts}>
    {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Users} label={t.countWaiting} value={counts_.waiting} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
    {queuePhase!=="off"&&queuePhase!=="denied"&&<CountTile icon={Stethoscope} label={t.countConsulting} value={counts_.inConsultation} state={queuePhase==="ready"||queuePhase==="empty"?undefined:tileState(queuePhase)} href={queueHref} linkLabel={t.openCount}/>}
-   <CountTile icon={FlaskConical} label={t.countInvestigations} none={w.noCount} href={ordersHref} linkLabel={t.openCount}/>
+   {investigations.phase!=="denied"&&<CountTile icon={FlaskConical} label={t.countInvestigations} value={investigations.data??undefined}
+    state={investigations.phase==="ready"?undefined:investigations.phase==="reading"?{kind:"loading",message:t.loading}:{kind:"error",message:t.unavailable}} href={ordersHref} linkLabel={t.openCount}/>}
    {resultsPhase!=="off"&&<CountTile icon={FileText} label={t.countResults} value={results.length}
     state={resultsPhase==="ready"||resultsPhase==="empty"?undefined:tileState(resultsPhase)} href={resultsHref} linkLabel={t.openCount}/>}
-  </ul><p className="visually-hidden">{t.investigationsNotYet}</p></div>
+  </ul></div>
 
   {/* The queue (two thirds) and, beside it, Needs attention, Results ready and Follow-ups (Today), as drawn. */}
   <div className={styles.main}>

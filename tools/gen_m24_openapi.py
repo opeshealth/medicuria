@@ -17,7 +17,7 @@ perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="((?:m24|staff):[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "Integer": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
 
 
 def schema_of(t: str):
@@ -140,6 +140,19 @@ badge = paths["/staff/{id}/badge"]["post"]
 badge["description"] += " The badge code is returned once and stored only as a hash. A replay confirms the issue with a null `scan`; issue a replacement badge if the first reply was lost."
 badge["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["scan"]["type"] = ["string", "null"]
 gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision": "long"})
+READ_NOTES = {
+    "contracts": "Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.",
+    "credentials": "Licences, registrations, certificates, qualifications and specialities with expiry. `kind` is a comma-separated list of those kinds; `expiringWithinDays` (0..3650) keeps VERIFIED credentials expiring on or before today+N, already-expired included. No writes.",
+    "badges": "Badge state per person (`status` ISSUED or REVOKED, `issuedAt`, `revokedAt` from the badge audit trail, `revision`). The badge code and its hash are never returned. No writes.",
+    "accountLink": "Whether the staff record is linked to a sign-in account (`linked`) and the latest link request for its staff number. The account reference is never returned. No writes.",
+    "rosterRevisions": "Rosters after their first revision (revision > 1) with reviewer and note. Cover between colleagues is `GET /roster-swaps`. No writes.",
+    "attendanceImports": "Attendance device imports, one row per import command: `importedAt`, `importedBy`, `records`, `skipped`, `approved`, `disputed`, `fromDate`, `toDate`. Requires `m24:attendance_review` or `m24:attendance_capture`. Derived from the capture audit trail; no writes.",
+    "overtimeList": "Roster shifts flagged as overtime. `status` REQUESTED until a second person authorises it, then AUTHORIZED; `worked` is true once an APPROVED attendance record overlaps the shift. No writes.",
+}
+for _path, _item in paths.items():
+    for _op in _item.values():
+        if _op["operationId"] in READ_NOTES:
+            _op["description"] += " " + READ_NOTES[_op["operationId"]]
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
@@ -158,6 +171,7 @@ doc = {
             "At most one live instruction exists per employee and period. Runs are `RECONCILED` only when every payable employee is independently confirmed.\n\n"
             "**Session-bound maker-checker (V002).** The service sets the verified token subject as transaction-local `medicuria.actor`; PostgreSQL triggers refuse any write by the runtime role in which a maker or checker column is not that subject, in which a checker equals the maker (for payroll runs also the submitter), in which a recorded decision identity changes, or in which no actor is present. Overtime authorisation is bound the same way. "
             "**Run variance (S06).** `GET /runs/{id}` includes `variance`: plain deltas against the most recent earlier APPROVED or RECONCILED run for the same employer and country (no tolerance or threshold is encoded; the approver judges). Amounts in different currencies are never subtracted.\n\n"
+            "**Employer charges (V505).** A rule set may declare `EMPLOYER_CONTRIBUTION` components (types FIXED, PERCENT_OF_BASIC, PERCENT_OF_GROSS with optional cap, BRACKETS on gross); rates come only from the approved, versioned rule set. They never change gross, deductions or net. `GET /runs` and `GET /runs/{id}` return `totalEmployerCharges` (decimal string) per run; each line in `GET /runs/{id}` returns `employerCharges` and its breakdown lists the items with kind `EMPLOYER_CONTRIBUTION`. A non-zero employer figure is part of the batch hash.\n\n"
             "**Idempotency / concurrency.** Every POST needs `Idempotency-Key` (replays return the stored response); transitions carry `expectedVersion` (mismatch is `409 stale_version`)."),
     },
     "servers": [{"url": "/api/v1/hr"}], "security": [{"oidc": []}],

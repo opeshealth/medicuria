@@ -8,7 +8,7 @@
 .im.im{font-size:14px;line-height:normal}
 .im.im :global(.ph h1){font-size:22px;font-weight:700;line-height:normal;margin:0}
 .im.im :global(.card){display:block;gap:normal}
-.im.im :global(select){border-radius:8px;padding:8px 10px;font-weight:400;border:1px solid var(--line2,#CBD2D5)}
+.im.im :global(select){border-radius:8px;padding:8px 10px;font-weight:400;border:1px solid var(--line2,var(--border-strong))}
 /* Card titles 15.5px/700 (app 20px/600), pills 700 (app 600), filter tabs no flex gap (app 8px), buttons 8px 16px padding inline-flex (app 0 16px flex). */
 .im.im :global(.card>header h2){font-size:15.5px;font-weight:700;line-height:normal}
 .im.im :global(.pill){font-weight:700;display:inline-block}

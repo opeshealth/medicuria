@@ -2,11 +2,11 @@
 import type {PillTone} from "../dw/Dw";
 
 export type Component={kind:string;code:string;amount:string};
-export type Line={id:string;staffId:string;staffNumber:string;familyName:string;givenName?:string;currency:string;gross:string;totalDeductions:string;net:string;breakdown:Component[]};
+export type Line={id:string;staffId:string;staffNumber:string;familyName:string;givenName?:string;currency:string;gross:string;totalDeductions:string;net:string;employerCharges?:string;breakdown:Component[]};
 export type Variance={previousRunId?:string|null;previousPeriodStart?:string;previousPeriodEnd?:string;currencyChanged?:boolean;totalGrossDelta?:string;totalNetDelta?:string;staffCountDelta?:number;
  lines:{staffId:string;staffNumber?:string;kind:string;previousNet?:string;net?:string;netDelta?:string}[];truncated?:boolean};
 export type Run={id:string;runNo:number;periodId:string;employerCode:string;countryCode:string;periodStart:string;periodEnd:string;status:string;version:number;staffCount:number;
- totalGross?:string;totalNet:string;currency:string;batchHash?:string;preparedBy?:string|null;submittedBy?:string|null;approvedBy?:string|null;reversedBy?:string|null;
+ totalGross?:string;totalNet:string;totalEmployerCharges?:string;currency:string;batchHash?:string;preparedBy?:string|null;submittedBy?:string|null;approvedBy?:string|null;reversedBy?:string|null;
  submittedAt?:string|null;approvedAt?:string|null;reversedAt?:string|null;createdAt?:string|null;decisionNote?:string|null;lines?:Line[];adjustments?:Adjustment[];variance?:Variance};
 export type Period={id:string;employerCode:string;countryCode:string;currency:string;periodStart:string;periodEnd:string;status:string;version:number};
 export type Adjustment={id:string;staffId?:string;staffNumber?:string;familyName?:string;kind:string;amount:string;currency?:string;reason:string;status:string;requestedBy?:string|null;

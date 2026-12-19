@@ -7,7 +7,8 @@ import {call} from "../../../lib/hr/client";
 import {AREAS,ROLE_TITLE,col,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
-import {isConnected,loadStaffPage,type StaffRow} from "../../../lib/hr/people/source";
+import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
+import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import {DwCard,DwChips,DwEmpty,DwHead,DwKv,DwTable,DwWho} from "../dw/Dw";
 import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
 import {createSpec} from "./forms";
@@ -93,7 +94,7 @@ export function WorkHome(){
     <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
    </div>
    <div>
-    <DwCard title={t("Expiring soon","Échéances proches")}><NotConnected reason={t("Contracts, licences and permits are not served as lists yet, so their end dates cannot be read.","Les contrats, autorisations et permis ne sont pas encore servis en liste : leurs échéances ne peuvent pas être lues.")}/></DwCard>
+    <ExpiringCard t={t}/>
     {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,b.balance] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
      :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
     <DwCard title={t("My attendance today","Ma présence du jour")}>
@@ -122,4 +123,19 @@ export function WaitingPage(){
   {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} lists you can see have no service yet; their waiting items are not counted.`,`${w.unconnected} listes visibles n’ont pas encore de service ; leurs éléments en attente ne sont pas comptés.`)}/>}
   <UnconnectedLists role={role}/>
  </>;
+}
+
+/** Contracts ending and licences expiring within the hospital's window (facility setting hr_expiry_warning_days; 90 only while it is read). */
+function ExpiringCard({t}:{t:(en:string,fr:string)=>string}){
+ const setting=useFacilityNumber("/api/hr/proxy/facility-settings","hr_expiry_warning_days");
+ const days=setting??EXPIRY_FALLBACK_DAYS;
+ const [d,setD]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";x:ExpiringCounts}>({phase:"loading"});
+ useEffect(()=>{if(setting!==null)setExpiryWindow(setting);const ctl=new AbortController();setD({phase:"loading"});
+  void loadExpiring(days,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",x:r.data}:{phase:"failed"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});
+  return()=>ctl.abort();},[days,setting]);
+ return <DwCard title={t("Expiring soon","Échéances proches")}>
+  {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
+   d.phase==="failed"?<NotConnected reason={t("End dates are not shown: not allowed for your role or not answered.","Les échéances ne sont pas affichées : non autorisé pour votre rôle ou sans réponse.")}/>:
+   <DwKv rows={[[t(`Contracts ending within ${days} days`,`Contrats se terminant sous ${days} jours`),String(d.x.contracts)],[t(`Licences expiring within ${days} days`,`Autorisations expirant sous ${days} jours`),String(d.x.credentials)]]}/>}
+ </DwCard>;
 }

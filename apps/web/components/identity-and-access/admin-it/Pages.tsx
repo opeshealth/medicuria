@@ -11,6 +11,7 @@ import {actsFor,bi,fieldLabel,isDone,registersFor,roleWords,type LogLine,type Ro
 import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
 import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
+import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import css from "./admin-it.module.css";
 
 export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
@@ -86,14 +87,27 @@ export function ReportsPage({role}:{role:RoleKey}){
  </Dw15>;
 }
 
+/** Notifications: the signed-in person's own M37 inbox (When · Message · Priority), with Mark all read and one Mark read per row. */
 export function NoticesPage(){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
+ const inbox=useM37Inbox();
+ const [problem,setProblem]=useState("");
+ const fr=lang==="fr";
+ const unread=inbox.items.some(x=>!x.read);
  return <Dw15 className={css.root}>
   <Head icon="bell" title={t.notices} sub={t.noticesSub} acts={<>
-   <Btn label={t.noticeSettings} icon="settings" disabled/><Btn label={t.markAllRead} icon="checks" disabled/></>}/>
-  <NotConnected lang={lang} text={t.notConnectedList} why={lang==="fr"?"Les notifications se lisent dans la boîte de réception des notifications ; cette page dessinée n’en lit aucune pour le moment.":"Notifications are read in the notification inbox; this drawn page reads none yet."}/>
-  <div className="cx-card"><Empty text={t.noNotice}/></div>
+   <Btn label={t.noticeSettings} icon="settings" disabled/><Btn label={t.markAllRead} icon="checks" disabled={inbox.phase!=="ready"||!unread}
+    onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}/></>}/>
+  {problem&&<p className="note" role="alert">{problem}</p>}
+  <div className="cx-card">{inbox.phase==="ready"&&inbox.items.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t.notices}</caption>
+   <thead><tr><th scope="col">{fr?"Quand":"When"}</th><th scope="col">{fr?"Message":"Message"}</th><th scope="col">{fr?"Priorité":"Priority"}</th><th scope="col"><span className="visually-hidden">{t.open}</span></th></tr></thead>
+   <tbody>{inbox.items.map(n=><tr key={n.id} className={n.urgent?css.urgRow:undefined}>
+    <td data-l={fr?"Quand":"When"}><div>{m37When(n.at)}</div></td>
+    <td data-l="Message"><div>{n.read?n.title:<b>{n.title}</b>}</div></td>
+    <td data-l={fr?"Priorité":"Priority"}><div><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?(fr?"Urgent":"Urgent"):n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></div></td>
+    <td><div>{!n.read&&<Btn label={fr?"Marquer lu":"Mark read"} icon="eye" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}/>}</div></td></tr>)}</tbody></table></div>
+   :<Empty text={inbox.phase==="loading"?t.loading:inbox.phase==="ready"?t.noNotice:inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.")} icon={inbox.phase==="ready"||inbox.phase==="loading"?"circle-check":"alert-circle"}/>}</div>
  </Dw15>;
 }
 

@@ -53,12 +53,12 @@ components:
     EmergencyIntakeRequest:
       type: object
       additionalProperties: false
-      required: [commandId, arrivalMode, birthInformation, language]
+      required: [commandId, arrivalMode, birthInformation]
       properties:
         commandId: {type: string, format: uuid}
-        arrivalMode: {type: string, enum: [WALK_IN, APPOINTMENT, REFERRAL, TRANSFER]}
+        arrivalMode: {type: string, enum: [WALK_IN, AMBULANCE, APPOINTMENT, REFERRAL, TRANSFER]}
         birthInformation: {type: string, description: Existing M01 RegistrationDraft.BirthInformation value (for example UNKNOWN or ESTIMATED_AGE)}
-        language: {type: string}
+        language: {type: string, enum: [en, fr], description: "Optional. The patient's preferred language when known. When absent it is stored as not recorded (null) and Reception records it later through the M01 demographics correction; the staff screen language is never sent as the patient's language."}
         legalName: {type: [string, 'null']}
         dateOfBirth: {type: [string, 'null'], format: date}
         estimatedAgeYears: {type: [integer, 'null']}

@@ -81,7 +81,7 @@ export function StaffRecord({id}:{id:string}){
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.calc")}>
       <thead><tr><th scope="col">{t("run.line")}</th><th scope="col">{t("c.amount")}</th></tr></thead>
       <tbody>
-       {latest.line.breakdown.map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{b.code}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
+       {latest.line.breakdown.filter(b=>b.kind!=="EMPLOYER_CONTRIBUTION").map((b,i)=><tr key={i}><td data-l={t("run.line")}><div>{b.code}</div></td><td data-l={t("c.amount")}><div>{b.kind==="EARNING"?"":"− "}{showMoney(b.amount,lang)}</div></td></tr>)}
        <tr><td data-l={t("run.line")}><div><b>{t("c.gross")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.gross,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
        <tr><td data-l={t("run.line")}><div><b>{t("run.netToPay")}</b></div></td><td data-l={t("c.amount")}><div><b>{showMoney(latest.line.net,lang)} {String(latest.line.currency).trim()}</b></div></td></tr>
       </tbody></table></div>

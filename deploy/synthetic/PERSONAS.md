@@ -210,6 +210,7 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M28 | `deputydirector` | M28 deputy director (second signature) | analytics | m28:read_operations, m28:read_financial, m28:report_read, m28:report_approve |
 | PROGRAMMES | `programmelead` | programme lead | programmes | programmes:inbox:read, programmes:outbox:read, programmes:surveillance:read |
 | PROGRAMMES | `communityagent` | community health agent | programmes | programmes:surveillance:read, programmes:surveillance:signal |
+| PROGRAMMES | `programmesclinician` | programme clinician (drawing 19, owner 18 Dec: Doctor and Specialist doctor jobs) | programmes | programmes:surveillance:read, programmes:surveillance:signal, programmes:coverage:read, programmes:inbox:read |
 | M18 | `portalstaffphone` | M18 staff member (phone app) | operations | m37:read, m37:acknowledge, m37:receipt |
 | M18 | `selfcheckin` | M18 self check-in kiosk and public screens (no names) | clinical | none (session only) |
 | M10 | `midwife` | midwife | clinical | none (session only) |

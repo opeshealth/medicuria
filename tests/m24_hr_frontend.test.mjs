@@ -207,7 +207,8 @@ test("S06 shows authorizations and plain variance in EN and FR, with no toleranc
 test("S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)", () => {
  const src = read("components/hr/Directory.tsx");
  assert.ok(!src.includes("/workforce/hr/employment?"), "must not link through the legacy redirect, which discards ?staffId=");
- assert.equal((src.match(/\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{r\.id\}/g) ?? []).length, 2, "table and card layouts");
+ // Updated 2026-12-19: the drawn directory (6ab07df7d) is one list at every width, so the link is written once.
+ assert.equal((src.match(/\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{r\.id\}/g) ?? []).length, 1, "one list layout");
  assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\(screenPath\("M24-S02"\)\)/);
  assert.match(read("components/hr/Employment.tsx"), /get\("staffId"\)/);
 });

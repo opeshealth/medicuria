@@ -123,20 +123,25 @@ export function signsNode(paper:Paper,lang:PrintLang):LhElement{
  return el("div",{class:root("signs",paper)},el("div",{},el("b",{},t.prepared),el("span",{},t.nameSignDate)),el("div",{},el("b",{},t.stamp),el("span",{},t.nameSignDate)));
 }
 /** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
-export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null}={}):LhElement{
+/** copyNumber: the copy number the M31 print release recorded (POST M31/documents/{id}/print-releases); checkCode: the identifier of the
+ * evidence issued for the record (GET {module}/items/{id}/evidence-requests, state ISSUED). Absent: the slot says "Not connected" on screen. */
+export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null}={}):LhElement{
  const t=LETTERHEAD_TEXT[lang];
  const printed=[o.printedBy?t.printedBy+" "+o.printedBy:null,o.printedAt?(o.printedBy?o.printedAt:t.printed+" "+o.printedAt):null].filter(Boolean).join(" · ");
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
   el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
    // Verification code: drawn "Scan to verify" block. No verification service exists: the block says so; no picture of a code is drawn.
-   el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
+   o.checkCode?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode},
+    el("span",{class:"mc-lh-qr-box"},o.checkCode),el("span",{class:"mc-lh-qr-cap"},t.verificationCode))
+   :el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
     el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode),el("span",{class:"mc-lh-qr-cap"},t.scan)),
    el("div",{class:"mc-lh-m"},
     m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
     m.confidentiality?el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality):el("p",{class:"mc-lh-line","data-awaiting-setting":"confidentiality-line"}),
     printed?el("p",{class:"mc-lh-line"},printed):null),
-   el("div",{class:"mc-lh-pg"},el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
+   el("div",{class:"mc-lh-pg"},typeof o.copyNumber==="number"?el("b",{class:"mc-lh-pages","data-copy-number":String(o.copyNumber)},t.copyNumber+" "+o.copyNumber)
+    :el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
   band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
 }
 
@@ -213,6 +218,6 @@ export function paperOf(media:string|null|undefined):Paper{
 /** The letterhead parts of a document printed from a frame (HTML string). The caller puts the document's own content between head and foot. */
 export function letterheadHtml(m:LetterheadModel,paper:Paper,lang:PrintLang){
  return {css:LETTERHEAD_CSS,head:renderHtml(headNode(m,paper,lang)),watermark:renderHtml(watermarkNode(m)),
-  foot:(o?:{printedAt?:string|null;printedBy?:string|null})=>renderHtml(footNode(m,paper,lang,o)),
+  foot:(o?:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null})=>renderHtml(footNode(m,paper,lang,o)),
   title:(title:string,meta?:TitleMeta)=>renderHtml(titleNode(title,paper,lang,meta))};
 }

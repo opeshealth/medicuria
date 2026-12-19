@@ -103,6 +103,11 @@ extraGet.push(/^M21\/procurement\/code-sets$/);
 extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes$"),
  new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
+// M21 procurement office reads (ProcurementOfficeApi, GET only, m21:read checked by the service): the drawn stock office and pharmacy
+// supplier, order, receipt and invoice lists. No office write is proxied here.
+const m21OfficeReads=/^M21\/procurement\/office\/(?:requisitions|orders|receipts|invoices|suppliers|quotations-overview|contracts|supplier-returns|supplier-statements|three-way|budgets|supplier-categories|supplier-performance|supplier-returns-credit)$/;
+extraGet.push(m21OfficeReads);
+extraLimited.push(m21OfficeReads);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
@@ -138,6 +143,23 @@ extraQuery.push({test:p=>p==="M22/stores/requests",keys:["scope","unit","status"
 }});
 extraQuery.push({test:p=>p==="M22/stores/request-catalogue",keys:["q"],validate:(sp,url)=>{
  const q=sp.get("q");if(q!==null){if(q.length>80)return "invalid_filter";url.searchParams.set("q",q);}return null;
+}});
+// M22 stores office reads (StockOfficeApi, GET only, the service checks m22:read or the listed permission): the drawn stock office lists,
+// barcode lookup, KPIs, ledger and an item's stock card. No office write is proxied here.
+const m22OfficeLists=/^M22\/stores\/office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|ward-consumption|controlled|audit|temperature|par-levels|kits|donations|loans|complaints|inspections|disposals|recalls|intake-holds|count-plan|count-freezes)$/;
+const m22StockCard=new RegExp("^M22/stores/office/items/"+uuid+"/stock-card$");
+extraGet.push(m22OfficeLists,m22StockCard,/^M22\/stores\/office\/(?:barcode|kpis|topup-days|periods|periods\/checklist)$/);
+extraLimited.push(m22OfficeLists,m22StockCard);
+extraQuery.push({test:p=>p==="M22/stores/office/barcode",keys:["code"],validate:(sp,url)=>{
+ const c=sp.get("code");
+ if(c===null||!/^[A-Za-z0-9_.:\/-]{1,160}$/.test(c))return "invalid_filter";url.searchParams.set("code",c);
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/office/ledger",keys:["itemId","lot"],validate:(sp,url)=>{
+ const item=sp.get("itemId"),lot=sp.get("lot");
+ if(item!==null){if(!new RegExp("^"+uuid+"$").test(item))return "invalid_filter";url.searchParams.set("itemId",item);}
+ if(lot!==null){if(!/^[A-Za-z0-9_.:-]{1,80}$/.test(lot))return "invalid_filter";url.searchParams.set("lot",lot);}
+ return null;
 }});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====

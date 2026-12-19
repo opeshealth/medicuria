@@ -20,6 +20,7 @@ import {ContactsForm} from "../../../profile/MyProfile";
 import type {Pay} from "../../../profile/MyPay";
 import {DrawnDocuments,DrawnIdCard,DrawnLeave,DrawnLicence,DrawnPay,DrawnSchedule} from "./ProfileTabs";
 import {NotificationPrefs} from "./NotificationPrefs";
+import {SignerKeys} from "./SignerKeys";
 import {COPY,day,label,LoadFailure,type Contacts,type Credential,type Employment} from "../../../profile/profile-ui";
 import {useJsonRead} from "../DrawnMore";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
@@ -43,7 +44,7 @@ const T={
   extension:"Extension",onCall:"On call",notSent:"Not sent by the staff record service.",licenceTitle:"Licence and qualifications",noCredentials:"No licence or qualification recorded.",
   expires:"Expires",contractTitle:"Employment contract",employer:"Employer",basis:"Pay basis",from:"Valid from",to:"Valid until",open:"Open-ended",noContract:"No contract is recorded for you.",
   status:"Status",privilegesWhy:"Not connected yet: the list of what your jobs allow (prescribe, sign notes, order tests, admit and discharge) has no read for staff.",
-  signatureWhy:"Not connected yet: storing your signature and stamp images for printed documents has no service.",activityWhy:"Not connected yet: a list of your own recent actions has no read for staff.",
+  signatureWhy:"Not connected yet: storing your signature and stamp images for printed documents has no service. Your digital signing key above signs documents.",activityWhy:"Not connected yet: a list of your own recent actions has no read for staff.",
   prefsTitle:"Preferences",language:"Language",startPage:"Start page",myWork:"My work",queue:"Patient queue",textSize:"Text size",standard:"Standard",large:"Large",
   notify:"Notify me of results",all:"All",critical:"Critical only",save:"Save",
   prefsWhy:"Not connected yet: the start page and text size must be kept with your account, and no service keeps them. Language changes at once; notification choices below are saved with your account.",
@@ -62,7 +63,7 @@ const T={
   extension:"Poste téléphonique",onCall:"Garde",notSent:"Non envoyé par le service du dossier du personnel.",licenceTitle:"Autorisation et diplômes",noCredentials:"Aucune autorisation ni diplôme enregistré.",
   expires:"Expire le",contractTitle:"Contrat de travail",employer:"Employeur",basis:"Base de paie",from:"Valable depuis",to:"Valable jusqu’au",open:"Durée indéterminée",noContract:"Aucun contrat n’est enregistré pour vous.",
   status:"Statut",privilegesWhy:"Pas encore relié : la liste de ce que vos emplois permettent (prescrire, signer des notes, demander des examens, admettre et faire sortir) n’a pas de lecture pour le personnel.",
-  signatureWhy:"Pas encore relié : l’enregistrement des images de votre signature et de votre cachet n’a pas de service.",activityWhy:"Pas encore relié : la liste de vos propres actions récentes n’a pas de lecture pour le personnel.",
+  signatureWhy:"Pas encore relié : l’enregistrement des images de votre signature et de votre cachet n’a pas de service. Votre clé de signature numérique ci-dessus signe les documents.",activityWhy:"Pas encore relié : la liste de vos propres actions récentes n’a pas de lecture pour le personnel.",
   prefsTitle:"Préférences",language:"Langue",startPage:"Page d’accueil",myWork:"Mon travail",queue:"File des patients",textSize:"Taille du texte",standard:"Normale",large:"Grande",
   notify:"Me signaler les résultats",all:"Tous",critical:"Critiques seulement",save:"Enregistrer",
   prefsWhy:"Pas encore relié : la page d’accueil et la taille du texte doivent être gardées avec votre compte, et aucun service ne les garde. La langue change aussitôt ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
@@ -151,7 +152,7 @@ export function DoctorProfile(){
   licence:<DrawnLicence lang={L} items={data?.credentials??[]} onDone={done}/>,
   privileges:<Sheet icon={ShieldCheck} title={t.tabs.privileges} id="dp-privileges"><table className="list-rows"><caption><Missing why={t.privilegesWhy}/></caption>
    <thead><tr><th scope="col">{L==="fr"?"Autorisé à":"Allowed to"}</th><th scope="col">{t.status}</th></tr></thead><tbody><tr><td colSpan={2}>—</td></tr></tbody></table></Sheet>,
-  signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><Missing why={t.signatureWhy}/></Sheet>,
+  signature:<Sheet icon={FileSignature} title={t.tabs.signature} id="dp-signature"><SignerKeys lang={L}/><Missing why={t.signatureWhy}/></Sheet>,
   activity:<Sheet icon={History} title={t.tabs.activity} id="dp-activity"><Missing why={t.activityWhy}/></Sheet>,
   contact:<div className={p.grid}>
    <Sheet icon={Contact} title={t.editTitle} id="dp-contact" actions={<Btn icon={Pencil} onClick={()=>setEditing(true)}>{t.requestChange}</Btn>}>

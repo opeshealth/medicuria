@@ -9,7 +9,7 @@ public final class TriageIntakeService {
   TriageAuthorization.require(actor,proof,actor.tenantId(),actor.facilityId(),patient,"triage:intake",now);
   return new TriageCase(caseId,actor.tenantId(),actor.facilityId(),patient,appointment,null,null,TriageCase.Stage.ARRIVED,1,null,null,null,false,false,false,now,null,Map.of(),Map.of(),List.of());
  }
- public static final Set<String> ARRIVAL_CHANNELS=Set.of("WALK_IN","APPOINTMENT","REFERRAL","TRANSFER");
+ public static final Set<String> ARRIVAL_CHANNELS=Set.of("WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER");
  /** Emergency first arrival for a PROVISIONAL (unverified) patient created in the same transaction: no pre-existing patient-scoped evidence can exist, so the gate is the
   * actor's own capabilities. The aggregate is flagged in its audited state. No acuity or clinical value is inferred. */
  public TriageCase registerEmergencyProvisional(TrustedAccessContext actor,UUID caseId,UUID patient,String arrivalChannel,Instant now){
@@ -34,7 +34,7 @@ public final class TriageIntakeService {
   return TriageMutation.change(a,e,c,q,"triage:intake","IDENTITY_VERIFICATION",d->{d.require(TriageCase.Stage.ARRIVED);d.metadata("identityEvidenceReference",evidenceReference,128);});
  }
  public TriageCase recordArrivalChannel(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String channel){
-  return TriageMutation.change(a,e,c,q,"triage:intake","ARRIVAL_CHANNEL",d->{d.require(TriageCase.Stage.ARRIVED);if(!Set.of("WALK_IN","APPOINTMENT","REFERRAL","TRANSFER").contains(channel))throw new IllegalArgumentException("invalid channel");d.metadata("arrivalChannel",channel,16);});
+  return TriageMutation.change(a,e,c,q,"triage:intake","ARRIVAL_CHANNEL",d->{d.require(TriageCase.Stage.ARRIVED);if(!ARRIVAL_CHANNELS.contains(channel))throw new IllegalArgumentException("invalid channel");d.metadata("arrivalChannel",channel,16);});
  }
  public TriageCase recordReferralReference(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String reference){
   return TriageMutation.change(a,e,c,q,"triage:intake","REFERRAL_REFERENCE",d->{d.require(TriageCase.Stage.ARRIVED);if(!"REFERRAL".equals(d.metadata.get("arrivalChannel")))throw new IllegalStateException("referral channel required");d.metadata("referralReference",reference,128);});

@@ -51,9 +51,12 @@ type ScanRow=Record<string,unknown>;
 export function StockScan(){
  const lang=useLang();const fr=lang==="fr";
  const [code,setCode]=useState("");const [rows,setRows]=useState<ScanRow[]|null>(null);const [failed,setFailed]=useState(false);const [busy,setBusy]=useState(false);
- const go=async()=>{const c=code.trim();if(!c)return;setBusy(true);setFailed(false);
+ const go=async(typed?:string)=>{const c=(typed??code).trim();if(!c)return;setBusy(true);setFailed(false);
   try{const {call}=await import("../../lib/facility-configuration/api");const found=await call<ScanRow[]>("M22/stores/office/barcode?code="+encodeURIComponent(c));setRows(found);}
   catch{setRows(null);setFailed(true);}finally{setBusy(false);}};
+ // The item codes a scanner reads: the stores item list (GET M22/stores/office/items-overview, m22:read). null = could not be read.
+ const [codes,setCodes]=useState<ScanRow[]|null|undefined>(undefined);
+ useEffect(()=>{let live=true;(async()=>{try{const {call}=await import("../../lib/facility-configuration/api");const r=await call<ScanRow[]>("M22/stores/office/items-overview?limit=100");if(live)setCodes(r);}catch{if(live)setCodes(null);}})();return ()=>{live=false;};},[]);
  const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
  return <StockShell>
   <Head variant="stock" icon={ScanBarcode} title={fr?"Scanner":"Scan"} sub={fr?"Scannez ou saisissez un code article ou un numéro de lot. Un lecteur USB écrit dans cette case. La lecture par caméra reste à construire":"Scan or type an item code or batch number. A USB scanner types into this box. Camera scanning is to be built"}/>
@@ -68,7 +71,11 @@ export function StockScan(){
      rows={rows.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
       <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
      </section>
-  <Card id="stock-scan-samples" title={fr?"Codes-barres":"Sample barcodes"}><Line>{fr?"Non connecté : la liste des codes-barres des articles n’est pas encore lue ici. Saisissez ou scannez un code ci-dessus.":"Not connected: the item barcode list is not read here yet. Type or scan a code above."}</Line></Card>
+  <Card id="stock-scan-samples" title={fr?"Codes-barres":"Sample barcodes"}>{codes===undefined?<Line>{fr?"Chargement…":"Loading…"}</Line>
+   :codes===null?<Line>{fr?"La liste des codes des articles n’a pas pu être lue. Saisissez ou scannez un code ci-dessus.":"The item code list could not be read. Type or scan a code above."}</Line>
+   :codes.filter(r=>str(r.sku)).length===0?<Line>{fr?"Aucun article n’a encore de code.":"No item has a code yet."}</Line>
+   :<div className={css.bar}>{codes.filter(r=>str(r.sku)).slice(0,24).map(r=><button key={str(r.itemId)} type="button" className={cx("button-secondary",css.rowBtn)} title={str(r.title)}
+     onClick={()=>{setCode(str(r.sku));void go(str(r.sku));}}><ScanBarcode aria-hidden="true"/>{str(r.sku)}</button>)}</div>}</Card>
  </StockShell>;
 }
 

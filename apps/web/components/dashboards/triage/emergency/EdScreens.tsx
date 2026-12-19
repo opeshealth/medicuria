@@ -19,6 +19,7 @@ import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench
 import {downloadCsv} from "./EmergencyViews";
 import {edForm,type FormId} from "./ed-forms";
 import {useMass} from "./ed-m29";
+import {usePendingOutcomes,useProvisional} from "./useEdAdt";
 import {BEING_STAGES,DOCTOR_STAGES,LEFT,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
@@ -58,6 +59,9 @@ export function HomeView(){
  const canArrival=MENUS[role].includes("arrival");
  const resumeRow=resume?queue.find(r=>r.caseId===resume[0]):undefined;
  const st=mass.status;
+ const outcomes=usePendingOutcomes(role==="director");
+ const provisional=useProvisional(role==="clerk");
+ const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
  return <>
   {st&&typeof st!=="string"&&st.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={st.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert} detail={[st.incident,st.location].filter(Boolean).join(" · ")} href="/workforce/emergency?view=mass" actionLabel={tr("Open board","Ouvrir le tableau")}/></Alerts>}
   <div className="hero">
@@ -75,7 +79,9 @@ export function HomeView(){
   <div className="home2">
    <div>
     <Card title={title} id="em-main">
-     {role==="director"?<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={tr("Not connected: outcomes are not recorded by an emergency service, so none can be listed to confirm.","Non relié : les issues ne sont pas enregistrées par un service des urgences ; aucune ne peut être listée à confirmer.")}/>
+     {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+      :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),showTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
+      :<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={outcomes===null?t.loading:outcomes==="denied"?tr("Your role may not read the outcomes waiting for confirmation.","Votre rôle ne peut pas lire les issues en attente de confirmation."):tr("The outcomes could not be read. Try again later.","Les issues n’ont pas pu être lues. Réessayez plus tard.")}/>)
       :queueState?<StateMessage {...queueState}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={main.slice(0,8).map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,<OpenCase key="o" r={r}/>]}))}/>}
     </Card>
@@ -86,7 +92,11 @@ export function HomeView(){
    </div>
    <div>
     <Card title={t.attention} id="em-attn">
-     {role==="clerk"||role==="director"?<><Empty>{t.nothingUrgent}</Empty><NotConnected why={role==="clerk"?tr("Identities left to complete are not listed: no service stores the emergency file yet.","Les identités à compléter ne sont pas listées : aucun service ne conserve encore le dossier d’urgence."):tr("Outcomes to confirm and emergency accesses to review are not connected.","Les issues à confirmer et les accès d’urgence à revoir ne sont pas reliés.")}/></>
+     {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?list.length:0;
+      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
+      {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
+      {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>
+
       :fview.allLocked?<StateMessage kind="denied" message={t.denied} lang={L}/>:attention.length>0?
        <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+t[attentionKey[x.key]]} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
        :queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:<Empty>{t.nothingUrgent}</Empty>}
