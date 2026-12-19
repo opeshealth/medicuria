@@ -305,9 +305,9 @@ actingdirector|operations||m29:read,m23:read
 deputydirector|hr||m24:roster_read
 deputydirector|operations||m29:read,m23:read
 portalstaffphone|portal||m18:read
-portalstaffphone|clinical||patient:read
+portalstaffphone|clinical|aggregate|patient:read
 selfcheckin|portal||m18:read
-selfcheckin|clinical||patient:read
-midwife|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
+selfcheckin|clinical|aggregate|patient:read
+midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
