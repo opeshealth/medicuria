@@ -9,10 +9,15 @@ export function validSegments(parts: unknown): parts is string[] {
   return Array.isArray(parts) && parts.length >= 1 && parts.length <= 2 &&
     parts.every(x => typeof x === "string" && x.length > 0 && x.length <= 80 && /^[a-zA-Z0-9_-]+$/.test(x));
 }
+/** V1120 follow-up of one incident: POST <incidentId>/assign or <incidentId>/close (incident:manage, checked by the service). */
+const FOLLOW_UP = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(assign|close)$/;
 export function policy(method: "GET" | "POST", route: string) {
+  if (FOLLOW_UP.test(route)) return method === "POST";
   return route === "reports" || route === "settings";
 }
 export function upstreamRoute(route: string) {
+  const f = FOLLOW_UP.exec(route);
+  if (f) return "/api/v1/clinical/incidents/" + f[1] + "/" + f[2];
   return "/api/v1/clinical/incidents" + (route === "settings" ? "/settings" : "");
 }
 export function scopedQuery(method: "GET" | "POST", route: string, search: URLSearchParams) {

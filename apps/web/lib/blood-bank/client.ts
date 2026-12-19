@@ -2,7 +2,9 @@ export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[
 export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
 export type Reservation={reservationId:string;patientRef:string;requestRef:string;status:string;reactionOpen:boolean;bedsideChecksPassed:number;issueReceiver:string|null;issuedAt:string|null};
-export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null};
+export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null;
+ /** V1260: where the unit came from (NOT_RECORDED when added without one) and the place intended at intake. */
+ originRef?:string|null;intakeStorageCode?:string|null};
 export type Screening={testCode:string;resultCode:string;recordedBy:string;recordedAt:string};
 export type TxEvent={kind:string;observationCode:string|null;observationRef:string|null;actorId:string;recordedAt:string;
  reactionCategory?:string|null;reactionSeverity?:string|null;reactionSigns?:string[]|null;reactionOnsetAt?:string|null;transfusionStopped?:boolean|null;imputability?:string|null;note?:string|null;volumeMl?:number|null};

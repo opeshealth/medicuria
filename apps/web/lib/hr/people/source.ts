@@ -100,7 +100,8 @@ ADAPTERS["payment-issues"]={path:"payments",load:async(signal?:AbortSignal)=>{
 // The register's own steps map onto the drawn statuses: entered = computed, checked or approved = approved. Payment and the
 // signature are not held by the register, so PAID and SIGNED stay empty rather than guessed.
 ADAPTERS.settlements={path:"final-settlements",map:x=>{const r=base(x,remap({ENTERED:"COMPUTED",CORRECTED:"COMPUTED",SENT_BACK:"COMPUTED",CHECKED:"COMPUTED",APPROVED:"APPROVED"})(x.status));
- r.f={notice:s(x.noticePay),leave:s(x.leavePay),severance:s(x.endOfServicePay),loans:s(x.advancesOwed),net:s(x.totalBeforeTax)};return r;}};
+ // step: the register's own state, so the drawn Approve takes the right step (ENTERED -> check, CHECKED -> decision).
+ r.f={notice:s(x.noticePay),leave:s(x.leavePay),severance:s(x.endOfServicePay),loans:s(x.advancesOwed),net:s(x.totalBeforeTax),step:s(x.status)};return r;}};
 /** Advances and loans live in the payroll registers (V525, /advances): read here; requests and decisions are taken in Pay. */
 ADAPTERS.advances={path:"advances",map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"RECOVERING",STOPPED:"SETTLED",REPAID:"SETTLED"})(x.status));
  const total=Number(x.totalAmount),left=Number(x.leftAmount),monthly=Number(x.monthlyAmount);

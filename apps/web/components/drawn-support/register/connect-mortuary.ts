@@ -61,9 +61,10 @@ async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>
 }
 const SEX:Record<string,string>={MALE:"Male",FEMALE:"Female"};
 const IDENT=["IDENTIFIED","STORED","RELEASE_REVIEWED","RELEASE_AUTHORIZED","RELEASED"];
-const one=async(key:string):Promise<RegRow|null>=>{
+/** One record opened by its address (drawn record pages 16-S044..S047): the same state and fields as its row in the list, never a blank page. */
+const oneWith=(map:(r:Rec)=>RegRow|null)=>async(key:string):Promise<RegRow|null>=>{
  try{const res=await fetch(PROXY+"registers/"+encodeURIComponent(key),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
-  return res.ok?regRow(await res.json() as Rec,"",{}):null;}catch{return null;}
+  return res.ok?map(await res.json() as Rec):null;}catch{return null;}
 };
 const WHAT:Record<string,Bi>={RECORDED:b("Recorded","Enregistré"),RECEIVE:b("Body received","Corps réceptionné"),REFUSE:b("Refused","Refusé"),
  IDENTIFY:b("Identification recorded","Identification enregistrée"),POLICE_NOTIFIED:b("Police notified","Police informée"),CONFIRM:b("Receiver confirmed","Le receveur a confirmé"),
@@ -100,27 +101,34 @@ async function deathConfirmation(written:string):Promise<string|null|"none">{
  return hit.length===1?str(hit[0].confirmationId):"none";
 }
 const base="/workforce/mortuary/";
+const regMap=(r:Rec)=>regRow(r,upper(r.status)!=="DONE"?upper(r.status):upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
+ {f0:str((fieldsOf(r)).name),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"});
+const intakeMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
+ f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")});
+const moveMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")});
+const releaseMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
+ f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")});
+const handoverMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")});
 const f=(r:Rec,k:string)=>str(fieldsOf(r)[k]);
 
 export const MORTUARY:Connectors={
- register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one,
+ register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one:oneWith(regMap),
   act:{a0:step("IDENTIFY"),a1:step("POLICE_NOTIFIED")},
   read:()=>both("INTAKE",r=>upper(r.status)!=="DONE"?null:regRow(r,upper(r.identification)==="IDENTIFIED"?"OK":"PROGRESS",
    {f0:f(r,"name"),f1:str(r.recordRef),f2:day(r.createdAt),f3:str(r.storagePlace),f4:upper(r.identification)==="IDENTIFIED"?"Identified":"Unidentified"}),
    (c,s)=>caseRow(c,s==="RECEIVED"?"PROGRESS":s==="RELEASED"?"DONE":"OK",{f0:"",f1:short(c.caseId),f2:day(c.receivedAt),f3:str(c.currentStorage),f4:IDENT.includes(s)?"Identified":"Unidentified"}))},
- mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one,
+ mintake:{reasonAct:WHY,classic:base+"mortuary-intake?classic=1",detail,one:oneWith(intakeMap),
   act:{a0:step("RECEIVE"),a1:step("REFUSE")},
   create:(i:Input)=>send("registers",{kind:"INTAKE",fields:{name:str(i.f0).trim(),sex:upper(i.f1),from:str(i.f2).trim(),authorisingDocument:str(i.f3).trim(),
    belongings:str(i.f4).trim(),identityEvidence:str(i.f5).trim(),timeReceived:str(i.f6).trim()}}),
-  read:()=>both("INTAKE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"sex")]??"",f2:f(r,"from"),f3:f(r,"authorisingDocument"),f4:f(r,"belongings"),
-   f5:f(r,"identityEvidence"),f6:f(r,"timeReceived")}),
+  read:()=>both("INTAKE",intakeMap,
    c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}))},
- storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one,
+ storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one:oneWith(moveMap),
   act:{a0:step("CONFIRM")},
   create:(i:Input)=>send("registers",{kind:"MOVE",fields:{name:str(i.f0).trim(),from:str(i.f1).trim(),to:str(i.f2).trim(),sealNumber:str(i.f3).trim(),condition:str(i.f4).trim()}}),
-  read:()=>both("MOVE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),
+  read:()=>both("MOVE",moveMap,
    (c,s)=>["IDENTIFIED","STORED"].includes(s)?caseRow(c,s==="IDENTIFIED"?"PENDING":"DONE",{f0:"",f1:"",f2:str(c.currentStorage),f3:str(c.belongingsSealRef),f4:""}):null)},
- release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one,
+ release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one:oneWith(releaseMap),
   act:{a0:step("CHECK"),a1:step("AUTHORISE"),a2:step("REFUSE")},
   create:async(i:Input)=>{
    const dc=await deathConfirmation(str(i.f4));
@@ -128,13 +136,12 @@ export const MORTUARY:Connectors={
    return send("registers",{kind:"RELEASE",deathConfirmationRef:dc,fields:{name:str(i.f0).trim(),claimant:str(i.f1).trim(),relationship:str(i.f2).trim(),claimantDocument:str(i.f3).trim(),
    deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim()}});
   },
-  read:()=>both("RELEASE",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
-   f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")}),
+  read:()=>both("RELEASE",releaseMap,
    (c,s)=>["RELEASE_REVIEWED","RELEASE_AUTHORIZED"].includes(s)?caseRow(c,s==="RELEASE_REVIEWED"?"PROGRESS":"OK",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:"",f6:""}):null)},
- handover:{reasonAct:WHY,classic:base+"decedent-handover-record?classic=1",detail,one,
+ handover:{reasonAct:WHY,classic:base+"decedent-handover-record?classic=1",detail,one:oneWith(handoverMap),
   act:{a0:step("SIGN")},
   create:(i:Input)=>send("registers",{kind:"HANDOVER",fields:{name:str(i.f0).trim(),releaseReference:str(i.f1).trim().toUpperCase(),recipient:str(i.f2).trim(),
    belongingsReturned:str(i.f3).trim(),witness:str(i.f4).trim(),time:str(i.f5).trim()}}),
-  read:()=>both("HANDOVER",r=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"releaseReference"),f2:f(r,"recipient"),f3:f(r,"belongingsReturned"),f4:f(r,"witness"),f5:f(r,"time")}),
+  read:()=>both("HANDOVER",handoverMap,
    (c,s)=>["RELEASE_AUTHORIZED","RELEASED"].includes(s)?caseRow(c,s==="RELEASED"?"DONE":"NEW",{f0:"",f1:"",f2:"",f3:"",f4:"",f5:""}):null)},
 };

@@ -58,7 +58,7 @@ class AuditContractTest(unittest.TestCase):
         page = op["responses"]["200"]["content"]["application/json"]["schema"]
         self.assertEqual("array", page["type"])
         row = resolve(page["items"]["$ref"])
-        start = STORE.index("public List<Map<String,Object>> provenance")
+        start = STORE.index("public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit,int offset)")  # not provenanceSubjects
         method = STORE[start:STORE.index("public Reply placeHold", start)]
         self.assertIn('actor.require("m34:search")', method)
         columns = re.search(r'SELECT ([^;]+?) FROM medicuria_audit.evidence_events', method)[1]

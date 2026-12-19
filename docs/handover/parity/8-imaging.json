@@ -3154,9 +3154,9 @@
   "kind": "button/action",
   "drawn": "My work › IM-#· Obstetric ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0352",
@@ -5782,9 +5782,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Chest X-ray, two views › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0644",
@@ -6115,9 +6115,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Obstetric ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0681",
@@ -6376,9 +6376,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Knee X-ray › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0710",
@@ -6664,9 +6664,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Thyroid ultrasound (small parts) › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0742",
@@ -6952,9 +6952,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Abdominal ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0774",
@@ -7195,9 +7195,9 @@
   "kind": "button/action",
   "drawn": "Schedule › IM-#· Abdomen X-ray › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-0801",
@@ -9085,9 +9085,9 @@
   "kind": "button/action",
   "drawn": "Registers › IM-#· Obstetric ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-1011",
@@ -16015,9 +16015,9 @@
   "kind": "button/action",
   "drawn": "Studies and images › IM-#· Obstetric ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-1781",
@@ -16690,9 +16690,9 @@
   "kind": "button/action",
   "drawn": "Radiation dose log › IM-#· Knee X-ray › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-1856",
@@ -18544,9 +18544,9 @@
   "kind": "button/action",
   "drawn": "Studies and images › IM-#· Knee X-ray › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-2062",
@@ -20731,9 +20731,9 @@
   "kind": "button/action",
   "drawn": "Reporting queue › IM-#· Obstetric ultrasound › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-2305",
@@ -21037,9 +21037,9 @@
   "kind": "button/action",
   "drawn": "Reporting queue › IM-#· Thyroid ultrasound (small parts) › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-2339",
@@ -22045,9 +22045,9 @@
   "kind": "button/action",
   "drawn": "My work › IM-#· Chest X-ray, two views › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "n/a",
-  "backend": "service proxy in file",
-  "note": "drawn sample record or sample value; the built screen lists live M12 rows (no-sample-data rule) (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-2451",
@@ -27202,9 +27202,9 @@
   "kind": "form field",
   "drawn": "Record scan: IM-000112 › Attach images",
   "screen": "apps/web/components/imaging-drawn/ReportKit.tsx:88",
-  "status": "partial",
-  "backend": "service proxy in file",
-  "note": "image upload not built: owner decision (PACS/upload deferred); drawn disabled with its note (hand check 2026-12-19)"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Image files are stored as files (owner imaging-study, subject = request id) and listed as links; no viewer, no DICOM network. 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "8-imaging-3024",

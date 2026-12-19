@@ -38,7 +38,9 @@ test("M14 proxy exposes the documented routes only",()=>{
  assert.ok(!writes.test("M14/config/status"));assert.ok(!reads.test("M14/cases/"+U+"/start"));
 });
 test("M14 proxy validates every forwarded query value",()=>{
- assert.ok(slot.includes('keys:["kind"]')&&slot.includes('keys:["state","from","to"]'));
+ assert.ok(slot.includes('keys:["kind"]')&&slot.includes('keys:["state","from","to","offset"]'));
+ // offset (operation register paging) is validated before it is forwarded: digits only, at most 1 000 000.
+ assert.ok(slot.includes('return "invalid_offset"')&&slot.includes("Number(offset)>1_000_000"));
  assert.ok(slot.includes("isoInstant.test(value)")&&slot.includes("invalid_state")&&slot.includes("invalid_kind"));
  assert.ok(!proxy.slice(0,proxy.indexOf("// ===== proxy slot M21 begin")).includes("M14"),"the shared moduleIds list stays untouched: M14 has no generic items API");
 });

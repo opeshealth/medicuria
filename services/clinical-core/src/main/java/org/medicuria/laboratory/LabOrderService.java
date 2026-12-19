@@ -377,7 +377,7 @@ public final class LabOrderService {
   + LAST_CALL.formatted("pc.called_at") + "," + LAST_CALL.formatted("pc.outcome") + ","
   + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)") + ",requesting_unit";
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "testCodes");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "testCodes", "releasedAt");
  private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName", "collectedByMe");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
   // The collector as the registered practitioner name of this facility (M05 registry, same runtime scope); null when not collected or not registered, never the staff id.
@@ -387,7 +387,9 @@ public final class LabOrderService {
   k.guard(a, "lab:read");
   if (status != null && !Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED").contains(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
-   return query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code) FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
+   return query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
+     // When the first report of the order was released (null when none): the drawn Released tile and chips.
+     + "(SELECT min(rp.released_at) FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id) FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
      + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_LIST_ROW,
      status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
   });

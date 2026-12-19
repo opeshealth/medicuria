@@ -28,6 +28,8 @@ public class IntegrationStore{
  public record Ingest(UUID partnerId,UUID externalEventId,String eventType,
                       String payloadSha256,UUID sourceProofId){}
  public record Replay(UUID messageId,String reasonCode){}
+ /** Drawing 15 Renew secret (V403): the reference of the new secret in the hospital's secret store, never the secret. */
+ public record CredentialRotation(String credentialRef,String reason){}
  public record Version(long expectedVersion,UUID proofId){}
  public record Decision(long expectedVersion,boolean approve){}
  public record EventType(String eventType,String direction,UUID mappingVersionId,String adapterCode){}
@@ -37,7 +39,7 @@ public class IntegrationStore{
  public record RunRequest(Integer limit){}
  public static final int MAX_ATTEMPTS=3;
  private static final Set<String> TABLES=Set.of("partners","api_products","developer_apps",
-  "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters","delivery_schedules");
+  "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters","delivery_schedules","developer_app_credentials");
  private final Map<String,OutboundAdapter> adapters=new HashMap<>();
  private final JdbcTemplate jdbc;private final JsonMapper json;private final TransactionTemplate tx;
  private final String role;
@@ -346,6 +348,29 @@ public class IntegrationStore{
     next,a.id(),a.cell(),a.facility(),id);
    audit(a,key,"developer_app",id,next,req.expectedVersion()+1);
    return reply(200,id,next,req.expectedVersion()+1);
+  });
+ }
+ /**
+  * Renew secret (V403): the next credential generation of an APPROVED application, by its reference in the secret store; the previous
+  * generation is revoked by the same row. Audit and outbox in the same transaction; the same Idempotency-Key replays the answer.
+  * Never by the person who requested the application.
+  */
+ public Reply rotateCredential(Actor a,UUID key,UUID id,CredentialRotation req){
+  a.require("m35:app_review");
+  if(req==null||req.credentialRef()==null||!req.credentialRef().matches("[A-Za-z0-9._:/-]{8,160}")||req.reason()==null
+   ||req.reason().strip().length()<5||req.reason().length()>300)throw new Problem("invalid_credential_rotation");
+  return command(a,key,"APP_CREDENTIAL",List.of(id,req),()->{
+   var app=row(a,"developer_apps",id);
+   if(!"APPROVED".equals(app.get("status")))throw new Problem("invalid_transition");
+   if(a.id().equals(app.get("requested_by")))throw new Problem("independent_checker_required");
+   Integer last=jdbc.queryForObject("SELECT max(generation) FROM medicuria_integration.developer_app_credentials WHERE cell_id=? AND facility_id=? AND app_id=?",
+    Integer.class,a.cell(),a.facility(),id);
+   int gen=(last==null?0:last)+1;
+   UUID cred=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_integration.developer_app_credentials(id,cell_id,facility_id,app_id,generation,credential_ref,revokes_generation,reason,rotated_by) "+
+    "VALUES(?,?,?,?,?,?,?,?,?)",cred,a.cell(),a.facility(),id,gen,req.credentialRef(),gen==1?null:gen-1,req.reason().strip(),a.id());
+   audit(a,key,"developer_app",id,"CREDENTIAL_ROTATED",gen);
+   return new Reply(200,Map.of("id",id.toString(),"generation",gen,"revokedGeneration",gen==1?0:gen-1));
   });
  }
  public Reply mapping(Actor a,UUID key,Mapping req){

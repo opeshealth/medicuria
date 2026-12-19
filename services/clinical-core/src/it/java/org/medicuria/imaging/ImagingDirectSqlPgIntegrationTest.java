@@ -17,7 +17,11 @@ import static org.medicuria.imaging.ImagingPgSupport.*;
 final class ImagingDirectSqlPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
  private final ImagingPgSupport s=new ImagingPgSupport();
- private static final List<String> TABLES=List.of("imaging_config_items","imaging_accession_counters","imaging_requests","imaging_screening_reviews","imaging_bookings","imaging_acquisitions","imaging_report_versions","imaging_events","imaging_viewer_launches","imaging_worklist_entries","imaging_patient_identifiers");
+ private static final List<String> TABLES=List.of("imaging_config_items","imaging_accession_counters","imaging_requests","imaging_screening_reviews","imaging_bookings","imaging_acquisitions","imaging_report_versions","imaging_events","imaging_viewer_launches","imaging_worklist_entries","imaging_patient_identifiers",
+  // Drawn imaging department tables added since (critical alerts and attempts, dose badges, machines and maintenance, price requests,
+  // repeats and rejects, settings, stock, study measurements); each is held to the same FORCE RLS and no-DELETE checks below.
+  "imaging_critical_alerts","imaging_critical_attempts","imaging_dose_badges","imaging_machines","imaging_maintenance_records","imaging_price_requests",
+  "imaging_repeat_rejects","imaging_settings","imaging_stock_items","imaging_stock_movements","imaging_study_measurements");
 
  private Connection as(TrustedAccessContext a)throws SQLException{Connection c=ImagingPgSupport.runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}
  /** True when the statement is refused outright or silently matches no row (an RLS USING filter); the caller then re-checks the stored state. */

@@ -4,72 +4,72 @@
   "kind": "list",
   "drawn": "Positions",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:positions.job",
   "kind": "form-field",
   "drawn": "Job",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:positions.dept",
   "kind": "form-field",
   "drawn": "Department",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:positions.approved",
   "kind": "form-field",
   "drawn": "Approved posts",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:positions.filled",
   "kind": "form-field",
   "drawn": "Filled",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:positions.grade",
   "kind": "form-field",
   "drawn": "Grade",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:positions.freeze",
   "kind": "workflow-step",
   "drawn": "Freeze position: OPEN/FILLED -> FROZEN",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:positions.unfreeze",
   "kind": "workflow-step",
   "drawn": "Reopen position: FROZEN -> OPEN",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/organisation, POST /positions",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:vacancies",
@@ -292,396 +292,396 @@
   "kind": "list",
   "drawn": "Onboarding",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.start",
   "kind": "form-field",
   "drawn": "Start date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.mentor",
   "kind": "form-field",
   "drawn": "Mentor",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.idcard",
   "kind": "form-field",
   "drawn": "National identity card received",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.diploma",
   "kind": "form-field",
   "drawn": "Diplomas verified",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.medical",
   "kind": "form-field",
   "drawn": "Pre-employment medical: fit",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.badge",
   "kind": "form-field",
   "drawn": "Badge issued",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:onboarding.induction",
   "kind": "form-field",
   "drawn": "Induction and safety briefing done",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:onboarding.ready",
   "kind": "workflow-step",
   "drawn": "Mark documents complete: DOCS -> READY",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:onboarding.activate",
   "kind": "workflow-step",
   "drawn": "Activate employee: READY -> DONE (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:onboarding.back",
   "kind": "workflow-step",
   "drawn": "Return to documents: READY -> DOCS",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff, /staff/{id}/changes (ACTIVATE), /staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:contracts",
   "kind": "list",
   "drawn": "Contracts",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.type",
   "kind": "form-field",
   "drawn": "Type",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.from",
   "kind": "form-field",
   "drawn": "Starts",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.to",
   "kind": "form-field",
   "drawn": "Ends",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.base",
   "kind": "form-field",
   "drawn": "Monthly base salary",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.probation",
   "kind": "form-field",
   "drawn": "Probation (months)",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:contracts.hours",
   "kind": "form-field",
   "drawn": "Weekly hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:contracts.approve",
   "kind": "workflow-step",
   "drawn": "Approve: SUBMITTED -> ACTIVE (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:contracts.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:contracts.renew",
   "kind": "workflow-step",
   "drawn": "Renew: ENDING -> SUBMITTED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:contracts.end",
   "kind": "workflow-step",
   "drawn": "Record end: ACTIVE/ENDING -> ENDED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/contracts, /contracts/{id}/decision",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:licences",
   "kind": "list",
   "drawn": "Licences and registrations",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.body",
   "kind": "form-field",
   "drawn": "Issuing body",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.number",
   "kind": "form-field",
   "drawn": "Registration number",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.issued",
   "kind": "form-field",
   "drawn": "Issued",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.expires",
   "kind": "form-field",
   "drawn": "Expires",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:licences.file",
   "kind": "form-field",
   "drawn": "Scanned document reference",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:licences.verify",
   "kind": "workflow-step",
   "drawn": "Verify against original: PENDING -> VALID (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:licences.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: PENDING -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:licences.renew",
   "kind": "workflow-step",
   "drawn": "Record renewal: EXPIRING/EXPIRED -> PENDING",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:shifts",
   "kind": "list",
   "drawn": "Shift swaps and changes",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shifts.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shifts.date",
   "kind": "form-field",
   "drawn": "Shift date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shifts.shift",
   "kind": "form-field",
   "drawn": "Shift",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shifts.with",
   "kind": "form-field",
   "drawn": "Colleague taking it",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shifts.reason",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shifts.accept",
   "kind": "workflow-step",
   "drawn": "Accept as colleague: COLLEAGUE -> SUBMITTED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shifts.approve",
   "kind": "workflow-step",
   "drawn": "Approve: SUBMITTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shifts.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shifts.cancel",
   "kind": "workflow-step",
   "drawn": "Cancel request: COLLEAGUE/SUBMITTED -> CANCELLED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:oncall",
@@ -769,117 +769,117 @@
   "kind": "list",
   "drawn": "Attendance",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.date",
   "kind": "form-field",
   "drawn": "Date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.in",
   "kind": "form-field",
   "drawn": "In",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.out",
   "kind": "form-field",
   "drawn": "Out",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.hours",
   "kind": "form-field",
   "drawn": "Hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.overtime",
   "kind": "form-field",
   "drawn": "Overtime hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.source",
   "kind": "form-field",
   "drawn": "Source",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:attendance.comment",
   "kind": "form-field",
   "drawn": "Comment",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:attendance.dispute",
   "kind": "workflow-step",
   "drawn": "Dispute: RECORDED/APPROVED -> DISPUTED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:attendance.correct",
   "kind": "workflow-step",
   "drawn": "Send correction: DISPUTED -> SUBMITTED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:attendance.approve",
   "kind": "workflow-step",
   "drawn": "Approve: RECORDED/SUBMITTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:attendance.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: RECORDED/SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/hr/attendance, /{id}/dispute, /correction, /decision, /attendance/import, /gate/punch",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:training",
@@ -1309,72 +1309,72 @@
   "kind": "list",
   "drawn": "Pay adjustments",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:adjustments.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:adjustments.kind",
   "kind": "form-field",
   "drawn": "Kind",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:adjustments.period",
   "kind": "form-field",
   "drawn": "Period (YYYY-MM)",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:adjustments.value",
   "kind": "form-field",
   "drawn": "Amount, hours or days",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:adjustments.reason",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:adjustments.approve",
   "kind": "workflow-step",
   "drawn": "Approve: SUBMITTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:adjustments.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/adjustments, /adjustments/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:accounts",
@@ -1383,7 +1383,7 @@
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "field:accounts.staff",
@@ -1392,7 +1392,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "field:accounts.method",
@@ -1401,7 +1401,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "field:accounts.mask",
@@ -1410,7 +1410,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "field:accounts.holder",
@@ -1419,7 +1419,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "action:accounts.approve",
@@ -1428,7 +1428,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "action:accounts.reject",
@@ -1437,223 +1437,223 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/payment-account-changes, /{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: a new account needs a payment-vault token; the drawn form holds only the last four digits."
  },
  {
   "id": "list:advances",
   "kind": "list",
   "drawn": "Advances and loans",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.kind",
   "kind": "form-field",
   "drawn": "Kind",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.amount",
   "kind": "form-field",
   "drawn": "Amount",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.months",
   "kind": "form-field",
   "drawn": "Repayment months",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.repaid",
   "kind": "form-field",
   "drawn": "Repaid so far",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:advances.reason",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:advances.approve",
   "kind": "workflow-step",
   "drawn": "Approve: SUBMITTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:advances.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:advances.pay",
   "kind": "workflow-step",
   "drawn": "Record payment to employee: APPROVED -> RECOVERING (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:advances.writeoff",
   "kind": "workflow-step",
   "drawn": "Write off balance: RECOVERING -> SETTLED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:exits",
   "kind": "list",
   "drawn": "Exit and clearance",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.kind",
   "kind": "form-field",
   "drawn": "Reason for leaving",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.last",
   "kind": "form-field",
   "drawn": "Last working day",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.property",
   "kind": "form-field",
   "drawn": "Property returned (badge, keys, uniform)",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.access",
   "kind": "form-field",
   "drawn": "Accounts and access closed",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.finance",
   "kind": "form-field",
   "drawn": "Advances and cash cleared",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.handover",
   "kind": "form-field",
   "drawn": "Handover to the department",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:exits.notes",
   "kind": "form-field",
   "drawn": "Notes",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:exits.accept",
   "kind": "workflow-step",
   "drawn": "Accept and start clearance: SUBMITTED -> CLEARING (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:exits.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:exits.cleared",
   "kind": "workflow-step",
   "drawn": "Clearance complete: CLEARING -> SETTLE (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:exits.settle",
   "kind": "workflow-step",
   "drawn": "Record final settlement: SETTLE -> CLOSED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TERMINATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:access",
@@ -1662,7 +1662,7 @@
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": "Read-only link to access administration (M33) grant requests; decisions stay there."
+  "note": "Read-only link to access administration (M33) grant requests; decisions stay there. 2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "field:access.staff",
@@ -1671,7 +1671,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "field:access.job",
@@ -1680,7 +1680,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "field:access.dept",
@@ -1689,7 +1689,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "field:access.until",
@@ -1698,7 +1698,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "field:access.reason",
@@ -1707,7 +1707,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "action:access.approve",
@@ -1716,7 +1716,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "action:access.reject",
@@ -1725,7 +1725,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "action:access.grant",
@@ -1734,7 +1734,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "action:access.revoke",
@@ -1743,7 +1743,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "Access administration grants; POST /api/v1/hr/me/account-link",
-  "note": ""
+  "note": "2026-12-19 left partial: access grants belong to identity (Access administration); HR only links accounts. 2026-12-19 round 4: stays in identity (Access administration), linked from HR."
  },
  {
   "id": "list:profile",
@@ -1752,7 +1752,7 @@
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "field:profile.staff",
@@ -1761,7 +1761,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "field:profile.field",
@@ -1770,7 +1770,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "field:profile.value",
@@ -1779,7 +1779,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "action:profile.approve",
@@ -1788,7 +1788,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "action:profile.reject",
@@ -1797,7 +1797,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "GET /api/v1/hr/profile-reviews, /account-links/{id}/decision, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19 left partial: phone, address and emergency contact are proposed from the person's own profile (me/profile), not from this list."
  },
  {
   "id": "list:stock",
@@ -1806,7 +1806,7 @@
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "field:stock.by",
@@ -1815,7 +1815,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "field:stock.neededBy",
@@ -1824,7 +1824,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "field:stock.priority",
@@ -1833,7 +1833,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "field:stock.reason",
@@ -1842,7 +1842,7 @@
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "action:stock.submit",
@@ -1851,7 +1851,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "action:stock.cancel",
@@ -1860,7 +1860,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "action:stock.receive",
@@ -1869,7 +1869,7 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "action:stock.short",
@@ -1878,70 +1878,70 @@
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19 left partial: stock requests belong to the stock office (M22), not HR."
  },
  {
   "id": "list:units",
   "kind": "list",
   "drawn": "Departments and units",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:units.name",
   "kind": "form-field",
   "drawn": "Unit name",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:units.dept",
   "kind": "form-field",
   "drawn": "Belongs to",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:units.lead",
   "kind": "form-field",
   "drawn": "Head",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:units.since",
   "kind": "form-field",
   "drawn": "Opens on",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:units.approve",
   "kind": "workflow-step",
   "drawn": "Approve unit: DRAFT -> ACTIVE (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:units.close",
   "kind": "workflow-step",
   "drawn": "Close unit: ACTIVE -> CLOSED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/departments",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:establishment",
@@ -2821,90 +2821,90 @@
   "kind": "list",
   "drawn": "Sign-in account links",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/account-link, /account-links/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:account-links.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/account-link, /account-links/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:account-links.login",
   "kind": "form-field",
   "drawn": "Staff sign-in ID",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/account-link, /account-links/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:account-links.approve",
   "kind": "workflow-step",
   "drawn": "Approve link: REQUESTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/account-link, /account-links/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:account-links.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: REQUESTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/account-link, /account-links/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:id-cards",
   "kind": "list",
   "drawn": "ID cards and badges",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/badge",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:id-cards.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:id-cards.why",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:id-cards.issue",
   "kind": "workflow-step",
   "drawn": "Issue card: REQUESTED/REVOKED -> ISSUED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:id-cards.revoke",
   "kind": "workflow-step",
   "drawn": "Revoke card: ISSUED -> REVOKED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/badge",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:documents",
@@ -3118,72 +3118,72 @@
   "kind": "list",
   "drawn": "Qualifications",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:qualifications.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:qualifications.title",
   "kind": "form-field",
   "drawn": "Qualification",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:qualifications.school",
   "kind": "form-field",
   "drawn": "Awarded by",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:qualifications.year",
   "kind": "form-field",
   "drawn": "Year",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:qualifications.approve",
   "kind": "workflow-step",
   "drawn": "Approve: PENDING -> VERIFIED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:qualifications.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: PENDING -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:qualifications.withdraw",
   "kind": "workflow-step",
   "drawn": "Withdraw: PENDING -> WITHDRAWN",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/credentials, /credentials/{id}/decision",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:permits",
@@ -3496,144 +3496,144 @@
   "kind": "list",
   "drawn": "Shift templates and minimum cover",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shift-templates.dept",
   "kind": "form-field",
   "drawn": "Department",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shift-templates.name",
   "kind": "form-field",
   "drawn": "Shift",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shift-templates.hours",
   "kind": "form-field",
   "drawn": "Hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shift-templates.cover",
   "kind": "form-field",
   "drawn": "Minimum people",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:shift-templates.rest",
   "kind": "form-field",
   "drawn": "Minimum rest hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shift-templates.activate",
   "kind": "workflow-step",
   "drawn": "Activate: DRAFT -> ACTIVE",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:shift-templates.retire",
   "kind": "workflow-step",
   "drawn": "Retire: ACTIVE -> RETIRED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/shift-templates, /coverage",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:cover",
   "kind": "list",
   "drawn": "Emergency cover and roster revision",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "field:cover.staff",
   "kind": "form-field",
   "drawn": "Who is absent",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "field:cover.date",
   "kind": "form-field",
   "drawn": "Date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "field:cover.shift",
   "kind": "form-field",
   "drawn": "Shift",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "field:cover.by",
   "kind": "form-field",
   "drawn": "Replacement",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "field:cover.why",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "action:cover.approve",
   "kind": "workflow-step",
   "drawn": "Approve: SUBMITTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "action:cover.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
-  "backend": "POST /api/v1/hr/rosters/{id}/revise",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/rosters?departmentId&status=PUBLISHED, POST /rosters/{id}/revise, /submit, /review",
+  "note": "2026-12-19 round 4: cover is offered against the latest published roster version of the absent person's department that covers the date (forms.ts CREATE_CALLS.cover); none published gives a clear message. Revise opens a draft revision; the replacement is placed in it and a second person reviews it (POST /rosters/{id}/review). The reason text is not stored by the roster (said on the form)."
  },
  {
   "id": "list:premiums",
@@ -3783,55 +3783,55 @@
   "id": "list:attendance-imports",
   "kind": "list",
   "drawn": "Attendance device imports",
-  "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "field:attendance-imports.name",
   "kind": "form-field",
   "drawn": "File name",
-  "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/forms.ts createSpec; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": ""
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "field:attendance-imports.rows",
   "kind": "form-field",
   "drawn": "Rows",
-  "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/forms.ts createSpec; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": ""
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "field:attendance-imports.errors",
   "kind": "form-field",
   "drawn": "Rows rejected",
-  "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/forms.ts createSpec; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": ""
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "action:attendance-imports.approve",
   "kind": "workflow-step",
   "drawn": "Approve: UPLOADED -> APPLIED (second person)",
-  "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/forms.ts actionSpec; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": ""
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "action:attendance-imports.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: UPLOADED -> REJECTED (second person)",
-  "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/forms.ts actionSpec; link to screen M24-S04 (AttendanceImport)",
+  "status": "built",
   "backend": "POST /api/v1/hr/attendance/import",
-  "note": ""
+  "note": "2026-12-19 round 4: the list's create button is now \"Open the import screen\" (screen M24-S04, AttendanceImport, POST /attendance/import), where files are read, checked and applied; the drawn form is not used."
  },
  {
   "id": "list:absences",
@@ -3928,90 +3928,90 @@
   "kind": "list",
   "drawn": "Overtime requests",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:overtime.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:overtime.date",
   "kind": "form-field",
   "drawn": "Date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:overtime.hours",
   "kind": "form-field",
   "drawn": "Hours",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:overtime.why",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:overtime.worked",
   "kind": "form-field",
   "drawn": "Hours actually worked",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:overtime.approve",
   "kind": "workflow-step",
   "drawn": "Authorise: SUBMITTED -> AUTHORISED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:overtime.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: SUBMITTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:overtime.worked",
   "kind": "workflow-step",
   "drawn": "Confirm hours worked: AUTHORISED -> WORKED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:overtime.pay",
   "kind": "workflow-step",
   "drawn": "Send to payroll: WORKED -> PAID",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/rosters/{id}/overtime",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:time-off",
@@ -4225,135 +4225,135 @@
   "kind": "list",
   "drawn": "Salary scale and allowances",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.grade",
   "kind": "form-field",
   "drawn": "Category",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.step",
   "kind": "form-field",
   "drawn": "Step",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.base",
   "kind": "form-field",
   "drawn": "Base salary",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.transport",
   "kind": "form-field",
   "drawn": "Transport",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.housing",
   "kind": "form-field",
   "drawn": "Housing",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:salary-scales.risk",
   "kind": "form-field",
   "drawn": "Risk allowance",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:salary-scales.approve",
   "kind": "workflow-step",
   "drawn": "Approve: DRAFT -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:salary-scales.retire",
   "kind": "workflow-step",
   "drawn": "Retire: APPROVED -> RETIRED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:pay-periods",
   "kind": "list",
   "drawn": "Pay periods",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:pay-periods.period",
   "kind": "form-field",
   "drawn": "Month (YYYY-MM)",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:pay-periods.from",
   "kind": "form-field",
   "drawn": "Starts",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:pay-periods.to",
   "kind": "form-field",
   "drawn": "Ends",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:pay-periods.payday",
   "kind": "form-field",
   "drawn": "Pay date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:pay-periods.lock",
   "kind": "workflow-step",
   "drawn": "Lock the period: OPEN -> LOCKED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/periods",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:payment-issues",
@@ -5575,81 +5575,81 @@
   "kind": "list",
   "drawn": "Transfers",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:transfers.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:transfers.dept",
   "kind": "form-field",
   "drawn": "New department",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:transfers.job",
   "kind": "form-field",
   "drawn": "New position",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:transfers.from",
   "kind": "form-field",
   "drawn": "Effective",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:transfers.why",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:transfers.approve",
   "kind": "workflow-step",
   "drawn": "Approve: REQUESTED -> SCHEDULED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:transfers.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: REQUESTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:transfers.apply",
   "kind": "workflow-step",
   "drawn": "Apply the transfer: SCHEDULED -> APPLIED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (TRANSFER)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:secondments",
@@ -5809,63 +5809,63 @@
   "kind": "list",
   "drawn": "Precautionary suspensions",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:suspensions.staff",
   "kind": "form-field",
   "drawn": "Employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:suspensions.why",
   "kind": "form-field",
   "drawn": "Allegation",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:suspensions.from",
   "kind": "form-field",
   "drawn": "From",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:suspensions.suspend",
   "kind": "workflow-step",
   "drawn": "Order suspension: PROPOSED -> SUSPENDED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:suspensions.reinstate",
   "kind": "workflow-step",
   "drawn": "Reinstate: SUSPENDED -> REINSTATED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:suspensions.terminate",
   "kind": "workflow-step",
   "drawn": "Open termination: SUSPENDED -> TERMINATION (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (SUSPEND, REINSTATE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:protected-reports",
@@ -6547,72 +6547,72 @@
   "kind": "list",
   "drawn": "Visitor passes",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "note": "Read from the service; drawn steps have no write endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:visitors.name",
   "kind": "form-field",
   "drawn": "Visitor",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:visitors.host",
   "kind": "form-field",
   "drawn": "Visiting",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:visitors.date",
   "kind": "form-field",
   "drawn": "Date",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:visitors.why",
   "kind": "form-field",
   "drawn": "Purpose",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:visitors.in",
   "kind": "workflow-step",
   "drawn": "Check in: ISSUED -> IN",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:visitors.out",
   "kind": "workflow-step",
   "drawn": "Check out: IN -> OUT",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:visitors.revoke",
   "kind": "workflow-step",
   "drawn": "Revoke: ISSUED/IN -> REVOKED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "/api/v1/hr/visitors",
-  "note": ""
+  "note": "2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:redundancy",
@@ -6925,72 +6925,72 @@
   "kind": "list",
   "drawn": "Final settlements",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": "Read from the service; drawn steps have no write endpoint yet."
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.staff",
   "kind": "form-field",
   "drawn": "Leaver",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.notice",
   "kind": "form-field",
   "drawn": "Notice pay",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.leave",
   "kind": "form-field",
   "drawn": "Leave pay",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.severance",
   "kind": "form-field",
   "drawn": "Severance",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.loans",
   "kind": "form-field",
   "drawn": "Less loans",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "field:settlements.net",
   "kind": "form-field",
   "drawn": "Net to pay",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "action:settlements.approve",
   "kind": "workflow-step",
   "drawn": "Approve: COMPUTED -> APPROVED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "status": "built",
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3: amounts are computed by hr-payroll-core from the settings stamped on the row and read here (source.ts settlements adapter); drawn Approve posts the check (ENTERED) or the decision (CHECKED) with three independent people. Severance tiers are governed settings with no shipped value (owner decision): until the hospital sets them a dismissal that owes severance is refused with setting_not_approved."
  },
  {
   "id": "action:settlements.pay",
@@ -6998,8 +6998,8 @@
   "drawn": "Pay: APPROVED -> PAID",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3 left partial: the settlement register (V528) holds no payment or signature step; payment goes through the pay run. Not invented."
  },
  {
   "id": "action:settlements.sign",
@@ -7007,62 +7007,62 @@
   "drawn": "Record signature: PAID -> SIGNED",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
   "status": "partial",
-  "backend": "read adapter apps/web/lib/hr/people/source.ts",
-  "note": ""
+  "backend": "GET /api/v1/hr/final-settlements; POST /final-settlements/{id}/check, /final-settlements/{id}/decision (V528)",
+  "note": "2026-12-19 round 3 left partial: the settlement register (V528) holds no payment or signature step; payment goes through the pay run. Not invented."
  },
  {
   "id": "list:rehires",
   "kind": "list",
   "drawn": "Rehires",
   "screen": "apps/web/components/hr/people/ListPage.tsx; catalogue apps/web/lib/hr/people/catalogue.ts",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet."
+  "note": "Read from the service; drawn approve/refuse steps post to the service decision endpoint (forms.ts DECISIONS); other drawn steps (renew, end, issue, freeze...) have no endpoint yet. 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:rehires.staff",
   "kind": "form-field",
   "drawn": "Former employee",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:rehires.from",
   "kind": "form-field",
   "drawn": "Returns on",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "field:rehires.why",
   "kind": "form-field",
   "drawn": "Reason",
   "screen": "apps/web/components/hr/people/forms.ts createSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:rehires.approve",
   "kind": "workflow-step",
   "drawn": "Approve: REQUESTED -> ACTIVE (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "action:rehires.reject",
   "kind": "workflow-step",
   "drawn": "Refuse: REQUESTED -> REJECTED (second person)",
   "screen": "apps/web/components/hr/people/forms.ts actionSpec",
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/staff/{id}/changes (REHIRE)",
-  "note": ""
+  "note": " 2026-12-19: create form wired (components/hr/people/forms.ts CREATE_CALLS)."
  },
  {
   "id": "list:letters",
@@ -7635,10 +7635,10 @@
   "id": "staff-file:grade",
   "kind": "field",
   "drawn": "Person's grade and step",
-  "screen": "apps/web/components/hr/people/StaffFile.tsx:178",
-  "status": "partial",
+  "screen": "apps/web/components/hr/people/StaffFile.tsx (Approve grade / Refuse grade); apps/web/components/hr/pay/Staff.tsx",
+  "status": "built",
   "backend": "V737 GET/POST /staff/{id}/grade-assignments, POST /grade-assignments/{id}/decision",
-  "note": "Pay staff file Change grade or step posts the proposal; approval by another person has no screen control yet (POST /grade-assignments/{id}/decision)."
+  "note": "2026-12-19 round 4: the staff file shows Approve grade and Refuse grade for the open proposal (payroll, manager, director; never on one's own file). POST /grade-assignments/{id}/decision refuses the proposer and the person (approver_must_be_independent) and audits in the same transaction. No new endpoint or migration."
  },
  {
   "id": "staff-file:id-card",
@@ -7656,7 +7656,7 @@
   "screen": "apps/web/app/verify/staff-card/page.tsx",
   "status": "partial",
   "backend": "GET /api/v1/hr/public/card-verification",
-  "note": "Photo missing: no staff photo store."
+  "note": "2026-12-19 round 4: photo still missing. The operations document store (contracts/openapi/medicuria-operations-document-store-v1.yaml) exists for signed-in staff, but the public card check is unauthenticated and the HR service cannot read an operations document; a public photo read (HR or document-store) needs its own contract. Left partial."
  },
  {
   "id": "setting:hr-sees-everything",

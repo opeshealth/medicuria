@@ -140,6 +140,72 @@ public class OrderService {
  }
  static java.sql.Timestamp Timestamp(Instant i){return java.sql.Timestamp.from(i);}
 
+ // ------------------------------------------------------------------ ward fasting entries and diet closure (drawing 18, S01)
+ public record WardFasting(UUID patientRef,String reasonCode,Instant startsAt,Instant endsAt){}
+ public record WardFastingUpdate(long sourceVersion,String reasonCode,Instant endsAt,String reason){}
+ public record DietClosure(String reason){}
+ private static String why(String r){
+  if(r==null||r.isBlank()||r.strip().length()>500)throw new Violation("reason_required");
+  return r.strip();
+ }
+ /** A ward nurse or dietician records fasting that the clinical feed has not sent yet. It is marked WARD and names who entered it. */
+ public Reply recordFasting(Actor a,UUID cmd,WardFasting r){
+  a.require(Perm.ORDER_PRESCRIBE);
+  return db.command(a,cmd,"WARD_FASTING",r,()->{
+   if(r==null||r.patientRef()==null||r.startsAt()==null||r.reasonCode()==null||!r.reasonCode().matches("[A-Z0-9_]{2,40}")||
+      (r.endsAt()!=null&&!r.endsAt().isAfter(r.startsAt())))throw new Violation("invalid_fasting_instruction");
+   List<Map<String,Object>> p=db.rows("SELECT admitted FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR SHARE",r.patientRef());
+   if(p.isEmpty())throw new Violation("patient_unknown");
+   if(!Boolean.TRUE.equals(p.getFirst().get("admitted")))throw new Violation("patient_not_admitted");
+   UUID id=UUID.randomUUID();Instant now=db.clock.instant();
+   db.jdbc.update("INSERT INTO medicuria_nutrition.fasting_instructions(cell_id,facility_id,instruction_ref,patient_ref,status,reason_code,"+
+    "starts_at,ends_at,source_version,verified_at,source_event_id,origin,entered_by) VALUES (?,?,?,?,'ACTIVE',?,?,?,1,?,?,'WARD',?)",
+    a.cell(),a.facility(),id,r.patientRef(),r.reasonCode(),Timestamp(r.startsAt()),r.endsAt()==null?null:Timestamp(r.endsAt()),
+    Timestamp(now),cmd,a.id());
+   db.audit(a,cmd,"FASTING",id,"WARD_RECORD",null,"ACTIVE",1,m("patientRef",r.patientRef().toString(),"reasonCode",r.reasonCode()));
+   reviewOpenMeals(a,cmd,r.patientRef(),null);
+   return new Reply(201,m("instructionRef",id.toString(),"status","ACTIVE","sourceVersion",1));
+  });
+ }
+ /** Update fasting: a ward entry gets a new reason code or end time, with the reason for the change. Clinical-feed rows stay the feed's. */
+ public Reply updateFasting(Actor a,UUID cmd,UUID instruction,WardFastingUpdate r){
+  a.require(Perm.ORDER_PRESCRIBE);
+  return db.command(a,cmd,"WARD_FASTING_UPDATE|"+instruction,r,()->{
+   String reason=why(r.reason());
+   List<Map<String,Object>> cur=db.rows("SELECT status,origin,source_version,starts_at FROM medicuria_nutrition.fasting_instructions WHERE instruction_ref=? FOR UPDATE",instruction);
+   if(cur.isEmpty())throw new Violation("not_found");
+   Map<String,Object> c=cur.getFirst();
+   if(!"WARD".equals(c.get("origin"))||!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
+   long v=((Number)c.get("sourceVersion")).longValue();
+   if(v!=r.sourceVersion())throw new Violation("stale_version");
+   if(r.reasonCode()==null||!r.reasonCode().matches("[A-Z0-9_]{2,40}"))throw new Violation("invalid_fasting_instruction");
+   Instant starts=Instant.parse((String)c.get("startsAt"));
+   if(r.endsAt()!=null&&!r.endsAt().isAfter(starts))throw new Violation("invalid_fasting_instruction");
+   db.jdbc.update("UPDATE medicuria_nutrition.fasting_instructions SET reason_code=?,ends_at=?,source_version=?,change_reason=?,updated_at=clock_timestamp() WHERE instruction_ref=?",
+    r.reasonCode(),r.endsAt()==null?null:Timestamp(r.endsAt()),v+1,reason,instruction);
+   db.audit(a,cmd,"FASTING",instruction,"WARD_UPDATE","ACTIVE","ACTIVE",v+1,m("reasonCode",r.reasonCode()));
+   return new Reply(200,m("instructionRef",instruction.toString(),"status","ACTIVE","sourceVersion",v+1));
+  });
+ }
+ /** Discharged: close. The patient's diet record leaves the worklist until a new admission; open ward fasting entries are completed. */
+ public Reply closeDiet(Actor a,UUID cmd,UUID patient,DietClosure r){
+  a.require(Perm.ORDER_PRESCRIBE);
+  return db.command(a,cmd,"DIET_CLOSE|"+patient,r,()->{
+   String reason=why(r==null?null:r.reason());
+   List<Map<String,Object>> p=db.rows("SELECT identity_version FROM medicuria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
+   if(p.isEmpty())throw new Violation("patient_unknown");
+   long iv=((Number)p.getFirst().get("identityVersion")).longValue();
+   if(!db.rows("SELECT 1 FROM medicuria_nutrition.diet_closures WHERE patient_ref=? AND identity_version=?",patient,iv).isEmpty())throw new Violation("invalid_transition");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_nutrition.diet_closures(id,cell_id,facility_id,patient_ref,identity_version,reason,closed_by) VALUES (?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),patient,iv,reason,a.id());
+   int done=db.jdbc.update("UPDATE medicuria_nutrition.fasting_instructions SET status='COMPLETED',source_version=source_version+1,change_reason=?,updated_at=clock_timestamp() "+
+    "WHERE patient_ref=? AND origin='WARD' AND status='ACTIVE'",reason,patient);
+   db.audit(a,cmd,"DIET_RECORD",patient,"CLOSE","ACTIVE","CLOSED",iv,m("fastingCompleted",done));
+   return new Reply(200,m("patientRef",patient.toString(),"status","CLOSED"));
+  });
+ }
+
  // ------------------------------------------------------------------ dietary orders (S02)
  public record OrderRequest(UUID patientRef,UUID clinicalOrderRef,String diet,String texture,List<String> restrictions,
    List<String> excludedAllergens,List<String> mealTiming,String specialInstructions,Instant effectiveFrom,Instant effectiveTo){}

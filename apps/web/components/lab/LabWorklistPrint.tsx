@@ -18,6 +18,7 @@ import {s,urgentFirst,useLab,useTestNames,type LabList} from "./lab-kit";
 import {LabPaperPreview} from "./LabPaperPreview";
 import css from "./lab-workspace.module.css";
 import "./lab-print.css";
+import {printWithRelease} from "../print/print-release";
 
 export function PrintWorklist({list,className}:{list:LabList;className?:string}){
  const {t,lang}=useLab();
@@ -31,7 +32,7 @@ export function PrintWorklist({list,className}:{list:LabList;className?:string})
   document.body.dataset.labPrint="worklist";
   const done=()=>{delete document.body.dataset.labPrint;setPrintedAt("");};
   window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>window.print());
+  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_WORKLIST",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
  },[printedAt]);
  const head=[t.accession,t.patient,t.tests,t.specimenType,t.priority,t.received,t.status];

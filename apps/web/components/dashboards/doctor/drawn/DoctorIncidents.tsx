@@ -19,6 +19,8 @@ import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {useJsonRead} from "../DrawnMore";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../../lib/nursing/incidents";
 import {uuidV4} from "../../../../lib/uuid";
+import {documentError,storeDocument} from "../../../../lib/document-store/client";
+import {StoredDocuments} from "../../../document-store/StoredDocuments";
 import {stateLabel} from "../../../../lib/clinical/server-message";
 import {showTime} from "../../../../lib/facility-profile";
 import {Acts,Btn,Card,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Table,Tabs,Tiles,Unread,cx,fill,matches,useLang,type Lang} from "./Kit";
@@ -37,7 +39,7 @@ const TEXT={
   noIncident:"Incident reports could not be read. This does not mean there are none.",tasksWhat:"your tasks",me:"Me",someone:"Someone",late:"{h} h {m} min",lateM:"{m} min",none:"No report in this list.",
   formTitle:"Report an incident",back:"Back",allIncidents:"All incidents",harmIs:"Harm: ",missedTask:"Task or care that was missed",draft:"Save draft",intro:"If someone is in danger, give care first. Write facts, not blame. Fields marked * are required.",
   p1:"What kind of incident",kind:"Kind *",p2:"When and where",when:"Date and time it happened *",place:"Place *",p3:"Who was affected",person:"Person affected",personPh:"Name or reference, if known",
-  p4:"What happened",whatHappened:"What happened *",p5:"Harm",harmLabel:"Harm *",p6:"Action taken and who was told",did:"What you did straight away *",send:"Send report",harmDesc:{NO_HARM:"Nothing happened to the person",MINOR:"Small injury, simple care",MODERATE:"Needed treatment or longer stay",SEVERE:"Lasting or serious injury",DEATH:"The person died"},injury:"Injury or effect",order:"Order of events",timeW:"Time",thenW:"What happened then",addLine:"Add a line",p7:"Why do you think it happened",factors:["Heavy workload","Not enough staff","Poor communication or handover","Unclear instructions","Missing supply or equipment","Lighting, floor or space","Training needed","Patient condition","System or computer problem"],yourView:"Your view (optional)",prevent:"How could it be prevented? (optional)",p8:"Attachments and sending",photos:"Photos or documents",noStore:"Not connected: document store",facts:"These are the facts as I know them *",eFacts:"Tick that these are the facts as you know them",eDid:"Write what you did straight away",sending:"Sending…",
+  p4:"What happened",whatHappened:"What happened *",p5:"Harm",harmLabel:"Harm *",p6:"Action taken and who was told",did:"What you did straight away *",send:"Send report",harmDesc:{NO_HARM:"Nothing happened to the person",MINOR:"Small injury, simple care",MODERATE:"Needed treatment or longer stay",SEVERE:"Lasting or serious injury",DEATH:"The person died"},injury:"Injury or effect",order:"Order of events",timeW:"Time",thenW:"What happened then",addLine:"Add a line",p7:"Why do you think it happened",factors:["Heavy workload","Not enough staff","Poor communication or handover","Unclear instructions","Missing supply or equipment","Lighting, floor or space","Training needed","Patient condition","System or computer problem"],yourView:"Your view (optional)",prevent:"How could it be prevented? (optional)",p8:"Attachments and sending",photos:"Photos or documents",noStore:"Chosen files are stored on the hospital backup store once the report is sent.",storedN:"{n} file(s) stored on the hospital backup store.",storeFailed:"The report was sent, but a file could not be stored: ",facts:"These are the facts as I know them *",eFacts:"Tick that these are the facts as you know them",eDid:"Write what you did straight away",sending:"Sending…",
   eKind:"Choose what kind of incident",eWhen:"Enter when it happened",ePlace:"Enter where it happened",eWhat:"Write what happened (at least 10 characters)",eHarm:"Choose the harm",
   sent:"Report sent. Thank you — reporting is for learning, not blame.",failed:"The report could not be sent. Try again: nothing is sent twice.",noDraft:"Drafts are not kept: a report is sent once, as recorded.",
   dTitle:"Incident report",timeline:"Timeline",harmWord:"Harm",kindWord:"Kind",stateWord:"State",reportedAt:"Reported",occurredAt:"Happened",placeWord:"Place",whoWord:"Person affected",didWord:"Done straight away",whyWord:"Why it happened",close:"Close"},
@@ -47,7 +49,7 @@ const TEXT={
   noIncident:"Les signalements n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",tasksWhat:"vos tâches",me:"Moi",someone:"Quelqu’un",late:"{h} h {m} min",lateM:"{m} min",none:"Aucun signalement dans cette liste.",
   formTitle:"Signaler un incident",back:"Retour",allIncidents:"Tous les incidents",harmIs:"Dommage : ",missedTask:"Tâche ou soin manqué",draft:"Garder le brouillon",intro:"Si quelqu’un est en danger, soignez d’abord. Écrivez des faits, pas des reproches. Les champs marqués * sont obligatoires.",
   p1:"Type d’incident",kind:"Type *",p2:"Quand et où",when:"Date et heure des faits *",place:"Lieu *",p3:"Qui a été touché",person:"Personne touchée",personPh:"Nom ou référence, si connu",
-  p4:"Ce qui s’est passé",whatHappened:"Ce qui s’est passé *",p5:"Dommage",harmLabel:"Dommage *",p6:"Mesures prises et personnes prévenues",did:"Ce que vous avez fait tout de suite *",send:"Envoyer le signalement",harmDesc:{NO_HARM:"Rien n’est arrivé à la personne",MINOR:"Petite blessure, soins simples",MODERATE:"A nécessité un traitement ou un séjour plus long",SEVERE:"Blessure durable ou grave",DEATH:"La personne est décédée"},injury:"Blessure ou effet",order:"Ordre des événements",timeW:"Heure",thenW:"Ce qui s’est passé ensuite",addLine:"Ajouter une ligne",p7:"Pourquoi pensez-vous que c’est arrivé",factors:["Charge de travail élevée","Pas assez de personnel","Mauvaise communication ou transmission","Consignes peu claires","Fourniture ou équipement manquant","Éclairage, sol ou espace","Formation nécessaire","État du patient","Problème de système ou d’ordinateur"],yourView:"Votre avis (facultatif)",prevent:"Comment l’éviter ? (facultatif)",p8:"Pièces jointes et envoi",photos:"Photos ou documents",noStore:"Non connecté : stockage des documents",facts:"Ce sont les faits tels que je les connais *",eFacts:"Cochez que ce sont les faits tels que vous les connaissez",eDid:"Écrivez ce que vous avez fait tout de suite",sending:"Envoi…",
+  p4:"Ce qui s’est passé",whatHappened:"Ce qui s’est passé *",p5:"Dommage",harmLabel:"Dommage *",p6:"Mesures prises et personnes prévenues",did:"Ce que vous avez fait tout de suite *",send:"Envoyer le signalement",harmDesc:{NO_HARM:"Rien n’est arrivé à la personne",MINOR:"Petite blessure, soins simples",MODERATE:"A nécessité un traitement ou un séjour plus long",SEVERE:"Blessure durable ou grave",DEATH:"La personne est décédée"},injury:"Blessure ou effet",order:"Ordre des événements",timeW:"Heure",thenW:"Ce qui s’est passé ensuite",addLine:"Ajouter une ligne",p7:"Pourquoi pensez-vous que c’est arrivé",factors:["Charge de travail élevée","Pas assez de personnel","Mauvaise communication ou transmission","Consignes peu claires","Fourniture ou équipement manquant","Éclairage, sol ou espace","Formation nécessaire","État du patient","Problème de système ou d’ordinateur"],yourView:"Votre avis (facultatif)",prevent:"Comment l’éviter ? (facultatif)",p8:"Pièces jointes et envoi",photos:"Photos ou documents",noStore:"Les fichiers choisis sont conservés sur le stockage de sauvegarde de l’hôpital une fois le signalement envoyé.",storedN:"{n} fichier(s) conservé(s) sur le stockage de sauvegarde de l’hôpital.",storeFailed:"Le signalement est envoyé, mais un fichier n’a pas pu être conservé : ",facts:"Ce sont les faits tels que je les connais *",eFacts:"Cochez que ce sont les faits tels que vous les connaissez",eDid:"Écrivez ce que vous avez fait tout de suite",sending:"Envoi…",
   eKind:"Choisissez le type d’incident",eWhen:"Indiquez quand les faits se sont produits",ePlace:"Indiquez où les faits se sont produits",eWhat:"Écrivez ce qui s’est passé (10 caractères minimum)",eHarm:"Choisissez le dommage",
   sent:"Signalement envoyé. Merci — on déclare pour apprendre, pas pour blâmer.",failed:"Le signalement n’a pas pu être envoyé. Réessayez : rien n’est envoyé deux fois.",noDraft:"Aucun brouillon n’est gardé : un signalement est envoyé une fois, tel quel.",
   dTitle:"Rapport d’incident",timeline:"Chronologie",harmWord:"Dommage",kindWord:"Type",stateWord:"État",reportedAt:"Signalé le",occurredAt:"Faits le",placeWord:"Lieu",whoWord:"Personne touchée",didWord:"Mesures immédiates",whyWord:"Pourquoi c'est arrivé",close:"Fermer"},
@@ -127,6 +129,8 @@ export function DoctorIncidents({lang:asked}:{lang?:Lang}){
    ]}/></>}
    <div className={cx.gap10}/><h3 className={cx.chartTitle}><Ic icon={Clock}/>{t.timeline}</h3>
    <ol className={cx.lines}><li className={cx.line}><b>{selected.createdAt?showTime(selected.createdAt,{part:"time"}):"—"}</b><span>{stateLabel(selected.status,lang)}</span></li></ol>
+   <div className={cx.gap10}/><h3 className={cx.chartTitle}><Ic icon={FolderOpen}/>{t.photos}</h3>
+   <StoredDocuments owner="incident" subject={selected.id} lang={lang} label={t.photos} accept="image/*,application/pdf"/>
    <Acts><Btn icon={ArrowLeft} onClick={()=>setSelected(null)}>{t.allIncidents}</Btn></Acts>
   </Drawer>}
  </Page>;
@@ -139,6 +143,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
  const [what,setWhat]=useState(preset?.text??""),[harm,setHarm]=useState(""),[did,setDid]=useState(""),[why,setWhy]=useState(""),[missedTask,setMissedTask]=useState("");
  const [injury,setInjury]=useState(""),[factors,setFactors]=useState<number[]>([]),[prevent,setPrevent]=useState(""),[events,setEvents]=useState<{t:string;w:string}[]>([{t:"",w:""},{t:"",w:""}]),[facts,setFacts]=useState(false);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[bad,setBad]=useState("");
+ const [files,setFiles]=useState<File[]>([]);
  const intent=useRef<{key:string;id:string}|null>(null);
  const part=(n:number,title:string,children:React.ReactNode)=><><div className={cx.gap10}/><Card icon={FileText} title={n+" · "+title} id={"inf-"+n}>{children}</Card></>;
  const send=async()=>{
@@ -163,7 +168,15 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   setBusy(true);setMsg("");
   try{
    const r=await incidentsCall("POST","reports",{commandId:intent.current.id,...body});
-   if(r.ok){setMsg(t.sent);intent.current=null;onSent();}
+   if(r.ok){
+    intent.current=null;
+    // Photos or documents go to the document store (operations V1140) under the new report's id.
+    const sid=String((r.data as Record<string,unknown>).id??(r.data as Record<string,unknown>).reportId??"");
+    let stored=0,fail="";
+    for(const f of files){const s=await storeDocument("incident",sid,f);if(s.ok)stored++;else if(!fail)fail=documentError(s.code,lang);}
+    setFiles([]);
+    setMsg(t.sent+(stored?" "+t.storedN.replace("{n}",String(stored)):"")+(fail?" "+t.storeFailed+fail:""));
+    onSent();}
    else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  };
@@ -192,7 +205,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
   {part(7,t.p7,<><fieldset className={cx.grid2}><legend className="sr-only">{t.p7}</legend>{t.factors.map((f,i)=><label key={i}><input type="checkbox" checked={factors.includes(i)} onChange={e=>setFactors(a=>e.target.checked?[...a,i]:a.filter(x=>x!==i))}/> {f}</label>)}</fieldset>
    <div className={cx.gap10}/><Field id="inf-why" label={t.yourView}><textarea id="inf-why" className={cx.in} maxLength={1000} value={why} onChange={e=>setWhy(e.target.value)}/></Field>
    <div className={cx.gap10}/><Field id="inf-prev" label={t.prevent}><textarea id="inf-prev" className={cx.in} maxLength={500} value={prevent} onChange={e=>setPrevent(e.target.value)}/></Field></>)}
-  {part(8,t.p8,<><Field id="inf-files" label={t.photos}><input id="inf-files" type="file" multiple className={cx.in} disabled aria-describedby="inf-files-why"/></Field><small id="inf-files-why">{t.noStore}</small>
+  {part(8,t.p8,<><Field id="inf-files" label={t.photos}><input id="inf-files" type="file" multiple accept="image/*,application/pdf" className={cx.in} disabled={busy} aria-describedby="inf-files-why" onChange={e=>setFiles(Array.from(e.target.files??[]).slice(0,10))} data-document-store="incident"/></Field><small id="inf-files-why">{t.noStore}</small>
    <div className={cx.gap10}/><label><input id="inf-facts" type="checkbox" checked={facts} onChange={e=>setFacts(e.target.checked)} aria-invalid={bad==="facts"||undefined} aria-required="true"/> {t.facts}</label></>)}
   {msg&&<p role={bad?"alert":"status"} className={cx.note}>{msg}</p>}
   <Acts><Btn icon={X} onClick={onBack}>{t.back}</Btn><Btn primary icon={busy?undefined:Check} busy={busy} onClick={()=>void send()}>{busy?t.sending:t.send}</Btn></Acts>

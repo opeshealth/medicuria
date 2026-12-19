@@ -1358,6 +1358,356 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/medication-correction-countersigns": {
+   "get": {
+    "operationId": "listMedicationCorrectionCountersigns",
+    "x-capability": "medication:read",
+    "description": "Drawing 21, Administration correction: corrections recorded WITHOUT a witness (only when the active administration policy does not require one) that no other person has countersigned yet, in the caller's care scope, oldest first; at most 200. Add-only (V1060).",
+    "parameters": [],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "total",
+          "more"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "required": [
+             "correctionId",
+             "doseId",
+             "patientId",
+             "correctionSeq",
+             "kind",
+             "reasonCode",
+             "correctedBy",
+             "recordedAt",
+             "own"
+            ],
+            "properties": {
+             "correctionId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "doseId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "correctionSeq": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "AMEND",
+               "ENTERED_IN_ERROR"
+              ]
+             },
+             "reasonCode": {
+              "type": "string"
+             },
+             "doseValue": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "doseUnitCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "routeCode": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "occurredAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "correctedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "own": {
+              "type": "boolean",
+              "description": "true when the reader recorded this correction (they may not countersign it)"
+             }
+            }
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "more": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-correction-countersigns/{correctionId}": {
+   "post": {
+    "operationId": "countersignMedicationCorrection",
+    "x-capability": "medication:witness",
+    "description": "A different person countersigns one unwitnessed correction. Adds one row (never edited); the corrector is refused (403 witness_same_as_actor, also enforced by the database); a witnessed correction is refused (409 correction_not_applicable); a second countersignature is refused (409 conflict). Idempotent by commandId. Audit and outbox (MedicationAdministrationCorrectionCountersigned) in the same transaction.",
+    "parameters": [
+     {
+      "name": "correctionId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "not_found (a query on another route)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "201": {
+      "description": "Countersigned",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "countersignId",
+          "correctionId",
+          "replay"
+         ],
+         "properties": {
+          "countersignId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "correctionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of the same command",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "countersignId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "correctionId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administration-day-summary": {
+   "get": {
+    "operationId": "readMedicationAdministrationDaySummary",
+    "summary": "Doses recorded in one hospital day, counted by outcome and by route (drawing 3-nurse Reports)",
+    "description": "from (inclusive) and to (exclusive) are UTC instants at most 48 hours apart; the client sets them to the hospital day. Counts only. Same scope as the worklist: medication:facility sees the facility, otherwise only permitted patients. Read with medication:read; audited.",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "from",
+          "to",
+          "recorded",
+          "given",
+          "byOutcome",
+          "byRoute",
+          "truncated"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "to": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "recorded": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "given": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "byOutcome": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "description": "ADMINISTERED, OMITTED, REFUSED, HELD"
+          },
+          "byRoute": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "description": "Given doses by route code; UNSPECIFIED when none was recorded"
+          },
+          "truncated": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid window"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "medication:read missing"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    }
+   }
   }
  }
 }

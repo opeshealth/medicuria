@@ -308,9 +308,9 @@ class Shape(unittest.TestCase):
         self.assertIn(RAW.count(b"\r\n"), (0, RAW.count(b"\n")), "mixed line endings")
         self.assertTrue(text.endswith(b"}\n"))
 
-    def test_it_is_openapi_3_1_0_version_1_2_0_under_api_v1(self):
+    def test_it_is_openapi_3_1_0_version_1_3_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.2.0")
+        self.assertEqual(SPEC["info"]["version"], "1.3.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -318,12 +318,13 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.2.0", "1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.3.0", "1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
         self.assertIn("no member and no problem code was removed", log[1]["summary"])
-        changes = " ".join(log[1]["Behaviour changes"])
+        self.assertIn("no member and no problem code was removed", log[2]["summary"])
+        changes = " ".join(log[2]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
@@ -723,7 +724,11 @@ class Enumerations(unittest.TestCase):
         self.assertIn("""private static final String LIVE="('WAITING','CALLED','IN_CONSULTATION')";""", store)
         # the receipts of ticket actions accept exactly the actions of the contract, and who started is recorded
         receipts = re.search(r"action text NOT NULL CHECK \(action IN \(([^)]*)\)\)", migration)
-        self.assertEqual(re.findall(r"'([A-Z_]+)'", receipts.group(1)), self.schemas["QueueAction"]["enum"])
+        self.assertEqual(re.findall(r"'([A-Z_]+)'", receipts.group(1)), self.schemas["QueueAction"]["enum"][:5])
+        # V750 widened the receipt check to PAUSE, RESUME and SENT_IN; the current check equals the contract's actions
+        widened = next((ROOT / "services/clinical-core/db/migration").glob("V750__*.sql")).read_text(encoding="utf-8")
+        current = re.search(r"CHECK \(action IN \(([^)]*)\)\)", widened)
+        self.assertEqual(re.findall(r"'([A-Z_]+)'", current.group(1)), self.schemas["QueueAction"]["enum"])
         self.assertIn("ALTER TABLE consultation_queue_entries ADD COLUMN started_by uuid;", migration)
         # a move: the earlier ticket is closed with this reason and a new ticket waits, answered as not created and moved
         self.assertIn("SET state='REMOVED',ended_at=?,end_reason='moved to another consultation point',revision=revision+1", store)
@@ -1059,12 +1064,12 @@ class Permissions(unittest.TestCase):
         op = SPEC["paths"]["/triage/consultation-queue/{entryId}"]["post"]
         act = op["x-required-capabilities"]
         self.assertEqual(act["conditional"], [
-            {"when": "action is START or COMPLETE", "allOf": ["triage:receive"], "assignedToPoint": "always"},
-            {"when": "action is CALL, NO_ANSWER or REMOVE", "anyOf": ["triage:queue", "triage:receive"], "assignedToPoint": "only when the caller does not hold triage:queue"},
+            {"when": "action is START, COMPLETE, PAUSE or RESUME", "allOf": ["triage:receive"], "assignedToPoint": "always"},
+            {"when": "action is CALL, NO_ANSWER, REMOVE or SENT_IN", "anyOf": ["triage:queue", "triage:receive"], "assignedToPoint": "only when the caller does not hold triage:queue"},
         ])
         self.assertFalse({"planned", "allOf", "anyOf", "byAction"} & set(act), "the rule depends on the action, so it is stated per action only")
         handler = java("triage/ConsultationHttpHandler.java")
-        self.assertIn('boolean clinicians=action.equals("START")||action.equals("COMPLETE");', handler)
+        self.assertIn('boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME");', handler)
         self.assertIn('if(clinicians)need(a,"triage:receive");else need(a,"triage:queue","triage:receive");', handler)
         self.assertIn('if((clinicians||!any(a,"triage:queue"))&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");', handler)
         self.assertIn('private static void need(TrustedAccessContext a,String... caps){if(!any(a,caps))throw new ConsultationJdbc.Refused("permission_denied");}', handler)

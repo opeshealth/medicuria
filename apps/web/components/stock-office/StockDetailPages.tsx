@@ -21,7 +21,9 @@ import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead
 import {printElement} from "../consultation/print-document";
 import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {StockLinkedRecords} from "./StockLinkedRecords";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 type Row = Record<string, unknown>;
@@ -147,6 +149,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
        rows={summary.receipts.map((r, i) => ({key: r.receipt_ref + i, cells: [r.receipt_ref, r.line_no, r.quantity_received, r.quantity_accepted, str(r.condition_code),
         <Link key="p" className={cx("button-secondary", css.rowBtn)} href={"/workforce/stores/receiving-queue/" + itemId + "/" + encodeURIComponent(r.receipt_ref)}>{w.open}</Link>]}))}/>
      </section>}
+     {kind !== "comparison" && <StockLinkedRecords kind="REQUISITION" refValue={itemId} lang={lang}/>}
     </>;})()}</>}
  </StockShell>;
 }
@@ -168,6 +171,7 @@ export function GrnDetail({itemId, receiptRef}: {itemId: string; receiptRef: str
       rows={(Array.isArray(read.state.value.lines) ? read.state.value.lines as Row[] : []).map((l, i) => ({key: String(i), cells: [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), str(l.condition), str(l.lot) || "—", str(l.expiryDate) || "—", str(l.intakeState) || (l.quarantined === true ? (lang === "fr" ? "Oui" : "Yes") : "—")]}))}/>
      <Line>{lang === "fr" ? "Modèle non approuvé pour diffusion : ce document ne vaut pas original." : "Unapproved template: this document is not valid as an original."}</Line>
     </section>}
+  <StockLinkedRecords kind="RECEIPT" refValue={receiptRef} lang={lang}/>
  </StockShell>;
 }
 export function CountDetail({countId}: {countId: string}) {
@@ -183,7 +187,7 @@ export function CountDetail({countId}: {countId: string}) {
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
      <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.title) + " · " + str(read.state.value.sku)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "Emplacement" : "Bin", str(read.state.value.bin)], [lang === "fr" ? "État" : "State", str(read.state.value.state)], [lang === "fr" ? "Demandé le" : "Requested", dayOf(read.state.value.requestedAt, lang)], [lang === "fr" ? "Signé par" : "Signed by", str(read.state.value.signedBy).slice(0, 8)], [lang === "fr" ? "Écart en valeur" : "Variance in value", read.state.value.varianceValueMinor != null && read.state.value.varianceValueMinor !== "" ? money(read.state.value.varianceValueMinor, read.state.value.costCurrency, lang) : "—"]]}/>
      <Line>{lang === "fr" ? "Le compteur ne voit pas le chiffre du système sur la feuille imprimée ; l’écart est calculé par le service." : "The counter does not see the system figure on the printed sheet; the variance is computed by the service."}</Line>
-     {problem && <p className={css.crit} role="alert">{problem}</p>}
+     {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
      {str(read.state.value.state) === "REVIEWED" && !str(read.state.value.signedBy) &&
       <div className={css.actions}><button type="button" className={cx("button-primary", css.btn)} onClick={() => void sign()}><Check aria-hidden="true"/>{lang === "fr" ? "Signer le rapport de comptage" : "Sign count report"}</button></div>}
      <p>{w.today}<Link className={css.link} href={screenPath("M22-S05")}>{lang === "fr" ? "Inventaire et ajustement" : "Stock count and adjustment"}</Link></p>
@@ -220,7 +224,7 @@ export function LoanDetail({loanId}: {loanId: string}) {
  const act = async (suffix: string) => { setProblem(null); try { await post(OFFICE + "loans/" + loanId + "/" + suffix, {commandId: uuidV4()}); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
   <Head variant="stock" icon={CircleIcon} title={lang === "fr" ? "Prêt ou dépôt" : "Loan or consignment"} sub={loanId.slice(0, 8)} actions={backBtn("/workforce/stores/loans-and-consignment", w)}/>
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
@@ -241,7 +245,7 @@ export function ComplaintDetail({complaintId}: {complaintId: string}) {
  const act = async (path: string, body: Row) => { setProblem(null); try { await post(path, body); read.load(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <StockShell>
   <Head variant="stock" icon={CircleIcon} title={lang === "fr" ? "Réclamation qualité" : "Quality complaint"} sub={complaintId.slice(0, 8)} actions={backBtn("/workforce/stores/quality-complaints", w)}/>
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value ? <Empty>{w.noRead}</Empty>

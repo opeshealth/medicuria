@@ -1,5 +1,6 @@
 "use client";
-import {createElement,useEffect,useState,type ReactNode} from "react";
+import {createElement,useEffect,useState,useSyncExternalStore,type ReactNode} from "react";
+import {currentPrintRelease,subscribePrintRelease,verifyUrlOf} from "./print-release";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {LETTERHEAD_CSS,footNode,headNode,letterheadModel,patientNode,signsNode,titleNode,watermarkNode,type LetterheadModel,type LhNode,type Paper,type PrintLang,type TitleMeta} from "./letterhead-model";
 
@@ -38,5 +39,7 @@ export function PrintTitle({title,paper="a4",lang,...meta}:{title:string;paper?:
 export function PrintPatient({rows,paper="a4",lang}:{rows:[string,string][];paper?:Paper;lang:PrintLang}){return toReact(patientNode(rows,paper,lang));}
 export function PrintSigns({paper="a4",lang}:{paper?:Paper;lang:PrintLang}){return toReact(signsNode(paper,lang));}
 export function PrintFooter({model,paper="a4",lang,printedAt,printedBy,copyNumber,checkCode,verifyUrl}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null}){
- return toReact(footNode(model,paper,lang,{printedAt,printedBy,copyNumber,checkCode,verifyUrl}));
+ // A paper printed through printWithRelease shows the copy number and QR the release service gave, unless the caller passed its own.
+ const rel=useSyncExternalStore(subscribePrintRelease,currentPrintRelease,()=>null);
+ return toReact(footNode(model,paper,lang,{printedAt,printedBy,copyNumber:copyNumber??rel?.copyNumber??null,checkCode:checkCode??rel?.verificationCode??null,verifyUrl:verifyUrl??verifyUrlOf(rel)}));
 }

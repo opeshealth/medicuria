@@ -34,6 +34,17 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   private final ClinicalEvidenceSource evidence;
   private final LongitudinalAuthenticatedGateway gateway;
   private final Clock clock;
+  /** The patient's portal CARE_TEAM_READ choice (V1140); null until the composition root wires it, and then nothing is flagged. */
+  private org.medicuria.consent.PortalCareTeamChoices portalChoices;
+  public LongitudinalHttpHandler portalChoices(org.medicuria.consent.PortalCareTeamChoices choices){this.portalChoices=Objects.requireNonNull(choices);return this;}
+  /**
+   * Opening the chart (the encounter summary): true when the patient withdrew CARE_TEAM_READ in the portal (the opening is then recorded),
+   * false when unset or given, null when unknown. Never refuses: implied consent for treatment, and treatment is never blocked.
+   */
+  Boolean openedAgainstPortalChoice(TrustedAccessContext caller,Scope scope){
+    if(portalChoices==null)return Boolean.FALSE;
+    try{return portalChoices.openedAgainstChoice(caller,scope.patient(),scope.encounter());}catch(RuntimeException e){return null;}
+  }
   public LongitudinalHttpHandler(BearerAdmission bearer,ClinicalEvidenceSource evidence,
                                   LongitudinalAuthenticatedGateway gateway,Clock clock){
     this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);
@@ -153,6 +164,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
                  ",\"replay\":"+result.replay()+"}";
       }else if(route.resource.equals("summary")){
         var summary=gateway.summary(identity.get(),proof.get(),scope,now);
+        Boolean against=openedAgainstPortalChoice(identity.get(),scope);
         response="{\"encounterId\":"+json(summary.encounterId().toString())+
            ",\"revision\":"+summary.revision()+",\"stage\":"+json(summary.stage().name())+
            ",\"onLeave\":"+summary.onLeave()+",\"notes\":"+summary.notes()+
@@ -161,7 +173,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
            ",\"bedProposed\":"+summary.bedProposed()+",\"transferRequested\":"+summary.transferRequested()+
            ",\"transferAccepted\":"+summary.transferAccepted()+
            ",\"transferDestination\":"+(summary.transferDestination()==null?"null":json(summary.transferDestination().toString()))+
-           ",\"recordedTransferWard\":"+(summary.recordedTransferWard()==null?"null":json(summary.recordedTransferWard().toString()))+"}";
+           ",\"recordedTransferWard\":"+(summary.recordedTransferWard()==null?"null":json(summary.recordedTransferWard().toString()))+
+           ",\"openedAgainstPortalChoice\":"+against+"}";
       }else if(route.resource.equals("audit")){
         long after=boundedLong(route.query(),"afterRevision",0,Integer.MAX_VALUE);
         int limit=(int)boundedLong(route.query(),"limit",50,100);

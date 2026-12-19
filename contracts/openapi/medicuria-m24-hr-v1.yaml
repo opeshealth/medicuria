@@ -267,6 +267,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AccountRequest'
+  /me/documents:
+    get:
+      operationId: myDocuments
+      summary: My documents
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /me/staff-records:
     get:
       operationId: myStaffRecords
@@ -1069,6 +1086,155 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EndRequest'
+  /departments/heads:
+    get:
+      operationId: departmentHeads
+      summary: Departments with their head in force
+      description: 'Requires `m24:staff_read` or `m24:department_head_manage`. Open departments with the head in force (latest APPLIED change,
+        V1520), any change waiting for a second person, and whether the facility asks for one (setting department_head_two_person).
+
+        '
+      x-permission: m24:department_head_manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                - twoPerson
+                properties:
+                  twoPerson:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        code:
+                          type: string
+                        name:
+                          type: string
+                        headStaffId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        headName:
+                          type:
+                          - string
+                          - 'null'
+                        pendingId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        pendingHeadStaffId:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        pendingProposedBy:
+                          type:
+                          - string
+                          - 'null'
+                          format: uuid
+                        pendingVersion:
+                          type:
+                          - integer
+                          - 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /departments/{id}/head:
+    post:
+      operationId: departmentHead
+      summary: Name a new head of department
+      description: 'Requires `m24:department_head_manage` and an Idempotency-Key (a replay returns the first answer). The head must be active
+        staff. Applied at once when department_head_two_person is 0 (default); PROPOSED for a different person when 1. The setting is stamped
+        on the row; the database refuses a decision by the proposer. Audit event and outbox event in the same transaction.
+
+        '
+      x-permission: m24:department_head_manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - headStaffId
+              properties:
+                headStaffId:
+                  type: string
+                  format: uuid
+                reason:
+                  type: string
+                  maxLength: 300
+      responses:
+        '201':
+          description: Applied or proposed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: duplicate_record (a change already waits), invalid_transition (department closed), invalid_department_head
+  /department-head-changes/{id}/decision:
+    post:
+      operationId: departmentHeadDecide
+      summary: Apply or refuse a proposed head of department
+      description: 'Requires `m24:staff_approve`; never the proposer (approver_must_be_independent, also a database check). A refusal needs a
+        note. Versioned (expectedVersion, stale_version) and idempotent. Audit and outbox in the same transaction.
+
+        '
+      x-permission: m24:staff_approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - expectedVersion
+              - approve
+              properties:
+                expectedVersion:
+                  type: integer
+                approve:
+                  type: boolean
+                note:
+                  type: string
+                  maxLength: 300
+      responses:
+        '200':
+          description: Decided
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /departments/{id}/close:
     post:
       operationId: departmentClose
@@ -1131,7 +1297,7 @@ paths:
     post:
       operationId: domainStepDecide
       summary: Domain step decide
-      description: Requires a read permission checked in the service.
+      description: Requires `m24:contract_approve` (CONTRACT_END), `m24:staff_approve` (other kinds).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1140,7 +1306,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: null
+      x-permission: m24:staff_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1162,6 +1328,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StepDecision'
+      x-permission-by:
+        CONTRACT_END: m24:contract_approve
+        other kinds: m24:staff_approve
   /shift-templates/{id}/retire:
     post:
       operationId: templateRetire
@@ -1393,7 +1562,7 @@ paths:
     post:
       operationId: onboardingStep
       summary: Onboarding step
-      description: Requires a read permission checked in the service.
+      description: Requires `m24:staff_approve` (activate), `m24:staff_manage` (other actions).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1402,7 +1571,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: null
+      x-permission: m24:staff_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1424,6 +1593,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ChecklistStep'
+      x-permission-by:
+        activate: m24:staff_approve
+        other actions: m24:staff_manage
   /roster-swaps/{id}/accept:
     post:
       operationId: swapAccept
@@ -2855,6 +3027,78 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AttendanceRequest'
+  /staff-figures:
+    get:
+      operationId: staffFigures
+      summary: Staff figures for the director overview
+      description: 'Requires `m24:on_duty_read`. Counts only, no names: active staff by department, verified credentials expiring within expiringWithinDays
+        (1 to 365, default 90) by kind, and approved leave overlapping the current month (staff and days). The read is audited (aggregate STAFF_FIGURES,
+        action READ) in the same transaction.
+
+        '
+      x-permission: m24:on_duty_read
+      parameters:
+      - name: expiringWithinDays
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 90
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - byDepartment
+                - expiring
+                - absenceThisMonth
+                - withinDays
+                - asOf
+                properties:
+                  byDepartment:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                        name:
+                          type: string
+                        active:
+                          type: integer
+                  expiring:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind:
+                          type: string
+                        count:
+                          type: integer
+                        firstOn:
+                          type: string
+                          format: date
+                  absenceThisMonth:
+                    type: object
+                    properties:
+                      staff:
+                        type: integer
+                      days:
+                        type: number
+                  withinDays:
+                    type: integer
+                  asOf:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403': &id001
+          $ref: '#/components/responses/Forbidden'
   /on-duty/now:
     get:
       operationId: onDutyNow
@@ -5467,7 +5711,9 @@ paths:
     post:
       operationId: settlementEnter
       summary: Settlement enter
-      description: Requires `m24:payroll_prepare`.
+      description: Requires `m24:payroll_prepare`. When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`)
+        and any governed severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has
+        not been set by the hospital, it is refused with 409 `setting_not_approved` naming the missing keys.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:payroll_prepare
@@ -5803,7 +6049,7 @@ paths:
     post:
       operationId: allowanceTypeDecide
       summary: Allowance type decide
-      description: Requires a read permission checked in the service.
+      description: Requires `m24:rules_approve`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5812,7 +6058,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: null
+      x-permission: m24:rules_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -5927,7 +6173,7 @@ paths:
     post:
       operationId: overtimeRateDecide
       summary: Overtime rate decide
-      description: Requires a read permission checked in the service.
+      description: Requires `m24:rules_approve`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5936,7 +6182,7 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: null
+      x-permission: m24:rules_approve
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -6154,6 +6400,296 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /decisions/mine:
+    get:
+      operationId: myHrDecisions
+      summary: The caller's own HR decisions
+      description: 'Leave requests the caller decided and payroll runs the caller approved or rejected in [from,to), for the director''s register
+        of decisions. Only the caller''s own decisions, read-only.
+
+        '
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - source
+                      - kind
+                      - id
+                      - title
+                      - decision
+                      - decidedAt
+                      properties:
+                        source:
+                          const: M24
+                        kind:
+                          enum:
+                          - LEAVE
+                          - PAYROLL_RUN
+                        id:
+                          type: string
+                        title:
+                          type: string
+                        decision:
+                          type: string
+                        decidedAt:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403': *id001
+  /pay-attachments/{register}/{ref}:
+    get:
+      operationId: listPayAttachments
+      summary: Attachments of a pay record (V1500, drawing 11 ACT.r_attach)
+      description: Requires `m24:payroll_read`. The read is audited. Returns items (newest first) and maxBytes (setting pay_attachment_max_bytes).
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      parameters:
+      - name: register
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - runs
+          - adjustments
+          - advances
+          - settlements
+          - declarations
+          - periods
+          - payments
+          - part-month
+          - pay-questions
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._:|-]{1,120}$
+    post:
+      operationId: attachPayFile
+      summary: Attach a file to a pay record (add-only; withdraws names an earlier attachment and needs a note)
+      description: Requires `m24:payroll_prepare`. Audit and outbox in the same transaction.
+      x-permission: m24:payroll_prepare
+      parameters:
+      - &id004
+        $ref: '#/components/parameters/IdempotencyKey'
+      - name: register
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - runs
+          - adjustments
+          - advances
+          - settlements
+          - declarations
+          - periods
+          - payments
+          - part-month
+          - pay-questions
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._:|-]{1,120}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - fileName
+              - contentType
+              - contentBase64
+              properties:
+                fileName:
+                  type: string
+                  maxLength: 200
+                contentType:
+                  type: string
+                contentBase64:
+                  type: string
+                  contentEncoding: base64
+                contentSha256:
+                  type: string
+                  pattern: ^[a-fA-F0-9]{64}$
+                withdraws:
+                  type: string
+                  format: uuid
+                note:
+                  type: string
+                  maxLength: 300
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /pay-attachments/{register}/{ref}/{id}/file:
+    get:
+      operationId: payAttachmentFile
+      summary: Download one attachment of a pay record (audited read)
+      description: Requires `m24:payroll_read`.
+      x-permission: m24:payroll_read
+      parameters:
+      - name: register
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: The file bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /pending-decisions:
+    get:
+      operationId: pendingHrDecisions
+      summary: HR items waiting for a decision the caller may make
+      description: Read by the operations approvals inbox ("Waiting for you"). Leave needs `m24:leave_decide`, payroll runs `m24:payroll_approve`;
+        never an item the caller asked for, prepared or submitted. A caller with neither permission gets an empty list. Read-only.
+      responses:
+        '200': &id002
+          $ref: '#/components/responses/Result'
+        '401': &id003
+          $ref: '#/components/responses/Unauthorized'
+        '403': *id001
+  /me/requests:
+    get:
+      operationId: mySelfRequests
+      summary: The caller's own self-service requests
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '200': *id002
+        '401': *id003
+        '403': *id001
+    post:
+      operationId: fileSelfRequest
+      summary: File a self-service request (CARD_LOST, ATTENDANCE_CORRECTION or PAY_QUERY)
+      description: Requires `staff:self_profile`. Idempotency, state change, audit and outbox in one transaction.
+      x-permission: staff:self_profile
+      parameters:
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfRequestIn'
+      responses:
+        '201': *id002
+        '200': *id002
+        '401': *id003
+        '403': *id001
+        '404': &id005
+          $ref: '#/components/responses/NotFound'
+        '409': &id006
+          $ref: '#/components/responses/Conflict'
+        '422': &id007
+          $ref: '#/components/responses/Invalid'
+  /self-requests:
+    get:
+      operationId: openSelfRequests
+      summary: Open self-service requests the caller may decide
+      description: 'Kinds the caller may decide: CARD_LOST needs `m24:staff_manage`, ATTENDANCE_CORRECTION `m24:attendance_review`, PAY_QUERY
+        `m24:payroll_prepare`; 403 when none.'
+      responses:
+        '200': *id002
+        '401': *id003
+        '403': *id001
+  /self-requests/{id}/decision:
+    post:
+      operationId: decideSelfRequest
+      summary: Decide a self-service request (never one's own)
+      description: 'Permission by kind: CARD_LOST `m24:staff_manage`, ATTENDANCE_CORRECTION `m24:attendance_review`, PAY_QUERY `m24:payroll_prepare`.'
+      x-permission: m24:attendance_review
+      x-permission-by-kind:
+        CARD_LOST: m24:staff_manage
+        ATTENDANCE_CORRECTION: m24:attendance_review
+        PAY_QUERY: m24:payroll_prepare
+      parameters:
+      - *id004
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfRequestDecision'
+      responses:
+        '200': *id002
+        '201': *id002
+        '401': *id003
+        '403': *id001
+        '404': *id005
+        '409': *id006
+        '422': *id007
 components:
   securitySchemes:
     oidc:
@@ -6391,6 +6927,15 @@ components:
       required:
       - expectedVersion
       - approve
+    HeadChange:
+      type: object
+      additionalProperties: false
+      properties:
+        headStaffId:
+          type: string
+          format: uuid
+        reason:
+          type: string
     RenewRequest:
       type: object
       additionalProperties: false
@@ -6979,7 +7524,7 @@ components:
         separator:
           type: string
         testedWithBank:
-          $ref: '#/components/schemas/Boolean'
+          type: boolean
     RetireRequest:
       type: object
       additionalProperties: false
@@ -7043,7 +7588,8 @@ components:
         step:
           type: integer
         effectiveFrom:
-          $ref: '#/components/schemas/java.time.LocalDate'
+          type: string
+          format: date
         reason:
           type: string
       required:
@@ -7195,7 +7741,7 @@ components:
         usualAmount:
           type: string
         taxable:
-          $ref: '#/components/schemas/Boolean'
+          type: boolean
         reason:
           type: string
     OvertimeRateRequest:
@@ -7261,6 +7807,66 @@ components:
       required:
       - expectedVersion
       - filed
+    SelfRequestIn:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        reason:
+          type: string
+        workDate:
+          type: string
+          format: date
+        clockIn:
+          type: string
+          format: time
+        clockOut:
+          type: string
+          format: time
+        payPeriod:
+          type: string
+    SelfRequestDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+      required:
+      - expectedVersion
+      - approve
+    NewAttachment:
+      type: object
+      additionalProperties: false
+      properties:
+        fileName:
+          type: string
+        contentType:
+          type: string
+        contentBase64:
+          type: string
+        contentSha256:
+          type: string
+        withdraws:
+          type: string
+          format: uuid
+        note:
+          type: string
+    FileContent:
+      type: object
+      additionalProperties: false
+      properties:
+        fileName:
+          type: string
+        contentType:
+          type: string
+        content:
+          type: string
+          contentEncoding: base64
 x-permissions:
   vocabulary:
   - m24:attendance_capture
@@ -7269,6 +7875,7 @@ x-permissions:
   - m24:confidential_read
   - m24:contract_approve
   - m24:contract_manage
+  - m24:department_head_manage
   - m24:export
   - m24:gate_record
   - m24:leave_decide

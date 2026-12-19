@@ -4,3 +4,8 @@ CredentialStorePgTest
 DemoAccountsPgTest
 RowSecurityPgTest
 SignInHttpPgTest
+AccountRecoveryPgTest
+AccountStatusPgTest
+DeviceBlockPgTest
+SignInEventsPgTest
+StaffAdminPgTest

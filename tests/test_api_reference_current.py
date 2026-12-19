@@ -343,7 +343,8 @@ class Current(unittest.TestCase):
 
     def test_the_contract_list_names_every_contract_file_with_its_openapi_version(self):
         text = page("README.md")
-        files = sorted(p for p in (ROOT / "contracts" / "openapi").iterdir() if p.suffix in (".json", ".yaml", ".yml"))
+        # *.overrides.yaml are generator inputs laid over a contract, not contracts (the renderer skips them too)
+        files = sorted(p for p in (ROOT / "contracts" / "openapi").iterdir() if p.suffix in (".json", ".yaml", ".yml") and not p.name.endswith(".overrides.yaml"))
         self.assertIn(CONTRACT_PATH, files)
         for path in files:
             if path == CONTRACT_PATH:

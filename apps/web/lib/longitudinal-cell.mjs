@@ -35,7 +35,11 @@ const SUMMARY_KEYS=["encounterId","revision","stage","onLeave","notes","observat
 const ADT_KEYS=["admissionRequested","admissionApproved","bedProposed","transferRequested","transferAccepted","transferDestination","recordedTransferWard"];
 const validAdt=b=>["admissionRequested","admissionApproved","bedProposed","transferRequested","transferAccepted"].every(k=>typeof b[k]==="boolean")&&
  (b.transferDestination===null||validUuid(b.transferDestination))&&(b.recordedTransferWard===null||validUuid(b.recordedTransferWard));
-const validSummary=(b,encounter)=>(keys(b,SUMMARY_KEYS)||keys(b,[...SUMMARY_KEYS,...ADT_KEYS])&&validAdt(b))&&
+/** V1140: opening the chart while the patient withdrew CARE_TEAM_READ in the portal is flagged (true), never refused; null = unknown. */
+const PORTAL_KEY="openedAgainstPortalChoice";
+const validPortal=b=>b[PORTAL_KEY]===true||b[PORTAL_KEY]===false||b[PORTAL_KEY]===null;
+const validSummary=(b,encounter)=>(keys(b,SUMMARY_KEYS)||keys(b,[...SUMMARY_KEYS,...ADT_KEYS])&&validAdt(b)||
+ keys(b,[...SUMMARY_KEYS,...ADT_KEYS,PORTAL_KEY])&&validAdt(b)&&validPortal(b))&&
  b.encounterId===encounter&&validNumber(b.revision)&&(b.revision>0||b.stage==="PLANNED")&&
  typeof b.stage==="string"&&/^[A-Z_]{2,40}$/.test(b.stage)&&typeof b.onLeave==="boolean"&&
  validNumber(b.notes)&&validNumber(b.observations)&&sha256.test(b.auditHead);

@@ -135,7 +135,7 @@ public final class StockControlService {
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,"+
+   "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","+
    "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"version\","+
    "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "+
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
@@ -156,7 +156,7 @@ public final class StockControlService {
   actor.require("m22:read");bounded(limit);
   if(withinDays<0||withinDays>3650)throw new WorkflowViolation("invalid_range");
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.lot_code AS lot,"+
+   "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
    "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
    "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
    "(l.expiry_date-current_date) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+

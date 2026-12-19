@@ -24,7 +24,7 @@ class DraftProjection(unittest.TestCase):
             c.verify_draft(row,self.registry['packages'][8],self.regsha,self.legacy)
     def test_all_artifacts_deterministic(self):
         for path,data in c.outputs(self.rows,self.registry,self.regsha,self.legacy).items():
-            self.assertEqual((ROOT/path).read_bytes(),data,path)
+            self.assertEqual(c.lf((ROOT/path).read_bytes()),data,path)
     def test_twenty_packages(self): self.assertEqual(len(self.rows),20)
     def test_sixty_stages(self): self.assertEqual(sum(len(r['stages']) for r in self.rows),60)
     def test_381_groups(self): self.assertEqual(sum(len(s['fields']) for r in self.rows for s in r['stages']),381)
@@ -38,7 +38,7 @@ class DraftProjection(unittest.TestCase):
         for r in self.rows: self.assertEqual((r['purpose'],r['clinicalApproval'],r['activation']),('DESIGN_REVIEW_ONLY','NOT_GRANTED','DENIED'))
     def test_index_digests(self):
         for x in self.index['packages']:
-            raw=(ROOT/c.DRAFT_DIR/x['file']).read_bytes()
+            raw=c.lf((ROOT/c.DRAFT_DIR/x['file']).read_bytes())
             self.assertEqual((hashlib.sha256(raw).hexdigest(),len(raw)),(x['definitionSha256'],x['bytes']))
     def test_unique_hashes(self): self.assertEqual(len(set(x['definitionSha256'] for x in self.index['packages'])),20)
     def test_no_duplicate_stable_keys(self):

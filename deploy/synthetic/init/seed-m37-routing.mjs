@@ -4,7 +4,7 @@
 //  2. M37 (operations-core): template M06_CRITICAL_OBSERVATION (en, fr) and route role:M06_ON_DUTY_TEAM, each registered by the routeproposer persona
 //     and activated by the routeactivator persona, so the server's two-person rule is met by two different people.
 // Every identifier comes from /run/medicuria/seed.json, written by init/secrets.sh. No real person, patient or clinical value appears here.
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 
 export const ROLE="M06_ON_DUTY_TEAM";
@@ -140,9 +140,52 @@ export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now
  return {resourceId};
 }
 
+/** Role routes of the register reminders (init/round3-links.sh writes role-routes.json): role:INSURANCE_OFFICER (M20 payer chase) and
+ * role:REFERRAL_COORDINATOR (M16 urgent referral answer), each to its demo job accounts, with its template in both languages. Same steps as seedAdmins. */
+export async function seedRoleRoutes(cfg,routes,{schedulingBase,operationsBase,now=Date.now(),days=45,log=console.log}){
+ const todo=(routes??[]).filter(r=>r.staff?.length);
+ if(!todo.length)return null;
+ const m02=client(schedulingBase+"/api/v1/scheduling",await token(cfg,cfg.scheduler,"medicuria-synthetic-scheduling"));
+ const proposer=client(operationsBase,await token(cfg,cfg.proposer,"medicuria-synthetic-operations"));
+ const activator=client(operationsBase,await token(cfg,cfg.activator,"medicuria-synthetic-operations"));
+ for(const r of todo){
+  const mapped=expect(await m02("GET","/staff-resources"),[200],"staff map read").items??[];
+  let resourceId=mapped.find(m=>r.staff.includes(m.staffRef)&&m.active)?.resourceId;
+  if(!resourceId)resourceId=expect(await m02("POST","/resources",{resourceCode:r.resourceCode,resourceType:"PROVIDER",rosterRequired:true,requiredQualification:null}),[201],r.role+" resource").id;
+  for(const staffRef of r.staff){
+   const known=mapped.find(m=>m.staffRef===staffRef);
+   if(known&&known.active&&known.resourceId===resourceId)continue;
+   expect(await m02("POST","/staff-resources",{staffRef,resourceId,active:true,expectedVersion:known?known.version:0}),[200,201],r.role+" staff map");
+  }
+  const at=new Date(now).toISOString(),soon=new Date(now+1000).toISOString();
+  const current=expect(await m02("GET","/roster/shifts?resourceId="+resourceId+"&from="+encodeURIComponent(at)+"&to="+encodeURIComponent(soon)+"&limit=100"),[200],r.role+" roster read").shifts??[];
+  for(const staffRef of r.staff){
+   if(current.some(s=>s.staffRef===staffRef))continue;
+   for(const w of shiftWindows(now,days))expect(await m02("POST","/roster/shifts",{resourceId,staffRef,...w,qualifications:[],source:"synthetic-seed",sourceEventId:randomUUID()}),[200,201],r.role+" roster shift");
+  }
+  for(const [locale,body] of Object.entries(r.bodies)){
+   const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/templates",{templateRef:r.template,locale,body}),[200],r.template+" "+locale);
+   expect(await activator("POST","/api/v1/operations/connectors/M37/templates/activate",{templateRef:r.template,locale,version}),[204],r.template+" activation "+locale);
+  }
+  const active=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
+  if(!active.some(x=>x.roleKey===r.role&&x.status==="ACTIVE"&&x.resourceIds.includes(resourceId))){
+   const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/role-routes",
+    {roleKey:r.role,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"SYNTHETIC demo route for register reminders"}),[200],r.role+" role route proposal");
+   expect(await activator("POST","/api/v1/operations/connectors/M37/role-routes/activate",{roleKey:r.role,version}),[204],r.role+" role route activation");
+  }
+  log("M37 SYNTHETIC role:"+r.role+" routed to "+r.staff.length+" demo account(s); template "+r.template+" active (en, fr)");
+ }
+ return todo.length;
+}
+function readRoutes(){
+ const f=process.env.MEDICURIA_M37_ROLE_ROUTES_FILE??"/run/medicuria/role-routes.json";
+ return existsSync(f)?JSON.parse(readFileSync(f,"utf8")):[];
+}
+
 if(import.meta.url===`file://${process.argv[1]}`||process.argv[1]?.endsWith("seed-m37-routing.mjs")){
  const cfg=JSON.parse(readFileSync(process.env.MEDICURIA_M37_SEED_FILE??"/run/medicuria/seed.json","utf8"));
  seed(cfg,{schedulingBase:process.env.MEDICURIA_SCHEDULING_API_ORIGIN??"http://scheduling-core:8102",operationsBase:process.env.MEDICURIA_OPS_API_ORIGIN??"http://operations-core:8094"})
   .then(()=>seedAdmins(cfg,{schedulingBase:process.env.MEDICURIA_SCHEDULING_API_ORIGIN??"http://scheduling-core:8102",operationsBase:process.env.MEDICURIA_OPS_API_ORIGIN??"http://operations-core:8094"}))
+  .then(()=>seedRoleRoutes(cfg,readRoutes(),{schedulingBase:process.env.MEDICURIA_SCHEDULING_API_ORIGIN??"http://scheduling-core:8102",operationsBase:process.env.MEDICURIA_OPS_API_ORIGIN??"http://operations-core:8094"}))
   .then(()=>console.log("seeded SYNTHETIC M37 role routing"),e=>{console.error("M37 seed failed: "+e.message);process.exit(1);});
 }

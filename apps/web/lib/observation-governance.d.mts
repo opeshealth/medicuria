@@ -20,3 +20,6 @@ export function listAlerts(r:Request,o?:Opt):Promise<Response>;
 export function changeAlert(r:Request,alertId:string,action:string,o?:Opt):Promise<Response>;
 export function parseSettings(v:unknown):Readonly<Record<string,unknown>>|null;
 export function facilitySettings(r:Request,o?:Opt):Promise<Response>;
+export function parseDeviceVerification(v:unknown):Readonly<{commandId:string;version:number;required:boolean;reason:string}>|null;
+export function parseDeviceApprovalMode(v:unknown):Readonly<{commandId:string;version:number;secondPerson:boolean;reason:string}>|null;
+export function deviceVerification(r:Request,o?:Opt,sub?:"mode"|{proposalId:string;decision:string}):Promise<Response>;

@@ -795,7 +795,8 @@ def contract_facts(path):
 
 
 def contracts_block():
-    files = sorted(p for p in CONTRACT_DIR.iterdir() if p.suffix in (".json", ".yaml", ".yml"))
+    # *.overrides.yaml are hand-written layers a generator lays over its contract (tools/gen_programmes_openapi.py), not contracts
+    files = sorted(p for p in CONTRACT_DIR.iterdir() if p.suffix in (".json", ".yaml", ".yml") and not p.name.endswith(".overrides.yaml"))
     if CONTRACT not in files:
         stop("%s is missing" % CONTRACT)
     rows, counts = [], {}

@@ -28,7 +28,6 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^counselling$"),
  new RegExp("^reports/summary/(1|7|30)$"),
  new RegExp("^admin-requests$"),
- new RegExp("^admin-requests/"+U+"/close$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/reference$"),
  new RegExp("^medicine-reference/pending$"),
 ];
@@ -56,6 +55,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^counselling$"),
  new RegExp("^counselling/"+U+"/done$"),
  new RegExp("^admin-requests$"),
+ new RegExp("^admin-requests/"+U+"/close$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/(reference|relations)$"),
  new RegExp("^medicine-(reference|relations)/"+U+"/(decision|retire)$"),
 ];

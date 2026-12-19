@@ -20,6 +20,8 @@ import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
+import {useStockFilters} from "./StockFilterBar";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
@@ -125,10 +127,11 @@ export function StockLivePage({page}:{page:LivePage}){
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const rows=useMemo(()=>data.state==="ok"?(page==="reorder"?data.rows.filter(r=>r.belowReorderPoint===true):data.rows):[],[data,page]);
+ const flt=useStockFilters({labels:spec.filters??[],enLabels:STOCK_SPEC[page].en.filters??[],rows,lang,partial:w.partial,onChange:()=>setPg(1)});
  const chips=(spec.chips??[]).map((label,i)=>({key:String(i),label,count:data.state==="ok"&&KNOWN[page].includes(i)?(i===0?rows.length:rows.filter(r=>chipOf(page,r).includes(i)).length):undefined}));
  const known=chip===0||KNOWN[page].includes(chip);
  const n=q.trim().toLowerCase();
- const shown=known?rows.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
+ const shown=known?flt.shown.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];
@@ -146,12 +149,12 @@ export function StockLivePage({page}:{page:LivePage}){
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
-  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {buckets&&<p className={css.line} role="status">{buckets}</p>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={w.search}/>
-    {spec.filters?.map(f=><label key={f} className={css.filter}>{f}<select className={css.select} disabled title={w.partial} value=""><option value="">{lang==="fr"?"Tout":"All"}</option></select></label>)}
+    {flt.controls}
     {data.state==="ok"&&<span className={css.count} aria-live="polite">{lang==="fr"?`${shown.length} sur ${rows.length}`:`${shown.length} of ${rows.length}`}</span>}
    </div>
    {chips.length>0&&<Chips label={spec.title} items={chips} active={String(chip)} onChange={k=>{setChip(+k);setPg(1);}}/>}
@@ -187,7 +190,7 @@ function FreezePanel({lang}:{lang:Lang}){
  const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);try{await fn();setReason("");await load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}};
  return <section className={cx(css.card,css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
-  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
    :active?<><p className={css.line} role="status">{L.active} {L.by} {str(active.startedBy).slice(0,8)} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
     <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}>{L.end}</button></div></>

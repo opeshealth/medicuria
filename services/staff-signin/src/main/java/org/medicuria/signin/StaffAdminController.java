@@ -33,6 +33,10 @@ class StaffAdminController {
   @FunctionalInterface interface SessionEnder { void end(UUID cell, UUID userRef) throws Exception; }
   private volatile SessionEnder ender = (c, u) -> {};
   StaffAdminController endingSessionsWith(SessionEnder e) { this.ender = Objects.requireNonNull(e); return this; }
+  /** Blocks or unblocks a device in the sign-in database (V431). */
+  @FunctionalInterface interface DeviceBlocker { CredentialStore.BlockResult block(UUID cell, UUID owner, String kind, String reason, UUID actor, UUID command) throws Exception; }
+  private volatile DeviceBlocker blocker = (c, o, k, r, a, m) -> { throw new IllegalStateException("not_configured"); };
+  StaffAdminController blockingDevicesWith(DeviceBlocker b) { this.blocker = Objects.requireNonNull(b); return this; }
   private final String url, user, password;
 
   @org.springframework.beans.factory.annotation.Autowired
@@ -44,6 +48,7 @@ class StaffAdminController {
   StaffAdminController(SignInServer server, String url, String user, String password) {
     this(server::cell, server::backChannelCaller, url, user, password);
     this.ender = (c, u) -> server.store().endSessions(c, u, java.time.Instant.now());
+    this.blocker = (c, o, k, r, a, m) -> server.store().blockDevice(c, o, null, k, r, a, m, java.time.Instant.now());
   }
   /** For tests: the cell and the back-channel check given directly. */
   StaffAdminController(java.util.function.Supplier<UUID> cell, java.util.function.Predicate<String> caller, String url, String user, String password) {
@@ -240,5 +245,37 @@ class StaffAdminController {
       m.put(md.getColumnLabel(i), v);
     }
     return m;
+  }
+
+  /**
+   * Drawing 15 "Device lost: block it" and "Unblock" (V431). The device is the one the person last signed in from. The caller's M33 authority
+   * (ONBOARD, as for suspending an account) is checked in the identity database first; then one sign-in database transaction writes the block
+   * event, its audit row and, for a block, ends the person's sessions. Nobody blocks or unblocks their own device.
+   */
+  @PostMapping("/internal/workforce/devices/block")
+  ResponseEntity<String> blockDevice(@RequestHeader(value = "Authorization", required = false) String auth,
+      @RequestParam(value = "actor_ref", required = false) String actor, @RequestParam(value = "facility_id", required = false) String facility,
+      @RequestParam(value = "command_id", required = false) String command, @RequestParam(value = "owner_ref", required = false) String owner,
+      @RequestParam(value = "kind", required = false) String kind, @RequestParam(value = "reason", required = false) String reason) {
+    var bad = guard(auth, actor, facility, command);
+    if (bad != null) return bad;
+    if (!ref(owner) || kind == null || !Set.of("BLOCK", "UNBLOCK").contains(kind) || reason == null || reason.strip().length() < 5 || reason.length() > 300
+        || reason.chars().anyMatch(ch -> ch < 32)) return answer(400, Map.of("error", "invalid_request"));
+    UUID fac = UUID.fromString(facility);
+    var auth33 = run(fac, c -> { one(c, "SELECT medicuria_identity.m33s_scope(?,?)::text", cell.get(), fac);
+      one(c, "SELECT medicuria_identity.m33s_authority(?,?,?,'ONBOARD')::text", cell.get(), fac, UUID.fromString(actor)); return "ALLOWED"; });
+    if (auth33.getStatusCode().value() != 200) return auth33;
+    try {
+      var r = blocker.block(cell.get(), UUID.fromString(owner), kind, reason, UUID.fromString(actor), UUID.fromString(command));
+      return switch (r) {
+        case DONE -> answer(200, Map.of("status", "BLOCK".equals(kind) ? "BLOCKED" : "UNBLOCKED"));
+        case REPLAYED -> answer(200, Map.of("status", "REPLAYED"));
+        case NO_DEVICE -> answer(404, Map.of("error", "no_device_recorded"));
+        case SELF_FORBIDDEN -> answer(403, Map.of("error", "maker_checker_required"));
+        case INVALID_TRANSITION -> answer(409, Map.of("error", "invalid_transition"));
+      };
+    } catch (Exception e) {
+      return answer(503, Map.of("error", "unavailable"));
+    }
   }
 }

@@ -34,6 +34,7 @@ import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
+import {printFrameWithRelease} from "../print/print-release";
 
 type Lang="en"|"fr";
 type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
@@ -210,7 +211,7 @@ function printDocument(node:HTMLElement|null,title:string){
  style.textContent="body{font-family:system-ui,sans-serif;font-size:11pt;line-height:1.5;color:#000;margin:2cm}h2,h3{margin:1em 0 .4em}dl{display:grid;grid-template-columns:max-content 1fr;gap:.2em 1em}dd{margin:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.2em .4em;text-align:left}svg,button,a{display:none}p{white-space:pre-wrap}";
  d.head.appendChild(style);
  d.body.appendChild(d.importNode(node,true));
- w.focus();w.print();
+ void printFrameWithRelease(w,{documentKind:"CLINICAL_DOCUMENT",documentRef:"",documentTitle:title});
 }
 
 /** role "nurse": the nurse drawing (3-nurse.html, Clinical documents) has its own four "New" buttons; every other role keeps the doctor set. */

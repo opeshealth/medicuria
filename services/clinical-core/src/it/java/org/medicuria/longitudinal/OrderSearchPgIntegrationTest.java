@@ -57,8 +57,9 @@ final class OrderSearchPgIntegrationTest {
    medication(c,rx,p1,"Paracetamol 500 mg tablet",t);
    medication(c,hiddenRx,hidden,"Amoxicillin 500 mg capsule",t);
    UUID cfg=UUID.randomUUID();
-   exec(c,"INSERT INTO lab_config_versions(tenant_id,facility_id,config_id,command_id,config_kind,test_code,display,version,source_ref,status,proposed_by,proposed_at) VALUES(?,?,?,?,'TEST','FBC','Full blood count',1,'synthetic test',?,?,now())",
-    tenant,fac,cfg,UUID.randomUUID(),"ACTIVE",doctor);
+   // A TEST row carries its terminology and specimen, and an ACTIVE row was reviewed by someone other than its proposer (V090 checks).
+   exec(c,"INSERT INTO lab_config_versions(tenant_id,facility_id,config_id,command_id,config_kind,test_code,display,terminology_system,terminology_code,specimen_type_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at) VALUES(?,?,?,?,'TEST','FBC','Full blood count','http://loinc.org','58410-2','BLOOD',1,'synthetic test',?,?,now(),?,now())",
+    tenant,fac,cfg,UUID.randomUUID(),"ACTIVE",doctor,UUID.randomUUID());
    exec(c,"INSERT INTO lab_orders(tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,ordering_clinician_id,priority,status,requested_at) VALUES(?,?,?,?,?,?,?,'ROUTINE','REQUESTED',?)",
     tenant,fac,lab,UUID.randomUUID(),p1,UUID.randomUUID(),doctor,Timestamp.from(t.plusSeconds(60)));
    exec(c,"INSERT INTO lab_order_items(tenant_id,facility_id,item_id,order_id,test_code,test_config_id) VALUES(?,?,?,?,'FBC',?)",tenant,fac,UUID.randomUUID(),lab,cfg);

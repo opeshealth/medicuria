@@ -23,6 +23,7 @@ import {RecordFrame} from "./portal-record";
 import {NEW_SCREEN_NAMES,MENU_ICON,PATIENT_MENU,PROXY_MENU,X,screenName,screenSub,type Screen} from "./portal-text";
 import {SCareScreen,SFamilyScreen,SHelpScreen,SNoticesScreen,SReportsScreen} from "./PortalMore";
 import {SProfileScreen} from "./PortalProfile";
+import {PortalThreadFiles} from "./PortalThreadFiles";
 
 export type {Screen};
 const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09","care","family","reports","notices","help"];
@@ -383,7 +384,8 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
       <Btn icon="x" label={x.closeThread} disabled why={x.messageClosedNo}/><Btn icon="pencil" label={x.correctDetails} disabled why={x.messageClosedNo}/></>}
      details={[[x.to,humanize(d.teamCode)],[x.subject,d.subjectLine],[x.status,statusWord(d.status,lang)],[x.lastMessage,portalTime(all.find(a=>a.id===d.id)?.lastMessageAt,lang,c.zone)]]}
      extra={<Card title={x.message}><ol className={styles.threadList}>{d.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong> <small>{portalTime(m.createdAt,lang,c.zone)}</small><p>{m.body}</p>
-      {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol></Card>}
+      {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol>
+      <PortalThreadFiles thread={d.id} subject={c.subject||undefined} lang={lang} canAttach={d.status==="OPEN"} offline={c.offline}/></Card>}
      history={<Timeline empty={x.nothingRecorded} events={d.messages.map(m=>({key:m.id,what:statusWord(m.senderKind,lang),small:portalTime(m.createdAt,lang,c.zone)}))}/>}/>
     <FormDialog c={c} open={replying} onClose={()=>setReplying(false)} title={x.reply} icon={MailOpen} dirty={!!text}>
      <DrawnForm okLabel={x.reply} okIcon="send" busy={c.busy} disabled={c.offline||!text.trim()} intro={t.emergency} onSubmit={async()=>{
@@ -429,8 +431,8 @@ function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;s
   <FormField label={x.subject} required error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></FormField>
   <FormField label={x.message} required error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></FormField>
   <FormField label={x.fileRef+" ("+t.attachments+")"} error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></FormField>
-  <FormField label={c.lang==="fr"?"Joindre un fichier":"Attach a file"}><input type="file" disabled aria-disabled="true" aria-describedby="pp-msg-file-nc" data-not-connected="document-store"/></FormField>
-  <p id="pp-msg-file-nc" className="fnote">{c.lang==="fr"?"Non connecté : stockage des documents":"Not connected: document store"}</p>
+  <FormField label={c.lang==="fr"?"Joindre un fichier":"Attach a file"}><input type="file" disabled aria-disabled="true" aria-describedby="pp-msg-file-nc" data-attach-after-send="document-store"/></FormField>
+  <p id="pp-msg-file-nc" className="fnote">{c.lang==="fr"?"Envoyez d’abord le message, puis joignez vos fichiers depuis la conversation.":"Send the message first, then attach your files from the conversation."}</p>
  </DrawnForm>;
 }
 

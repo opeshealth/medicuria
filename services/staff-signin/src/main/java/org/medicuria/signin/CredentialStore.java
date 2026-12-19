@@ -312,6 +312,29 @@ public final class CredentialStore {
    * {@link UnlockOutcome#SIGN_OUT}: the screen cannot be unlocked and the person signs in again. Every attempt is audited without the PIN.
    */
   public UnlockOutcome unlockScreen(UUID cell, UUID userRef, char[] pin, Instant now) throws Exception {
+    return pinCheck(cell, userRef, pin, now, "SCREEN_UNLOCKED", "SCREEN_UNLOCK_DENIED", null);
+  }
+
+  /**
+   * PIN step-up before a sensitive action (V432): the same check, the same failure counter and the same SIGN_OUT rule as the screen
+   * lock, audited as PIN_STEP_UP_GRANTED / PIN_STEP_UP_DENIED with the purpose as reason. Never stores the PIN.
+   */
+  public UnlockOutcome stepUpPin(UUID cell, UUID userRef, char[] pin, String purpose, Instant now) throws Exception {
+    return pinCheck(cell, userRef, pin, now, "PIN_STEP_UP_GRANTED", "PIN_STEP_UP_DENIED", purpose);
+  }
+
+  /** V432 hospital setting emergency_access_pin_recheck (default on). */
+  public boolean emergencyAccessPinRecheck(UUID cell) throws Exception {
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT emergency_access_pin_recheck FROM medicuria_signin.settings WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next()) throw new IllegalStateException("sign-in settings are not configured for this hospital");
+        return r.getBoolean(1);
+      }
+    }
+  }
+
+  private UnlockOutcome pinCheck(UUID cell, UUID userRef, char[] pin, Instant now, String okKind, String deniedKind, String reason) throws Exception {
     try {
       if (userRef == null || pin == null || pin.length == 0 || pin.length > 256) {
         hasher.verifyAgainstNothing(pin == null ? new char[0] : pin);
@@ -329,14 +352,14 @@ public final class CredentialStore {
         if (!s.pinSignInEnabled() || row.passwordOnly || row.mustSetPassword || row.mustSetPin || row.pinHash == null
             || limiter.status(state, now) != SignInLimiter.Status.OPEN || state.failures() >= s.screenUnlockTries()) {
           hasher.verifyAgainstNothing(pin);
-          audit(c, cell, row.staffId, "SCREEN_UNLOCK_DENIED", Method.PIN.name(), null, null, now);
+          audit(c, cell, row.staffId, deniedKind, Method.PIN.name(), null, reason, now);
           c.commit();
           return UnlockOutcome.SIGN_OUT;
         }
         if (!hasher.verify(pin, row.pinHash)) {
           var after = limiter.afterFailure(state, now);
           saveState(c, cell, row.staffId, after);
-          audit(c, cell, row.staffId, "SCREEN_UNLOCK_DENIED", Method.PIN.name(), null, null, now);
+          audit(c, cell, row.staffId, deniedKind, Method.PIN.name(), null, reason, now);
           var status = limiter.status(after, now);
           if (status == SignInLimiter.Status.ADMIN_LOCKED && !state.adminLocked()) audit(c, cell, row.staffId, "ACCOUNT_LOCKED", null, null, null, now);
           else if (status == SignInLimiter.Status.TEMPORARILY_LOCKED) audit(c, cell, row.staffId, "SIGNIN_LOCKED", null, null, null, now);
@@ -344,12 +367,12 @@ public final class CredentialStore {
           return status != SignInLimiter.Status.OPEN || after.failures() >= s.screenUnlockTries() ? UnlockOutcome.SIGN_OUT : UnlockOutcome.REFUSED;
         }
         if (barred(cell, row.userRef)) {
-          audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", Method.PIN.name(), null, null, now);
+          audit(c, cell, row.staffId, "ACCOUNT_STATUS_REFUSED", Method.PIN.name(), null, reason, now);
           c.commit();
           return UnlockOutcome.SIGN_OUT;
         }
         saveState(c, cell, row.staffId, limiter.afterSuccess());
-        audit(c, cell, row.staffId, "SCREEN_UNLOCKED", Method.PIN.name(), null, null, now);
+        audit(c, cell, row.staffId, okKind, Method.PIN.name(), null, reason, now);
         c.commit();
         return UnlockOutcome.OK;
       }
@@ -437,7 +460,8 @@ public final class CredentialStore {
       }
       Instant expires = now.plus(Duration.ofMinutes(rs.codeMinutes()));
       update(c, "INSERT INTO medicuria_signin.recovery_codes(cell_id,staff_id,code_hash,issuer_kind,issued_by,issued_at,expires_at) VALUES (?,?,?,?,?,?,?)",
-          cell, row.staffId, codeHash(row.staffId, code.toString()), kind.name(), issuer, Timestamp.from(now), Timestamp.from(expires));
+          cell, row.staffId, codeHash(row.staffId, code.toString().replace("-", "")), kind.name(), // hashed as recover() normalises it: no dash
+          issuer, Timestamp.from(now), Timestamp.from(expires));
       audit(c, cell, row.staffId, "RECOVERY_CODE_ISSUED", null, issuer, reason.strip(), now);
       c.commit();
       return new IssuedCode(code.toString(), expires);
@@ -573,6 +597,10 @@ public final class CredentialStore {
    * (nobody to show it to). Returns false when nothing was recorded; a failure here never blocks the sign-in itself (the caller ignores it).
    */
   public boolean recordSignInEvent(UUID cell, UUID userRef, String typedStaffId, boolean succeeded, String device, String address, Instant at) throws Exception {
+    return recordSignInEvent(cell, userRef, typedStaffId, succeeded, device, address, null, at);
+  }
+  /** V431: the same, with the SHA-256 of the device id cookie (null when the browser sent none). */
+  public boolean recordSignInEvent(UUID cell, UUID userRef, String typedStaffId, boolean succeeded, String device, String address, String deviceHash, Instant at) throws Exception {
     try (var c = db.open()) {
       UUID ref = userRef;
       var typed = typedStaffId == null ? java.util.Optional.<String>empty() : StaffId.normalise(typedStaffId);
@@ -584,9 +612,75 @@ public final class CredentialStore {
         }
       }
       if (ref == null) return false;
-      update(c, "INSERT INTO medicuria_signin.sign_in_events(event_id,cell_id,user_ref,occurred_at,succeeded,device_label,client_address) VALUES (?,?,?,?,?,?,?)",
-          UUID.randomUUID(), cell, ref, Timestamp.from(at), succeeded, device, address);
+      update(c, "INSERT INTO medicuria_signin.sign_in_events(event_id,cell_id,user_ref,occurred_at,succeeded,device_label,client_address,device_hash) VALUES (?,?,?,?,?,?,?,?)",
+          UUID.randomUUID(), cell, ref, Timestamp.from(at), succeeded, device, address, deviceHash);
       return true;
+    }
+  }
+
+  // ---- V431 device blocks ------------------------------------------------------------------------------------------------------
+
+  /** Whether the latest block event of this device is a BLOCK. A device with no id (null) is never blocked. */
+  public boolean deviceBlocked(UUID cell, String deviceHash) throws Exception {
+    if (deviceHash == null) return false;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT kind FROM medicuria_signin.device_block_events WHERE cell_id=? AND device_hash=? "
+        + "ORDER BY occurred_at DESC,event_id LIMIT 1")) {
+      q.setObject(1, cell); q.setString(2, deviceHash);
+      try (var r = q.executeQuery()) { return r.next() && "BLOCK".equals(r.getString(1)); }
+    }
+  }
+
+  /** A sign-in refused because its device is blocked: audited, never says why to the person. */
+  public void auditBlockedDevice(UUID cell, String typedStaffId, Instant now) throws Exception {
+    try (var c = tx()) {
+      String staff = typedStaffId == null ? null : StaffId.normalise(typedStaffId).orElse(null);
+      String known = null;
+      if (staff != null) try (var q = c.prepareStatement("SELECT staff_id FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
+        q.setObject(1, cell); q.setString(2, staff);
+        try (var r = q.executeQuery()) { if (r.next()) known = r.getString(1); }
+      }
+      audit(c, cell, known, "DEVICE_BLOCKED_REFUSED", null, null, null, now);
+      c.commit();
+    }
+  }
+
+  public enum BlockResult { DONE, REPLAYED, NO_DEVICE, SELF_FORBIDDEN, INVALID_TRANSITION }
+
+  /**
+   * Blocks (BLOCK) or unblocks (UNBLOCK) a device. The device is the one given, or else the device of the owner's latest successful sign-in.
+   * One transaction: the event, its audit row and, for a block, the owner's sessions ended (V405 stamp). Same command id again: REPLAYED.
+   * Nobody blocks or unblocks their own device (also a table check).
+   */
+  public BlockResult blockDevice(UUID cell, UUID owner, String deviceHash, String kind, String reason, UUID actor, UUID command, Instant now) throws Exception {
+    if (!"BLOCK".equals(kind) && !"UNBLOCK".equals(kind)) throw new IllegalArgumentException("kind");
+    if (owner != null && owner.equals(actor)) return BlockResult.SELF_FORBIDDEN;
+    try (var c = tx()) {
+      try (var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.device_block_events WHERE cell_id=? AND actor_ref=? AND command_id=?")) {
+        q.setObject(1, cell); q.setObject(2, actor); q.setObject(3, command);
+        try (var r = q.executeQuery()) { if (r.next()) return BlockResult.REPLAYED; }
+      }
+      String hash = deviceHash;
+      if (hash == null && owner != null) try (var q = c.prepareStatement("SELECT device_hash FROM medicuria_signin.sign_in_events WHERE cell_id=? AND user_ref=? "
+          + "AND succeeded AND device_hash IS NOT NULL ORDER BY occurred_at DESC,event_id LIMIT 1")) {
+        q.setObject(1, cell); q.setObject(2, owner);
+        try (var r = q.executeQuery()) { if (r.next()) hash = r.getString(1); }
+      }
+      if (hash == null) return BlockResult.NO_DEVICE;
+      try (var q = c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")) { q.setString(1, "signin-device:" + cell + ":" + hash); q.executeQuery().close(); }
+      String last = null;
+      try (var q = c.prepareStatement("SELECT kind FROM medicuria_signin.device_block_events WHERE cell_id=? AND device_hash=? ORDER BY occurred_at DESC,event_id LIMIT 1")) {
+        q.setObject(1, cell); q.setString(2, hash);
+        try (var r = q.executeQuery()) { if (r.next()) last = r.getString(1); }
+      }
+      if ("BLOCK".equals(kind) == "BLOCK".equals(last)) return BlockResult.INVALID_TRANSITION;
+      update(c, "INSERT INTO medicuria_signin.device_block_events(event_id,cell_id,device_hash,owner_ref,kind,reason,actor_ref,command_id,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
+          UUID.randomUUID(), cell, hash, owner, kind, reason.strip(), actor, command, Timestamp.from(now));
+      Row row = owner == null ? null : lockRowByUserRef(c, cell, owner);
+      if ("BLOCK".equals(kind) && row != null)
+        update(c, "UPDATE medicuria_signin.credentials SET sessions_valid_after=? WHERE cell_id=? AND staff_id=?", Timestamp.from(now), cell, row.staffId);
+      audit(c, cell, row == null ? null : row.staffId, "BLOCK".equals(kind) ? "DEVICE_BLOCKED" : "DEVICE_UNBLOCKED", null, actor, reason.strip(), now);
+      c.commit();
+      return BlockResult.DONE;
     }
   }
 

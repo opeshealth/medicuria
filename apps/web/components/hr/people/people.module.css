@@ -22,9 +22,9 @@
 .root :global(.b):not(:global(.button-primary)):not(:global(.p)):not(:global(.danger)){border-color:var(--control-border)}
 .root :global(.b) svg,.root :global(.ptabs) button svg,.root :global(.tbb) svg,.root :global(.cx-search) svg,.root :global(.nav) svg{width:18px;height:18px;flex:none}
 .root :global(.b),.root a:global(.b){min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-.root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:32px}
+.root :global(.cx-tb) td :global(.b),.root :global(.cx-tb) td button,.root :global(.cx-tb) td a:global(.b){min-height:var(--control-height-row)}
 .root :global(.cx-chips) button,.root :global(.fsel) select,.root :global(.ptabs) button{min-height:44px}
-.root :global(.cx-search) input{min-height:42px}
+.root :global(.cx-search) input{min-height:var(--control-height)}
 .root.root :global(.listtools) :global(.b),.root.root :global(.fsel) select,.root.root :global(.fsel) input{min-height:44px}
 .root :global(.tile){min-height:84px;text-align:left}
 .root a:global(.tile),.root a:global(.cx-kpi){color:var(--text);text-decoration:none}
@@ -52,7 +52,7 @@
 .screenCopy{max-width:860px;margin:10px auto}
 .screenCopy h3{margin:0 0 8px}
 .viewbar{display:inline-flex;gap:0;margin:0 0 8px}
-.viewbar button{min-height:36px;border:1px solid var(--control-border);background:var(--surface);padding:0 14px}
+.viewbar button{min-height:var(--control-height);border:1px solid var(--control-border);background:var(--surface);padding:0 14px}
 .viewbar button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:600}
 .pvbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .pvbar b{margin-right:auto}

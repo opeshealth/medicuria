@@ -1,0 +1,47 @@
+[
+ {
+  "key": "document_store_max_bytes",
+  "module": "M31",
+  "labelEn": "Largest image or attachment, in bytes, kept in the document store",
+  "labelFr": "Taille maximale, en octets, d'une image ou d'une pièce jointe conservée dans le stockage des documents",
+  "type": "INTEGER",
+  "default": 10485760,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 19 Dec 2026: images and attachments are kept on the hospital backup server or drive (DocumentStore, V1140). 10 MiB covers a phone photo, a scanned page or an exported radiograph; the ceiling keeps the base64 upload under the JSON reader's 20 million character limit. Stamped on each row.",
+  "min": 1024,
+  "max": 14680064,
+  "allowed": "Whole number of bytes, 1024 to 14680064"
+ },
+ {
+  "key": "document_store_media_types",
+  "module": "M31",
+  "labelEn": "File types accepted by the document store",
+  "labelFr": "Types de fichiers acceptés par le stockage des documents",
+  "type": "CODES",
+  "default": [
+   "IMAGE_JPEG",
+   "IMAGE_PNG",
+   "IMAGE_WEBP",
+   "APPLICATION_PDF",
+   "APPLICATION_DICOM"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Common phone and scanner formats plus PDF and DICOM files (DICOM is stored only, never viewed; no DICOM network). A code is the media type in capitals with its slash written as the first underscore (IMAGE_JPEG = image/jpeg). Stamped on each row; the database refuses a type not in the stamped list."
+ }
+]

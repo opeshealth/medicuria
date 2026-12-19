@@ -56,6 +56,8 @@ import { RefusalState } from '../../../apps/web/components/app-shell/RefusalStat
 import { GlobalSearchModal } from '../../../apps/web/components/app-shell/GlobalSearchModal';
 import { KeyboardShortcutsModal } from '../../../apps/web/components/app-shell/KeyboardShortcutsModal';
 import { LoginRolePicker } from '../../../apps/web/app/login/LoginRolePicker';
+import { LOGIN_TEXT } from '../../../apps/web/app/login/login-text';
+import { DRAWN_SIGN_IN_GROUPS } from '../../../apps/web/lib/demo-login.mjs';
 import { PatientPicker, EncounterPicker } from '../../../apps/web/components/shared-pickers/pickers';
 import { CheckIn } from '../../../apps/web/components/check-in/CheckIn';
 import { PatientPortalEntry } from '../../../apps/web/components/patient-portal/PatientPortalEntry';
@@ -393,13 +395,8 @@ describe('Core UI components — WCAG 2.1 AA compliance (axe-core)', () => {
         <LoginRolePicker
           locale="en"
           available
-          signInAsLabel="Sign in as"
-          roles={[
-            { id: 'doctor', en: 'Doctor', fr: 'Médecin' },
-            { id: 'nurse', en: 'Nurse', fr: 'Infirmier / Infirmière' },
-            { id: 'receptionist', en: 'Receptionist', fr: 'Agent d’accueil' },
-            { id: 'patient', en: 'Patient Portal', fr: 'Portail patient', portal: true },
-          ]}
+          groups={DRAWN_SIGN_IN_GROUPS.map(({ drawing, en, fr, roles }) => ({ drawing, en, fr, roles: roles.map(({ id, en, fr }) => ({ id, en, fr })) }))}
+          labels={{ select: LOGIN_TEXT.en.demoSelect, hint: LOGIN_TEXT.en.demoHint, submit: LOGIN_TEXT.en.demoSubmit }}
         />
       </>,
     );

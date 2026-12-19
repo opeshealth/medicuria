@@ -154,6 +154,10 @@ class PayRegistersPgIntegrationTest {
   UUID s=activeStaff("FS1","300000");
   Map<String,Object> adv=body(ok(regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","50000","25000",LocalDate.parse("2026-10-01"),null,"advance"))));
   ok(regs.decideAdvance(approver,k(),id(adv),new RegisterDecision(1,true,null)));
+  // severance tiers have no shipped value: a settlement that owes end-of-service pay is refused until the hospital sets them
+  SettlementRequest dismissal=new SettlementRequest(s,"DISMISSAL",LocalDate.parse("2026-11-10"),"300000","10","15",null,"7",null,null);
+  assertEquals("setting_not_approved",code(()->regs.enterSettlement(prep,k(),dismissal)));
+  db.seed("severance_percent_years_1_5",20L);db.seed("severance_percent_years_6_10",25L);db.seed("severance_percent_years_over_10",30L);
   // dismissal after 7 years: 10 unpaid days, 15 leave days, 1 month notice (default), severance 5x20% + 2x25% = 150% of salary
   Map<String,Object> f=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"DISMISSAL",LocalDate.parse("2026-11-10"),"300000","10","15",null,"7",null,null))));
   assertEquals("100000",f.get("unpaidPay"));assertEquals("150000",f.get("leavePay"));assertEquals("300000",f.get("noticePay"));

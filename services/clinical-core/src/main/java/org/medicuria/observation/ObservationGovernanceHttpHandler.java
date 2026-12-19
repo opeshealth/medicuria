@@ -37,6 +37,10 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/observation-alerts/{id}/action              {commandId,version,actionCode[,noteId]}
  *   POST /api/v1/clinical/observation-alerts/{id}/escalate            {commandId,version}   sends an open critical alert to the on-duty team
  *   GET  /api/v1/clinical/observation-settings                        the facility's operational alert and scan settings (version 0: defaults)
+ *   GET  /api/v1/clinical/observation-device-verification             "Device readings must be verified" (V1061; version 0: default off)
+ *   POST /api/v1/clinical/observation-device-verification             {commandId,version,required,reason}   (observation:settings_manage; a proposal when the approval mode is on)
+ *   POST /api/v1/clinical/observation-device-verification/mode        {commandId,version,secondPerson,reason}  second-person approval on/off (V1062, default off)
+ *   POST /api/v1/clinical/observation-device-verification/proposals/{id}/approve|reject   {}  by a person other than the proposer
  *   POST /api/v1/clinical/observation-settings                        {commandId,version,onDutyRole,alertTemplate,reminderMinutes,retryMaxSeconds[,scanMaxAgeSeconds]}
  * Decimal bounds are JSON strings (for example "36.5") so no binary floating point is ever involved.
  */
@@ -44,7 +48,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  public interface Governance { ObservationGovernanceJdbc forActor(TrustedAccessContext actor); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String BASE="/api/v1/clinical/";
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections))$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings)|(observation-corrections)|(observation-device-verification)(?:/(mode)|/proposals/("+U+")/(approve|reject))?)$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:\\-]{1,128}$");
@@ -166,13 +170,14 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean policies=m.group(1)!=null;
    boolean alert=m.group(7)!=null,settings=m.group(10)!=null;
-   boolean corrections=m.group(11)!=null;
+   boolean corrections=m.group(11)!=null,device=m.group(12)!=null;
    String action=policies?m.group(3):alert?m.group(9):m.group(6);
    String id=policies?m.group(2):alert?m.group(8):m.group(5);
    boolean item=action!=null;
    String method=x.getRequestMethod();
-   boolean read=!item&&method.equals("GET");
-   boolean writeOk=method.equals("POST")&&!corrections&&(item||policies||settings);
+   boolean deviceSub=device&&(m.group(13)!=null||m.group(14)!=null);
+   boolean read=!item&&!deviceSub&&method.equals("GET");
+   boolean writeOk=method.equals("POST")&&!corrections&&(item||policies||settings||device);
    if(!read&&!writeOk){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -180,7 +185,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var accept=h.get("Accept");
    if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
    Map<String,String> q;
-   try{q=query(uri.getRawQuery(),read?(settings?Set.of():corrections?Set.of("limit"):policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
+   try{q=query(uri.getRawQuery(),read?(settings||device?Set.of():corrections?Set.of("limit"):policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
    catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    if(!read){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
@@ -200,6 +205,26 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var svc=governance.forActor(a);
    try{
     if(settings){settings(x,a,body,now,rid);return;}
+    if(device){
+     ObservationGovernanceJdbc.DeviceVerification d;
+     Instant at=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+     if(body==null)d=svc.deviceVerification(a);
+     else if(m.group(14)!=null){allow(body,Set.of(),Set.of());d=svc.decideDeviceVerification(a,UUID.fromString(m.group(14)),m.group(15).equals("approve"),at);}
+     else if(m.group(13)!=null){
+      allow(body,Set.of("commandId","version","secondPerson","reason"),Set.of());
+      if(!(body.get("secondPerson") instanceof Boolean on)||!(body.get("version") instanceof Long v)||v<0)throw new IllegalArgumentException("secondPerson");
+      d=svc.changeDeviceApprovalMode(a,uuid(body.get("commandId")),v,on,text(body,"reason"),at);
+     }else{
+      allow(body,Set.of("commandId","version","required","reason"),Set.of());
+      if(!(body.get("required") instanceof Boolean on)||!(body.get("version") instanceof Long v)||v<0)throw new IllegalArgumentException("required");
+      d=svc.changeDeviceVerification(a,uuid(body.get("commandId")),v,on,text(body,"reason"),at);
+     }
+     var pd=d.pending();
+     String pending=pd==null?"null":"{\"proposalId\":"+id(pd.proposalId())+",\"required\":"+pd.required()+",\"reason\":"+json(pd.reason())+",\"proposedBy\":"+id(pd.proposedBy())+",\"proposedAt\":"+when(pd.proposedAt())+"}";
+     send(x,200,"{\"version\":"+d.version()+",\"required\":"+d.required()+",\"reason\":"+json(d.reason())+",\"changedBy\":"+id(d.changedBy())+",\"changedAt\":"+when(d.changedAt())
+      +",\"secondPerson\":"+d.secondPerson()+",\"modeVersion\":"+d.modeVersion()+",\"pending\":"+pending+"}",rid);
+     return;
+    }
     if(corrections){
      int limit=q.get("limit")==null?100:Integer.parseInt(q.get("limit"));
      StringBuilder b=new StringBuilder("{\"items\":[");boolean first=true;

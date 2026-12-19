@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * NotificationDispatcher and never marks anything DELIVERED without a verified provider receipt.
  * Business effects are idempotent under at-least-once provider delivery (no exactly-once promise for SMS/e-mail).
  */
-public final class NotificationDeliveryService {
+public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages {
  private static final Logger LOG=LoggerFactory.getLogger(NotificationDeliveryService.class);
  private static final Set<String> STATES=Set.of("QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED",
   "RETRYING","ESCALATED","DEAD_LETTERED");
@@ -230,9 +230,11 @@ public final class NotificationDeliveryService {
   });
  }
  static final String LOCAL_INBOX="local-inbox";
+ static final String PORTAL_SMS_WITHDRAWN="portal_sms_withdrawn";
  /** Raises an urgent external message in the local inbox once. The caller holds the job row lock. The transport state is not changed. */
  private boolean raiseLocally(OperationWorkflow.Actor a,UUID item,String code,String trace){
-  if(!escalation(a,item)||jdbc.update("UPDATE medicuria_operations.notification_jobs SET local_escalated_at=clock_timestamp() WHERE cell_id=? "+
+  // A patient's portal SMS withdrawal never loses the message: it is always kept in the local inbox, urgent or not.
+  if(!(PORTAL_SMS_WITHDRAWN.equals(code)||escalation(a,item))||jdbc.update("UPDATE medicuria_operations.notification_jobs SET local_escalated_at=clock_timestamp() WHERE cell_id=? "+
     "AND facility_id=? AND item_id=? AND local_escalated_at IS NULL AND channel<>'internal' AND state<>'ACKNOWLEDGED'",a.cell(),a.facility(),item)!=1)return false;
   String state=jdbc.queryForObject("SELECT state FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
    String.class,a.cell(),a.facility(),item);
@@ -454,6 +456,19 @@ public final class NotificationDeliveryService {
  private record Prepared(String body,String refusal,boolean escalation){
   Prepared(String body,String refusal){this(body,refusal,false);}
  }
+ /** True when the patient behind a patient:<uuid> recipient last withdrew SMS in the portal. Call inside the scoped transaction. */
+ boolean portalSmsWithdrawn(OperationWorkflow.Actor a,String recipient){
+  UUID subject=portalSubject(recipient);
+  if(subject==null)return false;
+  var r=jdbc.queryForList("SELECT given FROM medicuria_operations.portal_sms_choices WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+   "ORDER BY chosen_at DESC,event_id DESC LIMIT 1",Boolean.class,a.cell(),a.facility(),subject);
+  return !r.isEmpty()&&Boolean.FALSE.equals(r.getFirst());
+ }
+ /** The patient id of a patient:<uuid> recipient, or null for any other reference (staff, contact references that are not a patient id). */
+ static UUID portalSubject(String recipient){
+  if(recipient==null||!recipient.startsWith("patient:"))return null;
+  try{return UUID.fromString(recipient.substring(8));}catch(IllegalArgumentException e){return null;}
+ }
  private Prepared prepare(OperationWorkflow.Actor a,NotificationLease l){
   Job j=lockJob(a,l.itemId(),"AND lease_id=?",l.leaseId());
   if(j==null)return new Prepared(null,"lease_lost");
@@ -468,6 +483,9 @@ public final class NotificationDeliveryService {
     "WHERE cell_id=? AND facility_id=? AND recipient_ref=? AND channel=?",a.cell(),a.facility(),j.recipient(),j.channel());
    if(pref.isEmpty())return new Prepared(null,"no_consent");
    if(!Boolean.TRUE.equals(pref.getFirst().get("opted_in")))return new Prepared(null,"recipient_opted_out");
+   // Portal SMS choice (V1160, from the m18.consent_choice event): unset means allowed; an explicit withdrawal stops the SMS and the
+   // refusal raises the message in the local inbox instead.
+   if("sms".equals(j.channel())&&portalSmsWithdrawn(a,j.recipient()))return new Prepared(null,PORTAL_SMS_WITHDRAWN);
    if("RESTRICTED".equals(j.sensitivity())&&!Boolean.TRUE.equals(pref.getFirst().get("allow_restricted")))
     return new Prepared(null,"restricted_content_external_denied");
   }
@@ -865,6 +883,16 @@ public final class NotificationDeliveryService {
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale){
   a.require("m37:create");
+  return message(a,null,commandId,recipientRef,title,body,severity,locale);
+ }
+ /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
+ @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){
+  if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
+  if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
+  return message(onBehalfOf,fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale).id();
+ }
+ private OperationWorkflow.Item message(OperationWorkflow.Actor a,String fromModule,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale){
   if(commandId==null)throw new WorkflowViolation("idempotency_key_required");
   String recipient=recipientRef==null?"":recipientRef.trim();
   if(recipient.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))recipient="staff:"+recipient;
@@ -881,6 +909,7 @@ public final class NotificationDeliveryService {
   Map<String,Object> fields=new LinkedHashMap<>();
   fields.put("title",title.trim());fields.put("recipientRef",recipient);fields.put("templateRef","staff-message");
   fields.put("channel","internal");fields.put("description",body.trim());fields.put("severity",sev);
+  if(fromModule!=null)fields.put("routingRef","module:"+fromModule);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|staff-message|"+loc);
    Integer active=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_templates "+
@@ -895,7 +924,8 @@ public final class NotificationDeliveryService {
     jdbc.update("INSERT INTO medicuria_operations.notification_templates(cell_id,facility_id,template_ref,version,locale,body,active,created_by) "+
      "VALUES(?,?,?,?,?,?,true,?)",a.cell(),a.facility(),"staff-message",v,loc,neutral,a.actor());
    }
-   return store.create(a,"M37",new OperationsApi.NewItem("MESSAGE",fields,commandId));
+   var req=new OperationsApi.NewItem("MESSAGE",fields,commandId);
+   return fromModule==null?store.create(a,"M37",req):store.createForModule(a,"M37",req);
   });
  }
 

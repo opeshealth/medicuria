@@ -282,8 +282,7 @@ public class PayCatalogService {
     "WHERE l.run_id=? AND x->>'code' = ANY(?) GROUP BY x->>'code',x->>'kind' ORDER BY x->>'code'",runId,wanted.toArray(new String[0])),"amount");
    Map<String,Object> out=m("run",new LinkedHashMap<>(run),"kind",kind,"codes",wanted,"lines",plain(rows,"gross","amount"),"totals",totals);
    if("CNPS".equals(kind))out.put("rates",m("pensionEmployeeBp",cur.get("cnps_pension_employee_bp"),"pensionEmployerBp",cur.get("cnps_pension_employer_bp"),
-    "familyEmployerBp",cur.get("cnps_family_employer_bp"),"accidentEmployerBp",cur.get("cnps_accident_employer_bp"),"ceiling",cur.get("cnps_ceiling")));
-   return out;
+    "familyEmployerBp",cur.get("cnps_family_employer_bp"),"accidentEmployerBp",cur.get("cnps_accident_employer_bp"),"ceiling",cur.get("cnps_ceiling")));   return out;
   });
  }
  /** The pay entry of an approved run in SYSCOHADA form: gross and employer charges debited, net, CNPS and tax withheld credited (accounts are settings). */

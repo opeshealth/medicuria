@@ -21,6 +21,7 @@ import {rt} from "./i18n-reports";
 import {Alert,an,areaName,breakdownWords,failKey,fmtTime,periodWords,styles,useLoad,useStat} from "./ui";
 import type {T} from "./ui";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {printWithRelease} from "../print/print-release";
 
 /** The assigned form the report below it is laid out with; null when it is the draft layout shipped with the software. */
 export const RmaLayout=createContext<RmaTemplate|null>(null);
@@ -188,7 +189,7 @@ export function StatPrint({doc,onClose}:{doc:StatDoc;onClose:()=>void}){
   setBusy(true);setNote("");
   const done=await recordAll("PRINT",doc.subjects);
   setBusy(false);if(done.ok)gate.current.recorded();
-  if(done.ok)window.print();else setNote(refusal(t,done));
+  if(done.ok)void printWithRelease({documentKind:"STATISTICS_REPORT",documentRef:""});else setNote(refusal(t,done));
  };
  const latest=useRef({print,subjects:doc.subjects,t,held:busy||waiting});
  latest.current={print,subjects:doc.subjects,t,held:busy||waiting};

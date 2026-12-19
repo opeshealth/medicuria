@@ -17,6 +17,7 @@ import {Dw1} from "../drawn/Dw1";
 import {usePrint} from "./cx/Preview";
 import {useW} from "./cx/words";
 import "./price-list-print.css";
+import {printWithRelease} from "../print/print-release";
 
 const PAPERS=["A4","A4 landscape","A5","80mm"] as const;
 type Paper=(typeof PAPERS)[number];
@@ -54,7 +55,7 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
   document.body.dataset.billingPrint="price-list";
   const done=()=>{delete document.body.dataset.billingPrint;setPrinting(false);};
   window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>window.print());
+  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"PRICE_LIST",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.billingPrint;};
  },[printing]);
  // The numbered copy the billing service stores (full letterhead with the tax and authorisation numbers) is shown first; only when the service refuses, the list as read is previewed here.

@@ -18,6 +18,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {rowsOf,supportHomeFor,type Area,type Data,type HomeSpec,type Item,type Tone} from "./area-homes";
 import {W,type Lang} from "./support-text";
+import {HOME_TEXT} from "../app-shell/RoleDashboard";
 import css from "./support.module.css";
 
 const DW:Record<HomeSpec["dw"],ComponentType<{children:ReactNode;className?:string}>>={16:Dw16,17:Dw17,18:Dw18,19:Dw19};
@@ -81,7 +82,9 @@ function SupportHomeView({spec,user}:{spec:HomeSpec;user?:string|null}){
  const bars=areas.map(({a,items})=>[a.label[l],(items??[]).filter(i=>i.needs).length] as [string,number]).filter(x=>x[1]);
  const barMax=Math.max(1,...bars.map(x=>x[1]));
  return <Dw className={cx("cx",css.glass)}>
-  <div data-support-home={spec.id} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>
+  <div data-support-home={spec.id} data-role-home="true" style={seal?{"--hospital-seal":seal} as CSSProperties:undefined}>
+   {/* The drawing has no visible page title: the one h1 still names the page "My work", as on the other drawn homes (UI rules 1.5, 2.1). */}
+   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[l].title}</h1>
    <div className="hero">
     <div className="greet"><span>{w.welcome}</span><b>{user||spec.role[l]}</b><span>{spec.role[l]} · {showDate(new Date(),l)}</span></div>
     <Link className={cx("button-primary","b",css.lnk)} href={first?open(first.a):open(spec.areas[0])}><Play aria-hidden="true"/><span>{w.next}</span></Link>

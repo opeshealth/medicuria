@@ -12,7 +12,7 @@ import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {journalItems,toJournalEntry,netOnAccount} from "../../../lib/billing-and-cashier/journal";
 import type {JournalEntry} from "../../../lib/billing-and-cashier/journal";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
-import {proposeForm} from "./Setup";
+import {buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
@@ -62,16 +62,20 @@ export function Ledger(){
     if(lines.length<2)return w("Two lines at least");const D=lines.reduce((s,l)=>s+l.debitMinor,0),C=lines.reduce((s,l)=>s+l.creditMinor,0);
     if(D!==C)return w("Not balanced:")+" "+w("debit")+" "+f.money(D,o.cur)+", "+w("credit")+" "+f.money(C,o.cur);
     const r=await call("POST","ledger/journals",{body:{journalCode:o.jr,reference:o.ref.trim()||o.jr,postedAt:o.dt+"T12:00:00Z",label:o.why.trim(),currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+ /** The drawn opening balance (capital entry): one account, the amount and the source document. The other side goes to the capital account
+  * (SYSCOHADA class 10, the lowest such code in the chart); the journal is OD, posted through the same append-only ledger service. */
+ const capital=accounts.map(a=>str(a.code)).filter(c=>/^10/.test(c)).sort()[0];
  const opening:Act={id:"open_bal",label:w("Opening balance"),icon:<Flag aria-hidden="true"/>,disabled:can?undefined:w("Your job does not post to the books."),
-  form:{title:w("Opening balance"),ok:w("Post entry"),info:w("An opening figure is posted as a manual entry. The service refuses a system-controlled account."),
-   fields:[{k:"ref",label:w("Reference"),type:"text",optional:true},{k:"dt",label:w("Date"),type:"date"},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined},
-    {k:"jr",label:w("Journal"),type:"select",options:JOURNALS.filter(j=>j!=="AN"&&j!=="VT").map(j=>({v:j,l:j})),def:"OD"},{k:"why",label:w("Label"),type:"text",def:"Opening balance"},...lineFields],
-   run:async o=>{const dec=decimalsFor(digits,o.cur);const lines:{accountCode:string;debitMinor:number;creditMinor:number}[]=[];
-    for(const k of [1,2,3,4]){const a=o["a"+k];if(!a)continue;const d=o["d"+k]?.trim()?toMinor(o["d"+k],dec):{ok:true as const,minor:0};const cr=o["c"+k]?.trim()?toMinor(o["c"+k],dec):{ok:true as const,minor:0};
-     if(!d.ok||!cr.ok||d.minor<0||cr.minor<0||(d.minor>0)===(cr.minor>0))return w("Each line is a debit or a credit");lines.push({accountCode:a,debitMinor:d.minor,creditMinor:cr.minor});}
-    if(lines.length<2)return w("Two lines at least");const D=lines.reduce((s,l)=>s+l.debitMinor,0),C=lines.reduce((s,l)=>s+l.creditMinor,0);
-    if(D!==C)return w("Not balanced:")+" "+w("debit")+" "+f.money(D,o.cur)+", "+w("credit")+" "+f.money(C,o.cur);
-    const r=await call("POST","ledger/journals",{body:{journalCode:o.jr,reference:o.ref.trim()||o.jr,postedAt:o.dt+"T12:00:00Z",label:o.why.trim(),currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+  form:{title:w("Opening balance"),ok:w("Post entry"),info:w("Entered once, when the hospital starts. The other side goes to capital."),
+   fields:[{k:"a",label:w("Account"),type:"select",options:accOpts.filter(o=>o.v!==capital)},{k:"n",label:w("Amount"),type:"money"},{k:"why",label:w("Source document"),type:"text"},
+    {k:"dt",label:w("Date"),type:"date"},{k:"cur",label:w("Currency"),type:"select",options:Object.keys(digits).map(x=>({v:x,l:x})),def:Object.keys(digits).length===1?Object.keys(digits)[0]:undefined}],
+   run:async o=>{if(!capital)return w("No capital account (class 10) in the chart of accounts");
+    const acc_=accounts.find(a=>str(a.code)===o.a);if(!acc_)return w("Fill in:")+" "+w("Account");
+    const n=toMinor(o.n,decimalsFor(digits,o.cur));if(!n.ok||n.minor<=0)return w("Fill in:")+" "+w("Amount");
+    const src=o.why.trim();if(!src)return w("Fill in:")+" "+w("Source document");
+    const debit=/ASSET|EXPENSE/.test(str(acc_.accountType??acc_.account_type));
+    const lines=debit?[{accountCode:o.a,debitMinor:n.minor,creditMinor:0},{accountCode:capital,debitMinor:0,creditMinor:n.minor}]:[{accountCode:capital,debitMinor:n.minor,creditMinor:0},{accountCode:o.a,debitMinor:0,creditMinor:n.minor}];
+    const r=await call("POST","ledger/journals",{body:{journalCode:"OD",reference:src.slice(0,60),postedAt:o.dt+"T12:00:00Z",label:w("Opening balance")+": "+src,currency:o.cur,lines}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const printSt=async(view:string,title:string)=>{const e=await pr.print("print/ledger/statements",title,{view});if(e)toast.show(refusal(w,e));};
  const exportCsv=async()=>{const r=await call<{items?:R[]}>("GET","ledger/export",{query:{currency:cur||undefined,from:from||undefined,to:to||undefined}});
   if(!r.ok){toast.show(refusal(w,r.code));return;}
@@ -108,7 +112,12 @@ export function Ledger(){
      <Actions items={[rev]} open={open} setOpen={setOpen} onDone={done}/></>;}}/></>;}
  else if(tab==="Chart of accounts"){
   const newAcc:Act={id:"newacc",label:w("New account"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
-   form:proposeForm("ledger-accounts",lang,w,opt,done,w("New account"))};
+   // The drawn form: number (SYSCOHADA class first), name and kind; the normal side follows the kind. Sent for approval as a ledger-account proposal.
+   form:{title:w("New account"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,fields:[{k:"c",label:w("Number (SYSCOHADA class first)"),type:"text"},{k:"n",label:w("Name"),type:"text"},
+    {k:"t",label:w("Kind"),type:"select",options:[["ASSET","Asset"],["LIABILITY","Liability"],["EQUITY","Equity"],["REVENUE","Income"],["EXPENSE","Expense"]].map(([v,l])=>({v,l:w(l)}))}],
+    run:async o=>{const code=o.c.trim();if(!/^[1-9]\d{1,5}$/.test(code))return w("Digits only, starting with the class");if(accounts.some(a=>str(a.code)===code))return w("That number exists");
+     const b=buildConfigBody("ledger-accounts",{code,name:o.n.trim(),accountType:o.t,normalSide:/ASSET|EXPENSE/.test(o.t)?"DEBIT":"CREDIT"});if(!b.ok)return w("Fill in:")+" "+w("Name");
+     const r=await call("POST","config/ledger-accounts",{body:b.body});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
   const cols:Col<R>[]=[{t:w("Number"),f:a=><code>{str(a.code)}</code>,sort:a=>str(a.code)},{t:w("Name"),f:a=>str(a.name)},{t:w("Kind"),f:a=>w(stateWord(a.accountType??a.account_type))},
    {t:w("Normal side"),f:a=>w(/ASSET|EXPENSE/.test(str(a.accountType??a.account_type))?"Debit":"Credit")},{t:w("State"),f:a=><Badge s={stateWord(a.status)}/>}];
   body=<><Card><Actions items={[newAcc]} open={open} setOpen={setOpen} onDone={done}/></Card>

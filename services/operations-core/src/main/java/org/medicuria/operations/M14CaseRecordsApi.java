@@ -22,6 +22,8 @@ public final class M14CaseRecordsApi {
  @PostMapping("/cases/{caseId}/incidents") public ResponseEntity<Map<String,Object>> report(@PathVariable UUID caseId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.reportIncident(actor(jwt),caseId,body));}
  @GetMapping("/cases/{caseId}/implants") public ResponseEntity<Map<String,Object>> implants(@PathVariable UUID caseId,@AuthenticationPrincipal Jwt jwt){return ok(service.caseImplants(actor(jwt),caseId));}
  @PostMapping("/cases/{caseId}/implants") public ResponseEntity<Map<String,Object>> implant(@PathVariable UUID caseId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordImplant(actor(jwt),caseId,body));}
+ @GetMapping("/cases/{caseId}/times") public ResponseEntity<Map<String,Object>> times(@PathVariable UUID caseId,@AuthenticationPrincipal Jwt jwt){return ok(service.caseTimes(actor(jwt),caseId));}
+ @PostMapping("/cases/{caseId}/times") public ResponseEntity<Map<String,Object>> recordTimes(@PathVariable UUID caseId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordTimes(actor(jwt),caseId,body));}
  @GetMapping("/registers/incidents") public ResponseEntity<Map<String,Object>> incidentRegister(@RequestParam(required=false)Integer limit,@RequestParam(required=false)Integer offset,@AuthenticationPrincipal Jwt jwt){return ok(service.incidentRegister(actor(jwt),limit,offset));}
  @GetMapping("/registers/implants") public ResponseEntity<Map<String,Object>> implantRegister(@RequestParam(required=false)Integer limit,@RequestParam(required=false)Integer offset,@AuthenticationPrincipal Jwt jwt){return ok(service.implantRegister(actor(jwt),limit,offset));}
 

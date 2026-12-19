@@ -65,6 +65,28 @@ public final class FluidBalance {
   return res;
  }
 
+ /** Facility totals of IN/OUT entries not marked in error, measured in [from,to), one bucket per hour (nurse Reports "Fluids in, mL"). Read only. */
+ public static Map<String,Object> totals(Connection c,TrustedAccessContext a,Instant from,Instant to)throws SQLException{
+  checkRead(a);
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toHours()>48)throw new Refused("invalid_period");
+  long in=0,out=0;List<Map<String,Object>> hours=new ArrayList<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT date_trunc('hour',e.measured_at AT TIME ZONE 'UTC') AS h,"
+    +" COALESCE(SUM(e.volume_ml) FILTER (WHERE e.direction='IN'),0),COALESCE(SUM(e.volume_ml) FILTER (WHERE e.direction='OUT'),0)"
+    +" FROM adt_fluid_balance_entries e WHERE e.tenant_id=? AND e.facility_id=? AND e.direction IN ('IN','OUT') AND e.measured_at>=? AND e.measured_at<?"
+    +" AND NOT EXISTS (SELECT 1 FROM adt_fluid_balance_entries x WHERE x.tenant_id=e.tenant_id AND x.facility_id=e.facility_id AND x.direction='ERROR' AND x.corrects_entry_id=e.entry_id)"
+    +" GROUP BY 1 ORDER BY 1")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   s.setObject(3,OffsetDateTime.ofInstant(from,ZoneOffset.UTC));s.setObject(4,OffsetDateTime.ofInstant(to,ZoneOffset.UTC));
+   try(ResultSet r=s.executeQuery()){while(r.next()){
+    long i=r.getLong(2),o=r.getLong(3);in+=i;out+=o;
+    Map<String,Object> m=new LinkedHashMap<>();m.put("hourStart",r.getObject(1,java.time.LocalDateTime.class).toInstant(ZoneOffset.UTC).toString());m.put("inMl",i);m.put("outMl",o);hours.add(m);
+   }}
+  }
+  Map<String,Object> res=new LinkedHashMap<>();
+  res.put("from",from.toString());res.put("to",to.toString());res.put("inMl",in);res.put("outMl",out);res.put("balanceMl",in-out);res.put("hours",hours);
+  return res;
+ }
+
  /** Stores one entry. Same command with the same values = replay; other values = command_id_reused. */
  public static Outcome record(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,Entry e,Instant now)throws SQLException{
   checkRecord(a,e,now);

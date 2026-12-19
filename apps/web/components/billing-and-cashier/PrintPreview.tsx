@@ -5,6 +5,7 @@ import drawn from "./drawn-classes";
 import {printDocumentSrc} from "../../lib/billing-and-cashier/stored-print.mjs";
 import {useOnScreenCopy} from "../../lib/billing-and-cashier/on-screen";
 import {styles,useBilling,useBillingFlow} from "./ui";
+import {InertHtml} from "../print/InertHtml";
 
 export type PrintedDoc={
  documentId:string;
@@ -86,7 +87,7 @@ export function PrintPreview({doc,title,onClose}:{doc:PrintedDoc|null;title?:str
   </div>
   {view==="screen"&&(onScreen.failed?<p role="alert" className={drawn.pvTag}>{t("print.onScreenFailed")}</p>
    :onScreen.html==null?<p role="status" className={drawn.pvTag}>{t("print.reading")}</p>
-   :<div className={drawn.mcv} dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
+   :<InertHtml className={drawn.mcv} html={onScreen.html}/>)}
   <div className={`${drawn.pvSheet}${view==="screen"?" "+drawn.mcvHide:""}`} data-paper={paper}>
   {doc.duplicate&&<div className={drawn.pvMark} aria-hidden="true">{pv.duplicateMark}</div>}
   <iframe

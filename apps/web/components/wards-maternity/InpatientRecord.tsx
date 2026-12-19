@@ -14,6 +14,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
 import {Crumb,FormDialog,Kv,NotConnected,PTabs,Profile,Stack,type L} from "../drawn-work/DrawnKit";
+import {StoredDocuments} from "../document-store/StoredDocuments";
 import {PRINT_ICON as Printer,RECORD_TABS,WARD_SETTINGS,recordForm,tr} from "./ward-record-spec";
 import {WardShell} from "./WardShell";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -255,15 +256,17 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
    {T.key==="summary"&&<p className="cx-row"><WardFormButton k="action" l={l} ctx={{patient:patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):undefined)}}/></p>}
    {T.cards.map((c,i)=><Card key={i} id={"rec-"+T.key+"-"+i} title={tr(l,c.title)}
-     actions={c.actions?<div className="cx-row">{c.actions.map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>setForm(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
+     actions={c.actions&&!(T.key==="docs"&&i===1&&ids)?<div className="cx-row">{c.actions.map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>setForm(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
     {c.kv&&<Kv rows={c.kv.map((k,j)=>[tr(l,k),((T.key==="dc"&&(j===6||j===7)||T.key==="move"&&j===2)&&read.kv?.[i]?.[j]&&uuid.test(read.kv[i][j])?staff(read.kv[i][j]):read.kv?.[i]?.[j])??(T.key==="summary"&&i===1?summaryLine(j,stay,bed,l,sd,staff):"—")] as [string,string])}/>}
     {c.cols&&<Table caption={tr(l,c.title)} cols={c.cols.map(x=>tr(l,x))} rows={(read.cards[i]??[]).map((cells,k)=>({key:String(k),cells:T.key==="vitals"&&i===0?cells.map((x,j)=>j===6&&uuid.test(x)?staff(x):x):cells}))}/>}
     {c.docs&&<div className="cx-row">{c.docs.map(d=><button key={d.key} type="button" className="button-secondary b" aria-haspopup="dialog" disabled={!ids} aria-disabled={!ids} title={ids?undefined:why} onClick={()=>void printDoc(d.key,tr(l,d.label))}><Printer aria-hidden="true"/>{tr(l,d.label)}</button>)}</div>}
     {T.key==="vitals"&&i===1&&read.connected&&!read.loading&&<TrendChart quiet label={tr(l,c.title)} unit="°C" notEnough={tr(l,["Not enough readings yet.","Pas encore assez de mesures."])}
      points={[...(read.cards[0]??[])].reverse().filter(r=>Number.isFinite(Number(r[4]))&&r[4]!=="—").map(r=>({label:r[0].slice(11),value:Number(r[4])}))}/>}
     {T.key==="notes"&&Array.isArray(notes)&&notes.length>0&&<Kv rows={notes}/>}
+    {/* r.attach: files of this stay, kept in the document store on the hospital backup server or drive (operations V1140, owner ward-record). */}
+    {T.key==="docs"&&i===1&&ids&&<StoredDocuments owner="ward-record" subject={encounter!.toLowerCase()} lang={l==="fr"?"fr":"en"} label={tr(l,["Attach file","Joindre un fichier"])}/>}
     {T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0&&<Kv rows={sd.history.map(h=>[hhmm(h.at)+" · "+staff(h.by),tr(l,HISTORY_KIND[h.kind]??[h.kind,h.kind])+(h.detail?" · "+h.detail:"")] as [string,string])}/>}
-    {!(read.cards[i]?.length)&&!(T.key==="vitals"&&i===1&&read.connected&&!read.loading)&&!(T.key==="notes"&&Array.isArray(notes)&&notes.length>0)&&!(T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0)&&<Empty>{read.loading?tr(l,["Loading…","Chargement…"]):tr(l,c.empty)}</Empty>}
+    {!(read.cards[i]?.length)&&!(T.key==="docs"&&i===1&&ids)&&!(T.key==="vitals"&&i===1&&read.connected&&!read.loading)&&!(T.key==="notes"&&Array.isArray(notes)&&notes.length>0)&&!(T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0)&&<Empty>{read.loading?tr(l,["Loading…","Chargement…"]):tr(l,c.empty)}</Empty>}
    </Card>)}
    {(T.key==="move"||T.key==="vitals"||T.key==="meds")&&<p className="cx-row"><Link className="button-secondary b" href={screenPath("M04-S04")+(bed?"?bed="+encodeURIComponent(bed):"")}><BedDouble aria-hidden="true"/>{tr(l,["Open the bed board","Ouvrir le tableau des lits"])}</Link></p>}
   </Stack>

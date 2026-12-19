@@ -13,27 +13,27 @@
   "kind": "form",
   "drawn": "Patient record, Location, Diet, Restrictions and allergies, Fasting",
   "screen": "components/support-clinics/spec-18.ts:209",
-  "status": "missing",
+  "status": "partial",
   "backend": null,
-  "note": "create not connected"
+  "note": "ward fasting entry POST nutrition /fasting (V009); wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "patients:a0",
   "kind": "workflow-step",
   "drawn": "Update fasting [ACTIVE->, reason] by diet/nurse",
   "screen": "components/support-clinics/spec-18.ts:209",
-  "status": "missing",
+  "status": "partial",
   "backend": null,
-  "note": "step not connected"
+  "note": "POST /fasting/{id}/update with reason, ward entries only; wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "patients:a1",
   "kind": "workflow-step",
   "drawn": "Discharged: close [ACTIVE->CLOSED, reason] by diet/nurse",
   "screen": "components/support-clinics/spec-18.ts:209",
-  "status": "missing",
+  "status": "partial",
   "backend": null,
-  "note": "step not connected"
+  "note": "POST /patients/{id}/diet-closure (V009 append-only); wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "orders:page",
@@ -994,9 +994,9 @@
   "kind": "workflow-step",
   "drawn": "Calculate now [ACTIVE->] by stat",
   "screen": "components/support-clinics/spec-18.ts:2877",
-  "status": "missing",
-  "backend": null,
-  "note": "step not connected"
+  "status": "partial",
+  "backend": "POST analytics metrics/{id}/values (metricCompute)",
+  "note": "wired 2026-12-19 with a period; not yet proven in a signed-in browser"
  },
  {
   "id": "indicators:a3",
@@ -1201,9 +1201,9 @@
   "kind": "workflow-step",
   "drawn": "Ask for correction [OPEN->SENT, reason] by stat",
   "screen": "components/support-clinics/spec-18.ts:3563",
-  "status": "missing",
+  "status": "partial",
   "backend": null,
-  "note": "step not connected"
+  "note": "POST analytics /stat-corrections/{id}/request (V015, OPEN->SENT); wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "quality:a1",
@@ -1318,8 +1318,8 @@
   "kind": "workflow-step",
   "drawn": "Retire [ACTIVE->OFF, reason] by stat",
   "screen": "components/support-clinics/spec-18.ts:3845",
-  "status": "missing",
+  "status": "partial",
   "backend": null,
-  "note": "step not connected"
+  "note": "POST analytics /stat-templates/{id}/retirement (V015); wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  }
 ]

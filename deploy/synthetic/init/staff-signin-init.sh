@@ -27,6 +27,17 @@ export MEDICURIA_SIGNIN_TRUST_FORWARDED='1'
 EOF
   printf '%s' "$REDEEM" > "$S/issuer/staff_signin_redeem_secret"
 fi
+# Back-channel secret shared with the web server (screen lock and PIN step-up: /internal/unlock, /internal/screen-lock-settings,
+# /internal/step-up). Generated once; an existing stack gets it on its next run. Never the redeem secret, never committed.
+if ! grep -q '^export MEDICURIA_SIGNIN_UNLOCK_SECRET=' "$S/staff-signin/service.env"; then
+  UNLOCK=$(hex)
+  echo "export MEDICURIA_SIGNIN_UNLOCK_SECRET='$UNLOCK'" >> "$S/staff-signin/service.env"
+fi
+UNLOCK=$(sed -n "s/^export MEDICURIA_SIGNIN_UNLOCK_SECRET='\(.*\)'$/\1/p" "$S/staff-signin/service.env")
+mkdir -p "$S/web"
+printf '%s' "$UNLOCK" > "$S/web/staff_signin_unlock_secret"
+chown 1000:1000 "$S/web/staff_signin_unlock_secret"
+chmod 400 "$S/web/staff_signin_unlock_secret"
 # Where the browser reaches the pages (the path of the public address); kept in step with it on every run.
 BASE_PATH=$(printf '%s' "$PUBLIC" | sed -E 's#^https://[^/]+##')
 sed -i '/MEDICURIA_SIGNIN_BASE_PATH/d' "$S/staff-signin/service.env"

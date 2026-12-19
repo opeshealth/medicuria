@@ -25,7 +25,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class FluidBalanceHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern PATH=Pattern.compile("^/api/v1/clinical/adt/encounters/("+U+")/fluid-balance$");
- public static boolean handles(String raw){return raw!=null&&PATH.matcher(raw).matches();}
+ private static final String TOTALS="/api/v1/clinical/adt/fluid-balance/totals";
+ public static boolean handles(String raw){return raw!=null&&(PATH.matcher(raw).matches()||TOTALS.equals(raw));}
  private static final Set<String> KEYS=Set.of("commandId","direction","description","volumeMl","measuredAt","correctsEntryId");
 
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -58,6 +59,7 @@ public final class FluidBalanceHttpHandler implements HttpHandler {
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();
+   if(TOTALS.equals(path)){totals(x,rid);return;}
    Matcher m=path==null?null:PATH.matcher(path);
    if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||m==null||!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean read="GET".equals(method);
@@ -100,6 +102,26 @@ public final class FluidBalanceHttpHandler implements HttpHandler {
     send(x,o.replayed()?200:201,"{\"entryId\":\""+o.entryId()+"\",\"replayed\":"+o.replayed()+"}",rid);
    }catch(FluidBalance.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
+  }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+ /** GET {@value #TOTALS}?from=&to= (ISO instants, at most 48 h): facility fluid totals, read only, no state change so no audit row. */
+ private void totals(HttpExchange x,UUID rid)throws IOException{
+  try{
+   if(!"GET".equals(x.getRequestMethod())){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Instant from=null,to=null;String q=x.getRequestURI().getRawQuery();
+   if(q==null||q.length()>200){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   for(String part:q.split("&")){String[] kv=part.split("=",2);if(kv.length!=2){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    String v=java.net.URLDecoder.decode(kv[1],java.nio.charset.StandardCharsets.UTF_8);
+    try{if("from".equals(kv[0])&&from==null)from=Instant.parse(v);else if("to".equals(kv[0])&&to==null)to=Instant.parse(v);else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}}
+    catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}}
+   Optional<TrustedAccessContext> identity=bearer.admit(h,clock.instant());
+   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+   TrustedAccessContext a=identity.get();final Instant f=from,t=to;
+   try{FluidBalance.checkRead(a);send(x,200,org.medicuria.facility.NurseShiftAssignmentHttpHandler.render(tx(a,c->FluidBalance.totals(c,a,f,t))),rid);}
+   catch(FluidBalance.Refused r){int st="invalid_period".equals(r.code())?400:statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
   }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }
 }

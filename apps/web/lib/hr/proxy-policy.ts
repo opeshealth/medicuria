@@ -3,10 +3,10 @@ const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "facility-settings",
- "me/workday","gate/access","me/leave","me/payslips",
+ "me/workday","gate/access","me/leave","me/payslips","me/documents",
  "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`, "roster-swaps",
- "attendance", "attendance/overlaps", "on-duty/now", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
+ "attendance", "attendance/overlaps", "on-duty/now", "staff-figures", "decisions/mine", "establishment", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`,
  // read-only lists for the drawn HR screens
  "contracts", "credentials", "badges", `staff/${uuid}/account-link`, "roster-revisions", "attendance/imports", "overtime",
@@ -22,10 +22,16 @@ const GET_ROUTES = [
  // V761 allowance types, overtime rates, declarations; payroll report figures
  "allowance-types", `allowance-types/${uuid}`, "overtime-rates", `overtime-rates/${uuid}`, "declarations", `declarations/${uuid}`, "payroll-reports/summary", `runs/${uuid}/declaration-return`, `runs/${uuid}/journal`,
  // V1461 a person's own requests (attendance correction, pay query) through the self-requests service
- "me/requests"
+ "me/requests",
+ // V1520 departments with their head in force
+ "departments/heads",
+ // V1500 attachments of a pay record (upload and download go through app/api/hr/pay-attachments, which allows larger bodies)
+ "pay-attachments/(?:runs|adjustments|advances|settlements|declarations|periods|payments|part-month|pay-questions)/[A-Za-z0-9._:|-]{1,120}"
 ].map(re);
 const POST_ROUTES = [
  "establishment/proposals", `establishment/proposals/${uuid}/decision`,
+ // V1520 head of department: name one, and the second person's decision when the hospital asks for one
+ `departments/${uuid}/head`, `department-head-changes/${uuid}/decision`,
  "facility-settings/[a-z][a-z0-9_]{2,59}", "facility-settings/[a-z][a-z0-9_]{2,59}/decision",
  "me/profile","me/credentials","me/leave-requests",`me/credentials/${uuid}/withdraw`,"me/account-link","me/payment-account","me/staff-records",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
  "me/requests",

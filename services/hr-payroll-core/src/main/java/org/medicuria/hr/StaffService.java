@@ -635,6 +635,55 @@ public class StaffService {
    "FROM medicuria_hr.domain_step_requests WHERE (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT 200",status,status)));
  }
  /** The second person's decision; approval applies the step to the record in the same transaction. */
+ // ---------------------------------------------------------------- head of department (V1520, drawing 12-director "Change head")
+ public record HeadChange(UUID headStaffId,String reason){}
+ /** Departments with the head in force (latest APPLIED change) and any change waiting for a second person (m24:staff_read or m24:department_head_manage). */
+ public Map<String,Object> departmentHeads(Actor a){
+  if(!a.has(Perm.STAFF_READ))a.require(Perm.DEPARTMENT_HEAD_MANAGE);
+  return db.scoped(a,()->m("items",db.rows("SELECT d.id,d.code,d.name,h.head_staff_id,"
+   +"(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.id=h.head_staff_id) AS head_name,"
+   +"p.id AS pending_id,p.head_staff_id AS pending_head_staff_id,p.proposed_by AS pending_proposed_by,p.version AS pending_version"
+   +" FROM medicuria_hr.departments d"
+   +" LEFT JOIN LATERAL (SELECT c.head_staff_id FROM medicuria_hr.department_head_changes c WHERE c.department_id=d.id AND c.status='APPLIED' ORDER BY c.applied_at DESC,c.id LIMIT 1) h ON true"
+   +" LEFT JOIN medicuria_hr.department_head_changes p ON p.department_id=d.id AND p.status='PROPOSED'"
+   +" WHERE NOT d.closed ORDER BY d.name"),"twoPerson",FacilitySettings.number(FacilitySettings.current(db),"department_head_two_person")==1));
+ }
+ /** Names a new head (m24:department_head_manage). Applied at once unless the facility asks for a second person (department_head_two_person);
+  *  the setting is stamped on the row so the database refuses a self-decision either way. Audit and outbox in the same transaction. */
+ public Reply proposeDepartmentHead(Actor a,UUID cmd,UUID departmentId,HeadChange r){
+  a.require(Perm.DEPARTMENT_HEAD_MANAGE);
+  return db.command(a,cmd,"DEPT_HEAD|"+departmentId,r,()->{
+   if(r==null||r.headStaffId()==null||r.reason()!=null&&r.reason().length()>300)throw new Violation("invalid_department_head");
+   List<Map<String,Object>> d=db.rows("SELECT closed FROM medicuria_hr.departments WHERE id=? FOR UPDATE",departmentId);
+   if(d.isEmpty())throw new Violation("not_found");
+   if(Boolean.TRUE.equals(d.getFirst().get("closed")))throw new Violation("invalid_transition");
+   if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND status='ACTIVE'",r.headStaffId()).isEmpty())throw new Violation("invalid_department_head",List.of("HEAD_NOT_ACTIVE_STAFF"));
+   if(!db.rows("SELECT 1 FROM medicuria_hr.department_head_changes WHERE department_id=? AND status='PROPOSED'",departmentId).isEmpty())throw new Violation("duplicate_record");
+   boolean two=FacilitySettings.number(FacilitySettings.current(db),"department_head_two_person")==1;
+   UUID id=UUID.randomUUID();String reason=r.reason()==null||r.reason().isBlank()?null:r.reason().trim();
+   db.jdbc.update("INSERT INTO medicuria_hr.department_head_changes(id,cell_id,facility_id,department_id,head_staff_id,reason,two_person,status,proposed_by,applied_at)"
+    +" VALUES (?,?,?,?,?,?,?,?,?,"+(two?"NULL":"clock_timestamp()")+")",id,a.cell(),a.facility(),departmentId,r.headStaffId(),reason,two,two?"PROPOSED":"APPLIED",a.id());
+   db.audit(a,cmd,"DEPARTMENT_HEAD",id,two?"PROPOSE":"APPLY",null,two?"PROPOSED":"APPLIED",1,m("departmentId",departmentId.toString(),"headStaffId",r.headStaffId().toString()));
+   return new Reply(201,db.one("SELECT id,department_id,head_staff_id,reason,two_person,status,proposed_by,proposed_at,applied_at,version FROM medicuria_hr.department_head_changes WHERE id=?",id));
+  });
+ }
+ /** Applies or refuses a proposed head (m24:staff_approve); never the proposer (also a database CHECK). */
+ public Reply decideDepartmentHead(Actor a,UUID cmd,UUID id,StepDecision d){
+  a.require(Perm.STAFF_APPROVE);
+  if(d==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"DEPT_HEAD_DECIDE|"+id,d,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.department_head_changes WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"PROPOSED".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("proposedBy")))throw new Violation("approver_must_be_independent");
+   String note=why(d.note(),!d.approve());String to=d.approve()?"APPLIED":"REFUSED";
+   db.jdbc.update("UPDATE medicuria_hr.department_head_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,applied_at="+(d.approve()?"clock_timestamp()":"NULL")+",version=version+1 WHERE id=?",to,a.id(),note,id);
+   db.audit(a,cmd,"DEPARTMENT_HEAD",id,d.approve()?"APPLY":"REFUSE","PROPOSED",to,d.expectedVersion()+1,m("departmentId",String.valueOf(x.get("departmentId"))));
+   return new Reply(200,m("id",id,"status",to,"version",d.expectedVersion()+1));
+  });
+ }
  public Reply decideStep(Actor a,UUID cmd,UUID id,StepDecision d){
   if(d==null)throw new Violation("malformed_request");
   return db.command(a,cmd,"DOMAIN_STEP_DECIDE|"+id,d,()->{

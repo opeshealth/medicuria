@@ -13,6 +13,7 @@ import {showTime} from "../../lib/facility-profile";
 import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
 import type {Lang} from "../drawn-work/DrawnWork";
 import "./imaging-drawn-print.css";
+import {printWithRelease} from "../print/print-release";
 
 export type PrintLine={key:string;cells:string[]};
 export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,buttonClass}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean;buttonClass?:string}){
@@ -23,7 +24,7 @@ export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,butt
   document.body.dataset.imagingPrint="register";
   const done=()=>{delete document.body.dataset.imagingPrint;setPrintedAt("");};
   window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>window.print());
+  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"IMAGING_REGISTER",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.imagingPrint;};
  },[printedAt]);
  const sheet=<article className="imaging-print-sheet mc-lh-paper" lang={lang}>

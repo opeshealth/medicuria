@@ -19,11 +19,11 @@ M20 = ROOT / "services/insurance-core/src/main/java/org/medicuria/insurance"
 
 def mappings(src):
     base = re.search(r'@RequestMapping\("([^"]+)"\)', src).group(1)
-    found = list(re.finditer(r'@(Get|Post|Put|Delete|Patch)Mapping\("([^"]+)"\)', src))
+    found = list(re.finditer(r'@(Get|Post|Put|Delete|Patch)Mapping(?:\("([^"]+)"\))?', src))  # a bare mapping serves the base path
     out = []
     for i, m in enumerate(found):
         end = found[i + 1].start() if i + 1 < len(found) else len(src)
-        path = re.sub(r'\{(\w+):[^}]+\}', r'{\1}', base + m.group(2))
+        path = re.sub(r'\{(\w+):[^}]+\}', r'{\1}', base + (m.group(2) or ""))
         out.append((m.group(1).lower(), path, src[m.start():end]))
     return out
 
@@ -43,7 +43,11 @@ def required(src, name, prefix, depth=3, seen=None):
         return []
     seen.add(name)
     bs = bodies(src, name)
-    found = sorted({p for b in bs for call in re.findall(r'require\(([^;]*?)\);', b) for p in re.findall(r'"(' + prefix + r':[a-z_]+)"', call)})
+    found = sorted({p for b in bs for call in re.findall(r'require\(([^;]*?)\);', b) for p in re.findall(r'"(' + prefix + r':[a-z_]+)"', call)}
+                   # "either permission" guards: if(!a.permissions().contains("x"))a.require("y"), or if(a.permissions().contains("x")...)return;
+                   # (a contains() that only sets a display flag is not a guard and is not counted)
+                   | {p for b in bs for p in re.findall(r'if\(!\w+\.permissions\(\)\.contains\("(' + prefix + r':[a-z_]+)"\)\)\w+\.require\(', b)}
+                   | {p for b in bs for p in re.findall(r'if\(\w+\.permissions\(\)\.contains\("(' + prefix + r':[a-z_]+)"\)[^;{]*\)return;', b)})
     if found:
         return found
     for b in bs:
@@ -57,7 +61,7 @@ def required(src, name, prefix, depth=3, seen=None):
 def declared(op):
     if "x-required-permission" in op:
         return [op["x-required-permission"]]
-    return op.get("x-required-permission-any", [])
+    return sorted(op.get("x-required-permission-any", []))
 
 
 def body_fields(op):
@@ -67,19 +71,21 @@ def body_fields(op):
 
 def svc_key(ctl, name):
     """LedgerReportApi calls its LedgerReportService "ledger"; BillingApi's "ledger" is the M20 BillingLedgerPort."""
+    if ctl == "StoresJournalImportApi" and name == "service":
+        return "storesJournal"
     return "ledgerReports" if ctl == "LedgerReportApi" and name == "ledger" else name
 
 
 class M19BillingContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads((OPENAPI / "medicuria-operations-m19-billing-v1.json").read_text(encoding="utf-8"))
-        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi")}
+        self.ctl = {n: (M19 / (n + ".java")).read_text(encoding="utf-8") for n in ("BillingApi", "PrintApi", "ExpenseApi", "LedgerReportApi", "InvoiceAdjustmentApi", "DepositApi", "StoresJournalImportApi")}
         self.svc = {k: (M19 / f).read_text(encoding="utf-8") for k, f in {
             "config": "BillingConfigService.java", "billing": "BillingService.java", "cashier": "CashierService.java", "print": "BillingPrintService.java",
             "clearance": "PaymentClearance.java", "worklists": "ChargeCaptureService.java", "ledger": "BillingLedgerPort.java",
             "consultationFees": "ConsultationFeeService.java", "folios": "FolioService.java",
             "expenses": "ExpenseService.java", "adjustments": "InvoiceAdjustmentService.java", "ledgerReports": "LedgerReportService.java",
-            "deposits": "DepositService.java"}.items()}
+            "deposits": "DepositService.java", "storesJournal": "StoresJournalImportService.java"}.items()}
         self.ops = {(m, p): o for p, ms in self.doc["paths"].items() for m, o in ms.items()}
 
     def java(self):
@@ -93,7 +99,7 @@ class M19BillingContractTest(unittest.TestCase):
             with self.subTest(route=f"{m.upper()} {p}"):
                 op = self.ops[(m, p)]
                 self.assertEqual(ctl, op["x-java-controller"])
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 if call is None:
                     self.assertNotIn("x-java-service-method", op)
                     self.assertEqual([], declared(op), "an operation with no service call declares no permission")
@@ -109,7 +115,7 @@ class M19BillingContractTest(unittest.TestCase):
                 continue
             with self.subTest(route=p):
                 op = self.ops[(m, p)]
-                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits)\.(\w+)\(', seg)
+                call = re.search(r'\b(config|billing|cashier|print|clearance|worklists|ledger|consultationFees|folios|expenses|adjustments|deposits|service)\.(\w+)\(', seg)
                 src = "".join(bodies(self.svc[svc_key(ctl, call.group(1))], call.group(2))) + seg if call else seg
                 fields = sorted({f.strip().strip('"') for g in re.findall(r'Body\.of\((?:raw==null\?Map\.of\(\):raw|raw|body),([^)]*)\)', src) for f in g.split(",") if f.strip().startswith('"')})
                 self.assertEqual(fields, body_fields(op))

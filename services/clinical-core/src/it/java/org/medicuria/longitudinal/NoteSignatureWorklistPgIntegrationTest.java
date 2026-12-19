@@ -163,9 +163,11 @@ final class NoteSignatureWorklistPgIntegrationTest {
  @Test void theIndexHoldsNoClinicalText()throws Exception{
   Set<String> columns=new TreeSet<>();
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT column_name,data_type FROM information_schema.columns WHERE table_name='note_signature_worklist_index'");ResultSet r=s.executeQuery()){
-   while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertEquals("kind",r.getString(1));}
+   while(r.next()){columns.add(r.getString(1));if(r.getString(2).contains("char")||r.getString(2).equals("text"))assertTrue(Set.of("kind","status").contains(r.getString(1)),r.getString(1));}
   }
-  assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","note_id","awaiting_actor","kind","revision","updated_at"),columns);
+  // V513 added the note status code, signer, signature time and second-review stamp: identifiers, codes and times, no note text.
+  assertEquals(Set.of("tenant_id","facility_id","patient_id","encounter_id","note_id","awaiting_actor","kind","revision","updated_at",
+   "status","signer_id","signed_at","second_review_required"),columns);
   try(Connection c=admin()){
    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO note_signature_worklist_index(tenant_id,facility_id,patient_id,encounter_id,note_id,awaiting_actor,kind,revision,updated_at) VALUES(?,?,?,?,?,?,'free text',0,now())",scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),UUID.randomUUID(),AUTHOR)).getSQLState());
   }

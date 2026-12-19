@@ -284,8 +284,15 @@ public class PayRegisterService {
    if(salary.signum()<=0||unpaid.compareTo(BigDecimal.valueOf(62))>0||leave.compareTo(BigDecimal.valueOf(365))>0||years.compareTo(BigDecimal.valueOf(60))>0)throw new Violation("invalid_settlement");
    exists(r.staffId());
    Map<String,Object> cur=FacilitySettings.current(db);
-   long divisor=setting(cur,"settlement_day_divisor"),noticeDefault=setting(cur,"settlement_notice_months"),minYears=setting(cur,"severance_min_years"),
-    p1=setting(cur,"severance_percent_years_1_5"),p2=setting(cur,"severance_percent_years_6_10"),p3=setting(cur,"severance_percent_years_over_10");
+   long divisor=setting(cur,"settlement_day_divisor"),noticeDefault=setting(cur,"settlement_notice_months"),minYears=setting(cur,"severance_min_years");
+   // Severance tiers are governed settings with no shipped value: refused only when this settlement actually owes end-of-service pay.
+   Long q1=(Long)cur.get("severance_percent_years_1_5"),q2=(Long)cur.get("severance_percent_years_6_10"),q3=(Long)cur.get("severance_percent_years_over_10");
+   if("DISMISSAL".equals(r.endReason())&&years.compareTo(BigDecimal.valueOf(minYears))>=0){
+    List<String> missing=new ArrayList<>();
+    if(q1==null)missing.add("severance_percent_years_1_5");if(q2==null)missing.add("severance_percent_years_6_10");if(q3==null)missing.add("severance_percent_years_over_10");
+    if(!missing.isEmpty())throw new Violation("setting_not_approved",missing);
+   }
+   long p1=q1==null?0:q1,p2=q2==null?0:q2,p3=q3==null?0:q3;
    int scale=(int)setting(cur,"pay_register_rounding_scale");
    BigDecimal notice=r.noticeMonths()==null||r.noticeMonths().isBlank()
     ?BigDecimal.valueOf("DISMISSAL".equals(r.endReason())?noticeDefault:0):days(r.noticeMonths(),"invalid_settlement");
@@ -304,8 +311,8 @@ public class PayRegisterService {
    BigDecimal owed=db.jdbc.queryForObject("SELECT coalesce(sum(v.total_amount-coalesce((SELECT sum(p.amount) FROM medicuria_hr.pay_advance_repayments p WHERE p.advance_id=v.id),0)),0) "+
     "FROM medicuria_hr.pay_advances v WHERE v.staff_id=? AND v.status='APPROVED'",BigDecimal.class,r.staffId());
    BigDecimal sev=severance(r.endReason(),salary,years,minYears,p1,p2,p3,scale);
-   Map<String,Object> rules=m("settlementDayDivisor",divisor,"settlementNoticeMonths",noticeDefault,"severanceMinYears",minYears,"severancePercentYears1To5",p1,
-    "severancePercentYears6To10",p2,"severancePercentYearsOver10",p3,"payRegisterRoundingScale",scale);
+   Map<String,Object> rules=m("settlementDayDivisor",divisor,"settlementNoticeMonths",noticeDefault,"severanceMinYears",minYears,"severancePercentYears1To5",q1,
+    "severancePercentYears6To10",q2,"severancePercentYearsOver10",q3,"payRegisterRoundingScale",scale);
    UUID id=UUID.randomUUID();
    // day-based lines and the total are computed by PostgreSQL with the exact expressions its CHECKs use
    db.jdbc.update("INSERT INTO medicuria_hr.final_settlements(id,cell_id,facility_id,staff_id,end_reason,last_day,monthly_salary,days_unpaid,leave_days_owed,notice_months,service_years,rules,"+

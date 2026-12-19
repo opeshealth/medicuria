@@ -16,6 +16,7 @@ const GET_MY_ASSIGNMENTS="my-shift-assignments";
 const NURSE_ASSIGNMENTS=new RegExp("^nurse-assignments/"+U+"$","i");
 const NURSE_ASSIGNMENT_END=new RegExp("^nurse-assignment-end/"+U+"$","i");
 const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay|outcomes-confirmed)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
+const FLUID_TOTALS=/^fluid-totals\/([1-9][0-9]{11,12})\/([1-9][0-9]{11,12})$/;
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
@@ -33,6 +34,8 @@ export function policy(method:"GET"|"POST",route:string){
  // V822 discharge plan lines (nursing_task:read / perform or medication:prescribe); ward register counts, read only (bed:read).
  if(new RegExp("^discharge-plan/"+U+"$","i").test(route))return true;
  if(route==="ward-register-counts")return method==="GET";
+ // Facility fluid totals for one period (nurse Reports "Fluids in, mL"): read only; path carries the bounds as epoch milliseconds.
+ if(FLUID_TOTALS.test(route))return method==="GET";
  // V801 transfer request details: reason, care during the move, escort (read: nursing_task:read; record: medication:prescribe or nursing_task:perform).
  if(new RegExp("^transfer-details/"+U+"$","i").test(route))return true;
  // V821 ward settings: read (bed:read); propose and decide by another person (clinical:workflow_rules on the server).
@@ -54,6 +57,7 @@ export function upstreamRoute(route:string){
  {const o=route.match(/^ward-observation-settings\/([1-9][0-9]{0,8})\/decision$/);if(o)return base+"/adt/ward-observation-settings/"+o[1]+"/decision";}
  {const d=route.match(new RegExp("^discharge-plan/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/discharge-plan";}
  if(route==="ward-register-counts")return base+"/adt/ward-register-counts";
+ {const ft=route.match(FLUID_TOTALS);if(ft)return base+"/adt/fluid-balance/totals?from="+new Date(Number(ft[1])).toISOString()+"&to="+new Date(Number(ft[2])).toISOString();}
  {const d=route.match(new RegExp("^stay-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/stay-details";}
  {const d=route.match(new RegExp("^transfer-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/transfer-details";}
  if(route==="order-search")return base+"/orders/search";

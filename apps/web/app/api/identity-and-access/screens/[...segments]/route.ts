@@ -7,6 +7,9 @@ import {createScreensService} from "../../../../../lib/identity-and-access/scree
 import {recoveryChannel} from "../../../../../lib/identity-and-access/recovery-channel.mjs";
 import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
 import {syntheticScreensService} from "../../../../../lib/synthetic-preview/identity-and-access.mjs";
+import {requireBreakGlassStepUp,signinBackChannel} from "../../../../../lib/identity-and-access/pin-step-up.mjs";
+import {fetchIssuerJwks} from "../../../../../lib/verified-oidc-session.mjs";
+import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
 
 /**
  * M33 screens API (accounts, privileges, sessions, break-glass review). Server-side only: verified staff session -> admin id and
@@ -57,6 +60,19 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   identity=await resolveAdminIdentity(exchanged.token,
    {issuer:config.issuer,audience} as never);
  }catch{return out(401,{error:"identity_denied"});}
+ // M33 emergency access: the PIN step-up (hospital setting emergency_access_pin_recheck, default on) is checked here on the server
+ // by the sign-in service for the person of the verified session; the PIN never reaches the database or any log.
+ if(method==="POST"&&segments.length===1&&segments[0]==="break-glass"){
+  let sub:string|null=null;
+  try{
+   const claims=verifiedClaims(request.cookies.get(OPS_COOKIE.token)?.value??"",{issuer:config.issuer,audience:config.clientId,jwks:await fetchIssuerJwks(config.issuer)}) as {sub?:unknown}|null;
+   sub=claims&&typeof claims.sub==="string"&&/^[0-9a-f-]{36}$/i.test(claims.sub)?claims.sub:null;
+  }catch{sub=null;}
+  if(!sub)return out(401,{error:"identity_denied"});
+  const step=await requireBreakGlassStepUp({body,userRef:sub,channel:signinBackChannel()});
+  if(!step.ok)return out(step.status??503,{error:step.error??"pin_check_unavailable"});
+  if(body&&typeof body==="object")delete (body as {pin?:unknown}).pin;
+ }
  const result=await handleScreens({method,segments,body,
   idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticScreensService():createScreensService({pool:p!}),
   recovery:recoveryChannel()});

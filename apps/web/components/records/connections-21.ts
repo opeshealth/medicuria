@@ -10,7 +10,7 @@ import {recordNumber} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
-import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row} from "../support-clinics/register/types";
+import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
 import {showTime} from "../../lib/facility-profile";
 
 const b=(en:string,fr:string):Both=>[en,fr];
@@ -325,13 +325,47 @@ const medreassess:Conn={
  },
 };
 
+/* ---------- M09 administration corrections waiting for a countersignature (V1060) ---------- */
+type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean};
+const DOSE="/api/dose-administration/proxy/";
+const medfix:Conn={
+ why:b("The administration service did not give the corrections waiting for a countersignature.","Le service d'administration n'a pas donné les corrections en attente de contreseing."),
+ actWhy:b("A correction is recorded from the medication round of the patient. Dose records are only added to: a correction that is wrong is corrected again there, never refused or erased; only another person countersigns.","Une correction s'enregistre depuis la tournée des médicaments du patient. Les enregistrements de dose ne font que s'ajouter : une correction erronée se corrige à nouveau, jamais refusée ni effacée ; seule une autre personne contresigne."),
+ list:async({signal})=>{
+  const r=await http<{items:Pending[]}>("GET",DOSE+"countersignQueue",{signal});
+  if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
+  if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
+  return {ok:true,rows:r.data.items.map(k=>{
+   const amended=[k.doseValue?k.doseValue+(k.doseUnitCode?" "+k.doseUnitCode:""):"",k.routeCode?codeWords(k.routeCode):"",k.occurredAt?showTime(k.occurredAt):""].filter(Boolean).join(" · ");
+   return {id:k.correctionId,ref:recordNumber(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+    values:{f0:"",f1:k.occurredAt?showTime(k.occurredAt):showTime(k.recordedAt),f2:recordNumber(k.doseId),
+     f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
+  })};
+ },
+ acts:{a0:async(row,v,key)=>{const r=await http("POST",DOSE+"countersign/"+row.id,{key,body:{commandId:key}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};}},
+};
+
 /* ---------- registers whose service has no list yet ---------- */
 const CONNS_21:Conns={
  duplicates,
  merges,
  workbench,signing,archive,obsverify,allergyfix,
  obsfix,medreassess,
- medfix:none(b("The administration service takes a correction for one dose but gives no list of corrections waiting.","Le service d'administration reçoit la correction d'une dose mais ne donne pas de liste de corrections en attente."),b("A dose record is corrected from the medication round of the patient, with a witness.","Un enregistrement de dose se corrige depuis la tournée des médicaments du patient, avec un témoin.")),
+ medfix,
  availability,waitlist,transfers,returns,
 };
-export {CONNS_21};
+/* ---------- settings: "Device readings must be verified" (M06, V1061; default off; changed with a reason) ---------- */
+type DeviceSetting={setting:{version:number;required:boolean;secondPerson:boolean;pending:{proposalId:string;required:boolean;reason:string}|null}};
+const DEVICE_SETTING="/api/clinical/observation-governance/device-verification";
+const TOGGLES_21:Record<string,SettingToggle>={
+ obs:{
+  note:b("Applies to readings sent with the device they came from: those are held until another person verifies them. The bedside screens do not send the device yet, so today no reading is held.","S'applique aux mesures envoyées avec l'appareil d'origine : elles sont retenues jusqu'à vérification par une autre personne. Les écrans de chevet n'envoient pas encore l'appareil, donc aucune mesure n'est retenue aujourd'hui."),
+  read:async(signal)=>{const r=await http<DeviceSetting>("GET",DEVICE_SETTING,{signal});
+   if(!r.ok)return {ok:false,status:r.status,error:r.error};
+   const s=r.data?.setting;return s&&typeof s.required==="boolean"&&typeof s.version==="number"?{ok:true,on:s.required,version:s.version,secondPerson:s.secondPerson===true,
+    pending:s.pending?{id:s.pending.proposalId,on:s.pending.required,reason:s.pending.reason}:null}:{ok:false,status:503,error:"unavailable"};},
+  write:async(on,version,reason,key)=>{const r=await http("POST",DEVICE_SETTING,{key,body:{commandId:key,version,required:on,reason}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
+  decide:async(id,approve)=>{const r=await http("POST",DEVICE_SETTING+"/proposals/"+id+"/"+(approve?"approve":"reject"),{body:{}});return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};},
+ },
+};
+export {CONNS_21,TOGGLES_21};

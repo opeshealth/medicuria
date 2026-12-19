@@ -31,7 +31,7 @@ const en={
  notBuilt:"Not built yet",dash:"—",
  // Test catalog
  catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",critical:"Critical limits",reasons:"Rejection reasons",timer:"Escalation timer",waiting:"Waiting for approval"},
- findTest:"Find by code, name or terminology code",proposeTest:"Propose new test",addTest:"Add test",edit:"Edit",criticalPrefix:"Critical:",proposeChange:"Propose change",open:"Open",
+ findTest:"Find by code, name or LOINC",proposeTest:"Propose new test",addTest:"Add test",edit:"Edit",criticalPrefix:"Critical:",proposeChange:"Propose change",open:"Open",
  cols:{code:"Code",test:"Test",section:"Section",sample:"Sample",analytes:"Analytes",price:"Price",readyIn:"Ready in",state:"State",analyte:"Analyte",unit:"Unit",
   range:"Reference range",criticalWhen:"Critical when",source:"Source",reason:"Reason shown to staff",after:"Critical result not acknowledged after",escalateTo:"Escalate to",
   what:"What",change:"Proposed change",by:"Proposed by",action:"Action"},
@@ -129,7 +129,7 @@ const fr:typeof en={
   stock:"Demandes du laboratoire au magasin, et où en est chacune."},
  notBuilt:"Pas encore disponible",dash:"—",
  catalogTabs:{tests:"Examens",sampleTypes:"Types d’échantillon",ranges:"Intervalles de référence",critical:"Limites critiques",reasons:"Motifs de rejet",timer:"Délai d’escalade",waiting:"En attente d’approbation"},
- findTest:"Chercher par code, nom ou code terminologique",proposeTest:"Proposer un examen",addTest:"Ajouter un examen",edit:"Modifier",criticalPrefix:"Critique :",proposeChange:"Proposer une modification",open:"Ouvrir",
+ findTest:"Chercher par code, nom ou LOINC",proposeTest:"Proposer un examen",addTest:"Ajouter un examen",edit:"Modifier",criticalPrefix:"Critique :",proposeChange:"Proposer une modification",open:"Ouvrir",
  cols:{code:"Code",test:"Examen",section:"Section",sample:"Échantillon",analytes:"Analytes",price:"Prix",readyIn:"Délai",state:"État",analyte:"Analyte",unit:"Unité",
   range:"Intervalle de référence",criticalWhen:"Critique si",source:"Source",reason:"Motif affiché au personnel",after:"Résultat critique non acquitté après",escalateTo:"Escalader vers",
   what:"Objet",change:"Modification proposée",by:"Proposé par",action:"Action"},

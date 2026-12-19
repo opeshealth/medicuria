@@ -1241,6 +1241,54 @@
   }
  },
  {
+  "key": "observation.device_readings_must_be_verified",
+  "module": "M06",
+  "labelEn": "Device readings must be verified",
+  "labelFr": "Vérifier les mesures des appareils",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/observation-device-verification",
+  "writeApi": "POST /api/v1/clinical/observation-device-verification",
+  "screenId": "M06-S03",
+  "permission": "observation:settings_manage",
+  "effect": "immediate",
+  "basis": "Drawing 21, Settings > Records ('Device readings must be verified'). Default off: an extra verification step is a choice the hospital switches on (AGENTS.md section 4). Each version keeps author, time and reason (observation_device_verification_settings, V1061) and writes an outbox event in the same transaction. The database stamps the value in force on every held measurement (observation_quarantine.device_verification_required) and accepts a DEVICE_READING_UNVERIFIED hold only when it was on.",
+  "table": "observation_device_verification_settings",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "When on, a reading taken from a device waits for a second person to verify it before it counts. Changed on the Records and corrections settings page, with a reason.",
+  "helpFr": "Si activé, une mesure prise par un appareil attend qu'une seconde personne la vérifie avant de compter. Se modifie dans les réglages Dossiers et corrections, avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "observation.device_verification.second_person",
+  "module": "M06",
+  "labelEn": "A change of the device-reading rule needs a second person",
+  "labelFr": "Le changement de la règle des mesures d'appareils exige une seconde personne",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/observation-device-verification",
+  "writeApi": "POST /api/v1/clinical/observation-device-verification/mode",
+  "screenId": "M06-S03",
+  "permission": "observation:settings_manage",
+  "effect": "immediate",
+  "basis": "Drawing 21 Settings 'Send for approval'. Default off (AGENTS.md section 4: extra approvals are settings a hospital switches on). When on, a change of observation.device_readings_must_be_verified is a proposal (observation_device_verification_proposals, V1062) applied only when a person other than the proposer approves; the database refuses the proposer as decider. Versions keep author, time and reason (observation_device_verification_approval_mode) with an outbox event.",
+  "table": "observation_device_verification_approval_mode",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "When on, the Save button of Records and corrections settings becomes Send for approval and another administrator must approve the change.",
+  "helpFr": "Si activé, le bouton Enregistrer des réglages Dossiers et corrections devient Envoyer pour approbation et un autre administrateur doit approuver le changement.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m07.safetyConfig",
   "module": "M07",
   "labelEn": "Allergy safety configuration",
@@ -3250,6 +3298,130 @@
   }
  },
  {
+  "key": "settings_second_person",
+  "module": "M14",
+  "labelEn": "Theatre settings change only after a second person approves (1 = yes, 0 = no)",
+  "labelFr": "Les paramètres du bloc ne changent qu'après approbation d'une seconde personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html Settings: 'A second person approves'. An extra approval step, so off by default (owner rule 2026-12-19: extra approvals default to OFF). When 1, FacilitySettings proposes every M14 change into facility_setting_proposals (V656/V1070); the proposer can never decide it (database check decided_by <> proposed_by).",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_turnover_minutes",
+  "module": "M14",
+  "labelEn": "Minutes kept free in a room between two cases",
+  "labelFr": "Minutes libres dans une salle entre deux interventions",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 0,
+  "max": 240,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13 Settings > Rooms and hours 'Time between two cases' 30 min (common room turnover). Read by M14Service.schedule, stamped on m14_cases.turnover_minutes; V1072 trigger repeats the clash check.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_recovery_score_to_leave",
+  "module": "M14",
+  "labelEn": "Aldrete score (0 to 10) needed to leave recovery",
+  "labelFr": "Score d'Aldrete (0 à 10) nécessaire pour quitter le réveil",
+  "type": "INTEGER",
+  "default": 9,
+  "min": 0,
+  "max": 10,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13 Settings > Recovery and consent 'Recovery score needed to leave' 9/10 (modified Aldrete >= 9 is the usual discharge criterion). Read by M14Service.requestHandover, stamped on m14_handover_requests.min_aldrete; V1072 trigger refuses a lower or missing score.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_consent_exception_confirm_hours",
+  "module": "M14",
+  "labelEn": "Hours within which a second person confirms an emergency consent exception",
+  "labelFr": "Heures dans lesquelles une seconde personne confirme une exception de consentement en urgence",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13 Settings > Recovery and consent 'Emergency consent exception confirmed within' 24 hours. Read by M14Service.recordException, stamped on m14_emergency_exceptions.confirm_due_at; a later confirmation is recorded and shown as late.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_team_roles",
+  "module": "M14",
+  "labelEn": "Roles offered when the case team is named",
+  "labelFr": "Rôles proposés pour l'équipe de l'intervention",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "SCRUB_NURSE",
+    "en": "Scrub nurse",
+    "fr": "Instrumentiste"
+   },
+   {
+    "code": "CIRCULATING_NURSE",
+    "en": "Circulating nurse",
+    "fr": "Circulant"
+   },
+   {
+    "code": "ASSISTANT",
+    "en": "Assistant",
+    "fr": "Assistant"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13 form 'Name the team': Scrub nurse, Circulating nurse, Assistant. SCRUB_NURSE and CIRCULATING_NURSE are locked; that one person is not both is a V1073 database rule, never a setting.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
   "key": "m15.compat",
   "module": "M15",
   "labelEn": "Blood compatibility policy",
@@ -3357,6 +3529,116 @@
   "permission": "m15:configure",
   "effect": "immediate",
   "basis": "WHO, Screening donated blood for transfusion-transmissible infections (2010): HIV, hepatitis B, hepatitis C and syphilis as the minimum. Screen review refuses a unit lacking a result for any listed test (screening_incomplete).",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "blood_shelf_life_days_whole_blood",
+  "module": "M15",
+  "labelEn": "Shelf life of whole blood, in days from collection",
+  "labelFr": "Durée de conservation du sang total, en jours après prélèvement",
+  "type": "INTEGER",
+  "default": 35,
+  "min": 1,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Whole blood in CPDA-1 keeps 35 days (WHO, AABB Technical Manual). Used only when a unit is received without an expiry date (drawn Receive a unit, V1260).",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "blood_shelf_life_days_red_cells",
+  "module": "M15",
+  "labelEn": "Shelf life of red cells, in days from collection",
+  "labelFr": "Durée de conservation des globules rouges, en jours après prélèvement",
+  "type": "INTEGER",
+  "default": 42,
+  "min": 1,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Red cells in SAGM keep 42 days (AABB Technical Manual). Used only when a unit is received without an expiry date (drawn Receive a unit, V1260).",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "blood_shelf_life_days_plasma",
+  "module": "M15",
+  "labelEn": "Shelf life of frozen plasma, in days from collection",
+  "labelFr": "Durée de conservation du plasma congelé, en jours après prélèvement",
+  "type": "INTEGER",
+  "default": 365,
+  "min": 1,
+  "max": 1095,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Fresh frozen plasma at -25 C or colder keeps 1 year (AABB Technical Manual). Used only when a unit is received without an expiry date (drawn Receive a unit, V1260).",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "blood_shelf_life_days_platelets",
+  "module": "M15",
+  "labelEn": "Shelf life of platelets, in days from collection",
+  "labelFr": "Durée de conservation des plaquettes, en jours après prélèvement",
+  "type": "INTEGER",
+  "default": 5,
+  "min": 1,
+  "max": 7,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "Platelets at 20-24 C with agitation keep 5 days (AABB Technical Manual). Used only when a unit is received without an expiry date (drawn Receive a unit, V1260).",
+  "state": "working",
+  "web": {
+   "read": "/api/blood-bank/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "blood_request_consent_required",
+  "module": "M15",
+  "labelEn": "Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)",
+  "labelFr": "Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "WHO and AABB: informed consent for transfusion is recorded before blood is requested. A request without it is refused (transfusion_consent_required) while this is 1.",
   "state": "working",
   "web": {
    "read": "/api/blood-bank/proxy/facility-settings"
@@ -3489,6 +3771,30 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "Industry practice is four eyes on approvals and acknowledgements (nobody approves their own). Default no. Stamped on every step row (single_person_allowed) so the database check reads the value in force when the step was taken. A change is a proposal another person approves (the proposer is refused, also by the database); the newest approved value is in force, else the deployment seed.",
+  "state": "working",
+  "web": {
+   "read": "/api/referrals/proxy/registers/settings"
+  }
+ },
+ {
+  "key": "urgent_referral_answer_hours",
+  "module": "M16",
+  "labelEn": "Urgent referral answered within (hours)",
+  "labelFr": "Réponse à une référence urgente sous (heures)",
+  "type": "INTEGER",
+  "default": 2,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: urgent_referral_answer_hours, number} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "WHO referral guidance expects an urgent referral to be acknowledged within hours; default 2 hours. Changed as a two-person proposal (V502). A received referral still PENDING acceptance longer than this gets one reminder per case version in the M37 inbox of role:REFERRAL_COORDINATOR (V503, RegisterReminderRelay).",
   "state": "working",
   "web": {
    "read": "/api/referrals/proxy/registers/settings"
@@ -4338,6 +4644,125 @@
   "allowed": "Account code prefixes, 2 to 12 characters"
  },
  {
+  "key": "director_announcement_audiences",
+  "module": "M19",
+  "labelEn": "Audiences an announcement to staff can be sent to",
+  "labelFr": "Destinataires possibles d'une annonce au personnel",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "ALL_STAFF",
+    "en": "All staff",
+    "fr": "Tout le personnel"
+   },
+   {
+    "code": "OPD",
+    "en": "Outpatients",
+    "fr": "Consultations externes"
+   },
+   {
+    "code": "ED",
+    "en": "Emergency",
+    "fr": "Urgences"
+   },
+   {
+    "code": "WRD",
+    "en": "Wards",
+    "fr": "Hospitalisation"
+   },
+   {
+    "code": "THR",
+    "en": "Theatre",
+    "fr": "Bloc opératoire"
+   },
+   {
+    "code": "MAT",
+    "en": "Maternity",
+    "fr": "Maternité"
+   },
+   {
+    "code": "LAB",
+    "en": "Laboratory",
+    "fr": "Laboratoire"
+   },
+   {
+    "code": "IMG",
+    "en": "Imaging",
+    "fr": "Imagerie"
+   },
+   {
+    "code": "PHA",
+    "en": "Pharmacy",
+    "fr": "Pharmacie"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The audiences drawn on New announcement > To (drawing 12-director): all staff and the main departments. Read by DirectorGovernance.announce (V1220); a hospital lists its own groups.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_announcement_audiences.value"
+  },
+  "allowed": "Codes of 2 to 40 capital letters, digits or _"
+ },
+ {
+  "key": "director_account_second_person",
+  "module": "M19",
+  "labelEn": "An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
+  "labelFr": "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Extra approvals are off by default (shortest real path, AGENTS §4). When on, the value is stamped on each entry (V1220 second_person_required) and the database refuses a confirmation by the person who recorded it.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_account_second_person.value"
+  },
+  "allowed": "0 or 1"
+ },
+ {
+  "key": "director_info_request_days",
+  "module": "M19",
+  "labelEn": "Days the requester has to answer the director's request for more information",
+  "labelFr": "Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",
+  "type": "INTEGER",
+  "default": 3,
+  "min": 1,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Due date of the follow-up action created by Ask for more (V1222, DirectorGovernance.requestInfo); three working days is a common administrative reply time.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_info_request_days.value"
+  },
+  "allowed": "1 to 60 days"
+ },
+ {
   "key": "bed_day_census_hour",
   "module": "M19",
   "labelEn": "Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
@@ -4709,6 +5134,30 @@
   }
  },
  {
+  "key": "payer_chase_days",
+  "module": "M20",
+  "labelEn": "Chase a payer after (days)",
+  "labelFr": "Relance d’un payeur après (jours)",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/registers/settings",
+  "writeApi": "POST /api/v1/insurance/registers/settings/proposals {key: payer_chase_days, number} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M20-S02",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Common payer follow-up practice in Cameroon and OHADA receivables management is a first reminder after 30 days. Default 30; changed as a two-person proposal (V539). A case still SENT to the payer longer than this gets one reminder per case version in the M37 inbox of role:INSURANCE_OFFICER (V540, RegisterReminderRelay).",
+  "state": "working",
+  "web": {
+   "read": "/api/insurance/proxy/registers/settings"
+  }
+ },
+ {
   "key": "m21.procurementPolicy",
   "module": "M21",
   "labelEn": "Procurement policy",
@@ -4882,6 +5331,28 @@
   "permission": "m21:configure",
   "effect": "immediate",
   "basis": "Drawn stock office reports: on-time delivery is the first goods receipt on or before the due date recorded on the order (OTIF practice, zero grace)",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
+  "key": "contract_ending_soon_days",
+  "module": "M21",
+  "labelEn": "Days before a supplier contract ends when it is listed as ending soon",
+  "labelFr": "Jours avant la fin d'un contrat fournisseur où il est signalé comme bientôt échu",
+  "type": "INTEGER",
+  "default": 60,
+  "min": 0,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Drawn Contract filter (Contract ending soon); 60 days is the usual renewal notice window for supply contracts",
   "state": "working",
   "web": {
    "read": "/api/operations/proxy/M21/facility-settings"
@@ -5867,6 +6338,29 @@
   }
  },
  {
+  "key": "department_head_two_person",
+  "module": "M24",
+  "labelEn": "A second person must approve a new head of department (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver un nouveau chef de service (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Shortest real path (AGENTS §4): the director names the head and it applies; a hospital that wants a second signature switches it on. Self-approval is refused either way (database check V1520).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
   "key": "hr_expiry_warning_days",
   "module": "M24",
   "labelEn": "Days ahead the HR home warns of contracts ending and licences expiring",
@@ -5907,6 +6401,125 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "Owner decision 2026-12-19: HR sees everything on the staff file. Hospitals that keep occupational-health notes to the health service set 0; every confidential read writes an audit row either way.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "severance_percent_years_1_5",
+  "module": "M24",
+  "labelEn": "End-of-service pay per year, years 1 to 5, % of monthly salary (to be set by the hospital)",
+  "labelFr": "Indemnité par année, années 1 à 5, % du salaire mensuel (à fixer par l’hôpital)",
+  "type": "INTEGER",
+  "default": null,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Severance tier of the collective agreement. No shipped value (owner decision 2026-12-19): the hospital sets it . A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'. A final settlement that owes end-of-service pay is refused with setting_not_approved until all three tiers are set.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "severance_percent_years_6_10",
+  "module": "M24",
+  "labelEn": "End-of-service pay per year, years 6 to 10, % of monthly salary (to be set by the hospital)",
+  "labelFr": "Indemnité par année, années 6 à 10, % du salaire mensuel (à fixer par l’hôpital)",
+  "type": "INTEGER",
+  "default": null,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Severance tier of the collective agreement. No shipped value (owner decision 2026-12-19): the hospital sets it . A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'. A final settlement that owes end-of-service pay is refused with setting_not_approved until all three tiers are set.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "severance_percent_years_over_10",
+  "module": "M24",
+  "labelEn": "End-of-service pay per year beyond 10 years, % of monthly salary (to be set by the hospital)",
+  "labelFr": "Indemnité par année au-delà de 10 ans, % du salaire mensuel (à fixer par l’hôpital)",
+  "type": "INTEGER",
+  "default": null,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Severance tier of the collective agreement. No shipped value (owner decision 2026-12-19): the hospital sets it . A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'. A final settlement that owes end-of-service pay is refused with setting_not_approved until all three tiers are set.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "cac_rate_bp",
+  "module": "M24",
+  "labelEn": "CAC (council surcharge on income tax), % of IRPP, in hundredths of a percent (to be set by the hospital)",
+  "labelFr": "CAC (centimes additionnels communaux), % de l’IRPP, en centièmes de pour cent (à fixer par l’hôpital)",
+  "type": "INTEGER",
+  "default": null,
+  "min": 0,
+  "max": 10000,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "CAC rate. No shipped value (owner decision 2026-12-19): the hospital sets it with its accountant. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then it shows as 'to be set by the hospital'.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "pay_attachment_max_bytes",
+  "module": "M24",
+  "labelEn": "Largest file attached to a pay record, in bytes",
+  "labelFr": "Taille maximale d’un fichier joint à un dossier de paie, en octets",
+  "type": "INTEGER",
+  "default": 5242880,
+  "min": 1024,
+  "max": 52428800,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "5 MiB holds a scanned page or a phone photo of a receipt; same default as the administration attachments (operations V1240).",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -6122,8 +6735,8 @@
  {
   "key": "cnps_pension_employee_bp",
   "module": "M24",
-  "labelEn": "CNPS pension, employee share, in hundredths of a percent",
-  "labelFr": "Pension CNPS, part salariale, en centièmes de pour cent",
+  "labelEn": "CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -6136,7 +6749,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS old-age pension 4.2 % employee (needs the accountant's confirmation).",
+  "basis": "CNPS old-age pension, employee share 4.2 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -6145,8 +6758,8 @@
  {
   "key": "cnps_pension_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS pension, employer share, in hundredths of a percent",
-  "labelFr": "Pension CNPS, part patronale, en centièmes de pour cent",
+  "labelEn": "CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -6159,7 +6772,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS old-age pension 4.2 % employer.",
+  "basis": "CNPS old-age pension, employer share 4.2 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -6168,8 +6781,8 @@
  {
   "key": "cnps_family_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS family allowances, employer, in hundredths of a percent",
-  "labelFr": "Prestations familiales CNPS, employeur, en centièmes de pour cent",
+  "labelEn": "CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 700,
   "min": 0,
@@ -6182,7 +6795,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS family benefits 7 % (general scheme).",
+  "basis": "CNPS family allowances, employer 7 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -6191,8 +6804,8 @@
  {
   "key": "cnps_accident_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS work accident risk, employer, in hundredths of a percent",
-  "labelFr": "Risques professionnels CNPS, employeur, en centièmes de pour cent",
+  "labelEn": "CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 175,
   "min": 0,
@@ -6205,7 +6818,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS group A risk rate 1.75 %; a hospital's group may differ.",
+  "basis": "CNPS work injury, employer 1.75 % (lowest risk group, Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"
@@ -6676,6 +7289,30 @@
   "basis": "Industry practice is four eyes on approvals and acknowledgements (nobody approves their own). Default no. Stamped on every step row (single_person_allowed) so the database check reads the value in force when the step was taken. A change is a proposal another person approves (the proposer is refused, also by the database); the newest approved value is in force, else the deployment seed.",
   "min": 0,
   "max": 1,
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "vehicle_check_before_dispatch",
+  "module": "M25",
+  "labelEn": "Vehicle check needed before dispatch (1 = yes, 0 = no)",
+  "labelFr": "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner rule: extra gates default to off and never block an ambulance dispatch by default. A hospital may switch it on (two-person change); while on, a dispatch needs the vehicle check reference, stamped on the step and enforced by the database (V1270).",
   "state": "working",
   "web": {
    "read": "/api/operations/proxy/M25/facility-settings"
@@ -7991,6 +8628,105 @@
   }
  },
  {
+  "key": "admin_attachment_max_bytes",
+  "module": "M31",
+  "labelEn": "Largest file, in bytes, that can be attached to an administration record",
+  "labelFr": "Taille maximale, en octets, d'un fichier joint à un enregistrement d'administration",
+  "type": "INTEGER",
+  "default": 5242880,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 15 record pages (Attach). 5 MiB covers a scanned ID or signed letter; stamped on each row (V1240) so the database check reads the value that applied.",
+  "min": 1024,
+  "max": 20971520,
+  "allowed": "Whole number of bytes, 1024 to 20971520",
+  "web": {
+   "read": "/api/operations/proxy/M31/facility-settings"
+  }
+ },
+ {
+  "key": "admin_step_second_person",
+  "module": "M31",
+  "labelEn": "A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne confirme chaque étape d'administration dessinée pour une seconde personne (par exemple Migration terminée) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Drawing 15 Sites and cells 'Copy, switch and observe done' is drawn as a second-person step; extra approvals default to OFF (round 3 rule). Stamped on each step row (V1241).",
+  "min": 0,
+  "max": 1,
+  "allowed": "0 or 1",
+  "web": {
+   "read": "/api/operations/proxy/M31/facility-settings"
+  }
+ },
+ {
+  "key": "document_store_max_bytes",
+  "module": "M31",
+  "labelEn": "Largest image or attachment, in bytes, kept in the document store",
+  "labelFr": "Taille maximale, en octets, d'une image ou d'une pièce jointe conservée dans le stockage des documents",
+  "type": "INTEGER",
+  "default": 10485760,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 19 Dec 2026: images and attachments are kept on the hospital backup server or drive (DocumentStore, V1140). 10 MiB covers a phone photo, a scanned page or an exported radiograph; the ceiling keeps the base64 upload under the JSON reader's 20 million character limit. Stamped on each row.",
+  "min": 1024,
+  "max": 14680064,
+  "allowed": "Whole number of bytes, 1024 to 14680064",
+  "web": {
+   "read": "/api/operations/proxy/M31/facility-settings"
+  }
+ },
+ {
+  "key": "document_store_media_types",
+  "module": "M31",
+  "labelEn": "File types accepted by the document store",
+  "labelFr": "Types de fichiers acceptés par le stockage des documents",
+  "type": "CODES",
+  "default": [
+   "IMAGE_JPEG",
+   "IMAGE_PNG",
+   "IMAGE_WEBP",
+   "APPLICATION_PDF",
+   "APPLICATION_DICOM"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Common phone and scanner formats plus PDF and DICOM files (DICOM is stored only, never viewed; no DICOM network). A code is the media type in capitals with its slash written as the first underscore (IMAGE_JPEG = image/jpeg). Stamped on each row; the database refuses a type not in the stamped list.",
+  "web": {
+   "read": "/api/operations/proxy/M31/facility-settings"
+  }
+ },
+ {
   "key": "m31.keyRevocationReasons",
   "module": "M31",
   "labelEn": "Key revocation reasons",
@@ -8480,6 +9216,30 @@
   "clinical": false,
   "gapEn": "Stored in the sign-in service (default on). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
   "gapFr": "Enregistré dans le service de connexion (activé par défaut). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m33.emergencyAccess.pinRecheck",
+  "module": "M33",
+  "labelEn": "Ask for the PIN again before emergency access",
+  "labelFr": "Redemander le code PIN avant un accès d'urgence",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S07",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Setting emergency_access_pin_recheck, owner instruction 19 December 2026: the emergency access (break-glass) request needs the person's own PIN, checked by the sign-in service (POST /internal/step-up) with the same wrong-PIN lockout. Industry default on (step-up authentication before privileged access). Every step-up is audited.",
+  "table": "medicuria_signin.settings.emergency_access_pin_recheck",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default on, V432). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (activé par défaut, V432). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
   "web": {
    "read": ""
   }

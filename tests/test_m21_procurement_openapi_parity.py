@@ -14,15 +14,24 @@ CONTRACT = ROOT / "contracts/openapi/medicuria-m21-procurement-routes-v1.json"
 JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 
 
+# ProcurementApi, the procurement office lists (ProcurementOfficeApi) and the first of two signatures (ApprovalsInboxApi).
+CONTROLLERS = ("ProcurementApi.java", "ProcurementOfficeApi.java", "ApprovalsInboxApi.java")
+M21 = "/api/v1/operations/M21/procurement"
+
+
 def java_routes():
-    source = (JAVA / "ProcurementApi.java").read_text(encoding="utf-8")
-    base = re.search(r'@RequestMapping\("([^"]+)"\)', source).group(1)
     found = {}
-    for method, suffix in re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping\("([^"]+)"\)', source):
-        key = (method.lower(), base + suffix)
-        assert key not in found, key
-        found[key] = True
-    assert "requireAuthoritativeGrant" in source and "@AuthenticationPrincipal Jwt" in source
+    for name in CONTROLLERS:
+        source = (JAVA / name).read_text(encoding="utf-8")
+        base = re.search(r'@RequestMapping\("([^"]+)"\)', source)
+        base = base.group(1) if base else ""
+        for method, suffix in re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping\("([^"]+)"\)', source):
+            key = (method.lower(), base + suffix)
+            if not key[1].startswith(M21):
+                continue  # ApprovalsInboxApi also serves governance routes documented elsewhere
+            assert key not in found, key
+            found[key] = True
+        assert "requireAuthoritativeGrant" in source and "@AuthenticationPrincipal Jwt" in source, name
     return set(found)
 
 
@@ -31,7 +40,7 @@ class ProcurementOpenApiParity(unittest.TestCase):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
         actual = {(m, p) for p, ops in doc["paths"].items() for m in ops}
         self.assertEqual(java_routes(), actual)
-        self.assertEqual(6, len(actual))
+        self.assertEqual(35, len(actual))  # 6 ProcurementApi + 28 office + 1 first signature
 
     def test_security_and_overstatement_guards(self):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))

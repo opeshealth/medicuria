@@ -72,7 +72,7 @@ test("a figure is read or says it is not connected; a missing backend is drawn, 
  }
  const kit=read(DIR+"/Kit.tsx");
  assert.match(kit,/if\(why\)return <button type="button" className=\{cls\} disabled aria-describedby=\{id\+"-why"\}>/,"a button with a reason is disabled, and its reason is read by screen readers");
- for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx"])assert.match(read(DIR+"/"+f),/why=\{t\.no[A-Za-z]+\}/,f);
+ for(const f of ["DoctorIncidents.tsx","DoctorHelp.tsx","DoctorFollowUps.tsx"])assert.match(read(DIR+"/"+f),/why=\{[^}]*\bt\.no[A-Za-z]+\b/,f);
 });
 
 test("commands reuse the existing services with one command id per action",()=>{
@@ -131,7 +131,7 @@ test("total-doctor-pages round 2: My profile, the wired sub-lists and the page b
  const css=read(DIR+"/profile.module.css");
  assert.doesNotMatch(css,/box-shadow:(?!\s*none)|gradient\(|#[0-9a-f]{3,6}\b/i,"profile: flat, token colours only");
  const q=read(DIR+"/DoctorPatientQueue.tsx");
- assert.match(q,/useJsonRead<QueueTicket\[\]>\(sub===1\?QUEUE_API:null,parseQueue\)/,"Queue and handover lists the queue");
+ assert.match(q,/useJsonRead<QueueTicket\[\]>\(sub===1\?QUEUE_API:null,parseQueue(?:,again)?\)/,"Queue and handover lists the queue");
  assert.match(q,/"\/api\/beds\/proxy\/encounter-worklist-mine"/,"Encounter worklist lists the doctor's visits (the home's View all)");
  const f=read(DIR+"/DoctorFollowUps.tsx");
  assert.match(f,/"\/api\/scheduling\/proxy\/waitlist\/page\?limit=100"/,"Follow-ups read the scheduling waitlist");

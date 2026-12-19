@@ -13,6 +13,7 @@ import {showTime} from "../../lib/facility-profile";
 import {paperHtml,screenSections,type PaperSection,type PaperTable} from "./print-html";
 import {W,type Lang} from "./support-text";
 import css from "./support.module.css";
+import {printFrameWithRelease} from "../print/print-release";
 
 /** html: a paper the caller already built (for example a numbered form); otherwise the paper is built from the sections or table. */
 export type PreviewContent={title:string;sections?:PaperSection[];table?:PaperTable;warning?:string|null;landscape?:boolean;html?:string};
@@ -28,7 +29,7 @@ export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;
  useEffect(()=>{const f=frame.current;if(f){f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);f.srcdoc=html;}},[html,content]);
  return <InFrontDialog open={!!content} onClose={close} title={content?.title??""} icon={Printer} size="wide" lang={lang} initialFocus="close"
   footer={<div className={css.pvActs}>
-   <button type="button" className="button-primary" onClick={()=>frame.current?.contentWindow?.print()}><Printer aria-hidden="true"/>{w.print}</button>
+   <button type="button" className="button-primary" onClick={()=>void printFrameWithRelease(frame.current?.contentWindow,{documentKind:"REGISTER_PRINT",documentRef:"",documentTitle:content?.title??null})}><Printer aria-hidden="true"/>{w.print}</button>
    <button type="button" className="button-secondary" onClick={close}><X aria-hidden="true"/>{w.close}</button></div>}>
   {content&&<div className={css.pv}>
    <div className={css.pvBar} role="group" aria-label={content.title}>

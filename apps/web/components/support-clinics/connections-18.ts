@@ -76,13 +76,46 @@ async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:
  return Array.isArray(items)?{ok:true,rows:items.map(map)}:{ok:false,phase:"unavailable"};
 }
 const patients:Conn={
- why:NUT_WHY,actWhy:b("The diet and fasting of a patient come to the nutrition service from the ward record and the care orders; they are not typed here.","Le régime et le jeûne d'un patient arrivent au service de nutrition depuis le dossier du patient et les prescriptions ; ils ne se saisissent pas ici."),
+ why:NUT_WHY,actWhy:b("Fasting sent by the clinical record is changed in the clinical record; only a ward entry is updated here.","Le jeûne transmis par le dossier clinique se modifie dans le dossier clinique ; seule une saisie du service se modifie ici."),
  link:link("M26-S01"),
- list:({signal})=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>({
+ /** Add: a ward fasting entry the clinical feed has not sent yet, for an admitted patient of the worklist. The diet itself is a diet order. */
+ createFields:async env=>{
+  const who=await worklistChoices(env.signal);
+  if(!who)return null;
+  return [
+   fd("f0","Patient record","Dossier","select",true,who),
+   fd("f4","Fasting reason (code, for example PRE_OP)","Motif du jeûne (code, par exemple PRE_OP)","text",true),
+   fd("from","Fasting from","Jeûne à partir du","date",true),fd("fromTime","Time","Heure","time",true),
+   fd("until","Fasting until (optional)","Jeûne jusqu'au (facultatif)","date",false),fd("untilTime","Time","Heure","time",false),
+  ];
+ },
+ create:async(v,key)=>{
+  const w=wardPatients.get(v.f0??"");
+  if(!w)return bad("patient_required");
+  const code=upper(v.f4),startsAt=instant(v.from,v.fromTime),endsAt=trim(v.until)?instant(v.until,v.untilTime):"";
+  if(!/^[A-Z0-9_]{2,40}$/.test(code)||!startsAt||(trim(v.until)&&!endsAt))return bad("invalid_fasting_instruction");
+  return act(await nutrition("POST","fasting",{key,body:{patientRef:w.patientRef,reasonCode:code,startsAt,endsAt:endsAt||null}}));
+ },
+ actFields:{a0:[fd("code","Fasting reason (code)","Motif du jeûne (code)","text",true),fd("until","Fasting until","Jeûne jusqu'au","date",false),fd("untilTime","Time","Heure","time",false)]},
+ acts:{
+  /** Update fasting: only a ward entry is changed here; fasting sent by the clinical record is changed there. */
+  a0:async(row,v,key)=>{
+   const w=fastRaw.get(row.id);
+   if(!w?.fastingRef||w.fastingOrigin!=="WARD"||w.fastingVersion==null)return bad("invalid_transition");
+   const code=upper(v.code),endsAt=trim(v.until)?instant(v.until,v.untilTime):"";
+   if(!/^[A-Z0-9_]{2,40}$/.test(code)||!trim(v.why)||(trim(v.until)&&!endsAt))return bad("invalid_fasting_instruction");
+   return act(await nutrition("POST","fasting/"+encodeURIComponent(w.fastingRef)+"/update",{key,body:{sourceVersion:w.fastingVersion,reasonCode:code,endsAt:endsAt||null,reason:trim(v.why)}}));
+  },
+  /** Discharged: close the diet record with its reason. */
+  a1:async(row,v,key)=>trim(v.why)?act(await nutrition("POST","patients/"+encodeURIComponent(row.id)+"/diet-closure",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
+ },
+ list:({signal})=>nutList<WorklistRow>("worklist",{sort:"ward",dir:"asc",page:0,size:100},w=>(fastRaw.set(w.patientRef,w),{
   id:w.patientRef,patientRef:w.patientRef,ref:w.bedCode?w.wardCode+" "+w.bedCode:w.patientRef.slice(0,8).toUpperCase(),state:w.hasException?"ALERT":"ACTIVE",urgent:w.hasException,at:w.mealUpdatedAt??undefined,
   values:{f0:w.patientLabel||"",f1:[w.wardCode,w.bedCode].filter(Boolean).join(" "),f2:[codeWords(w.dietCategory),w.texture&&w.texture!=="NONE"?codeWords(w.texture):""].filter(Boolean).join(", "),
    f3:[...(w.restrictions??[]),...(w.excludedAllergens??[])].map(codeWords).join(", "),f4:w.fastingReason?"Yes":"No"}}),signal),
 };
+/** The worklist rows last read, by patient: the update step needs the ward fasting entry and its version. */
+const fastRaw=new Map<string,WorklistRow>();
 const history=async(path:string,row:Row,signal?:AbortSignal):Promise<LogLine[]|null>=>{
  const r=await nutrition<AuditEvent[]>("GET",path,{signal});
  return r.ok&&Array.isArray(r.data)?r.data.map(e=>({at:e.occurredAt,by:short(e.actorId),what:codeWords(e.action)})):null;
@@ -776,7 +809,7 @@ const quality:Conn={
   if(!r.ok)return nFail(r);
   const l=Array.isArray(r.data)?r.data as unknown as Corr[]:r.data?.items;
   if(!Array.isArray(l))return {ok:false,phase:"unavailable"};
-  return {ok:true,rows:l.map(x=>({id:x.id,ref:x.indicatorKey,state:x.status==="RESOLVED"?"DONE":x.status==="WITHDRAWN"?"CLOSED":"OPEN",version:x.version,at:x.raisedAt??undefined,
+  return {ok:true,rows:l.map(x=>({id:x.id,ref:x.indicatorKey,state:x.status==="RESOLVED"?"DONE":x.status==="WITHDRAWN"?"CLOSED":x.status==="SENT"?"SENT":"OPEN",version:x.version,at:x.raisedAt??undefined,
    values:{f0:codeWords(x.indicatorKey),f1:str(x.sourceRef)||codeWords(x.area),f2:x.issue,f3:x.ownerService}}))};
  },
  /** A check names the figure or record (a reference without spaces, so it cannot carry a name), the problem and the service asked to look. */
@@ -793,9 +826,11 @@ const quality:Conn={
   return act(await analytics("POST","stat-corrections",{key,body:{area,sourceRef:trim(v.f1),issue:trim(v.f2),ownerService:trim(v.f3),...(trim(v.f0)?{reportingNote:trim(v.f0)}:{})}}));
  },
  acts:{
+  /** Ask for correction: the check goes to the service named, with the reason (OPEN to SENT). */
+  a0:async(row,v,key)=>trim(v.why)?act(await analytics("POST","stat-corrections/"+encodeURIComponent(row.id)+"/request",{key,body:{expectedVersion:row.version,reason:trim(v.why)}})):bad("reason_required"),
   a1:async(row,v,key)=>act(await analytics("POST","stat-corrections/"+encodeURIComponent(row.id)+"/resolution",{key,body:{expectedVersion:row.version,resolution:trim(v.why),withdraw:false}})),
  }};
-type Tpl={id:string;reportType:string;formName:string;revision:string;cells?:number;mappedCells?:number;activations?:unknown[]};
+type Tpl={id:string;reportType:string;formName:string;revision:string;status?:string;cells?:number;mappedCells?:number;activations?:unknown[]};
 const reportforms:Conn={
  why:b("The analytics service did not give the report forms.","Le service d'analyse n'a pas fourni les formulaires de rapport."),
  actWhy:b("A form version carries its full layout; the statistics workbench loads and activates it.","Une version de formulaire porte toute sa mise en page ; le poste de statistiques la charge et l'active."),
@@ -811,7 +846,7 @@ const reportforms:Conn={
    if(!r.ok){bad=nFail(r);return;}
    ok=true;
    const l=Array.isArray(r.data)?r.data:r.data?.items??[];
-   for(const x of l)rows.push({id:x.id,ref:x.revision,state:x.activations&&x.activations.length?"ACTIVE":"NEW",values:{f0:x.formName,f1:x.revision,f2:x.cells!=null?x.cells+" / "+(x.mappedCells??0):""}});
+   for(const x of l)rows.push({id:x.id,ref:x.revision,state:x.status==="RETIRED"?"OFF":x.activations&&x.activations.length?"ACTIVE":"NEW",values:{f0:x.formName,f1:x.revision,f2:x.cells!=null?x.cells+" / "+(x.mappedCells??0):""}});
   }));
   return ok||!types.length?{ok:true,rows}:bad;
  },
@@ -833,6 +868,10 @@ const reportforms:Conn={
   let layout:unknown;
   try{layout=JSON.parse(trim(v.f2));}catch{return bad("invalid_layout");}
   return act(await analytics("POST","stat-templates",{key,body:{reportType:type,formName:trim(v.f0),revision:trim(v.f1),layout}}));
+ },
+ acts:{
+  /** Retire: the form version is taken out of use with its reason; the version itself is kept unchanged. */
+  a0:async(row,v,key)=>trim(v.why)?act(await analytics("POST","stat-templates/"+encodeURIComponent(row.id)+"/retirement",{key,body:{reason:trim(v.why)}})):bad("reason_required"),
  },
 };
 
@@ -882,7 +921,14 @@ const indicators:Conn={
   return act(await analytics("POST","metrics",{key,body:{metricKey,nameEn:name,nameFr:name,domain:(v.domain??"").toUpperCase(),unit:(v.unit??"").toUpperCase(),
    minCell:Number(v.minCell),effectiveFrom:v.from,definition:{schemaVersion:1,source:v.source,numerator,denominator,frequency:(v.f3??"").toUpperCase()}}}));
  },
+ /** Calculate now: the analytics service computes the indicator over the period chosen (metricCompute, m28:compute). */
+ actFields:{a2:[fd("periodStart","Period from","Période du","date",true),fd("periodEnd","Period to","Période au","date",true)]},
  acts:{
+  a2:async(row,v,key)=>{
+   const from=trim(v.periodStart),to=trim(v.periodEnd);
+   if(!from||!to||to<from)return bad("invalid_period");
+   return act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/values",{key,body:{periodStart:from,periodEnd:to}}));
+  },
   a0:async(row,v,key)=>act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:true,note:v.why??""},key})),
   a1:async(row,v,key)=>act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/decision",{body:{expectedVersion:row.version,approve:false,note:v.why??""},key})),
   a3:async(row,v,key)=>act(await analytics("POST","metrics/"+encodeURIComponent(row.id)+"/retirement",{body:{expectedVersion:row.version,reason:trim(v.why)},key})),

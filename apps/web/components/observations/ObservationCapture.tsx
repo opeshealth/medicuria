@@ -245,8 +245,8 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
   if(!attempt.current){
    const observationId=uuidV4();
    const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
-   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measuredIso}}];
-   if(source==="DEVICE_VERIFIED")steps.push({operation:"observation.attach_device",inputs:{observationId,device:device.trim()}});
+   // A device reading names its device on the capture itself, so the facility rule "Device readings must be verified" can hold it at once (V1061).
+   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measuredIso,...(source==="DEVICE_VERIFIED"?{device:device.trim()}:{})}}];
    steps.push({operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}});
    if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
    steps.push({operation:"observation.request_verification",inputs:{observationId}});

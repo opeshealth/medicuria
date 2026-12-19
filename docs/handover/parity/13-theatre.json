@@ -94,18 +94,18 @@
   "kind": "register",
   "drawn": "Implant register",
   "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:50",
-  "status": "partial",
-  "backend": "registers/implants?limit=100 (first 100 only)",
-  "note": ""
+  "status": "built",
+  "backend": "registers/implants paged with offset (useCssdPaged)",
+  "note": "every page read, 100 per page"
  },
  {
   "id": "13-R-INCIDENTS",
   "kind": "register",
   "drawn": "Incident register",
   "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:52",
-  "status": "partial",
-  "backend": "registers/incidents?limit=100 (first 100 only)",
-  "note": ""
+  "status": "built",
+  "backend": "registers/incidents paged with offset (useCssdPaged)",
+  "note": "every page read, 100 per page"
  },
  {
   "id": "13-D-DOCS",
@@ -174,19 +174,19 @@
   "id": "13-I-005",
   "kind": "button",
   "drawn": "Add specimen",
-  "screen": "apps/web/components/drawn-work/words13.ts:18",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Add specimen\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
  },
  {
   "id": "13-I-006",
   "kind": "button",
   "drawn": "Anaesthesia start",
-  "screen": "apps/web/components/drawn-work/words13.ts:38",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Anaesthesia start\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-007",
@@ -201,28 +201,28 @@
   "id": "13-I-008",
   "kind": "button",
   "drawn": "Assess",
-  "screen": "apps/web/components/drawn-work/words13.ts:49",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Assess\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-009",
   "kind": "button",
   "drawn": "Attach",
-  "screen": "apps/web/components/drawn-work/words13.ts:52",
-  "status": "partial",
+  "screen": "shared: app/api/operations/proxy/[...segments]/route.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Attach\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-010",
   "kind": "button",
   "drawn": "Back to work",
-  "screen": "apps/web/components/drawn-work/words13.ts:60",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Back to work\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-011",
@@ -291,28 +291,28 @@
   "id": "13-I-018",
   "kind": "button",
   "drawn": "Confirm received",
-  "screen": "apps/web/components/drawn-work/words13.ts:141",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirm received\") found by static scan (may be built through a computed key)"
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": "shared page says \"Confirm receipt\""
  },
  {
   "id": "13-I-019",
   "kind": "button",
   "drawn": "Confirm the exception",
-  "screen": "apps/web/components/drawn-work/words13.ts:144",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirm the exception\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/exception-approvals with note",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-020",
   "kind": "button",
   "drawn": "Correct details",
-  "screen": "apps/web/components/drawn-work/words13.ts:153",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Correct details\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-021",
@@ -354,10 +354,10 @@
   "id": "13-I-025",
   "kind": "button",
   "drawn": "End of cycle",
-  "screen": "apps/web/components/drawn-work/words13.ts:205",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"End of cycle\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
  },
  {
   "id": "13-I-026",
@@ -390,19 +390,19 @@
   "id": "13-I-029",
   "kind": "button",
   "drawn": "For case",
-  "screen": "apps/web/components/drawn-work/words13.ts:234",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"For case\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (issue form)",
+  "status": "built",
+  "backend": "advance ISSUED caseId (V1077)",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-030",
   "kind": "button",
   "drawn": "Help",
-  "screen": "apps/web/components/drawn-work/words13.ts:245",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Help\") found by static scan (may be built through a computed key)"
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
  },
  {
   "id": "13-I-031",
@@ -444,19 +444,19 @@
   "id": "13-I-035",
   "kind": "button",
   "drawn": "Mark all read",
-  "screen": "apps/web/components/drawn-work/words13.ts:316",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Mark all read\") found by static scan (may be built through a computed key)"
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
  },
  {
   "id": "13-I-036",
   "kind": "button",
   "drawn": "Medicine or fluid",
-  "screen": "apps/web/components/drawn-work/words13.ts:318",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Medicine or fluid\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
  },
  {
   "id": "13-I-037",
@@ -471,19 +471,19 @@
   "id": "13-I-038",
   "kind": "button",
   "drawn": "Name the team",
-  "screen": "apps/web/components/drawn-work/words13.ts:331",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Name the team\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
  },
  {
   "id": "13-I-039",
   "kind": "button",
   "drawn": "New request",
-  "screen": "apps/web/components/drawn-work/words13.ts:337",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"New request\") found by static scan (may be built through a computed key)"
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": ""
  },
  {
   "id": "13-I-040",
@@ -498,28 +498,28 @@
   "id": "13-I-041",
   "kind": "button",
   "drawn": "New stock request",
-  "screen": "apps/web/components/drawn-work/words13.ts:339",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"New stock request\") found by static scan (may be built through a computed key)"
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": ""
  },
  {
   "id": "13-I-042",
   "kind": "button",
   "drawn": "Nothing to discard.",
   "screen": "apps/web/components/drawn-work/words13.ts:368",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing to discard.\") found by static scan (may be built through a computed key)"
+  "note": "mock toast; Discard is disabled when nothing changed"
  },
  {
   "id": "13-I-043",
   "kind": "button",
   "drawn": "Notification settings",
-  "screen": "apps/web/components/drawn-work/words13.ts:374",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Notification settings\") found by static scan (may be built through a computed key)"
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
  },
  {
   "id": "13-I-044",
@@ -543,10 +543,10 @@
   "id": "13-I-046",
   "kind": "button",
   "drawn": "Pieces counted while packing",
-  "screen": "apps/web/components/drawn-work/words13.ts:416",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Pieces counted while packing\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
  },
  {
   "id": "13-I-047",
@@ -633,28 +633,28 @@
   "id": "13-I-056",
   "kind": "button",
   "drawn": "Record tests and blood",
-  "screen": "apps/web/components/drawn-work/words13.ts:468",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Record tests and blood\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
  },
  {
   "id": "13-I-057",
   "kind": "button",
   "drawn": "Record times",
-  "screen": "apps/web/components/drawn-work/words13.ts:469",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Record times\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-058",
   "kind": "button",
   "drawn": "Refuse",
-  "screen": "apps/web/components/drawn-work/words13.ts:481",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Refuse\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
  },
  {
   "id": "13-I-059",
@@ -678,10 +678,10 @@
   "id": "13-I-061",
   "kind": "button",
   "drawn": "Remove",
-  "screen": "apps/web/components/drawn-work/words13.ts:494",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ProgrammeRow)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Remove\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-062",
@@ -732,28 +732,28 @@
   "id": "13-I-067",
   "kind": "button",
   "drawn": "Run this check",
-  "screen": "apps/web/components/drawn-work/words13.ts:515",
-  "status": "partial",
+  "screen": "shared: components/notifications/NotificationWorkbench.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Run this check\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-068",
   "kind": "button",
   "drawn": "Scrub nurse",
-  "screen": "apps/web/components/drawn-work/words13.ts:528",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Scrub nurse\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-069",
   "kind": "button",
   "drawn": "Send for approval",
-  "screen": "apps/web/components/drawn-work/words13.ts:534",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Send for approval\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
  },
  {
   "id": "13-I-070",
@@ -813,10 +813,10 @@
   "id": "13-I-076",
   "kind": "button",
   "drawn": "Temperature reached (°C)",
-  "screen": "apps/web/components/drawn-work/words13.ts:609",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Temperature reached (°C)\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
  },
  {
   "id": "13-I-077",
@@ -831,10 +831,10 @@
   "id": "13-I-078",
   "kind": "button",
   "drawn": "Update assessment",
-  "screen": "apps/web/components/drawn-work/words13.ts:650",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Update assessment\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
  },
  {
   "id": "13-I-079",
@@ -849,10 +849,10 @@
   "id": "13-I-080",
   "kind": "button",
   "drawn": "You proposed it.",
-  "screen": "apps/web/components/drawn-work/words13.ts:698",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"You proposed it.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
  },
  {
   "id": "13-I-081",
@@ -912,19 +912,19 @@
   "id": "13-I-087",
   "kind": "column",
   "drawn": "The exception is only for an emergency.",
-  "screen": "apps/web/components/drawn-work/words13.ts:616",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The exception is only for an emergency.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "V082 trigger: exception needs an open EMERGENCY case",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-088",
   "kind": "field",
   "drawn": "A second person releases a steriliser load",
-  "screen": "apps/web/components/drawn-work/words13.ts:8",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"A second person releases a steriliser lo\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-089",
@@ -939,28 +939,28 @@
   "id": "13-I-090",
   "kind": "field",
   "drawn": "Cases are booked into these rooms.",
-  "screen": "apps/web/components/drawn-work/words13.ts:97",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ROOM heading)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Cases are booked into these rooms.\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-091",
   "kind": "field",
   "drawn": "Change waiting for a second person",
-  "screen": "apps/web/components/drawn-work/words13.ts:106",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Change waiting for a second person\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
  },
  {
   "id": "13-I-092",
   "kind": "field",
   "drawn": "Emergency consent exception confirmed within",
-  "screen": "apps/web/components/drawn-work/words13.ts:200",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Emergency consent exception confirmed wi\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_consent_exception_confirm_hours; m14_emergency_exceptions.confirm_due_at (V1072)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-093",
@@ -975,10 +975,10 @@
   "id": "13-I-094",
   "kind": "field",
   "drawn": "Instrument, sponge and needle counts",
-  "screen": "apps/web/components/drawn-work/words13.ts:154",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Instrument, sponge and needle counts\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-095",
@@ -1011,10 +1011,10 @@
   "id": "13-I-098",
   "kind": "field",
   "drawn": "Recovery score needed to leave",
-  "screen": "apps/web/components/drawn-work/words13.ts:478",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Recovery score needed to leave\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_recovery_score_to_leave; M14Service handover; V1072 trigger",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-099",
@@ -1038,28 +1038,28 @@
   "id": "13-I-101",
   "kind": "field",
   "drawn": "Steriliser programmes",
-  "screen": "apps/web/components/drawn-work/words13.ts:594",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Steriliser programmes\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ProgrammeRow)",
+  "status": "built",
+  "backend": "M14 facility setting cssd_programmes",
+  "note": ""
  },
  {
   "id": "13-I-102",
   "kind": "field",
   "drawn": "Theatre rooms",
-  "screen": "apps/web/components/drawn-work/words13.ts:623",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ROOM heading)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Theatre rooms\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-103",
   "kind": "field",
   "drawn": "Time between two cases",
-  "screen": "apps/web/components/drawn-work/words13.ts:633",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Time between two cases\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Rooms and hours)",
+  "status": "built",
+  "backend": "setting theatre_turnover_minutes; M14Service.schedule; V1072 trigger",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-104",
@@ -1074,10 +1074,10 @@
   "id": "13-I-105",
   "kind": "field",
   "drawn": "WHO surgical safety checklist",
-  "screen": "apps/web/components/drawn-work/words13.ts:683",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"WHO surgical safety checklist\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-106",
@@ -1101,37 +1101,37 @@
   "id": "13-I-108",
   "kind": "text",
   "drawn": "A case, start to finish",
-  "screen": "apps/web/components/drawn-work/words13.ts:5",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"A case, start to finish\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-109",
   "kind": "text",
   "drawn": "A cycle is already running in it.",
-  "screen": "apps/web/components/drawn-work/words13.ts:6",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"A cycle is already running in it.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-110",
   "kind": "text",
   "drawn": "A failed load",
-  "screen": "apps/web/components/drawn-work/words13.ts:7",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"A failed load\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-111",
   "kind": "text",
   "drawn": "A set, start to finish",
-  "screen": "apps/web/components/drawn-work/words13.ts:9",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"A set, start to finish\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-112",
@@ -1147,27 +1147,27 @@
   "kind": "text",
   "drawn": "Add, then Enter",
   "screen": "apps/web/components/drawn-work/words13.ts:19",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Add, then Enter\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-114",
   "kind": "text",
   "drawn": "Added",
   "screen": "apps/web/components/drawn-work/words13.ts:20",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Added\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-115",
   "kind": "text",
   "drawn": "Added during the operation",
-  "screen": "apps/web/components/drawn-work/words13.ts:21",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Added during the operation\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (count form)",
+  "status": "built",
+  "backend": "intraop count_added (V1077)",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-116",
@@ -1192,27 +1192,27 @@
   "kind": "text",
   "drawn": "Age is 0 to 130.",
   "screen": "apps/web/components/drawn-work/words13.ts:24",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Age is 0 to 130.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-119",
   "kind": "text",
   "drawn": "Airway",
-  "screen": "apps/web/components/drawn-work/words13.ts:26",
-  "status": "partial",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Airway\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-120",
   "kind": "text",
   "drawn": "Aldrete score (0 to 10)",
-  "screen": "apps/web/components/drawn-work/words13.ts:27",
-  "status": "partial",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Aldrete score (0 to 10)\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-121",
@@ -1246,18 +1246,18 @@
   "kind": "text",
   "drawn": "Already listed.",
   "screen": "apps/web/components/drawn-work/words13.ts:32",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Already listed.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-125",
   "kind": "text",
   "drawn": "Always on",
-  "screen": "apps/web/components/drawn-work/words13.ts:33",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Always on\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-126",
@@ -1272,10 +1272,10 @@
   "id": "13-I-127",
   "kind": "text",
   "drawn": "Anaesthesia end",
-  "screen": "apps/web/components/drawn-work/words13.ts:36",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Anaesthesia end\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-128",
@@ -1290,10 +1290,10 @@
   "id": "13-I-129",
   "kind": "text",
   "drawn": "Anaesthesia start",
-  "screen": "apps/web/components/drawn-work/words13.ts:38",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Anaesthesia start\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-130",
@@ -1308,28 +1308,28 @@
   "id": "13-I-131",
   "kind": "text",
   "drawn": "Another person must do this.",
-  "screen": "apps/web/components/drawn-work/words13.ts:41",
-  "status": "partial",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_maker_checker_denied)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Another person must do this.\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-132",
   "kind": "text",
   "drawn": "Another person releases.",
-  "screen": "apps/web/components/drawn-work/words13.ts:42",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_second_person_required)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Another person releases.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-133",
   "kind": "text",
   "drawn": "Approved: ",
   "screen": "apps/web/components/drawn-work/words13.ts:45",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Approved: \") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-134",
@@ -1344,10 +1344,10 @@
   "id": "13-I-135",
   "kind": "text",
   "drawn": "Asked",
-  "screen": "apps/web/components/drawn-work/words13.ts:48",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Asked\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-136",
@@ -1362,46 +1362,46 @@
   "id": "13-I-137",
   "kind": "text",
   "drawn": "Assistant",
-  "screen": "apps/web/components/drawn-work/words13.ts:51",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Assistant\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-138",
   "kind": "text",
   "drawn": "Attach",
-  "screen": "apps/web/components/drawn-work/words13.ts:52",
-  "status": "partial",
+  "screen": "shared: app/api/operations/proxy/[...segments]/route.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Attach\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-139",
   "kind": "text",
   "drawn": "Attach a file",
-  "screen": "apps/web/components/drawn-work/words13.ts:53",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Attach a file\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-140",
   "kind": "text",
   "drawn": "Attachments",
-  "screen": "apps/web/components/drawn-work/words13.ts:54",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Attachments\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-141",
   "kind": "text",
   "drawn": "Autorisation",
   "screen": "apps/web/components/drawn-work/words13.ts:59",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Autorisation\") found by static scan (may be built through a computed key)"
+  "note": "French word left in the English column of the drawing"
  },
  {
   "id": "13-I-142",
@@ -1434,28 +1434,28 @@
   "id": "13-I-145",
   "kind": "text",
   "drawn": "Blood loss (mL)",
-  "screen": "apps/web/components/drawn-work/words13.ts:70",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Blood loss (mL)\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-146",
   "kind": "text",
   "drawn": "Blood pressure",
-  "screen": "apps/web/components/drawn-work/words13.ts:71",
-  "status": "partial",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Blood pressure\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-147",
   "kind": "text",
   "drawn": "Blood reserved",
-  "screen": "apps/web/components/drawn-work/words13.ts:72",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Blood reserved\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-148",
@@ -1470,10 +1470,10 @@
   "id": "13-I-149",
   "kind": "text",
   "drawn": "Booked and not yet done",
-  "screen": "apps/web/components/drawn-work/words13.ts:79",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Booked and not yet done\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreDrawn.tsx",
+  "status": "built",
+  "backend": "GET M14/cases",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-150",
@@ -1515,10 +1515,10 @@
   "id": "13-I-154",
   "kind": "text",
   "drawn": "Cancel the case",
-  "screen": "apps/web/components/drawn-work/words13.ts:91",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Cancel the case\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+  "status": "built",
+  "backend": "cases/{id}/cancel",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-155",
@@ -1561,45 +1561,45 @@
   "kind": "text",
   "drawn": "Changes to these settings",
   "screen": "apps/web/components/drawn-work/words13.ts:107",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Changes to these settings\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-160",
   "kind": "text",
   "drawn": "Chart over time",
-  "screen": "apps/web/components/drawn-work/words13.ts:108",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Chart over time\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-161",
   "kind": "text",
   "drawn": "Check the blood loss.",
-  "screen": "apps/web/components/drawn-work/words13.ts:110",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Check the blood loss.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-162",
   "kind": "text",
   "drawn": "Check the values.",
-  "screen": "apps/web/components/drawn-work/words13.ts:111",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Check the values.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-163",
   "kind": "text",
   "drawn": "Check this value: ",
   "screen": "apps/web/components/drawn-work/words13.ts:112",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Check this value: \") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-164",
@@ -1614,46 +1614,46 @@
   "id": "13-I-165",
   "kind": "text",
   "drawn": "Choose a file.",
-  "screen": "apps/web/components/drawn-work/words13.ts:115",
-  "status": "partial",
+  "screen": "shared: components/drawn-support/register/text.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Choose a file.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-166",
   "kind": "text",
   "drawn": "Choose at least one packed set.",
-  "screen": "apps/web/components/drawn-work/words13.ts:116",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (start-cycle form)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Choose at least one packed set.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-167",
   "kind": "text",
   "drawn": "Choose what you receive. Changes apply at once.",
-  "screen": "apps/web/components/drawn-work/words13.ts:117",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Choose what you receive. Changes apply a\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-168",
   "kind": "text",
   "drawn": "Chosen at installation; a change needs a second person.",
   "screen": "apps/web/components/drawn-work/words13.ts:118",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Chosen at installation; a change needs a\") found by static scan (may be built through a computed key)"
+  "note": "superseded by the settings_second_person setting (off by default); the panel intro says it"
  },
  {
   "id": "13-I-169",
   "kind": "text",
   "drawn": "Circulating nurse",
-  "screen": "apps/web/components/drawn-work/words13.ts:121",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Circulating nurse\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-170",
@@ -1668,46 +1668,46 @@
   "id": "13-I-171",
   "kind": "text",
   "drawn": "Closure",
-  "screen": "apps/web/components/drawn-work/words13.ts:129",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Closure\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-172",
   "kind": "text",
   "drawn": "Common tasks",
-  "screen": "apps/web/components/drawn-work/words13.ts:130",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Common tasks\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-173",
   "kind": "text",
   "drawn": "Complete check",
-  "screen": "apps/web/components/drawn-work/words13.ts:132",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Complete check\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (checklist)",
+  "status": "built",
+  "backend": "checklist",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-174",
   "kind": "text",
   "drawn": "Completed",
-  "screen": "apps/web/components/drawn-work/words13.ts:133",
-  "status": "partial",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Completed\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-175",
   "kind": "text",
   "drawn": "Condition",
-  "screen": "apps/web/components/drawn-work/words13.ts:136",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Condition\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (return form)",
+  "status": "built",
+  "backend": "set_events.return_condition (V1077)",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-176",
@@ -1722,28 +1722,28 @@
   "id": "13-I-177",
   "kind": "text",
   "drawn": "Confirm it is clean and dry.",
-  "screen": "apps/web/components/drawn-work/words13.ts:139",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirm it is clean and dry.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-178",
   "kind": "text",
   "drawn": "Confirm the allergy check.",
-  "screen": "apps/web/components/drawn-work/words13.ts:142",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirm the allergy check.\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-179",
   "kind": "text",
   "drawn": "Confirm the consent exception",
-  "screen": "apps/web/components/drawn-work/words13.ts:143",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirm the consent exception\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/exception-approvals with note",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-180",
@@ -1758,10 +1758,10 @@
   "id": "13-I-181",
   "kind": "text",
   "drawn": "Confirmed afterwards",
-  "screen": "apps/web/components/drawn-work/words13.ts:146",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Confirmed afterwards\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "approved_at, confirmedLate",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-182",
@@ -1786,9 +1786,9 @@
   "kind": "text",
   "drawn": "Consumables asked from the stock office.",
   "screen": "apps/web/components/drawn-work/words13.ts:149",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Consumables asked from the stock office.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-185",
@@ -1821,19 +1821,19 @@
   "id": "13-I-188",
   "kind": "text",
   "drawn": "Counted",
-  "screen": "apps/web/components/drawn-work/words13.ts:157",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Counted\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (count form)",
+  "status": "built",
+  "backend": "intraop COUNT",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-189",
   "kind": "text",
   "drawn": "Counted at closing",
-  "screen": "apps/web/components/drawn-work/words13.ts:158",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Counted at closing\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-190",
@@ -1965,19 +1965,19 @@
   "id": "13-I-204",
   "kind": "text",
   "drawn": "Do the previous check first.",
-  "screen": "apps/web/components/drawn-work/words13.ts:183",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Do the previous check first.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-205",
   "kind": "text",
   "drawn": "Do today’s test first.",
-  "screen": "apps/web/components/drawn-work/words13.ts:184",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_daily_test_missing)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Do today’s test first.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-206",
@@ -2001,19 +2001,19 @@
   "id": "13-I-208",
   "kind": "text",
   "drawn": "Dose and route",
-  "screen": "apps/web/components/drawn-work/words13.ts:191",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Dose and route\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-209",
   "kind": "text",
   "drawn": "Each register by state, with a printed copy.",
   "screen": "apps/web/components/drawn-work/words13.ts:195",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Each register by state, with a printed c\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-210",
@@ -2028,10 +2028,10 @@
   "id": "13-I-211",
   "kind": "text",
   "drawn": "Emergency consent exception confirmed within",
-  "screen": "apps/web/components/drawn-work/words13.ts:200",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Emergency consent exception confirmed wi\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_consent_exception_confirm_hours; m14_emergency_exceptions.confirm_due_at (V1072)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-212",
@@ -2064,19 +2064,19 @@
   "id": "13-I-215",
   "kind": "text",
   "drawn": "Every point must be confirmed aloud.",
-  "screen": "apps/web/components/drawn-work/words13.ts:214",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Every point must be confirmed aloud.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-216",
   "kind": "text",
   "drawn": "Every point must be confirmed.",
-  "screen": "apps/web/components/drawn-work/words13.ts:215",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Every point must be confirmed.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-217",
@@ -2091,28 +2091,28 @@
   "id": "13-I-218",
   "kind": "text",
   "drawn": "Fail the load",
-  "screen": "apps/web/components/drawn-work/words13.ts:218",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (Release or fail form)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Fail the load\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-219",
   "kind": "text",
   "drawn": "Fasting confirmed",
-  "screen": "apps/web/components/drawn-work/words13.ts:220",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Fasting confirmed\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-220",
   "kind": "text",
   "drawn": "Female",
-  "screen": "apps/web/components/drawn-work/words13.ts:221",
-  "status": "partial",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Female\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-221",
@@ -2127,55 +2127,55 @@
   "id": "13-I-222",
   "kind": "text",
   "drawn": "File downloaded",
-  "screen": "apps/web/components/drawn-work/words13.ts:225",
-  "status": "partial",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"File downloaded\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-223",
   "kind": "text",
   "drawn": "Fill in: ",
-  "screen": "apps/web/components/drawn-work/words13.ts:227",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-work/DrawnKit.tsx (FormDialog required-field message, used by every theatre form)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Fill in: \") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-224",
   "kind": "text",
   "drawn": "Findings",
-  "screen": "apps/web/components/drawn-work/words13.ts:231",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Findings\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-225",
   "kind": "text",
   "drawn": "Findings and steps",
-  "screen": "apps/web/components/drawn-work/words13.ts:232",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Findings and steps\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-226",
   "kind": "text",
   "drawn": "Given by",
-  "screen": "apps/web/components/drawn-work/words13.ts:239",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Given by\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-227",
   "kind": "text",
   "drawn": "Handed over",
-  "screen": "apps/web/components/drawn-work/words13.ts:240",
-  "status": "partial",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Handed over\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-228",
@@ -2190,19 +2190,19 @@
   "id": "13-I-229",
   "kind": "text",
   "drawn": "Heart rate",
-  "screen": "apps/web/components/drawn-work/words13.ts:242",
-  "status": "partial",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Heart rate\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-230",
   "kind": "text",
   "drawn": "Help",
-  "screen": "apps/web/components/drawn-work/words13.ts:245",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Help\") found by static scan (may be built through a computed key)"
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
  },
  {
   "id": "13-I-231",
@@ -2218,18 +2218,18 @@
   "kind": "text",
   "drawn": "History (added to, never edited)",
   "screen": "apps/web/components/drawn-work/words13.ts:251",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"History (added to, never edited)\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-233",
   "kind": "text",
   "drawn": "Holding time (min)",
-  "screen": "apps/web/components/drawn-work/words13.ts:252",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (end of cycle, values card)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Holding time (min)\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-234",
@@ -2244,19 +2244,19 @@
   "id": "13-I-235",
   "kind": "text",
   "drawn": "How this workspace works.",
-  "screen": "apps/web/components/drawn-work/words13.ts:256",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"How this workspace works.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-236",
   "kind": "text",
   "drawn": "I have checked the allergy",
-  "screen": "apps/web/components/drawn-work/words13.ts:258",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"I have checked the allergy\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-237",
@@ -2289,19 +2289,19 @@
   "id": "13-I-240",
   "kind": "text",
   "drawn": "Incision",
-  "screen": "apps/web/components/drawn-work/words13.ts:270",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Incision\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-241",
   "kind": "text",
   "drawn": "Indicator placed inside",
-  "screen": "apps/web/components/drawn-work/words13.ts:272",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Indicator placed inside\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-242",
@@ -2334,10 +2334,10 @@
   "id": "13-I-245",
   "kind": "text",
   "drawn": "Jewellery, dentures and nail polish removed",
-  "screen": "apps/web/components/drawn-work/words13.ts:287",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Jewellery, dentures and nail polish remo\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-246",
@@ -2352,28 +2352,28 @@
   "id": "13-I-247",
   "kind": "text",
   "drawn": "Last cycle",
-  "screen": "apps/web/components/drawn-work/words13.ts:292",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Last cycle\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-248",
   "kind": "text",
   "drawn": "Last food",
-  "screen": "apps/web/components/drawn-work/words13.ts:293",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Last food\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-249",
   "kind": "text",
   "drawn": "Latest activity",
-  "screen": "apps/web/components/drawn-work/words13.ts:294",
-  "status": "partial",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Latest activity\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-250",
@@ -2433,28 +2433,28 @@
   "id": "13-I-256",
   "kind": "text",
   "drawn": "Male",
-  "screen": "apps/web/components/drawn-work/words13.ts:312",
-  "status": "partial",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Male\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-257",
   "kind": "text",
   "drawn": "Medicine or fluid given",
-  "screen": "apps/web/components/drawn-work/words13.ts:319",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Medicine or fluid given\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-258",
   "kind": "text",
   "drawn": "Menu",
-  "screen": "apps/web/components/drawn-work/words13.ts:321",
-  "status": "partial",
+  "screen": "shared: app/workforce/clinical/[screenId]/page.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Menu\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-259",
@@ -2469,19 +2469,19 @@
   "id": "13-I-260",
   "kind": "text",
   "drawn": "Messages you can turn off",
-  "screen": "apps/web/components/drawn-work/words13.ts:323",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Messages you can turn off\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-261",
   "kind": "text",
   "drawn": "Method",
-  "screen": "apps/web/components/drawn-work/words13.ts:324",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Method\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-262",
@@ -2505,10 +2505,10 @@
   "id": "13-I-264",
   "kind": "text",
   "drawn": "More registers",
-  "screen": "apps/web/components/drawn-work/words13.ts:327",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"More registers\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx",
+  "status": "built",
+  "backend": "registers",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-265",
@@ -2559,10 +2559,10 @@
   "id": "13-I-270",
   "kind": "text",
   "drawn": "Next item",
-  "screen": "apps/web/components/drawn-work/words13.ts:342",
-  "status": "partial",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Next item\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-271",
@@ -2586,19 +2586,19 @@
   "id": "13-I-273",
   "kind": "text",
   "drawn": "No consent yet.",
-  "screen": "apps/web/components/drawn-work/words13.ts:345",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Readiness tab, Consent)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"No consent yet.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-274",
   "kind": "text",
   "drawn": "No cycle.",
-  "screen": "apps/web/components/drawn-work/words13.ts:346",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"No cycle.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-275",
@@ -2613,19 +2613,19 @@
   "id": "13-I-276",
   "kind": "text",
   "drawn": "No file.",
-  "screen": "apps/web/components/drawn-work/words13.ts:348",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"No file.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-277",
   "kind": "text",
   "drawn": "No notification.",
-  "screen": "apps/web/components/drawn-work/words13.ts:349",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"No notification.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-278",
@@ -2641,36 +2641,36 @@
   "kind": "text",
   "drawn": "No unsaved change",
   "screen": "apps/web/components/drawn-work/words13.ts:351",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"No unsaved change\") found by static scan (may be built through a computed key)"
+  "note": "mock counter text; the panel says 'Change something first.'"
  },
  {
   "id": "13-I-280",
   "kind": "text",
   "drawn": "None.",
   "screen": "apps/web/components/drawn-work/words13.ts:353",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"None.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-281",
   "kind": "text",
   "drawn": "Not allowed",
-  "screen": "apps/web/components/drawn-work/words13.ts:355",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Not allowed\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-282",
   "kind": "text",
   "drawn": "Not assessed.",
-  "screen": "apps/web/components/drawn-work/words13.ts:356",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Not assessed.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-283",
@@ -2694,10 +2694,10 @@
   "id": "13-I-285",
   "kind": "text",
   "drawn": "Not more than asked.",
-  "screen": "apps/web/components/drawn-work/words13.ts:360",
-  "status": "partial",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Not more than asked.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-286",
@@ -2740,9 +2740,9 @@
   "kind": "text",
   "drawn": "Nothing found.",
   "screen": "apps/web/components/drawn-work/words13.ts:365",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing found.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-291",
@@ -2757,37 +2757,37 @@
   "id": "13-I-292",
   "kind": "text",
   "drawn": "Nothing recorded.",
-  "screen": "apps/web/components/drawn-work/words13.ts:367",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing recorded.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-293",
   "kind": "text",
   "drawn": "Nothing to export.",
   "screen": "apps/web/components/drawn-work/words13.ts:369",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing to export.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-294",
   "kind": "text",
   "drawn": "Nothing to print.",
   "screen": "apps/web/components/drawn-work/words13.ts:370",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing to print.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-295",
   "kind": "text",
   "drawn": "Nothing waiting.",
-  "screen": "apps/web/components/drawn-work/words13.ts:371",
-  "status": "partial",
+  "screen": "shared: components/app-shell/FallbackRoleWidgets.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Nothing waiting.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-296",
@@ -2811,19 +2811,19 @@
   "id": "13-I-298",
   "kind": "text",
   "drawn": "Notification settings",
-  "screen": "apps/web/components/drawn-work/words13.ts:374",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Notification settings\") found by static scan (may be built through a computed key)"
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
  },
  {
   "id": "13-I-299",
   "kind": "text",
   "drawn": "Notifications",
-  "screen": "apps/web/components/drawn-work/words13.ts:64",
-  "status": "partial",
+  "screen": "shared: app/workforce/blood-bank/[screen]/page.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Notifications\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-300",
@@ -2875,9 +2875,9 @@
   "kind": "text",
   "drawn": "Open 24 hours",
   "screen": "apps/web/components/drawn-work/words13.ts:386",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Open 24 hours\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-306",
@@ -2901,10 +2901,10 @@
   "id": "13-I-308",
   "kind": "text",
   "drawn": "Operation record missing.",
-  "screen": "apps/web/components/drawn-work/words13.ts:390",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Operation record missing.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-309",
@@ -2928,37 +2928,37 @@
   "id": "13-I-311",
   "kind": "text",
   "drawn": "Orders after the operation",
-  "screen": "apps/web/components/drawn-work/words13.ts:393",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Orders after the operation\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-312",
   "kind": "text",
   "drawn": "Overdue",
-  "screen": "apps/web/components/drawn-work/words13.ts:396",
-  "status": "partial",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Overdue\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-313",
   "kind": "text",
   "drawn": "Packs dry and intact",
-  "screen": "apps/web/components/drawn-work/words13.ts:402",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Packs dry and intact\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-314",
   "kind": "text",
   "drawn": "Passed today",
-  "screen": "apps/web/components/drawn-work/words13.ts:405",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Passed today\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-315",
@@ -2973,10 +2973,10 @@
   "id": "13-I-316",
   "kind": "text",
   "drawn": "Patient name",
-  "screen": "apps/web/components/drawn-work/words13.ts:408",
-  "status": "partial",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Patient name\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-317",
@@ -2991,10 +2991,10 @@
   "id": "13-I-318",
   "kind": "text",
   "drawn": "Place the indicator.",
-  "screen": "apps/web/components/drawn-work/words13.ts:417",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Place the indicator.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-319",
@@ -3009,10 +3009,10 @@
   "id": "13-I-320",
   "kind": "text",
   "drawn": "Planned anaesthesia",
-  "screen": "apps/web/components/drawn-work/words13.ts:420",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Planned anaesthesia\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-321",
@@ -3027,10 +3027,10 @@
   "id": "13-I-322",
   "kind": "text",
   "drawn": "Preview only: the file is not stored.",
-  "screen": "apps/web/components/drawn-work/words13.ts:427",
-  "status": "partial",
+  "screen": "shared: components/drawn-support/register/text.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Preview only: the file is not stored.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-323",
@@ -3063,10 +3063,10 @@
   "id": "13-I-326",
   "kind": "text",
   "drawn": "Procedure done",
-  "screen": "apps/web/components/drawn-work/words13.ts:435",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Procedure done\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-327",
@@ -3099,10 +3099,10 @@
   "id": "13-I-330",
   "kind": "text",
   "drawn": "Pulse, blood pressure and oxygen over time",
-  "screen": "apps/web/components/drawn-work/words13.ts:441",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Pulse, blood pressure and oxygen over ti\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-331",
@@ -3126,10 +3126,10 @@
   "id": "13-I-333",
   "kind": "text",
   "drawn": "Readiness check",
-  "screen": "apps/web/components/drawn-work/words13.ts:445",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Readiness check\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Readiness tab)",
+  "status": "built",
+  "backend": "readiness reviews",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-334",
@@ -3190,9 +3190,9 @@
   "kind": "text",
   "drawn": "Reason or note",
   "screen": "apps/web/components/drawn-work/words13.ts:453",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Reason or note\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-341",
@@ -3207,19 +3207,19 @@
   "id": "13-I-342",
   "kind": "text",
   "drawn": "Receive, clean, pack, sterilise, check, release, issue.",
-  "screen": "apps/web/components/drawn-work/words13.ts:458",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Receive, clean, pack, sterilise, check, \") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-343",
   "kind": "text",
   "drawn": "Received",
-  "screen": "apps/web/components/drawn-work/words13.ts:459",
-  "status": "partial",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Received\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-344",
@@ -3243,19 +3243,19 @@
   "id": "13-I-346",
   "kind": "text",
   "drawn": "Record number",
-  "screen": "apps/web/components/drawn-work/words13.ts:467",
-  "status": "partial",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Record number\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-347",
   "kind": "text",
   "drawn": "Recorded at each step",
   "screen": "apps/web/components/drawn-work/words13.ts:471",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Recorded at each step\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-348",
@@ -3307,27 +3307,27 @@
   "kind": "text",
   "drawn": "Recovery score to leave (sample)",
   "screen": "apps/web/components/drawn-work/words13.ts:479",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Recovery score to leave (sample)\") found by static scan (may be built through a computed key)"
+  "note": "drawing sample marker; real values come from the M14 settings"
  },
  {
   "id": "13-I-354",
   "kind": "text",
   "drawn": "Reference",
   "screen": "apps/web/components/drawn-work/words13.ts:480",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Reference\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-355",
   "kind": "text",
   "drawn": "Refused a change by ",
   "screen": "apps/web/components/drawn-work/words13.ts:483",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Refused a change by \") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-356",
@@ -3351,19 +3351,19 @@
   "id": "13-I-358",
   "kind": "text",
   "drawn": "Released by",
-  "screen": "apps/web/components/drawn-work/words13.ts:388",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (cycle card)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Released by\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-359",
   "kind": "text",
   "drawn": "Reports",
-  "screen": "apps/web/components/drawn-work/words13.ts:496",
-  "status": "partial",
+  "screen": "shared: app/workforce/blood-bank/[screen]/page.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Reports\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-360",
@@ -3396,10 +3396,10 @@
   "id": "13-I-363",
   "kind": "text",
   "drawn": "Results seen",
-  "screen": "apps/web/components/drawn-work/words13.ts:504",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Results seen\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-364",
@@ -3451,18 +3451,18 @@
   "kind": "text",
   "drawn": "Rule",
   "screen": "apps/web/components/drawn-work/words13.ts:513",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Rule\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-370",
   "kind": "text",
   "drawn": "Rules",
-  "screen": "apps/web/components/drawn-work/words13.ts:514",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Sterilisation, safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Rules\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-371",
@@ -3478,9 +3478,9 @@
   "kind": "text",
   "drawn": "Sample values.",
   "screen": "apps/web/components/drawn-work/words13.ts:520",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sample values.\") found by static scan (may be built through a computed key)"
+  "note": "drawing sample marker; real values come from the M14 settings"
  },
  {
   "id": "13-I-373",
@@ -3513,46 +3513,46 @@
   "id": "13-I-376",
   "kind": "text",
   "drawn": "Say which piece.",
-  "screen": "apps/web/components/drawn-work/words13.ts:524",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Say which piece.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (return form)",
+  "status": "built",
+  "backend": "m14_cssd_say_which_piece",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-377",
   "kind": "text",
   "drawn": "Say why you are changing it.",
   "screen": "apps/web/components/drawn-work/words13.ts:525",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Say why you are changing it.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-378",
   "kind": "text",
   "drawn": "Score 9 or more is needed (sample rule).",
   "screen": "apps/web/components/drawn-work/words13.ts:526",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Score 9 or more is needed (sample rule).\") found by static scan (may be built through a computed key)"
+  "note": "drawing sample marker; real values come from the M14 settings"
  },
  {
   "id": "13-I-379",
   "kind": "text",
   "drawn": "Scrub and circulating are two people.",
-  "screen": "apps/web/components/drawn-work/words13.ts:527",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Scrub and circulating are two people.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Name the team form)",
+  "status": "built",
+  "backend": "M14Service.requireTwoNurses + V1073 trigger",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-380",
   "kind": "text",
   "drawn": "Scrub nurse",
-  "screen": "apps/web/components/drawn-work/words13.ts:528",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Scrub nurse\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-381",
@@ -3630,19 +3630,19 @@
   "id": "13-I-389",
   "kind": "text",
   "drawn": "Sex",
-  "screen": "apps/web/components/drawn-work/words13.ts:552",
-  "status": "partial",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sex\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-390",
   "kind": "text",
   "drawn": "Shown in your notifications.",
-  "screen": "apps/web/components/drawn-work/words13.ts:554",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Shown in your notifications.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-391",
@@ -3666,46 +3666,46 @@
   "id": "13-I-393",
   "kind": "text",
   "drawn": "Sign in with your staff ID and PIN.",
-  "screen": "apps/web/components/drawn-work/words13.ts:558",
-  "status": "partial",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sign in with your staff ID and PIN.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-394",
   "kind": "text",
   "drawn": "Sign out is not done.",
-  "screen": "apps/web/components/drawn-work/words13.ts:561",
-  "status": "partial",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_gate_sign_out_not_complete)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sign out is not done.\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-395",
   "kind": "text",
   "drawn": "Sign record",
-  "screen": "apps/web/components/drawn-work/words13.ts:562",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sign record\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx",
+  "status": "built",
+  "backend": "POST operative-notes/{id}/sign (V1077)",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-396",
   "kind": "text",
   "drawn": "Site marked or not applicable",
-  "screen": "apps/web/components/drawn-work/words13.ts:566",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Site marked or not applicable\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-397",
   "kind": "text",
   "drawn": "Solid: pulse. Long dashes: systolic pressure. Dots: oxygen.",
-  "screen": "apps/web/components/drawn-work/words13.ts:567",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Solid: pulse. Long dashes: systolic pres\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-398",
@@ -3756,10 +3756,10 @@
   "id": "13-I-403",
   "kind": "text",
   "drawn": "Started by",
-  "screen": "apps/web/components/drawn-work/words13.ts:578",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (cycle card)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Started by\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-404",
@@ -3792,10 +3792,10 @@
   "id": "13-I-407",
   "kind": "text",
   "drawn": "Sterile set reserved",
-  "screen": "apps/web/components/drawn-work/words13.ts:584",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sterile set reserved\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (summary missing list)",
+  "status": "built",
+  "backend": "cases/{id}/sets",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-408",
@@ -3811,9 +3811,9 @@
   "kind": "text",
   "drawn": "Sterile shelf life (sample)",
   "screen": "apps/web/components/drawn-work/words13.ts:587",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sterile shelf life (sample)\") found by static scan (may be built through a computed key)"
+  "note": "drawing sample marker; real values come from the M14 settings"
  },
  {
   "id": "13-I-410",
@@ -3873,19 +3873,19 @@
   "id": "13-I-416",
   "kind": "text",
   "drawn": "Sterility has expired.",
-  "screen": "apps/web/components/drawn-work/words13.ts:596",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Sterility has expired.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_set_not_sterile)",
+  "status": "built",
+  "backend": "m14_cssd_set_expired (V1071 split)",
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-417",
   "kind": "text",
   "drawn": "Stock requests",
-  "screen": "apps/web/components/drawn-work/words13.ts:399",
-  "status": "partial",
+  "screen": "shared: app/workforce/clinical/[screenId]/page.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Stock requests\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-418",
@@ -3918,10 +3918,10 @@
   "id": "13-I-421",
   "kind": "text",
   "drawn": "Temperature (°C)",
-  "screen": "apps/web/components/drawn-work/words13.ts:608",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (values card)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Temperature (°C)\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-422",
@@ -3954,46 +3954,46 @@
   "id": "13-I-425",
   "kind": "text",
   "drawn": "The count does not match the set list: ",
-  "screen": "apps/web/components/drawn-work/words13.ts:613",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The count does not match the set list: \") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
  },
  {
   "id": "13-I-426",
   "kind": "text",
   "drawn": "The counts are missing or wrong.",
-  "screen": "apps/web/components/drawn-work/words13.ts:614",
-  "status": "partial",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_counts_incomplete)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The counts are missing or wrong.\") found by static scan (may be built through a computed key)"
+  "note": "built 2026-12-19 round 3c"
  },
  {
   "id": "13-I-427",
   "kind": "text",
   "drawn": "The date is past.",
-  "screen": "apps/web/components/drawn-work/words13.ts:615",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The date is past.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (schedule)",
+  "status": "built",
+  "backend": "client check; planned cases only",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-428",
   "kind": "text",
   "drawn": "The patient is not ready.",
-  "screen": "apps/web/components/drawn-work/words13.ts:617",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The patient is not ready.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (checklist)",
+  "status": "built",
+  "backend": "V082 phase state",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-429",
   "kind": "text",
   "drawn": "The room is taken at that time.",
-  "screen": "apps/web/components/drawn-work/words13.ts:618",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"The room is taken at that time.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_room_turnover_conflict)",
+  "status": "built",
+  "backend": "m14_room_turnover_conflict",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-430",
@@ -4035,46 +4035,46 @@
   "id": "13-I-434",
   "kind": "text",
   "drawn": "These cannot be switched off.",
-  "screen": "apps/web/components/drawn-work/words13.ts:626",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Sterilisation, safety rules)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"These cannot be switched off.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-435",
   "kind": "text",
   "drawn": "This load cannot be released: fail it.",
-  "screen": "apps/web/components/drawn-work/words13.ts:627",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_indicator_failed)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"This load cannot be released: fail it.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-436",
   "kind": "text",
   "drawn": "This machine is out of service.",
-  "screen": "apps/web/components/drawn-work/words13.ts:628",
-  "status": "partial",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_steriliser_out_of_service)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"This machine is out of service.\") found by static scan (may be built through a computed key)"
+  "note": "wired 2026-12-19 word pass"
  },
  {
   "id": "13-I-437",
   "kind": "text",
   "drawn": "This will be recorded.",
   "screen": "apps/web/components/drawn-work/words13.ts:629",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"This will be recorded.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-438",
   "kind": "text",
   "drawn": "Tick the confirmation.",
   "screen": "apps/web/components/drawn-work/words13.ts:631",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Tick the confirmation.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-439",
@@ -4098,10 +4098,10 @@
   "id": "13-I-441",
   "kind": "text",
   "drawn": "Times must be in order.",
-  "screen": "apps/web/components/drawn-work/words13.ts:636",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Times must be in order.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
  },
  {
   "id": "13-I-442",
@@ -4116,10 +4116,10 @@
   "id": "13-I-443",
   "kind": "text",
   "drawn": "To be confirmed",
-  "screen": "apps/web/components/drawn-work/words13.ts:638",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"To be confirmed\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "confirm_due_at",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-444",
@@ -4134,10 +4134,10 @@
   "id": "13-I-445",
   "kind": "text",
   "drawn": "To confirm",
-  "screen": "apps/web/components/drawn-work/words13.ts:640",
-  "status": "partial",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"To confirm\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-446",
@@ -4188,28 +4188,28 @@
   "id": "13-I-451",
   "kind": "text",
   "drawn": "Urgent messages",
-  "screen": "apps/web/components/drawn-work/words13.ts:652",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Urgent messages\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-452",
   "kind": "text",
   "drawn": "Urgent ones cannot be turned off.",
-  "screen": "apps/web/components/drawn-work/words13.ts:653",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Urgent ones cannot be turned off.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-453",
   "kind": "text",
   "drawn": "Urgent: cannot be turned off.",
-  "screen": "apps/web/components/drawn-work/words13.ts:654",
-  "status": "partial",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Urgent: cannot be turned off.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-454",
@@ -4224,19 +4224,19 @@
   "id": "13-I-455",
   "kind": "text",
   "drawn": "Usual duration, used to find room clashes.",
-  "screen": "apps/web/components/drawn-work/words13.ts:657",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Usual duration, used to find room clashe\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (procedure form hint)",
+  "status": "built",
+  "backend": "m14_config_entries.usual_minutes (V1072)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-456",
   "kind": "text",
   "drawn": "Usual minutes",
-  "screen": "apps/web/components/drawn-work/words13.ts:658",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Usual minutes\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (procedure entries) + M14Workbench booking end",
+  "status": "built",
+  "backend": "m14_config_entries.usual_minutes (V1072)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-457",
@@ -4251,19 +4251,19 @@
   "id": "13-I-458",
   "kind": "text",
   "drawn": "Verification code",
-  "screen": "apps/web/components/drawn-work/words13.ts:661",
-  "status": "partial",
+  "screen": "shared: app/ui/catalog/identity-contracts.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Verification code\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-459",
   "kind": "text",
   "drawn": "Visibly clean and dry",
-  "screen": "apps/web/components/drawn-work/words13.ts:662",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Visibly clean and dry\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-460",
@@ -4296,28 +4296,28 @@
   "id": "13-I-463",
   "kind": "text",
   "drawn": "Waiting by area",
-  "screen": "apps/web/components/drawn-work/words13.ts:664",
-  "status": "partial",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Waiting by area\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-464",
   "kind": "text",
   "drawn": "Waiting for me",
-  "screen": "apps/web/components/drawn-work/words13.ts:667",
-  "status": "partial",
+  "screen": "shared: app/workforce/hr/waiting/page.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Waiting for me\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-465",
   "kind": "text",
   "drawn": "Ward readiness check",
-  "screen": "apps/web/components/drawn-work/words13.ts:669",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Ward readiness check\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (summary missing list)",
+  "status": "built",
+  "backend": "readiness reviews",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-466",
@@ -4333,9 +4333,9 @@
   "kind": "text",
   "drawn": "Weekly",
   "screen": "apps/web/components/drawn-work/words13.ts:194",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Weekly\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-468",
@@ -4360,9 +4360,9 @@
   "kind": "text",
   "drawn": "What and from where",
   "screen": "apps/web/components/drawn-work/words13.ts:675",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"What and from where\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-471",
@@ -4377,10 +4377,10 @@
   "id": "13-I-472",
   "kind": "text",
   "drawn": "What was explained, or why the exception",
-  "screen": "apps/web/components/drawn-work/words13.ts:677",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"What was explained, or why the exception\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exception)",
+  "status": "built",
+  "backend": "exceptions rationale",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-473",
@@ -4405,117 +4405,117 @@
   "kind": "text",
   "drawn": "Where",
   "screen": "apps/web/components/drawn-work/words13.ts:680",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Where\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-476",
   "kind": "text",
   "drawn": "Whole numbers only.",
-  "screen": "apps/web/components/drawn-work/words13.ts:684",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Whole numbers only.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (usual minutes check)",
+  "status": "built",
+  "backend": "client check; service invalid_usual_minutes",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-477",
   "kind": "text",
   "drawn": "Whole quantities above zero.",
   "screen": "apps/web/components/drawn-work/words13.ts:685",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Whole quantities above zero.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-478",
   "kind": "text",
   "drawn": "Work waiting",
-  "screen": "apps/web/components/drawn-work/words13.ts:686",
-  "status": "partial",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Work waiting\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-479",
   "kind": "text",
   "drawn": "Wristband matches the record",
-  "screen": "apps/web/components/drawn-work/words13.ts:687",
-  "status": "partial",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Wristband matches the record\") found by static scan (may be built through a computed key)"
+  "note": "computed key"
  },
  {
   "id": "13-I-480",
   "kind": "text",
   "drawn": "Write the pressure as 120/80.",
-  "screen": "apps/web/components/drawn-work/words13.ts:689",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Write the pressure as 120/80.\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (anaesthesia reading)",
+  "status": "built",
+  "backend": "client check",
+  "note": "built 2026-12-19 round 3e"
  },
  {
   "id": "13-I-481",
   "kind": "text",
   "drawn": "Yes",
   "screen": "apps/web/components/drawn-work/words13.ts:694",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Yes\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-482",
   "kind": "text",
   "drawn": "You are offline",
-  "screen": "apps/web/components/drawn-work/words13.ts:695",
-  "status": "partial",
+  "screen": "shared: components/allergies/allergy-i18n.ts",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"You are offline\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-483",
   "kind": "text",
   "drawn": "You are signed out",
-  "screen": "apps/web/components/drawn-work/words13.ts:696",
-  "status": "partial",
+  "screen": "shared: app/workforce/clinical/SharedOps001Workspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"You are signed out\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-484",
   "kind": "text",
   "drawn": "You can read these settings. Your job cannot change them.",
-  "screen": "apps/web/components/drawn-work/words13.ts:697",
-  "status": "partial",
+  "screen": "shared: components/dashboards/triage/emergency/EdScreens.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"You can read these settings. Your job ca\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-485",
   "kind": "text",
   "drawn": "Your confirmation",
-  "screen": "apps/web/components/drawn-work/words13.ts:699",
-  "status": "partial",
-  "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Your confirmation\") found by static scan (may be built through a computed key)"
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "m14_emergency_exceptions.approval_note (V1072)",
+  "note": "built 2026-12-19 round 3b"
  },
  {
   "id": "13-I-486",
   "kind": "text",
   "drawn": "Your job cannot open this page.",
-  "screen": "apps/web/components/drawn-work/words13.ts:700",
-  "status": "partial",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Your job cannot open this page.\") found by static scan (may be built through a computed key)"
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
  },
  {
   "id": "13-I-487",
   "kind": "text",
   "drawn": "Zero or more.",
   "screen": "apps/web/components/drawn-work/words13.ts:701",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"Zero or more.\") found by static scan (may be built through a computed key)"
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
  },
  {
   "id": "13-I-488",
@@ -4558,9 +4558,9 @@
   "kind": "text",
   "drawn": "unsaved change(s)",
   "screen": "apps/web/components/drawn-work/words13.ts:649",
-  "status": "partial",
+  "status": "dead",
   "backend": "M14 (gated, Issue #71)",
-  "note": "word in words13.ts dictionary; no component call w(\"unsaved change(s)\") found by static scan (may be built through a computed key)"
+  "note": "mock counter text; the panel says 'Unsaved changes'"
  },
  {
   "id": "13-I-493",

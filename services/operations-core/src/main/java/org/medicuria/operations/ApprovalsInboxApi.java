@@ -28,4 +28,9 @@ public final class ApprovalsInboxApi {
  public ResponseEntity<Map<String,Object>> firstSignature(@PathVariable UUID itemId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){
   return ok(two.firstSignature(admission.requireAuthoritativeGrant(jwt),itemId,body));
  }
+
+ @GetMapping("/api/v1/operations/governance/decisions")
+ public ResponseEntity<Map<String,Object>> decisions(@RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@AuthenticationPrincipal Jwt jwt){
+  return ok(inbox.decisions(admission.requireAuthoritativeGrant(jwt),from,to));
+ }
 }

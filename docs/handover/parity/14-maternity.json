@@ -40,9 +40,9 @@
   "kind": "page",
   "drawn": "Pregnancy page: crumb, G/P/due header, Admit in labour, Open labour, Antenatal card, risk alert",
   "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~280",
-  "status": "partial",
+  "status": "done",
   "backend": "GET pregnancies, visits",
-  "note": "Antenatal card printout not built (print list only)"
+  "note": "Antenatal card printout built: Background card > Antenatal card prints the pregnancy on the letterhead (MaternityDrawn.tsx:270). Re-checked 19 Dec."
  },
  {
   "id": "m.anc.background",

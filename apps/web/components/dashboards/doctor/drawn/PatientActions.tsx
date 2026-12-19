@@ -50,7 +50,7 @@ const T={
   required:"Required",badDate:"Enter a past date.",badAge:"Enter a whole number of years (0 to 130).",
   recordTitle:"Open the health record",openRecord:"Open health record",recordNote:"The care chart opens on this patient. The address carries no identifier.",
   emergencyTitle:"Emergency access",perms:"Access needed",noPerms:"Your account may not ask for emergency access at this hospital.",permsFailed:"The emergency permissions could not be read.",
-  reason:"What you need and why (at least 10 characters)",pinAgain:"Your PIN again",pinShort:"Enter your PIN again (at least 4 digits).",pinNc:"Not connected: PIN re-check service.",review:"Privacy officer review (what the officer sees)",justified:"Justified",question:"Question it",reviewNc:"Your own emergency accesses and their review. Nobody reviews their own access: the privacy officer decides in the access review screen.",reviewPending:"Waiting for review",reviewDue:"Review due",reviewFailed:"Your emergency access history could not be read.",reviewNone:"You have no emergency access on record.",concerned:"Patient concerned",ack:"I understand this is recorded under my name",
+  reason:"What you need and why (at least 10 characters)",pinAgain:"Your PIN again",pinShort:"Enter your PIN again (at least 4 digits).",pinNc:"Checked by the sign-in service; wrong PINs count towards locking your account.",pinWrong:"Wrong PIN. Nothing was opened.",pinLocked:"Too many wrong PINs: your account is locked. Sign in again or ask an administrator.",pinDown:"The PIN cannot be checked now. Nothing was opened.",review:"Privacy officer review (what the officer sees)",justified:"Justified",question:"Question it",reviewNc:"Your own emergency accesses and their review. Nobody reviews their own access: the privacy officer decides in the access review screen.",reviewPending:"Waiting for review",reviewDue:"Review due",reviewFailed:"Your emergency access history could not be read.",reviewNone:"You have no emergency access on record.",concerned:"Patient concerned",ack:"I understand this is recorded under my name",
   activate:"Open record now",confirm:"Activate emergency access on your own account? It is recorded and reviewed afterwards.",confirmYes:"Yes, activate",
   activated:"Emergency access is active for a short time. It is recorded and will be reviewed."},
  fr:{patient:"Patient",choose:"Choisissez un patient",noPatients:"Aucun patient n’est affiché sur la page. Recherchez d’abord le patient, puis rouvrez ceci.",cancel:"Annuler",
@@ -71,7 +71,7 @@ const T={
   required:"Obligatoire",badDate:"Saisissez une date passée.",badAge:"Saisissez un nombre entier d’années (0 à 130).",
   recordTitle:"Ouvrir le dossier de santé",openRecord:"Ouvrir le dossier de santé",recordNote:"Le dossier de soins s’ouvre sur ce patient. L’adresse ne contient aucun identifiant.",
   emergencyTitle:"Accès d’urgence",perms:"Accès nécessaire",noPerms:"Votre compte ne peut pas demander d’accès d’urgence dans cet hôpital.",permsFailed:"Les autorisations d’urgence n’ont pas pu être lues.",
-  reason:"Ce dont vous avez besoin et pourquoi (10 caractères minimum)",pinAgain:"Votre code PIN à nouveau",pinShort:"Saisissez à nouveau votre code PIN (au moins 4 chiffres).",pinNc:"Pas encore relié : service de revérification du code PIN.",review:"Revue du délégué à la protection des données (ce qu’il voit)",justified:"Justifié",question:"Le contester",reviewNc:"Vos propres accès d’urgence et leur revue. Personne ne revoit son propre accès : le délégué décide dans l’écran de revue des accès.",reviewPending:"En attente de revue",reviewDue:"Revue attendue avant",reviewFailed:"Votre historique d’accès d’urgence n’a pas pu être lu.",reviewNone:"Aucun accès d’urgence enregistré à votre nom.",concerned:"Patient concerné",ack:"Je comprends que ceci est enregistré à mon nom",
+  reason:"Ce dont vous avez besoin et pourquoi (10 caractères minimum)",pinAgain:"Votre code PIN à nouveau",pinShort:"Saisissez à nouveau votre code PIN (au moins 4 chiffres).",pinNc:"Vérifié par le service de connexion ; les codes erronés comptent pour le verrouillage de votre compte.",pinWrong:"Code PIN erroné. Rien n’a été ouvert.",pinLocked:"Trop de codes PIN erronés : votre compte est verrouillé. Reconnectez-vous ou demandez à un administrateur.",pinDown:"Le code PIN ne peut pas être vérifié pour le moment. Rien n’a été ouvert.",review:"Revue du délégué à la protection des données (ce qu’il voit)",justified:"Justifié",question:"Le contester",reviewNc:"Vos propres accès d’urgence et leur revue. Personne ne revoit son propre accès : le délégué décide dans l’écran de revue des accès.",reviewPending:"En attente de revue",reviewDue:"Revue attendue avant",reviewFailed:"Votre historique d’accès d’urgence n’a pas pu être lu.",reviewNone:"Aucun accès d’urgence enregistré à votre nom.",concerned:"Patient concerné",ack:"Je comprends que ceci est enregistré à mon nom",
   activate:"Ouvrir le dossier maintenant",confirm:"Activer un accès d’urgence sur votre propre compte ? Il est enregistré puis revu.",confirmYes:"Oui, activer",
   activated:"L’accès d’urgence est actif pour une courte durée. Il est enregistré et sera revu."}
 } as const;
@@ -225,18 +225,18 @@ export function RecordDrawer({lang,patients,onClose}:{lang:Lang;patients:readonl
 export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patients:readonly Choice[];onClose:()=>void;onDone:(m:string)=>void}){
  const t:W=T[lang];
  const [perms,setPerms]=useState<string[]|null|"failed">(null);
- const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false);
+ const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false),[pin,setPin]=useState("");
  const [confirming,setConfirming]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  type Mine={grant_id:string;reason:string;granted_at:string;review_status:string|null;review_deadline:string|null;review_note:string|null};
  const [mine,setMine]=useState<Mine[]|null|"failed">(null);
  // Own emergency accesses only: without REVIEW the server returns the caller's rows (actor_id = me).
  useEffect(()=>{let live=true;void accessCall<{items:Mine[]}>("GET","break-glass",{base:SCREENS}).then(r=>{if(live)setMine(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
  useEffect(()=>{let live=true;void accessCall<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(live)setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
-  const ok=picked.length>0&&reason.trim().length>=10&&ack;
+  const ok=picked.length>0&&reason.trim().length>=10&&ack&&pin.length>=4;
  const activate=async()=>{setBusy(true);setError("");
-  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:patient||undefined,acknowledged:true}});
-  setBusy(false);setConfirming(false);
-  if(!r.ok){setError(refusal(lang,r.code));return;}
+  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:patient||undefined,acknowledged:true,pin}});
+  setBusy(false);setConfirming(false);setPin("");
+  if(!r.ok){setError(r.code==="pin_refused"||r.code==="pin_required"?t.pinWrong:r.code==="pin_locked"?t.pinLocked:r.code==="pin_check_unavailable"?t.pinDown:refusal(lang,r.code));return;}
   onDone(t.activated);onClose();};
  return <Drawer title={t.emergencyTitle} onClose={onClose} lang={lang}>
   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();if(ok)setConfirming(true);else setError(T[lang].invalid);}}>
@@ -247,7 +247,7 @@ export function EmergencyDrawer({lang,patients,onClose,onDone}:{lang:Lang;patien
    </fieldset>
    <div className={cx.full}><PatientSelect id="pa-e-patient" label={t.concerned} value={patient} onChange={setPatient} patients={patients} t={t}/></div>
    <div className={cx.full}><Field label={t.reason+" *"} id="pa-e-reason"><textarea id="pa-e-reason" className={cx.in} minLength={10} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></div>
-   <div className={cx.full}><Field label={t.pinAgain} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" disabled aria-describedby="pa-e-pin-nc" value=""/></Field>
+   <div className={cx.full}><Field label={t.pinAgain+" *"} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
     <p id="pa-e-pin-nc">{t.pinNc}</p></div>
    <label className={cx.full}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>
    <div className={cx.full}><Err text={error}/>

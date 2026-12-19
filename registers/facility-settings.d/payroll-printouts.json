@@ -97,8 +97,8 @@
  {
   "key": "cnps_pension_employee_bp",
   "module": "M24",
-  "labelEn": "CNPS pension, employee share, in hundredths of a percent",
-  "labelFr": "Pension CNPS, part salariale, en centièmes de pour cent",
+  "labelEn": "CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -111,13 +111,13 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS old-age pension 4.2 % employee (needs the accountant's confirmation)."
+  "basis": "CNPS old-age pension, employee share 4.2 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it."
  },
  {
   "key": "cnps_pension_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS pension, employer share, in hundredths of a percent",
-  "labelFr": "Pension CNPS, part patronale, en centièmes de pour cent",
+  "labelEn": "CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -130,13 +130,13 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS old-age pension 4.2 % employer."
+  "basis": "CNPS old-age pension, employer share 4.2 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it."
  },
  {
   "key": "cnps_family_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS family allowances, employer, in hundredths of a percent",
-  "labelFr": "Prestations familiales CNPS, employeur, en centièmes de pour cent",
+  "labelEn": "CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 700,
   "min": 0,
@@ -149,13 +149,13 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS family benefits 7 % (general scheme)."
+  "basis": "CNPS family allowances, employer 7 % (Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it."
  },
  {
   "key": "cnps_accident_employer_bp",
   "module": "M24",
-  "labelEn": "CNPS work accident risk, employer, in hundredths of a percent",
-  "labelFr": "Risques professionnels CNPS, employeur, en centièmes de pour cent",
+  "labelEn": "CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)",
+  "labelFr": "Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
   "type": "INTEGER",
   "default": 175,
   "min": 0,
@@ -168,7 +168,7 @@
   "permission": "m24:roster_manage",
   "effect": "immediate",
   "clinical": false,
-  "basis": "CNPS group A risk rate 1.75 %; a hospital's group may differ."
+  "basis": "CNPS work injury, employer 1.75 % (lowest risk group, Cameroon CNPS law). Legal default; confirm with your accountant. Administrators can change it."
  },
  {
   "key": "cnps_ceiling",

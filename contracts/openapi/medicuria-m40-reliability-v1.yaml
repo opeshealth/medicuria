@@ -2218,6 +2218,7 @@ x-permissions:
   - m40:server_health_read
   - m40:service_manage
   - m40:signal_report
+  - m40:support_request
   - m40:telemetry_ingest
   - m40:telemetry_read
   checker:

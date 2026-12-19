@@ -352,7 +352,7 @@
   "/api/v1/clinical/lab/orders": {
    "get": {
     "operationId": "listLabOrders",
-    "summary": "Latest orders of the facility",
+    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -493,7 +493,7 @@
   "/api/v1/clinical/lab/orders/status/{status}": {
    "get": {
     "operationId": "listLabOrdersByStatus",
-    "summary": "Orders in one derived status",
+    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -542,7 +542,7 @@
   "/api/v1/clinical/lab/patients/{id}/orders": {
    "get": {
     "operationId": "listLabOrdersOfPatient",
-    "summary": "Orders of one patient",
+    "summary": "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [

@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: Medicuria administration record attachments and corrections (drawing 15)
+  version: 1.0.0
+  description: >
+    Every record page of drawing 15 (Administration and IT) has an Attachments card with Attach, a "Correct details" button and a
+    History that is added to, never edited. A record is named by its register code (the drawn page, e.g. accounts, roles, locations)
+    and its own opaque reference. Rows are append-only (V1240, FORCE RLS); each write also writes an outbox row with opaque ids only,
+    in the same transaction. Every write takes a commandId; a retry returns the same row (200, replayed=true). The largest file is the
+    facility setting M31 admin_attachment_max_bytes (default 5 MiB). Permissions - read m31:read, attach m31:create, correct m31:amend.
+servers:
+  - url: /api/v1/operations
+paths:
+  /admin-records/{register}/{ref}:
+    parameters: [{$ref: '#/components/parameters/Register'}, {$ref: '#/components/parameters/Ref'}]
+    get:
+      operationId: readAdminRecordTrail
+      responses:
+        '200': {description: Attachments and corrections newest first, content: {application/json: {schema: {$ref: '#/components/schemas/Trail'}}}}
+        '400': {description: invalid_admin_record}
+        '403': {description: permission missing}
+  /admin-records/{register}/{ref}/attachments:
+    parameters: [{$ref: '#/components/parameters/Register'}, {$ref: '#/components/parameters/Ref'}]
+    post:
+      operationId: attachToAdminRecord
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewAttachment'}}}
+      responses:
+        '201': {description: Attached, content: {application/json: {schema: {$ref: '#/components/schemas/Attachment'}}}}
+        '200': {description: Same commandId again, content: {application/json: {schema: {$ref: '#/components/schemas/Attachment'}}}}
+        '400': {description: invalid_admin_record, attachment_too_large or content_digest_mismatch}
+        '404': {description: not_found (the withdrawn attachment is not on this record)}
+        '409': {description: idempotency_collision}
+  /admin-records/{register}/{ref}/attachments/{attachment}:
+    parameters:
+      - {$ref: '#/components/parameters/Register'}
+      - {$ref: '#/components/parameters/Ref'}
+      - {name: attachment, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: downloadAdminRecordAttachment
+      responses:
+        '200': {description: The file as attached, content: {application/octet-stream: {schema: {type: string, contentEncoding: binary}}}}
+        '404': {description: not_found}
+  /admin-records/{register}/{ref}/corrections:
+    parameters: [{$ref: '#/components/parameters/Register'}, {$ref: '#/components/parameters/Ref'}]
+    post:
+      operationId: correctAdminRecord
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewCorrection'}}}
+      responses:
+        '201': {description: Correction recorded, content: {application/json: {schema: {$ref: '#/components/schemas/Correction'}}}}
+        '200': {description: Same commandId again, content: {application/json: {schema: {$ref: '#/components/schemas/Correction'}}}}
+        '400': {description: invalid_admin_record or reason_required}
+        '409': {description: idempotency_collision}
+  /admin-registers/{register}/steps:
+    parameters: [{$ref: '#/components/parameters/Register'}]
+    get:
+      operationId: listAdminRegisterSteps
+      description: Every drawn step recorded on this register, newest first (at most 500). Registers - reviews, emergency, devices, fleet, integration.
+      responses:
+        '200': {description: Steps, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Step'}}}}}
+        '404': {description: not_found (no drawn step of this register is recorded here)}
+  /admin-registers/{register}/{ref}/steps:
+    parameters: [{$ref: '#/components/parameters/Register'}, {$ref: '#/components/parameters/Ref'}]
+    post:
+      operationId: recordAdminRegisterStep
+      description: >
+        One drawn step with no module service (V1241). Catalogue - reviews start/keep, emergency close, devices fix/diag/off, fleet
+        qual/move/done, integration hold. The step must start from the record's current state (its latest step, or currentState when none);
+        a reason is required where drawn; keep and close refuse the person whose record it is; fleet done needs a second person when the M31
+        setting admin_step_second_person is 1 (off by default). m31:amend.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewStep'}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}}
+        '200': {description: Same commandId again, content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}}
+        '400': {description: reason_required or invalid_admin_record}
+        '403': {description: self_review_denied or permission missing}
+        '404': {description: not_found (unknown register or step)}
+        '409': {description: invalid_transition, second_person_required or idempotency_collision}
+components:
+  parameters:
+    Register: {name: register, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9-]{1,47}$'}}
+    Ref: {name: ref, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._:|-]{1,120}$'}}
+  schemas:
+    NewAttachment:
+      type: object
+      required: [commandId, fileName, contentBase64]
+      properties:
+        commandId: {type: string, format: uuid}
+        fileName: {type: string, maxLength: 200}
+        contentType: {type: string, maxLength: 100}
+        contentBase64: {type: string, contentEncoding: base64}
+        contentSha256: {type: string, pattern: '^[a-fA-F0-9]{64}$'}
+        withdraws: {type: [string, 'null'], format: uuid, description: An earlier attachment of the same record that this one withdraws}
+        note: {type: [string, 'null'], maxLength: 300}
+    Attachment:
+      type: object
+      properties:
+        attachmentId: {type: string, format: uuid}
+        fileName: {type: string}
+        contentType: {type: string}
+        sizeBytes: {type: integer}
+        contentSha256: {type: string}
+        withdraws: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+        attachedBy: {type: string, format: uuid}
+        attachedAt: {type: string, format: date-time}
+        replayed: {type: boolean}
+    NewCorrection:
+      type: object
+      required: [commandId, corrected, reason]
+      properties:
+        commandId: {type: string, format: uuid}
+        corrected: {type: object, maxProperties: 40, additionalProperties: {type: string, maxLength: 500}}
+        reason: {type: string, minLength: 5, maxLength: 500}
+    Correction:
+      type: object
+      properties:
+        correctionId: {type: string, format: uuid}
+        corrected: {type: object, additionalProperties: {type: string}}
+        reason: {type: string}
+        correctedBy: {type: string, format: uuid}
+        correctedAt: {type: string, format: date-time}
+        replayed: {type: boolean}
+    NewStep:
+      type: object
+      required: [commandId, step]
+      properties:
+        commandId: {type: string, format: uuid}
+        step: {type: string, pattern: '^[a-z][a-z0-9_]{1,23}$'}
+        currentState: {type: [string, 'null'], description: The drawn state the record's own module shows, used only before any step here}
+        values: {type: object, additionalProperties: {type: string, maxLength: 1000}}
+        reason: {type: [string, 'null'], maxLength: 500}
+        subjectActorId: {type: [string, 'null'], format: uuid, description: Whose access or record it is (self-review check)}
+    Step:
+      type: object
+      properties:
+        stepId: {type: string, format: uuid}
+        recordRef: {type: string}
+        step: {type: string}
+        fromState: {type: [string, 'null']}
+        toState: {type: string}
+        values: {type: object, additionalProperties: {type: string}}
+        reason: {type: [string, 'null']}
+        actorId: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+        replayed: {type: boolean}
+    Trail:
+      type: object
+      properties:
+        attachments: {type: array, items: {$ref: '#/components/schemas/Attachment'}}
+        corrections: {type: array, items: {$ref: '#/components/schemas/Correction'}}
+        maxBytes: {type: integer}

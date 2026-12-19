@@ -4,8 +4,9 @@ import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
-import roleNav from "../apps/web/lib/app-shell/role-nav.mjs";
+import roleNav,{dashboardProfile} from "../apps/web/lib/app-shell/role-nav.mjs";
 import {ownHomeArea,profileHome} from "../apps/web/lib/app-shell/role-profile.mjs";
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // The home of the shell under docs/ui/UI_RULES.md section 2: one role home ("My work") per role; the platform keeps a short list of starting tasks.
 const require=createRequire(import.meta.url),appRequire=createRequire(new URL("../apps/web/package.json",import.meta.url));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=require("typescript");
@@ -19,7 +20,7 @@ function load(relative){
  const localRequire=name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   // The reception home reads ?desk= (its drawn Arrivals and Check-in points pages); outside the router there is no query.
-  if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
+  if(name==="next/navigation")return {useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){}})};
   if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,[target+".ts",target+".tsx",path.join(target,"index.ts"),path.join(target,"index.tsx")].find(existsSync)??target+".tsx"));}
@@ -39,6 +40,8 @@ const base={signedIn:true,identityReady:true,user:"Synthetic staff",facility:nul
 const element=(statuses,extra,scope,workArea)=>React.createElement(ModuleHome,{scope,workArea,state:{...base,statuses,...extra}});
 const render=(statuses={},extra={},scope="workforce",workArea)=>renderToStaticMarkup(element(statuses,extra,scope,workArea));
 const count=(html,re)=>(html.match(re)||[]).length;
+/** Mirrors drawnRole in ModuleHome.tsx: the profile (or the profile its drawn menu points to with "@") has a drawn menu. */
+const drawnProfile=p=>{const drawn=roleNav.drawn??{},alias=drawn[p],own=typeof alias==="string"&&alias.startsWith("@")?alias.slice(1):dashboardProfile(p);return !!own&&Object.hasOwn(drawn,own);};
 const pageActions=html=>html.match(/<nav aria-label="[^"]*" data-home-actions="true">[\s\S]*?<\/nav>/)?.[0]??"";
 
 test("the workforce home is one role home, never a module directory or a list of menu links",()=>{
@@ -70,28 +73,30 @@ test("identity setup and signed-out refusals hide the home, its actions and its 
   }
  }
 });
+// Updated 2026-12-19: the mortuary (M27) now opens its drawn home (16-blood-bank-mortuary), so the generic home's page actions are checked on
+// notifications (M37), an area that still uses the generic home. Same rules: the role's own actions in order, three at most, one primary.
 test("a role's page actions follow its own work area and the server's module status",()=>{
- const html=render({M27:"available",M28:"available"},{},"workforce","M27");
+ const html=render({M37:"available",M28:"available"},{},"workforce","M37");
  const actions=pageActions(html);
  // The first three of the role's own actions, in order; the first is the one primary.
- for(const id of ["M27-S02","M27-S03","M27-S04"])assert.ok(actions.includes('href="'+route(id)+'"'),id);
- assert.match(actions,/<a href="[^"]*" class="homeButton" data-primary="true">(?:<svg[\s\S]*?<\/svg>)?Record intake<\/a>/);
+ for(const id of ["M37-S01","M37-S02","M37-S04"])assert.ok(actions.includes('href="'+route(id)+'"'),id);
+ assert.match(actions,/<a href="[^"]*" class="homeButton" data-primary="true">(?:<svg[\s\S]*?<\/svg>)?Notification inbox<\/a>/);
  assert.equal(count(actions,/<a /g),3);assert.equal(count(actions,/<svg/g),3,"each action has one icon");
  assert.doesNotMatch(actions,/analytics/i,"another module's screens are not this role's actions");
- assert.match(html,/<p class="homeRole">Mortuary<\/p>/);
+ assert.match(html,/<p class="homeRole">Notifications<\/p>/);
  for(const status of ["role","off","setup","unreachable","signin",undefined]){
-  const closed=render({M27:status},{},"workforce","M27");
-  assert.equal(pageActions(closed),"",String(status));assert.doesNotMatch(closed,/Record intake|class="homeRole"/,String(status));
+  const closed=render({M37:status},{},"workforce","M37");
+  assert.equal(pageActions(closed),"",String(status));assert.doesNotMatch(closed,/Notification inbox|class="homeRole"/,String(status));
  }
- assert.equal(pageActions(render({M27:"available"})),"","no work area, no role actions");
- assert.equal(pageActions(render({M27:"available"},{},"workforce","unknown")),"");
+ assert.equal(pageActions(render({M37:"available"})),"","no work area, no role actions");
+ assert.equal(pageActions(render({M37:"available"},{},"workforce","unknown")),"");
 });
 test("a page action the role menu already offers is not repeated on the home",()=>{
- const inShell=routes=>renderToStaticMarkup(React.createElement(SidebarRoutes.Provider,{value:routes},element({M27:"available"},{},"workforce","M27")));
- const one=pageActions(inShell([route("M27-S02")]));
- assert.ok(!one.includes('href="'+route("M27-S02")+'"'));
- for(const id of ["M27-S03","M27-S04","M27-S01"])assert.ok(one.includes('href="'+route(id)+'"'),id);
- assert.equal(pageActions(inShell(["M27-S01","M27-S02","M27-S03","M27-S04"].map(route))),"","nothing left to offer, no action bar");
+ const inShell=routes=>renderToStaticMarkup(React.createElement(SidebarRoutes.Provider,{value:routes},element({M37:"available"},{},"workforce","M37")));
+ const one=pageActions(inShell([route("M37-S01")]));
+ assert.ok(!one.includes('href="'+route("M37-S01")+'"'));
+ for(const id of ["M37-S02","M37-S04","M37-S03"])assert.ok(one.includes('href="'+route(id)+'"'),id);
+ assert.equal(pageActions(inShell(["M37-S01","M37-S02","M37-S03","M37-S04"].map(route))),"","nothing left to offer, no action bar");
 });
 test("each work area with a dedicated home opens that home, once, with links to its own canonical screens",()=>{
  const statuses={M01:"check",M03:"check",M04:"check",M05:"check",M09:"check",M10:"check",M11:"check"};
@@ -124,31 +129,43 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed role ge
  for(const profile of Object.keys(roleNav.roles)){
   const area=profileHome(profile);
   assert.ok(allModules.some(m=>m.id===area)||area==="programmes"||area==="management",profile+" has a home area the server reports on, or the management board");
-  assert.equal(render(everything,{roleProfile:profile}),render(everything,{roleProfile:profile},"workforce",area),profile);
+  const own=render(everything,{roleProfile:profile});
+  // Drawing 15 (administration and IT): without an asked area these jobs open the drawn My work on the role home address (G-S04);
+  // the area page itself still shows that area's home.
+  const adminIt=own.match(/^<div class="workspace"[^>]*><section class="refusal" role="status" data-own-home="([^"]+)">/)?.[1];
+  if(adminIt===screenPath("G-S04")){assert.match(render(everything,{roleProfile:profile},"workforce",area),/data-role-home/,profile);continue;}
+  assert.equal(own,render(everything,{roleProfile:profile},"workforce",area),profile);
  }
  for(const [profile,marker] of [["JOB-NURSE",'data-nurse-home="ward"'],["R06",'data-nurse-home="ward"'],["R57","data-ward-home"],["JOB-WARDMANAGER","data-ward-home"],["JOB-THEATRENURSE","data-theatre-home"],["JOB-ANAESTHETIST","data-theatre-home"],
-  ["JOB-DOCTOR","data-doctor-dashboard"],["R03","data-ward-home"],["R04","data-doctor-dashboard"],["JOB-TRIAGENURSE","data-triage-home"],
-  ["JOB-RECEPTIONIST",'data-office-dashboard="reception"'],["JOB-MEDICALRECORDSOFFICER",'data-office-dashboard="reception"'],["JOB-CASHIER",'data-office-dashboard="finance"'],
-  ["JOB-HROFFICER",'data-own-home="/workforce/hr/work"'],["JOB-PAYROLLOFFICER",'data-own-home="/workforce/hr/payroll"'],["R58",'data-own-home="/workforce/hr/work"'],["JOB-STOREKEEPER",'data-stock-home="storekeeper"'],["JOB-RADIOGRAPHER",'data-imaging-home="radiographer"'],["JOB-RADIOLOGIST-2",'data-imaging-home="head"'],["JOB-HOSPITALDIRECTOR",'data-office-dashboard="management"'],["JOB-ITADMINISTRATOR",'data-office-dashboard="sysadmin"'],
+  ["JOB-DOCTOR","data-doctor-dashboard"],["R03","data-ward-home"],["R04",'data-own-home="/workforce/emergency"'],["JOB-TRIAGENURSE",'data-own-home="/workforce/emergency"'],
+  ["JOB-RECEPTIONIST",'data-office-dashboard="reception"'],["JOB-MEDICALRECORDSOFFICER",'data-own-home="/workforce/records\\?role=records"'],["JOB-CASHIER",'data-office-dashboard="finance"'],
+  ["JOB-HROFFICER",'data-own-home="/workforce/hr/work"'],["JOB-PAYROLLOFFICER",'data-own-home="/workforce/hr/payroll"'],["R58",'data-own-home="/workforce/hr/work"'],["JOB-STOREKEEPER",'data-stock-home="storekeeper"'],["JOB-RADIOGRAPHER",'data-imaging-home="radiographer"'],["JOB-RADIOLOGIST-2",'data-imaging-home="head"'],["JOB-HOSPITALDIRECTOR","data-director-workspace"],["JOB-ITADMINISTRATOR",'data-own-home="'+screenPath("G-S04")+'"'],
   ["JOB-PHARMACIST",'data-diagnostics-home="pharmacy"']]){
   const html=render(everything,{roleProfile:profile});
   assert.equal(count(html,new RegExp(marker,"g")),1,profile);
   assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,profile+": a dedicated home is the whole home");
  }
  // A role without a dedicated dashboard gets the generic home of its own area: its own worklist and page actions.
+ // Updated 2026-12-19: the mortuary attendant has a drawn home now (16-blood-bank-mortuary); the statistician (M28) keeps the generic home.
+ const statistician=render(everything,{roleProfile:"JOB-STATISTICIAN"});
+ assert.match(statistician,/data-work-area="M28"/);assert.match(statistician,/<p class="homeRole">Operations and analytics<\/p>/);assert.match(pageActions(statistician),/Prepare monthly report/);
  const mortuary=render(everything,{roleProfile:"JOB-MORTUARYATTENDANT"});
- assert.match(mortuary,/data-work-area="M27"/);assert.match(mortuary,/<p class="homeRole">Mortuary<\/p>/);assert.match(pageActions(mortuary),/Record intake/);
+ assert.equal(count(mortuary,/data-support-home="M27"/g),1);assert.equal(count(mortuary,/<h1[ >]/g),1);assert.doesNotMatch(mortuary,/data-role-dashboard|data-role-alerts/);
  // The role's own area must be open to this session; otherwise the general home stays, as for a role that is unknown.
  for(const [profile,area] of [["JOB-NURSE","M10"],["JOB-DOCTOR","M05"],["JOB-RECEPTIONIST","M01"],["JOB-CASHIER","M19"],["JOB-MORTUARYATTENDANT","M27"],["R53","programmes"]])
   for(const status of ["role","off","setup","unreachable","signin",undefined]){
    const closed={...everything,[area]:status};
    assert.equal(ownHomeArea(profile,closed),null,profile+" "+status);
-   assert.equal(render(closed,{roleProfile:profile}),render(closed),profile+" "+status);
+   // A drawn role (ModuleHome: drawnRole) is never offered the platform workspace, which its drawing does not show; otherwise the page is identical.
+   const mine=render(closed,{roleProfile:profile}),general=render(closed),noActions=html=>html.replace(pageActions(html),"");
+   assert.equal(noActions(mine),noActions(general),profile+" "+status);
+   assert.equal(pageActions(mine),drawnProfile(profile)?"":pageActions(general),profile+" "+status+" page actions");
   }
  assert.equal(render(everything,{roleProfile:null}),generic);assert.equal(render(everything,{roleProfile:"not-a-role"}),generic);
  // An area that was asked for still wins; signed out, identity not set up and the platform home never take the role's area.
- const asked=render(everything,{roleProfile:"JOB-NURSE"},"workforce","M27");
- assert.match(asked,/data-work-area="M27"/);assert.doesNotMatch(asked,/data-nurse-home/);
+ // (M37: an area that still uses the generic home, which names its area; the mortuary M27 now opens its drawn home.)
+ const asked=render(everything,{roleProfile:"JOB-NURSE"},"workforce","M37");
+ assert.match(asked,/data-work-area="M37"/);assert.doesNotMatch(asked,/data-nurse-home/);
  for(const extra of [{signedIn:false},{identityReady:false}])assert.doesNotMatch(render(everything,{roleProfile:"JOB-NURSE",...extra}),/data-role-home|data-nurse-home|data-work-area/);
  assert.equal(render(everything,{roleProfile:"JOB-ITADMINISTRATOR"},"platform"),render(everything,{},"platform"));
 });
@@ -180,7 +197,7 @@ test("confirmed platform users entering the workforce home have one explicit pla
  const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});
  assert.equal(count(html,/href="\/platform"/g),1);assert.match(html,/Open platform workspace/);assert.doesNotMatch(html,/Manage hospital cells/);
  // It takes one of the three places, never a fourth.
- const full=pageActions(render({M39:"available",M27:"available"},{},"workforce","M27"));
+ const full=pageActions(render({M39:"available",M37:"available"},{},"workforce","M37"));
  assert.equal(count(full,/<a /g),HOME_ACTION_LIMIT);assert.match(full,/href="\/platform"/);
  for(const statuses of [{M39:"check"},{M39:"role"},{M28:"available",M31:"available"},{}])assert.doesNotMatch(render(statuses),/href="\/platform"/);
 });

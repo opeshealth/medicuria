@@ -201,12 +201,16 @@ public final class ProductionCompositionRoot {
     actor->new ObservationGovernanceJdbc(()->scoped.open(actor),sealer,opener);
   PolicySource policies=(t,f,code,unit)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).active(t,f,code,unit);
   var observationSources=ObservationSources.configured(env,cfg.cell(),cfg.tenant(),clock,warnings);
-  var guard=new ObservationAdmissionGuard(observationSources.terminology(),policies,observationSources.devices());
+  ObservationPorts.DeviceVerificationSource deviceRule=(t,f)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).deviceVerificationRequired();
+  var guard=new ObservationAdmissionGuard(observationSources.terminology(),policies,observationSources.devices(),deviceRule);
   QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
   NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
   if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
   var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,ObservationAlertJdbc::record,signing);
-  var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock);
+  // Portal CARE_TEAM_READ (V1140): choices arrive from the portal outbox relay; opening the chart while withdrawn is flagged and recorded, never refused.
+  var portalChoices=new org.medicuria.consent.PortalCareTeamChoices(a->scoped.open(a));
+  var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock).portalChoices(portalChoices);
+  var portalConsentEvents=new org.medicuria.consent.PortalConsentEventsHttpHandler(bearer,portalChoices,clock);
   java.util.function.Function<TrustedAccessContext,ObservationAlertJdbc> observationAlerts=actor->new ObservationAlertJdbc(()->scoped.open(actor));
   var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence),observationAlerts);
 
@@ -399,6 +403,7 @@ public final class ProductionCompositionRoot {
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
+    route("portal-consent-events",u->org.medicuria.consent.PortalConsentEventsHttpHandler.handles(u.getRawPath()),portalConsentEvents),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
     route("order-search",u->org.medicuria.longitudinal.OrderSearchHttpHandler.handles(u.getRawPath()),orderSearch),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),

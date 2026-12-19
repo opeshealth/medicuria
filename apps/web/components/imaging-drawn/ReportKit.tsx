@@ -11,6 +11,7 @@ import {imagingMessage} from "../../lib/imaging/messages";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {showTime} from "../../lib/facility-profile";
+import {StoredDocuments} from "../document-store/StoredDocuments";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import type {Lang} from "../drawn-work/DrawnWork";
 
@@ -85,12 +86,12 @@ export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{
  </>;
 }
 
-/** Drawing 8 item 8-F11 "Attach images": the drawn control, disabled. There is no image-upload service (the PACS link only); nothing is faked. */
-export function AttachImages({lang}:{lang:Lang}){
- const fr=lang==="fr",id=useId();
- return <label className="full" data-not-connected="image-upload">{fr?"Fichiers d’images de l’appareil":"Image files from the machine"}
-  <input type="file" accept="image/*,application/dicom" multiple disabled aria-disabled="true" aria-describedby={id}/>
-  <small id={id}>{fr?"Non connecté : téléversement d’images":"Not connected: image upload"}</small></label>;
+/** Drawing 8 item 8-F11 "Attach images": image files from the machine, kept as stored files in the document store on the hospital backup
+ * server or drive (operations V1140, owner decision 19 Dec 2026). Stored images only: no viewer and no DICOM network; they show as file links. */
+export function AttachImages({lang,requestId}:{lang:Lang;requestId?:string|null}){
+ const fr=lang==="fr";
+ return <div className="full" data-document-store="imaging-study"><StoredDocuments owner="imaging-study" subject={requestId} lang={lang}
+  label={fr?"Fichiers d’images de l’appareil":"Image files from the machine"} accept="image/*,application/dicom,.dcm,application/pdf"/></div>;
 }
 
 /** Drawing 8 order page (DETAIL.Order in 8-imaging.html): the step strip, the Images card with its viewer tools and the
@@ -131,6 +132,7 @@ export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,
    {!imaged?<p>{fr?"Pas encore d’images. Elles sont jointes à l’enregistrement de l’examen.":"No images yet. They are attached when the scan is recorded."}</p>:<div className="viewer">
     <div className="vtools" role="group" aria-label={fr?"Outils de visualisation":"Viewer tools"}>{TOOLS.map(([en,f])=><button key={en} type="button" disabled aria-disabled="true"><span>{fr?f:en}</span></button>)}</div></div>}
    <p className="note">{fr?"Non connecté : outils de visualisation (visionneuse PACS de l’hôpital uniquement)":"Not connected: viewer tools (hospital PACS viewer only)"}</p>
+   {typeof detail?.requestId==="string"&&<><h3>{fr?"Images conservées":"Stored images"}</h3><StoredDocuments owner="imaging-study" subject={detail.requestId} lang={lang} readOnly/></>}
    <div className="row">{imaged&&<a className="b s" href={pacsHref}>{fr?"Ouvrir dans la visionneuse PACS de l’hôpital":"Open in hospital PACS viewer"}</a>}</div></section>
   <section className="card"><header><h2>{fr?"Documents":"Documents"}</h2></header><div className="row col">
    {DOCS.map(([k,en,f])=>k==="report"&&verified?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener">{fr?f:en}</a>

@@ -149,6 +149,18 @@ services:
       MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: medicuria-synthetic-m20-ledger
       MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/medicuria/ledger_client_secret
       MEDICURIA_INSURANCE_BILLING_LEDGER_AUDIENCE: medicuria-synthetic-operations
+      # Register reminders to M37 as its own service principal (m37:create). Actor id, scopes and the secret file come from init/round3-links.sh.
+      MEDICURIA_INSURANCE_REMINDERS_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_INSURANCE_REMINDERS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_INSURANCE_REMINDERS_CLIENT_ID: medicuria-synthetic-m20-reminders
+      MEDICURIA_INSURANCE_REMINDERS_CLIENT_SECRET_FILE: /run/medicuria/reminders_client_secret
+      MEDICURIA_INSURANCE_REMINDERS_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_INSURANCE_REMINDERS_MAX_ATTEMPTS: "8"
+      MEDICURIA_INSURANCE_REMINDERS_RETRY_SECONDS: "300"
+      MEDICURIA_INSURANCE_REMINDERS_LEASE_SECONDS: "120"
+      MEDICURIA_INSURANCE_REMINDERS_BATCH: "25"
+      MEDICURIA_INSURANCE_REMINDERS_INTERVAL_SECONDS: "60"
+      MEDICURIA_INSURANCE_REMINDERS_TIMEOUT_SECONDS: "5"
       MEDICURIA_M20_ENABLED: "true"
       MEDICURIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
     profiles: !reset []
@@ -167,6 +179,15 @@ services:
       # M37 role recipients read the M02 roster through the TLS edge with the m02:read token that m37-roster-token keeps fresh.
       MEDICURIA_OPS_NOTIFY_ROSTERURL: https://scheduling-api-synthetic.test:8443
       MEDICURIA_OPS_NOTIFY_ROSTERTOKENDIR: /run/medicuria-roster
+      # HR items waiting for the viewer's decision (My work inbox), read with the viewer's own HR token through the TLS edge.
+      MEDICURIA_OPERATIONS_HR_BASE_URL: https://hr-api-synthetic.test:8443
+      # Public letterhead: MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY arrive in service.env (init/round3-links.sh).
+      # Mortuary release register: SYNTHETIC demo only, no M01 death confirmation link. MortuaryConfig refuses this mode unless the three
+      # synthetic switches below hold and the database name says synthetic; live leaves it at deny (or clinical-http).
+      MEDICURIA_OPS_MORTUARY_DEATH_GATE_MODE: synthetic-unlinked
+      MEDICURIA_TEST_DEPLOYMENT: "true"
+      MEDICURIA_PROFILE: test-deployment
+      MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
     volumes:
       - { type: volume, source: m37-roster-token, target: /run/medicuria-roster, read_only: true }
 
@@ -219,6 +240,22 @@ services:
     depends_on:
       tls-edge: { condition: service_healthy }
 
+  referrals-core:
+    logging: *logs
+    environment:
+      # Register reminders to M37 as its own service principal (m37:create). Actor id, scopes and the secret file come from init/round3-links.sh.
+      MEDICURIA_REFERRALS_REMINDERS_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_REFERRALS_REMINDERS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_REFERRALS_REMINDERS_CLIENT_ID: medicuria-synthetic-m16-reminders
+      MEDICURIA_REFERRALS_REMINDERS_CLIENT_SECRET_FILE: /run/medicuria/reminders_client_secret
+      MEDICURIA_REFERRALS_REMINDERS_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_REFERRALS_REMINDERS_MAX_ATTEMPTS: "8"
+      MEDICURIA_REFERRALS_REMINDERS_RETRY_SECONDS: "300"
+      MEDICURIA_REFERRALS_REMINDERS_LEASE_SECONDS: "120"
+      MEDICURIA_REFERRALS_REMINDERS_BATCH: "25"
+      MEDICURIA_REFERRALS_REMINDERS_INTERVAL_SECONDS: "60"
+      MEDICURIA_REFERRALS_REMINDERS_TIMEOUT_SECONDS: "5"
+
   specialty-core:
     logging: *logs
     profiles: !reset []
@@ -233,6 +270,22 @@ services:
       MEDICURIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       # SYNTHETIC demo only: the portal trusts a verified patient.self token as the patient. Unset (production default) it refuses every patient.
       MEDICURIA_PORTAL_PATIENT_SESSION: token
+      # M32 consent check before a release to the patient, and M02 facility zone and appointment history, each as its own service client
+      # (m32:policy_evaluate; m02:read, m02:read_patient). All five values or none; the client secrets arrive in service.env (init/round3-links.sh).
+      MEDICURIA_PORTAL_PRIVACY_BASE_URL: https://privacy-api-synthetic.test:8443
+      MEDICURIA_PORTAL_PRIVACY_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PORTAL_PRIVACY_CLIENT_ID: medicuria-synthetic-m18-privacy
+      MEDICURIA_PORTAL_PRIVACY_AUDIENCE: medicuria-synthetic-privacy
+      MEDICURIA_PORTAL_SCHEDULING_BASE_URL: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_PORTAL_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PORTAL_SCHEDULING_CLIENT_ID: medicuria-synthetic-m18-scheduling
+      MEDICURIA_PORTAL_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+      # Patient files of their own thread (portal V350) go to the operations document store (V1140) through this service client, whose
+      # operations workforce grant holds documents:read and documents:attach only (init/round3-links.sh). The secret arrives in service.env.
+      MEDICURIA_PORTAL_DOCUMENTS_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_PORTAL_DOCUMENTS_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PORTAL_DOCUMENTS_CLIENT_ID: medicuria-synthetic-m18-documents
+      MEDICURIA_PORTAL_DOCUMENTS_AUDIENCE: medicuria-synthetic-operations
 
   # SYNTHETIC-DEMO values, NOT real policy: no labour rule or clinical window is approved by them. They exist only so the CI browser lanes can
   # start hr-payroll-core and nutrition-core on a throw-away synthetic stack. compose.yaml keeps them empty, so a default stack still refuses to start them.
@@ -241,6 +294,7 @@ services:
     profiles: !reset []
     environment:
       MEDICURIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
+      # MEDICURIA_HR_CARD_SIGNING_KEY (staff card QR codes) arrives in service.env from init/round3-links.sh, random per stack.
 
   nutrition-core:
     logging: *logs

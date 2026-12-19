@@ -30,55 +30,55 @@
   "id": "w.patients",
   "kind": "page",
   "drawn": "Inpatients list",
-  "screen": "apps/web/components/beds/WardPage.tsx",
-  "status": "partial",
-  "backend": "beds occupancy + board",
-  "note": "Print list (registers) now built from ward boards; inpatient page list itself in components/beds not changed"
+  "screen": "apps/web/components/wards-maternity/WardScreens.tsx (WardInpatients, /workforce/wards/views/patients)",
+  "status": "built",
+  "backend": "beds occupancy + board (bed:read)",
+  "note": "Round 3: drawn Inpatients list (Bed, Patient, Alerts = isolation/acuity markers, State, Open -> drawn record), search; ward sidebar Inpatients now opens it (role-nav href on the four ward menus)."
  },
  {
   "id": "w.handover",
   "kind": "page",
   "drawn": "Ward handover (list + detail, Accept by another person, Print)",
   "screen": "apps/web/components/wards-maternity/WardScreens.tsx:46",
-  "status": "partial",
-  "backend": "GET nursing handovers?scope=unit",
-  "note": "list read; Accept/Print disabled here, done on nursing handover screen"
+  "status": "built",
+  "backend": "GET nursing handovers?scope=unit; POST handovers/{id}/acknowledge (M10)",
+  "note": "Round 3: Accept acknowledges the oldest waiting handover (server refuses the author: another person accepts; one command id per handover kept across retries); Print prints the page."
  },
  {
   "id": "w.orders",
   "kind": "page",
   "drawn": "Tests, imaging and blood (ward orders)",
   "screen": "apps/web/components/wards-maternity/WardScreens.tsx:33",
-  "status": "missing",
-  "backend": "none",
-  "note": "no ward order list service"
+  "status": "built",
+  "backend": "GET order-search (M11/M12 orders, contract medicuria-m04-adt-workflow-v1.json) per ward patient + GET blood-bank requests (M15)",
+  "note": "Round 3 audit: the list was already composed in round 2 (WardScreens.tsx WardOrders) over existing reads; a part the server refuses is said. New order/Send/Attach via drawn dialogs; Attach stays open (owner: no file store)."
  },
  {
   "id": "w.registers",
   "kind": "page",
   "drawn": "Registers and reports (Documents, By ward, Bed states, Admission states)",
   "screen": "apps/web/components/wards-maternity/WardScreens.tsx:35",
-  "status": "partial",
-  "backend": "beds occupancy/board",
-  "note": "Print list of inpatients works; By ward / Bed states / Admission states cards still have no read"
+  "status": "built",
+  "backend": "GET beds ward-register-counts (WardRegisterCountsHttpHandler, contract medicuria-m04-adt-workflow-v1.json) + print list",
+  "note": "Round 3 audit: By ward, Bed states and Admission states read the counts (counts only, bed:read)."
  },
  {
   "id": "w.stock",
   "kind": "page",
   "drawn": "Stock requests",
   "screen": "apps/web/components/wards-maternity/WardScreens.tsx:30",
-  "status": "partial",
-  "backend": "operations stock request form",
-  "note": "list not read"
+  "status": "built",
+  "backend": "GET M22 stores/request-units + requests?scope=mine&unit= (contract medicuria-operations-m22-stock-requests-v1.json); New request form",
+  "note": "Round 3: list read per request unit of the user (server checks membership); columns Request, Item (line count), State."
  },
  {
   "id": "w.maternity",
   "kind": "pages",
   "drawn": "Antenatal care, Labour ward, Births and newborns",
   "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx",
-  "status": "partial",
+  "status": "built",
   "backend": "see MaternityDrawn",
-  "note": "M15 gate; per-form wiring not re-audited in this pass"
+  "note": "Round 3 audit: all 11 drawn maternity forms (pregnancy, background, visit, labour reading, birth, caesarean, newborn register, tag check, admit in labour, check after birth, birth notification) post to the maternity service (V524/V900, /api/maternity/proxy, M10 gate). Not re-tested in a browser this pass."
  },
  {
   "id": "w.settings",
@@ -220,9 +220,9 @@
   "kind": "form",
   "drawn": "Attach file + Attached files list",
   "screen": "apps/web/components/wards-maternity/ward-record-spec.ts:64",
-  "status": "missing",
-  "backend": "none",
-  "note": "OWNER DECISION: no file store chosen"
+  "status": "built",
+  "backend": "operations V1140 document store (owner ward-record, subject = encounter id), StoredDocuments in InpatientRecord.tsx Documents tab",
+  "note": "19 Dec 2026 owner decision: files on the hospital backup drive or server. Not compiled, not browser-tested. The Attach button on the Tests, imaging and blood page (WardScreens.tsx) still opens the not-connected dialog: that page has no single stay."
  },
  {
   "id": "r.history",

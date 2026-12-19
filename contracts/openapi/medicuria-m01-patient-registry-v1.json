@@ -1560,6 +1560,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found (unknown route under the registry base)"
+          },
+          "503": {
+            "description": "unavailable (fail closed)"
           }
         },
         "security": [

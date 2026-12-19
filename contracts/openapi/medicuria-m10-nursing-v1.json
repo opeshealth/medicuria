@@ -4790,6 +4790,9 @@
      "404": {
       "description": "Not found in the scope of the verified caller"
      },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
      }
@@ -4879,6 +4882,9 @@
      },
      "404": {
       "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
      },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"

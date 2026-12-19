@@ -54,7 +54,7 @@ paths:
   /api/v1/referrals/registers/settings:
     get:
       operationId: refRegisterSettings
-      summary: register_single_person_allowed in force (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
+      summary: register_single_person_allowed and urgent_referral_answer_hours in force (settings list), (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
       responses:
         '200': {description: Setting and proposals, content: {application/json: {schema: {type: object}}}}
   /api/v1/referrals/registers/settings/proposals:
@@ -62,7 +62,7 @@ paths:
       operationId: refProposeRegisterSetting
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [value, reason], properties: {value: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, value (boolean) is required. With key urgent_referral_answer_hours, number (1-168) is required.', properties: {key: {type: string, enum: [register_single_person_allowed, urgent_referral_answer_hours]}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
       responses:
         '201': {description: Proposed, content: {application/json: {schema: {type: object}}}}
         '403': {$ref: '#/components/responses/Error'}

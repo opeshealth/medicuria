@@ -105,7 +105,7 @@ jobs:
           for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
             docker exec medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V*.sql services/clinical-core/db/runtime-authority/R*.sql; do
+          for migration in $(printf '%s\n' services/clinical-core/db/migration/V*.sql | sort -V) $(printf '%s\n' services/clinical-core/db/runtime-authority/R*.sql | sort -V); do
             docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M03 triage PostgreSQL integration tests (restricted role)
@@ -149,7 +149,7 @@ jobs:
           for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
             docker exec medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V*.sql services/clinical-core/db/runtime-authority/R*.sql; do
+          for migration in $(printf '%s\n' services/clinical-core/db/migration/V*.sql | sort -V) $(printf '%s\n' services/clinical-core/db/runtime-authority/R*.sql | sort -V); do
             docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Consultation missed call, recall and direct start (HTTP and restricted PostgreSQL)

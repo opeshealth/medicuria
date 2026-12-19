@@ -39,7 +39,7 @@ final class CellWriteFencePgTest {
   try(Connection c=DriverManager.getConnection(env("ADMIN_JDBC_URL"),env("ADMIN_USER"),env("ADMIN_PASSWORD"))){exec(c,"CREATE DATABASE "+name);}
   database=name;
   try(Connection c=admin();Statement s=c.createStatement();var files=Files.list(Path.of("db/migration"))){
-   for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+   for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt((Path p)->Integer.parseInt(p.getFileName().toString().replaceAll("^V(\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));
   }
  }
  @AfterEach void drop()throws Exception{

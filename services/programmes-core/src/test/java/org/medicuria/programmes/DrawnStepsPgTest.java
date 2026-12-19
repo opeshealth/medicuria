@@ -75,7 +75,7 @@ class DrawnStepsPgTest {
   UUID key=k();var q=new DrawnSteps.DrawnStep(0L,"RDT positive, read at 15 minutes");
   var rec=b(drawn.step(maker,key,"mtest",id,"a0",q));
   assertEquals("PENDING",rec.get("status"));assertEquals(1L,v(rec));
-  assertEquals(rec.get("id"),b(drawn.step(maker,key,"mtest",id,"a0",q)).get("id"),"a retry after a lost reply is not a second step");
+  assertEquals(String.valueOf(rec.get("id")),String.valueOf(b(drawn.step(maker,key,"mtest",id,"a0",q)).get("id")),"a retry after a lost reply is not a second step");
   assertEquals("stale_version",code(()->drawn.step(checker,k(),"mtest",id,"a1",new DrawnSteps.DrawnStep(0L,null))));
   assertEquals("second_person_required",code(()->drawn.step(maker,k(),"mtest",id,"a1",new DrawnSteps.DrawnStep(1L,null))),"the maker does not verify their own result");
   var authorActor=new Actor(author,cell,facility,Perm.ALL);
@@ -121,7 +121,7 @@ class DrawnStepsPgTest {
   assertEquals("invalid_field",code(()->drawn.correct(clerk,k(),"plan",p,new DrawnSteps.Correction(" "))));
   UUID key=k();var c=new DrawnSteps.Correction("Wrong dose band written");
   var first=b(drawn.correct(clerk,key,"plan",p,c));
-  assertEquals(first.get("id"),b(drawn.correct(clerk,key,"plan",p,c)).get("id"),"a retry is not a second correction");
+  assertEquals(String.valueOf(first.get("id")),String.valueOf(b(drawn.correct(clerk,key,"plan",p,c)).get("id")),"a retry is not a second correction");
   drawn.correct(clerk,k(),"plan",p,new DrawnSteps.Correction("Weight re-entered"));
   assertEquals(2L,count("SELECT count(*) FROM "+T+"programme_corrections WHERE record_id=?",p));
   assertThrows(DataAccessException.class,()->db.scoped(clerk,()->db.jdbc.update("UPDATE "+T+"programme_corrections SET reason='x' WHERE record_id=?",p)));

@@ -115,6 +115,22 @@
       ],
       "maxLength": 88000,
       "description": "The hospital's own seal: a PNG that can carry a transparent background, 64 KB at most. Null uses the default Medicuria seal."
+     },
+     "taxNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Taxpayer number (Cameroon NIU) printed on invoices and receipts; 1 to 120 characters, blank stored as null."
+     },
+     "authorisationNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Operating authorisation number printed on invoices and receipts; 1 to 120 characters, blank stored as null."
      }
     }
    },
@@ -212,6 +228,22 @@
       ],
       "maxLength": 88000,
       "description": "The hospital's own seal: a PNG that can carry a transparent background, 64 KB at most. Null uses the default Medicuria seal."
+     },
+     "taxNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Taxpayer number (Cameroon NIU) printed on invoices and receipts; 1 to 120 characters, blank stored as null."
+     },
+     "authorisationNumber": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "Operating authorisation number printed on invoices and receipts; 1 to 120 characters, blank stored as null."
      }
     }
    },

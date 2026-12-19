@@ -8,6 +8,10 @@ info:
     Every change writes its audit record and outbox event in the same transaction. Rows are never deleted.
     A family-access request never grants access: staff accept or refuse it, and the access itself is made in the
     existing two-person proxy grant flow. Nobody decides their own request.
+    Consent enforcement (2026-12-19): every patient read made for another person (subject parameter) is refused with
+    403 consent_withdrawn when that person's newest FAMILY_SHARING choice is a withdrawal; with no choice recorded the
+    proxy grant decides. CARE_TEAM_READ and SMS_MESSAGES are recorded and sent as m18.consent_choice events; the services
+    that read the record or send SMS own their enforcement.
   contact:
     name: OPES Health Systems
 servers:
@@ -147,6 +151,32 @@ paths:
       summary: My profile overview (own account only)
       responses:
         '200': {description: Profile, content: {application/json: {schema: {type: object, properties: {accountId: {type: string}, accessNumber: {type: string}, status: {type: string}, since: {type: string}, actsForOthers: {type: boolean}}}}}}
+  /me/sessions:
+    get:
+      summary: Drawing 20 - my open portal sign-in sessions (V331; device family and last use, the current one marked; the token is never stored)
+      responses:
+        '200': {description: Open sessions, newest use first (at most 20), content: {application/json: {schema: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, device: {type: string}, firstSeen: {type: string}, lastSeen: {type: string}, current: {type: boolean}}}}}}}
+  /me/sessions/{id}/end:
+    post:
+      summary: Sign out one of my other sessions; later requests with it are refused (401). The current session is refused here (409).
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      responses:
+        '200': {description: Ended, content: {application/json: {schema: {type: object}}}}
+  /me/consents:
+    get:
+      summary: Drawing 20 - my portal consents in force (care team can read my record, messages by SMS, sharing with a family member)
+      responses:
+        '200': {description: One row per consent, content: {application/json: {schema: {type: array, items: {type: object, properties: {consentCode: {type: string, enum: [CARE_TEAM_READ, SMS_MESSAGES, FAMILY_SHARING]}, given: {type: boolean}, changedAt: {type: [string, "null"]}}}}}}}
+    post:
+      summary: Give or withdraw one of my portal consents (append-only; the newest choice is in force; event m18.consent_choice.* in the same transaction)
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [consentCode, given], properties: {consentCode: {type: string, enum: [CARE_TEAM_READ, SMS_MESSAGES, FAMILY_SHARING]}, given: {type: boolean}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {type: object}}}}
   /me/profile/requests:
     get:
       summary: My requests to the hospital
@@ -159,7 +189,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [fieldCode, newText], properties: {fieldCode: {type: string, enum: [IDENTITY, CONTACT, EMERGENCY_CONTACT, INSURANCE, PROXY_END]}, newText: {type: string, minLength: 2, maxLength: 2000}, reason: {type: [string, "null"], maxLength: 500}}}
+            schema: {type: object, required: [fieldCode, newText], properties: {fieldCode: {type: string, enum: [IDENTITY, CONTACT, EMERGENCY_CONTACT, INSURANCE, PROXY_END, PIN_CHANGE], description: PIN_CHANGE asks the registration desk to reset the sign-in PIN; the PIN is never sent.}, newText: {type: string, minLength: 2, maxLength: 2000}, reason: {type: [string, "null"], maxLength: 500}}}
       responses:
         '201': {description: Requested, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
   /me/profile/requests/{id}/cancel:

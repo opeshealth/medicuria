@@ -135,7 +135,7 @@ public final class LongitudinalAuthenticatedGateway {
     }catch(ObservationAdmissionGuard.Quarantined q){
       if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());
       quarantine.quarantine(identity,new QuarantineRequest(command.id(),scope.patient(),scope.encounter(),operation,
-        q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy().policyId(),q.inputs(),now));
+        q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy()==null?null:q.decision().policy().policyId(),q.inputs(),now));
       throw q;
     }
   }

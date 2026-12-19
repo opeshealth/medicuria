@@ -1959,14 +1959,54 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "401": {
       "description": "Authentication required"
      },
      "403": {
       "description": "Access denied"
      },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "422": {
       "description": "Invalid window"
+     },
+     "503": {
+      "description": "Operations database or required provider unavailable.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
      }
     },
     "parameters": [

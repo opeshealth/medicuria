@@ -7,6 +7,7 @@
 import {useRef,useState,type ReactNode} from "react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {PrintPreview,workflowText} from "../dashboards/office/ReceptionWorkflows";
+import {printFrameWithRelease} from "../print/print-release";
 
 type Lang="en"|"fr";
 
@@ -23,7 +24,7 @@ export function printSheet(node:HTMLElement|null,title:string){
  const copy=d.importNode(node,true) as HTMLElement;
  copy.hidden=false;
  d.body.appendChild(copy);
- w.focus();w.print();
+ void printFrameWithRelease(w,{documentKind:"NURSING_SHEET",documentRef:"",documentTitle:title});
 }
 
 /**

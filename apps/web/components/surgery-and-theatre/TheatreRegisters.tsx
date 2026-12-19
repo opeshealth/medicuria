@@ -26,7 +26,7 @@ export function TheatreRegisters(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
  const {phase,open,cases,config}=useTheatreCases();
  const sheet=useNurseSheet(l);
- const cycles=useCssd<{items:CssdCycle[]}>("cssd/cycles?limit=100");
+ const cycles=useCssdPaged<{items:CssdCycle[]}>("cssd/cycles");
  const [paper,setPaper]=useState<"list"|"cycles"|"implants"|"incidents"|"operations">("list");
  const implants=useCssdPaged<{items:Implant[]}>("registers/implants");
  const incidents=useCssdPaged<{items:Incident[];kinds:Programme[]}>("registers/incidents");
@@ -67,6 +67,9 @@ export function TheatreRegisters(){
      <button type="button" className="button-secondary b" onClick={()=>{setPaper("list");sheet.print(w("Theatre list"));}}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
      <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>{setPaper("cycles");sheet.print(w("Sterilisation register"));}}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
      <button type="button" className="button-secondary b" onClick={()=>{setPaper("operations");sheet.print(w("Operation register"));}}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
+    </div>
+    <h3>{w("More registers")}</h3>
+    <div className="cx-row">
      <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>{setPaper("implants");sheet.print(w("Implant register"));}}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
      <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>{setPaper("incidents");sheet.print(w("Incident register"));}}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
     </div>

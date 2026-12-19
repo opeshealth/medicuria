@@ -13,6 +13,7 @@ export function target(method, segments) {
   if (a === "accounts" && uuid.test(b ?? "") && c === "changes") return `/internal/workforce/accounts/${b}/changes`;
   if (a === "account-changes" && uuid.test(b ?? "") && c === "decision") return `/internal/workforce/account-changes/${b}/decision`;
   if (a === "roles" && segments.length === 1) return "/internal/workforce/roles";
+  if (a === "devices" && b === "block" && segments.length === 2) return "/internal/workforce/devices/block";
   if (a === "roles" && uuid.test(b ?? "") && (c === "decision" || c === "retirement")) return `/internal/workforce/roles/${b}/${c}`;
   return null;
 }
@@ -38,6 +39,11 @@ export function formBody(path, body, identity) {
     if (typeof body.approve !== "boolean") return { error: "invalid_request" };
     f.set("approve", String(body.approve));
     ok = text("note", 500);
+  } else if (path.endsWith("/devices/block")) {
+    // V431: block or unblock the device a person last signed in from.
+    if (!["BLOCK", "UNBLOCK"].includes(body.kind) || typeof body.ownerRef !== "string" || !uuid.test(body.ownerRef)) return { error: "invalid_request" };
+    if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.length > 300) return { error: "invalid_request" };
+    f.set("kind", body.kind); f.set("owner_ref", body.ownerRef); f.set("reason", body.reason);
   } else if (path.endsWith("/retirement")) {
     ok = text("reason", 500);
   } else {

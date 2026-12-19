@@ -929,6 +929,16 @@ export const FR:Record<string,string>={
  "The claim is closed for good. The amount returns to what the patient owes; the insurer's share is given up.":"La demande est définitivement close. Le montant revient à ce que le patient doit ; la part de l'assureur est abandonnée.",
  "Print templates":"Modèles d'impression",
  "Not kept yet: the insurance service has no field for it.":"Pas encore conservé : le service d'assurance n'a pas de champ pour cela.",
+ "Source document":"Pièce justificative",
+ "Number (SYSCOHADA class first)":"Numéro (classe SYSCOHADA en premier)",
+ "Digits only, starting with the class":"Chiffres seulement, en commençant par la classe",
+ "That number exists":"Ce numéro existe déjà",
+ "No capital account (class 10) in the chart of accounts":"Aucun compte de capital (classe 10) dans le plan comptable",
+ "Entered once, when the hospital starts. The other side goes to capital.":"Saisi une fois, au démarrage de l'hôpital. La contrepartie va au capital.",
+ "Asset":"Actif",
+ "Liability":"Passif",
+ "Equity":"Capitaux propres",
+ "Expense":"Charges",
 };
 /** The drawn words in the workspace language. */
 export function useW(){

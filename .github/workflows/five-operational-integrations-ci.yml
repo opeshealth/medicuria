@@ -39,11 +39,11 @@ jobs:
           done
           docker exec medicuria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
           docker exec medicuria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_operations_evidence_issuer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-issuer-only'"
-          for migration in services/operations-core/db/migration/V[0-9]*.sql; do
+          for migration in $(printf '%s\n' services/operations-core/db/migration/V[0-9]*.sql | sort -V); do
             echo "Applying $migration"
             docker exec -i medicuria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
-          for overlay in services/operations-core/db/runtime-authority/R*.sql; do
+          for overlay in $(printf '%s\n' services/operations-core/db/runtime-authority/R*.sql | sort -V); do
             echo "Applying $overlay"
             docker exec -i medicuria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$overlay"
           done

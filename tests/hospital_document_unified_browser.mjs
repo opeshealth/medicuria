@@ -26,11 +26,11 @@ try{
   });
   if(info.overflow||info.glow||info.overlap||js.length)report.failures.push({width,problem:"layout-runtime",info,js});
   assert.equal(await page.locator(".syn-unified-card").count(),30,"First page should have 30 cards");
-  await page.getByRole("combobox",{name:"Template family"}).selectOption("pdf-sample");
+  await page.getByRole("combobox",{name:"Layout"}).selectOption("pdf-sample");
   await page.locator(".syn-unified-results").getByText("307",{exact:true}).waitFor();
-  await page.getByRole("combobox",{name:"Template family"}).selectOption("structured-form");
+  await page.getByRole("combobox",{name:"Layout"}).selectOption("structured-form");
   await page.locator(".syn-unified-results").getByText("376",{exact:true}).waitFor();
-  await page.getByRole("combobox",{name:"Hospital module"}).selectOption("M40");
+  await page.getByRole("combobox",{name:"Hospital area"}).selectOption("M40");
   assert.ok((await page.locator(".syn-unified-card").count())>0,"M40 must have a form");
   await page.getByRole("button",{name:"Clear all filters"}).click();
   await page.locator('input[type=search]').fill("laboratory");

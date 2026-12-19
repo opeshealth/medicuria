@@ -260,6 +260,7 @@ public class InsuranceStore{
   return command(a,key,"payer."+target,Map.of("id",payer,"v",expected),()->{
    var p=lock(a,"payers",payer);expect(p,expected);
    String from=(String)p.get("status");
+   if("REFUSED".equals(from))throw new Problem("invalid_transition"); // refused is final, before any check of the target state
    if("ACTIVE".equals(target)){
     if(a.id().equals(p.get("created_by")))throw new Problem("independent_checker_required");
     // Second person for financial rules: whoever added or retired a rule since the payer was last put in use cannot put it back in use.

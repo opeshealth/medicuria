@@ -40,6 +40,8 @@ public final class StockOfficeApi {
  public List<Map<String, Object>> batchReconciliation(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.batchReconciliation(actor(jwt), limit);
  }
+ @GetMapping("/bin-stores")
+ public List<Map<String, Object>> binStores(@AuthenticationPrincipal Jwt jwt) { return service.binStores(actor(jwt)); }
  @GetMapping("/transfers")
  public List<Map<String, Object>> transfers(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.transfers(actor(jwt), limit);

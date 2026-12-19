@@ -23,6 +23,7 @@ public final class IncidentHttpHandler implements HttpHandler {
  private static final String B="/api/v1/clinical/incidents";
  private static final int MAX_BYTES=32768;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final java.util.regex.Pattern FOLLOW_UP=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(B)+"/("+U+")/(assign|close)");
  private final BearerAdmission bearer;
  private final NursingHttpHandler.ScopedConnections connections;
  private final NursingModuleGate gate;
@@ -53,6 +54,7 @@ public final class IncidentHttpHandler implements HttpHandler {
    case "permission_denied","maker_checker_violation","not_designated_receiver","not_sender","forbidden"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","already_decided","already_accepted"->409;
+   case "self_close_refused"->403;
    case "invalid_request","invalid_content","invalid_incident","invalid_occurred_at","invalid_settings","invalid_filter","invalid_limit","invalid_note","invalid_reason","invalid_handover","constraint_violation","invalid_category","invalid_severity","always_on_notification_type","invalid_notification_type"->422;
    default->503;
   };
@@ -70,7 +72,11 @@ public final class IncidentHttpHandler implements HttpHandler {
    String path=uri.getRawPath();
    boolean isSettings=path.equals(B+"/settings");
    boolean isReports=path.equals(B);
-   if(!isSettings&&!isReports){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   // V1120: POST {B}/{incidentId}/assign and POST {B}/{incidentId}/close
+   java.util.regex.Matcher fu=FOLLOW_UP.matcher(path);
+   boolean isFollowUp=fu.matches();
+   if(isFollowUp&&!x.getRequestMethod().equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   if(!isSettings&&!isReports&&!isFollowUp){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    boolean read=method.equals("GET");
    if(!read&&!method.equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -120,6 +126,13 @@ public final class IncidentHttpHandler implements HttpHandler {
      send(x,res.replayed()?200:201,ok(m),rid);return;
     }
     if(read){send(x,200,ok(svc.list(a,scope,limit)),rid);return;}
+    if(isFollowUp){
+     boolean assign=fu.group(2).equals("assign");
+     allow(body,assign?Set.of("commandId","expectedVersion","assigneeId"):Set.of("commandId","expectedVersion","note"),assign?Set.of("note"):Set.of());
+     var res=svc.followUp(a,uuid(body.get("commandId")),UUID.fromString(fu.group(1)),assign?"ASSIGN":"CLOSE",num(body,"expectedVersion"),assign?uuid(body.get("assigneeId")):null,optText(body,"note"));
+     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
+     send(x,res.replayed()?200:201,ok(m),rid);return;
+    }
     allow(body,Set.of("commandId","category","severity","description"),Set.of("immediateAction","place","unitId","encounterId","patientId","patientRef","occurredAt","witness","hideReporter","whyItHappened","affectedPerson","sequenceOfEvents","injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"));
     Instant occurred=null;
     if(body.get("occurredAt")!=null){try{occurred=Instant.parse(text(body,"occurredAt"));}catch(RuntimeException e){throw new IllegalArgumentException("occurredAt");}}

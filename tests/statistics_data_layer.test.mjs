@@ -415,7 +415,7 @@ test("the analytics proxy allows the report workflow routes and still refuses me
  for(const p of ["stat-report-types","stat-reports",`stat-reports/${uuid}`,"stat-calendar","stat-manual-entries","stat-corrections"])assert.equal(isAllowed("GET",p),true,p);
  for(const p of ["stat-reports",...["content","ready","decision","submission","acknowledgement","revision"].map(a=>`stat-reports/${uuid}/${a}`),
   "stat-manual-entries",`stat-manual-entries/${uuid}/review`,"stat-corrections",`stat-corrections/${uuid}/resolution`,"outputs"])assert.equal(isAllowed("POST",p),true,p);
- for(const p of [`metrics/${uuid}/values`,`stat-reports/${uuid}/delete`,"stat-reports/not-a-uuid/ready","stat-report-types","stat-calendar",`stat-manual-entries/${uuid}`,`stat-corrections/${uuid}/review`])
+ for(const p of ["metrics/x/values",`stat-reports/${uuid}/delete`,"stat-reports/not-a-uuid/ready","stat-report-types","stat-calendar",`stat-manual-entries/${uuid}`,`stat-corrections/${uuid}/review`])
   assert.equal(isAllowed("POST",p),false,p);
  // A report's stored rows are read in pages (GET .../content, the official report forms); every other unlisted read is refused.
  assert.equal(isAllowed("GET",`stat-reports/${uuid}/content`),true);

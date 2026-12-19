@@ -7,7 +7,7 @@
  * Only the doctor's own work is shown; money and other doctors' work are not. Reads: notes waiting for the doctor's signature, the results to
  * review (the Results inbox reads), the tasks given to the doctor and the consultation queue. These are counts of what is open now, so they are
  * the same for every period. Counts over a period (patients seen, consultations signed, requests, referrals, admissions, diagnoses, the week)
- * have no read yet: their drawn places say so. Export writes the figures shown, as they are shown, to a CSV file.
+ * are shown in the three charts from the doctor's own work read (my-work-totals); the figures keep their open-now counts. Export writes the figures shown, as they are shown, to a CSV file.
  */
 import {useMemo,useState} from "react";
 import Link from "next/link";
@@ -15,7 +15,9 @@ import {BarChart3,ChartColumn,ClipboardList,Download,FileText,FlaskConical,PieCh
 import {SOURCES,resultsToReview,parseQueue,type QueueTicket,type Result} from "../../../../lib/dashboards/doctor.mjs";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../DrawnPage";
-import {DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead} from "../DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type Count} from "../DrawnMore";
+import {myWorkTotalsUrl,parseMyWorkTotals} from "../../../../lib/dashboards/my-work-totals";
+import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
@@ -32,7 +34,7 @@ const TEXT={
   seen:"Patients seen",signed:"Consultations signed",unsigned:"Notes not signed",waiting:"Average waiting",onTime:"Results reviewed on time",rx:"Prescriptions",lab:"Lab requests",
   imaging:"Imaging requests",referrals:"Referrals",admissions:"Admissions",min:"{n} min",figures:"Figures",
   periodNotYet:"Counts over a period (patients seen, consultations signed, requests, referrals, admissions) are not connected yet; the figures shown are what is open now.",
-  charts:"Report charts",diagnoses:"Most common diagnoses (%)",byKind:"My work by kind",seenWeek:"Patients seen this week",chartNotYet:"Not connected yet.",
+  charts:"Report charts",diagnoses:"Most common diagnoses (%)",byKind:"My work by kind",seenWeek:"Patients seen this week",chartNotYet:"Could not be read.",chartReading:"Reading…",chartEmpty:"Nothing recorded in this period.",chartNoZone:"The hospital time zone is not set, so the period cannot be read.",
   finish:"Still to finish",work:"Work",number:"Number",action:"Action",open:"Open",results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",
   file:"my-reports.csv",sectionNotYet:"This section has no read of its own yet: the figures above are the ones connected."},
  fr:{title:"Mes rapports",line:"Votre propre activité clinique. L’argent et le travail des autres médecins ne sont pas affichés.",print:"Imprimer",export:"Exporter vers un tableur",period:"Période",
@@ -40,7 +42,7 @@ const TEXT={
   seen:"Patients vus",signed:"Consultations signées",unsigned:"Notes non signées",waiting:"Attente moyenne",onTime:"Résultats examinés à temps",rx:"Prescriptions",lab:"Demandes de laboratoire",
   imaging:"Demandes d’imagerie",referrals:"Références",admissions:"Admissions",min:"{n} min",figures:"Chiffres",
   periodNotYet:"Les décomptes sur une période (patients vus, consultations signées, demandes, références, admissions) ne sont pas encore reliés ; les chiffres affichés sont ce qui est ouvert maintenant.",
-  charts:"Graphiques des rapports",diagnoses:"Diagnostics les plus fréquents (%)",byKind:"Mon travail par type",seenWeek:"Patients vus cette semaine",chartNotYet:"Pas encore relié.",
+  charts:"Graphiques des rapports",diagnoses:"Diagnostics les plus fréquents (%)",byKind:"Mon travail par type",seenWeek:"Patients vus cette semaine",chartNotYet:"Lecture impossible.",chartReading:"Lecture…",chartEmpty:"Rien d’enregistré sur cette période.",chartNoZone:"Le fuseau horaire de l’hôpital n’est pas défini : la période ne peut pas être lue.",
   finish:"Encore à terminer",work:"Travail",number:"Nombre",action:"Action",open:"Ouvrir",results:"Résultats à examiner",missed:"Suivis manqués",tasks:"Tâches pour moi",
   file:"mes-rapports.csv",sectionNotYet:"Cette section n’a pas encore de lecture propre : les chiffres ci-dessus sont ceux qui sont reliés."},
 } as const;
@@ -53,6 +55,11 @@ export function ReportsPage({lang:asked}:{lang?:Lang}){
  const tasks=useJsonRead("/api/nursing/proxy/my-tasks?limit=100",pTasks);
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
  const [period,setPeriod]=useState<Period>("today"),[section,setSection]=useState<Section>("overview");
+ // 19 Dec (X029): the charts read the doctor's own work for the period (GET /api/nursing/proxy/my-work-totals, clinical-core MyWorkTotalsJdbc:
+ // only the caller's own rows); "Patients seen this week" always reads the week.
+ const hospital=useFacilityProfile(),zone=hospital.timeZone??null,todayDay=facilityToday();
+ const mine=useJsonRead(myWorkTotalsUrl(period,todayDay,zone),parseMyWorkTotals);
+ const week=useJsonRead(myWorkTotalsUrl("week",todayDay,zone),parseMyWorkTotals);
  const resultsKnown=[crit.phase,lab.phase,img.phase].some(p=>p==="ready");
  const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
  const openTasks=(tasks.data??[]).filter(x=>!["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"].includes(String(x.status??"").toUpperCase()));
@@ -74,6 +81,15 @@ export function ReportsPage({lang:asked}:{lang?:Lang}){
   const url=URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=t.file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
+ const tones=["navy","blue","green","amber","red"] as const;
+ const dx=mine.data?.topDiagnoses??[],dxTotal=dx.reduce((n,d)=>n+d.count,0);
+ const dxPct:Count[]=dx.map((d,i)=>({key:d.codeSystem+d.code,label:d.code,value:dxTotal?Math.round(d.count*100/dxTotal):0,tone:tones[i%5]}));
+ const tot=mine.data?.totals;
+ const kindRows:Count[]=tot?([[t.seen,tot.patientsSeen],[t.rx,tot.prescriptions],[t.lab,tot.labRequests],[t.imaging,tot.imagingRequests],[t.admissions,tot.admissions]] as const)
+  .map(([label,v],i)=>({key:label,label,value:v??0,tone:tones[i]})):[];
+ const weekRows:Count[]=(week.data?.seenByDay??[]).map(d=>({key:d.date,label:d.date,value:d.patientsSeen,tone:"navy"}));
+ const chart=(phase:string,rows:Count[],label:string)=>phase==="ready"?(rows.length?<CountRows rows={rows} label={label}/>:<NotConnected>{t.chartEmpty}</NotConnected>)
+  :<NotConnected>{phase==="reading"?t.chartReading:phase==="off"?t.chartNoZone:t.chartNotYet}</NotConnected>;
  return <div className={drawnMore.page} data-drawn-reports="">
   <DrawnHead icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<>
    <button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
@@ -85,9 +101,9 @@ export function ReportsPage({lang:asked}:{lang?:Lang}){
    <ul className={k.figures} aria-label={t.figures}>{figures.map(([label,value])=><li key={label}><small>{label}</small><b>{value}</b></li>)}</ul>
    <NotConnected>{section==="overview"?t.periodNotYet:t.sectionNotYet}</NotConnected>
    <DrawnCharts label={t.charts}>
-    <DrawnChart icon={BarChart3} title={t.diagnoses} data-chart="diagnoses"><NotConnected>{t.chartNotYet}</NotConnected></DrawnChart>
-    <DrawnChart icon={PieChart} title={t.byKind} data-chart="kind"><NotConnected>{t.chartNotYet}</NotConnected></DrawnChart>
-    <DrawnChart icon={BarChart3} title={t.seenWeek} data-chart="week"><NotConnected>{t.chartNotYet}</NotConnected></DrawnChart>
+    <DrawnChart icon={BarChart3} title={t.diagnoses} data-chart="diagnoses">{chart(mine.phase,dxPct,t.diagnoses)}</DrawnChart>
+    <DrawnChart icon={PieChart} title={t.byKind} data-chart="kind">{chart(mine.phase,kindRows,t.byKind)}</DrawnChart>
+    <DrawnChart icon={BarChart3} title={t.seenWeek} data-chart="week">{chart(week.phase,weekRows,t.seenWeek)}</DrawnChart>
    </DrawnCharts>
    <DrawnCard icon={ListChecks} title={t.finish} titleId="rp-finish-h">
     <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>

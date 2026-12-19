@@ -27,7 +27,7 @@ public final class M14CssdApi {
  @GetMapping("/cssd/sets/{setId}") public ResponseEntity<Map<String,Object>> set(@PathVariable UUID setId,@AuthenticationPrincipal Jwt jwt){return ok(service.setDetails(actor(jwt),setId));}
  @PostMapping("/cssd/sets/{setId}/advance") public ResponseEntity<Map<String,Object>> advance(@PathVariable UUID setId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.advanceSet(actor(jwt),setId,body));}
 
- @GetMapping("/cssd/cycles") public ResponseEntity<Map<String,Object>> cycles(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.listCycles(actor(jwt),state,limit));}
+ @GetMapping("/cssd/cycles") public ResponseEntity<Map<String,Object>> cycles(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@RequestParam(required=false)Integer offset,@AuthenticationPrincipal Jwt jwt){return ok(service.listCycles(actor(jwt),state,limit,offset));}
  @PostMapping("/cssd/cycles") public ResponseEntity<Map<String,Object>> startCycle(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.startCycle(actor(jwt),body));}
  @GetMapping("/cssd/cycles/{cycleId}") public ResponseEntity<Map<String,Object>> cycle(@PathVariable UUID cycleId,@AuthenticationPrincipal Jwt jwt){return ok(service.cycleDetails(actor(jwt),cycleId));}
  @PostMapping("/cssd/cycles/{cycleId}/values") public ResponseEntity<Map<String,Object>> values(@PathVariable UUID cycleId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordValues(actor(jwt),cycleId,body));}
@@ -53,7 +53,7 @@ public final class M14CssdApi {
    if(c.startsWith("m14_cssd_invalid_")||c.contains("already")||c.endsWith("_immutable")||c.endsWith("_closed")||c.endsWith("_values_recorded"))return HttpStatus.CONFLICT;
    return HttpStatus.UNPROCESSABLE_ENTITY;
   }
-  if(c.startsWith("m14_implant_")||c.startsWith("m14_incident_"))return HttpStatus.UNPROCESSABLE_ENTITY;
+  if(c.startsWith("m14_implant_")||c.startsWith("m14_incident_")||c.startsWith("m14_times_"))return HttpStatus.UNPROCESSABLE_ENTITY;
   return M14Api.status(c);
  }
 }

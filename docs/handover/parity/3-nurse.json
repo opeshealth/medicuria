@@ -15,7 +15,7 @@
     "screen": "apps/web/components/nursing/Dw3Page.tsx, NurseMyWorkParts.tsx",
     "status": "partial",
     "backend": "nursing tasks/handovers",
-    "note": "Item audit 19 Dec vs drawing <NUR> home(): see n.home.* items. Gaps: date chooser (Today, 4 Dec) not built."
+    "note": "19 Dec round 3: date chooser added (drives Reports day figures); home worklists stay \"now\". Item audit 19 Dec vs drawing <NUR> home(): see n.home.* items. Gaps: date chooser (Today, 4 Dec) not built."
   },
   {
     "id": "n.queue",
@@ -114,7 +114,7 @@
     "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx:27",
     "status": "partial",
     "backend": "clinical-core incidents V520+V920, contract medicuria-incidents-v1 1.1.0",
-    "note": "V920 stores who was affected, order of events, injury or effect, vital signs after, who examined, who was told, contributing factors, prevention; form + detail wired. Remaining: photo/document attachments (no file store on the incident service)."
+    "note": "V920 stores who was affected, order of events, injury or effect, vital signs after, who examined, who was told, contributing factors, prevention; form + detail wired. Photos and documents: kept in the operations document store (V1140) from the opened report (19 Dec 2026, not browser-tested)."
   },
   {
     "id": "n.roster",
@@ -132,7 +132,7 @@
     "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx:50",
     "status": "partial",
     "backend": "signed reports read",
-    "note": "Item audit 19 Dec vs drawing Reports: see n.rep.* items. Gaps: Doses by route, Fluids in mL charts; Arrivals/Triaged/Doses given/Samples sent KPIs say 'no list behind it yet'."
+    "note": "19 Dec round 3: day KPIs and Doses by route built. Remaining: Fluids in mL (wards agent). Item audit 19 Dec vs drawing Reports: see n.rep.* items. Gaps: Doses by route, Fluids in mL charts; Arrivals/Triaged/Doses given/Samples sent KPIs say 'no list behind it yet'."
   },
   {
     "id": "n.extra",
@@ -409,9 +409,9 @@
     "kind": "form-field",
     "drawn": "Attach photos or documents",
     "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
-    "status": "missing",
-    "backend": "none",
-    "note": "No file store on the incident service; shown as a not-connected note."
+    "status": "built",
+    "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+    "note": "Report form says to send first; the opened report's detail lists and stores photos or documents (owner incident). 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
   },
   {
     "id": "n.inc.draft",
@@ -481,9 +481,9 @@
     "kind": "button",
     "drawn": "Today, 4 Dec 2026 date chooser",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "missing",
+    "status": "partial",
     "backend": "none",
-    "note": "Home shows today's date in the greeting; no day picker. Needs every home read to take a date."
+    "note": "19 Dec round 3: home \"Today, <date>\" chooser (NurseDayPicker, never after today); choosing a day opens Reports for that day. The home lists themselves stay live (now), as they are worklists. Home shows today's date in the greeting; no day picker. Needs every home read to take a date."
   },
   {
     "id": "n.home.find",
@@ -625,36 +625,36 @@
     "kind": "stat",
     "drawn": "Arrivals",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "partial",
+    "status": "built",
     "backend": "none",
-    "note": "no day-arrivals read; says no list behind it yet"
+    "note": "useNurseDayFigures: triage queue + signed assessments that arrived on the chosen hospital day (only cases still in those lists)."
   },
   {
     "id": "n.rep.kpi.triaged",
     "kind": "stat",
     "drawn": "Triaged",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "partial",
+    "status": "built",
     "backend": "none",
-    "note": "no signed-today count read"
+    "note": "useNurseDayFigures: signed assessments arrived on the chosen day."
   },
   {
     "id": "n.rep.kpi.given",
     "kind": "stat",
     "drawn": "Doses given x of y",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "partial",
+    "status": "built",
     "backend": "none",
-    "note": "dose administration day totals not read here"
+    "note": "M09 GET medication-administration-day-summary?from&to (new, contract readMedicationAdministrationDaySummary); \"of y\" = given + still due, today only."
   },
   {
     "id": "n.rep.kpi.samples",
     "kind": "stat",
     "drawn": "Samples sent",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "partial",
+    "status": "built",
     "backend": "none",
-    "note": "not counted on this page"
+    "note": "Lab orders now COLLECTED (today only; other days show a dash)."
   },
   {
     "id": "n.rep.tabs",
@@ -697,9 +697,9 @@
     "kind": "chart",
     "drawn": "Doses by route",
     "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "missing",
+    "status": "built",
     "backend": "medication worklist has no route field on the nurse dose read",
-    "note": "needs route in the dose read"
+    "note": "DosesByRouteChart from the M09 day summary byRoute."
   },
   {
     "id": "n.rep.ward.score",
@@ -714,10 +714,10 @@
     "id": "n.rep.ward.fluids",
     "kind": "chart",
     "drawn": "Fluids in, mL",
-    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
-    "status": "missing",
-    "backend": "no fluid-balance read",
-    "note": "fluid charts are owned by the wards agent (InpatientRecord)"
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx (useFluidDay, FluidsInChart); NurseDashboard.tsx Reports > Ward",
+    "status": "built",
+    "backend": "clinical-core GET /api/v1/clinical/adt/fluid-balance/totals (contract m04-adt-workflow 1.1.0; beds proxy fluid-totals/<fromMs>/<toMs>)",
+    "note": "19 Dec round 4: facility intake for the chosen day in four 6-hour blocks, with total in, out and balance; entries marked in error excluded on the server. Not browser-tested; Java not compiled this round."
   },
   {
     "id": "n.rep.ward.careplans",

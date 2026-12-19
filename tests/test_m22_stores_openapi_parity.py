@@ -12,20 +12,21 @@ JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 
 def java_routes(source):
     base = re.search(r'@RequestMapping\("([^"]+)"\)', source).group(1)
-    return {(m.lower(), base + s) for m, s in re.findall(r'@(Get|Post|Put)Mapping\("([^"]+)"', source)}
+    # a bare @GetMapping / @PostMapping serves the class base path itself
+    return {(m.lower(), base + s) for m, s in re.findall(r'@(Get|Post|Put)Mapping(?:\("([^"]+)")?', source)}
 
 
 class M22StoresContractTest(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
-        self.apis = [(JAVA / "StockControlApi.java").read_text(encoding="utf-8"), (JAVA / "StockOfficeApi.java").read_text(encoding="utf-8")]
+        self.apis = [(JAVA / n).read_text(encoding="utf-8") for n in ("StockControlApi.java", "StockOfficeApi.java", "StockOfficeCommandsApi.java", "StockOfficeFormsApi.java", "StockLinkedRecordsApi.java")]
         self.api = "\n".join(self.apis)
-        self.svc = (JAVA / "StockControlService.java").read_text(encoding="utf-8") + "\n" + (JAVA / "StockOfficeService.java").read_text(encoding="utf-8")
+        self.svc = "\n".join((JAVA / n).read_text(encoding="utf-8") for n in ("StockControlService.java", "StockOfficeService.java", "StockOfficeCommandsService.java", "StockOfficeFormsService.java", "StockLinkedRecordsService.java"))
 
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
-        self.assertEqual(79, len(contract))  # StockControlApi + StockOfficeApi incl. the V524 drawn-completion office section; kept equal to the controller route count
+        self.assertEqual(95, len(contract))  # StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -39,7 +40,8 @@ class M22StoresContractTest(unittest.TestCase):
                         self.assertIn(code, op["responses"])
 
     def test_required_permissions_are_enforced_by_the_service(self):
-        granted = set(re.findall(r'actor\.require\("(m22:[a-z]+)"\)', self.svc))
+        granted = set(re.findall(r'\b(?:actor|a)\.require\("(m22:[a-z]+)"\)', self.svc))
+        granted.update(re.findall(r'new Kind\("(m22:[a-z]+)"', self.svc))  # office forms: permission per form kind
         for args in re.findall(r'requireAny\(([^;]*?)\)', self.svc):
             granted.update(re.findall(r"(m22:[a-z]+)", args))
         for pair in re.findall(r'actor\.require\([^;]*?\?"(m22:[a-z]+)":"(m22:[a-z]+)"\)', self.svc):
@@ -80,6 +82,12 @@ class M22StoresContractTest(unittest.TestCase):
             "IntakeDecisionRequest": ("decisionNote", "commandId"),
             "UseFirstRequest": ("commandId",),
             "ReceiveTransferRequest": ("commandId", "note"),
+            "PostJournalRequest": ("month", "commandId"),
+            "VarianceReasonRequest": ("kind", "subjectRef", "month", "reasonCode", "narrative", "commandId"),
+            "BelowParRequest": ("unitCode", "neededBy", "priority", "reason", "submit", "commandId"),
+            "ItemCostCentreRequest": ("costCentre", "commandId"),
+            "ReorderRequisitionsRequest": ("commandId",),
+            "SignRequest": ("accept", "note", "commandId"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -99,6 +107,8 @@ class M22StoresContractTest(unittest.TestCase):
             ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
             ("reason", "commandId"), ("lot", "reason", "commandId"),
             ("release", "decisionNote", "commandId"),
+            records["VarianceReasonRequest"], records["BelowParRequest"], records["ItemCostCentreRequest"], records["SignRequest"],
+            ("kind", "page", "subjectRef", "subjectId", "witnessId", "fields", "commandId"),  # FormRequest (fields is a Map)
             ("titleFr", "purchaseUnit", "issueUnit", "packFactor", "lotTracked", "expiryTracked", "sterile", "hazardous", "assetFlag", "freezeSensitive", "venClass", "abcClass", "barcode", "storageCondition", "defaultStore", "defaultZone", "defaultRack", "defaultShelf", "defaultBin", "preferredSupplierRef", "leadTimeDays", "safetyStock", "minimumLevel", "commandId")})
 
 

@@ -103,9 +103,9 @@
   "kind": "list",
   "drawn": "Administration correction (witness)",
   "screen": "apps/web/components/records/connections-21.ts",
-  "status": "missing",
-  "backend": "none",
-  "note": "M09 corrections are recorded immediately with a witness attestation taken first, so there is no 'waiting for countersignature' state to list; a facility-wide corrections history endpoint could be added. Not built."
+  "status": "built",
+  "backend": "GET /api/v1/clinical/medication-correction-countersigns; POST .../{correctionId} (V1060 add-only countersign table, R1060, audit + outbox); BFF /api/dose-administration/proxy/countersignQueue | countersign/{id}",
+  "note": "Unwitnessed corrections (policy correctionWitnessRequired off) wait for a different person to countersign; DB refuses the corrector and any edit. Refuse is not connected by design: records are add-only, a wrong correction is corrected again. M09 gated. Java not compiled locally."
  },
  {
   "id": "rc-availability",
@@ -158,8 +158,8 @@
   "drawn": "Settings (admin)",
   "screen": "apps/web/components/records/RecordsScreen.tsx:7",
   "status": "partial",
-  "backend": "none",
-  "note": "Settings panel still not wired: 'two' and 'copy' are locked rules (always on), 'obs' toggle needs the M06 observation settings read/write through the register engine (shared drawing-18 engine). Not built."
+  "backend": "GET/POST /api/v1/clinical/observation-device-verification (V1061, default off, reasoned versions, audit + outbox); web /api/clinical/observation-governance/device-verification; V1062 second-person mode + proposals (/mode, /proposals/{id}/approve|reject)",
+  "note": "Toggle reads and saves with a reason. The button says Save when the second-person setting is off (default) and Send for approval when on; the open proposal shows Approve/Refuse and the database refuses the proposer. The database stamps the device setting on every observation_quarantine row and accepts DEVICE_READING_UNVERIFIED holds only when on. Still missing: no capture-time hold, because device provenance is attached by later commands (attach_device/attach_source) after the capture is admitted. UPDATE: option 1 built: capture commands accept an optional device; ObservationAdmissionGuard holds such readings (DEVICE_READING_UNVERIFIED) when the setting is on; unit + PostgreSQL tests added. The bedside screens do not send the device yet (tracker BLK-M06-DEVICE-HOLD-AT-CAPTURE); the toggle says so."
  },
  {
   "id": "rc-export-print",

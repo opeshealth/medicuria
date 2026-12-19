@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Medicuria document store (images and attachments on the hospital backup server or backup drive)
+  version: 1.0.0
+  description: >
+    Owner decision 19 December 2026: images and attachments are kept on the hospital's backup server or backup drive. One store in
+    operations-core serves every module. The file is written under MEDICURIA_DOCUMENT_STORE_ROOT (a mounted backup drive or network
+    share chosen at installation; never a fixed path) at a path made from its SHA-256, through a temporary file that is fsynced and then
+    renamed. The database row (V1140, FORCE RLS, append-only) keeps only metadata: id, cell, facility, owner module, subject, file name,
+    media type, size, sha256, who uploaded it and when. Audit and outbox rows are written in the same transaction. Nothing is ever
+    deleted: a retraction is a new row that names the retracted document. A download checks the permission and the facility, then
+    re-reads the file and checks its SHA-256 before any byte is sent. Size and media type limits are facility settings (M31
+    document_store_max_bytes, document_store_media_types), stamped on the row. Permissions - read documents:read, upload documents:attach.
+    Every write takes a commandId; the same commandId again returns the same row (200, replayed=true); a different body with the same
+    commandId is 409 idempotency_collision.
+servers:
+  - url: /api/v1/operations
+paths:
+  /documents:
+    get:
+      operationId: listStoredDocuments
+      parameters:
+        - {$ref: '#/components/parameters/Owner'}
+        - {$ref: '#/components/parameters/Subject'}
+      responses:
+        '200': {description: Documents of this subject newest first (at most 200) and the limits that apply, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentList'}}}}
+        '400': {description: invalid_document}
+        '403': {description: permission missing}
+    post:
+      operationId: storeDocument
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewDocument'}}}
+      responses:
+        '201': {description: Stored, content: {application/json: {schema: {$ref: '#/components/schemas/Document'}}}}
+        '200': {description: Same commandId again, content: {application/json: {schema: {$ref: '#/components/schemas/Document'}}}}
+        '400': {description: invalid_document, reason_required, document_too_large, document_type_refused or content_digest_mismatch}
+        '403': {description: permission missing}
+        '404': {description: not_found (the retracted document is not on this subject)}
+        '409': {description: idempotency_collision}
+        '503': {description: document_store_not_configured or document_store_unavailable (the backup drive or share is not mounted or not writable)}
+  /documents/{document}/file:
+    parameters:
+      - {name: document, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: downloadStoredDocument
+      responses:
+        '200': {description: The file exactly as stored (hash checked), content: {application/octet-stream: {schema: {type: string, contentEncoding: binary}}}}
+        '403': {description: permission missing}
+        '404': {description: not_found (no such document in this facility, or a retraction with no file)}
+        '409': {description: document_integrity_failed (the stored file no longer matches its SHA-256; nothing is sent)}
+        '503': {description: document_store_not_configured or document_store_unavailable}
+components:
+  parameters:
+    Owner:
+      name: owner
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/Owner'}
+    Subject:
+      name: subject
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/Subject'}
+  schemas:
+    Owner:
+      type: string
+      description: The module that owns the subject. portal-message (a portal message thread), ed-case (an emergency case), incident (a safety incident report), imaging-study (an imaging request; stored images only, no viewer, no DICOM network), blood-register (a blood bank register record of drawing 16, subject blood:<screen>:<record key>; V1149).
+      enum: [portal-message, ed-case, incident, imaging-study, blood-register, ward-record]
+    Subject:
+      type: string
+      description: The owning module's own opaque reference of the subject.
+      pattern: '^[A-Za-z0-9._:|-]{1,120}$'
+    NewDocument:
+      type: object
+      additionalProperties: false
+      required: [commandId, owner, subject]
+      description: A stored file (fileName, mediaType, contentBase64 required), or a retraction with no file (retracts and a note of at least 5 characters; no file fields).
+      properties:
+        commandId: {type: string, format: uuid}
+        owner: {$ref: '#/components/schemas/Owner'}
+        subject: {$ref: '#/components/schemas/Subject'}
+        fileName: {type: string, minLength: 1, maxLength: 200, description: No slash, backslash or control character.}
+        mediaType: {type: string, maxLength: 100, pattern: '^[a-z0-9.+-]+/[a-z0-9.+-]+$', description: Must be one of the facility setting document_store_media_types.}
+        contentBase64: {type: string, contentEncoding: base64}
+        contentSha256: {type: [string, 'null'], pattern: '^[a-fA-F0-9]{64}$', description: Optional; when given it must match the decoded content.}
+        retracts: {type: [string, 'null'], format: uuid, description: A document of the same subject that this row retracts. The retracted file is kept.}
+        note: {type: [string, 'null'], maxLength: 300}
+    Document:
+      type: object
+      required: [documentId, owner, subject, uploadedBy, uploadedAt, replayed]
+      properties:
+        documentId: {type: string, format: uuid}
+        owner: {$ref: '#/components/schemas/Owner'}
+        subject: {$ref: '#/components/schemas/Subject'}
+        fileName: {type: [string, 'null'], description: null on a retraction with no file}
+        mediaType: {type: [string, 'null']}
+        sizeBytes: {type: [integer, 'null'], minimum: 1}
+        sha256: {type: [string, 'null'], pattern: '^[a-f0-9]{64}$'}
+        retracts: {type: [string, 'null'], format: uuid}
+        retracted: {type: boolean, description: A later row retracts this document.}
+        note: {type: [string, 'null']}
+        uploadedBy: {type: string, format: uuid}
+        uploadedAt: {type: string, format: date-time}
+        replayed: {type: boolean}
+    DocumentList:
+      type: object
+      required: [documents, maxBytes, mediaTypes, storeReady]
+      properties:
+        documents: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Document'}}
+        maxBytes: {type: integer}
+        mediaTypes: {type: array, items: {type: string}}
+        storeReady: {type: boolean, description: false when MEDICURIA_DOCUMENT_STORE_ROOT is not set or not writable; uploads are then refused with 503.}

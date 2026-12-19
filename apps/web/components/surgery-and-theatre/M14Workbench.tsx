@@ -12,7 +12,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
-import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine} from "lucide-react";
+import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine,Users,FlaskConical,Syringe} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
 import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -99,7 +99,9 @@ const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 /** The viewer's job in drawing 13 (13-theatre.html can()): chooses which Summary "Next action" buttons are offered. Offers only; the service still decides. */
 import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
 import {CaseSterileSets} from "./CaseSterileSets";
-import {CaseImplants,CaseIncidents} from "./CaseIncidentsImplants";
+import {CaseImplants,CaseIncidents,CaseTimesCard} from "./CaseIncidentsImplants";
+import {useCssd,useM14Setting} from "./cssd-data";
+import {AssessmentCard,MedicationCard,OperativeNoteCard,VitalsChart} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:ScreenId;locale?:Locale;viewerRole?:TheatreViewerRole|null}){
  useFacilityProfile();
@@ -128,6 +130,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [receivers,setReceivers]=useState<Row[]|null>([]);
  const [patient,setPatient]=useState(""),[externalRef,setExternalRef]=useState(""),[external,setExternal]=useState(false);
  const [surgeonId,setSurgeonId]=useState(""),[teamStaffId,setTeamStaffId]=useState("");
+ const caseSets=useCssd<unknown[]>(selected?"cases/"+encodeURIComponent(selected)+"/sets":null);
+ const teamRoles=useM14Setting<{code:string;en:string;fr:string}[]>("theatre_team_roles"),scoreToLeave=useM14Setting<number>("theatre_recovery_score_to_leave");
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
@@ -138,7 +142,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const k=errorKind(e);
   if(k==="forbidden")setNotice({kind:"error",text:x.notAllowed});
   else if(k==="unauthenticated")setPhase("unauth");
-  else setNotice({kind:"error",text:e instanceof Error&&e.message!=="operations_unavailable"?errorText(e.message,locale):t.unavailable});
+  else setNotice({kind:"error",text:e instanceof Error&&e.message!=="operations_unavailable"?errorText(e.message,locale,{n:scoreToLeave}):t.unavailable});
  },[locale,t,x]);
  // A refresh after a command keeps the screen mounted, so a refused or partial step never wipes what was typed elsewhere.
  const loadAll=useCallback(async(quiet?:boolean)=>{
@@ -294,6 +298,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  };
  const idOk=(ref:unknown)=>identityShown(cards[String(ref??"")]);
  // checklist block for one phase: items come ONLY from approved configuration
+ // The case state in which each WHO phase is recorded (V082 m14_checklist_guard).
+ const PHASE_STATE={SIGN_IN:"BOOKED",TIME_OUT:"PRE_OP_VERIFIED",SIGN_OUT:"IN_PROCEDURE"} as const;
  const checklist=(ph:"SIGN_IN"|"TIME_OUT"|"SIGN_OUT")=>{
   if(!details)return null;
   const all=itemsForPhase(config,ph),todo=pendingItems(config,details.checklist,ph);
@@ -312,7 +318,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {F(opt(c),<select name={"r-"+c.code}><option value="">{x.notYet}</option><option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select>)}
      {F(t.note+" — "+opt(c),<input name={"n-"+c.code} type="text" maxLength={500} autoComplete="off"/>)}
     </div>))}
-    {submit(x.recordPhase,<Check aria-hidden="true"/>,disabled,true)}</form>}
+    {submit(w("Complete check"),<Check aria-hidden="true"/>,disabled,true)}</form>}
+   {todo.length>0&&caseRow&&String(caseRow.state)!==PHASE_STATE[ph]&&<Line>{ph==="SIGN_IN"?w("The patient is not ready."):w("Do the previous check first.")}</Line>}
   </Card>;
  };
 
@@ -340,12 +347,16 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // ---- read-only tabs, from the case as the service returns it ----
  const ownerLink=(tabKey:string)=>{const o=TAB_OWNER[tabKey];if(!o||o===screen)return null;
   return <p className="fnote">{x.ownerHere} <Link className="lnk" href={screenPath(o)+"?case="+selected}>{x.openThere}</Link></p>;};
+ // Drawn action words of the case page (drawing 13): each opens the screen that records it (the form lives there, real service writes).
+ const drawnGo=(tabKey:string,word:string,icon:ReactNode)=>{const o=TAB_OWNER[tabKey];if(!o||o===screen)return null;
+  return <Link className="button-secondary b" href={screenPath(o)+"?case="+selected}>{icon}<span>{w(word)}</span></Link>;};
+ const roleWord=(code:unknown)=>{const r=(teamRoles??[]).find(x=>x.code===code);return r?(locale==="fr"?r.fr:r.en):s(code);};
  const countRows=details?details.intraop.filter(e=>e.eventKind==="COUNT"):[];
  const docButtons=(d:Details)=>{
   const items:{key:string;title:string;head:string[];rows:ReactNode[][];ready:boolean}[]=[
    {key:"who",title:w("WHO checklist"),head:[t.phase,t.item,t.result,t.observedAt],rows:d.checklist.map(r=>[state(r.phase),label("CHECKLIST_ITEM",r.itemCode),state(r.result),when(r.recordedAt)]),ready:d.checklist.length>0},
    {key:"anaes",title:w("Anaesthesia record"),head:[t.entryKind,t.field,t.value,t.observedAt,t.by],rows:d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),ready:d.anaesthesia.length>0},
-   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
+   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
    {key:"sbar",title:w("Recovery handover"),head:["",w("Message")],rows:d.handover?SBAR.map(p=>[t[p],s(d.handover?.[p])]):[],ready:!!d.handover},
   ];
   const sheetFor=items.find(i=>i.title===sheetOpen);
@@ -375,22 +386,28 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       return b.length?<div className="cx-row">{b}</div>:<Line>{fr?"Aucune action pour votre poste.":"No action for your job now."}</Line>;
      })())}
      {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
-     {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),s(e.value)]),t.none))}
+     {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),roleWord(e.value)]),t.none))}<div className="cx-row">{drawnGo("op","Name the team",<Users aria-hidden="true"/>)}</div>
+     {(()=>{const miss=[proofs.length===0&&w("Consent"),d.readiness.length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
+       return caseRow?.state==="BOOKED"&&miss.length?<Line>{locale==="fr"?"Manque : ":"Missing: "}{miss.join(", ")}</Line>:null;})()}
      {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l}/>)}
      {section(w("Incidents on this case"),<CaseIncidents caseId={selected} lang={l}/>)}
     </>;}
    case "pre":return <>
     {ownerLink("pre")}
-    {section(w("Consent"),tbl(w("Consent"),[x.record,t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),t.met,when(p.validFrom)]),x.noConsent))}
-    {section(w("Anaesthesia assessment"),tbl(w("Anaesthesia assessment"),[t.field,t.value,t.observedAt,t.by],d.anaesthesia.filter(a=>a.entryKind==="ASSESSMENT").map(a=>[label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),t.none))}
-    {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.confirmedAt??r.recordedAt)]),t.none))}
+    {section(w("Consent"),tbl(w("Consent"),[x.record,t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),t.met,when(p.validFrom)]),w("No consent yet.")))}
+    {section(w("Anaesthesia assessment"),<AssessmentCard caseId={selected} lang={l}/>)}
+    {section(w("Anaesthesia assessment")+" · "+t.field,tbl(w("Anaesthesia assessment"),[t.field,t.value,t.observedAt,t.by],d.anaesthesia.filter(a=>a.entryKind==="ASSESSMENT").map(a=>[label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),t.none))}<div className="cx-row">{drawnGo("pre","Update assessment",<ClipboardCheck aria-hidden="true"/>)}</div>
+    <Line>{w("Readiness check")}: {d.readiness.length?when(d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
+    {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
-   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}</>;
+   case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line><div className="cx-row">{drawnGo("anaes","Reading",<Activity aria-hidden="true"/>)}{drawnGo("anaes","Medicine or fluid",<Syringe aria-hidden="true"/>)}</div>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}{section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord/>)}
+    {section(w("Medicine or fluid given"),<MedicationCard caseId={selected} lang={l} canRecord/>)}
+    {section(w("Chart over time"),<VitalsChart lang={l} readings={d.anaesthesia.filter(a=>a.entryKind==="RECORD").map(a=>({label:label("MONITORING_FIELD",a.fieldCode),value:String(a.value??""),observedAt:String(a.observedAt??"")}))}/>)}</>;
    case "op":return <>{ownerLink("op")}
-    {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
-    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<CaseImplants caseId={selected} lang={l} canRecord/></>)}
-    {section(w("Operation record"),d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:<Empty>{w("Not written.")}</Empty>)}
+    {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[label("COUNT_ITEM",e.itemCode),s(e.countBefore),s(e.countAfter),Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
+    {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,s(e.value),s(e.note)]),t.none)}<div className="cx-row">{drawnGo("op","Add specimen",<Plus aria-hidden="true"/>)}</div><CaseImplants caseId={selected} lang={l} canRecord/></>)}
+    {section(w("Operation record"),<><OperativeNoteCard caseId={selected} lang={l}/>{d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:null}</>)}
    </>;
    case "rec":return <>{ownerLink("rec")}
     {section(w("Recovery observations"),tbl(w("Recovery observations"),[t.criterion,t.result,t.observation,t.by,t.observedAt],d.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
@@ -470,21 +487,26 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {worklist(STATES)}
     {caseDialog(caseRow&&details&&{summary:<>
      {caseRow.state==="PROPOSED"&&<form className="cx-form" noValidate onSubmit={form((f)=>{
-       const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||"")),b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""));
+       const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||""));
+       // An empty end takes the procedure's usual minutes ("Usual minutes", V1072) after the start.
+       const usual=(procs.find(p=>p.code===caseRow.procedureCode) as {usualMinutes?:number|null}|undefined)?.usualMinutes;
+       const b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""))||(a&&usual?new Date(new Date(a).getTime()+usual*60000).toISOString():null);
        if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+       // A planned case is not booked in the past; an emergency may be booked as it happens.
+       if(caseRow.priority!=="EMERGENCY"&&new Date(a).getTime()<Date.now()-300000){setNotice({kind:"error",text:w("The date is past.")});return;}
        act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
       <h3>{t.schedule}</h3>
       {fields(<>
        {F(t.room+" *",<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
        <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
-       <FacilityDateTimeInput name="end" label={t.end} lang={locale} required/></>,getFacilityZoneLabel(locale))}
+       <FacilityDateTimeInput name="end" label={t.end} lang={locale}/></>,getFacilityZoneLabel(locale))}
       {submit(t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
      {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const reason=String(f.get("reason")||"").trim();if(!reason)return;
        ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset),caseRow,true);})}>
-      <h3>{t.cancelCase}</h3>
+      <h3>{w("Cancel the case")}</h3>
       {fields(F(t.cancelReason+" *",<input name="reason" type="text" required maxLength={500} autoComplete="off"/>,true))}
-      <div className="cx-row"><button className="button-secondary b" type="submit" disabled={busy}><Ban aria-hidden="true"/><span>{t.cancelCase}</span></button></div></form>}
+      <div className="cx-row"><button className="button-secondary b" type="submit" disabled={busy}><Ban aria-hidden="true"/><span>{w("Cancel the case")}</span></button></div></form>}
      {readTab("summary",details)}
     </>})}
    </>}
@@ -524,15 +546,22 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true||!idOk(caseRow.patientRef))}</form>}
      {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<Card id="m14-exc" title={t.emergency}>
       {idDetails(caseRow.patientRef)}
-      {tbl(t.emergency,[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""],details.exceptions.map(e=>[state(e.scope),state(e.phase),label("EMERGENCY_REASON",e.reasonCode),s(e.rationale),e.approvedBy?t.exceptionApproved:t.exceptionPending,
-       e.approvedBy?"":<button className="button-secondary b" key={String(e.exceptionId)} type="button" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/><span>{t.approveException}</span></button>]),t.none)}
+      {tbl(t.emergency,[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""],details.exceptions.map(e=>[state(e.scope),state(e.phase),label("EMERGENCY_REASON",e.reasonCode),s(e.rationale),e.scope==="CONSENT"?(e.approvedBy?w("Confirmed afterwards")+(e.confirmedLate?" · "+w("Overdue"):""):w("To be confirmed")+(e.confirmDueAt?" · "+when(e.confirmDueAt):"")):(e.approvedBy?t.exceptionApproved:t.exceptionPending),
+       e.approvedBy?s(e.approvalNote):e.scope==="CONSENT"
+        // "Confirm the exception": a second person confirms an emergency consent exception with a note, within theatre_consent_exception_confirm_hours.
+        ?<form key={String(e.exceptionId)} className="cx-row" onSubmit={form(f=>{const note=String(f.get("note")||"").trim();if(note.length<3){setNotice({kind:"error",text:w("Your confirmation")+": "+w("Tick the confirmation.")});return;}
+          act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId),note});})}>
+          <input name="note" aria-label={w("Your confirmation")} placeholder={w("Your confirmation")} maxLength={500} autoComplete="off"/>
+          <button className="button-secondary b" type="submit" disabled={busy||!idOk(caseRow.patientRef)}><ShieldCheck aria-hidden="true"/><span>{w("Confirm the exception")}</span></button></form>
+        :<button className="button-secondary b" key={String(e.exceptionId)} type="button" disabled={busy||!idOk(caseRow.patientRef)} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(e.exceptionId)})}><ShieldCheck aria-hidden="true"/><span>{t.approveException}</span></button>]),t.none)}
+      <p className="fnote">{w("The exception is only for an emergency.")}</p>
       <form className="cx-form" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/exceptions",{scope:f.get("scope"),...(f.get("scope")==="CHECKLIST"?{phase:f.get("phase")}:{}),reasonCode:f.get("reason"),rationale:f.get("why")},()=>{reset();setScope("CONSENT");}))}>
        <h3>{t.recordException}</h3>
        {fields(<>
         {F(t.exceptionScope,<select name="scope" value={scope} onChange={e=>setScope(e.target.value)}><option value="CONSENT">{t.scopeCONSENT}</option><option value="CHECKLIST">{t.scopeCHECKLIST}</option></select>)}
         {scope==="CHECKLIST"&&F(t.phase+" *",<select name="phase" required>{choose}<option value="SIGN_IN">{t.phaseSIGN_IN}</option><option value="TIME_OUT">{t.phaseTIME_OUT}</option><option value="SIGN_OUT">{t.phaseSIGN_OUT}</option></select>)}
         {F(t.reason+" *",<select name="reason" required>{choose}{activeOf(config,"EMERGENCY_REASON").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
-        {F(t.rationale+" *",<textarea name="why" required maxLength={1000} rows={3}/>,true)}</>)}
+        {F(w("What was explained, or why the exception")+" *",<textarea name="why" required maxLength={1000} rows={3}/>,true)}</>)}
        {submit(t.recordException,<ShieldAlert aria-hidden="true"/>,busy,true)}</form></Card>}
      {readTab("pre",details)}
     </>,who:<>
@@ -549,6 +578,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+       const fl=label("MONITORING_FIELD",String(f.get("field")||""));
+       if(/pressure|tension|\bbp\b|\bta\b/i.test(fl)&&!/^\d{2,3}\/\d{2,3}$/.test(String(f.get("value")||"").trim())){setNotice({kind:"error",text:w("Write the pressure as 120/80.")});return;}
        act("cases/"+selected+"/anaesthesia",{entryKind:f.get("kind"),fieldCode:f.get("field"),value:f.get("value"),observedAt:at,correctsEntryId:f.get("corr")||undefined},reset);})}>
       <h3>{t.anaesthesia}</h3>
       <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
@@ -575,7 +606,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         const k=eventKind;
         const body:Record<string,unknown>={eventKind:k};
         if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
-        else if(k==="COUNT"){body.itemCode=f.get("item");body.countBefore=Number(f.get("before"));body.countAfter=Number(f.get("after"));body.note=f.get("note")||undefined;}
+        else if(k==="COUNT"){body.itemCode=f.get("item");body.countBefore=Number(f.get("before"));body.countAfter=Number(f.get("after"));if(f.get("added"))body.countAdded=Number(f.get("added"));body.note=f.get("note")||undefined;}
         else{body.value=f.get("value");body.note=f.get("note")||undefined;}
         act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
        <h3>{t.intraop}</h3>
@@ -584,11 +615,13 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
         {F(t.entryKind,<select name="kind" value={eventKind} onChange={e=>setEventKind(e.target.value)}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{t.count}</option><option value="SPECIMEN">{t.specimen}</option><option value="EVENT">{t.event}</option></select>,true)}
         {eventKind==="TEAM_MEMBER"&&<>
          <StaffPicker id="m14-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
-         {F(t.role,<input name="value" type="text" maxLength={500} autoComplete="off"/>)}</>}
+         {F(t.role+" *",<select name="value" required>{choose}{(teamRoles??[]).map(r=><option key={r.code} value={r.code}>{locale==="fr"?r.fr:r.en}</option>)}</select>)}
+         <p className="fnote">{w("Scrub and circulating are two people.")}</p></>}
         {eventKind==="COUNT"&&<>
          {F(t.countItem+" *",<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
-         {F(t.before+" *",<input name="before" type="number" required min={0} step={1}/>)}
-         {F(t.after+" *",<input name="after" type="number" required min={0} step={1}/>)}</>}
+         {F(w("Counted")+" *",<input name="before" type="number" required min={0} step={1}/>)}
+         {F(w("Added during the operation"),<input name="added" type="number" min={0} step={1}/>)}
+         {F(w("Counted at closing")+" *",<input name="after" type="number" required min={0} step={1}/>)}</>}
         {(eventKind==="SPECIMEN"||eventKind==="EVENT")&&F(eventKind==="SPECIMEN"?t.label:t.description,<input name="value" type="text" maxLength={500} autoComplete="off"/>,true)}
         {eventKind!=="TEAM_MEMBER"&&F(t.note,<input name="note" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
        {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form>
@@ -621,15 +654,25 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {screen==="M14-S06"&&!receiverOnly&&<>
     {worklist(["RECOVERY","COMPLETED"])}
     {caseDialog(caseRow&&details&&{rec:<>
-     {section(t.recovery,tbl(t.recovery,[t.criterion,t.result,t.observation,t.by,t.observedAt],details.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
+     {section(t.recovery,tbl(t.recovery,[t.criterion,t.result,t.observation,"Aldrete",t.by,t.observedAt],details.recovery.map(r=>[r.criterionCode==="ALDRETE"?"Aldrete":label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),r.aldreteScore==null?"—":r.aldreteScore+"/10",staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
      {caseRow.state==="RECOVERY"&&<>
-      <form className="cx-form" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/recovery",{criterionCode:f.get("crit"),met:f.get("met")==="true",observation:f.get("obs")||undefined},reset))}>
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{const sc=String(f.get("aldrete")||"");if(sc!==""&&!/^(?:10|\d)$/.test(sc)){setNotice({kind:"error",text:w("Aldrete score (0 to 10)")});return;}
+       act("cases/"+selected+"/recovery",{criterionCode:f.get("crit"),met:f.get("met")==="true",observation:f.get("obs")||undefined,...(sc!==""?{aldreteScore:Number(sc)}:{})},reset);})}>
        <h3>{t.assess}</h3>
        {fields(<>
         {F(t.criterion+" *",<select name="crit" required>{choose}{activeOf(config,"RECOVERY_CRITERION").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
         {F(t.result+" *",<select name="met" required>{choose}<option value="true">{t.met}</option><option value="false">{t.notMet}</option></select>)}
-        {F(t.observation,<input name="obs" type="text" maxLength={500} autoComplete="off"/>,true)}</>)}
+        {F(t.observation,<input name="obs" type="text" maxLength={500} autoComplete="off"/>,true)}
+        {F(w("Aldrete score (0 to 10)"),<input name="aldrete" inputMode="numeric" maxLength={2} autoComplete="off"/>,true)}</>,w("Recovery score needed to leave")+": "+(scoreToLeave??"—")+" / 10")}
        {submit(t.assess,<ClipboardCheck aria-hidden="true"/>,disabled,true)}</form>
+      {/* The Aldrete score is recorded right here (reserved ALDRETE entry, V1074), so the handover below is never blocked for want of it. */}
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{const sc=String(f.get("aldrete")||"").trim();
+        if(!/^(?:10|\d)$/.test(sc)){setNotice({kind:"error",text:errorText("m14_recovery_score_missing",locale,{n:scoreToLeave})});return;}
+        act("cases/"+selected+"/recovery",{criterionCode:"ALDRETE",met:scoreToLeave==null||Number(sc)>=scoreToLeave,aldreteScore:Number(sc)},reset);})}>
+       <h3>{w("Recovery score needed to leave")}: {scoreToLeave??"—"} / 10</h3>
+       {fields(<>{F(w("Aldrete score (0 to 10)")+" *",<input name="aldrete" inputMode="numeric" maxLength={2} required autoComplete="off"/>)}</>,
+        (()=>{const last=[...details.recovery].filter(r=>r.aldreteScore!=null).sort((a,b)=>String(b.assessedAt).localeCompare(String(a.assessedAt)))[0];return last?"Aldrete "+last.aldreteScore+"/10 · "+when(last.assessedAt):undefined;})())}
+       {submit(w("Add observation"),<ClipboardCheck aria-hidden="true"/>,disabled,true)}</form>
       {details.canRequestHandover&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
         {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),...Object.fromEntries(SBAR.map(p=>[p,f.get(p)])),
          ...(details.handoverRequest?{previousRequestId:details.handoverRequest.requestId,reassignReason:f.get("reassign")}:{}),expectedVersion:V},reset)))}>

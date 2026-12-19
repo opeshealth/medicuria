@@ -64,6 +64,146 @@ paths:
       operationId: setBudget
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, departmentId, periodFrom, periodTo, amountMinor, currency], properties: {commandId: {type: string, format: uuid}, departmentId: {type: string, format: uuid}, periodFrom: {type: string, format: date}, periodTo: {type: string, format: date}, amountMinor: {type: integer, minimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}, expectedVersion: {type: integer}}}}}}
       responses: {'200': {$ref: '#/components/responses/Ok'}}
+  /announcements:
+    get:
+      operationId: listAnnouncements
+      summary: Announcements to staff (V1220), newest first. gov:read.
+      parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}, '403': {$ref: '#/components/responses/Refused'}}
+    post:
+      operationId: sendAnnouncement
+      summary: gov:actions_manage. audience is a code of the M19 setting director_announcement_audiences (refused with invalid_audience otherwise).
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, title, body, audience], properties: {commandId: {type: string, format: uuid}, title: {type: string, maxLength: 200}, body: {type: string, maxLength: 4000}, audience: {type: string, pattern: '^[A-Z0-9_]{2,40}$'}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /delegations:
+    get:
+      operationId: listDelegations
+      summary: Acting directors named (V1220); state ACTIVE, ENDED or EXPIRED (past its end date). gov:read.
+      parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
+    post:
+      operationId: nameActingDirector
+      summary: gov:actions_manage. Nobody names themselves (self_delegation_refused; the database checks it too). At most 366 days.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, delegateId, startsOn, endsOn], properties: {commandId: {type: string, format: uuid}, delegateId: {type: string, format: uuid}, startsOn: {type: string, format: date}, endsOn: {type: string, format: date}, reason: {type: string, maxLength: 500}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /delegations/{id}/end:
+    post:
+      operationId: endDelegation
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, expectedVersion], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '409': {$ref: '#/components/responses/Refused'}}
+  /account-entries:
+    get:
+      operationId: listAccountEntries
+      summary: The director's own account (V1220), added to and never edited. state CONFIRMED or WAITING (for a second person); replaced is true once a correction replaces it. gov:read.
+      parameters: [{name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
+    post:
+      operationId: recordAccountEntry
+      summary: >
+        gov:budget_manage. amountMinor (positive) in the smallest unit of currency. A correction is a complete new entry naming correctsEntryId, the entry it replaces (once only: already_corrected).
+        When the M19 setting director_account_second_person is 1 (default 0) the entry waits for a confirmation by another person.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, kind, amountMinor, currency, entryOn, note], properties: {commandId: {type: string, format: uuid}, kind: {enum: [ADVANCE, REPAYMENT, EXPENSE, REIMBURSEMENT]}, amountMinor: {type: integer, minimum: 1}, currency: {type: string, pattern: '^[A-Z]{3}$'}, entryOn: {type: string, format: date}, note: {type: string, maxLength: 500}, correctsEntryId: {type: string, format: uuid}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /account-entries/{id}/confirm:
+    post:
+      operationId: confirmAccountEntry
+      summary: gov:budget_manage, by a person other than the one who recorded it (self_approval_refused).
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId], properties: {commandId: {type: string, format: uuid}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /money-summary:
+    get:
+      operationId: moneySummary
+      summary: >
+        Revenue (payments confirmed in [from,to)), invoiced amount and what insurers still owe on issued invoices, one row per active
+        currency, read from billing (M19) through its api (MoneyFigures). Whole minor units; minorDigits is the currency's own decimals. gov:read or m19:read.
+      parameters: [{name: from, in: query, required: true, schema: {type: string, format: date-time}}, {name: to, in: query, required: true, schema: {type: string, format: date-time}}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {type: object, required: [currency, minorDigits, revenueMinor, invoicedMinor, owedByInsurersMinor], properties: {currency: {type: string}, minorDigits: {type: integer}, revenueMinor: {type: integer}, invoicedMinor: {type: integer}, owedByInsurersMinor: {type: integer}}}
+        '403': {$ref: '#/components/responses/Refused'}
+  /records/{register}/{ref}:
+    get:
+      operationId: directorRecordTrail
+      summary: >
+        Attachments and corrections of one director record page (approval, supply request, incident, report, account entry), kept in the
+        operations attachment store (V1240). register is one of director-approvals, director-supplies, director-incidents, director-reports, director-account. gov:read.
+      parameters: [{name: register, in: path, required: true, schema: {enum: [director-approvals, director-supplies, director-incidents, director-reports, director-account]}}, {name: ref, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._:|-]{1,120}$'}}]
+      responses: {'200': {description: 'Trail as in medicuria-operations-admin-records-v1.yaml'}, '404': {$ref: '#/components/responses/Refused'}}
+  /records/{register}/{ref}/attachments:
+    post:
+      operationId: directorRecordAttach
+      summary: gov:actions_manage. Body as NewAttachment in medicuria-operations-admin-records-v1.yaml (commandId, fileName, contentType, contentBase64, contentSha256). Never replaced or deleted.
+      parameters: [{name: register, in: path, required: true, schema: {type: string}}, {name: ref, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, fileName, contentBase64], properties: {commandId: {type: string, format: uuid}, fileName: {type: string, maxLength: 200}, contentType: {type: string}, contentBase64: {type: string}, contentSha256: {type: string}, note: {type: string, maxLength: 300}}}}}}
+      responses: {'200': {description: Attached}, '403': {$ref: '#/components/responses/Refused'}}
+  /records/{register}/{ref}/attachments/{attachment}:
+    get:
+      operationId: directorRecordFile
+      summary: The stored file, as a download (gov:read).
+      parameters: [{name: register, in: path, required: true, schema: {type: string}}, {name: ref, in: path, required: true, schema: {type: string}}, {name: attachment, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: File, content: {application/octet-stream: {}}}}
+  /reports:
+    get:
+      operationId: listOutgoingReports
+      summary: Reports that leave the hospital (V1221), newest first; state WAITING, APPROVED, REFUSED or SENT. gov:read.
+      parameters: [{name: state, in: query, schema: {enum: [WAITING, APPROVED, REFUSED, SENT]}}, {name: limit, in: query, schema: {type: integer, maximum: 500}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
+    post:
+      operationId: recordOutgoingReport
+      summary: gov:actions_manage. The report then waits for a decision by a different person.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, title, destination, periodFrom, periodTo], properties: {commandId: {type: string, format: uuid}, title: {type: string, maxLength: 200}, destination: {type: string, maxLength: 200}, periodFrom: {type: string, format: date}, periodTo: {type: string, format: date}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /reports/{id}/{step}:
+    post:
+      operationId: outgoingReportStep
+      summary: approve or refuse (never by the person who recorded it, self_approval_refused; the database checks it too), then sent (report_not_approved before approval).
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}, {name: step, in: path, required: true, schema: {enum: [approve, refuse, sent]}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, expectedVersion], properties: {commandId: {type: string, format: uuid}, expectedVersion: {type: integer}, note: {type: string, maxLength: 500}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /decisions:
+    get:
+      operationId: registerOfDecisions
+      summary: >
+        The viewer's own decisions in [from,to): M21 approvals and first signatures, M22 stock request approvals and rejections, each module's
+        ApprovalsSource.decidedBy (M19 discounts and deposit refunds) and governance decisions (reports, account confirmations, delegations,
+        requests for information, complaints closed) from the governance audit. HR decisions stay in hr-payroll-core. gov:read.
+      parameters: [{name: from, in: query, required: true, schema: {type: string, format: date-time}}, {name: to, in: query, required: true, schema: {type: string, format: date-time}}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, unavailable]
+                properties:
+                  unavailable: {type: array, items: {type: string}}
+                  items: {type: array, items: {type: object, required: [source, kind, id, title, decision, decidedAt], properties: {source: {type: string}, kind: {type: string}, id: {type: string}, title: {type: string}, decision: {type: string}, decidedAt: {type: string}}}}
+  /info-requests:
+    post:
+      operationId: askForMoreInformation
+      summary: >
+        gov:actions_manage. A follow-up action given to the requester, linked to the item (subjectRef such as M21:REQUISITION:<id>), due today
+        plus the M19 setting director_info_request_days, and an internal M37 message to the requester, in one transaction (V1222).
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [commandId, requesterId, subjectRef, question], properties: {commandId: {type: string, format: uuid}, requesterId: {type: string, format: uuid}, subjectRef: {type: string, pattern: '^[A-Z0-9]{2,4}:[A-Z_]{2,30}:[A-Za-z0-9._-]{1,80}$'}, question: {type: string, maxLength: 500}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Ok'}, '403': {$ref: '#/components/responses/Refused'}}
+  /actions/for:
+    get:
+      operationId: actionsForItem
+      summary: Follow-up actions linked to one item (gov:read).
+      parameters: [{name: subjectRef, in: query, required: true, schema: {type: string}}]
+      responses: {'200': {$ref: '#/components/responses/List'}}
   /approvals-inbox:
     get:
       operationId: approvalsInbox
@@ -103,6 +243,7 @@ paths:
                         twoSignatures: {type: boolean}
                         version: {type: integer}
                         decidePermission: {type: string}
+                        requestedBy: {type: string, description: "Staff reference of the person who asked (created, requested or prepared it); the director never decides their own."}
               example: {count: 1, unavailable: [], items: [{source: M21, kind: REQUISITION, id: 7b0c2a52-5d0e-4b51-9a3a-2f0f2a3c9e10, title: Oxygen concentrators, amountMinor: 2500000, currency: XAF, stage: FIRST_SIGNATURE, twoSignatures: true, version: 3, decidePermission: "m21:approve"}]}
         '403': {$ref: '#/components/responses/Refused'}
   /approvals-policy:

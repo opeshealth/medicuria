@@ -31,7 +31,9 @@ def command(arguments, *, input_text=None, allowed_failure=False):
     result = subprocess.run(arguments, input=input_text, capture_output=True, text=True, timeout=180)
     if result.returncode and not allowed_failure:
         # The invocation can include ephemeral credentials. Never print its argv.
-        raise RuntimeError("disposable integration command failed: " + result.stderr[-1500:])
+        # psql echoes the whole failing file after its ERROR line, so name the ERROR lines first, then the tail.
+        errors = "\n".join(line for line in result.stderr.splitlines() if line.lstrip().startswith(("ERROR", "psql:", "REFUSED")))[:1500]
+        raise RuntimeError("disposable integration command failed: " + errors + "\n...\n" + result.stderr[-1000:])
     return result
 
 

@@ -74,7 +74,7 @@ public final class LabAggregateService {
    Map<String, Map<String, Object>> tests = new LinkedHashMap<>();
    var putTest = (java.util.function.Consumer<Map<String, Object>>) row -> tests.computeIfAbsent(String.valueOf(row.get("testCode")), x -> {
     Map<String, Object> m = new LinkedHashMap<>(); m.put("testCode", x);
-    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L);
+    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L); m.put("notDone", 0L);
     return m; });
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.requested_at>=? AND o.requested_at<? GROUP BY i.test_code LIMIT 200",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("ordered", row.get("n")); }
@@ -86,6 +86,12 @@ public final class LabAggregateService {
     m.put("verified", row.get("verified")); m.put("abnormal", row.get("abnormal")); m.put("critical", row.get("critical")); }
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.status='CANCELLED' AND o.requested_at>=? AND o.requested_at<? GROUP BY i.test_code LIMIT 200",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("cancelled", row.get("n")); }
+   // Not done (drawn Tests done report): items of orders in the window that were cancelled, or whose specimen was rejected
+   // and no replacement specimen was collected. One count per order item.
+   for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.requested_at>=? AND o.requested_at<? AND ("
+    + "o.status='CANCELLED' OR (EXISTS (SELECT 1 FROM lab_specimens s WHERE s.order_id=o.order_id AND s.status='REJECTED') AND NOT EXISTS (SELECT 1 FROM lab_specimens s2 WHERE s2.order_id=o.order_id AND s2.replaces_specimen_id IS NOT NULL AND s2.collected_at IS NOT NULL))"
+    + ") GROUP BY i.test_code LIMIT 200",
+    LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("notDone", row.get("n")); }
    var byTest = new ArrayList<>(tests.values());
    byTest.sort((x, y) -> {
     long vx = ((Number) x.get("verified")).longValue(), vy = ((Number) y.get("verified")).longValue();

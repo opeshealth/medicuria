@@ -4,6 +4,7 @@
  * the server status is the only truth, a label never decides anything.
  */
 import type {Priority,RefusalCode,RequestStatus} from "./api";
+import {serverMessage} from "../clinical/server-message";
 
 export type Lang="en"|"fr";
 export type Tone="neutral"|"info"|"warning"|"good"|"urgent";
@@ -96,6 +97,49 @@ export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csr
   route_denied:"Pas encore disponible.",unsupported_filter:"Pas encore disponible.",invalid_limit:"Pas encore disponible."},
 };
 export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code;
+
+/** Stock office refusals: one plain sentence per code in the screen's language. A text that is not a code (already a sentence) is shown as it is. */
+const OFFICE:Record<string,[string,string]>={
+ maker_checker_denied:["A second, different person must confirm this.","Une seconde personne, différente, doit confirmer."],
+ second_person_required:["A second, different person must confirm this.","Une seconde personne, différente, doit confirmer."],
+ witness_required:["A witness is needed for this step.","Un témoin est nécessaire pour cette étape."],
+ witness_not_staff:["The witness must be a member of staff.","Le témoin doit être un membre du personnel."],
+ reason_required:["Give a reason.","Indiquez un motif."],
+ adjustment_reason_required:["Give a reason for the adjustment.","Indiquez le motif de l’ajustement."],
+ adjustment_narrative_required:["Explain what happened.","Expliquez ce qui s’est passé."],
+ subject_required:["Write the subject.","Indiquez l’objet."],
+ adjustment_exceeds_on_hand:["This takes out more than is in stock.","Cela retire plus que la quantité en stock."],
+ held_quantity_mismatch:["The quantity held has changed. Reload and check.","La quantité détenue a changé. Rechargez et vérifiez."],
+ stock_count_frozen:["Stock is frozen for a count. Wait until the count ends.","Le stock est gelé pour un inventaire. Attendez la fin de l’inventaire."],
+ count_review_required:["The count must be reviewed first.","L’inventaire doit d’abord être revu."],
+ count_already_signed:["This count is already signed.","Cet inventaire est déjà signé."],
+ count_already_adjusted:["This count is already adjusted.","Cet inventaire est déjà ajusté."],
+ count_freeze_already_active:["A count freeze is already in place.","Un gel d’inventaire est déjà en cours."],
+ count_freeze_already_ended:["This count freeze has already ended.","Ce gel d’inventaire est déjà terminé."],
+ period_not_closed:["The month is not closed yet. Close it first.","Le mois n’est pas encore clôturé. Clôturez-le d’abord."],
+ period_not_signed:["The month is not signed yet.","Le mois n’est pas encore signé."],
+ custody_movement_denied:["Your job cannot move this stock.","Votre poste ne permet pas de déplacer ce stock."],
+ record_type_denied:["Your job cannot record this.","Votre poste ne permet pas d’enregistrer ceci."],
+ unfit_return_restock_refused:["A returned item that is not fit for use cannot go back into stock.","Un article retourné impropre à l’usage ne peut pas revenir en stock."],
+ cold_return_restock_refused:["A cold-chain item that left its temperature range cannot go back into stock.","Un article de la chaîne du froid sorti de sa plage de température ne peut pas revenir en stock."],
+ return_inspection_required:["Inspect the returned item first.","Inspectez d’abord l’article retourné."],
+ disposal_not_approved:["This disposal is not approved yet.","Cette élimination n’est pas encore approuvée."],
+ stock_balance_not_found:["No stock of this item in that store.","Aucun stock de cet article dans ce magasin."],
+ transfer_already_received:["This transfer was already received.","Ce transfert a déjà été réceptionné."],
+ not_an_excursion:["The reading is within range: there is no excursion to record.","La mesure est dans la plage : aucun écart à enregistrer."],
+ complaint_not_open:["This complaint is not open.","Cette réclamation n’est pas ouverte."],
+ loan_not_open:["This loan is not open.","Ce prêt n’est pas ouvert."],
+ recall_already_open:["A recall is already open for this lot.","Un rappel est déjà ouvert pour ce lot."],
+ stores_journal_already_posted:["This journal is already posted.","Ce journal est déjà comptabilisé."],
+};
+export function officeRefusal(lang:Lang,problem:string):string{
+ if(!/^[a-z][a-z0-9_.]*$/.test(problem))return problem;
+ const known=(REFUSAL[lang] as Record<string,string>)[problem];if(known)return known;
+ const o=OFFICE[problem]
+  ??(/_already_(decided|closed|recorded)$/.test(problem)?["This was already done. Reload the page.","Cela a déjà été fait. Rechargez la page."] as [string,string]:undefined)
+  ??(problem.startsWith("invalid_")||problem.startsWith("stores_journal_")?["Some details are missing or not valid. Check them and try again.","Des informations manquent ou ne sont pas valides. Vérifiez-les et réessayez."] as [string,string]:undefined);
+ return o?o[lang==="fr"?1:0]:serverMessage(problem,lang);
+}
 
 export const TEXT={
  en:{

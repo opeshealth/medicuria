@@ -609,7 +609,7 @@
   "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx",
   "status": "partial",
   "backend": "M19/M20",
-  "note": "Covered by Manual entry (4 lines); no dedicated capital form."
+  "note": "Drawn capital entry (Account, Amount, Source document; other side class 10 capital) posts to ledger/journals; wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "1.item.new-ledger-account",
@@ -618,7 +618,7 @@
   "screen": "apps/web/components/billing-and-cashier/cx/Setup.tsx",
   "status": "partial",
   "backend": "M19/M20",
-  "note": "Ledger accounts proposed through Billing setup config; drawn label differs, not re-checked field by field."
+  "note": "Drawn New account form (Number, Name, Kind) sends a ledger-account proposal; wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
  },
  {
   "id": "1.item.trial-balance-6col",

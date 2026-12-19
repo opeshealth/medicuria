@@ -1,4 +1,9 @@
 {
   "description": "Migrations already merged to main that may still be edited. Each entry needs a path and a reason. Keep this empty: a merged migration is never edited, add a new one instead (AGENTS.md section 3).",
-  "allowed": []
+  "allowed": [
+    {
+      "path": "services/pharmacy-core/db/runtime-authority/R003__m13_counts_counselling_authority.sql",
+      "reason": "2026-12-19: R003 created its *_scope policies without DROP POLICY IF EXISTS, so a fresh install failed with 'policy stock_counts_scope already exists'. Added DROP POLICY IF EXISTS before each CREATE POLICY, as R004 does. Same end state; databases that already applied R003 refresh the stored checksum (docs/operations/RELEASE-AND-DEPLOY.md)."
+    }
+  ]
 }

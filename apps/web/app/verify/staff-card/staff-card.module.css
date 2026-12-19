@@ -5,8 +5,8 @@
 .head svg{inline-size:24px;block-size:24px;stroke-width:2}
 .verdict{display:flex;align-items:center;gap:var(--space-2);border:1px solid currentColor;border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);font-weight:600}
 .verdict svg{inline-size:20px;block-size:20px;stroke-width:2;flex:none}
-.ok{color:var(--success,#1E7B4F)}
-.bad{color:var(--danger,#B42318)}
+.ok{color:var(--success)}
+.bad{color:var(--danger)}
 .person{display:grid;grid-template-columns:5rem 1fr;gap:var(--space-3);align-items:center}
 .photo{inline-size:5rem;block-size:6rem;border:1px solid var(--divider);border-radius:var(--radius-control);display:grid;place-items:center;color:var(--muted);text-align:center;font-size:.75rem}
 .photo svg{inline-size:28px;block-size:28px;stroke-width:2}

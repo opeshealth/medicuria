@@ -23,6 +23,8 @@ public class DrawnSteps {
   * Where a drawn screen's records live: the source table, the filter that makes a row one of this screen's records (with its arguments), the column
   * naming the person who made the source record, the column it is listed by, and the drawn start state.
   */
+ /** Source tables whose rows never change (forbid_mutation trigger), read without a row lock. */
+ static final Set<String> APPEND_ONLY_SOURCES=Set.of("uhc_adapter_calls");
  record Source(String screen,String table,String filter,List<Object> args,String authorColumn,String orderColumn,String start,Map<String,Step> steps){}
  private static Map<String,Step> steps(Step... s){Map<String,Step> o=new LinkedHashMap<>();for(Step x:s)o.put(x.id(),x);return Map.copyOf(o);}
  private static Step st(String id,String from,String to,boolean reason,boolean second){return new Step(id,Set.of(from.split(",")),to,reason,second);}
@@ -134,7 +136,10 @@ public class DrawnSteps {
   String why=st.reason()?reason(q.reason()):q.reason()==null||q.reason().isBlank()?null:reason(q.reason());
   return db.command(a,cmd,"DRAWN_STEP|"+screen+"|"+id+"|"+stepId,q,()->{
    List<Object> sa=new ArrayList<>();sa.add(id);sa.addAll(s.args());
-   var src=db.rows("SELECT id,"+s.authorColumn()+" AS source_author FROM "+S+s.table()+" WHERE id=? AND "+s.filter()+" FOR SHARE",sa.toArray());
+   // An append-only source (UPDATE and DELETE refused by its trigger, V011) cannot change, so it is not locked: the runtime role holds
+   // no UPDATE on it, and FOR SHARE would need one.
+   String lock=APPEND_ONLY_SOURCES.contains(s.table())?"":" FOR SHARE";
+   var src=db.rows("SELECT id,"+s.authorColumn()+" AS source_author FROM "+S+s.table()+" WHERE id=? AND "+s.filter()+lock,sa.toArray());
    if(src.isEmpty())throw new Violation("not_found");
    UUID author=UUID.fromString(String.valueOf(src.getFirst().get("sourceAuthor")));
    var cur=db.rows("SELECT * FROM "+S+"programme_signoffs WHERE screen=? AND record_id=? FOR UPDATE",screen,id);

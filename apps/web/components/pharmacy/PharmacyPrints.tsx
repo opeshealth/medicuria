@@ -12,6 +12,7 @@ import styles from "./pharmacy.module.css";
 import actions from "../shared-pickers/actions.module.css";
 import "./pharmacy-print.css";
 import drawn from "./pharmacy-drawn.module.css";
+import {printWithRelease} from "../print/print-release";
 /**
  * M13 print views. Both print only what the pharmacy service already returned for the rows shown: nothing is looked up, invented or suggested here.
  * The dispense label has no dosing, frequency or storage wording; a detail the record does not carry is left out, never filled in.
@@ -69,7 +70,7 @@ function Sheet({kind,lang,title,onClose,children}:{kind:"label"|"manifest";lang:
  return <>
   <section className={styles.panel+" "+drawn.sec} aria-label={title} tabIndex={-1} ref={ref}>
    <div className={styles.actions+" "+drawn.bar}>
-    <button type="button" className={styles.primaryAction+" "+drawn.b+" "+drawn.p} onClick={()=>window.print()}><Printer size={20} aria-hidden="true"/>{t.print}</button>
+    <button type="button" className={styles.primaryAction+" "+drawn.b+" "+drawn.p} onClick={()=>void printWithRelease({documentKind:("PHARMACY_"+kind).toUpperCase().replace(/[^A-Z0-9_]/g,"_"),documentRef:"",documentTitle:title})}><Printer size={20} aria-hidden="true"/>{t.print}</button>
     <button type="button" className={actions.secondary+" "+drawn.b} onClick={onClose}><X size={20} aria-hidden="true"/>{t.close}</button>
    </div>
    {children(cls)}

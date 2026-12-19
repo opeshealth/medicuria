@@ -1,5 +1,6 @@
 package org.medicuria.operations.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.medicuria.operations.domain.OperationWorkflow;
@@ -18,4 +19,10 @@ public interface ApprovalsSource {
  String module();
  /** Items waiting for the viewer's decision, oldest first. Empty when the viewer has no deciding permission here. */
  List<Map<String,Object>> pendingFor(OperationWorkflow.Actor viewer);
+
+ /**
+  * The decisions the viewer made in [from,to) on this module's items, for the director's register of decisions: maps with source, kind,
+  * id, title, decision (APPROVED, REJECTED or SIGNED), decidedAt. Read-only; empty by default for a module that keeps no decider.
+  */
+ default List<Map<String,Object>> decidedBy(OperationWorkflow.Actor viewer,Instant from,Instant to){return List.of();}
 }

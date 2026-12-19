@@ -238,3 +238,35 @@ export async function facilitySettings(request,options={}){
  if(!exactKeys(b,["version","onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds","scanMaxAgeSeconds","changedBy","changedAt"],[])||!between(b.version,0,2147483647)||!settingValues(b)||(b.scanMaxAgeSeconds!==null&&!between(b.scanMaxAgeSeconds,10,900)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,settings:b});
 }
+
+/** "Device readings must be verified" (drawing 21 Settings; V1061, default off) and its second-person mode (V1062, default off).
+ *  sub: undefined (read or change), "mode" (approval on/off), or {proposalId, decision:"approve"|"reject"}. */
+export function parseDeviceVerification(v){
+ if(!exactKeys(v,["commandId","version","required","reason"],[])||!validUuid(v.commandId)||!between(v.version,0,2147483646)||typeof v.required!=="boolean"||typeof v.reason!=="string"||v.reason.trim().length<3||v.reason.length>512)return null;
+ return Object.freeze({...v});
+}
+export function parseDeviceApprovalMode(v){
+ if(!exactKeys(v,["commandId","version","secondPerson","reason"],[])||!validUuid(v.commandId)||!between(v.version,0,2147483646)||typeof v.secondPerson!=="boolean"||typeof v.reason!=="string"||v.reason.trim().length<3||v.reason.length>512)return null;
+ return Object.freeze({...v});
+}
+const deviceShape=b=>exactKeys(b,["version","required","reason","changedBy","changedAt","secondPerson","modeVersion","pending"],[])&&between(b.version,0,2147483647)&&typeof b.required==="boolean"&&typeof b.secondPerson==="boolean"&&between(b.modeVersion,0,2147483647)&&(b.pending===null||(typeof b.pending==="object"&&validUuid(b.pending.proposalId)&&typeof b.pending.required==="boolean"));
+export async function deviceVerification(request,options={},sub){
+ const write=request.method==="POST";let body;let path="/api/v1/clinical/observation-device-verification";
+ if(new URL(request.url).search)return reject(400,"invalid_request");
+ if(sub!==undefined&&!write)return reject(405,"method_not_allowed");
+ if(sub==="mode")path+="/mode";
+ else if(sub!==undefined){if(!sub||!validUuid(sub.proposalId)||!["approve","reject"].includes(sub.decision))return reject(404,"not_found");path+="/proposals/"+sub.proposalId.toLowerCase()+"/"+sub.decision;}
+ if(write){
+  const pre=mutationPreflight(request,options.env??process.env);if(pre)return pre;
+  const raw=await readBoundedJson(request,1024);
+  body=sub===undefined?parseDeviceVerification(raw):sub==="mode"?parseDeviceApprovalMode(raw):(exactKeys(raw,[],[])?{}:null);
+  if(!body)return reject(400,"invalid_request");
+ }
+ const scope=await scoped(request,options,write?"observation:settings_manage":"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,write?{method:"POST",body,maxBytes:4096,passthroughStatuses:[404,409,422],refusalCodes:["stale_version","command_id_reused","invalid_settings","proposal_pending","maker_checker","not_found"]}:{maxBytes:4096});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
+ const b=r.body;
+ if(!deviceShape(b))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,setting:b});
+}

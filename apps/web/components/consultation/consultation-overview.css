@@ -233,6 +233,6 @@
 .cvw-flow-list[data-steps="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
 .cvw-flow-group{cursor:default}
 .cvw-flow-subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.cvw-flow-subs button{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+.cvw-flow-subs button{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row)}
 .cvw-flow-subs svg{width:16px;height:16px}
 @media (max-width:767px){.cvw-flow-list[data-steps="5"]{grid-template-columns:minmax(0,1fr)}.cvw-flow-subs button{min-height:48px}}

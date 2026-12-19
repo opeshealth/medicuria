@@ -984,6 +984,24 @@
             "format": "date-time"
           }
         }
+      },
+      "EmergencyAlertRoleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roleKey",
+          "expectedRevision"
+        ],
+        "properties": {
+          "roleKey": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
       }
     }
   },
@@ -3794,6 +3812,16 @@
           },
           "403": {
             "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -3816,22 +3844,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "roleKey",
-                  "expectedRevision"
-                ],
-                "properties": {
-                  "roleKey": {
-                    "type": "string",
-                    "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
-                  },
-                  "expectedRevision": {
-                    "type": "integer",
-                    "minimum": 0
-                  }
-                }
+                "$ref": "#/components/schemas/EmergencyAlertRoleRequest"
               }
             }
           }

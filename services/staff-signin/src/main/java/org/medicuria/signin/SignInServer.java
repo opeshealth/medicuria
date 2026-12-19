@@ -79,6 +79,8 @@ public final class SignInServer {
 
   private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}");
   private static final String COOKIE = "medicuria_signin";
+  /** V431: a random id for this browser or phone, kept for five years; only its SHA-256 is stored (sign-in history and device blocks). */
+  private static final String DEVICE_COOKIE = "medicuria_device";
   private static final Duration FLOW_TTL = Duration.ofMinutes(10), CODE_TTL = Duration.ofSeconds(60);
   /** Unlock attempts per person per minute: a software ceiling under the hospital's own PIN tries, not a hospital choice. */
   static final int UNLOCKS_PER_MINUTE = 5;
@@ -176,6 +178,7 @@ public final class SignInServer {
     Flow f = new Flow(token(), state, token(), lang, clock.instant().plus(FLOW_TTL));
     flows.put(f.id, f);
     x.response().addHeader("Set-Cookie", COOKIE + "=" + f.id + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
+    if (deviceId(x) == null) x.response().addHeader("Set-Cookie", DEVICE_COOKIE + "=" + token() + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=157680000");
     html(x, 200, Pages.signIn(f.lang, f.state, f.csrf, "", null));
   }
 
@@ -186,6 +189,13 @@ public final class SignInServer {
     String typed = p.getOrDefault("staff_id", "");
     var method = "PIN".equals(p.get("method")) ? CredentialStore.Method.PIN : CredentialStore.Method.PASSWORD;
     String secret = p.getOrDefault("secret", "");
+    // V431: a blocked device is refused before any secret is checked, with the same words as any refusal; audited.
+    if (store.deviceBlocked(config.cell(), deviceHash(x))) {
+      store.auditBlockedDevice(config.cell(), typed, clock.instant());
+      event(x, null, typed, false);
+      html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused")));
+      return;
+    }
     var r = store.signIn(config.cell(), typed, method, secret.toCharArray(), true, clock.instant());
     switch (r.outcome()) {
       case GRANTED -> finish(x, f, r.staffId(), r.userRef());
@@ -389,12 +399,62 @@ public final class SignInServer {
     }
   }
 
+  /** Proof lifetime of a PIN step-up (contract /internal/step-up); a protocol constant, the action follows within the same request. */
+  static final long STEP_UP_SECONDS = 120;
+  private static final Pattern REQUEST_HASH = Pattern.compile("^[0-9a-f]{64}$");
+  private static final java.util.Set<String> STEP_UP_PURPOSES = java.util.Set.of("EMERGENCY_ACCESS");
+
+  /**
+   * PIN step-up over the back channel (contracts/openapi/medicuria-staff-signin-v1.yaml /internal/step-up). Only the web server calls
+   * it, with its unlock secret, for the user_ref of the session it has verified. Same failure counter and lockout as the screen lock;
+   * audited in CredentialStore. On success returns a proof bound to the person, purpose and request hash, valid STEP_UP_SECONDS.
+   */
+  void stepUp(Exchange x) throws Exception {
+    if (config.unlockSecret().isEmpty()) { notFound(x); return; }
+    if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+    Map<String, String> p = body(x);
+    String ref = p.getOrDefault("user_ref", "");
+    String pin = p.getOrDefault("pin", "");
+    String purpose = p.getOrDefault("purpose", "");
+    String hash = p.getOrDefault("request_hash", "");
+    if (!USER_REF.matcher(ref).matches() || !STEP_UP_PURPOSES.contains(purpose) || !REQUEST_HASH.matcher(hash).matches()) {
+      send(x, 400, "application/json", "{\"error\":\"invalid_request\"}"); return;
+    }
+    if (!unlockAttempts.allow("unlock:" + ref.toLowerCase(), clock.instant())) { send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}"); return; }
+    Instant now = clock.instant();
+    var outcome = store.stepUpPin(config.cell(), UUID.fromString(ref), pin.toCharArray(), purpose, now);
+    switch (outcome) {
+      case OK -> {
+        long exp = now.getEpochSecond() + STEP_UP_SECONDS;
+        byte[] n = new byte[16]; random.nextBytes(n);
+        String payload = "v1|" + ref.toLowerCase() + "|" + purpose + "|" + hash + "|" + exp + "|" + Base64.getUrlEncoder().withoutPadding().encodeToString(n);
+        send(x, 200, "application/json", "{\"result\":\"ok\",\"proof\":\"" + stepUpProof(config.unlockSecret(), payload) + "\",\"expiresAt\":" + exp + "}");
+      }
+      case SIGN_OUT -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":true}");
+      default -> send(x, 403, "application/json", "{\"result\":\"refused\",\"signOut\":false}");
+    }
+  }
+
+  /** base64url(payload) "." base64url(HMAC-SHA256(HMAC-SHA256(secret,"medicuria-pin-step-up-v1"), payload)). */
+  static String stepUpProof(String secret, String payload) throws Exception {
+    var b64 = Base64.getUrlEncoder().withoutPadding();
+    byte[] key = hmac(secret.getBytes(StandardCharsets.UTF_8), "medicuria-pin-step-up-v1".getBytes(StandardCharsets.UTF_8));
+    byte[] body = payload.getBytes(StandardCharsets.UTF_8);
+    return b64.encodeToString(body) + "." + b64.encodeToString(hmac(key, body));
+  }
+  private static byte[] hmac(byte[] key, byte[] data) throws Exception {
+    var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+    mac.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"));
+    return mac.doFinal(data);
+  }
+
   /** The two hospital settings the lock screen needs: wrong PINs before sign-out, and idle minutes before the screen locks itself. */
   void screenLockSettings(Exchange x) throws Exception {
     if (config.unlockSecret().isEmpty()) { notFound(x); return; }
     if (!unlockCaller(x)) { send(x, 401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
     var s = store.settings(config.cell());
-    send(x, 200, "application/json", "{\"unlockTries\":" + s.screenUnlockTries() + ",\"idleMinutes\":" + s.idleLockMinutes() + "}");
+    send(x, 200, "application/json", "{\"unlockTries\":" + s.screenUnlockTries() + ",\"idleMinutes\":" + s.idleLockMinutes()
+        + ",\"emergencyAccessPinRecheck\":" + store.emergencyAccessPinRecheck(config.cell()) + "}");
   }
 
   /**
@@ -424,7 +484,7 @@ public final class SignInServer {
     try {
       String addr = address(x);
       if (addr != null && !addr.matches("[0-9A-Fa-f:.]{2,45}")) addr = null;
-      store.recordSignInEvent(config.cell(), userRef, typedStaffId, succeeded, CredentialStore.deviceLabel(x.header("User-Agent")), addr, clock.instant());
+      store.recordSignInEvent(config.cell(), userRef, typedStaffId, succeeded, CredentialStore.deviceLabel(x.header("User-Agent")), addr, deviceHash(x), clock.instant());
     } catch (Exception e) {
       System.err.println("staff-signin: sign-in event not recorded: " + e.getClass().getSimpleName());
     }
@@ -492,6 +552,23 @@ public final class SignInServer {
       }
     }
     return null;
+  }
+
+  /** The device id cookie (V431), or null when absent or not of our shape. */
+  private static String deviceId(Exchange x) {
+    String cookies = x.header("Cookie");
+    if (cookies == null) return null;
+    for (String part : cookies.split(";")) {
+      String c = part.strip();
+      if (c.startsWith(DEVICE_COOKIE + "=")) { String v = c.substring(DEVICE_COOKIE.length() + 1); return v.matches("[A-Za-z0-9_-]{43}") ? v : null; }
+    }
+    return null;
+  }
+  static String deviceHash(Exchange x) {
+    String id = deviceId(x);
+    if (id == null) return null;
+    try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(id.getBytes(StandardCharsets.UTF_8))); }
+    catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
   }
 
   private boolean allow(String address) { return attempts.allow(address, clock.instant()); }

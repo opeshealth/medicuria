@@ -66,9 +66,11 @@ test("proxy allow-list admits only documented browser routes and never ingestion
  for (const p of ["freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${U}`, "exports"]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of [`reports/${U}/runs`, `runs/${U}/exports`, `exports/${U}/decision`, `exports/${U}/download`, "runs/process", "metrics", `metrics/${U}/decision`, "reports", `reports/${U}/decision`, `reports/${U}/schedule`]) assert.ok(policy.isAllowed("POST", p), p);
  for (const p of ["sources", "feed-settings", `sources/${U}/verification`, `sources/${U}/suspension`, `sources/${U}/resubmission`]) assert.ok(policy.isAllowed("POST", p), p);
- for (const p of [`sources/${U}`, `sources/${U}/events`, `sources/${U}/credentials`, `sources/${U}/rebuild`, "sources/x/verification", "quarantine", `quarantine/${U}/discard`, `metrics/${U}/values`,
+ for (const p of [`sources/${U}`, `sources/${U}/events`, `sources/${U}/credentials`, `sources/${U}/rebuild`, "sources/x/verification", "quarantine", `quarantine/${U}/discard`, "metrics/x/values",
   "schedules/run-due", "exports/expire-due", "../x", "actuator/health", "runs/not-a-uuid/exports"])
   assert.ok(!policy.isAllowed("POST", p), p);
+ // Drawing 18: calculate an indicator now; the analytics service requires m28:compute (MetricService.compute).
+ assert.ok(policy.isAllowed("POST", `metrics/${U}/values`) && !policy.isAllowed("GET", `metrics/${U}/values`));
  for (const p of ["sources", "feed-settings"]) assert.ok(policy.isAllowed("GET", p), p);
  assert.ok(policy.isAllowed("GET", "programme-indicators") && policy.isAllowed("POST", `programme-indicators/${U}/values`), "programme indicators of the programme pages");
  assert.ok(!policy.isAllowed("POST", "programme-indicators/x/values") && !policy.isAllowed("GET", `programme-indicators/${U}/values`));

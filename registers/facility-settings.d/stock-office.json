@@ -216,6 +216,24 @@
   "basis": "Drawn stock office reports: on-time delivery is the first goods receipt on or before the due date recorded on the order (OTIF practice, zero grace)"
  },
  {
+  "key": "contract_ending_soon_days",
+  "module": "M21",
+  "labelEn": "Days before a supplier contract ends when it is listed as ending soon",
+  "labelFr": "Jours avant la fin d'un contrat fournisseur où il est signalé comme bientôt échu",
+  "type": "INTEGER",
+  "default": 60,
+  "min": 0,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Drawn Contract filter (Contract ending soon); 60 days is the usual renewal notice window for supply contracts"
+ },
+ {
   "key": "stores_journal_inventory_account",
   "module": "M22",
   "labelEn": "Stores journal: stock account (SYSCOHADA 32, other supplies)",

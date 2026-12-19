@@ -90,9 +90,12 @@ public class PortalStore {
   out.put("version",((Number)row.get("version")).longValue());
   return out;
  }
- void event(Actor actor,UUID key,String type,UUID id,String action,long version){
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version){event(actor,key,type,id,action,version,Map.of());}
+ /** Same audit and outbox row; extra carries the facts a consumer needs (for example the subject and choice of a consent event). */
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version,Map<String,Object> extra){
   UUID eventId=UUID.randomUUID();
-  String payload=encode(Map.of("aggregateId",id.toString(),"action",action,"version",version));
+  Map<String,Object> body=new LinkedHashMap<>(extra);body.put("aggregateId",id.toString());body.put("action",action);body.put("version",version);
+  String payload=encode(body);
   String digest=sha(type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
   jdbc.update("INSERT INTO medicuria_portal.audit_events(event_id,cell_id,facility_id,"+
    "aggregate_type,aggregate_id,action,aggregate_version,actor_id,command_id,digest_sha256) "+

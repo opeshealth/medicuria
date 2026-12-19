@@ -52,3 +52,22 @@ test("a person's own requests (pay query) are reachable, and only that path",()=
  assert.equal(isAllowed("POST",`me/requests/${ID}`),false);
  assert.equal(isAllowed("POST","self-requests"),false);
 });
+test("V1500 pay attachments: the list is reachable through the JSON proxy, nothing else",()=>{
+ assert.equal(isAllowed("GET",`pay-attachments/runs/${ID}`),true);
+ assert.equal(isAllowed("GET","pay-attachments/staff/x"),false);
+ assert.equal(isAllowed("POST",`pay-attachments/runs/${ID}`),false);
+ assert.equal(isAllowed("GET",`pay-attachments/runs/${ID}/${ID}/file`),false);
+});
+test("my signed documents are a GET of the caller's own list only (2-X028)",()=>{
+ assert.equal(isAllowed("GET","me/documents"),true);
+ assert.equal(isAllowed("POST","me/documents"),false);
+ assert.equal(isAllowed("GET",`me/documents/${ID}`),false);
+});
+
+test("V1520 head of department routes: list, name, second person's decision; nothing more",()=>{
+ assert.equal(isAllowed("GET","departments/heads"),true);
+ assert.equal(isAllowed("POST","departments/"+ID+"/head"),true);
+ assert.equal(isAllowed("POST","department-head-changes/"+ID+"/decision"),true);
+ assert.equal(isAllowed("GET","departments/"+ID+"/head"),false);
+ assert.equal(isAllowed("POST","departments/heads"),false);
+});

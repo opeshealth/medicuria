@@ -16,6 +16,7 @@ import {uuidV4} from "../../uuid";
 import {call as operations,OperationsError} from "../../facility-configuration/api";
 import {showDate,showTime} from "../../facility-profile";
 import {stateWord as word} from "../../../components/reliability/state-words";
+import {SPEC} from "./spec.ts";
 import type {FieldDef} from "./spec-types.ts";
 import type {Bi} from "./spec-types.ts";
 import type {Lang,LogLine,Row} from "./model.ts";
@@ -32,6 +33,10 @@ export type Wire={
  /** The service takes no reason here: the drawn reason box is not asked, and the form says so. */
  noReason?:boolean;
  check?:(values:Values,ctx:Ctx)=>string|null;
+ /** The step is only written in the record's history: the system does not carry it out. Its button and form say so. */
+ recordOnly?:boolean;
+ /** Why the step stays record only, shown in its form. */
+ recordOnlyWhy?:Bi;
 };
 export type Binding={
  read:()=>Promise<ReadResult>;
@@ -169,13 +174,28 @@ const PRIVILEGES:Binding={
   no:{run:async (row,v)=>post("privileges/"+row.key+"/decision",{decision:"reject",note:s(v.why).trim()},SCREENS)}
  }
 };
+const sessionOwner=new Map<string,string>();
 const SESSIONS:Binding={
  read:()=>screensList("sessions"),
- map:(r,ctx)=>row(s(r.session_ref),r.revoked_at?"CLOSED":r.active?"ACTIVE":"CLOSED",{who:ctx.who(r.actor_id),device:"",how:word(ctx.lang,r.authenticator),last:when(r.last_activity_at,ctx.lang)},
-  {title:ctx.who(r.actor_id),at:s(r.last_activity_at),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Session retirée":"Session ended",note:s(r.revoke_reason)||undefined}]:[]}),
- why:["The service ends a session. Blocking a lost device and unblocking it have no service step yet, and the device's name is not recorded.",
-  "Le service met fin à une session. Bloquer un appareil perdu et le débloquer n’ont pas encore d’étape côté service, et le nom de l’appareil n’est pas enregistré."],
- acts:{end:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>post("sessions/"+row.key+"/revoke",{reason:s(v.why).trim()},SCREENS)}}
+ map:(r,ctx)=>(sessionOwner.set(s(r.session_ref),s(r.actor_id)),row(s(r.session_ref),r.revoked_at?"CLOSED":r.active?"ACTIVE":"CLOSED",{who:ctx.who(r.actor_id),device:"",how:word(ctx.lang,r.authenticator),last:when(r.last_activity_at,ctx.lang)},
+  {title:ctx.who(r.actor_id),at:s(r.last_activity_at),log:r.revoked_at?[{at:when(r.revoked_at,ctx.lang),by:ctx.who(r.revoked_by),what:ctx.lang==="fr"?"Session retirée":"Session ended",note:s(r.revoke_reason)||undefined}]:[]})),
+ why:["The service ends a session. Device lost blocks the device the person last signed in from (sign-in service) and ends their sessions; Unblock lifts it. Nobody blocks their own device.",
+  "Le service met fin à une session. Appareil perdu bloque l’appareil de la dernière connexion de la personne (service de connexion) et met fin à ses sessions ; Débloquer lève le blocage. Personne ne bloque son propre appareil."],
+ acts:{end:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>post("sessions/"+row.key+"/revoke",{reason:s(v.why).trim()},SCREENS)},
+  /* Device lost: block it (V431): the sign-in service blocks the device this person last signed in from and ends their sessions; the session
+     is also ended here. The step is kept on the session's history so the row shows Held and offers Unblock. */
+  lost:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>{
+   const owner=sessionOwner.get(row.key);if(!owner||!UUID.test(owner))return {ok:false,code:"not_found"};
+   const b=await wfPost("block|"+row.key,"devices/block",{kind:"BLOCK",ownerRef:owner,reason:s(v.why).trim().slice(0,300)});if(!b.ok)return b;
+   await post("sessions/"+row.key+"/revoke",{reason:s(v.why).trim()},SCREENS);
+   const ref=/^[A-Za-z0-9._:-]{1,80}$/.test(row.key)?row.key:"";
+   return ref?opsOnce("step|sessions|"+ref+"|lost","admin-registers/sessions/"+ref+"/steps",{step:"lost",currentState:"ACTIVE",values:{},reason:s(v.why).trim(),subjectActorId:null}):b;}},
+  /* Unblock (V431): the sign-in service lifts the block, by someone other than the device's owner. */
+  free:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>{
+   const owner=sessionOwner.get(row.key);if(!owner||!UUID.test(owner))return {ok:false,code:"not_found"};
+   const b=await wfPost("unblock|"+row.key,"devices/block",{kind:"UNBLOCK",ownerRef:owner,reason:s(v.why).trim().slice(0,300)});if(!b.ok)return b;
+   const ref=/^[A-Za-z0-9._:-]{1,80}$/.test(row.key)?row.key:"";
+   return ref?opsOnce("step|sessions|"+ref+"|free","admin-registers/sessions/"+ref+"/steps",{step:"free",currentState:"HELD",values:{},reason:s(v.why).trim(),subjectActorId:null}):b;}}}
 };
 const reviewState=(st:unknown)=>{const c=s(st).toUpperCase();return c==="PENDING"?"OPEN":c==="ACCEPTED"?"CLOSED":c==="ESCALATED"?"HELD":stateOf(c);};
 const minutes=(a:unknown,b:unknown)=>{const x=Date.parse(s(a)),y=Date.parse(s(b));return Number.isNaN(x)||Number.isNaN(y)?"":String(Math.max(0,Math.round((y-x)/60000)));};
@@ -552,11 +572,21 @@ const DEVICES:Binding={
  why:DEVICES_WHY,
  acts:{
   /* Take out of use: RETIRE with the reason as the service's reason code (status only, never deleted). Gateways have no such step. */
-  off:{check:v=>codeOf(v.why).length>=3?null:"reason",run:async (row,v)=>row.key.startsWith("d:")?devPost("devices/"+row.key.slice(2)+"/actions",{action:"RETIRE",expectedVersion:devVer.get(row.key)??0,reasonCode:codeOf(v.why),locationRef:null}):{ok:false,code:"not_supported"}}}
+  off:{check:v=>codeOf(v.why).length>=3?null:"reason",run:async (row,v)=>row.key.startsWith("d:")?devPost("devices/"+row.key.slice(2)+"/actions",{action:"RETIRE",expectedVersion:devVer.get(row.key)??0,reasonCode:codeOf(v.why),locationRef:null})
+   /* A gateway has no retire step in the device service: Take out of use is recorded on its record (drawn steps, V1241). */
+   :opsOnce("step|devices|"+row.key+"|off","admin-registers/devices/"+row.key+"/steps",{step:"off",currentState:row.st,values:{},reason:s(v.why).trim(),subjectActorId:null})
+    .then((r):ActResult=>r.ok?{ok:true,shown:{label:"Record only — not carried out by the system / Enregistrement seulement — non exécuté par le système",value:"",note:"The gateway is not taken out of use by the system: the device service has no retire step for gateways. / La passerelle n’est pas retirée par le système."}}:r)}}
 };
+const devGateway=new Map<string,string>();
 const ENROLMENTS:Binding={
+ /* Renew credentials: a device speaks through its gateway, so its credential is the gateway's signing key. The new public key is proposed to
+    the device service and becomes active only when a second person approves it there (Gateway keys). */
+ acts:{cred:{noReason:true,add:[{k:"pub",en:"New gateway public key (Ed25519, base64) — becomes active after a second person approves it",fr:"Nouvelle clé publique de la passerelle (Ed25519, base64) — active après approbation par une seconde personne",type:"area",opts:"",req:true}],
+  check:v=>/^[A-Za-z0-9+/=]{40,200}$/.test(s(v.pub).trim())?null:"pub",
+  run:async (row,v)=>{const g=devGateway.get(row.key);if(!g||!UUID.test(g))return {ok:false,code:"no_gateway"};return devPost("gateways/"+g+"/keys",{publicKey:s(v.pub).trim()});}}},
  read:async()=>{const [d,m]=await Promise.all([dev("devices"),dev("models")]);if(!d.ok)return d;return {ok:true,items:d.items.map(x=>({...(x as R),_models:m.ok?m.items:[]}))};},
  map:(r,ctx)=>{const model=((r._models as R[])||[]).find(m=>s(m.model_ref)===s(r.model_ref)&&s(m.vendor_ref)===s(r.vendor_ref));
+  devGateway.set(s(r.device_id),s(r.gateway_id));
   return row(s(r.device_id),r.state==="PROPOSED"||r.state==="PENDING"?"SUBMITTED":stateOf(r.state),{serial:s(r.serial_ref),model:s(r.vendor_ref)+" / "+s(r.model_ref),proto:s(model?.protocol_ref),map:""},{title:s(r.serial_ref),at:s(r.last_seen_at)});},
  why:DEVICES_WHY
 };
@@ -576,10 +606,26 @@ const QUARANTINE:Binding={
 const INTEG_WHY:Bi=["Partner steps are made on the integration screens with the service's own codes; the drawn forms are not sent from here yet.","Les étapes partenaires se font sur les écrans d’interopérabilité avec les codes du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
 const integ=async(route:string):Promise<ReadResult>=>listOf(await integrations<unknown>("GET",route,{query:{limit:100}}) as unknown as Plain);
 const PARTNERS:Binding={read:()=>integ("partners"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{name:s(r.partner_code),contract:word(ctx.lang,r.partner_type),scope:"",env:"",owner:""},{title:s(r.partner_code),at:s(r.created_at)}),why:INTEG_WHY};
-const APPS:Binding={read:()=>integ("developer_apps"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{name:s(r.app_code),env:"",scopes:"",callback:"",expiry:""},{title:s(r.app_code),at:s(r.created_at)}),why:INTEG_WHY};
-const MESSAGES:Binding={read:()=>integ("messages"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{corr:s(r.external_event_id),src:s(r.source_system),dst:s(r.target_system),contract:s(r.event_type),err:word(ctx.lang,r.reason_code)},{title:s(r.event_type),at:s(r.created_at)}),why:INTEG_WHY};
+const APPS:Binding={
+ /* Renew secret (V403): the next credential generation of an approved application, given as the reference of the new secret in the
+    hospital's secret store (never the secret); the previous generation is revoked. Never by the person who requested the application. */
+ acts:{rotate:{add:[{k:"ref",en:"Reference of the new secret in the secret store (not the secret)",fr:"Référence du nouveau secret dans le coffre (pas le secret)",type:"text",opts:"",req:true}],
+  check:v=>/^[A-Za-z0-9._:/-]{8,160}$/.test(s(v.ref).trim())?(s(v.why).trim().length>=5?null:"reason"):"ref",
+  run:async (row,v)=>integPost("developer_apps/"+row.key+"/credentials",{credentialRef:s(v.ref).trim(),reason:s(v.why).trim().slice(0,300)})}},
+ read:()=>integ("developer_apps"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{name:s(r.app_code),env:"",scopes:"",callback:"",expiry:""},{title:s(r.app_code),at:s(r.created_at)}),why:INTEG_WHY};
+const integPost=async(route:string,body:object):Promise<ActResult>=>{const r=await integrations<unknown>("POST",route,{body});return r.ok?{ok:true}:refusal(r as {ok:false;status:number;code?:string;error?:string});};
+const integVer=new Map<string,number>();
+const MESSAGES:Binding={
+ /* Send again (no duplicate): a replay request in the integration service; a second person approves it on Message replay, and the service
+    replays the quarantined message once (its own duplicate check). */
+ acts:{retry:{noReason:true,run:async row=>integPost("replay_requests",{messageId:row.key,reasonCode:"OPERATOR_RETRY"})}},
+ read:()=>integ("messages"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{corr:s(r.external_event_id),src:s(r.source_system),dst:s(r.target_system),contract:s(r.event_type),err:word(ctx.lang,r.reason_code)},{title:s(r.event_type),at:s(r.created_at)}),why:INTEG_WHY};
 const MAPPINGS:Binding={read:()=>integ("mapping_versions"),map:r=>row(s(r.id),stateOf(r.status),{name:s(r.map_code),fields:"",codes:"",ver:s(r.map_version)},{title:s(r.map_code),at:s(r.created_at)}),why:INTEG_WHY};
-const REPLAY:Binding={read:()=>integ("replay_requests"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{event:"",why:word(ctx.lang,r.reason_code),effect:"",dedup:""},{title:word(ctx.lang,r.reason_code),at:s(r.created_at)}),why:INTEG_WHY};
+const REPLAY:Binding={
+ /* Approve and Refuse: the integration service's replay review, by someone other than the requester (checked by the service). */
+ acts:{ok:{noReason:true,run:async row=>integPost("replay_requests/"+row.key+"/review",{expectedVersion:integVer.get(row.key)??0,approve:true})},
+  no:{run:async row=>integPost("replay_requests/"+row.key+"/review",{expectedVersion:integVer.get(row.key)??0,approve:false})}},
+ read:()=>integ("replay_requests"),map:(r,ctx)=>(integVer.set(s(r.id),Number(r.version??0)),row(s(r.id),stateOf(r.status),{event:"",why:word(ctx.lang,r.reason_code),effect:"",dedup:""},{title:word(ctx.lang,r.reason_code),at:s(r.created_at)})),why:INTEG_WHY};
 
 /* ---- M38 offline, M39 fleet, M40 reliability ---- */
 const OFFLINE_WHY:Bi=["Offline steps are made on the offline screens with the service's own versions and reason codes; the drawn forms are not sent from here yet.","Les étapes hors ligne se font sur les écrans hors ligne avec les versions et codes de motif du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
@@ -594,9 +640,18 @@ const CONFLICTS:Binding={
  map:(r,ctx)=>row(s(r.id),stateOf(r.status),{rec:word(ctx.lang,r.kind),local:s(r.localBaseVersion),main:s(r.authoritativeVersion),diff:arr(r.differingFields).join(", ")},{title:word(ctx.lang,r.kind)}),
  why:OFFLINE_WHY
 };
+const svcPost=async(call:Promise<{ok:boolean;code?:string}>):Promise<ActResult>=>{const r=await call;return r.ok?{ok:true}:{ok:false,code:r.code??"refused"};};
+const trVer=new Map<string,number>();
 const TRANSFERS:Binding={
+ /* Freeze the source, Record fencing evidence, Switch and reconcile: the offline service's ownership transfer steps (versions from the list). */
+ acts:{
+  freeze:{noReason:true,run:async row=>svcPost(offline("POST","transfers/"+row.key+"/freeze",{body:{expectedVersion:trVer.get(row.key)??0}}))},
+  fence:{noReason:true,add:[{k:"last",en:"Last source version",fr:"Dernière version de la source",type:"number",opts:"",req:true}],
+   check:v=>s(v.ev).trim()&&/^\d{1,15}$/.test(s(v.last))?null:"ev",
+   run:async (row,v)=>svcPost(offline("POST","transfers/"+row.key+"/fence",{body:{expectedVersion:trVer.get(row.key)??0,evidenceRef:s(v.ev).trim().slice(0,160),lastSourceVersion:Number(v.last)}}))},
+  move:{noReason:true,run:async row=>svcPost(offline("POST","transfers/"+row.key+"/completion",{body:{expectedVersion:trVer.get(row.key)??0}}))}},
  read:()=>pageList(offline("GET","transfers",{query:{page:0,size:100}})),
- map:(r,ctx)=>row(s(r.id),stateOf(r.status),{src:s(r.fromOwner),dst:s(r.toOwner),why:word(ctx.lang,r.reason)},{title:s(r.fromOwner)+" → "+s(r.toOwner)}),
+ map:(r,ctx)=>(trVer.set(s(r.id),Number(r.version??0)),row(s(r.id),stateOf(r.status),{src:s(r.fromOwner),dst:s(r.toOwner),why:word(ctx.lang,r.reason)},{title:s(r.fromOwner)+" → "+s(r.toOwner)})),
  why:OFFLINE_WHY
 };
 const REL_WHY:Bi=["Reliability steps are made on the reliability screens with the service's own versions and checks; the drawn forms are not sent from here yet.","Les étapes de fiabilité se font sur les écrans de fiabilité avec les versions et contrôles du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
@@ -626,6 +681,9 @@ const INCIDENTS:Binding={
  why:REL_WHY
 };
 const BACKUPS:Binding={
+ /* Record a restore test: the service's artifact verification, with the drawn result as the restore-readiness evidence. */
+ acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
+  run:async (row,v)=>relPost("backups/"+row.key+"/artifact-verification",{restoreReadinessEvidence:s(v.res).trim()})}},
  read:()=>pageList(reliability("GET","backups",{query:{page:0,size:50}})),
  /* Back up now: one encrypted full backup of every configured database (the service's own targets), under the key reference given. */
  toolAdd:{now:[{k:"keyRef",en:"Encryption key reference",fr:"Référence de la clé de chiffrement",type:"text",opts:"",req:true}]},
@@ -638,9 +696,35 @@ const BACKUPS:Binding={
  map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),{at:when(r.finishedAt,ctx.lang),what:word(ctx.lang,r.kind),size:r.sizeBytes!=null?String(Math.round(Number(r.sizeBytes)/1048576))+" MB":"",keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };
+const recVer=new Map<string,number>();
+const pick=(v:unknown,opts:string)=>{const x=s(v);const hit=opts.split(";").find(o=>o===x||o.split("|").includes(x)||o.split("|")[0].toUpperCase().replace(/ /g,"_")===x);return hit?hit.split("|")[0].toUpperCase().replace(/ /g,"_"):"";};
+const STEP_OPTS="Fence|Isolement;Restore db|Restaurer la base;Reconcile objects|Rapprocher les objets;Recover audit|Récupérer l’audit;Reconcile effects|Rapprocher les effets;Begin validation|Commencer la validation";
+const ITEM_OPTS="Smoke tests|Tests de base;Identity continuity|Continuité des identités;Clinical reconciliation|Rapprochement clinique;Financial reconciliation|Rapprochement financier;Audit continuity|Continuité de l’audit;Egress state|État des sorties";
+const RECOVERY_ACTS:Record<string,Wire>={
+ /* Approve: the service's authorization of the recovery plan (a second person, checked by the service). */
+ ok:{noReason:true,run:async row=>relPost("recoveries/"+row.key+"/authorization",{expectedVersion:recVer.get(row.key)??0})},
+ /* Refuse: the plan is aborted with the reason. */
+ no:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>relPost("recoveries/"+row.key+"/abort",{expectedVersion:recVer.get(row.key)??0,reason:s(v.why).trim().slice(0,300)})},
+ /* Run the recovery: one recorded step of the service's runbook, with its evidence reference. */
+ run:{noReason:true,add:[{k:"step",en:"Runbook step",fr:"Étape du protocole",type:"select",opts:STEP_OPTS,req:true},{k:"evidence",en:"Evidence reference",fr:"Référence de la preuve",type:"text",opts:"",req:true},
+   {k:"fenced",en:"Outside sending and writers are stopped (fence step)",fr:"Envois sortants et écritures arrêtés (étape d’isolement)",type:"check",opts:"",req:false}],
+  check:v=>pick(v.step,STEP_OPTS)&&s(v.evidence).trim()?null:"step",
+  run:async (row,v)=>{const step=pick(v.step,STEP_OPTS);const f=step==="FENCE"&&v.fenced===true;
+   return relPost("recoveries/"+row.key+"/steps",{expectedVersion:recVer.get(row.key)??0,step,evidenceRef:s(v.evidence).trim().slice(0,160),egressDisabled:f?true:null,writersStopped:f?true:null,
+    restoredLsn:null,objectsMissing:null,auditChainDigest:null,effectsPending:null,lastRecoveredTransactionAt:null});}},
+ /* Validate: one validation item with its result; the drawn record and residual risk are the evidence and risk. */
+ valid:{noReason:true,add:[{k:"item",en:"Validation item",fr:"Point de validation",type:"select",opts:ITEM_OPTS,req:true},{k:"result",en:"Result",fr:"Résultat",type:"select",opts:"Pass|Réussi;Fail|Échec",req:true}],
+  check:v=>pick(v.item,ITEM_OPTS)&&pick(v.result,"Pass|Réussi;Fail|Échec")&&s(v.rec).trim()?null:"item",
+  run:async (row,v)=>relPost("recoveries/"+row.key+"/validation",{itemKey:pick(v.item,ITEM_OPTS),result:pick(v.result,"Pass|Réussi;Fail|Échec"),evidenceRef:s(v.rec).trim().slice(0,160),residualRisk:s(v.risk).trim().slice(0,300)||null})},
+ /* Reopen: the services named go back into use, approved independently by the service. */
+ open:{noReason:true,add:[{k:"scope",en:"Services reopened (keys, comma separated)",fr:"Services rouverts (clés, séparées par des virgules)",type:"text",opts:"",req:true}],
+  check:v=>s(v.scope).split(",").map(x=>x.trim()).filter(Boolean).length?null:"scope",
+  run:async (row,v)=>relPost("recoveries/"+row.key+"/reopening",{expectedVersion:recVer.get(row.key)??0,scope:s(v.scope).split(",").map(x=>x.trim()).filter(Boolean).slice(0,50)})}
+};
 const RECOVERY:Binding={
+ acts:RECOVERY_ACTS,
  read:()=>pageList(reliability("GET","recoveries",{query:{page:0,size:50}})),
- map:(r,ctx)=>row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):s(r.baseSnapshot),why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},{title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt)}),
+ map:(r,ctx)=>(recVer.set(s(r.id),Number(r.version??0)),row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):s(r.baseSnapshot),why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},{title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt)})),
  why:REL_WHY
 };
 const FLEET_WHY:Bi=["Site steps are made on the hospital sites screens with the service's own versions and checks; the drawn forms are not sent from here yet.","Les étapes des sites se font sur les écrans des sites hospitaliers avec les versions et contrôles du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
@@ -649,28 +733,100 @@ const FLEET:Binding={
  map:(r,ctx)=>row(s(r.id),r.state==="ACTIVE"||r.state==="LIVE"?"ACTIVE":stateOf(r.state),{name:s(r.tenantName),place:word(ctx.lang,r.environment)+" · "+s(r.region),ver:s(r.releaseKey),cap:String(r.capacityUnits??""),qual:""},{title:s(r.tenantName)}),
  why:FLEET_WHY
 };
+const provVer=new Map<string,number>();
 const PROVISIONING:Binding={
+ /* Approve and Refuse: the fleet service's decision (a second person, checked there). Install and check: the installer's result recorded in
+    the fleet service; on OK it creates the hospital (tenant) and its cell, on Failed the failure code is kept. */
+ acts:{
+  ok:{noReason:true,run:async row=>svcPost(fleet("POST","provisioning-requests/"+row.key+"/decision",{body:{expectedVersion:provVer.get(row.key)??0,approve:true,reason:null}}))},
+  no:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>svcPost(fleet("POST","provisioning-requests/"+row.key+"/decision",{body:{expectedVersion:provVer.get(row.key)??0,approve:false,reason:s(v.why).trim().slice(0,300)}}))},
+  install:{noReason:true,add:[{k:"result",en:"Installer result",fr:"Résultat de l’installation",type:"select",opts:"OK|OK;Failed|Échec",req:true},
+    {k:"fail",en:"Failure code (if failed)",fr:"Code d’échec (si échec)",type:"text",opts:"",req:false}],
+   check:v=>{const r=pick(v.result,"OK|OK;Failed|Échec");return r==="OK"||(r==="FAILED"&&/^[a-z][a-z0-9_]{2,47}$/.test(s(v.fail).trim()))?null:"result";},
+   run:async (row,v)=>{const r=pick(v.result,"OK|OK;Failed|Échec");
+    return svcPost(fleet("POST","provisioning-requests/"+row.key+"/application",{body:{expectedVersion:provVer.get(row.key)??0,executorResult:r,failureCode:r==="FAILED"?s(v.fail).trim():null}}));}}},
  read:()=>pageList(fleet("GET","provisioning-requests",{query:{page:0,size:50}})),
- map:(r,ctx)=>row(s(r.id),r.status==="REQUESTED"?"SUBMITTED":stateOf(r.status),{name:s(r.tenantName),city:"",zone:"",lang:"",cur:"",seal:"",services:arr(r.serviceProfile).map(x=>word(ctx.lang,x)).join(", "),adminn:"",where:s(r.residencyPolicy)},{title:s(r.tenantName)}),
+ map:(r,ctx)=>(provVer.set(s(r.id),Number(r.version??0)),row(s(r.id),r.status==="REQUESTED"?"SUBMITTED":stateOf(r.status),{name:s(r.tenantName),city:"",zone:"",lang:"",cur:"",seal:"",services:arr(r.serviceProfile).map(x=>word(ctx.lang,x)).join(", "),adminn:"",where:s(r.residencyPolicy)},{title:s(r.tenantName)})),
  why:FLEET_WHY
 };
+const rollVer=new Map<string,number>();
 const ROLLOUT:Binding={
+ /* Roll out to all (advance to the next stage, gated by the service's evidence) and Roll back (stop with a reason): the fleet service's rollout. */
+ acts:{
+  all:{noReason:true,run:async row=>svcPost(fleet("POST","rollouts/"+row.key+"/advance",{body:{expectedVersion:rollVer.get(row.key)??0}}))},
+  back:{check:v=>s(v.why).trim().length>=5?null:"reason",run:async (row,v)=>svcPost(fleet("POST","rollouts/"+row.key+"/stop",{body:{expectedVersion:rollVer.get(row.key)??0,reason:s(v.why).trim().slice(0,300)}}))}},
  read:()=>pageList(fleet("GET","rollouts",{query:{page:0,size:20}})),
- map:r=>row(s(r.id),stateOf(r.status),{ver:s(r.releaseKey),first:"",mig:"",gates:s(r.currentStage)&&s(r.stageCount)?s(r.currentStage)+" / "+s(r.stageCount):""},{title:s(r.releaseKey)}),
+ map:r=>(rollVer.set(s(r.id),Number(r.version??0)),row(s(r.id),stateOf(r.status),{ver:s(r.releaseKey),first:"",mig:"",gates:s(r.currentStage)&&s(r.stageCount)?s(r.currentStage)+" / "+s(r.stageCount):""},{title:s(r.releaseKey)})),
  why:FLEET_WHY
 };
 
-export const BINDINGS:Record<string,Binding>={
- accounts:ACCOUNTS,onboarding:ONBOARDING,roles:ROLES,privileges:PRIVILEGES,erasure:ERASURE,reviews:REVIEWS,sessions:SESSIONS,emergency:EMERGENCY,requests:REQUESTS,
+/* ---- Drawn steps with no module service (operations V1241, AdminStepStore): the step is recorded on the record, the record's drawn state
+   becomes the state of its latest step, and a started review is a new record of the register. The server holds the drawing's catalogue. ---- */
+type StepRow={stepId:string;recordRef:string;step:string;fromState:string|null;toState:string;values:Record<string,string>;reason:string|null;actorId:string;recordedAt:string};
+const stepRef=(key:string)=>/^[A-Za-z0-9._:-]{1,80}$/.test(key)?key:"";
+const startRefs=new Map<string,string>();
+const stepped=new WeakSet<Binding>();
+/* Drawn steps whose whole meaning is the record itself (a review decision, a plan, what was done or found): recording them is the step.
+   Every other step recorded here is "Record only — not carried out by the system", and its button and form say so. */
+const RECORD_ONLY_WHY:Record<string,Bi>={
+ "sync.send":["The server cannot push a queue that is still on a device: the device sends its own changes when it is back online. This records that someone asked for it.","Le serveur ne peut pas envoyer une file restée sur un appareil : l’appareil envoie ses changements quand il revient en ligne. Ceci enregistre la demande."],
+ "rollout.start":["Starting a rollout needs an approved release manifest and the cell stages, which this form does not carry: start it from the hospital sites screens.","Démarrer un déploiement demande un manifeste de version approuvé et les étapes des cellules, que ce formulaire ne porte pas : démarrez-le depuis les écrans des sites."]
+};
+const RECORD_IS_THE_STEP=new Set(["reviews.keep","emergency.close","devices.fix","devices.diag","fleet.qual","fleet.move","incidents.log","conflicts.solve"]);
+function withSteps(register:string,b:Binding,o:{steps?:Record<string,{values?:string[]}>;subject?:(raw:R)=>unknown;start?:boolean;why?:Bi}={}):Binding{
+ const sc=SPEC.screens[register];
+ /* Every drawn step the module service does not take is recorded here (the server holds the same catalogue, built from the drawing). */
+ const auto:Record<string,{values?:string[]}>=Object.fromEntries((sc?.acts??[]).filter(a=>!b.acts?.[a.id]).map(a=>[a.id,{values:(a.fields??[]).map(f=>f.k)}]));
+ const start=o.start??Boolean(sc?.create&&!b.create);
+ const latest=new Map<string,StepRow[]>();
+ const subject=new Map<string,string>();
+ const wire=(step:string,values:string[]=[]):Wire=>({recordOnly:!RECORD_IS_THE_STEP.has(register+"."+step),recordOnlyWhy:RECORD_ONLY_WHY[register+"."+step],run:async (row,v)=>{
+  const ref=stepRef(row.key);if(!ref)return {ok:false,code:"not_supported"};
+  const vals:Record<string,string>={};for(const k of values){const x=s(v[k]).trim();if(x)vals[k]=x;}
+  return opsOnce("step|"+register+"|"+ref+"|"+step+"|"+row.st,"admin-registers/"+register+"/"+ref+"/steps",
+   {step,currentState:row.st,values:vals,reason:s(v.why).trim()||null,subjectActorId:UUID.test(subject.get(row.key)??"")?subject.get(row.key):null});}});
+ const acts:Record<string,Wire>={...(b.acts??{})};
+ for(const [k,x] of Object.entries({...auto,...(o.steps??{})}))if(!b.acts?.[k])acts[k]=wire(k,x.values);
+ const create=start?{run:async(v:Values)=>{
+  const vals:Record<string,string>={};for(const k of (sc?.f??[]).map(f=>f.k)){const x=s(v[k]).trim();if(x)vals[k]=x.slice(0,1000);}
+  const intent="start|"+register+"|"+JSON.stringify(vals);
+  let ref=startRefs.get(intent);if(!ref){ref=uuidV4();startRefs.set(intent,ref);}
+  const r=await opsOnce(intent,"admin-registers/"+register+"/"+ref+"/steps",{step:"start",currentState:null,values:vals,reason:null,subjectActorId:null});
+  if(r.ok||!/unavailable|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
+ const out:Binding={...b,why:o.why??b.why,acts,create,
+  read:async()=>{
+   const [base,st]=await Promise.all([b.read(),operations<StepRow[]>("admin-registers/"+register+"/steps").catch(()=>[] as StepRow[])]);
+   latest.clear();
+   for(const x of st){const l=latest.get(x.recordRef)??[];l.push(x);latest.set(x.recordRef,l);}
+   if(!base.ok)return base;
+   const started=start?[...latest.values()].map(l=>l[l.length-1]).filter(x=>x.step==="start").map(x=>({_started:x})):[];
+   return {ok:true,items:[...base.items,...started]};
+  },
+  map:(raw,ctx)=>{
+   const st=raw._started as StepRow|undefined;
+   const r=st?row(st.recordRef,sc?.start??"OPEN",{...st.values},{title:s(st.values[sc?.f[0]?.k??"who"])||st.recordRef,at:st.recordedAt,by:ctx.who(st.actorId)}):b.map(raw,ctx);
+   if(o.subject&&!st)subject.set(r.key,s(o.subject(raw)));
+   const l=latest.get(r.key);
+   if(!l)return r;
+   const words=(x:StepRow)=>({at:when(x.recordedAt,ctx.lang),by:ctx.who(x.actorId),what:(()=>{const d=sc?.acts.find(y=>y.id===x.step);return d?(ctx.lang==="fr"?d.fr:d.en):x.step==="start"&&sc?.create?(ctx.lang==="fr"?sc.create.fr:sc.create.en):x.step;})(),note:[x.reason,...Object.values(x.values??{})].filter(Boolean).join(" · ")||undefined});
+   return {...r,st:l[0].toState,v:{...r.v,...Object.fromEntries(Object.entries(l[0].values??{}).filter(([k])=>k in r.v||k==="to")),...(l.find(x=>x.values?.ev)?{qual:l.find(x=>x.values?.ev)!.values.ev}:{})},log:[...l.map(words),...r.log]};
+  }};
+ stepped.add(out);return out;
+}
+
+const RAW_BINDINGS:Record<string,Binding>={
+ accounts:ACCOUNTS,onboarding:ONBOARDING,roles:ROLES,privileges:PRIVILEGES,erasure:ERASURE,reviews:withSteps("reviews",REVIEWS,{start:true,subject:r=>r.actor_id,steps:{keep:{}},why:["Start a review records a new review; Keep the access records the reviewer’s decision with a reason, never by the person reviewed. Removing an access works at once.","Lancer une revue enregistre une nouvelle revue ; Maintenir l’accès enregistre la décision du réviseur avec un motif, jamais par la personne revue. Retirer un accès agit tout de suite."]}),sessions:SESSIONS,emergency:withSteps("emergency",EMERGENCY,{subject:r=>r.actor_id,steps:{close:{}},why:["Justified and Not justified are the break-glass review; Close after follow-up is recorded with a reason, never by the person who used the access.","Justifié et Injustifié sont la revue de l’accès d’urgence ; Clore après suivi s’enregistre avec un motif, jamais par la personne qui a utilisé l’accès."]}),requests:REQUESTS,
  facility:FACILITY,locations:LOCATIONS,services:SERVICES,publications:PUBLICATIONS,
  audit:AUDIT,exports:EXPORTS,retention:RETENTION,consents:CONSENTS,disclosures:DISCLOSURES,privacy:PRIVACY,
- devices:DEVICES,enrolments:ENROLMENTS,associations:ASSOCIATIONS,quarantine:QUARANTINE,
- partners:PARTNERS,apps:APPS,integration:MESSAGES,mappings:MAPPINGS,replay:REPLAY,
+ devices:withSteps("devices",DEVICES,{steps:{fix:{values:["did"]},diag:{values:["queue","drift","err"]}},why:["Take out of use retires a device in the device service. Record repair and Run diagnostics are recorded on the device’s record with what was done and found.","Retirer met l’appareil hors service dans le service des appareils. Noter la réparation et Diagnostic s’enregistrent sur la fiche de l’appareil avec ce qui a été fait et constaté."]}),enrolments:ENROLMENTS,associations:ASSOCIATIONS,quarantine:QUARANTINE,
+ partners:PARTNERS,apps:APPS,integration:withSteps("integration",MESSAGES,{steps:{hold:{}},why:["Put aside is recorded on the message with a reason. Sending again is done from the integration replay screen, which checks for duplicates.","Mettre de côté s’enregistre sur le message avec un motif. Le renvoi se fait depuis l’écran de rejeu, qui contrôle les doublons."]}),mappings:MAPPINGS,replay:REPLAY,
  sync:SYNC,conflicts:CONFLICTS,transfers:TRANSFERS,health:HEALTH,incidents:INCIDENTS,backups:BACKUPS,recovery:RECOVERY,
- fleet:FLEET,provisioning:PROVISIONING,rollout:ROLLOUT,
+ fleet:withSteps("fleet",FLEET,{steps:{qual:{values:["ev"]},move:{values:["to"]},done:{}},why:["Record qualification, Plan a migration (with where it goes) and Migration done are recorded on the site’s record; a second person confirms the migration when the hospital switches that setting on.","Qualifier la cellule, Planifier une migration (avec sa destination) et Migration terminée s’enregistrent sur la fiche du site ; une seconde personne confirme la migration quand l’hôpital active ce paramètre."]}),provisioning:PROVISIONING,rollout:ROLLOUT,
  competency:COMPETENCY,terms:TERMS,formulary:FORMULARY,rules:RULES,validations:VALIDATIONS,
  templates:TEMPLATES,messages:MESSAGE_ROUTES,delivery:DELIVERY,provenance:PROVENANCE,interruptions:INTERRUPTIONS
 };
+/** Every register, with the drawn steps its service does not take recorded through the drawn-steps service (V1241). */
+export const BINDINGS:Record<string,Binding>=Object.fromEntries(Object.entries(RAW_BINDINGS).map(([k,b])=>[k,stepped.has(b)?b:withSteps(k,b)]));
 
 /** Registers with no list to read yet, and why (shown on the page). */
 export const UNCONNECTED:Record<string,Bi>={

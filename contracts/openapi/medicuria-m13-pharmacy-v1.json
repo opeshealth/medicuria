@@ -925,12 +925,16 @@
        "schema": {
         "additionalProperties": false,
         "properties": {
+         "locationCode": {
+          "type": "string"
+         },
          "productCode": {
           "type": "string"
          }
         },
         "required": [
-         "productCode"
+         "productCode",
+         "locationCode"
         ],
         "type": "object"
        }

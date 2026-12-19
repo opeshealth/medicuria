@@ -25,17 +25,17 @@ public class OperationsErrors {
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
         "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
-        "no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked"->HttpStatus.CONFLICT;
+        "invalid_transition","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed"->HttpStatus.CONFLICT;
    case "invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_setting_value","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
-        "invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty"->HttpStatus.BAD_REQUEST;
+        "invalid_admin_record","attachment_too_large","invalid_document","document_too_large","document_type_refused","content_digest_mismatch","reason_required","invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
    case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","evidence_signing_not_configured","evidence_settings_not_approved","external_integration_not_connected",
-        "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
+        "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale","document_store_not_configured","document_store_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };
   return ResponseEntity.status(status).body(Map.of("error",code));

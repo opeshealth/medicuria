@@ -83,6 +83,16 @@ def build():
         if method == "sweep":
             op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
                                  "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
+        if method == "queue":
+            op["responses"]["200"]["description"] = "OK: ACTIVE orders with their latest dispense, hold, question and review state, plus the queue flags"
+            op["responses"]["200"]["content"] = {"application/json": {"schema": {"type": "array", "items": {
+                "type": "object", "additionalProperties": True, "properties": {
+                    "allergyState": {"type": "string", "enum": ["HAS_ALLERGIES", "NO_KNOWN_ALLERGIES", "NOT_ASSESSED", "UNKNOWN"],
+                                     "description": "from the clinical allergy record (GET /api/v1/clinical/patients/{id}/allergies, acting user's exchanged token); UNKNOWN when not configured, refused or failed: never read as no allergy"},
+                    "allergyOnRecord": {"type": ["boolean", "null"],
+                                        "description": "true for HAS_ALLERGIES, false for NO_KNOWN_ALLERGIES, null otherwise (drawn chip Has allergy)"},
+                    "counsellingRequired": {"type": "boolean",
+                                            "description": "the patient has counselling WAITING at the pharmacy (drawn chip Counselling)"}}}}}}
         if method == "lastSweep":
             op["description"] = ("Read-only: when the exceptions sweep last ran in this facility, from the audit chain (EXCEPTION_SWEEP/RUN). "
                                  "ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.")

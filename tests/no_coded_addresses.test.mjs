@@ -218,7 +218,42 @@ test("pages that take an identifier in their address only render behind a readab
   // 2026-12-19: drawing 16 gives the blood bank Reports, Settings and Help plain-word addresses on this page (0ffed1cb5); every other value is
   // an old screen code that only redirects, and anything else is refused first.
   if(file==="apps/web/app/workforce/blood-bank/[screen]/page.tsx"){const src=read(file);
-   assert.match(src,/const EXTRA=\["reports","settings","help"\] as const;/,file);assert.match(src,/if\(!\(SCREEN_IDS as readonly string\[\]\)\.includes\(screen\)\)notFound\(\);\s*redirect\(screenPath\(screen\)\);/,file);continue;}
+   assert.match(src,/const EXTRA=\["reports","settings","help","notifications"\] as const;/,file);assert.match(src,/if\(!\(SCREEN_IDS as readonly string\[\]\)\.includes\(screen\)\)notFound\(\);\s*redirect\(screenPath\(screen\)\);/,file);continue;}
+  // 2026-12-19: the drawn HR pages (0ffed1cb5) address an HR area or list by its plain-word id (/workforce/hr/area/roster,
+  // /workforce/hr/list/leave/<record>); anything that is not a known area or list is refused first.
+  if(file==="apps/web/app/workforce/hr/area/[area]/page.tsx"){assert.match(read(file),/if\(!areaById\(id\)\)notFound\(\);/,file);continue;}
+  if(file==="apps/web/app/workforce/hr/list/[key]/page.tsx"||file==="apps/web/app/workforce/hr/list/[key]/[id]/page.tsx"){assert.match(read(file),/if\(!col\(key\)\)notFound\(\);/,file);continue;}
+  // 2026-12-19: the drawn payroll workspace (0ffed1cb5) takes plain-word screen names and record ids (/workforce/hr/payroll/runs/<id>);
+  // more than four segments, or any segment that is not letters, digits and hyphens, is refused first.
+  if(file==="apps/web/app/workforce/hr/payroll/[[...path]]/page.tsx"){assert.match(read(file),/if\(path\.length>4\|\|path\.some\(p=>!\/\^\[A-Za-z0-9-\]\{1,64\}\$\/\.test\(p\)\)\)notFound\(\);/,file);continue;}
+  // 2026-12-19: a drawn HR staff file is addressed by the staff reference (/workforce/hr/staff/<ref>); a malformed one is refused first.
+  if(file==="apps/web/app/workforce/hr/staff/[id]/page.tsx"){assert.match(read(file),/if\(!\/\^\[A-Za-z0-9-\]\{1,64\}\$\/\.test\(id\)\)notFound\(\);/,file);continue;}
+  // 2026-12-19: the drawn work-area desks (0ffed1cb5, 7bbdb09d5: insurance, referrals, records, maintenance, mortuary, nutrition, support
+  // clinics, transport, ward views) take a plain-word screen slug of their own register (plus reports, settings, help, notifications).
+  // The page looks the slug up and refuses an unknown one with notFound() before the register renders; no screen code is ever a destination.
+  if(/^apps\/web\/app\/workforce\/[a-z-]+(?:\/[a-z-]+)?\/\[(?:screen|view)\]\/page\.tsx$/.test(file)&&!read(file).includes("redirect(screenPath(")){const src=read(file);
+   assert.match(src,/if\(![^\n]*\)notFound\(\);/,file+" must refuse an unknown screen slug first");
+   assert.ok(src.indexOf("notFound();")<src.lastIndexOf("return <"),file+" refuses before the register renders");continue;}
+  // 2026-12-19: the drawn stock-office record pages (023d60f74: procurement and stores) sit under their work area's plain-word address. The
+  // area guard runs first, then a malformed reference sends the reader back to the list before anything renders.
+  if(/^apps\/web\/app\/workforce\/(?:procurement|stores)\//.test(file)&&read(file).includes("guardStockArea(")){const src=read(file);
+   assert.match(src,/if\s*\(![^\n]*\.test\([^\n]*\)\s*redirect\("\/workforce\/(?:procurement|stores)\/[a-z-]+"\);/,file+" must refuse a malformed reference first");
+   assert.ok(src.search(/\)\s*redirect\("\/workforce/)<src.lastIndexOf("return <"),file);continue;}
+  // 2026-12-19: one record of a drawn programme register (0ffed1cb5): the same readable slug as the [page] page, then the record; the shared
+  // ProgrammeAreaPage refuses an unknown slug with notFound() before anything renders.
+  if(/^apps\/web\/app\/workforce\/programmes\/[a-z]+(?:-[a-z]+)*\/\[page\]\/\[record\]\/page\.tsx$/.test(file)){
+   assert.match(read(file),/return <ProgrammeAreaPage area="[a-z-]+" slug=\{page\}/,file);
+   assert.match(read("apps/web/components/programmes/drawn/areaPage.tsx"),/if\(res\.kind==="none"\)notFound\(\);/);continue;}
+  // 2026-12-19: a work area whose drawing (0ffed1cb5) gives its screens plain-word slugs on the old [screen] page renders only a slug of its
+  // drawn group; an old screen code still only redirects, and anything else is refused first.
+  if(/\/\[screen\]\/page\.tsx$/.test(file)&&/if\(inGroup_\d+\("\/workforce\/[a-z-]+\/?",screen\)\)return </.test(read(file))){const src=read(file);
+   assert.match(src,/notFound\(\);\s*redirect\(screenPath\(screen\)\);/,file);
+   assert.equal(src.match(/return\s*</g).length,1,file+" renders only the drawn slug");continue;}
+  // 2026-12-19: the public printed-paper check is the fixed QR target printed on every letterhead (components/print/letterhead-model.ts), so it
+  // cannot move to another address. Its variable parts are two UUIDs and a 32-letter print code, never a screen code; malformed ones are
+  // answered "not valid" before anything is read.
+  if(file==="apps/web/app/verify/print/[cell]/[facility]/[code]/page.tsx"){const src=read(file);
+   assert.match(src,/if\(!uuid\.test\(cell\)\|\|!uuid\.test\(facility\)\|\|!\/\^\[A-Z2-7\]\{32\}\$\/\.test\(code\)\)return \{valid:false\};/,file);continue;}
   if(Object.hasOwn(rewritten,file)){if(rewritten[file]!=="workstation")assert.ok(config.includes(rewritten[file]+":"),file);continue;}
   // A one-record page sits under its work area's readable address; the record reference is the only variable part and the
   // server guard rejects a malformed one before anything renders or is read (components/record-detail/guard.ts).

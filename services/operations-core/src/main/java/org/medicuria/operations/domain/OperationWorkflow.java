@@ -27,8 +27,19 @@ public final class OperationWorkflow {
  }
  public record Next(Item item,ModuleCatalog.Step step){}
  public static Item create(String moduleId,String type,UUID id,Actor actor,Map<String,Object> fields){
-  ModuleCatalog.Module spec=ModuleCatalog.require(moduleId);
   actor.require(moduleId.toLowerCase(Locale.ROOT)+":create");
+  return createChecked(moduleId,type,id,actor,fields);
+ }
+ /**
+  * A record created by another module through that module's api package (module to module), for example a system message M37 sends
+  * when governance asks a requester for information. No user permission of the target module is checked or added: the calling module
+  * has already checked its own permission, and the record names the person it acts for (created_by) and the calling module (in its fields).
+  */
+ public static Item createForModule(String moduleId,String type,UUID id,Actor onBehalfOf,Map<String,Object> fields){
+  return createChecked(moduleId,type,id,onBehalfOf,fields);
+ }
+ private static Item createChecked(String moduleId,String type,UUID id,Actor actor,Map<String,Object> fields){
+  ModuleCatalog.Module spec=ModuleCatalog.require(moduleId);
   validateFields(spec,fields);
   OperationalRules.validateNew(moduleId,type,fields);
   return new Item(Objects.requireNonNull(id),actor.cell,actor.facility,moduleId,type,

@@ -42,6 +42,10 @@ public final class FluidBalanceTest {
   ok(FluidBalanceHttpHandler.handles("/api/v1/clinical/adt/encounters/"+e+"/fluid-balance"),"route matches");
   ok(!FluidBalanceHttpHandler.handles("/api/v1/clinical/adt/encounters/"+e+"/fluid-balance/x"),"no extra segment");
   ok(WardListSettingsHttpHandler.handles("/api/v1/clinical/adt/encounters/"+e+"/fluid-balance"),"mounted through the ward-list-settings route");
+  ok(FluidBalanceHttpHandler.handles("/api/v1/clinical/adt/fluid-balance/totals")&&WardListSettingsHttpHandler.handles("/api/v1/clinical/adt/fluid-balance/totals"),"totals route mounted");
+  ok("permission_denied".equals(refused(()->{try{FluidBalance.totals(null,none,now.minusSeconds(3600),now);}catch(java.sql.SQLException x){throw new RuntimeException(x);}})),"totals need nursing read");
+  ok("invalid_period".equals(refused(()->{try{FluidBalance.totals(null,reader,now,now);}catch(java.sql.SQLException x){throw new RuntimeException(x);}})),"empty period refused");
+  ok("invalid_period".equals(refused(()->{try{FluidBalance.totals(null,reader,now.minusSeconds(49*3600),now);}catch(java.sql.SQLException x){throw new RuntimeException(x);}})),"over 48 h refused");
   ok(FluidBalanceHttpHandler.statusFor("encounter_not_in_bed")==404&&FluidBalanceHttpHandler.statusFor("invalid_state")==409,"status mapping");
   String sql=Files.readString(find("services/clinical-core/db/migration/V700__m04_ward_fluid_balance.sql"));
   ok(sql.contains("BETWEEN 1 AND "+FluidBalance.MAX_ML),"V700 CHECK equals Java bound");

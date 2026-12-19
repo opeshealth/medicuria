@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
 import {parseObservationCommand,writeObservationCommand,OBSERVATION_COMMANDS} from "../apps/web/lib/longitudinal-observation-commands.mjs";
-import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine,listAlerts,changeAlert,parseAlertChange,facilitySettings,parseSettings} from "../apps/web/lib/observation-governance.mjs";
+import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine,listAlerts,changeAlert,parseAlertChange,facilitySettings,parseSettings,deviceVerification,parseDeviceVerification,parseDeviceApprovalMode} from "../apps/web/lib/observation-governance.mjs";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
@@ -56,6 +56,13 @@ test("parseObservationCommand refuses scope fields, extras, bad ids/times, overs
  assert.equal(parseObservationCommand(obs("constructor",{})),null);
  assert.equal(parseObservationCommand({...obs(),expectedRevision:-1}),null);
  assert.equal(parseObservationCommand([]),null);
+ // optional device on a capture (device-reading hold, V1061): accepted on captures only, bounded
+ const cap={observationId:obsId,code:"c",unit:"u",value:"1",measuredAt:"2026-11-08T10:00:00Z"};
+ assert.equal(parseObservationCommand(obs("observation.capture_numeric",{...cap,device:"MONITOR-7"})).inputs.device,"MONITOR-7");
+ assert.equal(parseObservationCommand(obs("observation.capture_numeric",{...cap,device:"x".repeat(129)})),null);
+ assert.equal(parseObservationCommand(obs("observation.record_context",{observationId:obsId,context:"x",device:"MONITOR-7"})),null);
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java","utf8");
+ assert.match(java,/CAPTURE_WITH_DEVICE/);
 });
 test("observation command fails closed without a cell, enforces origin, type and capability before any write",async()=>{
  const noCell=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
@@ -236,4 +243,35 @@ test("the facility settings are bounded, versioned and need their own permission
  assert.equal((await run(["observation:policy_review"])).status,404);
  assert.equal((await run(["observation:settings_manage"],json({status:409,code:"stale_version"},409))).status,409);
  assert.equal((await run(["observation:settings_manage"],json({...saved,reminderMinutes:0}))).status,503);
+});
+
+test("device readings must be verified: a reasoned, versioned setting, default off, changed only by settings managers",async()=>{
+ const body={commandId:cmdId,version:0,required:true,reason:"Monitors not yet calibrated"};
+ assert.ok(parseDeviceVerification(body));
+ for(const bad of [{required:"yes"},{reason:"x"},{reason:"x".repeat(513)},{version:-1},{extra:1}])assert.equal(parseDeviceVerification({...body,...bad}),null);
+ const saved={version:1,required:true,reason:body.reason,changedBy:actor,changedAt:"2026-12-19T10:00:00Z",secondPerson:false,modeVersion:0,pending:null},calls=[];
+ const run=(caps,answer=json(saved),req=mk(web+"/api/clinical/observation-governance/device-verification",{body,caps}))=>deviceVerification(req,{env,now:stamp,fetcher:upstream(calls,async()=>answer)});
+ const ok=await run(["observation:settings_manage"]);assert.equal(ok.status,200);assert.deepEqual((await ok.json()).setting,saved);
+ assert.ok(calls.some(c=>String(c.url).endsWith("/api/v1/clinical/observation-device-verification")&&c.init?.method==="POST"));
+ assert.equal((await run(["observation.read"])).status,404);
+ assert.equal((await run(["observation:settings_manage"],json({status:409,code:"stale_version"},409))).status,409);
+ assert.equal((await run(["observation:settings_manage"],json({...saved,required:"on"}))).status,503);
+ const def={version:0,required:false,reason:null,changedBy:null,changedAt:null,secondPerson:false,modeVersion:0,pending:null};
+ const read=await run(["observation.read"],json(def),mk(web+"/api/clinical/observation-governance/device-verification",{method:"GET",caps:["observation.read"]}));
+ assert.equal(read.status,200);assert.equal((await read.json()).setting.required,false);
+});
+
+test("the device-reading rule: second-person mode (default off) and approve/reject of the open proposal go to their own routes",async()=>{
+ const prop="abababab-abab-4bab-8bab-abababababab";
+ assert.ok(parseDeviceApprovalMode({commandId:cmdId,version:0,secondPerson:true,reason:"Hospital policy"}));
+ assert.equal(parseDeviceApprovalMode({commandId:cmdId,version:0,secondPerson:1,reason:"Hospital policy"}),null);
+ const state={version:1,required:false,reason:"r",changedBy:actor,changedAt:"2026-12-19T10:00:00Z",secondPerson:true,modeVersion:1,pending:{proposalId:prop,required:true,reason:"calibration",proposedBy:actor,proposedAt:"2026-12-19T10:00:00Z"}};
+ let calls=[];
+ let r=await deviceVerification(mk(web+"/api/clinical/observation-governance/device-verification/mode",{body:{commandId:cmdId,version:0,secondPerson:true,reason:"Hospital policy"},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream(calls,async()=>json(state))},"mode");
+ assert.equal(r.status,200);assert.ok(calls.some(c=>String(c.url).endsWith("/observation-device-verification/mode")));
+ calls=[];
+ r=await deviceVerification(mk(web+"/x",{body:{},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream(calls,async()=>json({status:409,code:"maker_checker"},409))},{proposalId:prop,decision:"approve"});
+ assert.equal(r.status,409);assert.ok(calls.some(c=>String(c.url).endsWith("/proposals/"+prop+"/approve")));
+ r=await deviceVerification(mk(web+"/x",{body:{},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream([],async()=>json(state))},{proposalId:prop,decision:"delete"});
+ assert.equal(r.status,404);
 });

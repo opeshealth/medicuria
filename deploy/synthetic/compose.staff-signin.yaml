@@ -59,6 +59,15 @@ services:
     depends_on:
       staff-signin-init: { condition: service_completed_successfully }
 
+  # Screen lock and the M33 emergency-access PIN step-up: the web server calls staff-signin's back channel with the shared
+  # unlock secret written by staff-signin-init (web secrets subpath, never in the environment or the repository).
+  web:
+    environment:
+      MEDICURIA_STAFF_SIGNIN_INTERNAL_URL: http://staff-signin:8095
+      MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET_FILE: /run/medicuria/staff_signin_unlock_secret
+    depends_on:
+      staff-signin-init: { condition: service_completed_successfully }
+
   tls-edge:
     environment:
       MEDICURIA_SYNTHETIC_STAFF_SIGNIN: "1"

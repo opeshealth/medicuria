@@ -125,8 +125,14 @@ public final class OperationsStore {
  }
  public OperationWorkflow.Item create(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req){
   ModuleCatalog.require(module);
-  OperationWorkflow.Item draft=OperationWorkflow.create(module,req.recordType(),
-   UUID.randomUUID(),actor,req.fields());
+  return insert(actor,module,req,OperationWorkflow.create(module,req.recordType(),UUID.randomUUID(),actor,req.fields()));
+ }
+ /** A record another module creates through this module's api package (OperationWorkflow.createForModule); no user permission is added. */
+ OperationWorkflow.Item createForModule(OperationWorkflow.Actor onBehalfOf,String module,OperationsApi.NewItem req){
+  ModuleCatalog.require(module);
+  return insert(onBehalfOf,module,req,OperationWorkflow.createForModule(module,req.recordType(),UUID.randomUUID(),onBehalfOf,req.fields()));
+ }
+ private OperationWorkflow.Item insert(OperationWorkflow.Actor actor,String module,OperationsApi.NewItem req,OperationWorkflow.Item draft){
   String fingerprint=fingerprint("CREATE",module,null,0,req.recordType(),req.fields());
   return scoped(actor,()->{
    UUID previous=beginCommand(actor,req.commandId(),fingerprint);

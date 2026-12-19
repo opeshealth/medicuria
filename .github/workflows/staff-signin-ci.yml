@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'services/staff-signin/**'
+      - 'services/identity/db/**'
       - 'tools/pg_required/staff-signin.txt'
       - '.github/workflows/staff-signin-ci.yml'
 permissions:
@@ -37,6 +38,25 @@ jobs:
             sleep 1
           done
           docker exec signin-pg psql -U postgres -d signin_ci -Atc 'SHOW server_version'
+      - name: Prepare the identity database (as deploy/synthetic/init/identity-init.sh does) for StaffAdminPgTest
+        run: |
+          set -euo pipefail
+          P="docker exec -i signin-pg psql -U postgres -v ON_ERROR_STOP=1 -q"
+          $P -d signin_ci -c "CREATE ROLE medicuria_identity_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+          for r in medicuria_identity_admin_runtime medicuria_identity_m33_screens_runtime medicuria_identity_break_glass_runtime medicuria_identity_grant_feed_reader medicuria_identity_bg_overview_reader; do
+            $P -d signin_ci -c "CREATE ROLE $r NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+          done
+          $P -d signin_ci -c "CREATE ROLE medicuria_identity_web_screens LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'screens-ci'"
+          $P -d signin_ci -c "GRANT medicuria_identity_m33_screens_runtime, medicuria_identity_break_glass_runtime TO medicuria_identity_web_screens WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+          $P -d signin_ci -c "CREATE DATABASE identity_ci OWNER medicuria_identity_owner"
+          D="$P -d identity_ci"
+          $D -c "CREATE SCHEMA medicuria_identity AUTHORIZATION medicuria_identity_owner"
+          $D < services/identity/db/staff_sessions_v1.sql
+          for f in workforce_grant_admin_v1 workforce_grant_revocation_reason_v1 workforce_grant_feed_reader_v1 hospital_role_profiles_v1 \
+                   hospital_role_profiles_v2 job_roles_v1 break_glass_v1 break_glass_audit_reader_v1 m33_screens_v1 m33_p03_session_registry_v1 break_glass_care_scope_v1 break_glass_review_overview_v1 m33_account_lifecycle_v1; do
+            { echo "SET ROLE medicuria_identity_owner;"; cat "services/identity/db/$f.sql"; } | $D
+          done
+          $D -c "GRANT CONNECT ON DATABASE identity_ci TO medicuria_identity_web_screens"
       - name: Run every sign-in test
         working-directory: services/staff-signin
         env:
@@ -44,6 +64,12 @@ jobs:
           MEDICURIA_SIGNIN_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/signin_ci
           MEDICURIA_SIGNIN_TEST_USER: postgres
           MEDICURIA_SIGNIN_TEST_PASSWORD: signin-admin-ci
+          MEDICURIA_IDENTITY_PG_TEST: '1'
+          MEDICURIA_IDENTITY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/identity_ci
+          MEDICURIA_IDENTITY_TEST_SCREENS_USER: medicuria_identity_web_screens
+          MEDICURIA_IDENTITY_TEST_SCREENS_PASSWORD: screens-ci
+          MEDICURIA_IDENTITY_TEST_OWNER_USER: postgres
+          MEDICURIA_IDENTITY_TEST_OWNER_PASSWORD: signin-admin-ci
         run: mvn -B -ntp test
       - name: Fail on silently skipped PostgreSQL classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/staff-signin/target/surefire-reports --required tools/pg_required/staff-signin.txt --allow tools/pg_skip_allowlist.txt

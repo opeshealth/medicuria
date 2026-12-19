@@ -5,6 +5,8 @@ const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{
 const GET_ROUTES=[
  /^home$/,/^record$/,/^record\/open$/,/^appointments$/,/^appointments\/slots$/,/^appointments\/services$/,/^threads\/teams$/,
  new RegExp("^appointments/"+id+"$"),/^threads$/,new RegExp("^threads/"+id+"$"),
+ // Files of the patient's own thread (portal V350, kept in the operations document store V1140): list and download one.
+ new RegExp("^threads/"+id+"/files$"),new RegExp("^threads/"+id+"/files/"+id+"$"),
  /^bills$/,/^bills\/currency-names$/,/^preferences$/,/^corrections$/,/^time-zone$/,
  // M03 calling: the patient's queue number today and the call to act on now ("queue number N, please go to door X").
  /^queue-status$/,
@@ -13,16 +15,20 @@ const GET_ROUTES=[
  // Drawing 20: the patient's own family-access requests and past appointments.
  /^family\/requests$/,/^appointments\/history$/,
  // Drawing 20 "My profile": the account overview and the patient's requests to the hospital.
- /^profile$/,/^profile\/requests$/
+ /^profile$/,/^profile\/requests$/,
+ // Drawing 20 "Consents and family": my portal consents in force; "Security": my open sessions.
+ /^consents$/,/^sessions$/
 ];
 const POST_ROUTES=[
  /^appointments$/,new RegExp("^appointments/"+id+"/(cancel|check-in)$"),/^threads$/,
- new RegExp("^threads/"+id+"/(messages|read)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,
+ new RegExp("^threads/"+id+"/(messages|read|files)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,
  // Drawing 20: My care "Mark as seen"; ask for family access and withdraw that request.
  /^care\/seen$/,/^family\/requests$/,new RegExp("^family/requests/"+id+"/withdraw$"),
  // Drawing 20 "Remove access": the patient ends a family member's access at once.
  new RegExp("^family/"+id+"/remove$"),
- /^profile\/requests$/,new RegExp("^profile/requests/"+id+"/cancel$")
+ /^profile\/requests$/,new RegExp("^profile/requests/"+id+"/cancel$"),
+ // Drawing 20: give or withdraw one of my portal consents; sign out one of my other sessions.
+ /^consents$/,new RegExp("^sessions/"+id+"/end$")
 ];
 const QUERY:Record<string,RegExp>={
  subject:new RegExp("^"+id+"$"),resource:/^[\x21-\x7e]{3,160}$/,service:/^[A-Z][A-Z0-9_]{1,63}$/,
@@ -53,3 +59,7 @@ export function sameOrigin(origin:string|null,host:string|null):boolean{
  if(!origin||!host)return false;
  try{return new URL(origin).host===host;}catch{return false;}
 }
+
+/** A thread file upload: the only patient POST that carries a file (base64); the portal and the store check the size setting. */
+export const threadFileUpload=(path:string)=>new RegExp("^threads/[0-9a-fA-F-]{36}/files$").test(path);
+export const threadFileDownload=(path:string)=>new RegExp("^threads/[0-9a-fA-F-]{36}/files/[0-9a-fA-F-]{36}$").test(path);

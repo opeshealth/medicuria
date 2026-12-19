@@ -54,9 +54,11 @@ public final class M14CssdService {
   long n=jdbc.queryForObject("SELECT count(*) FROM "+S+table+" WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility())+1;
   return prefix+String.format(Locale.ROOT,"%04d",n);
  }
- private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note){
-  jdbc.update("INSERT INTO "+S+"m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,note,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-   a.cell(),a.facility(),UUID.randomUUID(),setId,action,from,to,caseId,cycleId,note,a.actor());
+ private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note){setEvent(a,setId,action,from,to,caseId,cycleId,note,M14CssdRules.StepDetails.NONE);}
+ /** The step details (V1075) ride on the add-only event row: clean method and dry, pieces counted and indicator placed. */
+ private void setEvent(Actor a,UUID setId,String action,String from,String to,UUID caseId,UUID cycleId,String note,M14CssdRules.StepDetails d){
+  jdbc.update("INSERT INTO "+S+"m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,note,actor_id,clean_method,clean_dry_confirmed,pieces_counted,indicator_placed,return_condition) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+   a.cell(),a.facility(),UUID.randomUUID(),setId,action,from,to,caseId,cycleId,note,a.actor(),d.method(),d.cleanDry(),d.pieces(),d.indicator(),d.condition());
  }
  private void machineEvent(Actor a,UUID machine,String kind,String result,String note){
   jdbc.update("INSERT INTO "+S+"m14_cssd_steriliser_events(cell_id,facility_id,event_id,sterilizer_id,kind,result,note,actor_id) VALUES(?,?,?,?,?,?,?,?)",
@@ -120,13 +122,15 @@ public final class M14CssdService {
    return m;
   });
  }
- public Map<String,Object> listCycles(Actor a,String state,Integer limit){
-  a.require("m14:read");
+ public Map<String,Object> listCycles(Actor a,String state,Integer limit){return listCycles(a,state,limit,null);}
+ /** offset pages past the first page, so the sterilisation register is never cut at the first page (invalid_offset otherwise). */
+ public Map<String,Object> listCycles(Actor a,String state,Integer limit,Integer offset){
+  a.require("m14:read");int o=M14CssdRules.offset(offset);
   if(state!=null&&!M14CssdRules.CYCLE_STATES.contains(state))throw new WorkflowViolation("invalid_state");
   int n=M14CssdRules.limit(limit);
   return store.scoped(a,()->{
-   var items=(state==null?rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.started_at DESC LIMIT ?",a.cell(),a.facility(),n)
-    :rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.state=? ORDER BY c.started_at DESC LIMIT ?",a.cell(),a.facility(),state,n))
+   var items=(state==null?rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.started_at DESC,c.cycle_id LIMIT ? OFFSET ?",a.cell(),a.facility(),n,o)
+    :rows("SELECT "+CYCLE_COLS+CYCLE_FROM+"WHERE c.cell_id=? AND c.facility_id=? AND c.state=? ORDER BY c.started_at DESC,c.cycle_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,n,o))
     .stream().map(r->arrays(new LinkedHashMap<>(r))).toList();
    var m=new LinkedHashMap<String,Object>();m.put("items",items);
    Object programmes=FacilitySettings.stored(jdbc,a.cell(),a.facility(),MODULE,"cssd_programmes");
@@ -197,15 +201,28 @@ public final class M14CssdService {
   requireRecorder(a);
   String to=M14CssdRules.oneOf(b.get("to"),M14CssdRules.ADVANCE_TARGETS,"invalid_target_state");long expected=M14CssdRules.expectedVersion(b.get("expectedVersion"));
   Boolean countOk=b.get("countOk") instanceof Boolean x?x:null;String note=M14CssdRules.optionalText(b.get("note"),"invalid_note",500);
-  var req=new TreeMap<String,Object>();req.put("set",setId.toString());req.put("to",to);req.put("v",expected);req.put("count",String.valueOf(countOk));req.put("note",note==null?"":note);
+  var details=M14CssdRules.StepDetails.of(b);
+  // "For case" when issued, and the "Condition" of a returned set with "Say which piece." (V1077).
+  UUID forCase=b.get("caseId")==null?null:M14CssdRules.uuid(b.get("caseId"),"invalid_case");
+  String condition=details.condition();
+  M14CssdRules.requireConditionNote(condition,note);
+  var req=new TreeMap<String,Object>();req.put("set",setId.toString());req.put("to",to);req.put("v",expected);req.put("count",String.valueOf(countOk));req.put("note",note==null?"":note);req.put("details",details.toString());req.put("case",String.valueOf(forCase));req.put("cond",String.valueOf(condition));
   return theatre.cmd(a,b.get("commandId"),"CSSD_SET_ADVANCE",req,()->{
    var s=lockSet(a,setId);
    if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
    String from=(String)s.get("state");
    String action=M14CssdRules.advanceAction(from,to,date(s.get("sterile_until")),today(a),countOk);
+   M14CssdRules.requireStepDetails(action,details,((Number)s.get("pieces")).intValue());
    boolean back="DIRTY".equals(to);
    jdbc.update("UPDATE "+S+"m14_cssd_sets SET state=?,version=version+1"+(back?",reserved_case_id=NULL,sterile_until=NULL":"")+" WHERE cell_id=? AND facility_id=? AND set_id=?",to,a.cell(),a.facility(),setId);
-   setEvent(a,setId,action,from,to,null,(UUID)s.get("last_cycle_id"),note);
+   UUID issuedFor=null;
+   if("ISSUED".equals(to)){
+    issuedFor=forCase!=null?forCase:(UUID)s.get("reserved_case_id");
+    if(issuedFor==null)throw new WorkflowViolation("m14_cssd_issue_case_required");
+    var c=theatre.lockCase(a,issuedFor,false);
+    if(!Set.of("BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE").contains(c.get("state")))throw new WorkflowViolation("invalid_case_state");
+   }
+   setEvent(a,setId,action,from,to,issuedFor,(UUID)s.get("last_cycle_id"),note,details);
    theatre.audit(a,b.get("commandId"),null,"set:"+setId,"CSSD_SET_"+action,from,to,expected+1,req);
    return Map.of("setId",setId.toString(),"state",to,"version",expected+1);
   });
@@ -222,7 +239,8 @@ public final class M14CssdService {
    if(ver(s)!=expected)throw new WorkflowViolation("stale_version");
    if(s.get("reserved_case_id")!=null)throw new WorkflowViolation("m14_cssd_set_already_reserved");
    LocalDate until=date(s.get("sterile_until"));
-   if(!"STERILE".equals(s.get("state"))||until==null||until.isBefore(today(a)))throw new WorkflowViolation("m14_cssd_set_not_sterile");
+   if(!"STERILE".equals(s.get("state"))||until==null)throw new WorkflowViolation("m14_cssd_set_not_sterile");
+   if(until.isBefore(today(a)))throw new WorkflowViolation("m14_cssd_set_expired");
    jdbc.update("UPDATE "+S+"m14_cssd_sets SET reserved_case_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",caseId,a.cell(),a.facility(),setId);
    setEvent(a,setId,"RESERVED","STERILE","STERILE",caseId,(UUID)s.get("last_cycle_id"),null);
    theatre.audit(a,b.get("commandId"),caseId,"set:"+setId,"CSSD_SET_RESERVED","STERILE","STERILE",expected+1,req);
@@ -252,6 +270,9 @@ public final class M14CssdService {
    var m=lockMachine(a,machine);LocalDate today=today(a);
    M14CssdRules.requireUsable((String)m.get("state"),date(m.get("maintenance_due")),date(m.get("daily_test_on")),(String)m.get("daily_test_result"),today,
     FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_daily_test_required")==1);
+   // "A cycle is already running in it." (V1075 repeats this in the database.)
+   if(jdbc.queryForObject("SELECT count(*) FROM "+S+"m14_cssd_cycles WHERE cell_id=? AND facility_id=? AND sterilizer_id=? AND state='RUNNING'",Long.class,a.cell(),a.facility(),machine)>0)
+    throw new WorkflowViolation("m14_cssd_steriliser_busy");
    String code=nextCode(a,"m14_cssd_cycles","C-");
    jdbc.update("INSERT INTO "+S+"m14_cssd_cycles(cell_id,facility_id,cycle_id,code,sterilizer_id,programme_code,started_by) VALUES(?,?,?,?,?,?,?)",a.cell(),a.facility(),id,code,machine,programme,a.actor());
    for(UUID setId:sets){

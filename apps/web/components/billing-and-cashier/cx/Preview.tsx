@@ -26,6 +26,7 @@ import {useOnScreenCopy} from "../../../lib/billing-and-cashier/on-screen";
 import type {PrintedDoc} from "../PrintPreview";
 import {cx} from "./Kit";
 import {useW} from "./words";
+import {InertHtml} from "../../print/InertHtml";
 
 const PAPERS=["A4","A4 landscape","A5","80mm"] as const;
 type Paper=(typeof PAPERS)[number];
@@ -65,7 +66,7 @@ export function Preview({doc,title,paper:p0="A4",onClose,onLanguage}:{doc:Printe
      <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{w("On screen")}</button>
      <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{w("Print preview")}</button>
     </div>
-    {view==="screen"&&(onScreen.failed?<p role="alert" className="pv-tag">{w("The on-screen copy could not be read.")}</p>:onScreen.html==null?<p className="pv-tag" role="status">{w("Working…")}</p>:<div className="mcv" dangerouslySetInnerHTML={{__html:onScreen.html}}/>)}
+    {view==="screen"&&(onScreen.failed?<p role="alert" className="pv-tag">{w("The on-screen copy could not be read.")}</p>:onScreen.html==null?<p className="pv-tag" role="status">{w("Working…")}</p>:<InertHtml className="mcv" html={onScreen.html}/>)}
     <article className={cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt",view==="screen"&&"pv-hide")}>
    {doc.duplicate&&<div className="pv-mark" aria-hidden="true">DUPLICATA · DUPLICATE</div>}
    <iframe ref={frame} key={String(doc.documentId)} title={title} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(doc.documentId))} className="pv-frame"/>

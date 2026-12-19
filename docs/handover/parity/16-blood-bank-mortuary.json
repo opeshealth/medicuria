@@ -390,37 +390,37 @@
   "id": "16-S044",
   "kind": "page",
   "drawn": "Mortuary intake › Ebenezer Tamba",
-  "screen": "apps/web/components/drawn-support/register/spec16.ts",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
   "backend": "operations-core M15/M27",
-  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+  "note": "19 Dec (round 3): the record page opened by its address reads GET /M27/registers/{id} and shows the same state and drawn fields as its list row (it was blank before), with history from /history. Not proven: signed-in browser."
  },
  {
   "id": "16-S045",
   "kind": "page",
   "drawn": "Storage and custody transfer › Ebenezer Tamba",
-  "screen": "apps/web/components/drawn-support/area-homes.ts",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
   "backend": "operations-core M15/M27",
-  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+  "note": "19 Dec (round 3): the record page opened by its address reads GET /M27/registers/{id} and shows the same state and drawn fields as its list row (it was blank before), with history from /history. Not proven: signed-in browser."
  },
  {
   "id": "16-S046",
   "kind": "page",
   "drawn": "Release review › Ebenezer Tamba",
-  "screen": "apps/web/components/drawn-support/area-homes.ts",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
   "backend": "operations-core M15/M27",
-  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+  "note": "19 Dec (round 3): the record page opened by its address reads GET /M27/registers/{id} and shows the same state and drawn fields as its list row (it was blank before), with history from /history. Not proven: signed-in browser."
  },
  {
   "id": "16-S047",
   "kind": "page",
   "drawn": "Handover record › Ebenezer Tamba",
-  "screen": "apps/web/components/drawn-support/area-homes.ts",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
   "backend": "operations-core M15/M27",
-  "note": "Mortuary: moved to another agent (coordinator 19 Dec). Detail (register found; verify record page)"
+  "note": "19 Dec (round 3): the record page opened by its address reads GET /M27/registers/{id} and shows the same state and drawn fields as its list row (it was blank before), with history from /history. Not proven: signed-in browser."
  },
  {
   "id": "16-S048",
@@ -581,8 +581,8 @@
   "drawn": "Attach a file",
   "screen": "apps/web/components/drawn-support/register/text.ts",
   "status": "partial",
-  "backend": "operations-core M15/M27",
-  "note": "Attachments out of scope (owner decision 19 Dec)."
+  "backend": "operations-core document store (contracts/openapi/medicuria-operations-document-store-v1.yaml, V1140 + V1149 owner blood-register)",
+  "note": "Owner decision 19 Dec: files go on the hospital's backup server or drive. Blood registers: Attach a file posts to /documents (owner blood-register, subject blood:<screen>:<record key>, commandId per intent, SHA-256 checked); the record page lists the stored files with a download link. Wired 2026-12-19 in code (components/drawn-support/register/documents.ts, RegisterApp.tsx); not yet proven in a signed-in browser, needs MEDICURIA_DOCUMENT_STORE_ROOT mounted and documents:read / documents:attach in the blood bank job grants."
  },
  {
   "id": "16-F017",
@@ -804,10 +804,10 @@
   "id": "16-D002",
   "kind": "page",
   "drawn": "HÔPITAL PADRE PIO",
-  "screen": "apps/web/lib/identity-and-access/admin-it/text.ts",
-  "status": "partial",
+  "screen": "apps/web/components/drawn-support/DualPreview.tsx + components/print/Letterhead.tsx",
+  "status": "built",
   "backend": "operations-core M15/M27",
-  "note": "Drawn-only"
+  "note": "19 Dec: every blood bank and register paper prints on the shared letterhead (usePrintLetterhead), whose hospital name, seal and address come from the hospital settings, not the drawing's fixed 'HÔPITAL PADRE PIO'. The unused printPreviewTitle text in admin-it/text.ts belongs to drawing 15."
  },
  {
   "id": "16-D003",
@@ -859,8 +859,8 @@
   "kind": "form",
   "drawn": "Create / Correct details on intake, units, requests, compat, issue, verify, monitor, reactions, discards",
   "screen": "apps/web/components/drawn-support/register/connect-blood.ts",
-  "status": "partial",
-  "backend": "these steps are recorded on the blood bank workbench (BloodBankWorkbench.tsx: receive, lab-results, unit actions) and the patient record (request)",
-  "note": "Checked 19 Dec: only the donors connector has create/correct. The other nine drawn create forms show 'not connected' with the reason and a link to the working screen; their records are verified/append-only, so a free correction is not offered. Not built."
+  "status": "built",
+  "backend": "operations-core M15: POST /M15/units (receive, V1260), /M15/units/{id}/actions (ISSUE, BEDSIDE_CHECK, ADMINISTER, RECORD_OBSERVATION, REPORT_REACTION, DISCARD), /M15/lab-results (GROUPING + CROSSMATCH), /M15/requests; contract medicuria-operations-m15-blood-units-v1.yaml",
+  "note": "19 Dec (round 3): all nine create forms wired in connect-blood.ts; test tests/blood_drawn_create_forms.test.mjs. Unit by exact number, patient by wristband reference or record number through the M01 registry search (exact single match only), carrier among custody receivers on shift (staff reference); the reservation's patient must match the form. Safety checks stay in the service (second-person lab verify, compatibility re-check at issue and start, independent receiver, two bedside checks). Not stored from the drawn fields: issue time (service clock), prescription and first checker on the bedside check (the signed-in nurse is the checker), volume at start (completion only). Ward and prescriber travel inside the request indication; no consent is claimed: while M15 blood_request_consent_required is 1 (default) the service refuses with transfusion_consent_required (Java + V1261 CHECK); no transfusion consent record exists yet to read. Correct details stays off for these registers: units, lab results and transfusion events are add-only. Not proven: Java compile, PostgreSQL run, signed-in browser."
  }
 ]

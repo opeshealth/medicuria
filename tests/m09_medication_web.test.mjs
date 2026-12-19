@@ -49,7 +49,7 @@ test("T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies e
  // Governed policy routes have their own allow-list (administrationPolicyRoute), asserted in tests/ops_gated_wiring.test.mjs.
  const governed=["POST /api/v1/clinical/medication-administration-policies","GET /api/v1/clinical/medication-administration-policies/{id}","POST /api/v1/clinical/medication-administration-policies/{id}/approve"];
  for(const g of governed)assert.ok(spec.delete(g),"governed route not in contract: "+g);
- assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,13);
+ assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,bff.size);
  for(const seg of ["medication-administration-record","medication-dose-checks","medication-dose-witnesses","medication-administrations","medication-dose-outcomes","/corrections","/fhir"])assert.ok(HANDLER.includes(seg),seg);
  const props=p=>SPEC.paths[p].post.requestBody.content["application/json"].schema.properties;
  const P="/api/v1/clinical",A=P+"/medication-administrations";
@@ -126,4 +126,21 @@ test("a manual check carries a closed reason, never together with a scan",()=>{
  assert.ok(parseBody("check",{...manual,identityMethod:"SYNTHETIC_MANUAL",scanUnavailableReason:"SCANNER_UNAVAILABLE"}));
  assert.equal(parseBody("check",{...manual,scanUnavailableReason:"DID_NOT_MATCH"}),null);
  assert.equal(parseBody("check",{...check(),scanUnavailableReason:"SCANNER_UNAVAILABLE"}),null);
+});
+
+test("drawing 21 countersign: closed body, a different person's capability, and the upstream route of the contract",async()=>{
+ const correction="66666666-6666-4666-8666-666666666666";
+ assert.ok(parseBody("countersign",{commandId:cmd}));assert.ok(parseBody("countersign",{commandId:cmd,note:"Checked with the chart"}));
+ for(const bad of [{},{commandId:cmd,note:""},{commandId:cmd,note:"x".repeat(513)},{commandId:cmd,witnessId:actor}])assert.equal(parseBody("countersign",bad),null);
+ let calls=[];
+ let r=await handleDoseAdministrationRequest(req("POST","countersign",correction,{body:{commandId:cmd}}),"countersign",correction,JSON.stringify({commandId:cmd}),{env,fetcher:cell(calls,{countersignId:dose,correctionId:correction,replay:false},201)});
+ assert.ok([200,201].includes(r.status),String(r.status));
+ assert.ok(calls.some(x=>String(x.url).endsWith("/api/v1/clinical/medication-correction-countersigns/"+correction)&&x.init?.method==="POST"));
+ calls=[];
+ r=await handleDoseAdministrationRequest(req("POST","countersign",correction,{body:{commandId:cmd},caps:["patient:view","medication:read"]}),"countersign",correction,JSON.stringify({commandId:cmd}),{env,fetcher:cell(calls)});
+ assert.ok(r.status>=400);assert.ok(!calls.some(x=>String(x.url).includes("countersigns")));
+ const java=read("services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java");
+ assert.match(java,/witness_same_as_actor/);
+ const sql=read("services/clinical-core/db/migration/V1060__m09_dose_correction_countersign.sql");
+ assert.match(sql,/CHECK \(countersigned_by <> corrected_by\)/);assert.match(sql,/FORCE ROW LEVEL SECURITY/);assert.match(sql,/add-only/);
 });

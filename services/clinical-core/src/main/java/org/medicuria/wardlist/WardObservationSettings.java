@@ -62,6 +62,8 @@ public final class WardObservationSettings {
   return s;
  }
  private static String cols(){StringBuilder sb=new StringBuilder();for(Bound b:NUMBERS)sb.append(b.column()).append(',');for(String f:FLAG_COLUMNS)sb.append(f).append(',');return sb.toString();}
+ /** The same columns qualified by a table alias, for a query that joins the table to itself (an unqualified name is ambiguous). */
+ private static String cols(String alias){StringBuilder sb=new StringBuilder();for(Bound b:NUMBERS)sb.append(alias).append('.').append(b.column()).append(',');for(String f:FLAG_COLUMNS)sb.append(alias).append('.').append(f).append(',');return sb.toString();}
  private static Map<String,Object> values(ResultSet r,int from)throws SQLException{
   Map<String,Object> m=new LinkedHashMap<>();int i=from;
   for(Bound b:NUMBERS)m.put(b.name(),r.getInt(i++));
@@ -81,7 +83,7 @@ public final class WardObservationSettings {
   List<Map<String,Object>> bounds=new ArrayList<>();
   for(Bound b:NUMBERS){Map<String,Object> m=new LinkedHashMap<>();m.put("name",b.name());m.put("min",b.min());m.put("max",b.max());bounds.add(m);}
   res.put("bounds",bounds);
-  try(PreparedStatement s=ps(c,"SELECT p.version,"+cols()+"d.changed_by,d.changed_at FROM adt_ward_observation_settings d JOIN adt_ward_observation_settings p ON p.tenant_id=d.tenant_id AND p.facility_id=d.facility_id AND p.version=d.refers_version "
+  try(PreparedStatement s=ps(c,"SELECT p.version,"+cols("p")+"d.changed_by,d.changed_at FROM adt_ward_observation_settings d JOIN adt_ward_observation_settings p ON p.tenant_id=d.tenant_id AND p.facility_id=d.facility_id AND p.version=d.refers_version "
     +"WHERE d.tenant_id=? AND d.facility_id=? AND d.kind='APPROVED' ORDER BY d.version DESC LIMIT 1",t,f);ResultSet r=s.executeQuery()){
    if(r.next()){int n=NUMBERS.size()+FLAGS.size();res.put("version",r.getLong(1));res.put("values",values(r,2));res.put("approvedBy",r.getString(n+2));res.put("approvedAt",r.getObject(n+3,OffsetDateTime.class).toInstant().toString());}
   }

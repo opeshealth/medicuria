@@ -119,8 +119,11 @@ test("the React parts render the same letterhead, with its styles travelling wit
  const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
  const file=path.join(root,"apps/web/components/print/Letterhead.tsx");
  const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ // Record before print: the footer reads the release printWithRelease recorded (print-release stubbed here, no network).
+ const release={releaseId:"r1",copyNumber:2,printKind:"COPY",verificationCode:"CHK-1",verificationPath:"/verify/CHK-1",printedAt:"x"};
+ const printRelease={currentPrintRelease:()=>release,subscribePrintRelease:()=>()=>{},verifyUrlOf:()=>null};
  const mod={exports:{}};
- new Function("require","module","exports",out)(n=>n==="react"||n.startsWith("react/")?appRequire(n):n.includes("facility-profile")?{useFacilityProfile:()=>profile}:n==="./letterhead-model"?M:appRequire(n),mod,mod.exports);
+ new Function("require","module","exports",out)(n=>n==="react"||n.startsWith("react/")?appRequire(n):n.includes("facility-profile")?{useFacilityProfile:()=>profile}:n==="./letterhead-model"?M:n==="./print-release"?printRelease:appRequire(n),mod,mod.exports);
  const {PrintLetterhead,PrintFooter,PrintTitle,PrintPatient,PrintSigns,PrintWatermark}=mod.exports;
  const m=letterheadModel(profile,branding,"fr");
  const page=renderToStaticMarkup(React.createElement("main",{className:"mc-lh-paper"},
@@ -130,6 +133,9 @@ test("the React parts render the same letterhead, with its styles travelling wit
  assert.ok(page.includes("<style data-letterhead-styles=\"\">"+LETTERHEAD_CSS+"</style>"),"styles inline, so a copied print keeps them");
  for(const s of ["data-letterhead=\"universal\"","data-letterfoot=\"universal\"","mc-lh mc-lh-a5 mc-lh-top","Hôpital général synthétique","Pied de page FR","ORDONNANCE","Signature et cachet","mc-lh-wm"])assert.ok(page.includes(s),s);
  assert.ok(page.includes("class=\"mc-lh-name\"")&&!page.includes("className"),"class names reach the DOM");
+ assert.ok(page.includes('data-awaiting-setting="copy-number"'),"before a release is recorded the footer says Not connected, never a made-up copy number");
+ const copy=renderToStaticMarkup(React.createElement(PrintFooter,{model:m,lang:"fr",copyNumber:release.copyNumber,checkCode:release.verificationCode}));
+ assert.ok(copy.includes('data-copy-number="2"'),"the recorded release's copy number reaches the footer");
 });
 
 test("every printout with a hospital header uses the universal letterhead and footer",()=>{

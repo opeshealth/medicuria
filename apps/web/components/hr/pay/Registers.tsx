@@ -13,6 +13,7 @@ import {DwCard,DwEmpty,DwKv,DwTable} from "../dw/Dw";
 import {usePreview} from "../../drawn-support/DualPreview";
 import type {PaperSection} from "../../drawn-support/print-html";
 import {NcForm,type NcKind} from "./forms";
+import {PayAttachments,PAY_ATTACH_REGISTER} from "./Attachments";
 import {Acts,Crumb,M24,NotConnected,PayBtn,PayHead,PayList,usePay} from "./kit";
 import {payHref,type PaySlug} from "./routes";
 import {CatalogueCard,sendAllowanceType} from "./Catalogue";
@@ -131,10 +132,11 @@ export function NcRecord({reg,id}:{reg:RegKey;id:string}){
    ?<DwTable label={l("Repayment schedule","Échéancier")} keys={lr.schedule.map(x=>x.month)} cols={[l("Month","Mois"),l("Taken","Retenu"),l("Left","Reste")]}
      rows={lr.schedule.map(x=>[x.month.slice(0,7),x.taken,x.left])}/>
    :<DwKv rows={[[l("Month","Mois"),"—"],[l("Taken","Retenu"),"—"],[l("Left","Reste"),"—"]]}/>}</DwCard>}
-  {rec.kind==="register"&&<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>}
+  {rec.kind==="register"&&(lr?.row&&PAY_ATTACH_REGISTER[reg]?<PayAttachments register={PAY_ATTACH_REGISTER[reg]!} recordId={String(lr.row.id)} open={form==="attach"} onClose={()=>setForm(null)}/>
+   :<DwCard title={l("Attachments","Pièces jointes")}><DwEmpty>{l("No file.","Aucun fichier.")}</DwEmpty></DwCard>)}
   <DwCard title={rec.kind==="register"?l("History (added to, never edited)","Historique (ajouts seulement)"):l("History","Historique")}>{lr?.history.length?<DwKv rows={lr.history.map((h,i)=>[String(i+1),h] as [string,string])}/>:<DwEmpty>{l("Nothing recorded.","Rien d’enregistré.")}</DwEmpty>}</DwCard>
   {form&&lr&&hasLiveForm(form,reg,true)&&<LiveRegisterForm kind={form} reg={reg} onClose={()=>setForm(null)} onDone={()=>setForm(null)} record={{row:lr.row,version:lr.version,send:lr.send}}/>}
-  {form&&!(lr&&hasLiveForm(form,reg,true))&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
+  {form&&!(form==="attach"&&lr?.row&&PAY_ATTACH_REGISTER[reg])&&!(lr&&hasLiveForm(form,reg,true))&&<NcForm kind={form} code={id==="layout"?undefined:id} onClose={()=>setForm(null)}/>}
   {dec&&lr&&dec.note&&<PayForm title={l(dec.note[0],dec.note[1])} fields={[{name:"note",label:l(dec.note[0],dec.note[1]),type:"area",required:true,maxLength:300}]} submit={l("Send","Envoyer")}
    onClose={()=>setDec(null)} onSubmit={v=>lr.send(dec.path,dec.body(lr.version,v.note))}/>}
   {prev.node}

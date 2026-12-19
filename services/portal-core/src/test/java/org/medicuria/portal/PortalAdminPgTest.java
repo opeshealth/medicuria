@@ -101,7 +101,7 @@ class PortalAdminPgTest {
  @Test void rejectNeedsReason_staleVersionAndDecidedChangeRefused(){
   var req=store.requestChange(who(A),UUID.randomUUID(),new PortalAdminStore.ChangeRequest("m18.portalOpen",false,"Close for audit"));
   assertEquals("invalid_reason",code(()->store.reject(who(B),UUID.randomUUID(),rid(req),new PortalAdminStore.Decision(1,null))));
-  assertEquals("stale_version",code(()->store.reject(who(B),UUID.randomUUID(),rid(req),new PortalAdminStore.Decision(2,"No"))));
+  assertEquals("stale_version",code(()->store.reject(who(B),UUID.randomUUID(),rid(req),new PortalAdminStore.Decision(2,"Not now"))));
   assertEquals("REJECTED",body(store.reject(who(B),UUID.randomUUID(),rid(req),new PortalAdminStore.Decision(1,"Not agreed"))).get("status"));
   assertEquals("change_not_pending",code(()->store.approve(who(B),UUID.randomUUID(),rid(req),new PortalAdminStore.Decision(2,null))));
   assertEquals(true,setting(who(A),"m18.portalOpen").get("value"));

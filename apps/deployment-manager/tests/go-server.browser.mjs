@@ -82,8 +82,13 @@ try {
   passed++;
   await page.getByRole("button",{name:"Installation",exact:true}).click();
   await page.getByRole("button",{name:"2. Hardware discovery",exact:true}).click();
+  // The region now shows the discovery as labelled facts (not raw JSON), so the values are read from the server's own reply and the region must show them.
+  const discoveryReply=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/discovery");
   await page.getByRole("button",{name:"Discover this server",exact:true}).click();
-  const discovered=JSON.parse(await page.getByRole("region",{name:"Hardware discovery",exact:true}).innerText());
+  const discovered=await (await discoveryReply).json();
+  const discoveryRegion=page.getByRole("region",{name:"Hardware discovery",exact:true});
+  await discoveryRegion.waitFor();
+  assert.ok((await discoveryRegion.innerText()).trim().length>0,"the hardware discovery region shows the reply");
   assert.equal(discovered.capacityQualified,false);
   assert.ok(discovered.logicalCPUs>=1);
   passed++;

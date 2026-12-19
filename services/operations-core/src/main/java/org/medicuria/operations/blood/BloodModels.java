@@ -8,11 +8,12 @@ import java.util.UUID;
 public final class BloodModels {
  private BloodModels(){}
  public record Result(String testCode,String resultCode){}
+ /** V1260: unitRef, expiresAt and originRef may be omitted (local number, facility shelf life, NOT_RECORDED); storageCode is the intended approved place. */
  public record Intake(String unitRef,String productCode,String groupCode,String originRef,
-  Instant collectedAt,Instant expiresAt,List<Result> results,UUID commandId){}
+  Instant collectedAt,Instant expiresAt,List<Result> results,UUID commandId,String storageCode){}
  public record Change(String action,long expectedVersion,UUID commandId,String reasonCode,String storageCode,
   List<Result> results,UUID patientRef,String requestRef,UUID receiverId,String transportRef,String conditionCode,
-  String disposition,String scannedUnitRef,UUID scannedPatientRef,String observationCode,String observationRef,ReactionDetail reaction,ReviewDetail review,Integer volumeMl){}
+  String disposition,String scannedUnitRef,UUID scannedPatientRef,String observationCode,String observationRef,ReactionDetail reaction,ReviewDetail review,Integer volumeMl,String note){}
  /** Structured transfusion reaction as staff record it. Category, severity and signs are codes chosen on the screen; nothing is inferred here. */
  public record ReactionDetail(String category,String severity,List<String> signs,Instant onsetAt,Boolean transfusionStopped,String note){}
  /** The physician's review of an open reaction: imputability and an optional note. */
@@ -20,7 +21,7 @@ public final class BloodModels {
  public record ReservationView(UUID reservationId,UUID patientRef,String requestRef,String status,
   boolean reactionOpen,int bedsideChecksPassed,UUID issueReceiver,Instant issuedAt,Instant holdUntil){}
  public record UnitView(UUID unitId,String unitRef,String productCode,String groupCode,String state,long version,
-  String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon){}
+  String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon,String originRef,String intakeStorageCode){}
  public record ScreeningView(String testCode,String resultCode,UUID recordedBy,Instant recordedAt){}
  public record TransfusionEventView(String kind,String observationCode,String observationRef,UUID actorId,Instant recordedAt,
   String reactionCategory,String reactionSeverity,List<String> reactionSigns,Instant reactionOnsetAt,Boolean transfusionStopped,String imputability,String note,Integer volumeMl){}

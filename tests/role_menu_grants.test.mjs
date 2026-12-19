@@ -112,17 +112,18 @@ test("the platform administrator's menu lists only screens its grants open (L-12
  const s=session("itadmin",{gateOn:true});
  const dead=menuScreens("R47").filter(id=>!(shown(id,s)&&opens(id,s)));
  assert.deepEqual(dead,[],"R47 entries the IT administrator cannot open: "+dead.join(", "));
- // The integration, device, offline and fleet screens are watched, never changed, by the administrator: read permissions only.
+ // Offline and fleet screens are watched, never changed, by the administrator. Since 2026-12-19 the IT administrator job also asks for and
+ // reviews integration replays, reviews partner apps (M35) and uses the M36 gateway console; nothing else on these screens.
  const p=personas.get("itadmin");
  const held=Object.values(p.ents).flat().filter(x=>/^m3[5689]:/.test(x));
- assert.deepEqual([...new Set(held)].sort(),["m35:read","m36:read","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
+ assert.deepEqual([...new Set(held)].sort(),["m35:app_review","m35:read","m35:replay_request","m35:replay_review","m36:gateway","m36:read","m38:history_read","m38:sync_read","m39:fleet_read","m39:route_read"]);
  // Audit stays independent of the administrators it audits: no audit grant, so no audit entry in the menu.
  assert.ok(!Object.values(p.ents).flat().some(x=>x.startsWith("m34:")),"itadmin holds no audit permission");
  assert.ok(!menuScreens("R47").some(id=>id.startsWith("M34-")),"R47 lists no audit screen");
 });
 
 // Role menus no demo sign-in uses yet: nobody can test them, so nothing decides their entries. A new sign-in card for one of them brings it under the next test.
-const NO_SIGN_IN_MENUS=["R03","R13","R14","R17","R46","R52","R56","R57"];
+const NO_SIGN_IN_MENUS=["R03","R13","R14","R17","R46","R52","R56"];
 
 test("every entry of every role menu opens for at least one person who signs in with that menu, or is not in the menu",()=>{
  const cards=DEMO_ROLES.filter(r=>!r.portal);
@@ -139,7 +140,8 @@ test("every entry of every role menu opens for at least one person who signs in 
 test("the grants that open those entries keep every two-person step on two people",()=>{
  const has=(k,x)=>Object.values(personas.get(k).ents).flat().includes(x);
  const never={
-  clinician:["m31:approve","m31:publish","m02:book"],surgeon:["m31:approve","m31:publish"],
+  // Doctors book their own appointments and follow-ups (owner approval, 19 December 2026), so m02:book is no longer refused here.
+  clinician:["m31:approve","m31:publish"],surgeon:["m31:approve","m31:publish"],
   anaesthetist:["medication:prescribe","medication:administer","medication:authorize"],theatrenurse:["nursing_task:verify"],
   wardnurse:["imaging:request","imaging:verify"],triagenurse:["observation.verify"],wardmanager:["m24:attendance_capture","m24:leave_request","m24:roster_manage"],
   pharmtech:["m21:approve","m22:approve","m22:release"],billing:["m21:receive","m21:approve","m24:payroll_approve","m24:payment_confirm","m24:payroll_prepare","m28:export_approve"],

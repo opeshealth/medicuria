@@ -54,6 +54,9 @@ class SignInController {
   @PostMapping("/internal/unlock")
   void unlock(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::unlock); }
 
+  @PostMapping("/internal/step-up")
+  void stepUp(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::stepUp); }
+
   @GetMapping("/internal/screen-lock-settings")
   void screenLockSettings(HttpServletRequest q, HttpServletResponse r) throws IOException { server.serve(q, r, server::screenLockSettings); }
 

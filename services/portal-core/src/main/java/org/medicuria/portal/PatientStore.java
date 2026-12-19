@@ -111,6 +111,9 @@ public class PatientStore {
   UUID subject=requested==null?own:requested;
   String reason=store.decide(a,s.accountId(),subject,scope,resource);
   if(!"ALLOWED".equals(reason))throw new Problem(reason.toLowerCase(Locale.ROOT));
+  // Drawing 20 "Consents and family" (V330): acting for another patient is refused when that patient's newest FAMILY_SHARING choice
+  // is a withdrawal. No choice recorded leaves the proxy grant in charge (a guardian of a child or of a patient who cannot choose).
+  if(!subject.equals(own)&&familySharingWithdrawn(a,subject))throw new Problem("consent_withdrawn");
   if(consentNeeded||!subject.equals(own)){
    boolean ok;
    try{ok=consent.permits(a.cell(),a.facility(),subject,s.accountId(),scope);}
@@ -118,6 +121,12 @@ public class PatientStore {
    if(!ok)throw new Problem("consent_unverified");
   }
   return subject;
+ }
+ /** True when the subject's newest FAMILY_SHARING portal consent choice is a withdrawal (append-only rows, newest in force). */
+ boolean familySharingWithdrawn(Actor a,UUID subject){
+  var r=jdbc.queryForList("SELECT given FROM medicuria_portal.consent_choices WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+   "AND consent_code='FAMILY_SHARING' ORDER BY created_at DESC,id DESC LIMIT 1",Boolean.class,a.cell(),a.facility(),subject);
+  return !r.isEmpty()&&Boolean.FALSE.equals(r.getFirst());
  }
  private List<Object> jsonRows(String sql,Object... args){
   List<Object> out=new ArrayList<>();
@@ -725,6 +734,63 @@ public class PatientStore {
     d.reason()==null?null:d.reason().strip());
   });
  }
+ // ---- S06 files of the patient's own thread (V350; the file is kept in the operations document store, V1140)
+ public record ThreadFile(String fileName,String mediaType,String contentBase64,String contentSha256){}
+ private volatile PortalDocumentPort documents=PortalDocumentPort.UNAVAILABLE;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void documentStore(PortalDocumentPort port){if(port!=null)this.documents=port;}
+ /** The thread must be the session's own subject's: checked here before the store is ever asked. */
+ private void ownThread(PatientSession s,Actor a,UUID requested,UUID thread,boolean mustBeOpen){
+  store.scoped(a,()->{
+   UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
+   var t=owned("message_threads",a,thread,sub);
+   if(mustBeOpen&&!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
+   return null;
+  });
+ }
+ public Map<String,Object> threadFiles(PatientSession s,UUID requested,UUID thread){
+  Actor a=actor(s);
+  ownThread(s,a,requested,thread,false);
+  return documents.list(a.cell(),a.facility(),thread);
+ }
+ public Reply attachToThread(PatientSession s,UUID key,UUID requested,UUID thread,ThreadFile f){
+  Actor a=actor(s);
+  if(key==null)throw new Problem("idempotency_key_required");
+  if(f==null||f.contentBase64()==null||f.fileName()==null||f.mediaType()==null)throw new Problem("invalid_document");
+  byte[] bytes;
+  try{bytes=Base64.getDecoder().decode(f.contentBase64());}catch(IllegalArgumentException e){throw new Problem("invalid_document");}
+  if(bytes.length==0)throw new Problem("invalid_document");
+  String sha=sha256Hex(bytes);
+  if(f.contentSha256()!=null&&!f.contentSha256().equalsIgnoreCase(sha))throw new Problem("content_digest_mismatch");
+  ownThread(s,a,requested,thread,true);
+  // The store is called outside the portal transaction; the same key makes a retry the same stored document (no duplicate).
+  Map<String,Object> doc=documents.store(a.cell(),a.facility(),thread,key,f.fileName(),f.mediaType(),f.contentBase64(),sha);
+  UUID documentId;
+  try{documentId=UUID.fromString(String.valueOf(doc.get("documentId")));}catch(IllegalArgumentException e){throw new Problem("document_store_unavailable");}
+  return store.command(a,key,"PATIENT_ATTACH_FILE",List.of(thread,sha,f.fileName(),f.mediaType()),()->{
+   UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
+   owned("message_threads",a,thread,sub);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_portal.thread_documents(id,cell_id,facility_id,thread_id,subject_ref,document_id,sent_by,command_id,sha256) "+
+    "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT (cell_id,facility_id,document_id) DO NOTHING",id,a.cell(),a.facility(),thread,sub,documentId,s.accountId(),key,sha);
+   store.event(a,key,"thread",thread,"ATTACH_FILE",1,Map.of("documentId",documentId.toString()));
+   Map<String,Object> out=new LinkedHashMap<>(doc);out.remove("uploadedBy");
+   return new Reply(201,out);
+  });
+ }
+ /** A file of the patient's own thread: the thread is checked here, the document must be listed under that thread, and the store re-checks the hash. */
+ public PortalDocumentStore.FileBytes threadFile(PatientSession s,UUID requested,UUID thread,UUID document){
+  Actor a=actor(s);
+  ownThread(s,a,requested,thread,false);
+  Object list=documents.list(a.cell(),a.facility(),thread).get("documents");
+  boolean listed=list instanceof List<?> l&&l.stream().anyMatch(d->d instanceof Map<?,?> m&&document.toString().equalsIgnoreCase(String.valueOf(m.get("documentId"))));
+  if(!listed)throw new Problem("not_found");
+  return documents.file(a.cell(),a.facility(),document);
+ }
+ private static String sha256Hex(byte[] b){
+  try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(b));}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
  private volatile AppointmentHistorySource schedulingHistory=AppointmentHistorySource.UNAVAILABLE;
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  public void appointmentHistorySource(AppointmentHistorySource source){if(source!=null)this.schedulingHistory=source;}
@@ -801,7 +867,7 @@ public class PatientStore {
  }
  public record ProfileChange(String fieldCode,String newText,String reason){
   public ProfileChange{
-   if(fieldCode==null||!Set.of("IDENTITY","CONTACT","EMERGENCY_CONTACT","INSURANCE","PROXY_END").contains(fieldCode))throw new Problem("invalid_code");
+   if(fieldCode==null||!Set.of("IDENTITY","CONTACT","EMERGENCY_CONTACT","INSURANCE","PROXY_END","PIN_CHANGE").contains(fieldCode))throw new Problem("invalid_code");
    newText=text(newText,2000).strip();
    if(newText.length()<2)throw new Problem("invalid_text");
    if(reason!=null){reason=reason.strip();if(reason.length()>500)throw new Problem("invalid_text");if(reason.isEmpty())reason=null;}
@@ -817,6 +883,85 @@ public class PatientStore {
     "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),s.accountId(),own,c.fieldCode(),c.newText(),c.reason());
    store.event(a,key,"profile_request",id,"REQUESTED",1);
    return new Reply(201,store.result("profile_requests",a,id));
+  });
+ }
+ // ---- Drawing 20 "Consents and family": the patient's own portal consents, append-only; the newest choice per consent is in force.
+ static final List<String> CONSENTS=List.of("CARE_TEAM_READ","SMS_MESSAGES","FAMILY_SHARING");
+ public record ConsentChoice(String consentCode,Boolean given){
+  public ConsentChoice{if(consentCode==null||!CONSENTS.contains(consentCode)||given==null)throw new Problem("invalid_code");}
+ }
+ public List<Object> consents(PatientSession s){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   UUID own=ownSubject(s,a);
+   return jsonRows("SELECT jsonb_build_object('consentCode',c.code,'given',coalesce(x.given,false),'changedAt',x.created_at)::text "+
+    "FROM unnest(?::text[]) WITH ORDINALITY AS c(code,n) LEFT JOIN LATERAL (SELECT given,created_at FROM medicuria_portal.consent_choices "+
+    "WHERE cell_id=? AND facility_id=? AND subject_ref=? AND consent_code=c.code ORDER BY created_at DESC,id DESC LIMIT 1) x ON true ORDER BY c.n",
+    "{"+String.join(",",CONSENTS)+"}",a.cell(),a.facility(),own);
+  });
+ }
+ public Reply chooseConsent(PatientSession s,UUID key,ConsentChoice c){
+  Actor a=actor(s);
+  if(c==null)throw new Problem("invalid_code");
+  return store.command(a,key,"PATIENT_CONSENT_CHOICE",c,()->{
+   UUID own=ownSubject(s,a);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_portal.consent_choices(id,cell_id,facility_id,account_id,subject_ref,consent_code,given) VALUES(?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),s.accountId(),own,c.consentCode(),c.given());
+   // The consumers (clinical record opening, SMS sender) need whose choice and which one; never read from portal tables.
+   store.event(a,key,"consent_choice",id,c.given()?"GIVEN_"+c.consentCode():"WITHDRAWN_"+c.consentCode(),1,
+    Map.of("subjectRef",own.toString(),"consentCode",c.consentCode(),"given",c.given()));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("id",id.toString());out.put("consentCode",c.consentCode());out.put("given",c.given());out.put("version",1);
+   return new Reply(201,out);
+  });
+ }
+ // ---- Drawing 20 "Security > Open sessions": the patient sign-in sessions this portal has served (V331).
+ /** The session id of a patient token: its sid claim, else its jti, else subject and issue time. Only its SHA-256 is kept. */
+ static String sessionHash(org.springframework.security.oauth2.jwt.Jwt jwt){
+  String sid=jwt.getClaimAsString("sid");
+  if(sid==null||sid.isBlank())sid=jwt.getId();
+  if(sid==null||sid.isBlank())sid=jwt.getSubject()+"|"+jwt.getIssuedAt();
+  return PortalStore.sha("portal-session|"+sid);
+ }
+ /** A browser family in plain words, from the User-Agent; never the full string. */
+ static String deviceOf(String ua){
+  String u=ua==null?"":ua;
+  String os=u.contains("Android")?"Android":u.contains("iPhone")||u.contains("iPad")?"iOS":u.contains("Windows")?"Windows":u.contains("Mac OS")?"macOS":u.contains("Linux")?"Linux":"Other";
+  String br=u.contains("Edg/")?"Edge":u.contains("OPR/")?"Opera":u.contains("Chrome/")?"Chrome":u.contains("Firefox/")?"Firefox":u.contains("Safari/")?"Safari":"Browser";
+  return br+" · "+os;
+ }
+ /** Records the session on each request and refuses one the patient signed out. Runs in its own scoped transaction. */
+ public void touchSession(PatientSession s,String hash,String device){
+  Actor a=actor(s);
+  store.scoped(a,()->{
+   var ended=jdbc.queryForList("SELECT 1 FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND session_hash=? AND ended_at IS NOT NULL",
+    a.cell(),a.facility(),s.accountId(),hash);
+   if(!ended.isEmpty())throw new Problem("patient_identity_unverified");
+   jdbc.update("INSERT INTO medicuria_portal.patient_sessions(id,cell_id,facility_id,account_id,session_hash,device) VALUES(?,?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,account_id,session_hash) DO UPDATE SET last_seen=clock_timestamp() WHERE medicuria_portal.patient_sessions.ended_at IS NULL",
+    UUID.randomUUID(),a.cell(),a.facility(),s.accountId(),hash,device);
+   return Boolean.TRUE;
+  });
+ }
+ public List<Object> sessions(PatientSession s,String currentHash){
+  Actor a=actor(s);
+  return store.scoped(a,()->jsonRows("SELECT jsonb_build_object('id',id,'device',device,'firstSeen',first_seen,'lastSeen',last_seen,'current',session_hash=?)::text "+
+   "FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND ended_at IS NULL ORDER BY last_seen DESC LIMIT 20",
+   currentHash,a.cell(),a.facility(),s.accountId()));
+ }
+ /** Sign out one of my other sessions. The current one is signed out by the sign-in page, not here. */
+ public Reply endSession(PatientSession s,UUID key,UUID id,String currentHash){
+  Actor a=actor(s);
+  return store.command(a,key,"PATIENT_SESSION_END",List.of(id),()->{
+   var r=jdbc.queryForList("SELECT session_hash,ended_at FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND id=? FOR UPDATE",
+    a.cell(),a.facility(),s.accountId(),id);
+   if(r.isEmpty())throw new Problem("not_found");
+   if(r.get(0).get("ended_at")!=null||currentHash.equals(String.valueOf(r.get(0).get("session_hash")).strip()))throw new Problem("invalid_transition");
+   jdbc.update("UPDATE medicuria_portal.patient_sessions SET ended_at=clock_timestamp(),ended_by=? WHERE cell_id=? AND facility_id=? AND id=?",s.accountId(),a.cell(),a.facility(),id);
+   store.event(a,key,"patient_session",id,"SIGNED_OUT",2);
+   Map<String,Object> out=new LinkedHashMap<>();out.put("id",id.toString());out.put("status","ENDED");
+   return new Reply(200,out);
   });
  }
  public List<Object> profileRequests(PatientSession s){

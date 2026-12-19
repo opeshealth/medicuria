@@ -122,8 +122,10 @@ public class CashierService {
   return core.scoped(a,()->{
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT shift_id AS \"shiftId\",cashier_id AS \"cashierId\",currency,opening_float_minor AS \"openingFloatMinor\",status,opened_at AS \"openedAt\","+
     "counted_cash_minor AS \"countedCashMinor\",expected_cash_minor AS \"expectedCashMinor\",variance_minor AS \"varianceMinor\",variance_reason AS \"varianceReason\",closed_at AS \"closedAt\","+
-    "submitted_at AS \"submittedAt\",version "+
-    "FROM medicuria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
+    "submitted_at AS \"submittedAt\",version,"+
+    // Cash paid out of this drawer: refunds settled on the shift (the director's "Paid out" per closing).
+    "(SELECT COALESCE(sum(f.amount_minor),0) FROM medicuria_operations.m19_refunds f WHERE f.cell_id=s.cell_id AND f.facility_id=s.facility_id AND f.shift_id=s.shift_id AND f.status='SETTLED') AS \"paidOutMinor\" "+
+    "FROM medicuria_operations.m19_shifts s WHERE s.cell_id=? AND s.facility_id=? AND (?::text IS NULL OR s.status=?) ORDER BY s.opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);

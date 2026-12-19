@@ -17,6 +17,7 @@ import {showTime} from "../../../lib/facility-profile";
 import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {stateLabel} from "../../../lib/clinical/server-message";
+import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
@@ -24,7 +25,7 @@ import {listClass} from "../../nursing/NurseKit";
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
  en:{report:"Report incident",kind:"What kind",when:"When",where:"Where",harm:"Harm",what:"What happened",did:"Done at once",send:"Send report",sending:"Sending…",cancel:"Cancel",draft:"Save draft",draftKept:"Draft kept on this screen. Send it when ready.",
-   moreOff:"Not connected: attached photos or documents cannot be kept with a report yet.",
+   moreOff:"Photos or documents: send the report, then open it in the list to attach them. They are kept on the hospital backup store.",attach:"Photos or documents",
   details:{affectedPerson:"Who was affected",sequenceOfEvents:"Order of events",injuryAfter:"Injury or effect",vitalsAfter:"Vital signs after the event",examinedBy:"Who examined them",whoWasTold:"Who was told",contributingFactors:"Contributing factors",prevention:"How could it be prevented? (optional)"},
   eWhat:"Write what happened",eKind:"Choose what kind",eHarm:"Choose the harm",
   sent:"Report sent. Thank you — reporting is for learning, not blame.",failed:"The report could not be sent. Try again: nothing is sent twice.",
@@ -35,7 +36,7 @@ export const INCIDENTS_TEXT={
   none:"No report in this list.",retry:"Try again",
   places:["Outpatient room 3","Medical A","Medical B","Emergency","Pharmacy","Laboratory","Imaging","Other place"]},
  fr:{report:"Déclarer un incident",kind:"Quel type",when:"Quand",where:"Où",harm:"Dommage",what:"Ce qui s’est passé",did:"Ce qui a été fait aussitôt",send:"Envoyer la déclaration",sending:"Envoi…",cancel:"Annuler",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",
-   moreOff:"Non relié : les photos ou documents joints ne peuvent pas encore être gardés avec une déclaration.",
+   moreOff:"Photos ou documents : envoyez la déclaration, puis ouvrez-la dans la liste pour les joindre. Ils sont conservés sur le stockage de sauvegarde de l’hôpital.",attach:"Photos ou documents",
   details:{affectedPerson:"Personne concernée",sequenceOfEvents:"Ordre des faits",injuryAfter:"Blessure ou effet",vitalsAfter:"Constantes après l’événement",examinedBy:"Qui l’a examinée",whoWasTold:"Qui a été prévenu",contributingFactors:"Facteurs contributifs",prevention:"Comment l’éviter ? (facultatif)"},
   eWhat:"Écrivez ce qui s’est passé",eKind:"Choisissez le type",eHarm:"Choisissez le dommage",
   sent:"Déclaration envoyée. Merci — on déclare pour apprendre, pas pour blâmer.",failed:"La déclaration n’a pas pu être envoyée. Réessayez : rien n’est envoyé deux fois.",
@@ -113,7 +114,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
      :<input className="in" id={"inc-"+k} aria-labelledby={"inc-"+k+"-l"} maxLength={k==="vitalsAfter"?500:k==="whoWasTold"?300:200} autoComplete="off" value={details[k]} onChange={e=>{const v=e.target.value;setDetails(d=>({...d,[k]:v}));}} data-incident-detail-field={k}/>))}
    <label className="c w"><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
    </div>
-    <p className="cx-note" role="note" data-not-connected="incident-sections"><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
+    <p className="cx-note" role="note" data-incident-attach-after-send=""><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
    <p role="status" aria-live="polite">{msg}</p>
    <div className="cx-row end">
     <button type="button" className="button-secondary" disabled={busy} onClick={()=>toggle(false)}><X aria-hidden="true"/>{t.cancel}</button>
@@ -169,6 +170,8 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
   {(["injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"] as const).map(k=><p key={k} data-incident-detail-value={k}><b>{t.details[k]}:</b> {sel[k]||t.notRecorded}</p>)}
   <p><b>{t.harm}:</b> {word(sel.severity,INCIDENT_SEVERITIES)} · <b>{t.review}:</b> {stateLabel(sel.status,lang)}</p>
   <p><b>{t.reporter}:</b> {sel.hideReporter?t.reporterHidden:(sel.reportedById?(staff.find(sel.reportedById)?.displayName??sel.reportedById):"—")}</p>
+  <h3>{t.attach}</h3>
+  <StoredDocuments owner="incident" subject={sel.id} lang={lang} label={t.attach} accept="image/*,application/pdf"/>
  </section>}
  </>;
 }

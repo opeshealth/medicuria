@@ -24,7 +24,8 @@ import org.medicuria.registration.RegistrationDraft;
  */
 public final class EmergencyIntakeHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/triage/emergency-intake";
- private static final Set<String> FIELDS=Set.of("commandId","arrivalMode","birthInformation","language","legalName","dateOfBirth","estimatedAgeYears","sex","companionName","companionRelationship","companionPhone","patientId","caseId");
+ private static final Set<String> FIELDS=Set.of("commandId","arrivalMode","birthInformation","language","legalName","dateOfBirth","estimatedAgeYears","sex","companionName","companionRelationship","companionPhone");
+ // FIELDS: new PROVISIONAL patient form. KNOWN: patient already on file (separate schema in the contract).
  private static final Set<String> KNOWN=Set.of("commandId","arrivalMode","patientId","caseId","companionName","companionRelationship","companionPhone");
  private static final Set<String> REQUIRED=Set.of("commandId","arrivalMode","birthInformation");
  // language is optional here only: an emergency arrival may not know it. Absent = not recorded (null), never a guess; when present it must be en or fr.

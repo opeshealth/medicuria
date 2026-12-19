@@ -3552,7 +3552,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "print.printReceipt",
-    "x-required-permission": "m19:print",
+    "x-required-permission-any": [
+     "m19:cashier",
+     "m19:print"
+    ],
     "parameters": [
      {
       "name": "id",
@@ -4327,7 +4330,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "print.printReceipt",
-    "x-required-permission": "m19:print",
+    "x-required-permission-any": [
+     "m19:cashier",
+     "m19:print"
+    ],
     "parameters": [
      {
       "name": "paymentId",
@@ -5060,7 +5066,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "cashier.shifts",
-    "x-required-permission": "m19:read",
+    "x-required-permission-any": [
+     "m19:closings_read",
+     "m19:read"
+    ],
     "parameters": [
      {
       "name": "status",
@@ -9902,8 +9911,23 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
      "403": {
       "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
      }
     },
     "x-java-controller": "BillingApi",
@@ -9911,7 +9935,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.labTestPrices",
-    "x-required-permission": "m19:lab_price_read | m19:read"
+    "x-required-permission-any": [
+     "m19:lab_price_read",
+     "m19:read"
+    ]
    }
   },
   "/api/v1/operations/M19/billing/lab-money": {
@@ -9967,8 +9994,20 @@
      "400": {
       "description": "invalid_window"
      },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
      "403": {
       "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
      }
     },
     "x-java-controller": "BillingApi",
@@ -9976,7 +10015,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.labMoney",
-    "x-required-permission": "m19:lab_price_read | m19:read",
+    "x-required-permission-any": [
+     "m19:lab_price_read",
+     "m19:read"
+    ],
     "parameters": [
      {
       "name": "from",
@@ -10015,7 +10057,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "billing.cashAndBank",
-    "x-required-permission": "m19:read",
+    "x-required-permission-any": [
+     "m19:cash_bank_read",
+     "m19:read"
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -10105,13 +10150,34 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
      "401": {
       "description": "Not signed in."
      },
      "403": {
       "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:config_read",
+     "m19:read"
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.tariffPrices"
    }
   },
   "/api/v1/operations/M19/billing/director-fees": {
@@ -10200,13 +10266,34 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
      "401": {
       "description": "Not signed in."
      },
      "403": {
       "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "x-required-permission-any": [
+     "m19:config_read",
+     "m19:read"
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.directorFees"
    }
   }
  }

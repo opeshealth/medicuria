@@ -28,6 +28,7 @@ import {specOf} from "./spec-lookup";
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
 import {R} from "./text";
+import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
 import type {ActResult,Bi,Connector,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
 
 export const SPECS:Record<16|17,RegSpec>={16:SPEC16,17:SPEC17};
@@ -88,6 +89,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const key=params.get("record")??recordKey;
  const [dialog,setDialog]=useState<Dialog|null>(null);
  const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
+ const [docTurn,setDocTurn]=useState(0);
  const preview=usePreview(lang);
  const names=usePatientNames(state.rows.map(x=>x.patientRef));
  const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:[Bi,string][]}|null>(null);
@@ -160,7 +162,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    </div>
    <div className="cx-card"><div className="ch"><h2>{r.attachments}</h2>
     <button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button></div>
-    <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.noFile}</b></div></div>
+    <Files screenId={screen.id} rowKey={row.key} turn={docTurn} lang={lang}/></div>
    <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
     {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
      :<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.none}</b></div>}</div>
@@ -202,7 +204,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  return <Dw><div className={css.reg} data-register={screen.id}>
   {body}
   {dialog&&<FormDialog key={dialog.kind+("row" in dialog?dialog.row.key:"")+("step" in dialog?dialog.step.id:"")} spec={spec} screen={screen} conn={conn} dialog={dialog} ctx={state.ctx} lang={lang}
-   onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});reload();}}/>}
+   onClose={()=>setDialog(null)} onDone={(text)=>{setDialog(null);setNotice({ok:true,text});setDocTurn(n=>n+1);reload();}}/>}
   {preview.node}
  </div></Dw>;
 }
@@ -225,7 +227,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
  const title=dialog.kind==="create"?screen.create!.l[lang]:dialog.kind==="act"?dialog.step.l[lang]:dialog.kind==="correct"?r.correct:r.attachFile;
  const fn:((f:Input)=>Promise<ActResult>)|undefined=dialog.kind==="create"?(conn?.create?i=>conn.create!(i,ctx):undefined)
   :dialog.kind==="act"?(conn?.act?.[dialog.step.id]?i=>conn.act![dialog.step.id]!(dialog.row,i,ctx):undefined)
-  :dialog.kind==="correct"?(conn?.correct?i=>conn.correct!(dialog.row,i,ctx):undefined):undefined;
+  :dialog.kind==="correct"?(conn?.correct?i=>conn.correct!(dialog.row,i,ctx):undefined)
+  :attachable(screen.id)?async(i:Input)=>storeDoc(screen.id,dialog.row.key,i.__file as unknown as File,String(i.note??"").trim()):undefined;
  const reason=dialog.kind==="create"?conn?.reasonCreate??conn?.reasonAct:dialog.kind==="act"?conn?.reasonAct:undefined;
  const why=fn?"":dialog.kind==="attach"?r.noAttach:dialog.kind==="correct"?r.noCorrect:(dialog.kind==="create"?r.noCreate:r.noStep)+pick(reason??FALLBACK,lang);
  const fields:Field[]=dialog.kind==="create"?screen.f:dialog.kind==="correct"?screen.f:[];
@@ -235,7 +238,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   const fd=new FormData(e.currentTarget),input:Input={};
   fd.forEach((v,k)=>{input[k]=typeof v==="string"?v.trim():"";});
   for(const f of fields)if(f.t==="check")input[f.k]=fd.get(f.k)==="on";
-  if(dialog.kind==="attach"){const file=e.currentTarget.elements.namedItem("file") as HTMLInputElement|null;if(!file?.files?.length){setErr(r.chooseFile);return;}return;}
+  if(dialog.kind==="attach"){const file=e.currentTarget.elements.namedItem("file") as HTMLInputElement|null;if(!file?.files?.length){setErr(r.chooseFile);return;}(input as Record<string,unknown>).__file=file.files[0];}
   const miss=fields.find(f=>f.r&&f.t!=="check"&&!String(input[f.k]??"").trim());
   if(miss){setErr(r.fillIn+miss.l[lang]);return;}
   if(dialog.kind==="correct"&&!String(input.why??"").trim()){setErr(r.fillIn+r.correctWhy);return;}
@@ -256,17 +259,35 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   <div className={css.regForm}><form className="cx-form" noValidate onSubmit={submit}>
    {row&&<p><b>{row.id}</b></p>}
    {step?.second&&<p className="fnote">{r.second}</p>}
-   {dialog.kind==="attach"&&<p className="fnote">{r.attachNote}</p>}
+   {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
    {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:undefined}/>)}
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
    {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
    {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
+   {dialog.kind==="attach"&&fn&&<label><span>{r.reasonNote}</span><textarea name="note" rows={2} maxLength={300}/></label>}
    <p id="ferr" role="alert">{err}</p>
    <button type="submit" className="button-primary b wide" disabled={busy||!fn}><Check aria-hidden="true"/><span>{dialog.kind==="create"?r.save:dialog.kind==="act"?dialog.step.l[lang]:dialog.kind==="correct"?r.save:r.attach}</span></button>
   </form></div>
  </InFrontDialog>;
+}
+
+/** Files kept for this record in the document store (blood bank registers only); other registers keep the drawn empty state. */
+function Files({screenId,rowKey,turn,lang}:{screenId:string;rowKey:string;turn:number;lang:Lang}){
+ const r=R[lang];
+ const [docs,setDocs]=useState<DocList|null>(null);
+ useEffect(()=>{
+  if(!attachable(screenId)){setDocs(null);return;}
+  let live=true;
+  void listDocs(screenId,rowKey).then(d=>{if(live)setDocs(d);});
+  return()=>{live=false;};
+ },[screenId,rowKey,turn]);
+ if(docs&&docs.phase!=="ready")return <p className="note" role="status">{docs.phase==="denied"?r.denied:r.filesUnread}</p>;
+ const list=docs?.phase==="ready"?docs.documents:[];
+ if(!list.length)return <div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.noFile}</b>{docs?.phase==="ready"&&!docs.storeReady&&<span>{r.storeNotReady}</span>}</div>;
+ return <ul className="tl">{list.map(d=><li key={d.documentId}><b><a href={fileHref(d.documentId)} download={d.fileName}><Download aria-hidden="true" size={14}/> {d.fileName}</a></b>
+  <small>{showTime(d.uploadedAt)} · {Math.max(1,Math.round(d.sizeBytes/1024))} KB{d.retracted?" · "+r.retracted:""}</small></li>)}</ul>;
 }
 
 function FieldInput({f,lang,value}:{f:Field;lang:Lang;value?:string}){

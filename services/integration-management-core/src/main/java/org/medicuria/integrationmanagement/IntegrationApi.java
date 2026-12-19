@@ -62,6 +62,12 @@ public class IntegrationApi{
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody DeveloperApp req){
   return reply(store.application(a(jwt),key(key),req));
  }
+ /** Drawing 15 Renew secret (V403): a new credential reference and generation; the previous one is revoked. */
+ @PostMapping("/developer_apps/{id}/credentials")
+ public ResponseEntity<Object> rotateCredential(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody IntegrationStore.CredentialRotation req){
+  return reply(store.rotateCredential(a(jwt),key(key),id,req));
+ }
  @PostMapping("/developer_apps/{id}/{action}")
  public ResponseEntity<Object> appAction(@AuthenticationPrincipal Jwt jwt,
   @PathVariable UUID id,@PathVariable String action,

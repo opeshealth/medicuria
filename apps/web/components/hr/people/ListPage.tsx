@@ -1,11 +1,12 @@
 "use client";
 /** One drawn list (9-hr.html, "the one list"): status chips, search and at most two filters, most urgent first, pages, charts, export and print. */
-import {Download,Plus,Printer} from "lucide-react";
+import {Download,Plus,Printer,Upload} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useMemo,useState} from "react";
 import {areaOf,col,columnsOf,filtersOf,hasStaff,pick,statusOf,URGENCY} from "../../../lib/hr/people/model";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {isConnected} from "../../../lib/hr/people/source";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DwBar,DwCard,DwChips,DwEmpty,DwHead,DwPages,DwSelect,DwTable,DwWho} from "../dw/Dw";
 import {Bars,Btn,Crumb,NotConnected,Pill} from "./blocks";
 import {createSpec} from "./forms";
@@ -58,7 +59,10 @@ function Inner({listKey}:{listKey:string}){
  const exportRows=()=>exportCsv(c.key,[header.slice(0,-1),...view.map(r=>[r.ref,r.staffName??"",...cols.map(f=>cellValue(f,r.f[f.k],lang,org)),statusLabel(c,r.status,lang)])]);
  return <>
   {area&&<Crumb><a className="lnk" href={HR_PATH.area(area.id)}>{pick(area.title,lang)}</a> / {pick(c.title,lang)}</Crumb>}
-  <DwHead title={pick(c.title,lang)} sub={pick(c.sub,lang)} icon={icon(c.icon)} acts={canCreate?<Btn kind="p" label={pick(c.createLabel??["New","Nouveau"],lang)} icon={Plus} onClick={open}/>:undefined}/>
+  <DwHead title={pick(c.title,lang)} sub={pick(c.sub,lang)} icon={icon(c.icon)} acts={canCreate?(listKey==="attendance-imports"
+   // device files are read, checked and applied on their own import screen (POST /attendance/import), not through a drawn form
+   ?<Btn kind="p" label={t("Open the import screen","Ouvrir l’écran d’import")} icon={Upload} href={screenPath("M24-S04")}/>
+   :<Btn kind="p" label={pick(c.createLabel??["New","Nouveau"],lang)} icon={Plus} onClick={open}/>):undefined}/>
   {!connected&&<NotConnected c={c} what={t("No rows can be shown and nothing can be saved from this list.","Aucune ligne ne peut être montrée et rien ne peut être enregistré depuis cette liste.")}/>}
   {data.phase==="failed"&&<div className={`${styles.banner} ${styles.warn}`} role="alert"><b>{data.failure?.kind==="forbidden"?t("Your job cannot read this list.","Votre poste ne peut pas lire cette liste."):data.failure?.kind==="unauthorized"?t("Sign in again to read this list.","Reconnectez-vous pour lire cette liste."):t("The HR service did not answer.","Le service RH n’a pas répondu.")}</b> <button type="button" className="lnk" onClick={data.reload}>{t("Try again","Réessayer")}</button></div>}
   <div className="listtools">

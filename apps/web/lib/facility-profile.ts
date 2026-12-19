@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useSyncExternalStore} from "react";
-import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings";
-import {setFacilityLanguage} from "./app-shell/lang-sync";
-import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format";
+import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings.ts";
+import {setFacilityLanguage} from "./app-shell/lang-sync.ts";
+import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format.ts";
+import {dayStart} from "./dashboards/my-work-totals.ts";
 
 // One read of the M29 hospital profile for the whole page. A failed read gives the neutral profile and is tried again by the next screen.
 let current:Profile=NEUTRAL_PROFILE;
@@ -30,3 +31,19 @@ export function facilityCurrencyCode():string|null{return current.values.default
 export function facilityToday():string{return facilityDay(Date.now(),current.timeZone);}
 /** The hospital's day of a moment in words, in the reader's language: for printed documents. */
 export function showDate(value:string|number|Date,lang:"en"|"fr"):string{return showLongDate(value,lang,current.timeZone);}
+/** The hospital time zone from the M29 profile (its default is chosen at installation); null until the profile is read. Never guessed. */
+export function facilityZone():string|null{return current.timeZone||null;}
+/** The hospital day (YYYY-MM-DD) of a moment, or null without the hospital time zone. */
+export function facilityDayOf(value:string|number|Date):string|null{const z=facilityZone();return z?facilityDay(new Date(value).getTime(),z):null;}
+/** "HH:MM" of a moment on the hospital clock, for time inputs ("" without the hospital time zone). */
+export function facilityClock(value:string|number|Date):string{
+ const z=facilityZone();if(!z)return "";
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:z,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(value)).map(x=>[x.type,x.value]));
+ return `${p.hour}:${p.minute}`;
+}
+/** The instant of "HH:MM" on hospital day `day` in the hospital time zone, or null without it. */
+export function facilityInstant(day:string,hhmm:string):string|null{
+ const z=facilityZone();if(!z)return null;
+ const [h,m]=hhmm.split(":").map(Number);
+ return new Date(dayStart(day,z).getTime()+(h*60+m)*60000).toISOString();
+}

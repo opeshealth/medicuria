@@ -21,7 +21,7 @@
     },
     "x-module-field-enumerations": {
       "M23": {
-        "description": "Fields accepted in fields of POST /M23/items and transitions, matched by ModuleCatalog.allowedFields. Anything else is refused with field_not_allowed. All are optional at this layer unless a workflow step requires them.",
+        "description": "Fields accepted in fields of POST /M23/items and transitions, matched by ModuleCatalog.allowedFields. Anything else is refused with field_not_allowed. All are optional at this layer unless a workflow step requires them. stepReason is the reason a HOLD_FOR_PARTS, ESCALATE_WORK or REJECT_COMMISSIONING step carries (OperationalRules).",
         "allowedFields": [
           "assetRef",
           "conditionCode",
@@ -39,6 +39,7 @@
           "serial",
           "serviceRef",
           "severity",
+          "stepReason",
           "supplierName",
           "technicianRef",
           "title",

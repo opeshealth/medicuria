@@ -2506,6 +2506,28 @@
      ]
     },
     {
+     "en": "Maternity care",
+     "fr": "Soins de maternité",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/wards/maternity?view=anc",
+       "en": "Antenatal care",
+       "fr": "Prénatal"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=labour",
+       "en": "Labour ward",
+       "fr": "Salle de travail"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=births",
+       "en": "Births and newborns",
+       "fr": "Naissances"
+      }
+     ]
+    },
+    {
      "en": "Payroll",
      "fr": "Paie",
      "ids": [
@@ -2730,6 +2752,28 @@
      "fr": "Mes notifications",
      "ids": [
       "M37-S02"
+     ]
+    },
+    {
+     "en": "Maternity care",
+     "fr": "Soins de maternité",
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/wards/maternity?view=anc",
+       "en": "Antenatal care",
+       "fr": "Prénatal"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=labour",
+       "en": "Labour ward",
+       "fr": "Salle de travail"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=births",
+       "en": "Births and newborns",
+       "fr": "Naissances"
+      }
      ]
     },
     {

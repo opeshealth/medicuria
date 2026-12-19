@@ -173,7 +173,7 @@ def main(rendered):
             role = "medicuria_privacy_runtime" if service == "privacy-core" else "medicuria_" + service.replace("-", "_") + "_runtime"
             passwords[service] = secrets.token_hex(24)
             sql = ["CREATE ROLE " + role + " LOGIN NOINHERIT PASSWORD '" + passwords[service] + "';"]
-            sql.extend(p.read_text(encoding="utf-8-sig") for p in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql")))
+            sql.extend(p.read_text(encoding="utf-8-sig") for p in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql"), key=lambda f: int(f.name[1:].split("__")[0])))
             docker("exec", "-i", name, "psql", "-Xq", "-U", "postgres", "-v", "ON_ERROR_STOP=1", stdin="\n".join(sql))
         with tempfile.TemporaryDirectory() as scratch:
             check_gated_image_entrypoints(Path(scratch), deployments)

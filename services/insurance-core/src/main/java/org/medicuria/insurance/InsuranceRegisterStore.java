@@ -145,7 +145,16 @@ public class InsuranceRegisterStore{
  }
 
  // ---------------------------------------------------------------- setting register_single_person_allowed (V538), two-person change
- public record SettingProposal(Boolean value,String reason){}
+ public record SettingProposal(Boolean value,String reason,String key,Integer number){}
+ /** Drawing 17: the number setting of this service (payer_chase_days), registered in registers/facility-settings.d/drawn-registers-17.json. */
+ static final String NUMBER_KEY="payer_chase_days";static final int NUMBER_MAX=365;
+ @Value("${medicuria.insurance.register.payer-chase-days:30}") int numberSeed=30;
+ /** The number in force: the newest approved change, else the deployment seed. */
+ int numberNow(Actor a){
+  var r=jdbc.queryForList("SELECT int_value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),NUMBER_KEY);
+  return r.isEmpty()?numberSeed:((Number)r.getFirst().get("int_value")).intValue();
+ }
  public record SettingDecision(Boolean approve,String note){}
  /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
  private boolean singlePersonNow(Actor a){
@@ -157,21 +166,24 @@ public class InsuranceRegisterStore{
   a.require("m20:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));m.put("canEdit",a.permissions().contains("m20:configure"));
-   m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",value,reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
+   m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
+   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX)));m.put("canEdit",a.permissions().contains("m20:configure"));
+   m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
-  if(p==null||p.value()==null)throw new Problem("invalid_request");
+  boolean num=p!=null&&NUMBER_KEY.equals(p.key());
+  if(p==null||(p.key()!=null&&!num&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
   return command(a,key,"register.setting.propose",p,()->{
    a.require("m20:configure");
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,reason,proposed_by,command_id) VALUES(?,?,?,'register_single_person_allowed',?,?,?,?)",
-    id,a.cell(),a.facility(),p.value(),why,a.id(),key);
+   jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),num?NUMBER_KEY:"register_single_person_allowed",num?null:p.value(),num?p.number():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });
@@ -192,6 +204,25 @@ public class InsuranceRegisterStore{
     to,a.id(),note,a.cell(),a.facility(),proposal);
    event(a,key,proposal,"settings",d.approve()?"approved":"rejected",to,2,false);
    return new Reply(200,Map.of("proposalId",proposal.toString(),"status",to));
+  });
+ }
+
+ // ---------------------------------------------------------------- payer_chase_days reminders (drawing 17, V540), handed to M37 by RegisterReminderRelay
+ /** Records one reminder for each case version that has waited longer than the setting in force, with its audit and outbox rows, in one transaction. */
+ int raiseReminders(Actor a){
+  return store.scoped(a,()->{
+   int limit=numberNow(a);
+   var due=jdbc.queryForList("SELECT c.id,c.screen,c.version FROM "+S+"register_cases c WHERE c.cell_id=? AND c.facility_id=? AND c.screen IN('preauth','submissions','appeals') AND c.status='SENT' "+
+    "AND c.updated_at<clock_timestamp()-make_interval(days=>?) AND NOT EXISTS(SELECT 1 FROM "+S+"register_reminders r WHERE r.cell_id=c.cell_id "+
+    "AND r.facility_id=c.facility_id AND r.case_id=c.id AND r.case_version=c.version) ORDER BY c.updated_at,c.id LIMIT 200 FOR UPDATE OF c SKIP LOCKED",
+    a.cell(),a.facility(),limit);
+   for(var c:due){
+    UUID id=UUID.randomUUID(),caseId=(UUID)c.get("id");long v=((Number)c.get("version")).longValue();
+    jdbc.update("INSERT INTO "+S+"register_reminders(id,cell_id,facility_id,case_id,case_version,setting_key,limit_value) VALUES(?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),caseId,v,NUMBER_KEY,limit);
+    event(a,id,caseId,(String)c.get("screen"),"reminder_due","PENDING",v,false);
+   }
+   return due.size();
   });
  }
 }

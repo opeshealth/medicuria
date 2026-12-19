@@ -22,9 +22,25 @@ test("37 jobs, each with a unique key and at least one member", () => {
   for (const r of rows) { assert.match(r.key, /^job[a-z]+$/); assert.ok(r.own.length > 0, r.key); assert.ok(r.label.length > 2); }
 });
 
-test("nothing is left out: every existing account is a member of exactly one job, or is named as not a job", () => {
-  const seen = new Map();
-  for (const r of rows) for (const m of [...r.own, ...r.head]) { assert.ok(!seen.has(m), `${m} is in ${seen.get(m)} and ${r.key}`); seen.set(m, r.key); }
+// Accounts that more than one job holds on purpose, and exactly which jobs (18-19 December, demo job grants for drawn menu items:
+// the drawn doctor menu has health programmes, "Team & roster", reports and stock requests; drawn nurse, theatre nurse, blood bank and
+// kitchen menus have staff self-service and stock requests). Anything else in two jobs is still refused.
+const SHARED = {
+  analyticsviewer: ["jobdoctor", "jobstatistician"],
+  programmesclinician: ["jobdoctor", "jobspecialistdoctor"],
+  rosterplanner: ["jobdoctor", "jobhrofficer"],
+  staffselfservice: ["jobbloodbankscientist", "jobkitchenstaff", "jobnurse", "jobtheatrenurse"],
+  storesrequester: ["jobdoctor", "jobnurse", "jobtheatrenurse"],
+};
+
+test("nothing is left out: every existing account is a member of exactly one job (or of exactly its named shared jobs), or is named as not a job", () => {
+  const seen = new Map(), jobsOf = new Map();
+  for (const r of rows) for (const m of [...r.own, ...r.head]) jobsOf.set(m, [...(jobsOf.get(m) || []), r.key]);
+  for (const [m, jobs] of jobsOf) {
+    if (SHARED[m]) assert.deepEqual([...jobs].sort(), SHARED[m], `${m} is shared by exactly ${SHARED[m].join(" and ")}`);
+    else assert.equal(jobs.length, 1, `${m} is in ${jobs.join(" and ")}`);
+    seen.set(m, jobs[0]);
+  }
   const missing = catalogKeys.filter((k) => !seen.has(k) && !NOT_A_JOB.includes(k));
   assert.deepEqual(missing, []);
   for (const k of NOT_A_JOB) assert.ok(!seen.has(k), k);

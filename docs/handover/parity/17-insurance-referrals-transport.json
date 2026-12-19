@@ -1023,7 +1023,7 @@
   "screen": "apps/web/components/drawn-support/register/RegisterPages.tsx",
   "status": "partial",
   "backend": "facility settings",
-  "note": "Backend wired: M25 register_single_person_allowed is in the operations facility-settings two-person flow; M20/M16 have their own proposal + approval (V538/V501, proposer refused by the DB). Drawn settings page toggle not yet wired to these endpoints (apps/web build freeze; RegisterPages.tsx shared)."
+  "note": "All four drawn rows are real two-person settings in their owning service, registered with defaults: M20 payer_chase_days (30, V539) and register_single_person_allowed (V538), M16 urgent_referral_answer_hours (2, V502), M25 vehicle_check_before_dispatch (default 0 = off, V1270; when a hospital switches it on, the database refuses a dispatch without the check reference). Proposals listed with Approve/Reject. Reminders: cases waiting longer than payer_chase_days / urgent_referral_answer_hours get one M37 inbox message per case version (V540 / V503, RegisterReminderRelay, role:INSURANCE_OFFICER / role:REFERRAL_COORDINATOR; off until the relay is configured). Wired 2026-12-19 in code; not yet proven in a signed-in browser."
  },
  {
   "id": "17.notices",

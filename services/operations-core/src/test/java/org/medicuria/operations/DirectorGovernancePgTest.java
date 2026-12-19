@@ -67,4 +67,54 @@ final class DirectorGovernancePgTest {
   denied("invalid_period",()->s.setBudget(dir(),m("commandId",UUID.randomUUID(),"departmentId",dept.toString(),"periodFrom","2027-01-01","periodTo","2026-01-01","amountMinor",1,"currency","XAF")));
   assertEquals(1,((List<?>)s.budgets(dir(),null,null).get("items")).size());
  }
+
+ @Test void announcementNeedsAnAudienceFromTheSettingAndReplays(){
+  ready();var s=service();UUID cmd=UUID.randomUUID();
+  denied("invalid_audience",()->s.announce(dir(),m("commandId",UUID.randomUUID(),"title","Synthetic notice","body","Synthetic body","audience","NOBODY")));
+  var a=s.announce(dir(),m("commandId",cmd,"title","Synthetic notice","body","Synthetic body","audience","ALL_STAFF"));
+  assertEquals(a.get("id"),s.announce(dir(),m("commandId",cmd,"title","Synthetic notice","body","Synthetic body","audience","ALL_STAFF")).get("id"),"a retry makes no duplicate");
+  denied("capability_denied",()->s.announce(as(manager,fac,"gov:read"),m("commandId",UUID.randomUUID(),"title","Synthetic","body","Synthetic","audience","ALL_STAFF")));
+  assertEquals(1,((List<?>)s.announcements(dir(),10).get("items")).size());
+  assertTrue(((List<?>)s.announcements(as(director,UUID.randomUUID(),"gov:read"),10).get("items")).isEmpty(),"another hospital sees nothing");
+ }
+ @Test void nobodyNamesThemselvesActingDirector(){
+  ready();var s=service();
+  denied("self_delegation_refused",()->s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",director.toString(),"startsOn","2027-01-01","endsOn","2027-01-10")));
+  var d=s.delegate(dir(),m("commandId",UUID.randomUUID(),"delegateId",manager.toString(),"startsOn","2027-01-01","endsOn","2027-01-10"));
+  UUID id=UUID.fromString((String)d.get("id"));
+  assertEquals("ENDED",s.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",1)).get("state"));
+  denied("stale_version",()->s.endDelegation(dir(),id,m("commandId",UUID.randomUUID(),"expectedVersion",2)));
+ }
+ @Test void accountIsAddedToNeverEditedAndACorrectionReplacesItsEntryOnce(){
+  ready();var s=service();
+  var e=s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",150000,"currency","XAF","entryOn","2026-12-01","note","Synthetic advance"));
+  assertEquals("CONFIRMED",e.get("state"),"second person off by default");
+  denied("invalid_amount",()->s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","amountMinor",-5,"currency","XAF","entryOn","2026-12-01","note","Synthetic")));
+  s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","correctsEntryId",e.get("id"),"amountMinor",100000,"currency","XAF","entryOn","2026-12-01","note","Synthetic correction"));
+  denied("already_corrected",()->s.recordEntry(dir(),m("commandId",UUID.randomUUID(),"kind","ADVANCE","correctsEntryId",e.get("id"),"amountMinor",90000,"currency","XAF","entryOn","2026-12-01","note","Synthetic again")));
+  denied("self_approval_refused",()->s.confirmEntry(dir(),UUID.fromString((String)e.get("id")),m("commandId",UUID.randomUUID())));
+  denied("invalid_state",()->s.confirmEntry(as(manager,fac,"gov:budget_manage"),UUID.fromString((String)e.get("id")),m("commandId",UUID.randomUUID())));
+  assertEquals(2,((List<?>)s.accountEntries(dir(),10).get("items")).size());
+  assertThrows(RuntimeException.class,()->new JdbcTemplate(ds).update("UPDATE medicuria_operations.gov_account_entries SET amount_minor=1"),"entries are never edited");
+ }
+
+ @Test void aReportLeavesOnlyAfterAnotherPersonApprovesIt(){
+  ready();var s=service();
+  var r=s.recordReport(dir(),m("commandId",UUID.randomUUID(),"title","Synthetic monthly report","destination","District","periodFrom","2026-11-01","periodTo","2026-11-30"));
+  UUID id=UUID.fromString((String)r.get("id"));
+  denied("self_approval_refused",()->s.reportStep(dir(),id,"approve",m("commandId",UUID.randomUUID(),"expectedVersion",1)));
+  denied("report_not_approved",()->s.reportStep(dir(),id,"sent",m("commandId",UUID.randomUUID(),"expectedVersion",1)));
+  assertEquals("APPROVED",s.reportStep(as(manager,fac,"gov:actions_manage"),id,"approve",m("commandId",UUID.randomUUID(),"expectedVersion",1)).get("state"));
+  assertEquals("SENT",s.reportStep(dir(),id,"sent",m("commandId",UUID.randomUUID(),"expectedVersion",2)).get("state"));
+ }
+
+ @Test void askForMoreIsAnActionGivenToTheRequesterAndLinkedToTheItem(){
+  ready();var s=service();UUID item=UUID.randomUUID();
+  denied("self_request_refused",()->s.requestInfo(dir(),m("commandId",UUID.randomUUID(),"requesterId",director.toString(),"subjectRef","M21:REQUISITION:"+item,"question","Synthetic question")));
+  denied("invalid_subject",()->s.requestInfo(dir(),m("commandId",UUID.randomUUID(),"requesterId",manager.toString(),"subjectRef","bad","question","Synthetic question")));
+  UUID cmd=UUID.randomUUID();
+  var a=s.requestInfo(dir(),m("commandId",cmd,"requesterId",manager.toString(),"subjectRef","M21:REQUISITION:"+item,"question","Synthetic question"));
+  assertEquals(a.get("id"),s.requestInfo(dir(),m("commandId",cmd,"requesterId",manager.toString(),"subjectRef","M21:REQUISITION:"+item,"question","Synthetic question")).get("id"),"a retry makes no duplicate");
+  assertEquals(1,((List<?>)s.actionsFor(dir(),"M21:REQUISITION:"+item).get("items")).size());
+ }
 }

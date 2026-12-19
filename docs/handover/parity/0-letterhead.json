@@ -114,7 +114,7 @@
   "screen": "apps/web/components/print/letterhead-model.ts:143",
   "status": "partial",
   "backend": "POST /api/v1/operations/M31/print-releases (V960, any document) and M31 documents/{id}/print-releases",
-  "note": "General release service built (copy number counted by the database, append-only, idempotent). PrintFooter accepts copyNumber+verifyUrl; components/print/print-release.ts records a release. The 21 existing PrintFooter callers (other agents' files) still need to call recordPrintRelease before window.print(); until then they show 'Not connected: copy number'. PageLetterhead (browser print) cannot await a release inside beforeprint."
+  "note": "Copy numbers through M31 print-releases: printWithRelease (9 lettered print buttons), printFrameWithRelease stamps the copy number and QR into frame/window documents (register preview, clinical documents, nursing sheets, consultation documents, office documents), and PageLetterhead wraps window.print() so page print buttons record a release. Ctrl+P cannot wait for the service and still shows Not connected; blank samples get no number by design. Not yet proven in a signed-in browser."
  },
  {
   "id": "lh-verification",

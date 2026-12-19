@@ -6,7 +6,7 @@
   "screen": "apps/web/components/dashboards/triage/emergency/EdScreens.tsx:76",
   "status": "partial",
   "backend": "GET /api/v1/triage/emergency/board; M03 facility queue",
-  "note": "Resus KPI and outcome confirmation list read 'Not connected' when outcomes endpoint absent (EdScreens.tsx:83,91)."
+  "note": "19 Dec round 3 check: the outcomes endpoint exists (beds proxy outcomes-pending -> clinical-core GET /api/v1/clinical/adt/outcomes, AdtWorkflowJdbc.pendingOutcomes, needs adt:outcome:propose or confirm); the Not connected text only appears when the role is refused or the read fails. Resus KPI and outcome confirmation list read 'Not connected' when outcomes endpoint absent (EdScreens.tsx:83,91)."
  },
  {
   "id": "ed-patients",
@@ -40,9 +40,9 @@
   "kind": "tab",
   "drawn": "Patient file Summary: concern, readings, open orders",
   "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:115",
-  "status": "partial",
+  "status": "built",
   "backend": "M03 queue row",
-  "note": "Concern/readings/orders cards show Not connected (EdCase.tsx:115-121)."
+  "note": "19 Dec round 4: Open orders reads the same order search (open = not completed/cancelled/verified), up to 6. Concern and Latest readings read the saved triage case. Not browser-tested."
  },
  {
   "id": "ed-identity",
@@ -51,25 +51,25 @@
   "screen": "apps/web/components/dashboards/triage/emergency/ed-forms.ts:44",
   "status": "partial",
   "backend": "registry GET read/{patientId}, POST demographics/{patientId} (existing M01 command, via ed-identity.ts)",
-  "note": "Identity (name, sex, age) and More details (date of birth, language) save to the registry and display. Telephone/next of kin/allergies and Link to record not wired (link = registry merge, not built here)."
+  "note": "19 Dec round 3: Allergies read the M07 allergy summary. Telephone and next of kin need the consultation-patient summary, which is keyed by consultation entry/encounter that the ED queue row does not carry. Identity (name, sex, age) and More details (date of birth, language) save to the registry and display. Telephone/next of kin/allergies and Link to record not wired (link = registry merge, not built here)."
  },
  {
   "id": "ed-readings",
   "kind": "table",
   "drawn": "Readings timeline (Time, Priority, Complaint and readings, Responsiveness, By)",
   "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:126",
-  "status": "partial",
+  "status": "built",
   "backend": "triage reassessment screen",
-  "note": "Table shows Not connected; readings live on triage reassessment screen."
+  "note": "19 Dec round 3: readings timeline from GET /api/clinical/triage/{patientId}/{caseId}/assessment (readTriageAssessment), current readings grouped by time; refusal shown as Not connected with the reason."
  },
  {
   "id": "ed-orders",
   "kind": "table",
   "drawn": "Orders (Kind, Order, By, Result or dose given) + New order + Record done",
   "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:130",
-  "status": "missing",
-  "backend": "none",
-  "note": "No /emergency/files/{caseId}/orders service (yaml:98,121); needs M05/M06/M11/M12 order routing design."
+  "status": "built",
+  "backend": "clinical-core GET /api/v1/clinical/orders/search?patient= (beds proxy order-search); new orders on M08-S03/M11-S02/M12-S02; doses on M09-S02",
+  "note": "19 Dec round 4: Orders table lists the patient's medication, laboratory and imaging orders (kind, order, ordered at, status, Open). New order (doctor) opens the existing prescription, laboratory and imaging request screens for the patient; Record done opens bedside dose verification (safety checks, witness, add-only). \"By\" column replaced by ordered time: the search returns no orderer. The search is limited to the caller's care scope, so a nurse may see none. Not browser-tested."
  },
  {
   "id": "ed-carenotes",
@@ -139,9 +139,9 @@
   "kind": "card",
   "drawn": "Documents and attachments",
   "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:155",
-  "status": "partial",
-  "backend": "case events DOCUMENT",
-  "note": "Attachment storage missing."
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx); case events DOCUMENT",
+  "note": "Attached files card lists and stores files of the case (owner ed-case). 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "ed-timeline",
@@ -159,7 +159,7 @@
   "screen": "apps/web/components/dashboards/triage/emergency/EdCase.tsx:80",
   "status": "partial",
   "backend": "none",
-  "note": "Print previews render; orders/readings/allergies print '—' until those services exist."
+  "note": "19 Dec round 4: Emergency record lists open orders; Requests printout lists open orders (kind, order, ordered at). Triage sheet, arrival slip and wristband as round 3. Not browser-tested."
  },
  {
   "id": "ed-handover",
@@ -220,9 +220,9 @@
   "kind": "form",
   "drawn": "Emergency access to restricted record",
   "screen": "apps/web/components/dashboards/triage/emergency/ed-forms.ts:62",
-  "status": "missing",
-  "backend": "none",
-  "note": "Belongs to access-review (break-glass) service; not wired here."
+  "status": "built",
+  "backend": "M33 break-glass: GET break-glass-eligible, GET/POST break-glass via /api/identity-and-access/screens (existing contract, audited, reviewed afterwards)",
+  "note": "19 Dec round 4: the ED file Restricted earlier record card opens the shared EmergencyDrawer for this patient. PIN re-entry is now wired: the drawer sends the PIN; the M33 screens server gets a signed step-up proof from staff-signin /internal/step-up (same lockout, audited) when emergency_access_pin_recheck is on (default) and refuses without it. Needs MEDICURIA_STAFF_SIGNIN_INTERNAL_URL and MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET on the web server, otherwise emergency access answers 503. Not browser-tested."
  },
  {
   "id": "ed-notices",

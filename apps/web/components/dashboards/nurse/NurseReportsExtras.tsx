@@ -114,3 +114,110 @@ export function CarePlansChart({lang,label,empty,failed}:{lang:Lang;label:string
  if(rows==="failed")return <p role="status">{failed}</p>;
  return <Ring rows={rows} label={label} empty={empty}/>;
 }
+
+/* ---------- 3-nurse.html: the day chooser ("Today, 4 Dec 2026") and the day figures of Reports ---------- */
+const DAY_TEXT={
+ en:{choose:"Choose the day",today:"Today",given:"given",of:"of",byRoute:"Doses by route",noDoses:"No dose recorded on this day.",unspecified:"Route not recorded",
+  dayNote:"Arrivals and triaged count the patients still in the triage lists for this day. Samples sent count the samples waiting at the laboratory now (today only)."},
+ fr:{choose:"Choisir le jour",today:"Aujourd’hui",given:"données",of:"sur",byRoute:"Doses par voie",noDoses:"Aucune dose enregistrée ce jour.",unspecified:"Voie non renseignée",
+  dayNote:"Les arrivées et les triés comptent les patients encore dans les listes de triage pour ce jour. Les prélèvements envoyés comptent ceux en attente au laboratoire maintenant (aujourd’hui seulement)."},
+} as const;
+export const dayText=(lang:Lang)=>DAY_TEXT[lang];
+
+/** The hospital day as YYYY-MM-DD and its bounds (UTC instants) in the hospital time zone. */
+export function dayBounds(day:string,instant:(day:string,hhmm:string)=>string|null):{from:string;to:string}|null{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+ const [y,m,dd]=day.split("-").map(Number);const next=new Date(Date.UTC(y,m-1,dd+1)).toISOString().slice(0,10);
+ const from=instant(day,"00:00"),to=instant(next,"00:00");
+ return from&&to?{from,to}:null;
+}
+
+/** "Today, 4 Dec 2026" button: a native date field, never after today. */
+export function NurseDayPicker({lang,day,today,onDay,label}:{lang:Lang;day:string;today:string;onDay:(d:string)=>void;label:string}){
+ const d=DAY_TEXT[lang];
+ return <label className="button-secondary" data-nurse-day-picker="">
+  <span>{day===today?d.today+", ":""}{label}</span>
+  <input type="date" aria-label={d.choose} value={day} max={today} onChange={e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=today)onDay(v);}}/>
+ </label>;
+}
+
+export type DayFigure={value?:number;failed?:boolean;loading?:boolean};
+export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|"failed"};
+
+/**
+ * The four day figures of Reports and the "Doses by route" chart for one hospital day. Doses come from the M09 day summary
+ * (GET daySummary?from&to, counts by outcome and route); arrivals and triaged from the triage lists the nurse already reads
+ * (queue rows and signed assessments that arrived that day); samples sent from the laboratory orders now collected (today only).
+ */
+export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(day:string,hhmm:string)=>string|null,queue:{caseId:string;arrivedAt:string|null}[]|null,dueNow:number|null):DayFigures{
+ const signed=useSignedCases(true);
+ const [doses,setDoses]=useState<{given:number;byRoute:Record<string,number>}|null|"failed">(null);
+ const [samples,setSamples]=useState<number|null|"failed">(null);
+ const b=dayBounds(day,instant);
+ const from=b?.from??"",to=b?.to??"";
+ useEffect(()=>{let live=true;setDoses(null);
+  if(!from){setDoses("failed");return;}
+  void medicationCall<{given?:unknown;byRoute?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
+   if(!live)return;
+   if(!r.ok||typeof r.data.given!=="number"||!r.data.byRoute||typeof r.data.byRoute!=="object"){setDoses("failed");return;}
+   const routes:Record<string,number>={};for(const [k,v] of Object.entries(r.data.byRoute as Record<string,unknown>))if(typeof v==="number")routes[k]=v;
+   setDoses({given:r.data.given,byRoute:routes});});
+  return()=>{live=false;};},[from,to]);
+ useEffect(()=>{let live=true;setSamples(null);
+  if(day!==today)return;
+  void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
+   setSamples(r.ok?list(r.data.orders).filter(o=>str(o.status)==="COLLECTED").length:"failed");});
+  return()=>{live=false;};},[day,today]);
+ const inDay=(at:string|null|undefined)=>!!at&&!!from&&at>=from&&at<to;
+ const sRows=signed.read?.state==="ready"?signed.read.rows:null;
+ const triaged=sRows?new Set(sRows.filter(r=>inDay(r.arrivedAt)).map(r=>r.caseId)):null;
+ const arrivals=sRows&&queue?new Set([...(triaged??[]),...queue.filter(q=>inDay(q.arrivedAt)).map(q=>q.caseId)]):null;
+ const signedFailed=!!signed.read&&signed.read.state!=="ready";
+ const d=DAY_TEXT[lang];
+ return {
+  arrivals:arrivals?{value:arrivals.size}:{failed:signedFailed,loading:!signedFailed},
+  triaged:triaged?{value:triaged.size}:{failed:signedFailed,loading:!signedFailed},
+  given:doses===null?{loading:true}:doses==="failed"?{failed:true}:{value:doses.given,of:day===today&&dueNow!==null?doses.given+dueNow:undefined},
+  samples:day!==today?{}:samples===null?{loading:true}:samples==="failed"?{failed:true}:{value:samples},
+  byRoute:doses===null?null:doses==="failed"?"failed":Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
+ };
+}
+
+/** "Doses by route" (Reports > Medicines), from the day figures. */
+export function DosesByRouteChart({lang,rows,failed,empty}:{lang:Lang;rows:ChartRow[]|null|"failed";failed:string;empty:string}){
+ const d=DAY_TEXT[lang];
+ if(rows===null)return <p role="status">{empty}</p>;
+ if(rows==="failed")return <p role="status">{failed}</p>;
+ return <Bars rows={rows} empty={d.noDoses}/>;
+}
+
+const FLUID_TEXT={en:{title:"Fluids in, mL",none:"No fluid intake recorded on this day.",total:"Total in",out:"out",balance:"balance"},
+ fr:{title:"Apports hydriques, mL",none:"Aucun apport hydrique enregistré ce jour.",total:"Total des apports",out:"sorties",balance:"bilan"}} as const;
+export const fluidText=(lang:Lang)=>FLUID_TEXT[lang];
+type FluidDay={inMl:number;outMl:number;rows:ChartRow[]};
+/**
+ * "Fluids in, mL" (Reports > Ward): facility intake for the chosen hospital day, from clinical-core GET /adt/fluid-balance/totals
+ * (beds proxy fluid-totals/<fromMs>/<toMs>). Entries marked entered in error are left out by the server. Shown in four 6-hour blocks
+ * counted from the start of the hospital day, so no time zone arithmetic happens here.
+ */
+export function useFluidDay(day:string,instant:(day:string,hhmm:string)=>string|null):FluidDay|null|"failed"{
+ const b=dayBounds(day,instant);const from=b?.from??"",to=b?.to??"";
+ const [v,setV]=useState<FluidDay|null|"failed">(null);
+ useEffect(()=>{let live=true;setV(null);
+  const f=Date.parse(from),t=Date.parse(to);if(!from||!Number.isFinite(f)||!Number.isFinite(t)){setV("failed");return;}
+  void bff<{inMl?:unknown;outMl?:unknown;hours?:unknown}>("beds","GET","fluid-totals/"+f+"/"+t).then(r=>{if(!live)return;
+   if(!r.ok||typeof r.data.inMl!=="number"||typeof r.data.outMl!=="number"||!Array.isArray(r.data.hours)){setV("failed");return;}
+   const blocks=[0,0,0,0];
+   for(const h of r.data.hours as {hourStart?:unknown;inMl?:unknown}[]){const at=Date.parse(String(h.hourStart));if(!Number.isFinite(at)||typeof h.inMl!=="number")continue;
+    const i=Math.floor((at-f)/(6*3600_000));if(i>=0&&i<4)blocks[i]+=h.inMl;}
+   const lab=(i:number)=>String(i*6).padStart(2,"0")+"–"+String(i*6+6).padStart(2,"0");
+   setV({inMl:r.data.inMl,outMl:r.data.outMl,rows:blocks.map((n,i)=>[lab(i),n] as ChartRow)});});
+  return()=>{live=false;};},[from,to]);
+ return v;
+}
+export function FluidsInChart({lang,v,failed,loading}:{lang:Lang;v:FluidDay|null|"failed";failed:string;loading:string}){
+ const d=FLUID_TEXT[lang];
+ if(v===null)return <p role="status">{loading}</p>;
+ if(v==="failed")return <p role="status">{failed}</p>;
+ return <><Bars rows={v.inMl>0?v.rows:[]} empty={d.none}/><p>{d.total}: {v.inMl} mL · {d.out}: {v.outMl} mL · {d.balance}: {v.inMl-v.outMl} mL</p></>;
+}

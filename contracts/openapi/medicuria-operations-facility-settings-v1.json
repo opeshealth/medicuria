@@ -258,7 +258,8 @@
           "409": {
             "description": "stale_version or setting_already_decided."
           }
-        }
+        },
+        "description": "Modules: M15 always; M25 for register_single_person_allowed; M14 when its setting settings_second_person is 1 (V1070, default 0), then every M14 change is proposed instead of applied. Never by the proposer (second_person_required)."
       }
     }
   }

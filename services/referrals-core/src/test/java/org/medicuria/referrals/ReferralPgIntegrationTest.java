@@ -174,8 +174,9 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_referral.referrals SET status='AUTHORIZED',version=2,authorized_by=? WHERE id=?",
    AUTHOR,id(first)));
-  // V006 added the evidence request ledger and its two-person settings; V007 added statistics_settings.
-  assertEquals(13,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  // V006 added the evidence request ledger and its two-person settings; V007 added statistics_settings; V500-V503 added the drawn
+  // register screens, transitions, cases, steps, setting changes and reminders (all FORCE RLS).
+  assertEquals(18,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
     "ON n.oid=c.relnamespace WHERE n.nspname='medicuria_referral' AND c.relkind='r' "+
     "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+

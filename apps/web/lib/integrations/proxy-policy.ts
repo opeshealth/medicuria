@@ -1,7 +1,7 @@
-/** No institution-issued keys, external source ingesters, credentials or replay senders are in this BFF. */
+/** No institution-issued keys, external source ingesters or replay senders are in this BFF; a developer app credential is only a reference to the hospital secret store (V403). */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const tables=["partners","api_products","developer_apps","mapping_versions","messages","replay_requests",
- "event_types","delivery_attempts","dead_letters","delivery_schedules"];
+ "event_types","delivery_attempts","dead_letters","delivery_schedules","developer_app_credentials"];
 const creates=["partners","api_products","developer_apps","mapping_versions","replay_requests",
  "event_types","deliveries/dispatch","deliveries/schedule","deliveries/run-due"];
 const action=new RegExp("^(partners|api_products|developer_apps|mapping_versions|messages|replay_requests|event_types|dead_letters)/"+
@@ -20,6 +20,8 @@ export function allowed(method:"GET"|"POST",path:string):boolean{
  if(method==="GET")return tables.includes(path)||path==="facility-settings";
  if(/^facility-settings\/[a-z][a-z0-9_]{2,59}$/.test(path))return true;
  if(creates.includes(path))return true;
+ // Drawing 15 Renew secret (V403): a new credential reference (never a secret) for an approved application.
+ if(new RegExp("^developer_apps/"+uuid+"/credentials$").test(path))return true;
  const match=path.match(action);
  return !!match&&allowedActions[match[1]]?.includes(match[2]);
 }

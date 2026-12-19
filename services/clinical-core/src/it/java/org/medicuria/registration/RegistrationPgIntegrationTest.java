@@ -93,7 +93,10 @@ final class RegistrationPgIntegrationTest {
   ready();fixtures();var a=actor(tenantA,facA1);var first=command(knownDraft());
   assertEquals(RegistrationJdbc.State.COMMITTED,register(a,first).state());
   var second=new RegistrationCommand(UUID.randomUUID(),first.commandId(),UUID.randomUUID(),new byte[32],knownDraft(),now);
-  assertEquals(RegistrationJdbc.State.UNAVAILABLE,register(a,second).state(),"same command id must not register a second patient");
+  // A retry with the same command id and details is a replay (lost reply): it answers with the first patient and writes nothing (f104c53c8).
+  var replay=register(a,second);
+  assertEquals(RegistrationJdbc.State.REPLAYED,replay.state(),"same command id must not register a second patient");
+  assertEquals(first.patientId(),replay.patientId(),"the replay returns the patient the command first created");
   assertEquals(0L,count("SELECT count(*) FROM patient_master_index WHERE patient_id=?",second.patientId()),"patient insert rolled back with the failed claim");
   assertEquals(0L,count("SELECT count(*) FROM patient_registration_audit WHERE patient_id=?",second.patientId()));
   assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=?",second.patientId()));

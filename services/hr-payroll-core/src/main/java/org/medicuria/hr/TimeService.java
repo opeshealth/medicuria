@@ -629,6 +629,28 @@ public class TimeService {
    return m;
   });
  }
+ /**
+  * Staff figures for the director overview (drawing 12): active staff by department, verified credentials expiring within withinDays
+  * (1 to 365; the drawn card asks 90), and approved leave overlapping the current month. Counts only, no names; m24:on_duty_read.
+  * The read itself is audited (STAFF_FIGURES / READ) in the same transaction.
+  */
+ public Map<String,Object> staffFigures(Actor a,int withinDays){
+  a.require(Perm.ON_DUTY_READ);
+  if(withinDays<1||withinDays>365)throw new Violation("invalid_range");
+  return db.scoped(a,()->{
+   Map<String,Object> m=new java.util.LinkedHashMap<>();
+   m.put("byDepartment",db.jdbc.queryForList("SELECT d.code,d.name,count(s.id) AS active FROM medicuria_hr.departments d LEFT JOIN medicuria_hr.staff s ON s.department_id=d.id AND s.status='ACTIVE' "+
+    "GROUP BY d.code,d.name ORDER BY d.code"));
+   m.put("withinDays",withinDays);
+   m.put("expiring",db.jdbc.queryForList("SELECT c.kind,count(*) AS count,min(c.expires_on) AS \"firstOn\" FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id AND s.status='ACTIVE' "+
+    "WHERE c.status='VERIFIED' AND c.expires_on IS NOT NULL AND c.expires_on>=current_date AND c.expires_on<current_date+? GROUP BY c.kind ORDER BY c.kind",withinDays));
+   m.put("absenceThisMonth",db.jdbc.queryForMap("SELECT count(DISTINCT l.staff_id) AS staff,COALESCE(sum((LEAST(l.to_date,(date_trunc('month',current_date)+interval '1 month -1 day')::date)-GREATEST(l.from_date,date_trunc('month',current_date)::date))+1),0) AS days "+
+    "FROM medicuria_hr.leave_requests l WHERE l.status='APPROVED' AND l.from_date<=(date_trunc('month',current_date)+interval '1 month -1 day')::date AND l.to_date>=date_trunc('month',current_date)::date"));
+   m.put("asOf",java.time.Instant.now().toString());
+   db.audit(a,UUID.randomUUID(),"STAFF_FIGURES",a.facility(),"READ",null,"READ",1,Map.of("withinDays",withinDays));
+   return m;
+  });
+ }
  public Map<String,Object> attendanceOverlaps(Actor a){
   a.require(Perm.ATTENDANCE_REVIEW);
   return db.scoped(a,()->{

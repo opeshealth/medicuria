@@ -1,0 +1,1986 @@
+{
+ "accounts": {
+  "create": [
+   "name",
+   "staff",
+   "job",
+   "dept",
+   "phone",
+   "until"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "end": {
+    "fields": [],
+    "from": [
+     "ACTIVE",
+     "SUSPENDED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "pin": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   },
+   "reactivate": {
+    "fields": [],
+    "from": [
+     "SUSPENDED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "roles": {
+    "fields": [
+     "njob",
+     "ndept"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "suspend": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "SUSPENDED"
+   }
+  }
+ },
+ "apps": {
+  "create": [
+   "name",
+   "env",
+   "scopes",
+   "callback",
+   "expiry"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "revoke": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "rotate": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   }
+  }
+ },
+ "associations": {
+  "create": [
+   "patient",
+   "device",
+   "loc",
+   "start"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "check": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "end": {
+    "fields": [
+     "at"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   }
+  }
+ },
+ "audit": {
+  "create": null,
+  "start": "CHECKED",
+  "steps": {
+   "clear": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "flag": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "OPEN"
+   }
+  }
+ },
+ "backups": {
+  "create": null,
+  "start": "DONE",
+  "steps": {
+   "verify": {
+    "fields": [
+     "res"
+    ],
+    "from": [
+     "DONE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "competency": {
+  "create": [
+   "who",
+   "mod",
+   "to",
+   "ev"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "revoke": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   }
+  }
+ },
+ "conflicts": {
+  "create": null,
+  "start": "OPEN",
+  "steps": {
+   "solve": {
+    "fields": [
+     "keep"
+    ],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   }
+  }
+ },
+ "consents": {
+  "create": [
+   "patient",
+   "purpose",
+   "scope",
+   "who",
+   "proxy",
+   "until",
+   "interp"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "ask": {
+    "fields": [
+     "effect"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "evid": {
+    "fields": [
+     "wit"
+    ],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "revoke": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CLOSED"
+   },
+   "verify": {
+    "fields": [
+     "for"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   }
+  }
+ },
+ "delivery": {
+  "create": null,
+  "start": "FAILED",
+  "steps": {
+   "again": {
+    "fields": [],
+    "from": [
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "DONE"
+   },
+   "call": {
+    "fields": [
+     "how"
+    ],
+    "from": [
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CLOSED"
+   }
+  }
+ },
+ "devices": {
+  "create": null,
+  "start": "ACTIVE",
+  "steps": {
+   "diag": {
+    "fields": [
+     "queue",
+     "drift",
+     "err"
+    ],
+    "from": [
+     "ACTIVE",
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   },
+   "fix": {
+    "fields": [
+     "did"
+    ],
+    "from": [
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "off": {
+    "fields": [],
+    "from": [
+     "ACTIVE",
+     "FAILED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   }
+  }
+ },
+ "disclosures": {
+  "create": [
+   "who",
+   "patient",
+   "what",
+   "authority",
+   "redact",
+   "expiry"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "DONE"
+   }
+  }
+ },
+ "emergency": {
+  "create": null,
+  "start": "OPEN",
+  "steps": {
+   "close": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "just": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "CLOSED"
+   },
+   "mis": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "HELD"
+   }
+  }
+ },
+ "enrolments": {
+  "create": [
+   "serial",
+   "model",
+   "proto",
+   "map"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "cred": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   },
+   "end": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "erasure": {
+  "create": [
+   "who",
+   "what",
+   "basis"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "done": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DONE"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "exports": {
+  "create": [
+   "case",
+   "scope",
+   "redact",
+   "to"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "give": {
+    "fields": [
+     "how"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "DONE"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "facility": {
+  "create": [
+   "name",
+   "kind",
+   "parent",
+   "owner"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "back": {
+    "fields": [],
+    "from": [
+     "RETIRED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "retire": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "use": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "fleet": {
+  "create": null,
+  "start": "ACTIVE",
+  "steps": {
+   "done": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "move": {
+    "fields": [
+     "to"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "HELD"
+   },
+   "qual": {
+    "fields": [
+     "ev"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   }
+  }
+ },
+ "formulary": {
+  "create": [
+   "name",
+   "form",
+   "routes",
+   "limit",
+   "ver"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "new": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DRAFT"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "PUBLISHED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "stop": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   }
+  }
+ },
+ "health": {
+  "create": null,
+  "start": "ACTIVE",
+  "steps": {
+   "inc": {
+    "fields": [],
+    "from": [
+     "FAILED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "HELD"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "HELD",
+     "FAILED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "incidents": {
+  "create": [
+   "title",
+   "impact",
+   "owner",
+   "sev"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "close": {
+    "fields": [
+     "lesson"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "log": {
+    "fields": [
+     "note"
+    ],
+    "from": [
+     "OPEN",
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": ""
+   },
+   "rec": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "integration": {
+  "create": null,
+  "start": "DONE",
+  "steps": {
+   "hold": {
+    "fields": [],
+    "from": [
+     "FAILED",
+     "QUEUED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "HELD"
+   },
+   "retry": {
+    "fields": [],
+    "from": [
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "QUEUED"
+   }
+  }
+ },
+ "interruptions": {
+  "create": [
+   "what",
+   "local",
+   "paper",
+   "since"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "back": {
+    "fields": [
+     "at"
+    ],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   },
+   "close": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CLOSED"
+   }
+  }
+ },
+ "locations": {
+  "create": [
+   "code",
+   "name",
+   "parent",
+   "type",
+   "from"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "back": {
+    "fields": [],
+    "from": [
+     "RETIRED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "retire": {
+    "fields": [
+     "at"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "use": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "mappings": {
+  "create": [
+   "name",
+   "fields",
+   "codes",
+   "ver"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "new": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DRAFT"
+   },
+   "pub": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "PUBLISHED"
+   },
+   "test": {
+    "fields": [
+     "pass",
+     "fail"
+    ],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "messages": {
+  "create": [
+   "purpose",
+   "fr",
+   "en",
+   "channel",
+   "to",
+   "esc"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "change": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DRAFT"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "off": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "onboarding": {
+  "create": [
+   "name",
+   "idtype",
+   "ref",
+   "verifier"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "make": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "DONE"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "OPEN",
+     "CHECKED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "REJECTED"
+   },
+   "verify": {
+    "fields": [
+     "seen"
+    ],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "partners": {
+  "create": [
+   "name",
+   "contract",
+   "scope",
+   "env",
+   "owner"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "off": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "SUSPENDED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "on": {
+    "fields": [],
+    "from": [
+     "SUSPENDED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "privacy": {
+  "create": [
+   "kind",
+   "from",
+   "text",
+   "due",
+   "owner"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "close": {
+    "fields": [
+     "ans"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "work": {
+    "fields": [
+     "did"
+    ],
+    "from": [
+     "OPEN",
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   }
+  }
+ },
+ "privileges": {
+  "create": [
+   "name",
+   "proc",
+   "cred",
+   "from",
+   "to"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "renew": {
+    "fields": [
+     "nto"
+    ],
+    "from": [
+     "ACTIVE",
+     "RETIRED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "revoke": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   }
+  }
+ },
+ "provenance": {
+  "create": null,
+  "start": "CHECKED",
+  "steps": {}
+ },
+ "provisioning": {
+  "create": [
+   "name",
+   "city",
+   "zone",
+   "lang",
+   "cur",
+   "seal",
+   "services",
+   "adminn",
+   "where"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "install": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "ACTIVE"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "publications": {
+  "create": [
+   "what",
+   "impact",
+   "at",
+   "back"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "PUBLISHED"
+   },
+   "rollback": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "quarantine": {
+  "create": null,
+  "start": "HELD",
+  "steps": {
+   "drop": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "REJECTED"
+   },
+   "fix": {
+    "fields": [
+     "v",
+     "p"
+    ],
+    "from": [
+     "HELD"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "DONE"
+   }
+  }
+ },
+ "recovery": {
+  "create": [
+   "point",
+   "why",
+   "scope"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   },
+   "open": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CLOSED"
+   },
+   "run": {
+    "fields": [],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "HELD"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "valid": {
+    "fields": [
+     "rec",
+     "risk"
+    ],
+    "from": [
+     "HELD"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "OPEN"
+   }
+  }
+ },
+ "replay": {
+  "create": null,
+  "start": "HELD",
+  "steps": {
+   "drop": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "CLOSED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "DONE"
+   },
+   "plan": {
+    "fields": [
+     "scope"
+    ],
+    "from": [
+     "HELD"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "requests": {
+  "create": [
+   "who",
+   "what",
+   "why",
+   "days"
+  ],
+  "start": "SUBMITTED",
+  "steps": {
+   "end": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "retention": {
+  "create": [
+   "set",
+   "policy",
+   "hold",
+   "count"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "done": {
+    "fields": [
+     "ev"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "hold": {
+    "fields": [],
+    "from": [
+     "OPEN",
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "HELD"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   },
+   "propose": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "release": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "OPEN"
+   }
+  }
+ },
+ "reviews": {
+  "create": [
+   "who",
+   "grant",
+   "used",
+   "due"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "keep": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DONE"
+   },
+   "revoke": {
+    "fields": [
+     "at"
+    ],
+    "from": [
+     "OPEN"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   }
+  }
+ },
+ "roles": {
+  "create": [
+   "name",
+   "can",
+   "scope",
+   "limit"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "change": {
+    "fields": [
+     "what"
+    ],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "SUBMITTED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "retire": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "rollout": {
+  "create": [
+   "ver",
+   "first",
+   "mig",
+   "gates"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "all": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "DONE"
+   },
+   "back": {
+    "fields": [],
+    "from": [
+     "OPEN",
+     "DONE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "start": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "OPEN"
+   }
+  }
+ },
+ "rules": {
+  "create": [
+   "name",
+   "ver",
+   "inv",
+   "src",
+   "dep"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "back": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CHECKED"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CHECKED"
+   },
+   "on": {
+    "fields": [
+     "at",
+     "cell"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "services": {
+  "create": [
+   "name",
+   "dept",
+   "who",
+   "price"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "new": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DRAFT"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "PUBLISHED"
+   },
+   "retire": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "sessions": {
+  "create": null,
+  "start": "ACTIVE",
+  "steps": {
+   "end": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "CLOSED"
+   },
+   "free": {
+    "fields": [],
+    "from": [
+     "HELD"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "CLOSED"
+   },
+   "lost": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "HELD"
+   }
+  }
+ },
+ "sync": {
+  "create": null,
+  "start": "QUEUED",
+  "steps": {
+   "drop": {
+    "fields": [],
+    "from": [
+     "QUEUED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "QUEUED",
+     "FAILED"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "DONE"
+   }
+  }
+ },
+ "templates": {
+  "create": [
+   "name",
+   "module",
+   "lang",
+   "sections",
+   "rules",
+   "keep"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "new": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "DRAFT"
+   },
+   "no": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": true,
+    "second": true,
+    "to": "REJECTED"
+   },
+   "ok": {
+    "fields": [],
+    "from": [
+     "SUBMITTED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "PUBLISHED"
+   },
+   "retire": {
+    "fields": [],
+    "from": [
+     "PUBLISHED"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "send": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "SUBMITTED"
+   }
+  }
+ },
+ "terms": {
+  "create": [
+   "system",
+   "code",
+   "name",
+   "ver",
+   "syn",
+   "map"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "retire": {
+    "fields": [],
+    "from": [
+     "ACTIVE"
+    ],
+    "reason": true,
+    "second": false,
+    "to": "RETIRED"
+   },
+   "use": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "ACTIVE"
+   }
+  }
+ },
+ "transfers": {
+  "create": [
+   "src",
+   "dst",
+   "why"
+  ],
+  "start": "DRAFT",
+  "steps": {
+   "fence": {
+    "fields": [
+     "ev"
+    ],
+    "from": [
+     "HELD"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "CHECKED"
+   },
+   "freeze": {
+    "fields": [],
+    "from": [
+     "DRAFT"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "HELD"
+   },
+   "move": {
+    "fields": [
+     "applied",
+     "rej"
+    ],
+    "from": [
+     "CHECKED"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "DONE"
+   }
+  }
+ },
+ "validations": {
+  "create": [
+   "pkg",
+   "cases",
+   "failed"
+  ],
+  "start": "OPEN",
+  "steps": {
+   "run": {
+    "fields": [
+     "left"
+    ],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": false,
+    "to": "OPEN"
+   },
+   "sign": {
+    "fields": [],
+    "from": [
+     "OPEN"
+    ],
+    "reason": false,
+    "second": true,
+    "to": "CLOSED"
+   }
+  }
+ }
+}

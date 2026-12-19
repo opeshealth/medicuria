@@ -4367,14 +4367,6 @@
    "reason": "Calendar arithmetic: a follow-up due date may be no earlier than yesterday (tolerates a clinic-day boundary across time zones); not a hospital choice."
   },
   {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java",
-   "kind": "duration",
-   "text": "plusDays(366)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "A department budget period may span at most one year (366 days covers a leap year); input validation bound, not a hospital choice."
-  },
-  {
    "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/FluidBalance.java",
    "kind": "duration",
    "text": "plusSeconds(300)",
@@ -4509,6 +4501,214 @@
    "count": 2,
    "category": "technical_timeout",
    "reason": "Connect and request timeouts of the service-to-service M32 consent read; a slow or absent privacy service refuses the release (fail closed) instead of holding the request. Technical, not a hospital choice; same values as SchedulingAppointmentHistory."
+  },
+  {
+   "file": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+   "kind": "duration",
+   "text": "expiringWithinDays=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The drawn director card is titled 'Expiring in 90 days' (drawing 12); the window matches the label. The HR service bounds it to 1-365 days."
+  },
+  {
+   "file": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx",
+   "kind": "duration",
+   "text": "2*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Availability query window around the chosen day (one day before, two after) so slots on the facility-local day are found whatever the time-zone offset; the slot is then matched to the exact facility day. A query padding, not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx",
+   "kind": "duration",
+   "text": "6*3600_000",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Display only: the drawn 'Fluids in, mL' chart shows the day in four 6-hour blocks (00-06 ... 18-24); it is the drawing's chart layout, not a hospital rule."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-form-wiring.test.mjs",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test fixture: an arbitrary currency value passed through the wiring test; never used as a real value."
+  },
+  {
+   "file": "apps/web/components/stock-office/stock-rules.test.mjs",
+   "kind": "duration",
+   "text": "expiryDays:\"30",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Test fixture: an unchanged form value used to prove only changed settings are written; the real expiry rule is a facility setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java",
+   "kind": "duration",
+   "text": "WINDOW_DAYS=2",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Longest window the M09 day summary accepts: one hospital day plus a daylight-saving change. The hospital day itself comes from the facility time zone setting; this only bounds the read, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardRegisterCounts.java",
+   "kind": "duration",
+   "text": "MAX_DAYS=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Input sanity bound on how many days a ward register count request may span, protecting the database from unbounded queries; not a hospital workflow choice."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceRegisterStore.java",
+   "kind": "duration",
+   "text": "${medicuria.insurance.register.payer-chase-days:30}",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the registered facility setting payer_chase_days (registers/facility-settings.d/drawn-registers-17.json, default 30), used only until administrators approve a value through the two-person proposal (V539); the deployment can override it."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java",
+   "kind": "duration",
+   "text": "plusDays(366)",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "A department budget period may span at most one year (366 days covers a leap year); input validation bound, not a hospital choice. The same bound limits an acting-director delegation (V1220)."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/M14PeriopService.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock drift allowed between a workstation and the server when checking that a time given (medicine, last food) is not in the future; the V1076 database checks use the same 5 minutes. Not a hospital choice."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect timeout for the internal call to the operations document store."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of the token endpoint call for the portal's document store service client."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Request timeout of storing or downloading one file (up to the size setting) through the operations document store."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalDocumentStore.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Request timeout of listing a thread's files in the operations document store; a slow store refuses (fail closed)."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalEventRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "HTTP connect timeout for the internal call to the scheduling service."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "HTTP request timeouts for the internal scheduling read and the token endpoint call."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralRegisterStore.java",
+   "kind": "duration",
+   "text": "${medicuria.referrals.register.urgent-answer-hours:2}",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the registered facility setting urgent_referral_answer_hours (registers/facility-settings.d/drawn-registers-17.json, default 2), used only until administrators approve a value through the two-person proposal (V502); the deployment can override it."
+  },
+  {
+   "file": "services/referrals-core/src/main/java/org/medicuria/referrals/ServicePrincipalBearer.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout of the client-credentials token request of the referral service principal (same as the M20 ledger bearer); a software timing, not a hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java",
+   "kind": "duration",
+   "text": "STEP_UP_SECONDS = 120",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime of the PIN step-up proof: the web server uses it within the same request; a short fixed ceiling limits replay. Whether the step-up is required is the hospital setting emergency_access_pin_recheck."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
+   "kind": "duration",
+   "text": "nowSeconds:1797999999",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
+   "kind": "duration",
+   "text": "nowSeconds:1798000001",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
+  },
+  {
+   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
+   "kind": "duration",
+   "text": "nowSeconds:1",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
   }
  ]
 }

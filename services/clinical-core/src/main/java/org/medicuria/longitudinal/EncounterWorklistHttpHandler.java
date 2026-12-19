@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyHttpHandler;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
+import org.medicuria.registration.api.PatientRecordNumbers;
 
 /**
  * GET /api/v1/clinical/encounters/worklist[?stage=&after=&limit=&assigned=me] for M04-S01. assigned=me (V492) keeps the visits whose responsible clinician
@@ -101,7 +102,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
       lastReturned=r.getString(2);
       if(n++>0)out.append(',');
       Timestamp started=r.getTimestamp(5);
-      out.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
+      out.append("{\"patientId\":\"").append(r.getString(1)).append("\",\"recordNumber\":\"").append(PatientRecordNumbers.of(UUID.fromString(r.getString(1)))).append("\",\"encounterId\":\"").append(lastReturned).append("\",\"stage\":\"").append(r.getString(3))
          .append("\",\"revision\":").append(r.getLong(4)).append(",\"startedAt\":").append(started==null?"null":"\""+started.toInstant()+"\"")
          .append(",\"updatedAt\":\"").append(r.getTimestamp(6).toInstant()).append("\"")
          .append(",\"admissionAwaitingApproval\":").append(r.getBoolean(7)).append(",\"transferAwaitingAcceptance\":").append(r.getBoolean(8))

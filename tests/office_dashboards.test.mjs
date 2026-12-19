@@ -263,8 +263,17 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed office 
  const open=Object.fromEntries([...modules].map(id=>[id,"available"]));
  const signIn=(roleProfile,statuses=open)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:true,identityReady:true,user:"u",facility:"f",statuses,roleProfile}}));
  for(const [profile,board] of [["JOB-RECEPTIONIST","reception"],["R09","reception"],["JOB-CASHIER","finance"],["R25","finance"],["JOB-BILLINGANDINSURANCEOFFICER","finance"],
-  ["JOB-HOSPITALDIRECTOR","management"],["JOB-ACCESSADMINISTRATOR","sysadmin"],["JOB-ITADMINISTRATOR","sysadmin"]])
+  ])
   assert.match(signIn(profile),new RegExp('data-office-dashboard="'+board+'"'),profile);
+ // Drawing 15 (administration and IT): these jobs open the drawn My work on the role home address (G-S04), not the sysadmin office board.
+ for(const profile of ["JOB-ACCESSADMINISTRATOR","JOB-ITADMINISTRATOR"])
+  assert.match(signIn(profile),/data-own-home="\/workforce\/workspace\/role-home-and-task-hub"/,profile);
+ // 2026-12-19 (drawing 12): the hospital director (R38, acting R38A, deputy R38D) opens the drawn director workspace, which replaced the
+ // management office board on purpose. It renders inside a Suspense boundary (client address), so the server markup holds no office board.
+ assert.doesNotMatch(signIn("JOB-HOSPITALDIRECTOR"),/data-office-dashboard=/,"JOB-HOSPITALDIRECTOR");
+ const mh=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
+ assert.match(mh,/const director=home&&\(profile==="R38"\|\|profile==="R38A"\|\|profile==="R38D"\);/);
+ assert.match(mh,/:director\?<DirectorWorkspace state=\{state\}\/>/);
  // 2026-12-18 (drawing 21, records and corrections): the medical records officer opens its own records home.
  assert.match(signIn("JOB-MEDICALRECORDSOFFICER"),/data-own-home="\/workforce\/records/,"JOB-MEDICALRECORDSOFFICER");
  // 2026-12-18: HR and payroll open their own My work pages (checked in unified_workspace_home), so they are no office boards here. // 2026-12-13: stores (M22) and buying (M21) open the owner's stock office drawing instead of the office stores board.

@@ -29,7 +29,135 @@ test("money, supplies and staff cards read their own service only on their page"
  assert.match(ws,/M22\/stores\/office\/par-levels\?limit=100",view==="supplies"/);
  assert.match(ws,/hr\/proxy\/leave-requests\?status=APPROVED&size=100",view==="staff"/);
  for(const j of ["hospitaldirector","actingdirector"]){
-  assert.ok(catalog.includes(j+"|operations||m19:closings_read,m22:read,m21:read"),j);
-  assert.ok(catalog.includes(j+"|hr||m24:leave_read"),j);
+  // A job's grant lines may be merged into one line per service: check the set of grants, not the line.
+  const grants=svc=>new Set(catalog.split("\n").filter(l=>l.startsWith(j+"|"+svc+"||")).flatMap(l=>l.trim().split("||")[1].split(",")));
+  for(const g of ["m19:closings_read","m22:read","m21:read"])assert.ok(grants("operations").has(g),j+" "+g);
+  assert.ok(grants("hr").has("m24:leave_read"),j);
  }
+});
+
+// V1220 (round 3): announcements, acting director and the director's own account are read and saved through the governance service.
+const proxy=read("../../../app/api/operations/proxy/[...segments]/route.ts");
+const contract=read("../../../../../contracts/openapi/medicuria-director-governance-v1.yaml");
+const migration=read("../../../../../services/operations-core/db/migration/V1220__director_announcements_delegation_account.sql");
+
+test("the new lists are read only on their own page, so no other view fetches them",()=>{
+ assert.match(ws,/governance\/announcements",view==="announce"/);
+ assert.match(ws,/governance\/delegations",view==="delegation"/);
+ assert.match(ws,/governance\/account-entries",view==="account"/);
+});
+
+test("every change goes through the proxy with the csrf token and one command id per opened form",()=>{
+ assert.match(ws,/"x-synq-ops-csrf":opsCsrf\(\)/);
+ assert.match(ws,/cmdRef\.current=crypto\.randomUUID\(\);openForm/);
+ assert.match(proxy,/governance\/\(\?:announcements\|delegations\|account-entries\|reports\)\$/);
+ for(const p of ["/announcements:","/delegations:","/delegations/{id}/end:","/account-entries:","/account-entries/{id}/confirm:"])assert.ok(contract.includes(p),p);
+});
+
+test("amounts are sent in the currency's own minor units",()=>{
+ assert.match(ws,/const d=currencyDigits\(currency\)/);
+ assert.match(ws,/toMinor\(v\.amount,cur\)/);
+});
+
+test("the database refuses self-delegation, edits of the account and a self confirmation; FORCE RLS on every table",()=>{
+ assert.match(migration,/CHECK\(delegate_id<>created_by\)/);
+ assert.match(migration,/gov_account_entries_append_only BEFORE UPDATE OR DELETE/);
+ assert.match(migration,/e\.recorded_by<>NEW\.confirmed_by/);
+ assert.match(migration,/FORCE ROW LEVEL SECURITY/);
+});
+
+test("the drawn list bars search and sort instead of being disabled",()=>{
+ for(const id of ["\"fu\"","\"ac\"","\"su\""])assert.ok(ws.includes("listBar("+id),id);
+ assert.doesNotMatch(ws,/<select disabled><option>\{tr\("As listed"/);
+});
+
+// Round 3, second part: money summary from billing, the drawn tile labels, departments and reports bars, item pages and attachments.
+const money=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/billing/M19MoneyFigures.java");
+const govApi=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernanceApi.java");
+const v1221=read("../../../../../services/operations-core/db/migration/V1221__director_outgoing_reports.sql");
+
+test("the money tiles are the four drawn ones and revenue and insurer debts come from billing through its api",()=>{
+ assert.match(ws,/tr\("Cash received yesterday","Encaissements d’hier"\)/);
+ assert.doesNotMatch(ws,/Cash received today/);
+ assert.match(ws,/governance\/money-summary\?from=/);
+ assert.match(money,/implements MoneyFigures/);
+ assert.match(govApi,/MoneyFigures money/);
+ assert.doesNotMatch(govApi,/m19_/);
+});
+
+test("departments and reports lists have the drawn search and sort bar",()=>{
+ assert.ok(ws.includes('listBar("de"'));
+ assert.ok(ws.includes('listBar("rp"'));
+});
+
+test("supplies, incident, report, approval and account pages keep their files in the V1240 store, director registers only",()=>{
+ for(const r of ["director-supplies","director-incidents","director-reports","director-approvals","director-account"])assert.ok(ws.includes('reg="'+r+'"'),r);
+ assert.match(govApi,/REGISTERS=Set\.of\("director-approvals","director-supplies","director-incidents","director-reports","director-account"\)/);
+ assert.match(proxy,/governance\/records\/director-/);
+});
+
+test("a report leaves only after a different person approves it",()=>{
+ assert.match(v1221,/decided_by<>created_by/);
+ assert.match(v1221,/FORCE ROW LEVEL SECURITY/);
+});
+
+test("Approve and Refuse go to the module that owns the request, through its own proxy",()=>{
+ for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/"])assert.ok(ws.includes(u),u);
+ assert.match(proxy,/M21\/procurement\/requisitions\/"\+uuid\+"\/first-signature\$/);
+ assert.match(ws,/"Idempotency-Key":key/);
+});
+
+// Round 3d: requester in the inbox, Ask for more, register of decisions, HR staff figures, paid out per closing.
+const inboxJava=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/ApprovalsInbox.java");
+const hrApi=read("../../../../../services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java");
+const hrPolicy=read("../../../lib/hr/proxy-policy.ts");
+const cashier=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java");
+test("the inbox names the requester and Ask for more is recorded on the item and told to the requester",()=>{
+ assert.match(inboxJava,/m\.put\("requestedBy"/);
+ assert.match(ws,/gov\("info-requests",\{\.\.\.t,question:v\.q\}\)/);
+ assert.match(contract,/\/info-requests:/);
+});
+test("the register of decisions reads the viewer's own decisions; staff figures are an audited HR read; paid out comes from the shift",()=>{
+ assert.match(inboxJava,/public Map<String,Object> decisions\(/);
+ assert.match(ws,/governance\/decisions"\+q/);
+ assert.match(hrApi,/db\.audit\(a,UUID\.randomUUID\(\),"STAFF_FIGURES"/);
+ assert.ok(hrPolicy.includes('"staff-figures"'));
+ assert.match(cashier,/AS \\"paidOutMinor\\"/);
+ assert.match(ws,/e\.received\+=net\+out/);
+});
+
+const gov=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/DirectorGovernance.java");
+const m37=read("../../../../../services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
+test("Ask for more tells the requester through M37's api as governance, never by adding a user permission",()=>{
+ assert.doesNotMatch(gov,/add\("m37:create"\)/);
+ assert.match(gov,/notices\.sendToStaff\(a,"GOV"/);
+ assert.match(m37,/implements org\.medicuria\.operations\.api\.SystemMessages/);
+ assert.match(m37,/fields\.put\("routingRef","module:"\+fromModule\)/);
+});
+test("the register of decisions adds HR decisions read through the HR api",()=>{
+ assert.match(ws,/\/api\/hr\/proxy\/decisions\/mine/);
+ assert.ok(hrPolicy.includes('"decisions/mine"'));
+});
+
+// 12-director partial items (2026-12-19): Needs attention lists stock, overdue actions and complaints; staff summary prints the HR figures;
+// the register of decisions says when the HR part was not read; a department opens its own figures.
+test("needs attention, staff summary, register HR note and department figures are wired",()=>{
+ assert.match(ws,/useGovList\("actions",view==="followup"\|\|view==="home"/);
+ assert.match(ws,/useGovList\("complaints",view==="quality"\|\|view==="home"/);
+ assert.match(ws,/par-levels\?limit=100",view==="supplies"\|\|view==="home"/);
+ assert.match(ws,/id:"attn-stock"/);assert.match(ws,/id:"attn-actions"/);assert.match(ws,/id:"attn-complaints"/);
+ assert.ok(!ws.includes("are not listed: no service holds them"));
+ assert.equal((ws.match(/onClick=\{staffSummary\}/g)??[]).length,2);
+ assert.match(ws,/data-hr-unread/);
+ assert.match(ws,/onOpen=\{n=>go\("departments",n\)\}/);
+ assert.match(ws,/deptRows\(key\)/);
+});
+
+test("Change head, Assign and Close incident are saved through their owning services",()=>{
+ assert.match(ws,/"\/api\/hr\/proxy\/departments\/"\+encodeURIComponent\(dep\)\+"\/head"/);
+ assert.match(ws,/"\/api\/incidents\/proxy\/"\+o\.incidentId\+"\/assign"/);
+ assert.match(ws,/"\/api\/incidents\/proxy\/"\+o\.incidentId\+"\/close"/);
+ assert.match(ws,/onClick=\{form_\("closeInc"\)\}/);
+ assert.ok(!ws.includes("Heads of department are held by HR; they cannot be changed from here yet."));
+ assert.ok(!ws.includes("Following up an incident has no service for the director yet."));
 });

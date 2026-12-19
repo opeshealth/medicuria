@@ -71,7 +71,8 @@
                       "type": "string",
                       "maxLength": 8192
                     },
-                    "maxProperties": 32
+                    "maxProperties": 32,
+                    "description": "Operation inputs. observation.capture_numeric|text|categorical take observationId, code, unit, value, measuredAt and an optional device (the device the reading came from, at most 128 characters; a staff-entered reference, not a registry claim). When the facility setting 'Device readings must be verified' (V1061) is on, a capture with a device is held (409, quarantine reason DEVICE_READING_UNVERIFIED) until a different person releases it; the released item is re-entered once. When the setting cannot be read the capture is refused (DEVICE_SETTING_UNAVAILABLE) and nothing is recorded."
                   }
                 }
               }

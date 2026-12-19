@@ -273,7 +273,7 @@ test("the print preview listens for the browser's own print and records before t
  assert.equal((print.match(/recordAll\("PRINT",/g)??[]).length,2,"the button and the print event, nothing else");
  // The button records first, then opens the print window.
  const button=print.slice(print.indexOf("const print=async"));
- assert.ok(button.indexOf('recordAll("PRINT"')<button.indexOf("window.print()"));
+ assert.ok(button.indexOf("printWithRelease(")>0&&button.indexOf('recordAll("PRINT"')<button.indexOf("printWithRelease("));
 });
 
 // ---------- partial data ----------

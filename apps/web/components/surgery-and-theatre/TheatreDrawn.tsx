@@ -25,6 +25,7 @@ import {useNurseSheet} from "../nursing/NursePrintSheet";
 import type {CaseRow,ConfigRow,Details,Locale} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
+import {w13} from "../drawn-work/words13";
 import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,screenForState,type Phase} from "./theatre-data";
 
 const T={
@@ -192,7 +193,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {week.length>0&&<><h3>{t.week}</h3><div className="cx-row">{week.map(([d,n])=><span key={d} className="cx-cat"><b>{d}</b> · {n}</span>)}</div></>}
    </Card>
 
-   <Card id="th-missing" title={t.missing}>
+   <Card id="th-missing" title={w13(locale==="fr"?"fr":"en","Booked and not yet done")}>
     {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
    </Card>
 

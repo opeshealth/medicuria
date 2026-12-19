@@ -16,7 +16,8 @@ command={
  'required':['commandId','expectedRevision','operation','inputs'],
  'properties':{'commandId':ids,'expectedRevision':{'type':'integer','minimum':0},
    'operation':{'type':'string','pattern':'^(encounter|note|observation)\\.[a-z_]{2,60}$'},
-   'inputs':{'type':'object','additionalProperties':{'type':'string','maxLength':8192},'maxProperties':32}}
+   'inputs':{'type':'object','additionalProperties':{'type':'string','maxLength':8192},'maxProperties':32,
+    'description':"Operation inputs. observation.capture_numeric|text|categorical take observationId, code, unit, value, measuredAt and an optional device (the device the reading came from, at most 128 characters; a staff-entered reference, not a registry claim). When the facility setting 'Device readings must be verified' (V1061) is on, a capture with a device is held (409, quarantine reason DEVICE_READING_UNVERIFIED) until a different person releases it; the released item is re-entered once. When the setting cannot be read the capture is refused (DEVICE_SETTING_UNAVAILABLE) and nothing is recorded."}}
 }
 views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body). signer and signedAt are null until the note is signed; cosignPending is true while a requested countersignature is outstanding.'),('observations','get','Authorized bounded observation timeline; cursor-paged by afterId'),
  ('note-index','get','Authenticated, bounded note metadata index; confidential notes omitted without separate capability'),
@@ -28,13 +29,15 @@ obs_row={'id':ids,'code':{'type':'string','maxLength':128},'value':{'type':'stri
  'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS},
  'replaces':nullable_id,'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']},
  'interpretation':{'type':'string','enum':['UNAVAILABLE','NOT_EVALUATED','NO_CRITICAL_LIMIT_BREACHED','CRITICAL_LOW','CRITICAL_HIGH']}}
+# author is optional (older servers omit it), so it is listed in properties but not in required.
+obs_item=obj(dict(obs_row,author={'type':['string','null'],'format':'uuid','description':"Staff member who captured the reading (the drawn Observations 'By' column). Optional for older servers."}),list(obs_row))
 def ok(description,schema=None):
  r={'description':description}
  if schema:r['content']={'application/json':{'schema':schema}}
  return r
 ok200={
  'observations':ok('Authorized bounded observation timeline ordered by measurement time then id; nextCursor is the id of the last row when more rows exist, else null',
-   obj({'observations':{'type':'array','maxItems':100,'items':obj(obs_row)},'nextCursor':nullable_id})),
+   obj({'observations':{'type':'array','maxItems':100,'items':obs_item},'nextCursor':nullable_id})),
  'note-index':ok('Private note metadata only, no clinical body or unavailable confidential notes',
    obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
      'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**nullable_id,'description':'The note this one amends, or null'}})},'nextId':nullable_id})),

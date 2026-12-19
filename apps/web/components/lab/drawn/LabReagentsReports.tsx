@@ -27,6 +27,7 @@ import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLo
 import {pages as css} from "../lab-classes";
 import {LabPaperPreview} from "../LabPaperPreview";
 import "../lab-print.css";
+import {printWithRelease} from "../../print/print-release";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
 const STOCK_NEW="/workforce/stock-requests/new";
@@ -186,7 +187,7 @@ export function Reports({t}:{t:LabPageText}){
   document.body.dataset.labPrint="reports";
   const done=()=>{delete document.body.dataset.labPrint;setPrintedAt("");};
   window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>window.print());
+  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_STOCK_REPORT",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
  },[printedAt]);
  const totals=(data?.totals??{}) as Row;
@@ -204,8 +205,8 @@ export function Reports({t}:{t:LabPageText}){
     const list=byType.filter(r=>!section||s(r.specimenTypeCode)===section);
     return {note:t.repSectionNote,head:[t.repSpecimenType,t.repRequested,t.repReceived,t.repRejected,t.repMedian,t.repShare],
      rows:list.map(r=>[plainCode(s(r.specimenTypeCode),lang)||"—",num(r.requested),num(r.received),num(r.rejected),minutes(r.medianReceiptToReleaseMinutes,lang),total?Math.round(Number(r.requested)/total*100)+" %":"—"])};}
-   case 1:return {head:[t.cols.test,t.repOrdered,t.repEntered,t.repVerified,t.repAbnormal,lt.flags.CRITICAL],
-    rows:byTest.map(r=>[testNames(r.testCode),num(r.ordered),num(r.entered),num(r.verified),num(r.abnormal),num(r.critical)])};
+   case 1:return {head:[t.cols.test,t.repOrdered,t.repEntered,t.repVerified,t.repAbnormal,lt.flags.CRITICAL,t.repNotDone],
+    rows:byTest.map(r=>[testNames(r.testCode),num(r.ordered),num(r.entered),num(r.verified),num(r.abnormal),num(r.critical),num(r.notDone)])};
    case 2:return {head:[t.repPriority,t.repOrdered,t.repStageReqCollect,t.repStageCollectReceive,t.repStageReceiveResult,t.repStageResultVerify,t.repStageVerifyRelease,t.repStageTotal,t.repWithinTarget],
     rows:rows(data?.timeByPriority).map(r=>[plainCode(s(r.priority),lang),num(r.orders),minutes(r.requestToCollectMinutes,lang),minutes(r.collectToReceiveMinutes,lang),minutes(r.receiveToResultMinutes,lang),minutes(r.resultToVerifyMinutes,lang),minutes(r.verifyToReleaseMinutes,lang),minutes(r.totalMinutes,lang),r.withinTargetPct==null?"—":num(r.withinTargetPct)+" %"])};
    case 3:return {head:[t.repTime,lt.accession,t.repSpecimenType,t.repReason,t.repPatient,t.repRejectedBy,t.repCollectedAgain],
@@ -248,8 +249,8 @@ export function Reports({t}:{t:LabPageText}){
   <div className={css.bar} role="group" aria-label={t.repWindow}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>{setPeriod(p);}}>{t.periods[p]}</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
-   <button type="button" className={css.chip} disabled={!data} onClick={csv}><Download aria-hidden="true"/>{t.repCsv}</button>
+   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" title={t.print} onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!data} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
    {t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}

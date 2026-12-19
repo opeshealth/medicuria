@@ -171,7 +171,7 @@
     "screen": "apps/web/components/patient-portal/PatientPortal.tsx:395",
     "status": "partial",
     "backend": "POST threads, threads/{id}/...",
-    "note": "Write, reply, close save; file upload is Not connected: document store (PatientPortal.tsx:428); attachment references are saved",
+    "note": "Write, reply, close save; the staff desk thread lists and stores files in the operations document store (V1140, PortalStaffDesk.tsx, 19 Dec 2026, not browser-tested). Patient-side file upload is still Not connected (PatientPortal.tsx:428): a patient session cannot reach the operations service and needs a portal-core relay. Attachment references are saved.",
     "drawing": "20-patient-portal-staff-phone.html:657",
     "side": "portal"
   },
@@ -1249,7 +1249,7 @@
     "screen": "apps/web/components/patient-portal/",
     "status": "partial",
     "backend": "",
-    "note": "file upload: document store not connected; references saved",
+    "note": "Patient-side file upload still not connected (needs a portal-core relay to the operations document store, V1140); staff desk stores and lists thread files; references saved.",
     "side": "portal",
     "drawing": "20-patient-portal-staff-phone.html"
   },
@@ -1392,7 +1392,7 @@
     "screen": "apps/web/components/patient-portal/PortalProfile.tsx",
     "status": "partial",
     "backend": "",
-    "note": "consent toggles not connected; Ask to add a family member goes to Family access request",
+    "note": "Consent toggles saved (GET/POST /me/consents, V330 append-only, outbox event with subjectRef, consentCode, given). Enforced 2026-12-19: FAMILY_SHARING withdrawal refuses acting-for reads (403 consent_withdrawn, EN/FR text); CARE_TEAM_READ withdrawal flags and records the chart opening in clinical-core (never blocks; unset = allowed); SMS_MESSAGES withdrawal stops SMS in operations-core and keeps the message in the local inbox. Events reach both services through the portal outbox relay (off until configured). Wired in code; not yet proven in a signed-in browser or on PostgreSQL",
     "side": "portal",
     "drawing": "20-patient-portal-staff-phone.html:846"
   },
@@ -1425,7 +1425,7 @@
     "screen": "apps/web/components/patient-portal/PortalProfile.tsx",
     "status": "partial",
     "backend": "",
-    "note": "PIN change and open sessions belong to the sign-in service; not connected",
+    "note": "Change PIN sends a PIN_CHANGE desk request (V330); Open sessions lists the portal sign-in sessions it served (V331, hashed session id, device family, last use) and signs one out (later requests refused). Wired 2026-12-19 in code; not yet proven in a signed-in browser.",
     "side": "portal",
     "drawing": "20-patient-portal-staff-phone.html:846"
   },

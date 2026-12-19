@@ -27,7 +27,7 @@ public class WorklistService {
   " FROM medicuria_nutrition.patient_context pc"+
   " LEFT JOIN medicuria_nutrition.dietary_orders o ON o.patient_ref=pc.patient_ref AND o.status='APPROVED'"+
   " LEFT JOIN medicuria_nutrition.allergy_snapshots al ON al.patient_ref=pc.patient_ref AND al.withdrawal_state IS NULL"+
-  " LEFT JOIN LATERAL (SELECT f.ends_at,f.reason_code FROM medicuria_nutrition.fasting_instructions f WHERE f.patient_ref=pc.patient_ref"+
+  " LEFT JOIN LATERAL (SELECT f.ends_at,f.reason_code,f.instruction_ref,f.source_version,f.origin FROM medicuria_nutrition.fasting_instructions f WHERE f.patient_ref=pc.patient_ref"+
   "  AND f.status='ACTIVE' AND f.starts_at<=? AND (f.ends_at IS NULL OR f.ends_at>?) ORDER BY f.ends_at DESC NULLS FIRST LIMIT 1) fa ON true"+
   " LEFT JOIN LATERAL (SELECT ms.id,ms.status,ms.meal_type,ms.meal_date,ms.hold_reason,ms.updated_at FROM medicuria_nutrition.meal_services ms"+
   "  WHERE ms.patient_ref=pc.patient_ref AND ms.status<>'CANCELLED' ORDER BY ms.meal_date DESC,ms.updated_at DESC LIMIT 1) lm ON true"+
@@ -55,7 +55,7 @@ public class WorklistService {
    // The worklist needs the approved allergy freshness limit; without one it is refused with setting_not_approved.
    long staleBefore=FacilitySettings.governed(db,"allergy_max_age_hours")*3600;
    List<Object> args=new ArrayList<>(List.of(t,t));
-   StringBuilder w=new StringBuilder(" WHERE pc.admitted");
+   StringBuilder w=new StringBuilder(" WHERE pc.admitted AND NOT EXISTS(SELECT 1 FROM medicuria_nutrition.diet_closures dc WHERE dc.patient_ref=pc.patient_ref AND dc.identity_version>=pc.identity_version)");
    if(q.ward()!=null){w.append(" AND pc.ward_code=?");args.add(q.ward());}
    if(q.mealStatus()!=null){w.append(" AND lm.status=?");args.add(q.mealStatus());}
    if("NONE".equals(q.orderStatus()))w.append(" AND o.id IS NULL");else if(q.orderStatus()!=null)w.append(" AND o.status=?");
@@ -75,7 +75,7 @@ public class WorklistService {
     "o.id AS order_id,o.status AS order_status,o.diet_category,o.texture,o.restrictions,o.excluded_allergens,o.meal_timing,o.special_instructions,"+
     "o.version AS order_version,o.approved_at,o.effective_to,o.reconciled_allergy_version,"+
     "al.allergen_codes,al.no_known_allergies,al.source_version AS allergy_version,al.verified_at AS allergy_verified_at,"+
-    "fa.reason_code AS fasting_reason,fa.ends_at AS fasting_until,"+
+    "fa.reason_code AS fasting_reason,fa.ends_at AS fasting_until,fa.instruction_ref AS fasting_ref,fa.source_version AS fasting_version,fa.origin AS fasting_origin,"+
     "lm.id AS meal_id,lm.status AS meal_status,lm.meal_type,lm.meal_date,lm.hold_reason,lm.updated_at AS meal_updated_at,inc.n AS open_incidents,"+
     exc+" AS has_exception,count(*) OVER() AS total_count"+BASE+w+
     " ORDER BY "+String.format(SORTS.get(sortKey),dir)+" LIMIT ? OFFSET ?",ordered.toArray());
@@ -107,7 +107,7 @@ public class WorklistService {
    Map<String,Object> out=new LinkedHashMap<>(pc);
    out.put("orders",db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? ORDER BY created_at DESC,id LIMIT 20",patient));
    out.put("allergies",db.rows("SELECT allergen_codes,no_known_allergies,source_version,verified_at FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL",patient));
-   out.put("fasting",db.rows("SELECT instruction_ref,status,reason_code,starts_at,ends_at,source_version FROM medicuria_nutrition.fasting_instructions WHERE patient_ref=? ORDER BY starts_at DESC LIMIT 20",patient));
+   out.put("fasting",db.rows("SELECT instruction_ref,status,reason_code,starts_at,ends_at,source_version,origin FROM medicuria_nutrition.fasting_instructions WHERE patient_ref=? ORDER BY starts_at DESC LIMIT 20",patient));
    out.put("meals",db.rows("SELECT id,meal_date,meal_type,status,hold_reason,diet_category,texture,updated_at,version FROM medicuria_nutrition.meal_services WHERE patient_ref=? ORDER BY meal_date DESC,updated_at DESC LIMIT 30",patient));
    return out;
   });

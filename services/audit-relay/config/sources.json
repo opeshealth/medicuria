@@ -23,6 +23,7 @@
   {"key": "m15.blood", "service": "operations-core", "table": "medicuria_operations.blood_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m19.billing", "service": "operations-core", "table": "medicuria_operations.m19_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m36.devices", "service": "operations-core", "table": "medicuria_operations.m36_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "ops.governance", "service": "operations-core", "table": "medicuria_operations.gov_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m20.insurance", "service": "insurance-core", "table": "medicuria_insurance.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m17.specialty", "service": "specialty-core", "table": "medicuria_specialty.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m18.portal", "service": "portal-core", "table": "medicuria_portal.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},

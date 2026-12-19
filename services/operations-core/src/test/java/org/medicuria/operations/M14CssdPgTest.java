@@ -45,8 +45,8 @@ final class M14CssdPgTest {
   /** A set taken from DIRTY to PACKED. */
   String packedSet(){
    String id=(String)s.createSet(A(),cmd("name","Synthetic tray","pieces",12)).get("setId");
-   s.advanceSet(A(),UUID.fromString(id),cmd("to","CLEAN","expectedVersion",1));
-   s.advanceSet(A(),UUID.fromString(id),cmd("to","PACKED","expectedVersion",2,"countOk",true));
+   s.advanceSet(A(),UUID.fromString(id),cmd("to","CLEAN","expectedVersion",1,"method","MANUAL","cleanDry",true));
+   s.advanceSet(A(),UUID.fromString(id),cmd("to","PACKED","expectedVersion",2,"countOk",true,"piecesCounted",12,"indicatorPlaced",true));
    return id;
   }
   String startedCycle(String machine,String...sets){

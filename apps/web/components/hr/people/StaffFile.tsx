@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {CalendarPlus,DoorOpen,Pause,Pencil,Plus,Printer,RotateCcw} from "lucide-react";
+import {CalendarPlus,Check,DoorOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -122,6 +122,8 @@ export function StaffFile({id}:{id:string}){
  const staff=useLoaded<Staff>(`staff/${id}`,[tick]);
  const prof=useLoaded<Profile>(`staff/${id}/profile`,[tick]);
  const mine=useLoaded<any>("me/profile",[]);
+ // V737: the open grade or step proposal; a second person decides it (never the proposer or the person: the service refuses with approver_must_be_independent)
+ const gradeOpen=useLoaded<{proposed:{id:string;version:number;gradeCode:string;step:number;requestedBy?:string}|null}>(`staff/${id}/grade-assignments`,[tick]);
  const own=role==="self"||(!!mine.data?.employment&&[mine.data.employment.staffId,mine.data.employment.id].includes(id));
  const tabs=tabsFor(role,own);
  const requested=params.get("tab")??"overview";
@@ -132,6 +134,7 @@ export function StaffFile({id}:{id:string}){
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
  const reload=useCallback(()=>setTick(x=>x+1),[]);
  const staffAdmin=role==="officer"||role==="manager";
+ const gradeDecider=role==="payroll"||role==="manager"||role==="director";
 
  if(staff.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
  if(!s||tabs.length===0){
@@ -160,6 +163,11 @@ export function StaffFile({id}:{id:string}){
  };
  const transfer=()=>p.openForm(changeSpec("TRANSFER",t("Request a transfer","Demander un transfert"),[{k:"dept",label:t("New department","Nouveau service"),type:"dept",req:true},
   {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.title} · ${org?.departments.find(d=>d.id===x.departmentId)?.name??""}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
+ const proposal=gradeOpen.data?.proposed??null;
+ const decideGrade=(approve:boolean)=>{if(!proposal)return;p.openForm({title:approve?t("Approve grade change","Approuver le changement de grade"):t("Refuse grade change","Refuser le changement de grade"),
+  fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
+  note:t(`Proposed: grade ${proposal.gradeCode}, step ${proposal.step}. Someone other than the proposer and the person must decide.`,`Proposé : grade ${proposal.gradeCode}, échelon ${proposal.step}. Une autre personne que l’auteur et l’intéressé(e) doit décider.`),
+  run:(v,key)=>call("POST",`grade-assignments/${proposal.id}/decision`,{key,body:{expectedVersion:proposal.version,approve,note:approve?undefined:v.note?.trim()}}),onDone:reload});};
  const card=()=>p.openPreview({name:t("Staff card","Fiche individuelle"),no:s.staffNumber,title:t("STAFF CARD","FICHE INDIVIDUELLE"),body:<table><tbody>
   {[[t("Staff ID","Matricule"),s.staffNumber],[t("Name","Nom"),name],[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Hired","Embauché le"),fmtDate(s.hireDate,lang)],[t("Status","Statut"),st.l[lang==="fr"?1:0]]].map(r=><tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td></tr>)}</tbody></table>});
  const letter=(kind:"cert"|"attest")=>p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+s.staffNumber,
@@ -178,6 +186,9 @@ export function StaffFile({id}:{id:string}){
     {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
+    {gradeDecider&&!own&&proposal&&<>
+     <Btn kind="p" label={t(`Approve grade ${proposal.gradeCode} · ${proposal.step}`,`Approuver le grade ${proposal.gradeCode} · ${proposal.step}`)} icon={Check} onClick={()=>decideGrade(true)}/>
+     <Btn label={t("Refuse grade","Refuser le grade")} icon={X} onClick={()=>decideGrade(false)}/></>}
     {staffAdmin&&!own&&s.status!=="TERMINATED"&&<>
      {s.status==="SUSPENDED"?<Btn label={t("Reinstate","Réintégrer")} icon={RotateCcw} onClick={reinstate}/>:<Btn label={t("Suspend","Suspendre")} icon={Pause} onClick={suspend}/>}
      <Btn label={t("Start exit","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}

@@ -1644,6 +1644,65 @@
     }
    }
   },
+  "/api/v1/medication/orders/{orderId}/prescription": {
+   "get": {
+    "operationId": "get_orders_orderId_prescription",
+    "x-capability": "medication:release:read",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "orderId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "description": "The prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Read-only."
+   }
+  },
   "/api/v1/medication/release-tickets/{ticketId}/consume": {
    "post": {
     "operationId": "post_release_tickets_ticketId_consume",
@@ -2446,24 +2505,71 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object"
+         "type": "object",
+         "required": [
+          "status",
+          "contentVersion",
+          "pairs",
+          "overrideReasonCodes"
+         ],
+         "properties": {
+          "status": {
+           "type": "string",
+           "enum": [
+            "CONFIGURED",
+            "NOT_CONFIGURED"
+           ]
+          },
+          "contentVersion": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          },
+          "pairs": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "a": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "format": "uuid"
+              }
+             },
+             "b": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "format": "uuid"
+              }
+             },
+             "severity": {
+              "type": "string"
+             },
+             "code": {
+              "type": "string"
+             },
+             "action": {
+              "type": "string"
+             }
+            }
+           }
+          },
+          "overrideReasonCodes": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
         }
        }
       }
      }
     },
-    "parameters": [
-     {
-      "name": "orderId",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "description": "Drug-drug interaction screening of the order's current version against the patient's other AUTHORIZED/HELD orders, using only the hospital's ACTIVE M08_INTERACTION_CONTENT. status NOT_CONFIGURED means nothing was checked. Also returns the latest pharmacy review and the ACTIVE rule package's overrideReasonCodes (ruleOverrideReasonCodes).",
+    "description": "The hospital's ACTIVE M08_INTERACTION_CONTENT as a display list (MedicationJdbc.interactionList): status CONFIGURED or NOT_CONFIGURED, contentVersion, pairs (a, b ingredient id lists, severity, code, action) and overrideReasonCodes. With no ACTIVE content the status is NOT_CONFIGURED and pairs is empty (never read as \"no interactions\"). Read only; no order is screened.",
     "summary": "The ACTIVE approved interaction pair list for display (drawn pharmacy interaction list)"
    }
   },

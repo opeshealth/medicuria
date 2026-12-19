@@ -31,7 +31,10 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/medication-administration-policies/{v}/approve   checker, a different actor (medication:policy:approve)
  *   GET  /api/v1/clinical/medication-witness-requests                      "doses awaiting my witness": other people's valid checks that need a second person (medication:witness)
  *   GET  /api/v1/clinical/medication-dose-checks/{checkId}/witness          the checker's own check: has it been witnessed yet (medication:check)
+ *   GET  /api/v1/clinical/medication-correction-countersigns                 unwitnessed corrections nobody has countersigned (medication:read; V1060)
+ *   POST /api/v1/clinical/medication-correction-countersigns/{correctionId}  {commandId[,note]} countersign by a different person (medication:witness)
  *   GET  /api/v1/clinical/medication-administrations/{doseId}/correction-witnesses   unused CORRECTION attestations by other people (medication:correct)
+ *   GET  /api/v1/clinical/medication-administration-day-summary?from=&to=  doses recorded in a window of at most 48 h, counted by outcome and route (medication:read; drawing 3-nurse Reports)
  *   GET  /api/v1/clinical/medication-administration-pick-lists             identity methods and reason codes of the ACTIVE policy, with their reviewed wording (medication:read)
  */
 public final class DoseAdministrationHttpHandler implements HttpHandler {
@@ -43,8 +46,14 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
  private static final Pattern WORKLIST_QUERY=Pattern.compile("^(?:page=(0|[1-9][0-9]{0,3})(?:&size=([1-9][0-9]?|100))?|size=([1-9][0-9]?|100))$");
  static final String WITNESS_REQUESTS="/api/v1/clinical/medication-witness-requests",PICK_LISTS="/api/v1/clinical/medication-administration-pick-lists";
  private static final Pattern CHECK_WITNESS=Pattern.compile("^/api/v1/clinical/medication-dose-checks/("+U+")/witness$"),CORRECTION_WITNESSES=Pattern.compile("^/api/v1/clinical/medication-administrations/("+U+")/correction-witnesses$");
- private static boolean extra(String p){return WITNESS_REQUESTS.equals(p)||PICK_LISTS.equals(p)||CHECK_WITNESS.matcher(p).matches()||CORRECTION_WITNESSES.matcher(p).matches();}
- public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||WORKLIST.equals(rawPath)||extra(rawPath));}
+ /** Drawing 21: unwitnessed corrections waiting for a second person (GET), and the countersignature of one correction (POST, V1060). */
+ static final String COUNTERSIGNS="/api/v1/clinical/medication-correction-countersigns";
+ private static final Pattern COUNTERSIGN=Pattern.compile("^/api/v1/clinical/medication-correction-countersigns/("+U+")$");
+ /** Drawing 3-nurse Reports: doses recorded in one hospital day (the client sends the day's bounds), counted by outcome and by route. */
+ static final String DAY_SUMMARY="/api/v1/clinical/medication-administration-day-summary";
+ private static final Pattern DAY_QUERY=Pattern.compile("^from=([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z)&to=([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z)$");
+ private static boolean extra(String p){return WITNESS_REQUESTS.equals(p)||PICK_LISTS.equals(p)||COUNTERSIGNS.equals(p)||COUNTERSIGN.matcher(p).matches()||CHECK_WITNESS.matcher(p).matches()||CORRECTION_WITNESSES.matcher(p).matches();}
+ public static boolean handles(String rawPath){return rawPath!=null&&(ROUTE.matcher(rawPath).matches()||WORKLIST.equals(rawPath)||DAY_SUMMARY.equals(rawPath)||extra(rawPath));}
  private static final int MAX_BODY=8192;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;
  public DoseAdministrationHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate,DoseAdministrationPorts ports){
@@ -89,8 +98,14 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    var uri=x.getRequestURI();
    if(uri.getRawFragment()!=null||uri.getRawPath()==null){send(x,404,problem(404,"not_found"),rid);return;}
    boolean worklist=WORKLIST.equals(uri.getRawPath());
-   int page=0,size=25;
-   if(uri.getRawQuery()!=null){
+   boolean daySummary=DAY_SUMMARY.equals(uri.getRawPath());
+   int page=0,size=25;Instant dayFrom=null,dayTo=null;
+   if(daySummary){
+    var q=uri.getRawQuery()==null?null:DAY_QUERY.matcher(uri.getRawQuery());
+    if(q==null||!q.matches()){send(x,400,problem(400,"invalid_request"),rid);return;}
+    try{dayFrom=Instant.parse(q.group(1));dayTo=Instant.parse(q.group(2));}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}
+   }
+   else if(uri.getRawQuery()!=null){
     var q=worklist?WORKLIST_QUERY.matcher(uri.getRawQuery()):null;
     if(q==null){send(x,404,problem(404,"not_found"),rid);return;}
     if(!q.matches()){send(x,400,problem(400,"invalid_request"),rid);return;}
@@ -99,16 +114,20 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    }
    String path=uri.getRawPath();boolean other=extra(path);
    if(other&&uri.getRawQuery()!=null){send(x,404,problem(404,"not_found"),rid);return;}
-   var m=ROUTE.matcher(worklist||other?"/api/v1/clinical/medication-dose-checks":path);
+   var m=ROUTE.matcher(worklist||daySummary||other?"/api/v1/clinical/medication-dose-checks":path);
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod(),kind;UUID id=null;
    if(other){
-    var cw=CHECK_WITNESS.matcher(path);var cr=CORRECTION_WITNESSES.matcher(path);
-    String k=WITNESS_REQUESTS.equals(path)?"witness-requests":PICK_LISTS.equals(path)?"pick-lists":cw.matches()?"check-witness":"correction-witnesses";
-    if(cw.matches())id=UUID.fromString(cw.group(1));else if(cr.matches())id=UUID.fromString(cr.group(1));
-    kind=method.equals("GET")?k:"";
+    var cw=CHECK_WITNESS.matcher(path);var cr=CORRECTION_WITNESSES.matcher(path);var cs=COUNTERSIGN.matcher(path);
+    if(cs.matches()){id=UUID.fromString(cs.group(1));kind=method.equals("POST")?"countersign":"";}
+    else{
+     String k=WITNESS_REQUESTS.equals(path)?"witness-requests":PICK_LISTS.equals(path)?"pick-lists":COUNTERSIGNS.equals(path)?"countersign-queue":cw.matches()?"check-witness":"correction-witnesses";
+     if(cw.matches())id=UUID.fromString(cw.group(1));else if(cr.matches())id=UUID.fromString(cr.group(1));
+     kind=method.equals("GET")?k:"";
+    }
    }
    else if(worklist)kind=method.equals("GET")?"worklist":"";
+   else if(daySummary)kind=method.equals("GET")?"day-summary":"";
    else if(m.group(5)!=null){kind=m.group(6)!=null&&m.group(7)==null?(method.equals("GET")?"policy-draft":""):!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
    else if(m.group(1)!=null){id=UUID.fromString(m.group(1));kind=method.equals("GET")?"mar":"";}
    else if(m.group(2)!=null){kind=method.equals("POST")?m.group(2):"";}
@@ -140,8 +159,15 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    try{
     switch(kind){
      case "worklist"->send(x,200,SafetyJson.render(svc.worklist(a,page,size,now)),rid);
+     case "day-summary"->send(x,200,SafetyJson.render(svc.daySummary(a,dayFrom,dayTo,now)),rid);
      case "witness-requests"->send(x,200,SafetyJson.render(svc.witnessRequests(a,now)),rid);
      case "pick-lists"->send(x,200,SafetyJson.render(svc.pickLists(a,now)),rid);
+     case "countersign-queue"->send(x,200,SafetyJson.render(svc.correctionsAwaitingCountersign(a,now)),rid);
+     case "countersign"->{
+      allow(b,Set.of("commandId"),Set.of("note"));
+      var r=svc.countersign(a,uuid(b.get("commandId")),id,opt(b,"note"),now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("countersignId",r.countersignId().toString());o.put("correctionId",id.toString());o.put("replay",r.replayed());
+      send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "check-witness"->send(x,200,SafetyJson.render(svc.checkWitness(a,id,now)),rid);
      case "correction-witnesses"->send(x,200,SafetyJson.render(svc.correctionWitnesses(a,id,now)),rid);
      case "mar"->send(x,200,SafetyJson.render(svc.administrationRecord(a,id,now)),rid);

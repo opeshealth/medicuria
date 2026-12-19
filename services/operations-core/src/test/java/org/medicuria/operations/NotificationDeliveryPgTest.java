@@ -237,6 +237,40 @@ final class NotificationDeliveryPgTest {
   String body=sent.stream().filter(q->q.itemId().equals(good)).findFirst().orElseThrow().body();
   assertEquals("Ops alert ref "+good.toString().substring(0,4)+"-"+good.toString().substring(4,8)+" severity HIGH",body);
  }
+ @Test void portalSmsWithdrawalStopsTheSmsKeepsItInTheInboxAndUnsetMeansAllowed(){
+  ready();var rig=new Rig(null);
+  List<DispatchRequest> sent=Collections.synchronizedList(new ArrayList<>());
+  rig.behaviour=q->{sent.add(q);return new DispatchResult.Accepted("ok-"+q.itemId());};
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID withdrawn=UUID.randomUUID(),unset=UUID.randomUUID(),regiven=UUID.randomUUID();
+  for(UUID p:List.of(withdrawn,unset,regiven))reachable(facility,"patient:"+p);
+  java.time.OffsetDateTime t0=java.time.OffsetDateTime.parse("2026-12-19T08:00:00Z");
+  admin().update("INSERT INTO medicuria_operations.portal_sms_choices(event_id,cell_id,facility_id,subject_ref,given,chosen_at,received_by) VALUES(?,?,?,?,false,?,?)",
+   UUID.randomUUID(),cell,facility,withdrawn,t0,maker);
+  admin().update("INSERT INTO medicuria_operations.portal_sms_choices(event_id,cell_id,facility_id,subject_ref,given,chosen_at,received_by) VALUES(?,?,?,?,false,?,?)",
+   UUID.randomUUID(),cell,facility,regiven,t0,maker);
+  admin().update("INSERT INTO medicuria_operations.portal_sms_choices(event_id,cell_id,facility_id,subject_ref,given,chosen_at,received_by) VALUES(?,?,?,?,true,?,?)",
+   UUID.randomUUID(),cell,facility,regiven,t0.plusMinutes(5),maker);
+  UUID a=job(cell,facility,"sms","patient:"+withdrawn,"tpl-ops"),b=job(cell,facility,"sms","patient:"+unset,"tpl-ops"),c=job(cell,facility,"sms","patient:"+regiven,"tpl-ops");
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("portal_sms_withdrawn",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,a));
+  assertNotNull(admin().queryForObject("SELECT local_escalated_at FROM medicuria_operations.notification_jobs WHERE item_id=?",Object.class,a),"kept in the local inbox");
+  assertTrue(sent.stream().noneMatch(q->q.itemId().equals(a)));
+  assertEquals("SENT",state(b));assertEquals("SENT",state(c));
+ }
+ @Test void portalSmsChoiceRowsAreAppendOnly(){
+  ready();UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.portal_sms_choices(event_id,cell_id,facility_id,subject_ref,given,chosen_at,received_by) VALUES(?,?,?,?,false,clock_timestamp(),?)",
+   id,cell,facility,UUID.randomUUID(),maker);
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("UPDATE medicuria_operations.portal_sms_choices SET given=true WHERE event_id=?",id));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin().update("DELETE FROM medicuria_operations.portal_sms_choices WHERE event_id=?",id));
+ }
+ @Test void portalSubjectOnlyForPatientUuidRecipients(){
+  UUID p=UUID.randomUUID();
+  assertEquals(p,NotificationDeliveryService.portalSubject("patient:"+p));
+  assertNull(NotificationDeliveryService.portalSubject("patient:+237600000000"));
+  assertNull(NotificationDeliveryService.portalSubject("staff:"+p));
+ }
  @Test void rateLimitDefersWithoutBurningAttemptsAndDispatcherExceptionsAreTransient(){
   ready();var rig=new Rig(null);
   activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");

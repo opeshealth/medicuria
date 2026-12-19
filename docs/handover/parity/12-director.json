@@ -12,37 +12,37 @@
   "id": "12-002",
   "kind": "card",
   "drawn": "My work › Waiting for your decision",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:231",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: approvals inbox read"
  },
  {
   "id": "12-003",
   "kind": "card",
   "drawn": "My work › Patients by department this month",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:233",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics outpatient month"
  },
  {
   "id": "12-004",
   "kind": "card",
   "drawn": "My work › Needs attention",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:236",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): Needs attention lists statistics records to check, stock below the agreed level (M22 par levels), overdue actions and open complaints (governance); a source not read is named, never zero"
  },
  {
   "id": "12-005",
   "kind": "card",
   "drawn": "My work › Money, last 5 days",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:239",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: cashier daily closings, last 5 days"
  },
  {
   "id": "12-006",
@@ -67,9 +67,9 @@
   "kind": "table-column",
   "drawn": "My work › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): inbox requestedBy"
  },
  {
   "id": "12-009",
@@ -84,64 +84,64 @@
   "id": "12-010",
   "kind": "button",
   "drawn": "My work › Next approval",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:220",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: next inbox item"
  },
  {
   "id": "12-011",
   "kind": "button",
   "drawn": "My work › Announce to staff",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:221",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: announcement form saves (V1220)"
  },
  {
   "id": "12-012",
   "kind": "button",
   "drawn": "My work › Daily report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints statistics figures"
  },
  {
   "id": "12-013",
   "kind": "button",
   "drawn": "My work › Waiting for you",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:225",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: inbox count"
  },
  {
   "id": "12-014",
   "kind": "button",
   "drawn": "My work › Cash received yesterday 1 480 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-015",
   "kind": "button",
   "drawn": "My work › Beds occupied 74 /",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-016",
   "kind": "button",
   "drawn": "My work › Open safety matters",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:228",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: open incidents + emergency accesses to review"
  },
  {
   "id": "12-017",
@@ -211,9 +211,9 @@
   "kind": "table-column",
   "drawn": "Approvals › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): inbox requestedBy"
  },
  {
   "id": "12-025",
@@ -237,10 +237,10 @@
   "id": "12-027",
   "kind": "filter",
   "drawn": "Approvals › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-028",
@@ -291,10 +291,10 @@
   "id": "12-033",
   "kind": "button",
   "drawn": "Approvals › Print list",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints inbox list"
  },
  {
   "id": "12-034",
@@ -318,10 +318,10 @@
   "id": "12-036",
   "kind": "page",
   "drawn": "Money",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:37",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-037",
@@ -336,19 +336,19 @@
   "id": "12-038",
   "kind": "card",
   "drawn": "Money › Revenue by department",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:271",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics charges by department"
  },
  {
   "id": "12-039",
   "kind": "card",
   "drawn": "Money › Budget used this year",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:272",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: M21 office budgets"
  },
  {
   "id": "12-040",
@@ -373,63 +373,63 @@
   "kind": "table-column",
   "drawn": "Money › Paid out",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:270",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): paid out = refunds settled on the shift"
  },
  {
   "id": "12-043",
   "kind": "table-column",
   "drawn": "Money › Net",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:270",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): net = counted less float"
  },
  {
   "id": "12-044",
   "kind": "button",
   "drawn": "Money › Monthly finance summary",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:265",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints finance figures"
  },
  {
   "id": "12-045",
   "kind": "button",
   "drawn": "Money › Revenue this month 53 400 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-046",
   "kind": "button",
   "drawn": "Money › Cash and bank 31 400 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-047",
   "kind": "button",
   "drawn": "Money › Owed by insurers 12 600 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-048",
   "kind": "button",
   "drawn": "Money › Owed to suppliers 8 900 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-049",
@@ -444,55 +444,55 @@
   "id": "12-050",
   "kind": "page",
   "drawn": "Hospital activity",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:37",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-051",
   "kind": "card",
   "drawn": "Hospital activity › Bed occupancy by ward",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:287",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-052",
   "kind": "card",
   "drawn": "Hospital activity › Average wait (minutes)",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:288",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-053",
   "kind": "card",
   "drawn": "Hospital activity › Patients by sex",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:289",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-054",
   "kind": "button",
   "drawn": "Hospital activity › Activity report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints activity"
  },
  {
   "id": "12-055",
   "kind": "button",
   "drawn": "Hospital activity › Outpatients",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:194",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: tile + dialog"
  },
  {
   "id": "12-056",
@@ -507,10 +507,10 @@
   "id": "12-057",
   "kind": "button",
   "drawn": "Hospital activity › Admissions",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:278",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: tile + dialog"
  },
  {
   "id": "12-058",
@@ -579,10 +579,10 @@
   "id": "12-065",
   "kind": "filter",
   "drawn": "Departments › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-066",
@@ -606,10 +606,10 @@
   "id": "12-068",
   "kind": "button",
   "drawn": "Departments › Print list",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints department figures"
  },
  {
   "id": "12-069",
@@ -625,36 +625,36 @@
   "kind": "card",
   "drawn": "Staff › By department",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:310",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): HR staff-figures (audited read)"
  },
  {
   "id": "12-071",
   "kind": "card",
   "drawn": "Staff › Expiring in 90 days",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:310",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): HR staff-figures"
  },
  {
   "id": "12-072",
   "kind": "card",
   "drawn": "Staff › Absence this month",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:310",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): HR staff-figures"
  },
  {
   "id": "12-073",
   "kind": "button",
   "drawn": "Staff › Staff summary",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:308",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): Staff summary prints the HR figures read (employed, on duty, on leave, vacant, by department, absence, expiring); a figure not read prints Not read"
  },
  {
   "id": "12-074",
@@ -669,10 +669,10 @@
   "id": "12-075",
   "kind": "button",
   "drawn": "Staff › On duty now",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:309",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: HR on-duty read"
  },
  {
   "id": "12-076",
@@ -687,19 +687,19 @@
   "id": "12-077",
   "kind": "button",
   "drawn": "Staff › Posts vacant",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:309",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: HR establishment read"
  },
  {
   "id": "12-078",
   "kind": "page",
   "drawn": "Supplies",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:38",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-079",
@@ -714,10 +714,10 @@
   "id": "12-080",
   "kind": "card",
   "drawn": "Supplies › Purchases",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:318",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: M21 office orders with detail page"
  },
  {
   "id": "12-081",
@@ -769,9 +769,9 @@
   "kind": "table-column",
   "drawn": "Supplies › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): M21 office orders always carry askedBy (requisition created_by, ProcurementOfficeService.orders inner join); inbox items carry requestedBy (contract medicuria-director-governance-v1)"
  },
  {
   "id": "12-087",
@@ -786,10 +786,10 @@
   "id": "12-088",
   "kind": "button",
   "drawn": "Supplies › Ask stores",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:317",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: Ask stores saves a governance action"
  },
  {
   "id": "12-089",
@@ -822,10 +822,10 @@
   "id": "12-092",
   "kind": "page",
   "drawn": "Quality and safety",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:38",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-093",
@@ -849,19 +849,19 @@
   "id": "12-095",
   "kind": "card",
   "drawn": "Quality and safety › Emergency access to records",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:337",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: identity emergency-access overview (read)"
  },
  {
   "id": "12-096",
   "kind": "card",
   "drawn": "Quality and safety › Audit log, latest (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-097",
@@ -960,7 +960,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:192",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: incident is reported on the care-unit incident screen (link)"
  },
  {
   "id": "12-108",
@@ -1021,9 +1021,9 @@
   "kind": "page",
   "drawn": "Action follow-up",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:39",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-115",
@@ -1065,19 +1065,19 @@
   "id": "12-119",
   "kind": "filter",
   "drawn": "Action follow-up › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-120",
   "kind": "button",
   "drawn": "Action follow-up › New action",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:190",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-121",
@@ -1111,9 +1111,9 @@
   "kind": "button",
   "drawn": "Action follow-up › Mark done",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:191",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-125",
@@ -1129,9 +1129,9 @@
   "kind": "button",
   "drawn": "Action follow-up › Print list",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-127",
@@ -1147,9 +1147,9 @@
   "kind": "page",
   "drawn": "Announcements",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:39",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-129",
@@ -1164,10 +1164,10 @@
   "id": "12-130",
   "kind": "table-column",
   "drawn": "Announcements › To",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-131",
@@ -1183,36 +1183,36 @@
   "kind": "button",
   "drawn": "Announcements › New announcement",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:196",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-133",
   "kind": "button",
   "drawn": "Announcements › Print notice",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:352",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-134",
   "kind": "page",
   "drawn": "Delegation",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:39",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-135",
   "kind": "button",
   "drawn": "Delegation › Name an acting director",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:197",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-136",
@@ -1236,10 +1236,10 @@
   "id": "12-138",
   "kind": "card",
   "drawn": "Reports › Reports waiting to leave",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:379",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: V1221 outgoing reports"
  },
  {
   "id": "12-139",
@@ -1264,9 +1264,9 @@
   "kind": "table-column",
   "drawn": "Reports › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): Asked by = the report's createdBy, the person who prepared and asked for it to leave (contract requestedBy definition); the director never decides their own (database check V1221)"
  },
  {
   "id": "12-142",
@@ -1281,46 +1281,46 @@
   "id": "12-143",
   "kind": "button",
   "drawn": "Reports › Daily report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints daily"
  },
  {
   "id": "12-144",
   "kind": "button",
   "drawn": "Reports › Activity report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints activity"
  },
  {
   "id": "12-145",
   "kind": "button",
   "drawn": "Reports › Finance summary",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:265",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints finance figures"
  },
  {
   "id": "12-146",
   "kind": "button",
   "drawn": "Reports › Staff summary",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:308",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same print as Staff › Staff summary; HR figures read on the Reports page too"
  },
  {
   "id": "12-147",
   "kind": "button",
   "drawn": "Reports › Register of decisions",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:377",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): GET governance/decisions; round 3e: the print says when the HR decisions could not be read"
  },
  {
   "id": "12-148",
@@ -1356,7 +1356,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:387",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: settings read only here; changes on the facility settings screen"
  },
  {
   "id": "12-152",
@@ -1374,7 +1374,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:390",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-154",
@@ -1383,7 +1383,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:387",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-155",
@@ -1392,7 +1392,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:390",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-156",
@@ -1410,7 +1410,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:388",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-158",
@@ -1419,7 +1419,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:388",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-159",
@@ -1428,7 +1428,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:388",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-160",
@@ -1446,7 +1446,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:390",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-162",
@@ -1455,7 +1455,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:390",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-163",
@@ -1489,9 +1489,9 @@
   "kind": "page",
   "drawn": "Director’s account",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:40",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-167",
@@ -1515,10 +1515,10 @@
   "id": "12-169",
   "kind": "table-column",
   "drawn": "Director’s account › Amount (XAF)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-170",
@@ -1542,19 +1542,19 @@
   "id": "12-172",
   "kind": "filter",
   "drawn": "Director’s account › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-173",
   "kind": "button",
   "drawn": "Director’s account › Record an entry",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:198",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-174",
@@ -1570,9 +1570,9 @@
   "kind": "button",
   "drawn": "Director’s account › Waiting for a second person",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:364",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-176",
@@ -1597,9 +1597,9 @@
   "kind": "button",
   "drawn": "Director’s account › Print list",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-179",
@@ -1615,9 +1615,9 @@
   "kind": "state-chip",
   "drawn": "Director’s account › Waiting for a second person",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:364",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-181",
@@ -1713,19 +1713,19 @@
   "id": "12-191",
   "kind": "card",
   "drawn": "Help › Common tasks",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:398",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: help card"
  },
  {
   "id": "12-192",
   "kind": "page",
   "drawn": "My work › December payroll, #staff",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-193",
@@ -1749,10 +1749,10 @@
   "id": "12-195",
   "kind": "card",
   "drawn": "My work › December payroll, #staff › Attachments (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-196",
@@ -1786,9 +1786,9 @@
   "kind": "button",
   "drawn": "My work › December payroll, #staff › Ask for more",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request V1222 + M37 notice"
  },
  {
   "id": "12-200",
@@ -1812,10 +1812,10 @@
   "id": "12-202",
   "kind": "page",
   "drawn": "My work › Announcements",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:39",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-203",
@@ -1830,10 +1830,10 @@
   "id": "12-204",
   "kind": "table-column",
   "drawn": "My work › Announcements › To",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-205",
@@ -1848,19 +1848,19 @@
   "id": "12-206",
   "kind": "button",
   "drawn": "My work › Announcements › New announcement",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:196",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: announcement form saves"
  },
  {
   "id": "12-207",
   "kind": "button",
   "drawn": "My work › Announcements › Print notice",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:352",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints announcements"
  },
  {
   "id": "12-208",
@@ -1884,10 +1884,10 @@
   "id": "12-210",
   "kind": "card",
   "drawn": "My work › Reports › Reports waiting to leave",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:379",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: V1221 outgoing reports"
  },
  {
   "id": "12-211",
@@ -1912,9 +1912,9 @@
   "kind": "table-column",
   "drawn": "My work › Reports › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same"
  },
  {
   "id": "12-214",
@@ -1929,46 +1929,46 @@
   "id": "12-215",
   "kind": "button",
   "drawn": "My work › Reports › Daily report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints daily"
  },
  {
   "id": "12-216",
   "kind": "button",
   "drawn": "My work › Reports › Activity report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints activity"
  },
  {
   "id": "12-217",
   "kind": "button",
   "drawn": "My work › Reports › Finance summary",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:265",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints finance figures"
  },
  {
   "id": "12-218",
   "kind": "button",
   "drawn": "My work › Reports › Staff summary",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:308",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same"
  },
  {
   "id": "12-219",
   "kind": "button",
   "drawn": "My work › Reports › Register of decisions",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:377",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): GET governance/decisions"
  },
  {
   "id": "12-220",
@@ -2020,9 +2020,9 @@
   "kind": "table-column",
   "drawn": "My work › Approvals › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): inbox requestedBy"
  },
  {
   "id": "12-226",
@@ -2046,10 +2046,10 @@
   "id": "12-228",
   "kind": "filter",
   "drawn": "My work › Approvals › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-229",
@@ -2100,10 +2100,10 @@
   "id": "12-234",
   "kind": "button",
   "drawn": "My work › Approvals › Print list",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints inbox list"
  },
  {
   "id": "12-235",
@@ -2127,10 +2127,10 @@
   "id": "12-237",
   "kind": "page",
   "drawn": "My work › Money",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:37",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-238",
@@ -2145,19 +2145,19 @@
   "id": "12-239",
   "kind": "card",
   "drawn": "My work › Money › Revenue by department",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:271",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics charges by department"
  },
  {
   "id": "12-240",
   "kind": "card",
   "drawn": "My work › Money › Budget used this year",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:272",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: M21 office budgets"
  },
  {
   "id": "12-241",
@@ -2182,63 +2182,63 @@
   "kind": "table-column",
   "drawn": "My work › Money › Paid out",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:270",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): paid out from shift"
  },
  {
   "id": "12-244",
   "kind": "table-column",
   "drawn": "My work › Money › Net",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:270",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): net"
  },
  {
   "id": "12-245",
   "kind": "button",
   "drawn": "My work › Money › Monthly finance summary",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:265",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints finance figures"
  },
  {
   "id": "12-246",
   "kind": "button",
   "drawn": "My work › Money › Revenue this month 53 400 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-247",
   "kind": "button",
   "drawn": "My work › Money › Cash and bank 31 400 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-248",
   "kind": "button",
   "drawn": "My work › Money › Owed by insurers 12 600 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-249",
   "kind": "button",
   "drawn": "My work › Money › Owed to suppliers 8 900 000 XAF",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-250",
@@ -2253,55 +2253,55 @@
   "id": "12-251",
   "kind": "page",
   "drawn": "My work › Hospital activity",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:37",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-252",
   "kind": "card",
   "drawn": "My work › Hospital activity › Bed occupancy by ward",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:287",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-253",
   "kind": "card",
   "drawn": "My work › Hospital activity › Average wait (minutes)",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:288",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-254",
   "kind": "card",
   "drawn": "My work › Hospital activity › Patients by sex",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:289",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: statistics"
  },
  {
   "id": "12-255",
   "kind": "button",
   "drawn": "My work › Hospital activity › Activity report",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:58",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints activity"
  },
  {
   "id": "12-256",
   "kind": "button",
   "drawn": "My work › Hospital activity › Outpatients",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:194",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: tile + dialog"
  },
  {
   "id": "12-257",
@@ -2316,10 +2316,10 @@
   "id": "12-258",
   "kind": "button",
   "drawn": "My work › Hospital activity › Admissions",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:278",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: tile + dialog"
  },
  {
   "id": "12-259",
@@ -2334,10 +2334,10 @@
   "id": "12-260",
   "kind": "page",
   "drawn": "My work › Quality and safety",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:38",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-261",
@@ -2361,19 +2361,19 @@
   "id": "12-263",
   "kind": "card",
   "drawn": "My work › Quality and safety › Emergency access to records",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:337",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: identity emergency-access overview (read)"
  },
  {
   "id": "12-264",
   "kind": "card",
   "drawn": "My work › Quality and safety › Audit log, latest (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-265",
@@ -2472,7 +2472,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:192",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-276",
@@ -2532,10 +2532,10 @@
   "id": "12-282",
   "kind": "page",
   "drawn": "My work › Supplies",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:38",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: page"
  },
  {
   "id": "12-283",
@@ -2550,10 +2550,10 @@
   "id": "12-284",
   "kind": "card",
   "drawn": "My work › Supplies › Purchases",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:318",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: M21 office orders with detail page"
  },
  {
   "id": "12-285",
@@ -2605,9 +2605,9 @@
   "kind": "table-column",
   "drawn": "My work › Supplies › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same"
  },
  {
   "id": "12-291",
@@ -2622,10 +2622,10 @@
   "id": "12-292",
   "kind": "button",
   "drawn": "My work › Supplies › Ask stores",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:317",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: Ask stores saves a governance action"
  },
  {
   "id": "12-293",
@@ -2658,10 +2658,10 @@
   "id": "12-296",
   "kind": "page",
   "drawn": "Approvals › December payroll, #staff",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-297",
@@ -2685,10 +2685,10 @@
   "id": "12-299",
   "kind": "card",
   "drawn": "Approvals › December payroll, #staff › Attachments (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-300",
@@ -2722,9 +2722,9 @@
   "kind": "button",
   "drawn": "Approvals › December payroll, #staff › Ask for more",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request"
  },
  {
   "id": "12-304",
@@ -2748,10 +2748,10 @@
   "id": "12-306",
   "kind": "page",
   "drawn": "Money › Closing of #",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:262",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: closing detail from cashier shifts"
  },
  {
   "id": "12-307",
@@ -2766,10 +2766,10 @@
   "id": "12-308",
   "kind": "button",
   "drawn": "Money › Closing of # › Money",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:37",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: crumb back to Money"
  },
  {
   "id": "12-309",
@@ -2785,18 +2785,18 @@
   "kind": "page",
   "drawn": "Departments › Outpatients",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:194",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): a ward or clinic name in the Departments table opens its page; figures are the statistics rows broken down by that unit, for the chosen period"
  },
  {
   "id": "12-311",
   "kind": "card",
   "drawn": "Departments › Outpatients › This month",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:295",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same"
  },
  {
   "id": "12-312",
@@ -2847,28 +2847,28 @@
   "id": "12-317",
   "kind": "button",
   "drawn": "Departments › Outpatients › Give an action",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:294",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: Give an action saves (governance actions)"
  },
  {
   "id": "12-318",
   "kind": "button",
   "drawn": "Departments › Outpatients › Change head",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:199",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3f (2026-12-19): Change head saves through HR: POST /api/v1/hr/departments/{id}/head (m24:department_head_manage; V1520 department_head_changes; applied at once unless the setting department_head_two_person asks for a second person, who decides through /department-head-changes/{id}/decision with m24:staff_approve, never the proposer; audit and outbox in the same transaction). The page shows the head in force"
  },
  {
   "id": "12-319",
   "kind": "page",
   "drawn": "Supplies › Anaesthesia consumables, #months",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-320",
@@ -2892,10 +2892,10 @@
   "id": "12-322",
   "kind": "card",
   "drawn": "Supplies › Anaesthesia consumables, #months › Attachments (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-323",
@@ -2929,9 +2929,9 @@
   "kind": "button",
   "drawn": "Supplies › Anaesthesia consumables, #months › Ask for more",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request"
  },
  {
   "id": "12-327",
@@ -2955,10 +2955,10 @@
   "id": "12-329",
   "kind": "page",
   "drawn": "Quality and safety › Patient fall in ward B",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-330",
@@ -2982,10 +2982,10 @@
   "id": "12-332",
   "kind": "button",
   "drawn": "Quality and safety › Patient fall in ward B › Quality and safety",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:38",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: crumb"
  },
  {
   "id": "12-333",
@@ -3001,9 +3001,9 @@
   "kind": "button",
   "drawn": "Quality and safety › Patient fall in ward B › Close incident",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:328",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3f (2026-12-19): Close incident: POST /api/v1/clinical/incidents/{id}/close (incident:manage; V1120 append-only follow-up event, versioned by the incident revision, idempotent; nobody closes an incident they reported, Java and database guard; audit chain and outbox in the same transaction)"
  },
  {
   "id": "12-335",
@@ -3027,10 +3027,10 @@
   "id": "12-337",
   "kind": "page",
   "drawn": "Reports › Monthly activity report to the district",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-338",
@@ -3054,10 +3054,10 @@
   "id": "12-340",
   "kind": "card",
   "drawn": "Reports › Monthly activity report to the district › Attachments (sample)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-341",
@@ -3091,9 +3091,9 @@
   "kind": "button",
   "drawn": "Reports › Monthly activity report to the district › Ask for more",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request"
  },
  {
   "id": "12-345",
@@ -3117,10 +3117,10 @@
   "id": "12-347",
   "kind": "page",
   "drawn": "Director’s account › #",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-348",
@@ -3135,37 +3135,37 @@
   "id": "12-349",
   "kind": "card",
   "drawn": "Director’s account › # › Attachments",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:247",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: V1240 attachments"
  },
  {
   "id": "12-350",
   "kind": "card",
   "drawn": "Director’s account › # › History (added to, never edited)",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:361",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-351",
   "kind": "button",
   "drawn": "Director’s account › # › Director’s account",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:40",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-352",
   "kind": "button",
   "drawn": "Director’s account › # › Correct details",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:201",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-353",
@@ -3180,19 +3180,19 @@
   "id": "12-354",
   "kind": "button",
   "drawn": "Director’s account › # › Attach",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:202",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: V1240 attach"
  },
  {
   "id": "12-355",
   "kind": "state-chip",
   "drawn": "Director’s account › # › Waiting for a second person",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:364",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-356",
@@ -3226,9 +3226,9 @@
   "kind": "table-column",
   "drawn": "Supplies › Approvals › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): inbox requestedBy"
  },
  {
   "id": "12-360",
@@ -3252,10 +3252,10 @@
   "id": "12-362",
   "kind": "filter",
   "drawn": "Supplies › Approvals › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-363",
@@ -3306,10 +3306,10 @@
   "id": "12-368",
   "kind": "button",
   "drawn": "Supplies › Approvals › Print list",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints inbox list"
  },
  {
   "id": "12-369",
@@ -3361,9 +3361,9 @@
   "kind": "table-column",
   "drawn": "Reports › Approvals › Asked by",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:232",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3e (2026-12-19): same; approvals inbox items show requestedBy"
  },
  {
   "id": "12-375",
@@ -3387,10 +3387,10 @@
   "id": "12-377",
   "kind": "filter",
   "drawn": "Reports › Approvals › Sort As listed By name",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-378",
@@ -3441,10 +3441,10 @@
   "id": "12-383",
   "kind": "button",
   "drawn": "Reports › Approvals › Print list",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:253",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: prints inbox list"
  },
  {
   "id": "12-384",
@@ -3469,9 +3469,9 @@
   "kind": "form",
   "drawn": "New action",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:190",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-387",
@@ -3496,9 +3496,9 @@
   "kind": "form-field",
   "drawn": "New action › By when",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:190",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-390",
@@ -3507,7 +3507,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:192",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-391",
@@ -3516,7 +3516,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:193",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-392",
@@ -3543,7 +3543,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:194",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: same"
  },
  {
   "id": "12-395",
@@ -3552,7 +3552,7 @@
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:195",
   "status": "partial",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: review on the access review screen (link)"
  },
  {
   "id": "12-396",
@@ -3577,27 +3577,27 @@
   "kind": "form",
   "drawn": "Mark done",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:191",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-399",
   "kind": "form-field",
   "drawn": "Mark done › What was done",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:191",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-400",
   "kind": "form",
   "drawn": "New announcement",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:196",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-401",
@@ -3621,19 +3621,19 @@
   "id": "12-403",
   "kind": "form-field",
   "drawn": "New announcement › To",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-404",
   "kind": "form",
   "drawn": "Name an acting director",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:197",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-405",
@@ -3657,19 +3657,19 @@
   "id": "12-407",
   "kind": "form-field",
   "drawn": "Name an acting director › To",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-408",
   "kind": "form",
   "drawn": "Record an entry",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:198",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-409",
@@ -3693,10 +3693,10 @@
   "id": "12-411",
   "kind": "form-field",
   "drawn": "Record an entry › Amount (XAF)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-412",
@@ -3729,10 +3729,10 @@
   "id": "12-415",
   "kind": "form-field",
   "drawn": "Approve › Note (optional)",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:187",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: Approve saves to the owning module"
  },
  {
   "id": "12-416",
@@ -3757,36 +3757,36 @@
   "kind": "form",
   "drawn": "Ask for more information",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request"
  },
  {
   "id": "12-419",
   "kind": "form-field",
   "drawn": "Ask for more information › What you need",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:189",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3d (2026-12-19): info request"
  },
  {
   "id": "12-420",
   "kind": "form",
   "drawn": "Change head of department",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:199",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3f (2026-12-19): same as 12-318"
  },
  {
   "id": "12-421",
   "kind": "form-field",
   "drawn": "Change head of department › New head",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:199",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3f (2026-12-19): same; New head chosen from the HR staff directory (staff record id)"
  },
  {
   "id": "12-422",
@@ -3802,18 +3802,18 @@
   "kind": "form-field",
   "drawn": "Assign › Who follows it up",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:200",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3f (2026-12-19): Assign: POST /api/v1/clinical/incidents/{id}/assign (incident:manage; V1120, same rules); the incident page shows who follows it up"
  },
  {
   "id": "12-424",
   "kind": "form",
   "drawn": "Correct details",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:201",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-425",
@@ -3837,10 +3837,10 @@
   "id": "12-427",
   "kind": "form-field",
   "drawn": "Correct details › Amount (XAF)",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-428",
@@ -3865,18 +3865,18 @@
   "kind": "form-field",
   "drawn": "Correct details › Reason for the correction",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:201",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-431",
   "kind": "form",
   "drawn": "Attach a file",
-  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:202",
-  "status": "partial",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "review 2026-12-19: V1240 attach"
  },
  {
   "id": "12-432",
@@ -3901,125 +3901,125 @@
   "kind": "form-field",
   "drawn": "Confirm › I have checked this",
   "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx:203",
-  "status": "partial",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-435",
   "kind": "document",
   "drawn": "HÔPITAL PADRE PIO (from Approvals › Print list): Print, Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-436",
   "kind": "document",
   "drawn": "Revenue this month (from Money › Revenue this month 53 400 000 XAF): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-437",
   "kind": "document",
   "drawn": "Cash and bank (from Money › Cash and bank 31 400 000 XAF): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-438",
   "kind": "document",
   "drawn": "Owed by insurers (from Money › Owed by insurers 12 600 000 XAF): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-439",
   "kind": "document",
   "drawn": "Owed to suppliers (from Money › Owed to suppliers 8 900 000 XAF): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-440",
   "kind": "document",
   "drawn": "Outpatients (from Hospital activity › Outpatients 642): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-441",
   "kind": "document",
   "drawn": "Emergencies (from Hospital activity › Emergencies 231): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-442",
   "kind": "document",
   "drawn": "Admissions (from Hospital activity › Admissions 118): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-443",
   "kind": "document",
   "drawn": "Operations (from Hospital activity › Operations 46): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3b (2026-12-19): drawn label; money summary via M19 MoneyFigures, V1221 outgoing reports, V1240 attachments (director registers); Java and PG tests not run"
  },
  {
   "id": "12-444",
   "kind": "document",
   "drawn": "Employed (from Staff › Employed 71): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-445",
   "kind": "document",
   "drawn": "On duty now (from Staff › On duty now 38): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-446",
   "kind": "document",
   "drawn": "On leave today (from Staff › On leave today 6): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  },
  {
   "id": "12-447",
   "kind": "document",
   "drawn": "Posts vacant (from Staff › Posts vacant 3): Close",
-  "screen": null,
-  "status": "missing",
+  "screen": "apps/web/components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
   "backend": null,
-  "note": "heuristic label match; built = label rendered in a file with no \"Not connected\" panel; verify save path before quoting"
+  "note": "round 3 (2026-12-19): connected to operations-core governance V1220 / the inbox read; saves through the proxy; Java and PG test not yet run"
  }
 ]

@@ -49,6 +49,13 @@ public final class FacilitySettings {
    SettingSpec.codes("cash_bank_account_prefixes","Ledger account prefixes counted as cash and bank",
     "Préfixes des comptes du grand livre comptés comme caisse et banque",12,Set.of(),
     "52","Banks","Banques","57","Cash","Caisse"),
+   // Director's workspace (drawing 12-director, V1220): audiences of an announcement to staff, and whether an entry of the director's own
+   // account waits for a second person's confirmation. Extra approval off by default (shortest real path); the value is stamped on each entry.
+   SettingSpec.codes("director_announcement_audiences","Audiences an announcement to staff can be sent to","Destinataires possibles d'une annonce au personnel",40,Set.of(),
+    "ALL_STAFF","All staff","Tout le personnel","OPD","Outpatients","Consultations externes","ED","Emergency","Urgences","WRD","Wards","Hospitalisation","THR","Theatre","Bloc opératoire","MAT","Maternity","Maternité","LAB","Laboratory","Laboratoire","IMG","Imaging","Imagerie","PHA","Pharmacy","Pharmacie"),
+   SettingSpec.number("director_account_second_person","An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
+    "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("director_info_request_days","Days the requester has to answer the director's request for more information","Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",3,1,60),
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
@@ -138,6 +145,8 @@ public final class FacilitySettings {
    SettingSpec.number("match_tolerance_percent","Three-way match tolerance (percent of the order value)","Tolérance du rapprochement à trois (pour cent de la commande)",2,0,50),
    // Supplier delivery performance (drawn stock office reports): a delivery counts as on time when its first goods receipt is no later than
    // the due delivery date recorded on the order plus this many days of grace.
+   // Supplier contract state (drawn Contract filter, 2026-12-19): a valid contract ending within this many days is "ending soon".
+   SettingSpec.number("contract_ending_soon_days","Days before a supplier contract ends when it is listed as ending soon","Jours avant la fin d'un contrat fournisseur où il est signalé comme bientôt échu",60,0,365),
    SettingSpec.number("delivery_on_time_grace_days","Days after the due delivery date that a delivery still counts as on time","Jours après la date de livraison prévue pendant lesquels une livraison compte encore à temps",0,0,60),
    // Drawn procurement forms (V980): approvals are made by a second person unless the hospital allows one person (stamped on each row).
    SettingSpec.number("procurement_forms_single_person_allowed","One person may record and approve the same procurement form (1 = yes, 0 = no: a second person approves)",
@@ -217,7 +226,10 @@ public final class FacilitySettings {
     "ESCALATION","Escalation","Escalade","OTHER","Other","Autre"),
    // Drawn transport registers (TransportRegisterService, V920): may one person take a second-person step (default 0 = no, four eyes).
    SettingSpec.number("register_single_person_allowed","One person may take the second-person steps of the drawn transport registers (1 = yes, 0 = no)",
-    "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1)));
+    "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1),
+   // Drawing 17 settings: when a hospital sets this to 1, a dispatch (assign a1) needs the vehicle check reference (default 0 = off; V1270 stamps it on the step).
+   SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch (1 = yes, 0 = no)",
+    "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -232,6 +244,18 @@ public final class FacilitySettings {
    // there), a set holds 1 to 500 pieces (the database keeps 500 as its ceiling), a recorded consent is valid 30 days (common hospital practice).
    SettingSpec.number("theatre_list_start_minutes","Minutes after midnight at which theatre lists start","Minutes après minuit du début du programme opératoire",450,0,1439),
    SettingSpec.number("cssd_set_max_pieces","Most pieces an instrument set may hold","Nombre maximal de pièces d'une boîte",500,1,500),
+   // Drawn "A second person approves" (V1070): 1 = every M14 setting change is proposed and decided by another holder of m14:configure.
+   // An extra approval, so off by default (owner rule: extra approvals default to OFF).
+   SettingSpec.number("settings_second_person","Theatre settings change only after a second person approves (1 = yes, 0 = no)",
+    "Les paramètres du bloc ne changent qu'après approbation d'une seconde personne (1 = oui, 0 = non)",0,0,1),
+   // Drawn settings rows (V1072/V1073), industry-standard defaults: 30 minutes between two cases in a room (room turnover), Aldrete 9 of 10
+   // to leave recovery, an emergency consent exception confirmed by a second person within 24 hours, and the case team roles offered.
+   SettingSpec.number("theatre_turnover_minutes","Minutes kept free in a room between two cases","Minutes libres dans une salle entre deux interventions",30,0,240),
+   SettingSpec.number("theatre_recovery_score_to_leave","Aldrete score (0 to 10) needed to leave recovery","Score d'Aldrete (0 à 10) nécessaire pour quitter le réveil",9,0,10),
+   SettingSpec.number("theatre_consent_exception_confirm_hours","Hours within which a second person confirms an emergency consent exception",
+    "Heures dans lesquelles une seconde personne confirme une exception de consentement en urgence",24,1,168),
+   SettingSpec.codes("theatre_team_roles","Roles offered when the case team is named","Rôles proposés pour l'équipe de l'intervention",40,Set.of("SCRUB_NURSE","CIRCULATING_NURSE"),
+    "SCRUB_NURSE","Scrub nurse","Instrumentiste","CIRCULATING_NURSE","Circulating nurse","Circulant","ASSISTANT","Assistant","Assistant"),
    SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
    // Theatre case incidents (M14CaseRecordsService, V539): the kinds offered in "Report an incident". OTHER stays so any event can be reported.
    SettingSpec.codes("theatre_incident_kinds","Kinds of incident offered when one is reported on a theatre case","Types d'incident proposés lors d'un signalement sur une intervention",40,Set.of("OTHER"),
@@ -251,12 +275,34 @@ public final class FacilitySettings {
    SettingSpec.number("blood_expiry_warning_days","Days before expiry a unit is flagged","Jours avant péremption pour l'alerte",7,1,42),
    SettingSpec.number("blood_reservation_hold_hours","Hours a crossmatched reservation is kept","Heures de conservation d'une réservation",24,1,168),
    SettingSpec.codes("blood_screening_tests_required","Screening tests every unit needs before release","Tests de dépistage requis avant libération",40,Set.of(),
-    "HIV","HIV 1 and 2","VIH 1 et 2","HBSAG","Hepatitis B surface antigen","Antigène HBs","HCV","Hepatitis C","Hépatite C","SYPHILIS","Syphilis","Syphilis")));
+    "HIV","HIV 1 and 2","VIH 1 et 2","HBSAG","Hepatitis B surface antigen","Antigène HBs","HCV","Hepatitis C","Hépatite C","SYPHILIS","Syphilis","Syphilis"),
+   // Shelf life by product (BloodStore.receive, V1260): used only when a unit is received without an expiry date (drawn "Receive a unit").
+   // Defaults: whole blood in CPDA-1 35 days, red cells in SAGM 42 days, frozen plasma 365 days, platelets 5 days (WHO / AABB Technical Manual).
+   SettingSpec.number("blood_shelf_life_days_whole_blood","Shelf life of whole blood, in days from collection","Durée de conservation du sang total, en jours après prélèvement",35,1,60),
+   SettingSpec.number("blood_shelf_life_days_red_cells","Shelf life of red cells, in days from collection","Durée de conservation des globules rouges, en jours après prélèvement",42,1,60),
+   SettingSpec.number("blood_shelf_life_days_plasma","Shelf life of frozen plasma, in days from collection","Durée de conservation du plasma congelé, en jours après prélèvement",365,1,1095),
+   // Transfusion consent before a blood request (BloodRequestStore.create, V1261): 1 = required (WHO / AABB informed consent for transfusion), 0 = not checked.
+   SettingSpec.number("blood_request_consent_required","Recorded transfusion consent is required before blood is requested (1 = yes, 0 = no)","Consentement transfusionnel enregistré exigé avant une demande de sang (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("blood_shelf_life_days_platelets","Shelf life of platelets, in days from collection","Durée de conservation des plaquettes, en jours après prélèvement",5,1,7)));
   m.put("M27",List.of(
    SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120),
    // Drawn mortuary registers (MortuaryRegisterStore, V940): drawing 16 settings "Cold places" and "Daily storage fee".
    SettingSpec.number("cold_places","Cold places in the mortuary (an intake is refused when all are taken)","Cases froides de la morgue (admission refusée quand toutes sont occupées)",6,1,500),
    SettingSpec.number("daily_storage_fee","Daily storage fee (hospital currency), stamped on a release","Frais journaliers de conservation (monnaie de l’hôpital), inscrits sur la sortie",5000,0,10_000_000)));
+  // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
+  m.put("M31",List.of(
+   SettingSpec.number("admin_attachment_max_bytes","Largest file, in bytes, that can be attached to an administration record",
+    "Taille maximale, en octets, d'un fichier joint à un enregistrement d'administration",5_242_880,1024,20_971_520),
+   // Drawing 15 steps drawn for a second person (AdminStepStore, V1241): the person differs from the previous step's when 1. Off by default (extra approvals off).
+   SettingSpec.number("admin_step_second_person","A second person confirms each drawn administration step marked for a second person (for example Migration done) (1 = yes, 0 = no)",
+    "Une seconde personne confirme chaque étape d'administration dessinée pour une seconde personne (par exemple Migration terminée) (1 = oui, 0 = non)",0,0,1),
+   // Document store (DocumentStore, V1140; owner decision 19 Dec 2026): files kept on the hospital's backup server or drive. Both values are
+   // stamped on each row; the ceiling keeps the base64 body under the JSON reader's 20 million character string limit. A media type code is the type in capitals with its "/" written as the first "_" (IMAGE_JPEG = image/jpeg).
+   SettingSpec.number("document_store_max_bytes","Largest image or attachment, in bytes, kept in the document store",
+    "Taille maximale, en octets, d'une image ou d'une pièce jointe conservée dans le stockage des documents",10_485_760,1024,14_680_064),
+   SettingSpec.codes("document_store_media_types","File types accepted by the document store","Types de fichiers acceptés par le stockage des documents",40,Set.of(),
+    "IMAGE_JPEG","JPEG image","Image JPEG","IMAGE_PNG","PNG image","Image PNG","IMAGE_WEBP","WebP image","Image WebP",
+    "APPLICATION_PDF","PDF document","Document PDF","APPLICATION_DICOM","DICOM file (stored only, not viewed)","Fichier DICOM (conservé seulement, non affiché)")));
   return Collections.unmodifiableMap(m);
  }
  public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
@@ -320,8 +366,8 @@ public final class FacilitySettings {
   }
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(editPermission(module)));
-  if(hasTwoPerson(module)){
-   m.put("twoPerson",true);
+  if(hasTwoPerson(module)||secondPersonOn(a,module)){
+   m.put("twoPerson",secondPersonOn(a,module)||hasTwoPerson(module));
    m.put("proposals",jdbc.queryForList("SELECT proposal_id AS \"proposalId\",setting_key AS \"key\",base_version AS \"baseVersion\",value::text AS \"value\",reason,"+
     "proposed_by AS \"proposedBy\",proposed_at AS \"proposedAt\",status,decided_by AS \"decidedBy\",decision_note AS \"decisionNote\",decided_at AS \"decidedAt\" "+
     "FROM medicuria_operations.facility_setting_proposals WHERE cell_id=? AND facility_id=? AND module_id=? ORDER BY proposed_at DESC LIMIT 50",a.cell(),a.facility(),module)
@@ -332,8 +378,15 @@ public final class FacilitySettings {
  /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
  static final Set<String> TWO_PERSON=Set.of("M15");
  /** Single settings of other modules that also change only with a second person (module/key). */
- static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed");
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/vehicle_check_before_dispatch");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
+ /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
+ static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");
+ private boolean secondPersonOn(OperationWorkflow.Actor a,String module){
+  if(!SECOND_PERSON_SETTING.contains(module))return false;
+  Object v=stored(jdbc,a.cell(),a.facility(),module,"settings_second_person");
+  return v instanceof Number n&&n.longValue()==1;
+ }
  static boolean hasTwoPerson(String module){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.stream().anyMatch(k->k.startsWith(module+"/"));}
  public record ProposalDecision(Boolean approve,String note,UUID commandId){}
  private Map<String,Object> propose(OperationWorkflow.Actor a,String module,String key,Change c,String encoded,String reason){
@@ -362,7 +415,7 @@ public final class FacilitySettings {
  }
  /** Approve or reject a proposed change. Never by the proposer; approval applies the value and writes the history in the same transaction. */
  public Map<String,Object> decide(OperationWorkflow.Actor a,String module,UUID proposalId,ProposalDecision d){
-  if(module==null||!hasTwoPerson(module))throw new WorkflowViolation("not_found");
+  if(module==null||!(hasTwoPerson(module)||SECOND_PERSON_SETTING.contains(module)))throw new WorkflowViolation("not_found");
   a.require(editPermission(module));
   if(d==null||d.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(d.approve()==null)throw new WorkflowViolation("invalid_setting_value");
@@ -410,7 +463,7 @@ public final class FacilitySettings {
   Object value;
   try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
   String encoded=json.writeValueAsString(value);
-  if(twoPerson(module,key))return propose(a,module,key,c,encoded,reason);
+  if(twoPerson(module,key)||store.scoped(a,()->secondPersonOn(a,module)))return propose(a,module,key,c,encoded,reason);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
    var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",

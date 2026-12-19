@@ -108,10 +108,12 @@ public final class TransportRegisterService {
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
    boolean single=singlePersonAllowed||FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1;
    if(second&&!single&&(a.actor().equals(creator)||a.actor().equals(previous)))throw new WorkflowViolation("decider_must_be_independent");
+   boolean check=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_before_dispatch")==1;
+   if(check&&"assign".equals(sc)&&"a1".equals(r.step())&&(note==null||note.length()<3))throw new WorkflowViolation("vehicle_check_required");
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
    jdbc.update("UPDATE "+S+"cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",to,v,a.actor(),a.cell(),a.facility(),id);
-   jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version)"
-    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,note,v);
+   jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,vehicle_check_required)"
+    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,note,v,check);
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_"+r.step().toUpperCase(Locale.ROOT),r.commandId(),"case|"+id+"|"+v+"|"+to);
    return one(a,id);
   });

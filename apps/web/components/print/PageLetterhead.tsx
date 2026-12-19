@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PrintFooter,PrintLetterhead,usePrintLetterhead} from "./Letterhead";
+import {installPagePrintReleases} from "./print-release";
 
 /**
  * Drawing 0 (0-letterhead.html) on every page printed with the browser's own print (window.print()) that does not build its own paper.
@@ -15,6 +16,8 @@ export function PageLetterhead({part}:{part:"head"|"foot"}){
  const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
  const model=usePrintLetterhead(l);
  const [at,setAt]=useState<string|null>(null);
+ // The page's own print buttons record a print release first, so this footer shows a copy number (print-release.ts).
+ useEffect(()=>{installPagePrintReleases();},[]);
  useEffect(()=>{const on=()=>setAt(new Date().toISOString());window.addEventListener("beforeprint",on);return()=>window.removeEventListener("beforeprint",on);},[]);
  return part==="head"?<>
   <style data-page-letterhead="">{CSS}</style>

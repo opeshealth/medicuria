@@ -519,16 +519,16 @@
   "screen": "apps/web/components/hr/pay/",
   "status": "partial",
   "backend": null,
-  "note": "records are never edited; correction is a new row (by design)"
+  "note": "records are never edited; correction is a new row (by design) | 2026-12-19 round 3: unchanged by design (no edit of pay records; print/export client-side). CNPS and CAC rates are now governed facility settings with no shipped value; unset rates print \"to be set by the hospital\"."
  },
  {
   "id": "11-059",
   "kind": "dialog",
   "drawn": "ACT.r_attach",
   "screen": "apps/web/components/hr/pay/",
-  "status": "missing",
-  "backend": null,
-  "note": "no attachment store in hr-payroll-core"
+  "status": "built",
+  "backend": "V1500 GET/POST /api/v1/hr/pay-attachments/{register}/{ref}, GET .../{id}/file",
+  "note": "add-only; advances, part-month, settlements, pay questions; components/hr/pay/Attachments.tsx"
  },
  {
   "id": "11-060",
@@ -537,7 +537,7 @@
   "screen": "apps/web/components/hr/pay/",
   "status": "partial",
   "backend": null,
-  "note": "export/print client-side"
+  "note": "export/print client-side | 2026-12-19 round 3: unchanged by design (no edit of pay records; print/export client-side). CNPS and CAC rates are now governed facility settings with no shipped value; unset rates print \"to be set by the hospital\"."
  },
  {
   "id": "11-061",

@@ -1,4 +1,4 @@
 /* Overrides after the drawing's own sheet (AGENTS section 6): Lucide icons at one size, row controls 32px on desktop and 48px on a phone. */
 .ico{width:16px;height:16px;flex:none}
-.rowBtn{min-height:32px}
+.rowBtn{min-height:var(--control-height-row)}
 @media (max-width:600px){.rowBtn{min-height:48px}}

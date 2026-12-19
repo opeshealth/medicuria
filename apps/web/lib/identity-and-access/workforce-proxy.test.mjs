@@ -36,3 +36,14 @@ test("job changes carry role codes; decisions carry a boolean; roles carry a cod
   const role = formBody("/internal/workforce/roles", {commandId: id, roleCode: "midwife", name: "Midwife", permissions: "Deliveries", scope: "Department"}, me);
   assert.equal(role.form.get("role_code"), "midwife");
 });
+
+test("device block (V431): only BLOCK or UNBLOCK of a named person's device, with a reason; never the caller's identity from the body", () => {
+  assert.equal(target("POST", ["devices", "block"]), "/internal/workforce/devices/block");
+  assert.equal(target("GET", ["devices", "block"]), null);
+  const ok = formBody("/internal/workforce/devices/block", {commandId: id, kind: "BLOCK", ownerRef: id, reason: "Phone reported lost"}, me);
+  assert.equal(ok.form.get("owner_ref"), id);
+  assert.equal(ok.form.get("kind"), "BLOCK");
+  assert.deepEqual(formBody("/internal/workforce/devices/block", {commandId: id, kind: "WIPE", ownerRef: id, reason: "Phone lost"}, me), {error: "invalid_request"});
+  assert.deepEqual(formBody("/internal/workforce/devices/block", {commandId: id, kind: "BLOCK", ownerRef: id, reason: "x"}, me), {error: "invalid_request"});
+  assert.deepEqual(formBody("/internal/workforce/devices/block", {commandId: id, kind: "BLOCK", ownerRef: id, reason: "Phone lost", actor_ref: id}, me), {error: "forbidden_field"});
+});

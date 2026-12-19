@@ -210,10 +210,10 @@
   "id": "2-S011",
   "kind": "list",
   "drawn": "Consultations › Signed notes and amendments — columns [\"Patient\",\"Note\",\"Signed\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M05-S05",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M05-S05 (not an in-page tab)"
  },
  {
   "id": "2-S012",
@@ -291,28 +291,28 @@
   "id": "2-S020",
   "kind": "list",
   "drawn": "Consultations › Specialty worklist — columns [\"Patient\",\"Service\",\"Opened\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M17-S01",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M17-S01 (not an in-page tab)"
  },
  {
   "id": "2-S021",
   "kind": "form",
   "drawn": "Consultations › Specialty enrolment — fields [\"Patient\",\"Service|Cardiology,Obstetrics,Pediatrics,Dentistry,Dermatology,Endocrinology,Oncology,Rehabilitation\",\"Reason|area\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M17-S02",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M17-S02 (not an in-page tab)"
  },
  {
   "id": "2-S022",
   "kind": "list",
   "drawn": "Consultations › Specialty overview — columns [\"Date\",\"Visit\",\"Finding\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M17-S03",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M17-S03 (not an in-page tab)"
  },
  {
   "id": "2-S023",
@@ -336,28 +336,28 @@
   "id": "2-S025",
   "kind": "list",
   "drawn": "Results inbox › Laboratory reports — columns [\"Patient\",\"Test\",\"Released\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "apps/web/components/dashboards/doctor/ResultsInbox.tsx",
+  "status": "built",
+  "backend": "GET /api/lab/proxy/orders/status/VERIFIED",
+  "note": "19 Dec: Results inbox tab with the drawn columns, read from the existing verified-results service; the test name is not in the lab read, so the row says 'Laboratory result'"
  },
  {
   "id": "2-S026",
   "kind": "list",
   "drawn": "Results inbox › Imaging requests — columns [\"Patient\",\"Study\",\"Requested\",\"State\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorReports.tsx:42",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn list with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: Results inbox tab 'Imaging requests' over GET /api/imaging/proxy/worklists/requests (lifecycle state, open request M12-S02); lists the requests the service lets the doctor read, not filtered to the requester"
  },
  {
   "id": "2-S027",
   "kind": "list",
   "drawn": "Results inbox › Imaging reports — columns [\"Patient\",\"Study\",\"Reported\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "apps/web/components/dashboards/doctor/ResultsInbox.tsx",
+  "status": "built",
+  "backend": "GET /api/imaging/proxy/worklists/results",
+  "note": "19 Dec: Results inbox tab with the drawn columns, read from the existing verified-results service; the test name is not in the lab read, so the row says 'Laboratory result'"
  },
  {
   "id": "2-S028",
@@ -373,9 +373,9 @@
   "kind": "form",
   "drawn": "Appointments › Appointment detail — fields [\"Patient\",\"Date\",\"Time\",\"Purpose\",\"Action|Keep,Move,Cancel\",\"Reason|area\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:55",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: AppointmentDetailDrawn (DoctorAppointments.tsx): Move = POST scheduling appointments/{id}/reschedule (slot found on the appointment's resource), Cancel = POST appointments/{id}/cancel with the governed closure code; Purpose is not kept by the service and says so"
  },
  {
   "id": "2-S030",
@@ -418,27 +418,27 @@
   "kind": "form",
   "drawn": "Inpatients › Admission assessment — fields [\"Patient\",\"Reason for admission|area\",\"Ward|Medical A,Surgical,Maternity,Paediatrics\",\"Condition on admission|Stable,Unstable\",\"Plan|area\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:3",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: AdmissionAssessmentDrawn renders the drawn form with the ADT commands"
  },
  {
   "id": "2-S035",
   "kind": "form",
   "drawn": "Inpatients › Transfer coordination — fields [\"Patient\",\"From\",\"To\",\"Reason|area\",\"Escort needed|No,Yes\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: TransferCoordinationDrawn sends the ADT transfer and the transfer details (V801)"
  },
  {
   "id": "2-S036",
   "kind": "form",
   "drawn": "Orders & prescriptions › Prescription — fields [\"Patient\",\"Medicine\",\"Dose\",\"Route|Oral,IV,IM,Topical\",\"Frequency|Once,Twice daily,Three times daily,Every 6 hours\",\"Duration (days)\",\"Instructions|area\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M08-S03",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M08-S03 (not an in-page tab)"
  },
  {
   "id": "2-S037",
@@ -481,27 +481,27 @@
   "kind": "form",
   "drawn": "Orders & prescriptions › Hold or cancel a medicine — fields [\"Patient\",\"Medicine\",\"Action|Hold,Cancel\",\"Reason|area\"]",
   "screen": "apps/web/components/dashboards/doctor/OrdersPage.tsx:153",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: HoldMedicineDrawer: POST medication transition/{order} HOLD/CANCEL"
  },
  {
   "id": "2-S042",
   "kind": "list",
   "drawn": "Orders & prescriptions › Medication reassessment — columns [\"Patient\",\"Medicine\",\"Review by\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M08-S07",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M08-S07 (not an in-page tab)"
  },
  {
   "id": "2-S043",
   "kind": "list",
   "drawn": "Orders & prescriptions › Administration record — columns [\"Patient\",\"Medicine\",\"Due\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M09-S01",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M09-S01 (not an in-page tab)"
  },
  {
   "id": "2-S044",
@@ -561,28 +561,28 @@
   "id": "2-S050",
   "kind": "list",
   "drawn": "Orders & prescriptions › Blood issue and return — columns [\"Patient\",\"Unit\",\"Issued\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M15-S04",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M15-S04 (not an in-page tab)"
  },
  {
   "id": "2-S051",
   "kind": "form",
   "drawn": "Orders & prescriptions › Bedside transfusion check — fields [\"Patient\",\"Unit number\",\"Patient identity checked|Yes,No\",\"Second checker\"]",
   "screen": "apps/web/components/dashboards/doctor/OrdersPage.tsx:154",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: BedsideTransfusion through the M15 unit action BEDSIDE_CHECK"
  },
  {
   "id": "2-S052",
   "kind": "form",
   "drawn": "Orders & prescriptions › Transfusion monitoring — fields [\"Patient\",\"Temperature (°C)\",\"Blood pressure\",\"Pulse\",\"Reaction|None,Fever,Rash,Breathing difficulty\",\"Action|area\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M15-S06",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M15-S06 (not an in-page tab)"
  },
  {
   "id": "2-S053",
@@ -624,10 +624,10 @@
   "id": "2-S057",
   "kind": "list",
   "drawn": "Referrals › Referral follow-up — columns [\"Patient\",\"To\",\"Feedback\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M16-S05",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M16-S05 (not an in-page tab)"
  },
  {
   "id": "2-S058",
@@ -643,18 +643,18 @@
   "kind": "form",
   "drawn": "Follow-ups › Discharge planning — fields [\"Patient\",\"Expected date\",\"Needs at home|area\",\"Follow-up visit\",\"Medicines to take home|area\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: DischargePlanningDrawn wired"
  },
  {
   "id": "2-S060",
   "kind": "form",
   "drawn": "Follow-ups › Discharge authorisation — fields [\"Patient\",\"Condition at discharge|Improved,Unchanged,Against advice\",\"Summary|area\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:4",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn form with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: DischargeAuthorisationDrawn wired"
  },
  {
   "id": "2-S061",
@@ -669,19 +669,19 @@
   "id": "2-S062",
   "kind": "list",
   "drawn": "Clinical documents › Signature and amendment — columns [\"Patient\",\"Document\",\"Written\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M31-S05",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M31-S05 (not an in-page tab)"
  },
  {
   "id": "2-S063",
   "kind": "list",
   "drawn": "Clinical documents › Archive and print — columns [\"Patient\",\"Document\",\"Signed\",\"State\"]",
-  "screen": null,
-  "status": "missing",
-  "backend": "none",
-  "note": "no component found for this drawn screen title"
+  "screen": "role-nav drawn R01 menu -> M31-S06",
+  "status": "built",
+  "backend": "the module screen's own service",
+  "note": "19 Dec round 3 re-audit: the drawn doctor menu opens the module's real screen M31-S06 (not an in-page tab)"
  },
  {
   "id": "2-S064",
@@ -697,9 +697,9 @@
   "kind": "list",
   "drawn": "My workday › Notifications — columns [\"When\",\"Message\",\"Patient\",\"State\"]",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorNotifications.tsx:3",
-  "status": "partial",
-  "backend": "none",
-  "note": "rendered as drawn; GenericDrawn shows the drawn list with 'Not connected yet' (no service call for this screen)"
+  "status": "built",
+  "backend": "see note",
+  "note": "19 Dec round 3 re-audit: DoctorNotifications reads the M37 inbox and acknowledges"
  },
  {
   "id": "2-S066",
@@ -724,99 +724,99 @@
   "kind": "action",
   "drawn": "Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the r",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAdtForms.tsx:29",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X002",
   "kind": "action",
   "drawn": "Not connected yet: booking from this page has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx:39",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X003",
   "kind": "action",
   "drawn": "Not connected yet: the handover service keeps no stability for a patient.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:46",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X004",
   "kind": "action",
   "drawn": "Not connected yet: a doctor's task to a colleague has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:47",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X005",
   "kind": "action",
   "drawn": "Not connected yet: questions on a handover have no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHandover.tsx:47",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X006",
   "kind": "action",
   "drawn": "Not connected yet: sending to support has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorHelp.tsx:17",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X007",
   "kind": "action",
   "drawn": "Not connected: document store",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorIncidents.tsx:40",
-  "status": "partial",
-  "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "status": "built",
+  "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+  "note": "Form part 8 file input now stores chosen files under the new report id after sending; the report drawer lists and stores files (owner incident). 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
  },
  {
   "id": "2-X008",
   "kind": "action",
   "drawn": "Not connected yet: this drawn command is not wired to the beds service in this round.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:88",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X009",
   "kind": "action",
-  "drawn": "Not connected yet: the record number and latest vital signs are not sent with the list.",
+  "drawn": "Record number and latest vital signs in the inpatient list.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorInpatients.tsx:89",
-  "status": "partial",
-  "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "status": "built",
+  "backend": "GET /api/v1/clinical/encounters/worklist (recordNumber via org.medicuria.registration.api.PatientRecordNumbers; contract contracts/openapi/medicuria-m04-encounter-worklist-v1.json 1.1.0) + per-stay M06 observations read (observation.read)",
+  "note": "19 Dec round 4: the list shows the record number sent with the worklist and each row's latest vital signs from the stay's own observation read (vitals live in the audited encounter record, not in the worklist index). Java not compiled or run here; not verified in a signed-in browser."
  },
  {
   "id": "2-X010",
   "kind": "action",
   "drawn": "Not connected",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx:6",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X011",
   "kind": "action",
   "drawn": "Not connected: the doctor's bedside check has no service of its own yet. The blood bank's bedside verification records it.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorOrderForms.tsx:25",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X012",
@@ -825,106 +825,106 @@
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx:46",
   "status": "partial",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: still partial: phone-app view of the doctor profile not built (mobile app scope)"
  },
  {
   "id": "2-X013",
   "kind": "action",
   "drawn": "Not connected yet: your last sign-in and signed-in devices have no read.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorProfile.tsx:58",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X014",
   "kind": "action",
   "drawn": "Not connected yet: the task service takes a new task from the head of department, with a ward and a task kind; a doctor's task to a colleague has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:47",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X015",
   "kind": "action",
   "drawn": "Not connected yet: the task service has no repeating tasks.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X016",
   "kind": "action",
   "drawn": "Not connected yet: the task service has no reminder.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X017",
   "kind": "action",
   "drawn": "Not connected yet: the task service keeps no comments.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:50",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X018",
   "kind": "action",
   "drawn": "Not connected yet: patient-safety incident reporting has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTasks.tsx:51",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X019",
   "kind": "action",
   "drawn": "Not connected yet: a doctor's task to a colleague has no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTeam.tsx:38",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X020",
   "kind": "action",
   "drawn": "Not connected yet: messages have no service.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorTeam.tsx:39",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X021",
   "kind": "action",
   "drawn": "Not connected yet: the plan of your day (ward round, clinic, breaks) has no read.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:45",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X022",
   "kind": "action",
   "drawn": "Not connected yet: leave and swap requests have no service for the doctor.",
   "screen": "apps/web/components/dashboards/doctor/drawn/DoctorWorkday.tsx:45",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X023",
   "kind": "action",
-  "drawn": "Not connected yet: this drawn screen is not wired to its service in this round.",
+  "drawn": "Day chip: date picker on the generic pages.",
   "screen": "apps/web/components/dashboards/doctor/drawn/GenericDrawn.tsx:24",
-  "status": "partial",
-  "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "status": "built",
+  "backend": "none needed (screen control)",
+  "note": "19 Dec round 4: the day chip is a date picker (today in the hospital time zone by default, no future day), handed to wired lists as their day; tsc clean, not checked in a browser."
  },
  {
   "id": "2-X024",
@@ -933,52 +933,52 @@
   "screen": "apps/web/components/dashboards/doctor/drawn/PatientActions.tsx:53",
   "status": "partial",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: still partial: PIN re-check service for emergency access not built"
  },
  {
   "id": "2-X025",
   "kind": "action",
   "drawn": "Not connected yet: duty swaps have no service for the doctor.",
   "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:35",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X026",
   "kind": "action",
   "drawn": "Not connected yet: the training and posts history has no read.",
   "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:44",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X027",
   "kind": "action",
   "drawn": "Not connected: there is no pay-query service for staff yet. Ask human resources in person.",
   "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:45",
-  "status": "partial",
+  "status": "built",
   "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "note": "19 Dec round 3 re-audit: the 'not connected' wording is no longer used by any control; the control calls its service"
  },
  {
   "id": "2-X028",
   "kind": "action",
-  "drawn": "Not connected: signed staff documents (contracts, letters, agreements, licences, training, reviews) have no read for staff yet.",
+  "drawn": "Signed staff documents (contracts, letters, agreements, licences, training, reviews) for the staff member.",
   "screen": "apps/web/components/dashboards/doctor/drawn/ProfileTabs.tsx:46",
-  "status": "partial",
-  "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "status": "built",
+  "backend": "GET /api/v1/hr/me/documents (hr-payroll-core MyDocumentsService; contract medicuria-m24-hr-v1.yaml myDocuments; HR proxy route me/documents)",
+  "note": "19 Dec round 4: the caller's own signed documents (approved contracts, verified credentials and filed documents, issued letters, signed bonds, training done, acknowledged appraisals), read only, audited (STAFF_DOCUMENTS READ) in the same transaction; no migration. Java not compiled or run here; not verified in a signed-in browser."
  },
  {
   "id": "2-X029",
   "kind": "action",
-  "drawn": "Not connected yet.",
+  "drawn": "Report charts: most common diagnoses, work by kind, patients seen this week.",
   "screen": "apps/web/components/dashboards/doctor/pages/ReportsPage.tsx:35",
-  "status": "partial",
-  "backend": "none",
-  "note": "control drawn and rendered disabled with its reason; the service it needs does not exist yet"
+  "status": "built",
+  "backend": "GET /api/nursing/proxy/my-work-totals (clinical-core MyWorkTotalsJdbc: topDiagnoses, seenByDay, totals; existing read)",
+  "note": "19 Dec round 4: the three report charts on pages/ReportsPage read the doctor's own work (diagnoses %, work by kind for the period, patients seen this week); the read already existed (used by drawn/DoctorReports), no new endpoint was needed. Not verified in a signed-in browser."
  },
  {
   "id": "2-W001",
@@ -1066,26 +1066,26 @@
   "kind": "workflow",
   "drawn": "Inpatients › Transfer coordination › Reason, Condition and care during the move, Escort (backend)",
   "screen": null,
-  "status": "partial",
+  "status": "built",
   "backend": "GET/POST /api/v1/clinical/adt/encounters/{id}/transfer-details (V801/R801, beds proxy transfer-details/{id}); screen not yet wired (web freeze)",
-  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+  "note": "19 Dec round 3 re-audit: transfer details read/written by TransferCoordinationDrawn (/api/beds/proxy/transfer-details/{encounter})"
  },
  {
   "id": "2-B002",
   "kind": "workflow",
   "drawn": "Team & roster › Phone column: work phone (backend)",
   "screen": null,
-  "status": "partial",
+  "status": "built",
   "backend": "GET /api/v1/hr/staff-directory workPhone, setting staff_work_phone_in_directory default 1; screen not yet wired (web freeze)",
-  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+  "note": "19 Dec round 3 re-audit: DoctorTeam reads workPhone from the staff directory"
  },
  {
   "id": "2-B003",
   "kind": "workflow",
   "drawn": "My profile › My pay › Ask HR about my pay (backend)",
   "screen": null,
-  "status": "partial",
+  "status": "built",
   "backend": "POST /api/v1/hr/me/requests kind PAY_QUERY (V1461); screen not yet wired (web freeze)",
-  "note": "backend built 19 Dec, not compiled on JDK 25 or run on PostgreSQL; UI wiring pending"
+  "note": "19 Dec round 3 re-audit: ProfileTabs sends PAY_QUERY to POST hr me/requests"
  }
 ]

@@ -73,6 +73,8 @@ public class StatReportService {
  public record Review(Boolean approve,String note){}
  public record CorrectionRequest(String area,String indicatorKey,String sourceRef,String issue,String ownerService,String reportingNote,UUID reportId){}
  public record Resolution(Long expectedVersion,String resolution,Boolean withdraw){}
+ public record CorrectionAsk(Long expectedVersion,String reason){}
+ public record Retirement(String reason){}
 
  private static Type typeOf(String key){return TYPES.stream().filter(t->t.key().equals(key)).findFirst().orElseThrow(()->new Violation("invalid_report_type"));}
  private static boolean fits(Freq f,LocalDate s,LocalDate e){
@@ -481,7 +483,7 @@ public class StatReportService {
  }
 
  // ---------------------------------------------------------------- correction requests
- private static final String CORRECTION="id,area,indicator_key,source_ref,issue,owner_service,reporting_note,status,raised_by,raised_at,resolved_by,resolved_at,resolution,report_id,version";
+ private static final String CORRECTION="id,area,indicator_key,source_ref,issue,owner_service,reporting_note,status,raised_by,raised_at,resolved_by,resolved_at,resolution,report_id,sent_by,sent_at,sent_reason,version";
  private Map<String,Object> correction(UUID id){return db.one("SELECT "+CORRECTION+" FROM "+T+"stat_corrections WHERE id=?",id);}
  /** Asks the service that owns a record to look at a figure. The reference names a report line or register page: it has no spaces, so it cannot carry a name. */
  public Reply raiseCorrection(Actor a,UUID cmd,CorrectionRequest r){
@@ -507,12 +509,29 @@ public class StatReportService {
    List<Map<String,Object>> rows=db.rows("SELECT id,status,version FROM "+T+"stat_corrections WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    if(ver(rows.getFirst())!=r.expectedVersion())throw new Violation("stale_version");
-   if(!"OPEN".equals(rows.getFirst().get("status")))throw new Violation("invalid_transition");
+   String from=(String)rows.getFirst().get("status");
+   if(!"OPEN".equals(from)&&!"SENT".equals(from))throw new Violation("invalid_transition");
    String resolution=text(r.resolution(),500,"invalid_correction");
    if(resolution==null)throw new Violation("reason_required");
    String to=Boolean.TRUE.equals(r.withdraw())?"WITHDRAWN":"RESOLVED";
    db.jdbc.update("UPDATE "+T+"stat_corrections SET status=?,resolved_by=?,resolved_at=?,resolution=?,version=version+1 WHERE id=?",to,a.id(),Timestamp.from(db.clock.instant()),resolution,id);
-   db.audit(a,cmd,"STAT_CORRECTION",id,"WITHDRAWN".equals(to)?"WITHDRAW":"RESOLVE","OPEN",to,r.expectedVersion()+1,m());
+   db.audit(a,cmd,"STAT_CORRECTION",id,"WITHDRAWN".equals(to)?"WITHDRAW":"RESOLVE",from,to,r.expectedVersion()+1,m());
+   return new Reply(200,correction(id));
+  });
+ }
+ /** Ask for correction: the check is sent to the owning service with the reason (OPEN to SENT). */
+ public Reply requestCorrection(Actor a,UUID cmd,UUID id,CorrectionAsk r){
+  a.require(Perm.STAT_CORRECTION);
+  return db.command(a,cmd,"STAT_CORRECTION_SEND|"+id,r,()->{
+   if(r.expectedVersion()==null)throw new Violation("malformed_request");
+   List<Map<String,Object>> rows=db.rows("SELECT id,status,version FROM "+T+"stat_corrections WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   if(ver(rows.getFirst())!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"OPEN".equals(rows.getFirst().get("status")))throw new Violation("invalid_transition");
+   String reason=text(r.reason(),500,"invalid_correction");
+   if(reason==null)throw new Violation("reason_required");
+   db.jdbc.update("UPDATE "+T+"stat_corrections SET status='SENT',sent_by=?,sent_at=?,sent_reason=?,version=version+1 WHERE id=?",a.id(),Timestamp.from(db.clock.instant()),reason,id);
+   db.audit(a,cmd,"STAT_CORRECTION",id,"SEND","OPEN","SENT",r.expectedVersion()+1,m());
    return new Reply(200,correction(id));
   });
  }
@@ -520,7 +539,7 @@ public class StatReportService {
   a.require(Perm.STAT_READ);
   String ar=nb(area),s=nb(status);
   if(ar!=null&&!ar.matches("[a-z]{3,20}"))throw new Violation("invalid_area");
-  if(s!=null&&!Set.of("OPEN","RESOLVED","WITHDRAWN").contains(s))throw new Violation("invalid_status");
+  if(s!=null&&!Set.of("OPEN","SENT","RESOLVED","WITHDRAWN").contains(s))throw new Violation("invalid_status");
   return db.scoped(a,()->{
    StringBuilder w=new StringBuilder(" WHERE true");List<Object> args=new ArrayList<>();
    if(ar!=null){w.append(" AND area=?");args.add(ar);}
@@ -662,6 +681,8 @@ public class StatReportService {
   String status=activations.isEmpty()?"DRAFT":force!=null&&id.equals(force.get("templateId"))?"ACTIVE":
    activations.stream().anyMatch(v->LocalDate.parse((String)v.get("effectiveFrom")).isAfter(month))?"SCHEDULED":"SUPERSEDED";
   for(Map<String,Object> v:activations)v.put("effectiveFrom",((String)v.get("effectiveFrom")).substring(0,7));
+  List<Map<String,Object>> retired=db.rows("SELECT reason,retired_by,retired_at FROM "+T+"stat_template_retirements WHERE template_id=?",id);
+  if(!retired.isEmpty()){status="RETIRED";x.put("retirement",retired.getFirst());}
   x.put("status",status);x.put("activations",activations);
   if(withLayout)x.put("layout",layout);
   return x;
@@ -738,12 +759,28 @@ public class StatReportService {
    if(from==null||from.getYear()<2000||from.getYear()>2100)throw new Violation("invalid_effective_from");
    Map<String,Object> tpl=db.one("SELECT id,report_type FROM "+T+"stat_templates WHERE id=?",id);
    String type=(String)tpl.get("reportType");
+   if(!db.rows("SELECT id FROM "+T+"stat_template_retirements WHERE template_id=?",id).isEmpty())throw new Violation("invalid_transition");
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,28))::text","stat-template|"+a.cell()+"|"+a.facility()+"|"+type);
    db.jdbc.update("INSERT INTO "+T+"stat_template_activations(id,cell_id,facility_id,template_id,report_type,effective_from,activated_by) VALUES (?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),id,type,Date.valueOf(from),a.id());
    long n=db.jdbc.queryForObject("SELECT count(*) FROM "+T+"stat_template_activations WHERE template_id=?",Long.class,id);
    db.audit(a,cmd,"STAT_TEMPLATE",id,"ACTIVATE",null,"ACTIVATED",n+1,m("reportType",type,"effectiveFrom",from.toString().substring(0,7)));
    return new Reply(201,template(id,false));
+  });
+ }
+
+ /** Retire: the form version is taken out of use with its reason. The version is never changed; the retirement is its own row. */
+ public Reply retireTemplate(Actor a,UUID cmd,UUID id,Retirement r){
+  a.require(Perm.STAT_TEMPLATE_MANAGE);
+  return db.command(a,cmd,"STAT_TEMPLATE_RETIRE|"+id,r,()->{
+   String reason=text(r.reason(),500,"invalid_retirement");
+   if(reason==null)throw new Violation("reason_required");
+   db.one("SELECT id FROM "+T+"stat_templates WHERE id=?",id);
+   if(!db.rows("SELECT id FROM "+T+"stat_template_retirements WHERE template_id=?",id).isEmpty())throw new Violation("invalid_transition");
+   db.jdbc.update("INSERT INTO "+T+"stat_template_retirements(id,cell_id,facility_id,template_id,reason,retired_by) VALUES (?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),id,reason,a.id());
+   db.audit(a,cmd,"STAT_TEMPLATE",id,"RETIRE",null,"RETIRED",1,m());
+   return new Reply(200,template(id,false));
   });
  }
 

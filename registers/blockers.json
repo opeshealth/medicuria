@@ -699,6 +699,17 @@
       "issue": "49 action transports and 11 client guards are engineering tests, not clinician-approved triage protocols or certified clinical workflows. 0/261 screens accepted, 0/40 modules certified.",
       "mitigation": "Complete signed clinical safety case, terminology review, usability and independent security validation; preserve release denial until approvals.",
       "status": "OPEN"
+    },
+    {
+      "id": "BLK-M06-DEVICE-HOLD-AT-CAPTURE",
+      "severity": "feature-gap",
+      "affects": [
+        "M06",
+        "M36"
+      ],
+      "issue": "Capture commands now take an optional device, and the admission guard holds such readings (DEVICE_READING_UNVERIFIED) when observation.device_readings_must_be_verified is on. The bedside and device screens do not send the device yet, so no reading is held in practice.",
+      "mitigation": "Add the device field to the capture screens (M06-S01 and the device intake), then remove the note on the drawing 21 settings toggle.",
+      "status": "OPEN"
     }
   ],
   "note": "15 new local batches, 4 independently retested parallel migration-gate components; parallel archives had stale manifests. Live DB and clinical release blocked.",

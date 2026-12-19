@@ -59,17 +59,17 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   handoverTitle:"Send the handover request?",handoverBody:"The case stays in recovery until the designated staff member accepts it.",requestHandover:"Send handover",awaitingReceipt:"Awaiting receipt",acceptTitle:"Accept the patient?",acceptBody:"Confirm you received this patient at the stated destination. This completes the case.",legacyReceipt:"Historical handover without a receiver acknowledgement",
   audit:"Audit trail",done:"Recorded.",failed:"Not recorded: ",stale:"The case changed since you opened it. Refresh and review.",
   e_invalid_booking:"Check the booking fields (all required; surgeon id must be a UUID).",e_invalid_time:"Enter a valid start and end time (end after start).",e_not_found:"Not found.",e_stale_version:"The case changed since you opened it. Refresh and review.",e_invalid_case_state:"The case is not in a state that allows this.",
-  e_maker_checker_denied:"A different person must do this.",e_capability_denied:"You do not have permission for this.",
+  e_maker_checker_denied:"Another person must do this.",e_capability_denied:"You do not have permission for this.",
   e_procedure_not_configured:"This procedure is not configured or not approved.",e_room_not_configured:"This room is not configured or not approved.",
-  e_m14_room_conflict:"The room is already booked for an overlapping time.",e_m14_site_mismatch:"The confirmed site does not match the booked laterality.",
-  e_m14_sign_in_not_complete:"The sign-in checklist is not complete (or not configured).",e_m14_gate_time_out_not_complete:"The time-out checklist is not complete (or not configured).",
-  e_m14_gate_sign_out_not_complete:"The sign-out checklist is not complete (or not configured).",e_m14_consent_proof_invalid:"There is no valid, unrevoked consent proof for this case.",
+  e_m14_room_conflict:"The room is already booked for an overlapping time.",e_m14_room_turnover_conflict:"The room is taken at that time.",e_m14_scrub_and_circulating_differ:"Scrub and circulating are two people.",e_m14_team_role_not_configured:"This role is not one of the hospital's team roles.",e_m14_recovery_score_missing:"Record the recovery score first (needed: {n}).",e_m14_recovery_score_too_low:"Record the recovery score first (needed: {n}).",e_m14_consent_confirmation_note_required:"Write your confirmation.",e_m14_site_mismatch:"The confirmed site does not match the booked laterality.",
+  e_m14_sign_in_not_complete:"Every point must be confirmed.",e_m14_gate_time_out_not_complete:"Every point must be confirmed aloud.",
+  e_m14_gate_sign_out_not_complete:"Sign out is not done.",e_m14_consent_proof_invalid:"There is no valid, unrevoked consent proof for this case.",
   e_m14_consent_exception_not_approved:"The emergency exception has not been independently approved.",e_consent_basis_required:"Choose either a consent proof or an approved exception.",
   e_identity_confirmation_required:"Identity confirmation is required.",e_m14_counts_not_configured:"Counts are not configured, so the outcome cannot be recorded.",
-  e_m14_counts_incomplete:"Every configured count item must be recorded.",e_count_discrepancy_note_required:"A count discrepancy needs a note.",
+  e_m14_counts_incomplete:"The counts are missing or wrong.",e_count_discrepancy_note_required:"A count discrepancy needs a note.",
   e_m14_recovery_criteria_not_configured:"Recovery criteria are not configured.",e_m14_recovery_criteria_not_met:"Not every configured recovery criterion is met.",
   e_m14_destination_not_configured:"This destination is not configured or not approved.",e_m14_monitoring_field_not_configured:"This field is not configured or not approved.",
-  e_m14_checklist_item_not_configured:"This checklist item is not configured for this phase.",e_m14_checklist_wrong_case_state:"This phase cannot be recorded in the current case state.",
+  e_m14_checklist_item_not_configured:"This checklist item is not configured for this phase.",e_m14_checklist_wrong_case_state:"Do the previous check first.",
   e_m14_exception_requires_open_emergency_case:"Only an open emergency-priority case can have an exception.",e_m14_emergency_reason_not_configured:"This emergency reason is not configured or not approved.",
   e_m14_laterality_required:"This procedure requires a laterality.",e_idempotency_collision:"This request id was already used for different content.",
   e_invalid_receiver:"Enter the receiving staff member’s identifier.",e_independent_receiver_required:"Select a different receiving staff member.",
@@ -126,17 +126,17 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   handoverTitle:"Envoyer la demande de transmission ?",handoverBody:"Le dossier reste en réveil jusqu’à l’acceptation par le soignant désigné.",requestHandover:"Transmettre",awaitingReceipt:"En attente de réception",acceptTitle:"Accepter le patient ?",acceptBody:"Confirmez avoir reçu ce patient à la destination indiquée. Le dossier sera clôturé.",legacyReceipt:"Transmission historique sans accusé de réception du soignant",
   audit:"Journal d'audit",done:"Enregistré.",failed:"Non enregistré : ",stale:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",
   e_invalid_booking:"Vérifiez les champs (tous requis ; l'identifiant du chirurgien doit être un UUID).",e_invalid_time:"Saisissez des heures valides (fin après début).",e_not_found:"Introuvable.",e_stale_version:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",e_invalid_case_state:"Le dossier n'est pas dans un état qui le permet.",
-  e_maker_checker_denied:"Une autre personne doit effectuer cette action.",e_capability_denied:"Vous n'avez pas l'autorisation requise.",
+  e_maker_checker_denied:"Une autre personne doit le faire.",e_capability_denied:"Vous n'avez pas l'autorisation requise.",
   e_procedure_not_configured:"Cette intervention n'est pas configurée ou approuvée.",e_room_not_configured:"Cette salle n'est pas configurée ou approuvée.",
-  e_m14_room_conflict:"La salle est déjà réservée sur un horaire qui se chevauche.",e_m14_site_mismatch:"Le site confirmé ne correspond pas à la latéralité réservée.",
-  e_m14_sign_in_not_complete:"La liste « avant induction » est incomplète (ou non configurée).",e_m14_gate_time_out_not_complete:"La liste « pause opératoire » est incomplète (ou non configurée).",
-  e_m14_gate_sign_out_not_complete:"La liste « avant sortie de salle » est incomplète (ou non configurée).",e_m14_consent_proof_invalid:"Aucune preuve de consentement valide et non révoquée pour ce dossier.",
+  e_m14_room_conflict:"La salle est déjà réservée sur un horaire qui se chevauche.",e_m14_room_turnover_conflict:"La salle est prise à cette heure.",e_m14_scrub_and_circulating_differ:"Instrumentiste et circulant sont deux personnes.",e_m14_team_role_not_configured:"Ce rôle ne fait pas partie des rôles d'équipe de l'hôpital.",e_m14_recovery_score_missing:"Notez d'abord le score de réveil (requis : {n}).",e_m14_recovery_score_too_low:"Notez d'abord le score de réveil (requis : {n}).",e_m14_consent_confirmation_note_required:"Écrivez votre confirmation.",e_m14_site_mismatch:"Le site confirmé ne correspond pas à la latéralité réservée.",
+  e_m14_sign_in_not_complete:"Chaque point doit être confirmé.",e_m14_gate_time_out_not_complete:"Chaque point doit être confirmé à voix haute.",
+  e_m14_gate_sign_out_not_complete:"Contrôle de sortie non fait.",e_m14_consent_proof_invalid:"Aucune preuve de consentement valide et non révoquée pour ce dossier.",
   e_m14_consent_exception_not_approved:"L'exception d'urgence n'a pas été approuvée de manière indépendante.",e_consent_basis_required:"Choisissez une preuve de consentement ou une exception approuvée.",
   e_identity_confirmation_required:"La confirmation d'identité est requise.",e_m14_counts_not_configured:"Les comptages ne sont pas configurés : le résultat ne peut pas être enregistré.",
-  e_m14_counts_incomplete:"Chaque élément de comptage configuré doit être enregistré.",e_count_discrepancy_note_required:"Un écart de comptage exige une note.",
+  e_m14_counts_incomplete:"Les comptes manquent ou sont faux.",e_count_discrepancy_note_required:"Un écart de comptage exige une note.",
   e_m14_recovery_criteria_not_configured:"Les critères de réveil ne sont pas configurés.",e_m14_recovery_criteria_not_met:"Tous les critères de réveil configurés ne sont pas atteints.",
   e_m14_destination_not_configured:"Cette destination n'est pas configurée ou approuvée.",e_m14_monitoring_field_not_configured:"Ce champ n'est pas configuré ou approuvé.",
-  e_m14_checklist_item_not_configured:"Cet élément n'est pas configuré pour cette phase.",e_m14_checklist_wrong_case_state:"Cette phase ne peut pas être enregistrée dans l'état actuel du dossier.",
+  e_m14_checklist_item_not_configured:"Cet élément n'est pas configuré pour cette phase.",e_m14_checklist_wrong_case_state:"Faites d'abord le contrôle précédent.",
   e_m14_exception_requires_open_emergency_case:"Seul un dossier ouvert de priorité urgence peut avoir une exception.",e_m14_emergency_reason_not_configured:"Ce motif d'urgence n'est pas configuré ou approuvé.",
   e_m14_laterality_required:"Cette intervention exige une latéralité.",e_idempotency_collision:"Cet identifiant de requête a déjà servi pour un autre contenu.",
   e_invalid_receiver:"Saisissez l’identifiant du soignant destinataire.",e_independent_receiver_required:"Sélectionnez un autre soignant destinataire.",
@@ -164,9 +164,11 @@ export const STRINGS:Record<Locale,Record<string,string>>={
 };
 
 /** Localised message for a server error code; falls back to the generic failure text and never echoes server internals. */
-export function errorText(code:string,locale:Locale):string{
+export function errorText(code:string,locale:Locale,vars:Record<string,string|number|null|undefined>={}):string{
  const t=STRINGS[locale];
- return t["e_"+code]||t.failed+plainWords(code,locale);
+ const text=t["e_"+code];
+ // {n} and similar are filled from vars (the needed recovery score); an unknown value reads as a dash, never as the placeholder.
+ return text?text.replace(/\{(\w+)\}/g,(_,k:string)=>vars[k]==null?"—":String(vars[k])):t.failed+plainWords(code,locale);
 }
 /** Plain words for a server code this screen has no sentence for. Kept inside lib/surgery-and-theatre so the node test can import this file alone; the raw code is never shown. */
 const PLAIN:Record<Locale,Record<"denied"|"invalid"|"changed"|"missing"|"other",string>>={

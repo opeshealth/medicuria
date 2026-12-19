@@ -82,7 +82,7 @@ public final class BloodStore {
   var rows=jdbc.query("SELECT * FROM medicuria_operations.blood_units WHERE cell_id=? AND facility_id=? AND unit_id=?",
    (rs,i)->new Object[]{rs.getObject("unit_id",UUID.class),rs.getString("unit_ref"),rs.getString("product_code"),rs.getString("group_code"),
     rs.getString("state"),rs.getLong("version"),rs.getString("storage_code"),rs.getTimestamp("received_at").toInstant(),
-    rs.getTimestamp("expires_at").toInstant()},a.cell(),a.facility(),id);
+    rs.getTimestamp("expires_at").toInstant(),rs.getString("origin_ref"),rs.getString("intake_storage_code")},a.cell(),a.facility(),id);
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   var r=rows.getFirst();
   Instant exp=(Instant)r[8];
@@ -98,7 +98,7 @@ public final class BloodStore {
     rs.getTimestamp("reserved_at")==null?null:rs.getTimestamp("reserved_at").toInstant().plus(java.time.Duration.ofHours(holdHours))),a.cell(),a.facility(),id);
   return new UnitView((UUID)r[0],(String)r[1],(String)r[2],(String)r[3],(String)r[4],(Long)r[5],(String)r[6],(Instant)r[7],exp,
    !exp.isAfter(Instant.now()),res.isEmpty()?null:res.getFirst(),
-   exp.isAfter(Instant.now())&&!exp.isAfter(Instant.now().plus(java.time.Duration.ofDays(warnDays))));
+   exp.isAfter(Instant.now())&&!exp.isAfter(Instant.now().plus(java.time.Duration.ofDays(warnDays))),(String)r[9],(String)r[10]);
  }
  public List<UnitView> list(OperationWorkflow.Actor a,String state,int limit){
   a.require("m15:read");
@@ -375,21 +375,40 @@ public final class BloodStore {
  }
 
  // ---------- commands ----------
+ /** V1260: origin of a unit added without one (drawn "Add a unit"); shown as is, never guessed. */
+ static final String NOT_RECORDED="NOT_RECORDED";
+ /** V1260: the facility setting holding the shelf life, in days, of each product (used when a unit is received without an expiry). */
+ static final Map<String,String> SHELF_LIFE=Map.of("WHOLE_BLOOD","blood_shelf_life_days_whole_blood","PACKED_RED_CELLS","blood_shelf_life_days_red_cells",
+  "PLASMA","blood_shelf_life_days_plasma","PLATELETS","blood_shelf_life_days_platelets");
  public UnitView receive(OperationWorkflow.Actor a,Intake req){
   a.require("m15:intake");
   if(req==null)throw new WorkflowViolation("invalid_blood_action");
   UUID cmd=req(req.commandId());
-  String ref=code(req.unitRef(),160),product=code(req.productCode(),80),grp=group(req.groupCode()),origin=code(req.originRef(),160);
-  if(req.expiresAt()==null||!req.expiresAt().isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
+  // V1260 (drawn registers): a missing bag number gets a local unit number; a missing origin is stored as NOT_RECORDED; a missing expiry is
+  // collectedAt plus the facility's shelf life for the product. Each omission is part of the command hash, so a retry stays exactly-once.
+  final String ref=req.unitRef()==null||req.unitRef().isBlank()?null:code(req.unitRef(),160);
+  String product=code(req.productCode(),80),grp=group(req.groupCode());
+  String origin=req.originRef()==null||req.originRef().isBlank()?NOT_RECORDED:code(req.originRef(),160);
+  String intakeStorage=req.storageCode()==null||req.storageCode().isBlank()?null:code(req.storageCode(),160);
   if(req.collectedAt()!=null&&req.collectedAt().isAfter(Instant.now()))throw new WorkflowViolation("invalid_blood_reference");
-  String hash=hashParts("RECEIVE",ref,product,grp,origin,req.collectedAt(),req.expiresAt(),resultsKey(req.results()));
+  if(req.expiresAt()==null&&(req.collectedAt()==null||!SHELF_LIFE.containsKey(product)))throw new WorkflowViolation("invalid_blood_reference");
+  if(req.expiresAt()!=null&&!req.expiresAt().isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
+  String hash0=hashParts("RECEIVE",ref,product,grp,origin,req.collectedAt(),req.expiresAt(),resultsKey(req.results()));
+  final String hash=intakeStorage==null?hash0:hashParts(hash0,"STORAGE",intakeStorage);   // appended only when present, so earlier hashes are unchanged
   return scoped(a,()->{
    UUID prior=start(a,cmd,hash);
    if(prior!=null)return unitView(a,prior);
+   Instant expires=req.expiresAt();
+   if(expires==null){
+    expires=req.collectedAt().plus(java.time.Duration.ofDays(org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15",SHELF_LIFE.get(product))));
+    if(!expires.isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
+   }
+   if(intakeStorage!=null)approvedStorage(a,intakeStorage);
    UUID id=UUID.randomUUID();
+   String unitRef=ref!=null?ref:"U-"+java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString().replace("-","")+"-"+id.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT);
    jdbc.update("INSERT INTO medicuria_operations.blood_units (unit_id,cell_id,facility_id,unit_ref,product_code,group_code,origin_ref,collected_at,expires_at,"+
-    "state,version,intake_actor,last_actor) VALUES(?,?,?,?,?,?,?,?,?,'RECEIVED',1,?,?)",
-    id,a.cell(),a.facility(),ref,product,grp,origin,ts(req.collectedAt()),ts(req.expiresAt()),a.actor(),a.actor());
+    "state,version,intake_actor,last_actor,intake_storage_code) VALUES(?,?,?,?,?,?,?,?,?,'RECEIVED',1,?,?,?)",
+    id,a.cell(),a.facility(),unitRef,product,grp,origin,ts(req.collectedAt()),ts(expires),a.actor(),a.actor(),intakeStorage);
    if(req.results()!=null&&!req.results().isEmpty())insertResults(a,id,req.results());
    event(a,cmd,id,1,"RECEIVE",null,"RECEIVED",null,null,hash,null);
    finish(a,cmd,id,1);
@@ -445,7 +464,11 @@ public final class BloodStore {
   String base=hashParts("CHANGE",unitId,action,req.expectedVersion(),req.reasonCode(),req.storageCode(),resultsKey(req.results()),req.patientRef(),
    req.requestRef(),req.receiverId(),req.transportRef(),req.conditionCode(),req.disposition(),req.scannedUnitRef(),req.scannedPatientRef(),
    req.observationCode(),req.observationRef(),req.reaction(),req.review());
-  final String hash=req.volumeMl()==null?base:hashParts(base,"VOLUME",req.volumeMl());   // appended only when present, so earlier command hashes are unchanged
+  final String hash1=req.volumeMl()==null?base:hashParts(base,"VOLUME",req.volumeMl());   // appended only when present, so earlier command hashes are unchanged
+  // V1260: a free-text note belongs to an observation only (drawn "Observations before"); appended to the hash only when present.
+  final String obsNote=note(req.note());
+  if(obsNote!=null&&action!=Action.RECORD_OBSERVATION)throw new WorkflowViolation("invalid_blood_reference");
+  final String hash=obsNote==null?hash1:hashParts(hash1,"NOTE",obsNote);
   // Volume transfused belongs to completion only; the bound is technical (V443), not a clinical rule.
   if(req.volumeMl()!=null&&(action!=Action.COMPLETE_TRANSFUSION||req.volumeMl()<1||req.volumeMl()>2000))throw new WorkflowViolation("invalid_blood_reference");
   Done done=scoped(a,()->{
@@ -620,7 +643,7 @@ public final class BloodStore {
       }
      }
      String category=rx!=null?rx.category():rv!=null?rv.category():null,severity=rx!=null?rx.severity():rv!=null?rv.severity():null;
-     String note=rx!=null?rx.note():rv!=null?rv.note():null;
+     String note=rx!=null?rx.note():rv!=null?rv.note():obsNote;
      final List<String> signs=rx==null?null:rx.signs();
      final String fKind=kind,fObs=obsCode;final ReactionDetail frx=rx;final ReviewDetail frv=rv;final UUID resId=r.id();final Integer fVol=req.volumeMl();
      jdbc.update(con->{
@@ -660,7 +683,8 @@ public final class BloodStore {
  /** ISBT haemovigilance categories, severity grades and imputability levels; the screen offers exactly these. Signs are codes from the same screen list. */
  static final Set<String> REACTION_CATEGORIES=Set.of("FEBRILE_NON_HAEMOLYTIC","ALLERGIC","ANAPHYLACTIC","ACUTE_HAEMOLYTIC","DELAYED_HAEMOLYTIC","TACO","TRALI","TAD",
   "HYPOTENSIVE","BACTERIAL_CONTAMINATION","OTHER","NOT_YET_KNOWN");
- static final Set<String> REACTION_SEVERITIES=Set.of("NON_SEVERE","SEVERE","LIFE_THREATENING","DEATH");
+ // V1260: NOT_YET_GRADED for a reaction reported from the drawn form, which carries no grade; the physician grades it at review.
+ static final Set<String> REACTION_SEVERITIES=Set.of("NON_SEVERE","SEVERE","LIFE_THREATENING","DEATH","NOT_YET_GRADED");
  static final Set<String> IMPUTABILITY=Set.of("DEFINITE","PROBABLE","POSSIBLE","UNLIKELY","EXCLUDED","NOT_ASSESSABLE");
  private static String note(String v){
   if(v==null||v.isBlank())return null;

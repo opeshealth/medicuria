@@ -21,13 +21,14 @@ import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
-import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Bars,Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
 import {FinancePostingButton} from "./StockFinancePosting";
 import {STOCK_SPEC,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
+import {useStockFilters} from "./StockFilterBar";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
 export type Row = Record<string, unknown>;
@@ -430,7 +431,7 @@ function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang;
  return <section className={css.card} aria-label={lang === "fr" ? "Nouvel enregistrement" : "New record"}>
   <div className={css.cardHead}><h2>{lang === "fr" ? "Nouvel enregistrement" : "New record"}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.fields}>{form.fields.map(f => <label key={f.key} className={cx(f.wide && "w", f.kind === "check" && "c")}>{f.label[lang === "fr" ? 1 : 0]}
    {f.kind === "check" ? <input type="checkbox" checked={vals[f.key] === "true"} onChange={set(f.key)}/>
     : f.kind === "select" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}>{(f.options ?? []).map(o => <option key={o[0]} value={o[0]}>{o[lang === "fr" ? 1 : 0]}</option>)}</select>
@@ -461,7 +462,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      // The summary carries no issue reference; the issued note reference is on the request record itself.
      const issued = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED");
      const rows: Row[] = [];
-     for (const r of issued) { const d = await getRequest(r.requestNo).catch(() => null); rows.push({requestNo: r.requestNo, issueRef: d?.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status}); }
+     for (const r of issued) { const d = await getRequest(r.requestNo).catch(() => null); rows.push({requestNo: r.requestNo, issueRef: d?.issueRef ?? null, unitCode: r.unitCode, lineCount: r.lineCount, status: r.status, stockClasses: r.stockClasses ?? [], submittedAt: r.submittedAt ?? r.createdAt}); }
      setData({state: "ok", rows});
     } else {
      const open = list.filter(r => r.status === "ISSUED" || r.status === "PART_ISSUED" || r.status === "RECEIVED").slice(0, 20);
@@ -484,6 +485,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  useEffect(() => { const id = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60000); return () => clearInterval(id); }, [load]);
 
  const rows = data.state === "ok" ? data.rows : [];
+ const flt = useStockFilters({labels: spec.filters ?? [], enLabels: STOCK_SPEC[page].en.filters ?? [], rows, lang, partial: w.partial, onChange: () => setPg(1)});
  const cols = spec.lists?.[0]?.cols ?? [];
  const known = chip === 0 || !cfg?.knownChips || cfg.knownChips.includes(chip);
  const chipOfRow = (r: Row): number[] => {
@@ -492,7 +494,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   return cfg?.chipOf ? cfg.chipOf(r) : [];
  };
  const n = q.trim().toLowerCase();
- const shown = useMemo(() => known ? rows.filter(r => (chip === 0 || chipOfRow(r).includes(chip)) && (!n || Object.values(r).map(str).join(" ").toLowerCase().includes(n))) : [], [rows, chip, q, known, page]); // eslint-disable-line react-hooks/exhaustive-deps
+ const shown = useMemo(() => known ? flt.shown.filter(r => (chip === 0 || chipOfRow(r).includes(chip)) && (!n || Object.values(r).map(str).join(" ").toLowerCase().includes(n))) : [], [flt.shown, chip, q, known, page]); // eslint-disable-line react-hooks/exhaustive-deps
  const PER = 8, pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(pg, pages);
  const chips = (spec.chips ?? []).map((label, i) => ({key: String(i), label, count: data.state === "ok" && (i === 0 || !cfg?.knownChips || cfg.knownChips.includes(i) || page === "issue-notes" || page === "issued-vs-received") ? (i === 0 ? rows.length : rows.filter(r => chipOfRow(r).includes(i)).length) : undefined}));
  const detailHref = (r: Row) => page === "issue-notes" ? "/workforce/stores/requests/" + str(r.requestNo) : cfg?.detailHref?.(r);
@@ -514,7 +516,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   <section className={cx(css.card, css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v => { setQ(v); setPg(1); }} label={w.search}/>
-    {spec.filters?.slice(0, 2).map(f => <label key={f} className={css.filter}>{f}<select className={css.select} disabled title={w.partial} value=""><option value="">{w.all}</option></select></label>)}
+    {flt.controls}
     {data.state === "ok" && <span className={css.count} aria-live="polite">{lang === "fr" ? `${shown.length} sur ${rows.length}` : `${shown.length} of ${rows.length}`}</span>}
    </div>
    {chips.length > 0 && <Chips label={spec.title} items={chips} active={String(chip)} onChange={k => { setChip(+k); setPg(1); }}/>}
@@ -586,7 +588,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
 function DecisionButtons({label, path, lang, onDone}: {label: string; path: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
  const go = async (accept: boolean) => { setBusy(true); setProblem(null); try { await post(path, {accept, commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } finally { setBusy(false); } };
- return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}<div className={css.actions}>
+ return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}<div className={css.actions}>
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go(true)}>{label}</button>
   <button type="button" className={cx("button-secondary", css.rowBtn)} disabled={busy} onClick={() => void go(false)}>{lang === "fr" ? "Refuser" : "Refuse"}</button></div></div>;
 }
@@ -600,14 +602,14 @@ function LoanActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => v
 function DisposalActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () => void}) {
  const id = str(row.disposalId); const [cert, setCert] = useState(""); const [problem, setProblem] = useState<string | null>(null);
  if (str(row.status) === "REQUESTED") return <DecisionButtons label={lang === "fr" ? "Approuver la destruction" : "Approve disposal"} path={OFFICE + "disposals/" + id + "/decision"} lang={lang} onDone={onDone}/>;
- if (str(row.status) === "APPROVED") return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+ if (str(row.status) === "APPROVED") return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <label className={css.filter}>{lang === "fr" ? "Référence du certificat" : "Certificate reference"}<input className={css.select} value={cert} onChange={e => setCert(e.target.value)}/></label>
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!cert.trim()} onClick={async () => { try { await post(OFFICE + "disposals/" + id + "/complete", {certificateRef: cert.trim(), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Terminer et sortir du stock" : "Complete and remove from stock"}</button></div>;
  return null;
 }
 function CupboardAction({parId, lang, onDone}: {parId: string; lang: Lang; onDone: () => void}) {
  const [qty, setQty] = useState(""); const [problem, setProblem] = useState<string | null>(null);
- return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+ return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <label className={css.filter}>{lang === "fr" ? "En armoire maintenant" : "In cupboard now"}<input className={css.select} type="number" min={0} value={qty} onChange={e => setQty(e.target.value)}/></label>
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!/^\d+$/.test(qty.trim())} onClick={async () => { try { await post(OFFICE + "par-levels/" + parId + "/cupboard", {quantity: Number(qty), commandId: uuidV4()}); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } }}>{lang === "fr" ? "Enregistrer" : "Record"}</button></div>;
 }
@@ -621,7 +623,7 @@ function ReturnActions({movementId, lang, onDone}: {movementId: string; lang: La
  const run = async (fn: () => Promise<unknown>) => { setProblem(null); try { await fn(); setDone(true); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  const L = lang === "fr" ? {unit: "Service de retour", cond: "État constaté", outcome: "Décision", ref: "Référence", narr: "Motif (5 caractères au moins)", record: "Enregistrer l’état", decide: "Décider"} : {unit: "Returning unit", cond: "Condition found", outcome: "Decision", ref: "Reference", narr: "Reason (at least 5 characters)", record: "Record condition", decide: "Decide"};
  return <div>{done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.fields}>
    <label>{L.unit}<input className={css.select} value={unit} onChange={e => setUnit(e.target.value)}/></label>
    <label>{L.cond}<select className={css.select} value={cond} onChange={e => setCond(e.target.value)}>{["SERVICEABLE", "DAMAGED", "EXPIRED", "RECALLED", "OPENED_OR_USED", "QUARANTINE_REVIEW"].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
@@ -666,7 +668,7 @@ function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => voi
  };
  return <section className={css.card} aria-label={L.checklist}>
   <div className={css.cardHead}><h2>{L.checklist}</h2></div>
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {periods.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : periods.state === "failed" ? <FailureNote read={periods} w={w} lang={lang} onRetry={load}/>
    : <><Table caption={L.checklist} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
@@ -748,7 +750,7 @@ function SettingsPanel({lang, w}: {lang: Lang; w: Words}) {
  const cats = useMemo(() => { const m = new Map<string, number>(); for (const r of items) { const c = str(r.stockClass) || "—"; m.set(c, (m.get(c) ?? 0) + 1); } return [...m.entries()]; }, [items]);
  return <div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <label className={css.filter}>{lang === "fr" ? "Motif du changement (requis)" : "Reason for change (required)"}<input className={css.select} value={reason} onChange={e => setReason(e.target.value)}/></label>
   <section className={css.card} aria-label={lang === "fr" ? "Règles du magasin" : "Stores rules"}><div className={css.cardHead}><h2>{lang === "fr" ? "Règles du magasin" : "Stores rules"}</h2></div>{settingRows("M22", m22)}</section>
   <section className={css.card} aria-label={lang === "fr" ? "Règles d’achat" : "Buying rules"}><div className={css.cardHead}><h2>{lang === "fr" ? "Règles d’achat" : "Buying rules"}</h2></div>{settingRows("M21", m21)}</section>
@@ -780,13 +782,13 @@ function TopUpRequestAction({row, lang}: {row: Row; lang: Lang}) {
   } catch (e) { setProblem(e instanceof OperationsError ? e.message : (failure(e).code || "operations_unavailable")); }
   finally { setBusy(false); }
  };
- return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+ return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {done ? <p role="status"><CircleCheck aria-hidden="true"/> {(lang === "fr" ? "Demande créée : " : "Request created: ") + done}</p>
    : <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={() => void go()}>{lang === "fr" ? "Demander le complément" : "Request top-up"}</button>}</div>;
 }
 function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; lang: Lang; onDone: () => void}) {
  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<string | null>(null);
- return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+ return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={busy} onClick={async () => {
    setBusy(true); setProblem(null);
    try { await post(OFFICE + "transfers/" + transferId + "/receive", {commandId: uuidV4()}); onDone(); }
@@ -796,7 +798,7 @@ function ReceiveTransferAction({transferId, lang, onDone}: {transferId: string; 
 function CreditAction({returnId, lang, onDone}: {returnId: string; lang: Lang; onDone: () => void}) {
  const [ref, setRef] = useState(""); const [state, setState] = useState("RECEIVED"); const [problem, setProblem] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  const L = lang === "fr" ? {ref: "Référence de l’avoir", go: "Enregistrer l’avoir"} : {ref: "Credit note reference", go: "Record credit note"};
- return <div>{problem && <p className={css.crit} role="alert">{problem}</p>}
+ return <div>{problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.bar}>
    <label className={css.filter}>{L.ref}<input className={css.select} value={ref} onChange={e => setRef(e.target.value)}/></label>
    <label className={css.filter}>{lang === "fr" ? "Résultat" : "Outcome"}<select className={css.select} value={state} onChange={e => setState(e.target.value)}>
@@ -843,7 +845,7 @@ function ReceivingForm({lang, onDone}: {lang: Lang; onDone: () => void}) {
  return <section className={css.card} aria-label={L.title}>
   <div className={css.cardHead}><h2>{L.title}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {fr ? "Enregistré." : "Recorded."}</p>}
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.fields}>
    <label>{L.order}<select className={css.select} value={vals.order ?? ""} onChange={set("order")}>
     <option value="">{fr ? "Choisir" : "Choose"}</option>{orders.map(o => <option key={str(o.itemId)} value={str(o.itemId)}>{str(o.purchaseRef)} · {str(o.supplierTitle) || str(o.supplierRef)}</option>)}</select></label>
@@ -876,7 +878,7 @@ function IntakePanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
  return <section className={cx(css.card, css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2>
    <label className={css.filter}>{L.note}<input className={css.select} value={note} onChange={e => setNote(e.target.value)}/></label></div>
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows === null ? <StateMessage kind="loading" lang={lang} message={fr ? "Chargement…" : "Loading…"}/>
    : rows.length === 0 ? <Empty>{fr ? "Rien en quarantaine." : "Nothing in quarantine."}</Empty>
    : <Table caption={L.title} cols={[L.item, L.lot, L.qty, L.state, ""]} rows={rows.map((r, i) => ({key: str(r.holdId) + i, cells: [
@@ -899,7 +901,7 @@ function RecallsPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
  const act = async (fn: () => Promise<unknown>) => { setProblem(null); try { await fn(); await load(); onDone(); } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); } };
  return <section className={cx(css.card, css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows === null ? <StateMessage kind="loading" lang={lang} message={fr ? "Chargement…" : "Loading…"}/>
    : rows.length === 0 ? <Empty>{fr ? "Aucun rappel ouvert." : "No recall open."}</Empty>
    : rows.map((r, i) => <div key={str(r.recallId) + i} className={css.card}>
@@ -928,7 +930,7 @@ function ExcursionPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
  return <section className={css.card} aria-label={L.title}>
   <div className={css.cardHead}><h2>{L.title}</h2></div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {L.done}</p>}
-  {problem && <p className={css.crit} role="alert">{problem}</p>}
+  {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   <div className={css.bar}>
    <label className={css.filter}>{L.lot}<input className={css.select} value={lot} onChange={e => setLot(e.target.value)}/></label>
    <label className={css.filter}>{L.reason}<input className={css.select} value={reason} onChange={e => setReason(e.target.value)}/></label>

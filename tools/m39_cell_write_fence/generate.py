@@ -42,6 +42,7 @@ NOT_FENCED = {
     'cell-lifecycle-core': 'the management plane that performs the move; it holds no hospital data and must keep writing while a cell is fenced',
     'identity': 'sign-out, grant revocation and emergency access must keep working in a fenced cell; its schema is applied by a database administrator, not by the migrator',
     'reliability-core': 'incident and recovery evidence must stay recordable while a cell is fenced',
+    'staff-signin': 'staff sign-in, sign-out, screen lock and device blocks must keep working in a fenced cell, like identity; credential changes made after the copy are repeated in the target before the switch',
 }
 
 

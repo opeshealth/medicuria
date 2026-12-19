@@ -31,3 +31,14 @@ test("drawing 20 staff routes: list and decide family-access requests only",()=>
  assert.equal(staffAllowed("GET","profile-requests"),true);
  assert.equal(staffAllowed("POST","profile-requests/"+id+"/decide"),true);
 });
+test("drawing 20 consents: read and choose my own consents only",()=>{
+ assert.equal(patientAllowed("GET","consents"),true);
+ assert.equal(patientAllowed("POST","consents"),true);
+ assert.equal(patientAllowed("POST","consents/x"),false);
+});
+test("drawing 20 open sessions: list mine and end one by id",()=>{
+ assert.equal(patientAllowed("GET","sessions"),true);
+ assert.equal(patientAllowed("POST","sessions/"+id+"/end"),true);
+ assert.equal(patientAllowed("POST","sessions"),false);
+ assert.equal(patientAllowed("POST","sessions/not-an-id/end"),false);
+});

@@ -1,7 +1,7 @@
 {
   "purpose": "Owner 2026-12-19: the demo sign-in list on /login offers only roles whose dashboard was drawn (docs/drawings/*.html), grouped by drawing. Hidden roles keep their accounts and still sign in on the server; they are only not listed. Read by demo-login.mjs, next to it.",
   "hidden": {
-    "job-medicaldirector": "no drawing of the medical director workspace (M30 clinical content) yet"
+    "job-medicaldirector": "no drawing of the medical director workspace (clinical content) yet"
   },
   "drawings": [
     {"drawing": "1-cashier-billing-finance.html", "en": "Cashier, billing and finance", "fr": "Caisse, facturation et finances", "roles": ["job-cashier", "job-billingandinsuranceofficer", "job-financemanager"]},

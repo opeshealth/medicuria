@@ -10,7 +10,7 @@ const month=(d:unknown)=>String(d??"").slice(0,7);
 
 export type ReturnData={run:{id:string;currency:string;periodStart:string;periodEnd:string;employerCode:string;staffCount:number};kind:"CNPS"|"TAX";codes:string[];
  lines:{staffNumber:string;familyName:string;givenName?:string;gross:string;code:string;itemKind:string;amount:string}[];totals:{code:string;itemKind:string;amount:string}[];
- rates?:{pensionEmployeeBp:number;pensionEmployerBp:number;familyEmployerBp:number;accidentEmployerBp:number;ceiling:number}};
+ rates?:{pensionEmployeeBp:number|null;pensionEmployerBp:number|null;familyEmployerBp:number|null;accidentEmployerBp:number|null;ceiling:number}};
 export type JournalData={run:{currency:string;periodStart:string;periodEnd:string};lines:{account:string;label:string;debit:string;credit:string}[];debit:string;credit:string};
 export type GradeRow={code:string;nameEn:string;nameFr:string;baseAmount:string;stepAmount:string;maxStep:number;status:string};
 export type AdvanceRow={staffNumber:string;familyName:string;givenName?:string;kind:string;totalAmount:string;monthlyAmount:string;leftAmount:string;status:string;reference?:string|null};
@@ -25,10 +25,12 @@ export function returnDoc(lang:Lang,d:ReturnData):PreviewContent{
  const rows=[...people.entries()].map(([n,p])=>[n,p.name,M(lang,p.gross),...codes.map(k=>M(lang,p.by[k]))]);
  rows.push(["",L(lang,"Total","Total"),"",...codes.map(k=>M(lang,d.totals.find(t=>t.code===k)?.amount,c))]);
  const r=d.rates;
+ // CNPS rates have no shipped value (owner decision 2026-12-19): an unset rate prints as "to be set by the hospital".
+ const pct=(bp:number|null|undefined)=>bp===null||bp===undefined?L(lang,"to be set by the hospital","à fixer par l’hôpital"):`${bp/100} %`;
  return {title:`${title} · ${month(d.run.periodStart)}`,landscape:true,sections:[{heading:L(lang,"Employer","Employeur"),rows:[
    [L(lang,"Employer code","Code employeur"),d.run.employerCode],[L(lang,"Month","Mois"),month(d.run.periodStart)],[L(lang,"Staff","Effectif"),String(d.run.staffCount)],
-   ...(r?[[L(lang,"Pension, employee / employer","Pension, salarié / employeur"),`${r.pensionEmployeeBp/100} % / ${r.pensionEmployerBp/100} %`],
-    [L(lang,"Family allowances","Prestations familiales"),`${r.familyEmployerBp/100} %`],[L(lang,"Work accident","Accidents du travail"),`${r.accidentEmployerBp/100} %`],
+   ...(r?[[L(lang,"Pension, employee / employer","Pension, salarié / employeur"),`${pct(r.pensionEmployeeBp)} / ${pct(r.pensionEmployerBp)}`],
+    [L(lang,"Family allowances","Prestations familiales"),pct(r.familyEmployerBp)],[L(lang,"Work accident","Accidents du travail"),pct(r.accidentEmployerBp)],
     [L(lang,"Monthly ceiling","Plafond mensuel"),M(lang,r.ceiling,c)]] as [string,string][]:[])]}],
   table:{columns:[L(lang,"Number","Matricule"),L(lang,"Name","Nom"),L(lang,"Gross","Brut"),...codes],rows}};
 }

@@ -937,6 +937,141 @@
         }
       }
     },
+    "/api/v1/operations/M22/stores/office/linked-records": {
+      "get": {
+        "operationId": "StockLinkedRecordsApi_get_linked_records",
+        "tags": [
+          "StockLinkedRecordsApi"
+        ],
+        "summary": "Records linked to one stock record (read only)",
+        "description": "Drawing 7 record appendix, card \"Linked records\" (parity 7-1472, 7-1508). Lists the records linked to a requisition, purchase order, goods receipt, supplier return, department request or issue note through existing keys only: the M21 procurement chain (procurement_orders/receipts/returns.item_id, read through the M21 published read ProcurementChain) and stock_requests.issue_ref / stock_request_picks.issue_ref. Read only: no audit row or outbox event. The M21 part needs m21:read; without it the procurement links are left out and buyingHidden is true.",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockLinkedRecordsApi",
+        "x-java-service-method": "service.linked",
+        "x-required-permission": "m22:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REQUISITION",
+                "ORDER",
+                "RECEIPT",
+                "RETURN",
+                "REQUEST",
+                "ISSUE"
+              ]
+            }
+          },
+          {
+            "name": "ref",
+            "in": "query",
+            "required": true,
+            "description": "Requisition or request id (uuid), purchase_ref, receipt_ref, return_ref or issue_ref.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:/-]{1,160}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The linked records, the record asked about excluded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "reference",
+                    "links",
+                    "buyingHidden"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "buyingHidden": {
+                      "type": "boolean"
+                    },
+                    "links": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "id",
+                          "reference"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "REQUISITION",
+                              "ORDER",
+                              "RECEIPT",
+                              "RETURN",
+                              "REQUEST",
+                              "ISSUE"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "description": "Requisition id (M21 links) or request id (M22 links): the id the record page opens by."
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_kind or invalid_reference."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden (m22:read missing)."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command."
+          }
+        }
+      }
+    },
     "/api/v1/operations/M22/stores/office/items-overview": {
       "get": {
         "operationId": "StockOfficeApi_get_items_overview",
@@ -1057,7 +1192,8 @@
           }
         },
         "x-java-service-method": "service.ledger",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
       }
     },
     "/api/v1/operations/M22/stores/office/batch-reconciliation": {
@@ -1098,7 +1234,8 @@
           }
         },
         "x-java-service-method": "service.batchReconciliation",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
       }
     },
     "/api/v1/operations/M22/stores/office/transfers": {
@@ -1139,7 +1276,8 @@
           }
         },
         "x-java-service-method": "service.transfers",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
       }
     },
     "/api/v1/operations/M22/stores/office/held-batches": {
@@ -1180,7 +1318,8 @@
           }
         },
         "x-java-service-method": "service.heldBatches",
-        "x-required-permission": "m22:read"
+        "x-required-permission": "m22:read",
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter."
       }
     },
     "/api/v1/operations/M22/stores/office/counts": {
@@ -1606,7 +1745,8 @@
           "422": {
             "description": "Unprocessable."
           }
-        }
+        },
+        "description": "Rows carry stockClass (item class, GENERAL_SUPPLIES when unset) for the drawn Category filter. Par rows also carry bins (comma list of bins holding the item)."
       }
     },
     "/api/v1/operations/M22/stores/office/topup-days": {
@@ -3679,6 +3819,7 @@
     "/api/v1/operations/M22/stores/office/items/{itemId}/stock-card": {
       "get": {
         "x-java-service-method": "service.stockCard",
+        "description": "Stock card of one item. Includes orderPrices (M21 order lines of this item through the M21 api package: purchaseRef, supplierRef, orderedAt, quantity, unit, unitPriceMinor, currency, acceptedQuantity, invoiceRef, invoiceMinor) only when the viewer holds m21:match; otherwise the field is absent. Also returns settings (reorder levels, item profile, weighted-average cost) and lots (batch, expiry, recorded unit cost) for the item 360 Overview and Price tabs.",
         "x-java-controller": "StockOfficeApi",
         "security": [
           {
@@ -5608,6 +5749,48 @@
         ],
         "x-java-service-method": "service.departments",
         "x-required-permission": "m22:read"
+      }
+    },
+    "/api/v1/operations/M22/stores/office/bin-stores": {
+      "get": {
+        "operationId": "StockOfficeApi_get_binStores",
+        "tags": [
+          "StockOfficeApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.binStores",
+        "x-required-permission": "m22:read",
+        "description": "Store of each bin from the latest Add bin form: [{bin, store}]. Feeds the drawn Store filters."
       }
     }
   }

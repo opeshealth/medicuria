@@ -1,7 +1,7 @@
 "use client";
 /**
  * The drawing's generic page (2-doctor.html page(), with the g4 head): a menu item's other screens, opened by its "Other … screens" buttons
- * or its tabs. The head (tile, the item's name, "<screen> · <line>", the day chip), the tabs of every screen of the item, then the drawn
+ * or its tabs. The head (tile, the item's name, "<screen> · <line>", the day chip: a date picker, the facility's today by default, handed to wired lists), the tabs of every screen of the item, then the drawn
  * form (labelled fields, two to a row, Save draft and the submit) or the drawn list (title, search, the columns).
  *
  * A list is wired when its page passes `wired[sub]`: the read's phase and the rows for the typed search (the same reads the drawn pages use).
@@ -9,31 +9,35 @@
  * of the drawing is shown.
  */
 import {useState,type ReactNode} from "react";
-import {CalendarDays,Check,ChevronDown,Save,type LucideIcon} from "lucide-react";
+import {CalendarDays,Check,Save,type LucideIcon} from "lucide-react";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {Btn,Ic,Unread,cx,fill,type Lang} from "./Kit";
 
 /** A wired list: the read's phase, what it reads (for the reading/failed line) and the rows matching the search. */
-export type WiredList=(q:string)=>{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";what:string;rows:ReactNode[]};
+export type WiredList=(q:string,day:string)=>{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";what:string;rows:ReactNode[]};
 
 export type GenericScreen={en:string;fr:string;lineEn:string;lineFr:string;icon:LucideIcon;
  form?:{fields:readonly {en:string;fr:string;options?:readonly string[];area?:boolean}[];submitEn:string;submitFr:string};
  list?:{cols:readonly {en:string;fr:string}[];actionEn:string;actionFr:string}};
 const MONTHS={en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],fr:["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]};
-const today=(lang:Lang)=>{const [y,m,d]=facilityToday().split("-").map(Number);return (lang==="fr"?"Aujourd’hui, ":"Today, ")+d+" "+MONTHS[lang][(m||1)-1]+" "+y;};
+const dayWords=(lang:Lang,iso:string)=>{const [y,m,d]=iso.split("-").map(Number);return (iso===facilityToday()?(lang==="fr"?"Aujourd’hui, ":"Today, "):"")+d+" "+MONTHS[lang][(m||1)-1]+" "+y;};
 const WHY={en:"Not connected yet: this drawn screen is not wired to its service in this round.",fr:"Pas encore relié : cet écran dessiné n’est pas encore branché sur son service."};
 
 /** children: the first screen's own content (a list wired to its service), shown when the chosen screen has no drawn form or list here. */
 export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>}){
  const [q,setQ]=useState("");
+ const [day,setDay]=useState(()=>facilityToday());
  const v=screens[sub]??screens[0];
- const w=wired?.[sub]?.(q.trim().toLocaleLowerCase());
+ const w=wired?.[sub]?.(q.trim().toLocaleLowerCase(),day);
  const fr=lang==="fr";
  return <>
   <header className={cx.head} aria-labelledby="gd-title">
    <span className={cx.headTile} aria-hidden="true"><Ic icon={icon}/></span>
    <div className={cx.headText}><h1 id="gd-title">{fr?item.fr:item.en}</h1><p className={cx.g}>{(fr?v.fr:v.en)===(fr?item.fr:item.en)?(fr?v.lineFr:v.lineEn):(fr?v.fr:v.en)+" · "+(fr?v.lineFr:v.lineEn)}</p></div>
-   <Btn icon={CalendarDays} why={WHY[lang]}>{today(lang)} <Ic icon={ChevronDown}/></Btn>
+   <label className={cx.f}><span className={cx.why}>{fr?"Jour affiché":"Day shown"}</span>
+    <span aria-hidden="true"><Ic icon={CalendarDays}/></span>
+    <input type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
+     onChange={e=>{const v=e.target.value;setDay(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:facilityToday());}}/></label>
   </header>
   <div className={cx.tabs+" "+cx.screens} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
    className={cx.tab} onClick={()=>onSub(i)}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria M04 ADT workflow (ward privilege, admission consent, encounter outcomes, census/throughput/length-of-stay)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Engineering contract for AdtWorkflowHttpHandler (mount at /api/v1/clinical/adt). Tenant, facility and actor come only from the verified bearer. Outcomes bind to the encrypted case aggregate through EncounterAdmissionGateway; with no gateway wired every outcome/consent call fails closed. No hospital or clinical acceptance is implied."
  },
  "components": {
@@ -346,13 +346,27 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in"
      },
      "403": {
       "description": "Missing bed:read"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "unavailable (fail closed)"
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/outcomes": {
@@ -890,6 +904,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Problem",
       "content": {
@@ -910,6 +927,9 @@
        }
       }
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Problem",
       "content": {
@@ -920,7 +940,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "changeWardListSettings",
@@ -962,6 +987,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
      "201": {
       "description": "Stored",
       "content": {
@@ -987,9 +1015,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Replay of the same command"
      },
      "400": {
       "description": "Problem",
@@ -1020,6 +1045,9 @@
         }
        }
       }
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
      },
      "409": {
       "description": "Problem",
@@ -1061,7 +1089,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules": {
@@ -1168,6 +1201,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Problem",
       "content": {
@@ -1188,6 +1224,9 @@
        }
       }
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Problem",
       "content": {
@@ -1198,7 +1237,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "proposeWardTaskRule",
@@ -1258,7 +1302,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1295,7 +1339,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1412,7 +1456,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules/{ruleId}/decision": {
@@ -1464,7 +1513,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1501,7 +1550,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1618,7 +1667,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules/{ruleId}/retire": {
@@ -1668,7 +1722,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1705,7 +1759,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1822,21 +1876,15 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/encounters/{encounterId}/fluid-balance": {
-   "parameters": [
-    {
-     "name": "encounterId",
-     "in": "path",
-     "required": true,
-     "schema": {
-      "type": "string",
-      "format": "uuid"
-     }
-    }
-   ],
    "get": {
     "operationId": "getWardFluidBalance",
     "summary": "V700 fluid balance (intake and output chart) of a stay that holds a bed: entries newest first (at most 500) and totals of entries not marked entered in error (nursing_task:read and bed:read; RLS).",
@@ -1936,6 +1984,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in",
       "content": {
@@ -1976,7 +2027,23 @@
        }
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "recordWardFluidBalanceEntry",
@@ -2031,8 +2098,8 @@
      }
     },
     "responses": {
-     "201": {
-      "description": "Recorded",
+     "200": {
+      "description": "Replay of the same command",
       "content": {
        "application/json": {
         "schema": {
@@ -2054,8 +2121,8 @@
        }
       }
      },
-     "200": {
-      "description": "Replay of the same command",
+     "201": {
+      "description": "Recorded",
       "content": {
        "application/json": {
         "schema": {
@@ -2147,21 +2214,26 @@
        }
       }
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/encounters/{encounterId}/stay-details": {
-   "parameters": [
-    {
-     "name": "encounterId",
-     "in": "path",
-     "required": true,
-     "schema": {
-      "type": "string",
-      "format": "uuid"
-     }
-    }
-   ],
    "get": {
     "operationId": "getStayDetails",
     "summary": "V820 stay details of a stay that holds a bed (admission reason, responsible doctor, diet, allergies, resuscitation status) and the stay history newest first, at most 200 (nursing_task:read, nursing_task:perform or medication:prescribe, and bed:read; RLS). A stay without a bed yet is found through its open encounter (planned, active or discharge planned); its patient must be in the caller's care scope.",
@@ -2298,6 +2370,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in"
      },
@@ -2310,7 +2385,23 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "recordStayDetails",
@@ -2371,6 +2462,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replayed"
+     },
      "201": {
       "description": "Recorded",
       "content": {
@@ -2393,8 +2487,8 @@
        }
       }
      },
-     "200": {
-      "description": "Replayed"
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
      },
      "401": {
       "description": "Not signed in"
@@ -2414,7 +2508,23 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-observation-settings": {
@@ -2643,16 +2753,27 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in"
      },
      "403": {
       "description": "permission_denied or self_approval"
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "proposeWardObservationSettings",
@@ -2728,6 +2849,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replayed"
+     },
      "201": {
       "description": "Stored",
       "content": {
@@ -2750,8 +2874,8 @@
        }
       }
      },
-     "200": {
-      "description": "Replayed"
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
      },
      "401": {
       "description": "Not signed in"
@@ -2771,21 +2895,15 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-observation-settings/{version}/decision": {
-   "parameters": [
-    {
-     "name": "version",
-     "in": "path",
-     "required": true,
-     "schema": {
-      "type": "integer",
-      "minimum": 1
-     }
-    }
-   ],
    "post": {
     "operationId": "decideWardObservationSettings",
     "summary": "Another person approves or declines the open proposal (clinical:workflow_rules; the proposer is refused: self_approval). Outbox ward.settings_approved / ward.settings_declined.",
@@ -2823,6 +2941,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replayed"
+     },
      "201": {
       "description": "Stored",
       "content": {
@@ -2845,8 +2966,8 @@
        }
       }
      },
-     "200": {
-      "description": "Replayed"
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
      },
      "401": {
       "description": "Not signed in"
@@ -2866,21 +2987,26 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/encounters/{encounterId}/discharge-plan": {
-   "parameters": [
-    {
-     "name": "encounterId",
-     "in": "path",
-     "required": true,
-     "schema": {
-      "type": "string",
-      "format": "uuid"
-     }
-    }
-   ],
    "get": {
     "operationId": "getDischargePlan",
     "summary": "V822 latest discharge plan lines of a stay holding a bed (nursing_task:read, nursing_task:perform or medication:prescribe; bed:read; RLS).",
@@ -2962,6 +3088,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in"
      },
@@ -2974,7 +3103,23 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "recordDischargePlan",
@@ -3032,6 +3177,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replayed"
+     },
      "201": {
       "description": "Recorded",
       "content": {
@@ -3054,8 +3202,8 @@
        }
       }
      },
-     "200": {
-      "description": "Replayed"
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
      },
      "401": {
       "description": "Not signed in"
@@ -3075,7 +3223,23 @@
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-register-counts": {
@@ -3225,10 +3389,128 @@
      "403": {
       "description": "permission_denied"
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Unavailable"
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/fluid-balance/totals": {
+   "get": {
+    "operationId": "getWardFluidBalanceTotals",
+    "summary": "Facility fluid totals for a period (for the nurse Reports 'Fluids in, mL' chart): sums of IN and OUT entries not marked entered in error, measured in [from,to), with one bucket per hour. The caller computes the facility-day bounds in the facility time zone. Read only (nursing_task:read or nursing_task:perform; RLS by tenant and facility).",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "After from, at most 48 hours later.",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Totals",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "from",
+          "to",
+          "inMl",
+          "outMl",
+          "balanceMl",
+          "hours"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "to": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "inMl": {
+           "type": "integer"
+          },
+          "outMl": {
+           "type": "integer"
+          },
+          "balanceMl": {
+           "type": "integer"
+          },
+          "hours": {
+           "type": "array",
+           "maxItems": 48,
+           "items": {
+            "type": "object",
+            "required": [
+             "hourStart",
+             "inMl",
+             "outMl"
+            ],
+            "properties": {
+             "hourStart": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "inMl": {
+              "type": "integer"
+             },
+             "outMl": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad period"
+     },
+     "401": {
+      "description": "No bearer"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   }
  }

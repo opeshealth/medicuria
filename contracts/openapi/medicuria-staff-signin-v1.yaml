@@ -65,6 +65,59 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The screen lock is not configured (no unlock secret).
+  /internal/step-up:
+    post:
+      operationId: pinStepUp
+      summary: Re-check a signed-in person's own PIN before a sensitive action and return a short-lived signed proof
+      description: >-
+        Called only by the Medicuria web server with its unlock secret, for the user_ref (sub) of the session it has verified. The PIN is
+        checked exactly as at the lock screen: wrong PINs count in the same failure counter and lock the account as sign-in does. Every
+        attempt is audited (PIN_STEP_UP_GRANTED / PIN_STEP_UP_DENIED, purpose in the reason, never the PIN). The proof is
+        base64url(payload) "." base64url(HMAC-SHA256(key, payload)), payload "v1|user_ref|purpose|request_hash|expires_epoch_seconds|nonce",
+        key = HMAC-SHA256(unlock secret, "medicuria-pin-step-up-v1"); it lives 120 seconds and is bound to the person, the purpose and the
+        hash of the request it authorises.
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, pin, purpose, request_hash]
+              properties:
+                user_ref: {type: string, format: uuid}
+                pin: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
+                purpose: {type: string, enum: [EMERGENCY_ACCESS]}
+                request_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hex of the canonical request the proof authorises.}
+      responses:
+        '200':
+          description: The PIN is the person's own.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, proof, expiresAt]
+                properties:
+                  result: {type: string, const: ok}
+                  proof: {type: string}
+                  expiresAt: {type: integer, description: Epoch seconds.}
+        '403':
+          description: Refused. signOut true means the account may no longer use its PIN here (locked or too many wrong PINs).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, signOut]
+                properties:
+                  result: {type: string, const: refused}
+                  signOut: {type: boolean}
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No unlock secret configured.
   /internal/screen-lock-settings:
     get:
       operationId: screenLockSettings
@@ -82,6 +135,7 @@ paths:
                 properties:
                   unlockTries: {type: integer, minimum: 1, maximum: 10, default: 3}
                   idleMinutes: {type: integer, minimum: 1, maximum: 120, default: 5}
+                  emergencyAccessPinRecheck: {type: boolean, default: true, description: 'Hospital setting emergency_access_pin_recheck: the M33 emergency access request needs a PIN step-up proof.'}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -459,6 +513,34 @@ paths:
         '200': {description: Lists, content: {application/json: {schema: {type: object, required: [roles, accountChanges], properties: {roles: {type: array, items: {type: object, additionalProperties: true}}, accountChanges: {type: array, items: {type: object, additionalProperties: true}}}}}}}
         '401': {description: No back-channel secret}
         '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/devices/block:
+    post:
+      operationId: blockWorkforceDevice
+      summary: 'Drawing 15 "Device lost: block it" and "Unblock" (V431). The device is the one the person last signed in from (its id cookie, stored only as SHA-256). The caller needs M33 ONBOARD authority (identity database); nobody blocks or unblocks their own device. A block ends the person''s sessions and refuses later sign-ins from that device (audited DEVICE_BLOCKED_REFUSED).'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, owner_ref, kind, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                owner_ref: {type: string, format: uuid, description: The person whose device it is}
+                kind: {type: string, enum: [BLOCK, UNBLOCK]}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200': {description: 'BLOCKED, UNBLOCKED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: unauthorized (back-channel secret)}
+        '403': {description: authority_denied or maker_checker_required (own device)}
+        '404': {description: no_device_recorded (the person has no sign-in with a device id yet)}
+        '409': {description: invalid_transition (already blocked, or not blocked)}
+        '503': {description: not_configured or unavailable}
 components:
   securitySchemes:
     unlockSecret:

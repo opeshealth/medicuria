@@ -42,10 +42,16 @@ const gap=(lang:Lang,parts:Pair[])=><NotConnected lang={lang} parts={parts} reas
 const dash=(lang:Lang)=><span className={css.g} title={lang==="fr"?"Non connecté":"Not connected"}>—</span>;
 
 const BUY_HEAD:Pair[]=[["Purchase order","Bon de commande"],["Goods received note","Bon de réception"],["Batch","Lot"],["Supplier","Fournisseur"],["Received","Reçu"],["Quantity","Quantité"]];
-/** Purchase orders and goods received: the approved receipts the service records for these batches; order, note and supplier are not connected. */
-function Buys({lang,receipts}:{lang:Lang;receipts:Row[]}){
- return <><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistrée"]} rows={receipts.map(m=>[dash(lang),dash(lang),s(m.batchNo)||"—",dash(lang),day(m.decidedAt??m.proposedAt),s(m.quantity)||"—"])}/>
-  {gap(lang,[["Purchase order","Bon de commande"],["Goods received note","Bon de réception"],["Supplier","Fournisseur"]])}</>;
+/** Purchase orders and goods received: the approved receipts the service records for these batches. The goods-received note and
+ * supplier come from the server's batch-cost read (the goods-received line that delivered the batch; head of pharmacy only); the
+ * purchase order is not yet linked to a batch by procurement. */
+function Buys({lang,receipts,productCode=""}:{lang:Lang;receipts:Row[];productCode?:string}){
+ const costs=useBatchCosts([...new Set(receipts.map(m=>s(m.batchNo)).filter(Boolean))],productCode);
+ const by=new Map(costs.map(c=>[s(c.batchNo),c]));
+ const rows=receipts.map(m=>{const c=by.get(s(m.batchNo));return [dash(lang),s(c?.receiptRef)||dash(lang),s(m.batchNo)||"\u2014",s(c?.supplierRef)||dash(lang),day(m.decidedAt??m.proposedAt),s(m.quantity)||"\u2014"];});
+ const linked=costs.some(c=>c.receiptRef||c.supplierRef);
+ return <><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistr\u00e9e"]} rows={rows}/>
+  {gap(lang,linked?[["Purchase order","Bon de commande"]]:[["Purchase order","Bon de commande"],["Goods received note","Bon de r\u00e9ception"],["Supplier","Fournisseur"]])}</>;
 }
 /** Cost and margin of each batch, read from the goods-received line that delivered it (operations M21 batch-cost). A refused or
  * failed read (the cost is for the head of pharmacy only, enforced by the server) leaves the row out. */
@@ -84,7 +90,7 @@ const receiptsOf=(moves:unknown,batchIds:Set<string>)=>list(moves).filter(m=>s(m
 export function MedicineSupplyPanel({lang,tab,batchIds,moves,batchNos,productCode,onHand}:{lang:Lang;tab:"sup"|"buy"|"price";batchIds:string[];moves:unknown;batchNos?:string[];productCode?:string;onHand?:string}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;const ids=new Set(batchIds.map(b=>b.toLowerCase()));
  if(tab==="sup")return <MedicineSuppliers lang={lang} batchNos={batchNos??[]} productCode={productCode??""}/>;
- if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions")}><Buys lang={lang} receipts={receiptsOf(moves,ids)}/></Card>;
+ if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions")}><Buys lang={lang} receipts={receiptsOf(moves,ids)} productCode={productCode}/></Card>;
  return <Price lang={lang} batchNos={batchNos} productCode={productCode} onHand={onHand}/>;
 }
 /** The batch page's Supplier and receipt and Price tabs (drawing: Batch detail, tabs buy, price). */
@@ -92,7 +98,7 @@ export function BatchSupplyTabs({lang,batchId,moves,batchNo,productCode,onHand}:
  type K="buy"|"price";const [t,setT]=useState<K>("buy");const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  return <div data-pharmacy-360="batch">
   <TabBar360<K> lang={lang} label={["Supply","Approvisionnement"]} active={t} onChange={setT} tabs={[["buy",FileText,["Supplier and receipt","Fournisseur et réception"]],["price",Coins,["Price","Prix"]]]}/>
-  {t==="buy"&&<Card title={say("Supplier and receipt","Fournisseur et réception")}><Buys lang={lang} receipts={receiptsOf(moves,new Set([batchId.toLowerCase()]))}/></Card>}
+  {t==="buy"&&<Card title={say("Supplier and receipt","Fournisseur et réception")}><Buys lang={lang} receipts={receiptsOf(moves,new Set([batchId.toLowerCase()]))} productCode={productCode}/></Card>}
   {t==="price"&&<Price lang={lang} batchNos={batchNo?[batchNo]:[]} productCode={productCode} onHand={onHand}/>}
  </div>;
 }

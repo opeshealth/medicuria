@@ -48,7 +48,7 @@
 .page{display:grid;gap:10px;min-width:0}
 /* Filter chips (17 Dec, drawing mc-ui): 32px pills, unselected white with navy text, the selected one solid navy. */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
-.chip.chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.chip.chip{display:inline-flex;align-items:center;gap:7px;min-height:var(--control-height-row);padding:0 16px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .chip.chip[aria-pressed="true"]{font-weight:700;background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Patient cell: the name, and under it "Female · 34 years" at 12.5px muted. */

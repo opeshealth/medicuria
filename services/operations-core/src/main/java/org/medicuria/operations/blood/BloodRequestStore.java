@@ -80,6 +80,10 @@ public final class BloodRequestStore {
   if(!PRODUCTS.contains(product)||!URGENCY.contains(urgency)||r.units()<1||r.units()>MAX_UNITS||why.length()<3||why.length()>1000)
    throw new WorkflowViolation("invalid_blood_action");
   BigDecimal hb=r.haemoglobin();
+  // V1261: when the hospital requires recorded transfusion consent (M15 setting blood_request_consent_required, default 1 = required),
+  // a request without it is refused before anything is written.
+  boolean consentRequired=scoped(a,()->org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_request_consent_required")!=0);
+  if(consentRequired&&!r.consentRecorded())throw new WorkflowViolation("transfusion_consent_required");
   if(hb!=null&&(hb.signum()<0||hb.compareTo(BigDecimal.valueOf(30))>0))throw new WorkflowViolation("invalid_blood_action");
   String hash0=digest(String.join("|",r.patientRef().toString(),product,Integer.toString(r.units()),urgency,hb==null?"":hb.stripTrailingZeros().toPlainString(),why,Boolean.toString(r.consentRecorded())))
    ;String hash=r.requiredBy()==null?hash0:digest(hash0+"|"+r.requiredBy()); // V630: appended only when present, so V600 command hashes are unchanged
@@ -92,9 +96,9 @@ public final class BloodRequestStore {
    }
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.blood_requests(request_id,cell_id,facility_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,"+
-    "consent_recorded,requested_by,command_id,request_sha256,required_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,requested_by,command_id) DO NOTHING",
+    "consent_recorded,requested_by,command_id,request_sha256,required_by,consent_required) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,requested_by,command_id) DO NOTHING",
     id,a.cell(),a.facility(),r.patientRef(),product,r.units(),urgency,hb,why,r.consentRecorded(),a.actor(),r.commandId(),hash,
-    r.requiredBy()==null?null:java.sql.Timestamp.from(r.requiredBy()));
+    r.requiredBy()==null?null:java.sql.Timestamp.from(r.requiredBy()),consentRequired);
    var now=one(a,"requested_by=? AND command_id=?",a.actor(),r.commandId());
    if(!now.requestId().equals(id)){ // a concurrent retry won the insert
     String h=jdbc.queryForObject("SELECT request_sha256 FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND request_id=?",String.class,a.cell(),a.facility(),now.requestId());
