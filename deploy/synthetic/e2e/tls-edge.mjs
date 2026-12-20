@@ -40,25 +40,52 @@ const handler = (req, res) => {
     const request = route.tls
       ? (options, cb) => https.request({ ...options, servername: route.host, ca: CA, agent: httpsAgent }, cb)
       : (options, cb) => http.request({ ...options, agent: httpAgent }, cb);
+    // Under HTTP/2 the browser resets streams it no longer needs (cancelled prefetches, navigations). Writing to a reset stream throws, and an
+    // unhandled throw or 'error' here would stop the whole edge (every later request: connection refused). A gone client only ends its own exchange.
+    const gone = () => res.destroyed || res.writableEnded || (res.stream && (res.stream.destroyed || res.stream.closed));
     const proxy = request({ host: route.host, port: route.port, method: req.method, path: route.path, headers }, (up) => {
-      if (writeAuthNavigationError(view, res, up.statusCode || 502, up.headers)) {
+      up.on("error", () => { if (!gone()) res.destroy(); });
+      if (gone()) { up.resume(); return; }
+      try {
+        if (writeAuthNavigationError(view, res, up.statusCode || 502, up.headers)) {
+          up.resume();
+          return;
+        }
+        const out = clean(up.headers);
+        // Build-hashed Next.js assets never change under the same name: let browsers keep them instead of asking again on every page.
+        if ((req.url || "").startsWith("/_next/static/") && (up.statusCode || 0) === 200) out["cache-control"] = STATIC_CACHE;
+        res.writeHead(up.statusCode || 502, out);
+        up.pipe(res);
+      } catch (e) {
         up.resume();
-        return;
+        if (!gone()) res.destroy();
       }
-      const out = clean(up.headers);
-      // Build-hashed Next.js assets never change under the same name: let browsers keep them instead of asking again on every page.
-      if ((req.url || "").startsWith("/_next/static/") && (up.statusCode || 0) === 200) out["cache-control"] = STATIC_CACHE;
-      res.writeHead(up.statusCode || 502, out);
-      up.pipe(res);
     });
     proxy.on("error", () => {
-      if (!res.headersSent && writeAuthNavigationError(view, res, 502)) return;
-      if (!res.headersSent) res.writeHead(502);
-      res.end();
+      if (gone()) return;
+      try {
+        if (!res.headersSent && writeAuthNavigationError(view, res, 502)) return;
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
+      } catch { /* the client already left */ }
     });
+    req.on("error", () => proxy.destroy());
+    res.on("error", () => proxy.destroy());
+    res.on("close", () => { if (!res.writableFinished) proxy.destroy(); });
     req.pipe(proxy);
 };
-const listener = () => HTTP2 ? http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, handler) : https.createServer(tlsOptions, handler);
+const guarded = (req, res) => {
+  try { handler(req, res); }
+  catch (e) { console.error("SYNTHETIC tls edge request failed", e && e.code); try { if (!res.headersSent) res.writeHead(502); res.end(); } catch { /* client gone */ } }
+};
+const listener = () => {
+  const server = HTTP2 ? http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, guarded) : https.createServer(tlsOptions, guarded);
+  // A broken connection or session (reset, bad TLS hello, protocol error) is that client's problem, never the edge's.
+  server.on("sessionError", () => {});
+  server.on("clientError", (_e, socket) => { try { socket.destroy(); } catch { /* already closed */ } });
+  server.on("tlsClientError", () => {});
+  return server;
+};
 // 443 serves the private cell origin: the BFF requires an https origin with no port. The public port is also served inside the network,
 // so a service can reach an issuer named with that port (for example https://medicuria.hospital:13443/oidc on a demo machine).
 for (const port of new Set([8443, 443, ...(PUBLIC_PORT === "8080" ? [] : [Number(PUBLIC_PORT)])])) listener(port).listen(port, () => console.log(`SYNTHETIC tls edge on ${port}`));
