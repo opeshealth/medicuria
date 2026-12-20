@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-20T10:39:45+00:00",
-  "mainShaInspected": "4701dff28ac5c29365aceedf3af7e94de2120209",
+  "generatedAtUtc": "2026-12-20T18:47:39+00:00",
+  "mainShaInspected": "c12e1466939eda495be42ae17e97a35eeacbc8ae",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -252,7 +252,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 19,
+      "codeSignals": 20,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -501,7 +501,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 22,
+      "codeSignals": 23,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -635,9 +635,10 @@
     },
     {
       "id": "M19",
-      "codeSignals": 39,
+      "codeSignals": 42,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
+        "services/clinical-core/db/migration/V1144__m19_charge_capture_keyset_indexes.sql",
         "services/operations-core/db/migration/V1010__m19_transfer_fee.sql",
         "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql",
         "services/operations-core/db/migration/V121__m19_accounts_charges_invoices.sql",
@@ -646,9 +647,8 @@
         "services/operations-core/db/migration/V124__m19_print_templates_documents.sql",
         "services/operations-core/db/migration/V125__m19_outbox_relay.sql",
         "services/operations-core/db/migration/V126__m19_charge_code_system.sql",
-        "services/operations-core/db/migration/V127__m19_print_catalog_remaining_documents.sql",
-        "services/operations-core/db/migration/V128__m19_print_report_indexes.sql",
-        "services/operations-core/db/migration/V129__m19_print_digest_integrity.sql"
+        "services/operations-core/db/migration/V1272__m19_charge_capture_lookup_indexes.sql",
+        "services/operations-core/db/migration/V1273__m19_cashier_worklist_read_indexes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
