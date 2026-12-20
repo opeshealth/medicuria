@@ -12,7 +12,7 @@ import {proofBody} from "../../registry/IdentityProofIssue";
 import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientPicker} from "../../shared-pickers/pickers";
-import {showTime} from "../../../lib/facility-profile";
+import {showTime,facilityClock} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
@@ -108,7 +108,7 @@ async function slotAt(resourceId:string,date:string,time:string,timeZone?:string
  const base=Date.parse(date+"T00:00:00Z");if(!Number.isFinite(base))return null;
  const r=await scheduling<{slots:{slotId:string;startsAt:string}[]}>("GET","resources/"+resourceId+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
  if(!r.ok||!Array.isArray(r.data?.slots))return null;
- return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),timeZone)===date&&showTime(s.startsAt,{part:"time"})===time)?.slotId??null;
+ return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),timeZone)===date&&facilityClock(s.startsAt)===time)?.slotId??null;
 }
 type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
 /** One M02 command with one key per intent, kept while the same intent is retried. */
@@ -201,7 +201,7 @@ export type SRow={id:string;status:string;version:number;starts_at?:string;ends_
 /** Move, as drawn: New date, New time, Reason for moving; Save. The appointment moves to the open slot of its service at that time. */
 export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
  const cmd=useCommand(t);
- const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone)??"":"",at:r.starts_at?showTime(r.starts_at,{part:"time"}):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone)??"":"",at:r.starts_at?facilityClock(r.starts_at):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
   if(!f.ad||!f.at){setError(t.need+(!f.ad?t.newDate:t.newTime));return;}

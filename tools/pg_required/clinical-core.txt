@@ -110,3 +110,4 @@ TransferDetailsPgIntegrationTest
 PortalCareTeamChoicesPgIntegrationTest
 PatientRecentPagePgIntegrationTest
 ReceptionQueueHttpPgIntegrationTest
+NursingHandoverNoteRolePgIntegrationTest

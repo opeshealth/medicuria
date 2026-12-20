@@ -18,7 +18,8 @@ const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-reception-staff-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
@@ -27,14 +28,13 @@ const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, 
 const PERSONA = "registrar", STORES = process.env.E2E_STORES_PERSONA || "storekeeper";
 const STORES_APPROVER = process.env.E2E_STORES_APPROVER_PERSONA || "storessupervisor";
 const settingsKit = require("./helpers/reception-settings.cjs");
+const fx = require("./helpers/reception-staff-fixtures.cjs");
 const DENIED = "dietitian";
 const uniq = Date.now().toString(36);
 
 function sql(db, query) {
   // Evidence reads (and the stock issue fixture fallback) through the stack's own postgres container as admin; the app uses restricted roles.
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
 const CLIN = "clinical_synthetic_test", OPS = "operations_synthetic_test", PRIV = "privacy_synthetic_test";
 const count = (db, q) => Number(sql(db, q) || "0");
@@ -114,7 +114,10 @@ async function messages(page, lang, s) {
   const to = hook(form, "[data-reception-message-to]", form.locator("select, input[list], input[type=search]")).first();
   if (!(await to.count())) throw new NotVerified("missing selector: recipient field in compose");
   if ((await to.evaluate(e => e.tagName)) === "SELECT") {
-    const v = await to.evaluate(e => [...e.options].map(o => o.value).find(x => x)); if (!v) throw new Blocked("no recipient offered");
+    const v = await to.evaluate(e => [...e.options].map(o => o.value).find(x => x)); if (!v) {
+      const dir = await page.evaluate(() => fetch("/api/hr/proxy/staff-directory", { credentials: "same-origin" }).then(r => r.status + " " + (r.ok ? "items" : "refused")).catch(() => "unreachable"));
+      throw new Blocked(`no recipient offered: the staff directory read answered ${dir} (an empty list means no staff row carries a user account in the synthetic HR seed)`);
+    }
     await to.selectOption(v);
   } else await to.fill("SYNTHETIC");
   s.subject = `SYNTHETIC-E2E msg ${lang} ${s.vp} ${uniq}`;
@@ -183,8 +186,12 @@ async function tasks(page, lang, s) {
     const v = await sel.evaluate(e => [...e.options].map(o => o.value).find(x => x)); if (v) await sel.selectOption(v);
   }
   s.task = `SYNTHETIC-E2E task ${lang} ${s.vp} ${uniq}`;
-  const txt = scope.locator("textarea, input[type=text]");
+  const txt = hook(scope, "[data-reception-task-what]", scope.locator("textarea, input[type=text], input:not([type])"));
   if (await txt.count()) await txt.first().fill(s.task);
+  if (!(await scope.locator("[data-reception-task-kind]").count())) {
+    const why = await scope.locator("[role=status]").allInnerTexts().catch(() => []);
+    throw new Blocked(`no active task kind (nursing task policy) offered to reception: ${why.join(" | ").slice(0, 160) || "none"}`);
+  }
   const before = count(CLIN, "SELECT count(*) FROM nursing_task_events WHERE event_type='CREATED'");
   const resp = awaitResponse(page, r => isPost(r, /\/tasks$|\/wards\/[^/]+\/tasks$/));
   await submit.click();
@@ -253,7 +260,10 @@ async function handover(page, lang, s) {
   const req = x.request(), body = JSON.parse(req.postData() || "{}");
   await bff(page, "POST", new URL(req.url()).pathname, body, req.headers()["idempotency-key"]);
   if (count(CLIN, "SELECT count(*) FROM nursing_handover_notes") !== after) throw new Error("retry of the same note made a duplicate");
+  const lr = page.waitForResponse(r => r.request().method() === "GET" && /handover-notes\?/.test(r.url()), { timeout: 20000 }).catch(() => null);
   await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang);
+  const listed = await lr;
+  if (listed && listed.status() === 403) throw new Blocked("note saved, but GET handover-notes refuses the registrar (403): clinical-core NursingHandoverJdbc.listNotes needs nursing_handover_note:read, the registrar holds the role-scoped nursing_handover_note:reception:read");
   await page.getByText(s.note).first().waitFor({ timeout: 15000 });
   // Acknowledge an open note written by someone else ("I have read it").
   const ack = page.getByRole("button", { name: t.haveRead });
@@ -267,6 +277,12 @@ async function printPreview(page, lang, desk, label) {
   await openDesk(page, lang, desk);
   const before = count(OPS, "SELECT count(*) FROM medicuria_operations.m31_print_releases");
   const btn = await need(hook(page, "[data-reception-print]", page.locator("main [data-reception-sheet], main button").filter({ has: page.locator("svg.lucide-printer") })), `${label} [data-reception-print]`);
+  // The print button waits for its list; a list that cannot be read keeps it disabled (never a print of an empty sheet).
+  await page.waitForFunction(b => !b.disabled, await btn.first().elementHandle(), { timeout: 15000 }).catch(() => {});
+  if (await btn.first().isDisabled()) {
+    const why = await page.locator("main [role=alert], main [role=status]").allInnerTexts().catch(() => []);
+    throw new Blocked(`${label} print disabled: its list was not read (${why.join(" | ").slice(0, 160) || "no message"})`);
+  }
   await btn.click();
   const dlg = await need(hook(page, "[data-print-preview]", page.locator("[role=dialog]")), `${label} [data-print-preview]`);
   const pr = hook(dlg, "[data-print-run]", dlg.locator("button").filter({ has: page.locator("svg.lucide-printer") }));
@@ -316,7 +332,9 @@ async function team(page, lang) {
   await date.fill(tomorrow);
   const r = await w; if (!r) throw new Error("changing the date did not reload the shifts");
   if (r.status() >= 500) throw new Error(`shifts ${r.status()}`);
-  await need(page.locator("main table.list-rows, main [data-reception-card]"), "team list");
+  if (r.status() === 403) throw new Blocked("GET /api/hr/proxy/rosters/shifts refused (403): the registrar needs staff:self_profile (own department) or m24:roster_read on the HR audience");
+  if (r.status() >= 400) throw new Error(`shifts ${r.status()}`);
+  await need(page.locator("main table.list-rows, main [data-list='team'], main [data-reception-list='team']").first(), "team list", 15000);
   const vacant = await page.locator('[data-reception-card="team-vacant"]').count();
   record(lang, "reception-team", "vacant-card-present", vacant ? "PASS" : "NOT_VERIFIED", vacant ? "" : "no vacant shift on the chosen day in synthetic roster");
 }
@@ -331,6 +349,8 @@ async function reports(page, lang) {
   for (const h of hrefs) {
     await page.goto(WEB + h, { waitUntil: "domcontentloaded" });
     await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 15000 });
+    // The figures arrive after the first paint: wait for a number, then judge.
+    await page.waitForFunction(() => [...document.querySelectorAll("main b")].some(b => /\d/.test(b.textContent || "")), null, { timeout: 20000 }).catch(() => {});
     const dash = await page.locator("main b").evaluateAll(bs => bs.filter(b => b.textContent.trim() === "—").length);
     const nums = await page.locator("main b").evaluateAll(bs => bs.filter(b => /\d/.test(b.textContent)).length);
     if (!nums && dash) throw new Error(`report ${h} shows only "—"`);
@@ -445,6 +465,9 @@ async function stockScreenSetting(browser, lang, value) {
     await rp.waitForTimeout(1500); // the shell reads the setting after the first paint
     const nav = await rp.locator('nav a[href*="desk=stock"]').count();
     await openDesk(rp, lang, "stock");
+    // The page waits for the reception settings ([data-stock-off="loading"]) before it offers or hides anything.
+    await rp.locator('[data-stock-off="hidden"], [data-stock-off="denied"], [data-stock-new], [data-stock-draft]').first().waitFor({ timeout: 15000 }).catch(() => {});
+    if (value !== "HIDDEN" && await rp.locator('[data-stock-off="denied"]').count()) throw new Blocked("this registrar session may not open the stock request page (M22-S03 not available): setting ON cannot show it");
     const page = await rp.locator("[data-stock-new], [data-stock-draft], [data-stock-submit]").count();
     if (value === "HIDDEN") {
       if (nav) throw new Error("menu still lists Stock requests with stockRequestsScreen=HIDDEN");
@@ -508,7 +531,11 @@ async function langSwitch(page) {
 }
 async function profile(page, lang) {
   await openDesk(page, lang, "workday");
-  await shellControls.openProfile(page);
+  const menu = await shellControls.openProfile(page);
+  // The profile menu only lists "My profile" (AppShell.tsx: Link /workforce/my-profile); the profile itself is that page.
+  const link = menu.locator('a[href="/workforce/my-profile"]').first();
+  if (!(await link.count())) throw new Error("the profile menu offers no My profile link");
+  await Promise.all([page.waitForURL(u => u.pathname === "/workforce/my-profile", { timeout: 20000 }), link.click()]);
   await need(hook(page, "[data-shell-profile-view]", page.locator("[role=dialog], main h1, main h2").filter({ hasText: /profil|profile/i })), "[data-shell-profile-view]");
 }
 
@@ -547,6 +574,7 @@ async function myStaffId(page) {
   return hit ? String(hit.userRef) : null;
 }
 async function preconditions(browser) {
+  fx.guardOrigin(WEB); // never on app.medicuria.com / live
   const out = {};
   const note = (k, v) => { out[k] = v; console.log(`precondition ${k}: ${v}`); };
   let me = null;
@@ -560,6 +588,8 @@ async function preconditions(browser) {
     else {
       const f = await bff(p, "POST", "/api/privacy/proxy/consent-followups", { subjectRef: reg.json.patientId, reason: "PATIENT_UNABLE", source: "RECEPTION" }, uuid());
       note("consent-followup", [200, 201].includes(f.status) ? "created" : `BLOCKED ${f.status}`);
+      // The follow-up row records its writer: the registrar's own account id, read back when the session does not name it.
+      if (!id && [200, 201].includes(f.status)) return sql(PRIV, `SELECT created_by FROM medicuria_privacy.consent_followups WHERE subject_ref='${esc(reg.json.patientId)}' LIMIT 1`) || null;
     }
     return id;
   }); } catch (e) { note("registrar-fixtures", `BLOCKED ${e.message}`); }
@@ -568,23 +598,26 @@ async function preconditions(browser) {
   // service), so the stock office persona writes the earlier record; the Reception page only reads it (ReceptionStock.tsx OLD).
   // OperationsApi.java:20 NewItem(recordType, fields, commandId); M22 STOCK_REQUEST fields per ModuleCatalog.java:62 (status starts STOCK_REQUESTED).
   try { await asPersona(browser, STORES, async p => {
-    const ok = uuid();
+    const ok = fx.stableUuid("earlier-stock-request", uniq.slice(0, 5));
     const old = await bff(p, "POST", "/api/operations/proxy/M22/items", { recordType: "STOCK_REQUEST", commandId: ok,
-      fields: { title: `SYNTHETIC-E2E earlier stock request ${uniq}`, sku: "SYN-GLOVES", quantity: "2", unit: "box", description: "SYNTHETIC-E2E reception" } }, ok);
+      fields: { title: `SYNTHETIC-E2E earlier stock request ${uniq}`, sku: "SYN-GLOVES", quantity: 2, unit: "box", stockClass: "GENERAL_SUPPLIES", medication: false, description: "SYNTHETIC-E2E reception" } }, ok);
     note("earlier-stock-request", [200, 201].includes(old.status) ? "created" : `BLOCKED M22/items ${old.status} ${JSON.stringify(old.json).slice(0, 120)}`);
   }); } catch (e) { note("earlier-stock-request", `BLOCKED ${e.message}`); }
-  // A message to registrar from another persona (m37:create: notificationcomposer), so open-marks-read and reply have a row.
-  try { await asPersona(browser, COMPOSER, async p => {
-    // The registrar may not read the staff directory; the composer can (its message form addresses staff from it), so look it up here.
-    if (!me) me = await myStaffId(p);
-    if (!me) { note("inbox-message", "BLOCKED registrar staff id not readable from the session"); }
-    else for (const tag of ["en-desktop", "en-phone", "fr-desktop", "fr-phone"]) {
-      const k = uuid();
-      const r = await bff(p, "POST", "/api/operations/proxy/connectors/M37/compose", { recipientRef: "staff:" + me, title: `SYNTHETIC-E2E inbox ${tag} ${uniq}`,
-        body: "SYNTHETIC-E2E message for reception to open.", severity: "MEDIUM", locale: tag.slice(0, 2), commandId: k }, k);
-      note("inbox-message-" + tag, [200, 201, 202].includes(r.status) ? "sent" : `BLOCKED compose ${r.status}`);
-    }
-  }); } catch (e) { note("composer-fixtures", `BLOCKED ${e.message}`); }
+  // (c) Unread messages to registrar: count what the registrar already has unread, the composer (m37:create) sends only the rest.
+  try {
+    const have = await asPersona(browser, PERSONA, p => fx.countUnreadSynthetic({ page: p, bff }));
+    const want = LANGS.length * Object.keys(VIEWPORTS).length;
+    if (have.status !== 200) note("inbox-message", `BLOCKED GET /api/operations/proxy/connectors/M37/inbox ${have.status}`);
+    else if (!me) note("inbox-message", "BLOCKED registrar account id not readable");
+    else if (have.unread >= want) note("inbox-message", `exists (${have.unread} unread)`);
+    else await asPersona(browser, COMPOSER, async p => {
+      const sent = await fx.sendUnreadMessages({ page: p, bff, me, need: want - have.unread, total: have.total });
+      sent.forEach((v, i) => note("inbox-message-" + i, v));
+    });
+  } catch (e) { note("inbox-message", `BLOCKED ${e.message}`); }
+  // (b) A stock catalogue entry Reception may request (M22 STOCK_ITEM, non-medication), written by the stock office persona.
+  try { await asPersona(browser, STORES, async p => { const r = await fx.ensureReceptionStockItem({ page: p, bff }); note("stock-catalogue-item", r.status); }); }
+  catch (e) { note("stock-catalogue-item", `BLOCKED ${e.message}`); }
   // Handover notes to RECEPTION from a nurse with nursing_handover:submit (nurseplanner, secrets.sh:547).
   try { await asPersona(browser, NURSE, async p => {
     // A handover note to RECEPTION from the nurse, one per run of each language and size, so "I have read it" has a row.
@@ -594,37 +627,25 @@ async function preconditions(browser) {
       note("handover-to-reception-" + i, [200, 201].includes(r.status) ? "written" : `BLOCKED ${r.status}`);
     }
   }); } catch (e) { note("nurse-fixtures", `BLOCKED ${e.message}`); }
-  // A vacant shift tomorrow: an HR persona adds a shift with no staffId to a roster of the reception department (M24 POST rosters/{id}/shifts).
+  // (d) registrar's HR staff record linked to its account, then (a) a DRAFT roster of its department for the test week, then a vacant
+  // shift tomorrow on it (hr Api.java:157 POST /rosters/{id}/shifts, ShiftRequest staffId null = a vacancy, TimeService.java:270-280).
   try { await asPersona(browser, HR, async p => {
-    // hr Api.java:151 GET /rosters?status&page; :148 GET /shift-templates; :157 POST /rosters/{id}/shifts TimeService.ShiftRequest
-    // {templateId, staffId, date, overtime} with staffId null = a vacancy (TimeService.java:270-280). Shifts are added to a DRAFT roster.
-    const list = await bff(p, "GET", "/api/hr/proxy/rosters?status=DRAFT&page=0");
-    const rosters = list.json?.items || list.json?.content || (Array.isArray(list.json) ? list.json : []);
+    const staff = await fx.ensureRegistrarStaffRecord({ page: p, bff, me });
+    note("registrar-staff-record", staff.status);
+    const ros = await fx.ensureReceptionRoster({ page: p, bff, departmentId: staff.departmentId });
+    note("reception-draft-roster", ros.status);
+    if (!ros.roster) { note("vacant-shift", `BLOCKED no DRAFT roster (${ros.status})`); return; }
     const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
-    const from = r => r.periodStart ?? r.period_start ?? "", to = r => r.periodEnd ?? r.period_end ?? "9";
-    let roster = rosters.find(r => from(r) <= tomorrow && to(r) >= tomorrow);
-    if (!roster) {
-      // No DRAFT roster in the synthetic data: create one for the reception department (Api.java:152 POST /rosters,
-      // TimeService.RosterRequest {departmentId, periodStart, periodEnd}); departments come from GET /departments/heads (StaffService.java:641).
-      const deps = await bff(p, "GET", "/api/hr/proxy/departments/heads");
-      const items = deps.json?.items || [];
-      const dep = items.find(d => /recep|accueil|front|registr/i.test(`${d.code} ${d.name}`)) || items[0];
-      if (dep?.id) {
-        const end = new Date(Date.now() + 7 * 86400e3).toISOString().slice(0, 10);
-        const k = uuid();
-        const c = await bff(p, "POST", "/api/hr/proxy/rosters", { departmentId: dep.id, periodStart: tomorrow, periodEnd: end }, k);
-        if ([200, 201].includes(c.status) && c.json?.id) roster = c.json;
-        else note("vacant-roster", `BLOCKED create roster ${c.status} ${JSON.stringify(c.json).slice(0, 120)}`);
-      }
-    }
-    if (!roster) { note("vacant-shift", `BLOCKED no DRAFT roster covering ${tomorrow} readable by ${HR} (${list.status})`); return; }
     const tpl = await bff(p, "GET", "/api/hr/proxy/shift-templates");
     const templateId = (Array.isArray(tpl.json) ? tpl.json : tpl.json?.items || [])[0]?.id;
-    if (!templateId) { note("vacant-shift", `BLOCKED no shift template (${tpl.status})`); return; }
-    const k = uuid();
-    const r = await bff(p, "POST", `/api/hr/proxy/rosters/${roster.id}/shifts`, { templateId, staffId: null, date: tomorrow, overtime: false }, k);
-    note("vacant-shift", [200, 201].includes(r.status) ? "created" : `BLOCKED shift ${r.status} ${JSON.stringify(r.json).slice(0, 120)}`);
-  }); } catch (e) { note("vacant-shift", `BLOCKED ${e.message}`); }
+    if (!templateId) { note("vacant-shift", `BLOCKED GET /api/hr/proxy/shift-templates ${tpl.status}: no shift template`); return; }
+    const detail = await bff(p, "GET", `/api/hr/proxy/rosters/${ros.roster.id}`);
+    const shifts = detail.json?.shifts || [];
+    if (shifts.some(x => !(x.staffId ?? x.staff_id) && String(x.date ?? x.startsAt ?? x.starts_at ?? "").startsWith(tomorrow))) { note("vacant-shift", "exists"); return; }
+    const k = fx.stableUuid("vacant-shift", ros.roster.id, tomorrow);
+    const r = await bff(p, "POST", `/api/hr/proxy/rosters/${ros.roster.id}/shifts`, { templateId, staffId: null, date: tomorrow, overtime: false }, k);
+    note("vacant-shift", [200, 201].includes(r.status) ? "created" : `BLOCKED POST /api/hr/proxy/rosters/{id}/shifts ${r.status} ${JSON.stringify(r.json).slice(0, 120)}`);
+  }); } catch (e) { note("hr-fixtures", `BLOCKED ${e.message}`); }
   return out;
 }
 

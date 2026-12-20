@@ -5841,6 +5841,7 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce?desk=stock",
+     "area": "M22",
      "ids": [
       "M22-S03"
      ],

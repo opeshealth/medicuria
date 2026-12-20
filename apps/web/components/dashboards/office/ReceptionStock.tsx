@@ -38,7 +38,7 @@ const W={
   number:"Request",lines:"Items",requested:"Asked",issued:"Issued",received:"Received",note:"Note (cancel reason or discrepancy)",
   cancel:"Cancel request",again:"Reorder",print:"Print",receive:"Confirm receipt",receiveHelp:"Enter what actually arrived. If anything is missing or damaged, say what in the note.",
   needNote:"Give the reason in the note (at least 5 characters).",
-  need:"Choose an item, a whole quantity above zero, a needed-by date (today or later) and a reason of at least 5 characters.",refused:"The stores service refused: ",unknown:"Not confirmed. Try again: nothing is recorded twice.",denied:"Not available to your role",failed:"Could not be read",loading:"Loading…",retry:"Try again",total:"total",nothing:"Nothing yet",
+  need:"Choose an item, a whole quantity above zero, a needed-by date (today or later) and a reason of at least 5 characters.",refused:"The stores service refused: ",unknown:"Not confirmed. Try again: nothing is recorded twice.",denied:"Not available to your role",off:"Stock requests are switched off for this hospital. An administrator can switch them on in the reception settings.",failed:"Could not be read",loading:"Loading…",retry:"Try again",total:"total",nothing:"Nothing yet",
   noCatalogue:"No stock item can be read for your role, so no request can be made.",earlier:"Earlier requests",earlierSub:"Requests made before this page moved to the stores request service. Read only.",
   errors:{not_draft_author:"Only the person who wrote this draft can change or submit it.",receipt_by_issuer_denied:"You issued this stock, so another colleague must confirm its receipt.",
    short_reason_required:"Less arrived than was issued: say what is missing in the note.",not_unit_member:"You are not a member of Reception for stock requests. Ask the stock office.",
@@ -49,7 +49,7 @@ const W={
   number:"Demande",lines:"Articles",requested:"Demandé",issued:"Délivré",received:"Reçu",note:"Note (motif d’annulation ou écart)",
   cancel:"Annuler la demande",again:"Commander à nouveau",print:"Imprimer",receive:"Confirmer la réception",receiveHelp:"Saisissez ce qui est réellement arrivé. S’il manque ou si un article est abîmé, précisez-le dans la note.",
   needNote:"Indiquez le motif dans la note (au moins 5 caractères).",
-  need:"Choisissez un article, une quantité entière positive, une date (aujourd’hui ou après) et un motif d’au moins 5 caractères.",refused:"Le magasin a refusé : ",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",denied:"Non accessible à votre rôle",failed:"Lecture impossible",loading:"Chargement…",retry:"Réessayer",total:"au total",nothing:"Rien pour l’instant",
+  need:"Choisissez un article, une quantité entière positive, une date (aujourd’hui ou après) et un motif d’au moins 5 caractères.",refused:"Le magasin a refusé : ",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",denied:"Non accessible à votre rôle",off:"Les demandes de stock sont désactivées pour cet hôpital. Un administrateur peut les activer dans les réglages de la réception.",failed:"Lecture impossible",loading:"Chargement…",retry:"Réessayer",total:"au total",nothing:"Rien pour l’instant",
   noCatalogue:"Aucun article n’est lisible avec votre rôle : aucune demande n’est possible.",earlier:"Demandes antérieures",earlierSub:"Demandes faites avant le passage de cette page au service des demandes du magasin. Lecture seule.",
   errors:{not_draft_author:"Seule la personne qui a rédigé ce brouillon peut le modifier ou l’envoyer.",receipt_by_issuer_denied:"Vous avez délivré ce stock : un autre collègue doit en confirmer la réception.",
    short_reason_required:"Il est arrivé moins que délivré : précisez ce qui manque dans la note.",not_unit_member:"Vous n’êtes pas membre de l’Accueil pour les demandes de stock. Adressez-vous au magasin.",
@@ -60,7 +60,9 @@ const KEYS=["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED","ISSUED","PA
 /** The request form: one item line, as drawn. `no`/`version` are set when an existing draft is being edited. */
 type Form={no?:string;version?:number;item:string;qty:string;needed:string;priority:number;reason:string};
 
-export function StockPage({lang,on}:{lang:Lang;on:boolean}){
+/** known: the reception settings were read; hidden: m01.reception.stockRequestsScreen = HIDDEN; on: shown and this session may open M22-S03.
+ *  While the setting is unknown, hidden or the role has no stock page, nothing is fetched and no request action is offered. */
+export function StockPage({lang,on,known=true,hidden=false}:{lang:Lang;on:boolean;known?:boolean;hidden?:boolean}){
  const t=W[lang];
  // The request unit is a facility setting (administrators change it in the M22 settings); the default is used only if it cannot be read.
  const unitRead=useRead<{unitCode:string}>(on?BASE+"/reception-unit":null,0,(v):v is {unitCode:string}=>!!v&&typeof (v as {unitCode?:unknown}).unitCode==="string");
@@ -108,6 +110,7 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
  }
  const head=<Head icon={Package} title={t.title} sub={t.sub} acts={form?<button type="button" className="button-secondary" onClick={()=>{setForm(null);setError("");setInfo("");}}><X aria-hidden="true"/><span>{t.back}</span></button>
   :<button type="button" className="button-primary" disabled={!stock.length} title={stock.length?undefined:t.noCatalogue} onClick={()=>{setError("");setInfo("");setForm({item:"",qty:"1",needed:"",priority:0,reason:""});}} data-stock-new><Plus aria-hidden="true"/><span>{t.newRequest}</span></button>}/>;
+ if(!on)return <><Head icon={Package} title={t.title} sub={t.sub}/><Card><p className="g" role="status" data-stock-off={!known?"loading":hidden?"hidden":"denied"}>{!known?t.loading:hidden?t.off:t.denied}</p></Card></>;
  const alert=<>{error?<p className="cx-note urg" role="alert">{error}</p>:null}{info?<p className="cx-note ok" role="status">{info}</p>:null}</>;
  if(list.state.phase!=="ready")return <>{head}<Card><Problem text={list.state.phase==="off"&&on&&!unitKnown?t.loading:list.state.phase==="denied"||list.state.phase==="off"?t.denied:list.state.phase==="loading"?t.loading:t.failed} retry={list.state.phase==="failed"?()=>void list.read():undefined} t={t}/></Card></>;
  if(form){const set=(k:keyof Form)=>(v:string|number)=>{setForm({...form,[k]:v});setError("");setInfo("");};

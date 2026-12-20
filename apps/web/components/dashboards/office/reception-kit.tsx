@@ -218,7 +218,9 @@ export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[]
  /** m01.reception.unsavedChangesWarning: ask before leaving a reception form with edits (default OFF). */
  unsavedChangesWarning:boolean;
  /** Display locales for dates and times (hospital setting; defaults fr-CM / en-CM). */
- displayLocaleFr:string;displayLocaleEn:string};
+ displayLocaleFr:string;displayLocaleEn:string;
+ /** True once the registry answered (or could not be read): a screen a setting can hide waits for it, so it never flashes the default. */
+ loaded?:boolean};
 const opt=(code:string,en:string,fr:string):ReceptionOption=>({code,en,fr});
 /** The registered defaults, used until the registry serves reception-settings (and whenever it cannot be read). */
 export const RECEPTION_DEFAULTS:ReceptionSettings={
@@ -240,10 +242,10 @@ const localeOk=(v:unknown,d:string)=>{if(typeof v!=="string"||!v)return d;try{re
 let settingsRead:Promise<ReceptionSettings>|null=null;
 function readReceptionSettings():Promise<ReceptionSettings>{
  settingsRead??=getJson<{settings?:{key:string;value:unknown}[]}>("/api/registry/proxy/reception-settings").then(r=>{
-  if(!r.ok||!Array.isArray(r.data.settings)){settingsRead=null;return RECEPTION_DEFAULTS;}
+  if(!r.ok||!Array.isArray(r.data.settings)){settingsRead=null;return {...RECEPTION_DEFAULTS,loaded:true};}
   const list=r.data.settings,val=(k:string)=>list.find(x=>x.key===k)?.value;
   const lg=val("m01.reception.defaultRegistrationLanguage"),ss=val("m01.reception.stockRequestsScreen"),fw=val("m01.reception.frenchWording"),uw=val("m01.reception.unsavedChangesWarning");
-  return {blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
+  return {loaded:true,blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
    departments:optionsOf(val("m01.reception.pointDepartments"))??RECEPTION_DEFAULTS.departments,registrationLanguage:lg==="en"||lg==="fr"?lg:RECEPTION_DEFAULTS.registrationLanguage,
    stockRequestsScreen:ss==="HIDDEN"||ss==="STOCK_REQUESTS"?ss:RECEPTION_DEFAULTS.stockRequestsScreen,frenchWording:fw==="DRAWING"||fw==="CORRECTED"?fw:RECEPTION_DEFAULTS.frenchWording,
    unsavedChangesWarning:uw===true||uw==="ON",

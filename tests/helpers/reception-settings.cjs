@@ -108,4 +108,37 @@ async function withTaskReopen({ browser, signIn, allowedBy, Blocked }) {
   } catch (e) { await ctx.close().catch(() => {}); throw e; }
 }
 
-module.exports = { withReceptionSettings, withTaskReopen, readReception, RECEPTION_ADMIN, REOPEN_ADMIN, REASON };
+/**
+ * Clinical workflow rule (GET|POST /api/hospital-settings/proxy/workflow-rules; WorkflowRulesHttpHandler: POST {key, commandId, enabled,
+ * reasonCode, version}; clinical:workflow_rules, persona "hospitaldirector" with MEDICURIA_SYNTHETIC_PILOT_ROLES=1). Same pattern:
+ * sets `enabled`, returns {original, restore()}; restore() never throws. Throws `Blocked` when the admin cannot read or change the rule.
+ */
+const RULES_URL = "/api/hospital-settings/proxy/workflow-rules";
+async function withWorkflowRule({ browser, signIn, key, enabled, Blocked }) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await ctx.newPage();
+  const read = async () => { const r = await call(page, "GET", RULES_URL); return { status: r.status, rule: (r.json?.rules || []).find(x => x.key === key) }; };
+  const put = async v => {
+    const cur = await read();
+    if (cur.status !== 200 || !cur.rule) return { status: cur.status, json: null };
+    return call(page, "POST", RULES_URL, { key, commandId: randomUUID(), enabled: v, reasonCode: REASON, version: Number(cur.rule.version ?? 0) });
+  };
+  try {
+    await signIn(page, REOPEN_ADMIN);
+    const before = await read();
+    if (before.status !== 200 || !before.rule) throw new Blocked(`${REOPEN_ADMIN} cannot read workflow rule ${key} (${before.status})`);
+    const original = before.rule.enabled === true;
+    const r = await put(enabled);
+    if (![200, 201].includes(r.status)) throw new Blocked(`${REOPEN_ADMIN} could not set ${key}=${enabled}: ${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+    return {
+      original,
+      async restore() {
+        try { const b = await put(original); return [200, 201].includes(b.status) ? null : `WARNING: workflow rule ${key} not restored (${b.status}); restore to ${original}`; }
+        catch (e) { return `WARNING: workflow rule ${key} not restored: ${e.message}`; }
+        finally { await ctx.close().catch(() => {}); }
+      },
+    };
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
+}
+
+module.exports = { withReceptionSettings, withTaskReopen, withWorkflowRule, readReception, writeReception, RECEPTION_ADMIN, REOPEN_ADMIN, REASON };

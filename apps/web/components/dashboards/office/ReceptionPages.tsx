@@ -1023,8 +1023,8 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.patient,f:p=><Who name={p.name||"—"} sub={recordNumber(p.patientId)}/>,sort:p=>p.name??""},
   {t:t.born,f:p=>dmy(p.dob)},
   {t:t.action,f:p=>{const card=identityCardPrintPath(p.patientId,p.status??"",null,p.name);
-   return <div className="rc-row-acts">{card?<button type="button" className="button-secondary" onClick={()=>setPv({title:t.card,src:card,doc:"PATIENT_CARD",subject:p.patientId})}><IdCard aria-hidden="true"/><span>{t.card}</span></button>:null}
-    <button type="button" className="button-secondary" onClick={()=>void openForm(p)}><FileText aria-hidden="true"/><span>{t.regForm}</span></button>
+   return <div className="rc-row-acts">{card?<button type="button" className="button-secondary" onClick={()=>setPv({title:t.card,src:card,doc:"PATIENT_CARD",subject:p.patientId})} data-reception-doc="patient-card"><IdCard aria-hidden="true"/><span>{t.card}</span></button>:null}
+    <button type="button" className="button-secondary" onClick={()=>void openForm(p)} data-reception-doc="registration-form"><FileText aria-hidden="true"/><span>{t.regForm}</span></button>
     <SlipButton patientId={p.patientId} t={t} onOpen={src=>setPv({title:t.slip,src,doc:"APPOINTMENT_SLIP",subject:p.patientId})}/></div>;}}];
  return <>
   <Head icon={FileText} title={t.documents} sub={t.documentsSub}/>
@@ -1190,7 +1190,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
  return <Card data="task-add"><FormCard title={t.addTaskTitle} data="task-add"
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void submit()} data-reception-add-task-submit><Plus aria-hidden="true"/><span>{t.add}</span></button></>}>
-  <Field label={t.whatTodo}><input className="in" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} autoComplete="off" data-reception-task-what/></Field>
+  <Field label={t.whatTodo}><input className="in" type="text" value={what} onChange={e=>{setWhat(e.target.value);setError("");}} autoComplete="off" data-reception-task-what/></Field>
   <Field label={t.department}><WardPicker id="rx-task-ward" lang={ctx.lang} label={t.department} value={ward} onChange={v=>{onWard(v);setError("");}}/></Field>
   <Field label={t.taskKind}>{policies.failed?<span className="g" role="status">{t.taskPolicyDown}</span>
    :policies.rows&&!policies.rows.length?<span className="g" role="status">{t.taskNoPolicy}</span>
@@ -1299,7 +1299,8 @@ function ConsentFollowups({follow,lang,t,onClosed,timeZone}:{follow:FollowState;
  }
  const cols:Col<Followup>[]=[
   {t:t.patient,f:f=><DupWho id={f.subjectRef} lang={lang} born={t.born}/>},
-  {t:t.dueBy,f:f=>new Date(f.dueAt).toLocaleString(locale,{dateStyle:"short",timeStyle:"short",timeZone:timeZone??facilityZone()??undefined}),sort:f=>f.dueAt},
+  // data-reception-date (ISO) and data-reception-locale let a test prove the display locale setting reaches this formatted date.
+  {t:t.dueBy,f:f=><time dateTime={f.dueAt} data-reception-date={f.dueAt} data-reception-locale={locale}>{new Date(f.dueAt).toLocaleString(locale,{dateStyle:"short",timeStyle:"short",timeZone:timeZone??facilityZone()??undefined})}</time>,sort:f=>f.dueAt},
   {t:t.state,f:f=><FollowPill f={f} t={t}/>},
   {t:t.action,f:f=><span className="cx-acts">
    <Go href={deskHref("patients","patient="+f.subjectRef)} icon={Folder}>{t.openRecord}</Go>
@@ -1622,6 +1623,7 @@ export function ReceptionPage({page,ctx}:{page:ReceptionPageId;ctx:DeskCtx}){
   :page==="patients"?<PatientsPage ctx={ctx} t={t}/>:page==="documents"?<DocumentsPage ctx={ctx} t={t}/>:page==="messages"?<MessagesPage ctx={ctx} t={t}/>
   :page==="workday"?<WorkdayPage ctx={ctx} t={t}/>:page==="tasks"?<TasksPage ctx={ctx} t={t}/>:page==="handover"?<HandoverPage ctx={ctx} t={t}/>
   :page==="incidents"?<IncidentsPage ctx={ctx} t={t}/>:page==="team"?<TeamPage ctx={ctx} t={t}/>:page==="reports"?<ReportsPage ctx={ctx} t={t}/>
-  :page==="help"?<HelpPage ctx={ctx} t={t}/>:<StockPage lang={ctx.lang} on={rs.stockRequestsScreen!=="HIDDEN"&&!!ctx.href("M22-S03")}/>; // HIDDEN (m01.reception.stockRequestsScreen): no stock page
+  :page==="help"?<HelpPage ctx={ctx} t={t}/>:<StockPage lang={ctx.lang} known={!!rs.loaded} hidden={rs.stockRequestsScreen==="HIDDEN"} on={!!rs.loaded&&rs.stockRequestsScreen!=="HIDDEN"&&!!ctx.href("M22-S03")}/>;
+ // HIDDEN (m01.reception.stockRequestsScreen): no stock page and no stock reads; the page waits for the setting so the default never flashes.
  return <>{body}</>;
 }

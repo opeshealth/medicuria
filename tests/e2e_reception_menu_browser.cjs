@@ -100,7 +100,7 @@ async function openFromMenu(page, entry, lang, phone) {
   await page.waitForLoadState("domcontentloaded");
 }
 
-async function assertPage(page, entry, lang, phone, consoleErrors, serverErrors) {
+async function assertPage(page, entry, lang, phone, consoleErrors, serverErrors, clientErrors = []) {
   const title = page.locator("main h1:visible, main h2:visible").first();
   await title.waitFor({ timeout: 15000 }).catch(() => { throw new Error("no visible h1/h2 in main"); });
   if (!((await title.textContent()) || "").trim()) throw new Error("the page title is empty");
@@ -110,7 +110,8 @@ async function assertPage(page, entry, lang, phone, consoleErrors, serverErrors)
   const bad = alerts.find(a => DENIED_ALERT[lang].test(a) || DENIED_ALERT.en.test(a));
   if (bad) throw new Error(`denied banner: ${bad.trim().slice(0, 120)}`);
   if (serverErrors.length) throw new Error(`5xx responses: ${serverErrors.join(", ")}`);
-  if (consoleErrors.length) throw new Error(`console errors: ${consoleErrors.join(" | ")}`);
+  // Name the refused reads, so a 4xx says which endpoint (a page the role cannot use must not fetch it: AGENTS.md section 6).
+  if (consoleErrors.length) throw new Error(`console errors: ${consoleErrors.join(" | ")}${clientErrors.length ? " [" + clientErrors.join(", ") + "]" : ""}`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 1) throw new Error(`horizontal page scroll of ${overflow}px`);
   if (phone) await shellControls.openPhoneMenu(page);
@@ -201,10 +202,11 @@ async function walk(browser, lang, vpName) {
   const phone = vpName === "phone";
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: VIEWPORTS[vpName], ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
-  let consoleErrors = [], serverErrors = [];
+  let consoleErrors = [], serverErrors = [], clientErrors = [];
   page.on("console", m => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 160)); });
   page.on("pageerror", e => consoleErrors.push(String(e).slice(0, 160)));
-  page.on("response", r => { if (r.status() >= 500) serverErrors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  page.on("response", r => { if (r.status() >= 500) serverErrors.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    else if (r.status() >= 400 && r.status() !== 401) clientErrors.push(`${r.status()} ${new URL(r.url()).pathname}${new URL(r.url()).search.slice(0, 60)}`); });
   try { await signIn(page); await setLang(page, lang); }
   catch (e) { record(`${ROLE}:sign-in`, lang, `reception-menu-every-entry ${vpName}`, statusOf(e), String(e.message).slice(0, 300)); await ctx.close(); return; }
   for (const entry of ENTRIES) {
@@ -221,9 +223,9 @@ async function walk(browser, lang, vpName) {
           continue;
         }
       }
-      consoleErrors = []; serverErrors = [];
+      consoleErrors = []; serverErrors = []; clientErrors.length = 0;
       await openFromMenu(page, entry, lang, phone);
-      await assertPage(page, entry, lang, phone, consoleErrors, serverErrors);
+      await assertPage(page, entry, lang, phone, consoleErrors, serverErrors, clientErrors);
       record(id, lang, check, "PASS");
     } catch (e) { record(id, lang, check, statusOf(e), String(e.message).slice(0, 300)); }
     await shot(page, `${lang}-${vpName}-${entry.en}`);

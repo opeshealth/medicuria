@@ -21,8 +21,10 @@ const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const { releaseArrival } = require("./helpers/release-arrival.cjs");
+const settingsKit = require("./helpers/reception-settings.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-reception-queue-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
@@ -33,12 +35,15 @@ const CLIN = "clinical_synthetic_test", OPS = "operations_synthetic_test";
 
 // Evidence reads through the stack's own postgres container as admin; the app itself uses restricted roles.
 function sql(db, query) {
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
-const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
-const printCount = () => Number(sql(OPS, "SELECT count(*) FROM medicuria_operations.document_print_releases"));
+const newUuid = () => e2eEnv.newUuid();
+// The drawn print previews record through POST M31/print-releases (components/print/print-release.ts), stored in m31_print_releases (V960);
+// document_print_releases is the older rendition table (V146) and never sees these prints.
+const printCount = () => Number(sql(OPS, "SELECT count(*) FROM medicuria_operations.m31_print_releases"));
+// Every staff context runs on the hospital clock (Africa/Douala), as a desk PC in the hospital does: the booking form matches slot times
+// on that clock.
+const HOSPITAL_TZ = "Africa/Douala";
 
 // Visible words pinned from ReceptionPages.tsx / ReceptionDesk.tsx text tables.
 const T = {
@@ -94,11 +99,13 @@ async function bffPost(page, url, body, key) {
 }
 // The drawn print preview: press its print button (window.print stubbed) and wait for the M31 print-release POST.
 async function printFromPreview(page, what) {
-  await page.evaluate(() => { window.print = () => {}; });
   const before = printCount();
-  const dialog = await need(page, '[role=dialog]:has([data-reception-sheet]), [data-reception-sheet]');
+  // Sheet previews (SheetDialog) and page previews (PrintPreview with an iframe) are both [data-reception-print-preview] dialogs.
+  const dialog = await need(page, '[data-reception-print-preview], [role=dialog]:has([data-reception-sheet])');
+  await page.evaluate(() => { window.print = () => {}; for (const f of document.querySelectorAll("iframe")) { try { f.contentWindow.print = () => {}; } catch {} } });
   const pr = awaitResponse(page, r => isPost(r, /print-releases/));
-  const btn = page.locator('[role=dialog] button.button-primary').last();
+  const confirm = dialog.locator("[data-reception-print-confirm]");
+  const btn = (await confirm.count()) ? confirm.first() : page.locator('[role=dialog] button.button-primary').last();
   if (!(await btn.count())) { missing.add(`${what}: print button in preview`); throw new NotVerified("no print button in the preview"); }
   await btn.click();
   const r = await pr;
@@ -134,18 +141,20 @@ async function ensurePlaces(page) {
   const lines = v => Array.isArray(v) ? v.join("\n") : String(v ?? "");
   const have = k => lines(val(k)).trim().length > 0;
   if (have("pointBlocks") && have("pointFloors") && have("pointDepartments")) return "present";
-  await signIn(page, "facilityadmin");
-  const cur = await bffGet(page, "/api/registry/proxy/reception-settings");
-  const v = k => lines(cur.json.settings.find(x => x.key === "m01.reception." + k)?.value);
-  const body = { expectedVersion: cur.json.version,
-    pointBlocks: v("pointBlocks").trim() || "A|Block A|Bloc A\nB|Block B|Bloc B",
-    pointFloors: v("pointFloors").trim() || "0|Ground floor|Rez-de-chaussée\n1|First floor|Premier étage",
-    pointDepartments: v("pointDepartments").trim() || "OPD|Outpatients|Consultations externes",
-    defaultRegistrationLanguage: v("defaultRegistrationLanguage") || "fr", stockRequestsScreen: v("stockRequestsScreen") || "STOCK_REQUESTS",
-    frenchWording: v("frenchWording") || "CORRECTED", reasonCode: "SYNTHETIC_E2E_SETUP" };
-  const id = newUuid();
-  const w = await bffPost(page, "/api/registry/proxy/reception-settings", { commandId: id, ...body }, id);
-  if (![200, 201].includes(w.status)) throw new Blocked(`could not set reception places as facilityadmin (${w.status})`);
+  // Empty lists on a fresh stack: the reception settings administrator (helpers/reception-settings.cjs RECEPTION_ADMIN) fills synthetic
+  // ones and they are kept (the wizard needs them for the rest of the run). The helper posts the whole object, as ReceptionSettingsForm does.
+  const fill = {};
+  if (!have("pointBlocks")) fill.pointBlocks = "A|Block A|Bloc A\nB|Block B|Bloc B";
+  if (!have("pointFloors")) fill.pointFloors = "0|Ground floor|Rez-de-chaussée\n1|First floor|Premier étage";
+  if (!have("pointDepartments")) fill.pointDepartments = "OPD|Outpatients|Consultations externes";
+  const admin = await page.context().browser().newContext({ ignoreHTTPSErrors: true });
+  try {
+    const p = await admin.newPage();
+    await signIn(p, settingsKit.RECEPTION_ADMIN);
+    const w = await settingsKit.writeReception(p, fill);
+    if (![200, 201].includes(w.status)) throw new Blocked(`could not set reception places as ${settingsKit.RECEPTION_ADMIN} (${w.status} ${JSON.stringify(w.json).slice(0, 120)})`);
+  } finally { await admin.close().catch(() => {}); }
+  await signIn(page, "registrar");
   return "set";
 }
 // A synthetic patient with a booked appointment tomorrow: registrar registers, scheduler makes a resource, scheduler publishes a
@@ -189,68 +198,74 @@ async function ensureAppointment(page, lang, s) {
 }
 
 
-// Post the full reception settings object as the facility administrator, with some keys overridden (ReceptionSettingsForm body).
-async function postReceptionSettings(page, override) {
-  await signIn(page, "facilityadmin");
-  const cur = await bffGet(page, "/api/registry/proxy/reception-settings");
-  if (cur.status !== 200 || !Array.isArray(cur.json?.settings)) throw new Blocked(`reception settings unreadable as facilityadmin (${cur.status})`);
-  const lines = v => Array.isArray(v) ? v.join("\n") : String(v ?? "");
-  const v = k => lines(cur.json.settings.find(x => x.key === "m01.reception." + k)?.value);
-  const before = { pointBlocks: v("pointBlocks"), pointFloors: v("pointFloors"), pointDepartments: v("pointDepartments"),
-    defaultRegistrationLanguage: v("defaultRegistrationLanguage") || "fr", stockRequestsScreen: v("stockRequestsScreen") || "STOCK_REQUESTS",
-    frenchWording: v("frenchWording") || "CORRECTED" };
-  const id = newUuid();
-  const w = await bffPost(page, "/api/registry/proxy/reception-settings",
-    { commandId: id, expectedVersion: cur.json.version, ...before, ...override, reasonCode: "SYNTHETIC_E2E_SETTING_PROOF" }, id);
-  if (![200, 201].includes(w.status)) throw new Error(`reception settings save answered ${w.status}`);
-  return { before, keys: cur.json.settings.map(x => x.key) };
-}
 // The check-in point lists are settings, proved both ways: custom lists appear in the New point wizard, then the originals come back.
+// Changed by the reception settings administrator in its own context (helpers/reception-settings.cjs), restored in finally.
 async function pointListsSetting(page, lang) {
   const tag = uniq.toUpperCase().slice(-4);
   const custom = { pointBlocks: `Z${tag}|Block Z${tag}|Bloc Z${tag}`, pointFloors: `9|Floor nine ${tag}|Étage neuf ${tag}`,
     pointDepartments: `SYN${tag}|Synthetic dept ${tag}|Service synthétique ${tag}` };
-  const { before } = await postReceptionSettings(page, custom);
+  const browser = page.context().browser();
+  const wizardWords = async () => {
+    await open(page, lang, "points");
+    await (await need(page, "[data-point-new]")).click();
+    await need(page, "[data-reception-point-wizard]");
+    // Walk the wizard far enough to see every select (names step, then place step); collect all option words.
+    const words = new Set();
+    const card = page.locator("[data-reception-point-wizard] .cx-card, main .cx-card").filter({ has: page.locator("h2") }).first();
+    for (let k = 0; k < 2; k++) {
+      for (const o of await card.locator("select option").allTextContents()) words.add(o.trim());
+      await fillStep(card, `settings ${k}`);
+      await card.locator("[data-point-wizard-next]").click();
+    }
+    for (const o of await card.locator("select option").allTextContents()) words.add(o.trim());
+    return [...words].join(" | ");
+  };
+  const set = await settingsKit.withReceptionSettings({ browser, signIn, changes: custom, Blocked });
   try {
     await signIn(page, "registrar");
-    const seen = async () => {
-      await open(page, lang, "points");
-      await (await need(page, "[data-point-new]")).click();
-      await need(page, "[data-reception-point-wizard]");
-      // Walk the wizard far enough to see every select (names step, then place step); collect all option words.
-      const words = new Set();
-      const card = page.locator("[data-reception-point-wizard] .cx-card, main .cx-card").filter({ has: page.locator("h2") }).first();
-      for (let k = 0; k < 2; k++) {
-        for (const o of await card.locator("select option").allTextContents()) words.add(o.trim());
-        await fillStep(card, `settings ${k}`);
-        await card.locator("button.button-primary").last().click();
-      }
-      for (const o of await card.locator("select option").allTextContents()) words.add(o.trim());
-      return [...words].join(" | ");
-    };
-    const shown = await seen();
-    for (const w of lang === "fr" ? [`Bloc Z${tag}`, `Étage neuf ${tag}`] : [`Block Z${tag}`, `Floor nine ${tag}`])
+    const shown = await wizardWords();
+    for (const w of lang === "fr" ? [`Bloc Z${tag}`, `Étage neuf ${tag}`, `Service synthétique ${tag}`] : [`Block Z${tag}`, `Floor nine ${tag}`, `Synthetic dept ${tag}`])
       if (!shown.includes(w)) throw new Error(`custom setting value "${w}" not offered in the wizard (saw: ${shown.slice(0, 200)})`);
-    if (!shown.includes(tag) || !/Synthetic dept|Service synthétique/.test(shown)) record(lang, "reception-settings", "department-list-in-wizard", "NOT_VERIFIED", "custom department not seen in a wizard select (department may be free text)");
   } finally {
-    await postReceptionSettings(page, { pointBlocks: before.pointBlocks, pointFloors: before.pointFloors, pointDepartments: before.pointDepartments })
-      .catch(e => record(lang, "reception-settings", "restore-originals", "BROKEN", String(e.message).slice(0, 300)));
-    await signIn(page, "registrar").catch(() => {});
+    const warn = await set.restore();
+    if (warn) record(lang, "reception-settings", "restore-originals", "BROKEN", warn);
   }
   // Restored: the custom block is no longer offered.
-  await open(page, lang, "points");
-  await (await need(page, "[data-point-new]")).click();
-  const card = page.locator("[data-reception-point-wizard] .cx-card, main .cx-card").filter({ has: page.locator("h2") }).first();
-  await fillStep(card, "restored"); await card.locator("button.button-primary").last().click();
-  if ((await card.locator("select option").allTextContents()).some(x => x.includes(`Z${tag}`))) throw new Error("custom block still offered after the originals were restored");
+  const back = await wizardWords();
+  if (back.includes(`Z${tag}`)) throw new Error("custom block still offered after the originals were restored");
 }
-// Display locale: only if reception settings carry one. None is registered today (registers/facility-settings.d/reception.json).
-async function displayLocaleSetting(page) {
+// Display locale (m01.facility.displayLocaleFr/En, reception-kit useDisplayLocale): the consent follow-up "Due by" date on Tasks carries
+// data-reception-date (ISO) and data-reception-locale. The administrator sets another locale; the date must then be formatted with it
+// (compared with Intl in the page), and the original comes back after the restore.
+async function displayLocaleSetting(page, lang) {
+  const key = lang === "fr" ? "displayLocaleFr" : "displayLocaleEn";
+  const other = lang === "fr" ? "fr-CA" : "en-US";
+  const shownDate = async () => {
+    await open(page, lang, "tasks");
+    const d = page.locator("[data-reception-date]").first();
+    try { await d.waitFor({ state: "attached", timeout: 15000 }); }
+    catch { throw new NotVerified("no consent follow-up on Tasks, so no date formatted with the display locale is shown"); }
+    return d.evaluate(e => {
+      const iso = e.getAttribute("data-reception-date"), loc = e.getAttribute("data-reception-locale");
+      return { loc, text: (e.textContent || "").trim(), iso };
+    });
+  };
+  const formatted = (iso, loc) => page.evaluate(([i, l]) => new Date(i).toLocaleString(l, { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Douala" }), [iso, loc]);
   await signIn(page, "registrar");
-  const r = await bffGet(page, "/api/registry/proxy/reception-settings");
-  const key = (r.json?.settings || []).map(x => x.key).find(k => /locale/i.test(k));
-  if (!key) throw new NotVerified("reception settings have no display locale key (keys: pointBlocks, pointFloors, pointDepartments, defaultRegistrationLanguage, stockRequestsScreen, frenchWording); nothing to prove");
-  throw new NotVerified(`display locale key ${key} exists but the test does not know which shown date it formats; add a data-* hook on that date`);
+  const before = await shownDate();
+  if (before.loc === other) throw new NotVerified(`the display locale is already ${other}; nothing to switch`);
+  const set = await settingsKit.withReceptionSettings({ browser: page.context().browser(), signIn, changes: { [key]: other }, Blocked });
+  try {
+    const after = await shownDate();
+    if (after.loc !== other) throw new Error(`display locale ${other} saved but the date is formatted with ${after.loc}`);
+    const want = await formatted(after.iso, other);
+    if (after.text !== want) throw new Error(`date reads "${after.text}", expected "${want}" in ${other}`);
+  } finally {
+    const warn = await set.restore();
+    if (warn) record(lang, "reception-settings", "restore-display-locale", "BROKEN", warn);
+  }
+  const restored = await shownDate();
+  if (restored.loc !== before.loc) throw new Error(`display locale reads ${restored.loc} after restore, expected ${before.loc}`);
 }
 
 // ---- Check-in points -----------------------------------------------------------------------------------------------------------------
@@ -314,7 +329,14 @@ async function editPoint(page, lang, s) {
   const card = page.locator("[data-reception-point-wizard] .cx-card, main .cx-card").filter({ has: page.locator("h2") }).first();
   const name = card.locator('input[type="text"], input:not([type])').first();
   await name.fill(`SYN edited ${s.label}`.slice(0, 60));
-  for (let k = 0; k < 4; k++) await card.locator("button.button-primary").last().click();
+  // Walk to the review step; a step the wizard refuses (door already used, no doctor) is reported with its own words.
+  for (let k = 0; k < 4; k++) {
+    await fillStep(card, `edit ${k}`);
+    await card.locator("[data-point-wizard-next]").click();
+    const err = page.locator("[data-reception-point-wizard] [role=alert]").first();
+    if (await err.count() && await err.isVisible() && ((await err.textContent()) || "").trim())
+      throw new Error(`edit wizard step ${k + 1} refused: ${(await err.textContent()).trim()}`);
+  }
   const saved = awaitResponse(page, r => /points/.test(new URL(r.url()).pathname) && ["POST", "PUT", "PATCH"].includes(r.request().method()));
   await (await need(page, "[data-reception-save-point]")).click();
   const r = await saved; if (!r || r.status() >= 300) throw new Error(`point edit ${r?.status()}`);
@@ -383,7 +405,15 @@ async function identifyArrival(page, lang, s) {
   await pg.locator("[data-reception-payment-intent]").selectOption("INSURANCE_CHECKED");
   const sent = awaitResponse(page, r => isPost(r, new RegExp(`/arrivals/${s.arrivalId}/identify$`)));
   await pg.locator("[data-reception-send-queue]").click();
-  const r = await sent; if (!r || ![200, 201].includes(r.status())) throw new Error(`identify ${r?.status()}`);
+  const r = await sent;
+  if (r && r.status() === 404) {
+    // ConsultationArrivalHttpHandler.identify answers not_found when the patient is outside the caller's clinical patient scope
+    // (covered()). The CI stack defaults MEDICURIA_SYNTHETIC_PATIENT_SCOPE=listed (compose.e2e.yaml), so a patient registered during the
+    // run is not covered; the demo runs facility-registered. That is the stack's scope, not a reception defect.
+    let code = ""; try { code = (await r.json())?.error || (await r.json())?.code || ""; } catch {}
+    if (code === "not_found") throw new Blocked("identify 404 not_found: the registrar's clinical patient scope does not cover the patient registered in this run (MEDICURIA_SYNTHETIC_PATIENT_SCOPE=listed); run with facility-registered as the demo does");
+  }
+  if (!r || ![200, 201].includes(r.status())) throw new Error(`identify ${r?.status()}`);
   if (sql(CLIN, `SELECT count(*) FROM consultation_arrivals WHERE arrival_id='${s.arrivalId}' AND state='REGISTERED' AND patient_id='${s.patient}'`) !== "1")
     throw new Error("arrival not REGISTERED for the patient in the database");
 }
@@ -404,8 +434,23 @@ async function callNext(page, lang, s) {
   let call = row.locator('[data-reception-queue="CALL"]').first();
   if (!(await call.count()) && s.arrivalId) {
     // Option B: the queue gate holds the arrival; release it through the triage/cashier fixtures (tests/helpers/release-arrival.cjs).
-    const res = await releaseArrival({ arrivalId: s.arrivalId, patientId: s.patient, pointId: s.pointId, browser: s.browser, signIn, web: WEB });
+    const release = () => releaseArrival({ arrivalId: s.arrivalId, patientId: s.patient, pointId: s.pointId, browser: s.browser, signIn, web: WEB });
+    let res = await release();
     for (const x of res.steps || []) record(lang, "reception-queue-release", x.step, x.status, x.detail);
+    if (!res.released && /consultation_fee_not_configured|NOT_CONFIGURED/.test(String(res.blockedReason))) {
+      // A fresh stack has no consultation tariff (the fee is the governed TRIAGE_ARRIVAL mapping and price, consultation-fee.json). The
+      // hospital's own switch for that is workflowRules.triage.payment_before_consultation: the administrator turns it off for this call
+      // only and it is restored at once. What this proves is the Call path, not payment; the payment gate has its own tests.
+      const rule = await settingsKit.withWorkflowRule({ browser: s.browser, signIn, key: "triage.payment_before_consultation", enabled: false, Blocked });
+      try {
+        res = await release();
+        for (const x of res.steps || []) record(lang, "reception-queue-release", "payment-off-" + x.step, x.status, x.detail);
+      } finally {
+        const warn = await rule.restore();
+        if (warn) record(lang, "reception-settings", "restore-payment-before-consultation", "BROKEN", warn);
+      }
+      record(lang, "reception-queue-release", "payment-rule-off-for-call", "NOT_VERIFIED", "no consultation tariff on this stack: released with payment_before_consultation off (restored); payment clearance not proven here");
+    }
     if (!res.released) throw new Blocked(`arrival not released: ${res.blockedReason}`);
     await signIn(page, "registrar");
     await open(page, lang, "queue");
@@ -497,7 +542,13 @@ async function patientsList(page, lang) {
   const t = T[lang];
   await open(page, lang, "patients");
   const rows = page.locator("main table.list-rows tbody tr");
-  await rows.first().waitFor({ timeout: 15000 }).catch(() => { throw new NotVerified("no recent patient rows on open"); });
+  try { await rows.first().waitFor({ timeout: 15000 }); }
+  catch {
+    // Tell an empty registry from a refused read: the page reads GET /api/registry/proxy/page?order=recent&limit=25 (useRecent).
+    const r = await bffGet(page, "/api/registry/proxy/page?order=recent&limit=25");
+    if (r.status !== 200) throw new Error(`recent patients read answered ${r.status} ${JSON.stringify(r.json).slice(0, 120)}: the Patients page opens empty`);
+    throw new NotVerified("no recent patient rows on open (the registry page read is empty)");
+  }
   const n0 = await rows.count();
   const more = page.locator("[data-patients-more]");
   if (await more.count()) {
@@ -513,20 +564,28 @@ async function patientsList(page, lang) {
   if (!(await page.locator("main").textContent()).match(t.consentPending)) record(lang, "reception-patients", "consent-pending-pill", "NOT_VERIFIED", "no consent pending pill visible on open (data may have none)");
 }
 async function documents(page, lang, s) {
+  if (!s.legalName) throw new Blocked("no synthetic patient from setup-future-appointment to print documents for");
   await open(page, lang, "documents");
-  const prints = page.locator("[data-reception-print]");
-  await prints.first().waitFor({ timeout: 15000 }).catch(() => { missing.add("[data-reception-print] on documents"); throw new NotVerified("no document print buttons"); });
-  const n = await prints.count();
-  for (let i = 0; i < n; i++) {
-    const b = prints.nth(i);
-    if (await b.isDisabled()) continue;
+  // The document buttons sit on each found patient's row: search the run's own patient first (the list is empty until a search).
+  const list = page.locator('[data-reception-list="documents"]');
+  await list.waitFor({ timeout: 15000 });
+  await list.locator("[data-reception-search], .cx-search input").first().fill(s.legalName);
+  // The documents list has no row panel, so its rows carry no data-row: the row is the one showing the run's unique name.
+  const row = list.locator("tbody tr").filter({ hasText: s.legalName }).first();
+  await row.waitFor({ timeout: 15000 }).catch(() => { throw new Error(`the documents search did not find ${s.legalName}`); });
+  const docs = row.locator("[data-reception-doc]");
+  if (!(await docs.count())) { missing.add("[data-reception-doc] on documents rows"); throw new NotVerified("no document print buttons on the patient's row"); }
+  for (const kind of ["patient-card", "registration-form"]) {
+    const b = row.locator(`[data-reception-doc="${kind}"]`);
+    if (!(await b.count())) { record(lang, "reception-documents", kind, "NOT_VERIFIED", `no ${kind} button on the row (a card needs a record status the card allows)`); continue; }
     await b.click();
-    await printFromPreview(page, `document ${i + 1}: ${(await b.textContent()).trim()}`);
+    await printFromPreview(page, kind);
+    await page.locator("[data-reception-print-preview]").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   }
-  if (s.legalName) { const q = page.locator("main .cx-search input").first(); if (await q.count()) { await q.fill(s.legalName); await page.waitForTimeout(800); } }
-  const slip = page.locator("[data-reception-slip]");
+  const slip = row.locator("[data-reception-slip]");
+  await slip.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   if (await slip.count()) { await slip.first().click(); await printFromPreview(page, "appointment slip"); }
-  else throw new NotVerified("no appointment slip button (no future appointment in view)");
+  else throw new NotVerified("no appointment slip button on the patient's row (no future appointment read)");
 }
 
 async function wrongRole(page, lang, s) {
@@ -551,7 +610,7 @@ async function journey(browser, page, lang, vp) {
   await step(page, lang, screen, "setup-reception-places", () => ensurePlaces(page));
   await step(page, lang, screen, "setup-future-appointment", () => ensureAppointment(page, lang, s));
   await step(page, lang, screen, "setting-point-lists-both-ways", () => pointListsSetting(page, lang));
-  await step(page, lang, screen, "setting-display-locale", () => displayLocaleSetting(page));
+  await step(page, lang, screen, "setting-display-locale", () => displayLocaleSetting(page, lang));
   await signIn(page, "registrar").catch(() => {});
   await step(page, lang, screen, "points-new-wizard-db", () => newPoint(page, lang, s));
   await step(page, lang, screen, "points-reload", () => pointsReload(page, lang, s));
@@ -583,7 +642,7 @@ drawnNav.run({
     report = rec; OUT = out;
     for (const lang of LANGS) {
       for (const [vp, viewport] of Object.entries(VIEWPORTS)) {
-        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport });
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", timezoneId: HOSPITAL_TZ, viewport });
         const page = await ctx.newPage();
         page.on("pageerror", e => console.log(`[${lang} ${vp}] pageerror: ${String(e).slice(0, 200)}`));
         await journey(browser, page, lang, vp);

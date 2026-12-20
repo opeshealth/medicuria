@@ -42,7 +42,8 @@ export function upstreamRoute(route:string){
  }
 }
 /** maxLimit: the route's own page bound (provisional-worklist pages up to 200; the patient page up to 100). Only limit and after pass. */
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false,maxLimit=100){
+/** pageRoute: the patient page (GET page) also accepts order=recent and status=PROVISIONAL|VERIFIED|MERGED (status only with order=recent), as its OpenAPI contract states. */
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false,maxLimit=100,pageRoute=false){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(candidates)return search.size===0?new URLSearchParams():null;
  const out=new URLSearchParams();
@@ -50,8 +51,11 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidate
   if(out.has(k))return null;
   if(k==="limit"){if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>maxLimit)return null;}
   else if(k==="after"){if(!/^[A-Za-z0-9_-]{1,120}$/.test(v))return null;}
+  else if(pageRoute&&k==="order"){if(v!=="recent")return null;}
+  else if(pageRoute&&k==="status"){if(!["PROVISIONAL","VERIFIED","MERGED"].includes(v))return null;}
   else return null;
   out.set(k,v);
  }
+ if(out.has("status")&&out.get("order")!=="recent")return null;
  return out;
 }
