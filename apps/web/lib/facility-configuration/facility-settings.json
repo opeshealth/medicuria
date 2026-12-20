@@ -733,6 +733,60 @@
   }
  },
  {
+  "key": "m03.queueDisplay.earlierCount",
+  "module": "M03",
+  "labelEn": "Earlier numbers shown on the waiting-room display (\"Earlier · Déjà appelés\")",
+  "labelFr": "Numéros déjà appelés affichés sur l'écran de la salle d'attente (« Earlier · Déjà appelés »)",
+  "type": "integer",
+  "default": 6,
+  "min": 0,
+  "max": 20,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/queue-calls/display-settings",
+  "writeApi": "POST /api/v1/triage/queue-calls/display-settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_display_settings (V1154)",
+  "basis": "Drawing 4-reception (Waiting room screen) lists the numbers already called so a patient who missed a call sees it; common waiting-room displays show the last 5 to 8. Default 6, 0 lists no number (the line shows a dash), at most 20. Each change is an append-only version with author, time and reason, plus a consultation_audit record. Today starts at midnight in the hospital's time zone (m02.facilityTimeZone).",
+  "web": {
+   "read": "/api/clinical/triage/queue-calls/display-settings",
+   "valuePath": "earlierCount",
+   "write": {
+    "path": "/api/clinical/triage/queue-calls/display-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "earlierCount",
+      "labelEn": "Earlier numbers to show (0 to 20)",
+      "labelFr": "Numéros déjà appelés à afficher (0 à 20)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 20
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "m03.reception.emergencyVisitBypassesPayment",
   "module": "M03",
   "labelEn": "Emergency visit at reception does not wait for the cashier",

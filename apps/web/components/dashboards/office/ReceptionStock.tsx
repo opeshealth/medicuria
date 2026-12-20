@@ -2,7 +2,7 @@
 import {useRef,useState} from "react";
 import {CheckCheck,Eye,Package,Pencil,Plus,Printer,Redo2,Save,Send,X} from "lucide-react";
 import {uuidV4} from "../../../lib/uuid";
-import {Card,Field,Head,Kv,List,Pill,Problem,Row,UnsavedScope,postJson,useRead,type Col} from "./reception-kit";
+import {markSaved,Card,Field,Head,Kv,List,Pill,Problem,Row,UnsavedScope,postJson,useRead,type Col} from "./reception-kit";
 import {SheetButton,type Sheet} from "./ReceptionOutputs";
 
 /**
@@ -97,14 +97,14 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
  async function saveDraft(){
   const b=body();if(!b||!form)return;
   const r=form.no?await send<Detail>("/requests/"+form.no+"/draft",{...b,expectedVersion:form.version}):await send<Detail>("/requests",{...b,unitCode:UNIT,submit:false});
-  if(r?.requestNo){setForm({...form,no:r.requestNo,version:r.version});setInfo(t.saved);}
+  if(r?.requestNo){markSaved();setForm({...form,no:r.requestNo,version:r.version});setInfo(t.saved);}
  }
  /** Submit: a new request goes in one command; an edited draft is saved, then submitted at its new version. */
  async function submit(){
   const b=body();if(!b||!form)return;
-  if(!form.no){if(await send("/requests",{...b,unitCode:UNIT,submit:true}))setForm(null);return;}
+  if(!form.no){if(await send("/requests",{...b,unitCode:UNIT,submit:true})){markSaved();setForm(null);}return;}
   const saved=await send<Detail>("/requests/"+form.no+"/draft",{...b,expectedVersion:form.version});
-  if(saved?.requestNo&&await send("/requests/"+form.no+"/submit",{expectedVersion:saved.version}))setForm(null);
+  if(saved?.requestNo&&await send("/requests/"+form.no+"/submit",{expectedVersion:saved.version})){markSaved();setForm(null);}
  }
  const head=<Head icon={Package} title={t.title} sub={t.sub} acts={form?<button type="button" className="button-secondary" onClick={()=>{setForm(null);setError("");setInfo("");}}><X aria-hidden="true"/><span>{t.back}</span></button>
   :<button type="button" className="button-primary" disabled={!stock.length} title={stock.length?undefined:t.noCatalogue} onClick={()=>{setError("");setInfo("");setForm({item:"",qty:"1",needed:"",priority:0,reason:""});}} data-stock-new><Plus aria-hidden="true"/><span>{t.newRequest}</span></button>}/>;

@@ -303,6 +303,8 @@ public final class ProductionCompositionRoot {
   org.medicuria.facility.FacilityZone facilityZone;
   try{facilityZone=org.medicuria.facility.FacilityZone.configured(env::get,cfg.cell(),cfg.tenant(),clock,warnings);}
   catch(IllegalArgumentException invalid){System.getLogger("org.medicuria.production").log(System.Logger.Level.ERROR,invalid.getMessage());throw no("facility_time_zone");}
+  // The waiting-room display counts its "Earlier · Déjà appelés" numbers (V1154) from midnight in the hospital's zone.
+  queueCalls.inZone(facilityZone::of);
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock);
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).

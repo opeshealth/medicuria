@@ -20,7 +20,7 @@ import {usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,receptionStage,shownCount,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,receptionStage,shownCount,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {toCode} from "../../privacy/people";
 import {nursingCall} from "../../../lib/nursing/client";
@@ -348,11 +348,11 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
  async function run(){
   if(!why){setError(t.chooseReason);return;}
   const s=stepOf(a);
-  if((s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why))onDone();return;}
+  if((s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
   setBusy(true);setError("");
   const r=await call("/"+a.arrivalId+"/cancel",{expectedRevision:a.revision,reason:why});
   setBusy(false);
-  if(r.ok){await ctx.read();onDone();return;}
+  if(r.ok){markSaved();await ctx.read();onDone();return;}
   setError(refusal(t,r));if(r.error==="stale_revision")await ctx.read();
  }
  return <Card data="remove"><FormCard title={fill(t.removeTitle,{n:String(a.queueNumber)})} data="remove"
@@ -380,7 +380,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
   const r=await call<{arrivalId:string}>("",{commandId:command.current.id,...body});
   setBusy(false);
   if(!r.ok){setError(refusal(t,r));return;}
-  command.current=null;await ctx.read();onDone(patient?null:r.data.arrivalId);
+  command.current=null;markSaved();await ctx.read();onDone(patient?null:r.data.arrivalId);
  }
  return <Card data="walk-in"><FormCard title={t.walkTitle} data="walk-in" actions={<><button type="button" className="button-secondary" onClick={()=>onDone(null)}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void add()}><Check aria-hidden="true"/><span>{t.add}</span></button></>}>
@@ -508,7 +508,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const r=await call("/"+arrival.arrivalId+"/identify",{expectedRevision:arrival.revision,patientId:linked,...(visitType?{visitType}:{}),...(pointPick&&pointPick!==arrival.pointId?{pointId:pointPick}:{}),
     ...(paymentIntent?{paymentIntent}:{}),...(paymentIntent==="EMERGENCY_PAY_LATER"?{payLaterReason:payLater.trim()}:{})});
   setBusy(false);
-  if(r.ok){setDone(true);await ctx.read();return;}
+  if(r.ok){markSaved();setDone(true);await ctx.read();return;}
   setError(refusal(t,r));if(r.error==="stale_revision")await ctx.read();
  }
  async function left(){
@@ -635,6 +635,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
     later=f.ok?" "+t.consentLater:" "+t.consentFollowNotSaved+(f.status===403?t.forbidden:f.code);
    }
    setV(reg0);setMsg("");
+   markSaved();   // the patient is registered (2xx); attribute or consent steps that missed are reported, not left as unsaved edits
    setOk(fill(t.saved,{m:recordNumber(id)})+later+(missed.length?" "+t.partial+missed.join(", "):""));
    if(arrival)ctx.go(deskHref("identify","arrival="+encodeURIComponent(arrival)+"&patient="+id));
   }finally{setBusy(false);}
@@ -1047,7 +1048,7 @@ function MessageCompose({ctx,t,to,subject,onDone,onClose}:{ctx:DeskCtx;t:T;to?:s
   const r=await postJson("/api/operations/proxy/connectors/M37/compose",{...payload,commandId:key.current.id},key.current.id);
   setBusy(false);
   if(!r.ok){setError(r.status===403?t.forbidden:t.msgRefused+t.unknown);return;}
-  onDone(t.msgSent);
+  markSaved();onDone(t.msgSent);
  }
  return <Card data="compose"><FormCard title={t.newMessage} data="compose"
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
@@ -1168,7 +1169,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   const r=await nursingCall("POST","wards/"+ward.toLowerCase()+"/tasks",{commandId:intent.current.id,...body});
   setBusy(false);
   if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
-  intent.current=null;onDone(t.taskAdded);
+  intent.current=null;markSaved();onDone(t.taskAdded);
  }
  return <Card data="task-add"><FormCard title={t.addTaskTitle} data="task-add"
   actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>

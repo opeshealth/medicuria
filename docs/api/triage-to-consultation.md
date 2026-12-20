@@ -2492,6 +2492,7 @@ This operation takes no body.
 | `cosignPending` | yes | true or false |  |
 | `sections` | yes | object | The note's sections by name, in alphabetical order. |
 | `sections.(any other name)` | no | text |  |
+| `secondReviewRequired` | no | true or false | true when the hospital requires a second clinician to review this note before it is final. Optional: older cells omit it. |
 
 No other member is sent.
 
@@ -2664,7 +2665,7 @@ A type named in a table above is described here once.
 
 <a id="type-paymentstate"></a>
 
-**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting.
+**PaymentState**: text, pattern `^[A-Z_]{2,40}$`. The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting.
 
 <a id="type-pointstaffrole"></a>
 

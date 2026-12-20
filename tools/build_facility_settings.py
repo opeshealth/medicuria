@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = "apps/web/lib/facility-configuration/facility-settings.json"
 REQUIRED = ("key", "module", "labelEn", "labelFr", "type", "scope", "ownerService", "readApi", "writeApi", "screenId", "permission", "effect", "basis")
 STATES = {"working", "form_here", "gap"}
+# Dedicated BFF routes allowed as web read/write paths: each checks origin and CSRF on its write and forwards only this path.
+DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings"}  # lib/queue-calls/queue-calls.mjs (M03 V1154)
 # Service API prefix -> browser proxy. Longest first.
 PROXIES = [
     ("/api/v1/operations/M19/billing/", "/api/billing-and-cashier/proxy/"), ("/api/v1/operations/M36/", "/api/devices-and-gateways/proxy/"),
@@ -70,7 +72,8 @@ def build(root: Path):
             if entry["type"] == "secret" and (web.get("write") or entry.get("default")):
                 errors.append(f"{where}: a secret shows only set or not set")
             for target in [web.get("read"), (web.get("write") or {}).get("path"), (web.get("decision") or {}).get("path")]:
-                if target and not re.fullmatch(r"/api/[a-z0-9-]+/proxy/[A-Za-z0-9/_{}-]+", target):
+                # A browser proxy path, or one of the few dedicated BFF routes that guard their own writes (origin + CSRF).
+                if target and not (re.fullmatch(r"/api/[a-z0-9-]+/proxy/[A-Za-z0-9/_{}-]+", target) or target in DEDICATED_BFF):
                     errors.append(f"{where}: {target} is not a browser proxy path")
             if "read" not in web:
                 web["read"] = proxy_path(entry["readApi"])

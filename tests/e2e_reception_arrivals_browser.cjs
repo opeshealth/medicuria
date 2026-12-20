@@ -511,7 +511,7 @@ async function journey(page, lang, vp) {
 drawnNav.run({
   module: "RECEPTION", out: "e2e-reception-arrivals-results", failOnBlocked: true,
   api: "/api/clinical/triage/arrivals", deniedPersona: "labtech",
-  roles: [{ role: "R08", persona: "registrar", items: ["My work", "Arrivals", "Register patient", "Patients"] }],
+  roles: [{ role: "R08", persona: "registrar", items: ["Arrivals", "Register patient", "Patients"] /* "My work" is the menu home, not a drawn item; its tiles are walked above */ }],
   async extra({ browser, record: rec, OUT: out }) {
     report = rec; OUT = out;
     for (const lang of LANGS) {

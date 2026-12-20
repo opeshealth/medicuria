@@ -614,6 +614,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): Provisional worklist returns uncapped total + truncated with explicit facility predicate."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Reception unsaved-changes mark is cleared only by markSaved() after a 2xx save (register, identify, check-in point wizard, FormCard saves, stock draft/submit); a failed save keeps it; Cancel still clears."
     }
   ]
 }

@@ -200,6 +200,8 @@
     "V1150__m01_reception_screen_and_wording_settings.sql": "0891cd1b157f34c29882f51cc22deb73e402b029fc3ddc07ac78b67df3f442b6",
     "V1151__m01_reception_unsaved_warning_and_display_locales.sql": "4c6d5de1444fd06a7ee9a6bba48ddaf0823e7fcaf1a8edbaa6869b4259e5b67d",
     "V1152__m03_emergency_visit_payment_deferral.sql": "3b42eb53c9039cb980df6ee910356e58593c5a9db0757bfd1f822128cd9824ea",
-    "V1153__m10_nursing_task_reopen_setting.sql": "2894cc8285bc7b91577015e6b32fe82b9cd937ea9502daddfb92c767ca8c0451"
+    "V1153__m10_nursing_task_reopen_setting.sql": "2894cc8285bc7b91577015e6b32fe82b9cd937ea9502daddfb92c767ca8c0451",
+    "V1154__m03_queue_display_earlier_setting.sql": "a13e3d85b5dea8d44a57e7b52b7ad92547725e5ef59e414555cf0d6a232c6c60",
+    "V1155__m39_fence_round4_tables.sql": "e16ebb42a205fa58955aac241466a7700dce2302f81bc01346a72b189d8c6dbe"
   }
 }

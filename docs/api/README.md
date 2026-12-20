@@ -54,7 +54,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-clinical-portal-consent-events-v1.yaml`](../../contracts/openapi/medicuria-clinical-portal-consent-events-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-staff-session-v1.json`](../../contracts/openapi/medicuria-clinical-staff-session-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-clinical-workflow-rules-v1.json`](../../contracts/openapi/medicuria-clinical-workflow-rules-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-consultation-point-places-v1.json`](../../contracts/openapi/medicuria-consultation-point-places-v1.json) | 3.1.0 | 1.0.0 |
+| [`medicuria-consultation-point-places-v1.json`](../../contracts/openapi/medicuria-consultation-point-places-v1.json) | 3.1.0 | 1.1.0 |
 | [`medicuria-director-governance-v1.yaml`](../../contracts/openapi/medicuria-director-governance-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-foundation.yaml`](../../contracts/openapi/medicuria-foundation.yaml) | 3.1.0 | 0.2.0-draft |
 | [`medicuria-incidents-v1.json`](../../contracts/openapi/medicuria-incidents-v1.json) | 3.1.0 | 1.1.0 |
@@ -66,7 +66,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m02-follow-ups-v1.yaml`](../../contracts/openapi/medicuria-m02-follow-ups-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
-| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.2.0 |
+| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.3.0 |
 | [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-emergency-pre-alerts-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-pre-alerts-v1.yaml) | 3.1.0 | 1.0.0 |

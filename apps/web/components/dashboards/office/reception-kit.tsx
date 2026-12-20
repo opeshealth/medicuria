@@ -318,13 +318,28 @@ export function receptionStage(a:Arrival):string{
 }
 
 /**
- * Wraps a reception form: any typing or choice marks it edited; its Save/Cancel buttons (data-reception-run, data-reception-form-cancel,
- * type=submit) clear the mark. With m01.reception.unsavedChangesWarning ON, leaving while edited asks first (useUnsavedWarning).
- * display:contents keeps the drawn layout unchanged.
+ * Reception forms waiting for the answer of a save. A form's save button (data-reception-run, data-reception-save-*, type=submit) puts the
+ * form here when clicked; {@link markSaved} clears the edited mark of every form here once the save answered 2xx. A failed save leaves the
+ * form here and still edited, so leaving it still asks. Module-level because the save code sits above the form in the tree.
+ */
+const awaitingSave=new Set<()=>void>();
+/** Call after a reception save answered 2xx (all of its steps): the forms whose save button was clicked are no longer edited. */
+export function markSaved(){for(const clear of [...awaitingSave])clear();awaitingSave.clear();}
+const SAVE_BUTTONS="[data-reception-run],[data-stock-draft],[data-reception-send-queue],[data-reception-save-patient],[data-reception-save-point],[data-reception-save],button[type=submit]";
+/**
+ * Wraps a reception form: any typing or choice marks it edited. Cancel (data-reception-form-cancel) clears the mark at once; a save button
+ * clears it only when the save succeeds (the save code calls markSaved() after its 2xx answer); a failed save keeps it edited.
+ * With m01.reception.unsavedChangesWarning ON, leaving while edited asks first (useUnsavedWarning). display:contents keeps the drawn layout.
  */
 export function UnsavedScope({lang,children}:{lang?:"en"|"fr";children:ReactNode}){
  const [dirty,setDirty]=useState(false);
  useUnsavedWarning(dirty,lang);
+ const clear=useCallback(()=>setDirty(false),[]);
+ useEffect(()=>()=>{awaitingSave.delete(clear);},[clear]);   // a closed form waits for nothing
  return <div style={{display:"contents"}} data-reception-unsaved={dirty||undefined} onInput={()=>setDirty(true)} onChange={()=>setDirty(true)}
-  onClickCapture={e=>{if((e.target as HTMLElement).closest("[data-reception-run],[data-reception-form-cancel],button[type=submit]"))setDirty(false);}}>{children}</div>;
+  onClickCapture={e=>{
+   const el=e.target as HTMLElement;
+   if(el.closest("[data-reception-form-cancel]")){awaitingSave.delete(clear);setDirty(false);}
+   else if(el.closest(SAVE_BUTTONS))awaitingSave.add(clear);
+  }}>{children}</div>;
 }

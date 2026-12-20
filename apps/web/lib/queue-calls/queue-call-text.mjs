@@ -22,7 +22,9 @@ export function readDisplay(body){
  }
  if(!body.waiting.every(NUMBER))return null;
  const without=Number.isSafeInteger(body.waitingWithoutNumber)&&body.waitingWithoutNumber>=0?body.waitingWithoutNumber:0;
- return {point:{pointId:p.pointId,nameEn:p.nameEn,nameFr:p.nameFr,door:p.door??null,active:p.active!==false},called,waiting:[...body.waiting],waitingWithoutNumber:without};
+ // earlier (V1154): ticket numbers already called today, newest first. Optional so an older server still shows the board; anything else is ignored.
+ const earlier=Array.isArray(body.earlier)?body.earlier.filter(NUMBER).slice(0,20):[];
+ return {point:{pointId:p.pointId,nameEn:p.nameEn,nameFr:p.nameFr,door:p.door??null,active:p.active!==false},called,waiting:[...body.waiting],waitingWithoutNumber:without,earlier};
 }
 
 /** "Queue number 12, please go to door 3B." in the patient's language. Without a door the patient is asked to come forward; no door is assumed. */

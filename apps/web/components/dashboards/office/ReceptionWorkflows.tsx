@@ -15,7 +15,7 @@ import {PatientPicker} from "../../shared-pickers/pickers";
 import {showTime} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
-import {Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
+import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {recordPrintRelease,releaseRef} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
 
@@ -183,7 +183,7 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
    const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot,...(why?{reason:why}:{})});
    if(!r.ok){setError(r.message);return;}
-   onDone(true);
+   markSaved();onDone(true);
   }finally{setBusy(false);}
  }
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -207,7 +207,7 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
   try{const slot=await slotAt(r.resource_id,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
-   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><Text label={t.newTime} type="time" value={f.at} onChange={set("at")}/>
@@ -222,7 +222,7 @@ export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:strin
  async function run(){
   if(!cr){setError(t.need+t.reason);return;}
   setBusy(true);setError("");
-  try{const x=await cmd("appointments/"+r.id+"/cancel",{expectedVersion:r.version,reasonCode:cr});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+  try{const x=await cmd("appointments/"+r.id+"/cancel",{expectedVersion:r.version,reasonCode:cr});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={fill(t.cancelTitle,{n:name,t:when})} data="cancel" actions={<Actions t={t} ok={t.cancelAppt} icon={X} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Sel t={t} label={t.reason} value={cr} onChange={v=>{setCr(v);setError("");}} options={t.cancelReasons.map((x,k)=>[CANCEL_CODES[k],x] as [string,string])}/>
@@ -242,7 +242,7 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
   setBusy(true);setError("");
   try{const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
    const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:new Date(f.from+"T00:00:00Z").toISOString(),preferredUntil:new Date(f.to+"T23:59:00Z").toISOString()});
-   if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+   if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  void timeZone;
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -265,7 +265,7 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
   try{const slot=await slotAt(r.resource_id,f.d,f.at,timeZone);if(!slot){setError(t.taken);return;}
-   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot,expiresAt:new Date(f.exp+"T23:59:00Z").toISOString()});if(!x.ok){setError(x.message);return;}onDone(true);}finally{setBusy(false);}
+   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot,expiresAt:new Date(f.exp+"T23:59:00Z").toISOString()});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.offerTitle} data="offer" actions={<Actions t={t} ok={t.offer} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.time} type="time" value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
@@ -288,7 +288,7 @@ export function SlotForm({t,timeZone,onDone}:{t:WT;timeZone?:string|null;onDone:
     :await cmd("recurrence-rules",{resourceId:f.as,localStart:f.from,durationMinutes:minutesOf(f.to)-minutesOf(f.from),daysOfWeek:f.rep==="1"?[new Date(f.d+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:f.d,validUntil:f.until});
    if(!x.ok){setError(x.message);return;}
    if(f.rep!=="0"&&(x.data as {slotsCreated?:number}|null)?.slotsCreated===0){setError(t.noneMade);return;}
-   onDone(true);}finally{setBusy(false);}
+   markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.slotTitle} data="slotadd" actions={<Actions t={t} ok={t.publish} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
@@ -350,7 +350,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
     if(!body){setError(t.unknown);return;}
     const s=await bff("registry","POST","attributes/"+patientId,{body:{...body,commandId:uuidV4()}});if(!s.ok){setError(t.unknown);return;}
    }
-   onDone(true);
+   markSaved();onDone(true);
   }finally{setBusy(false);}
  }
  return <><FormCard title={t.correctTitle} info={t.keptNote} data="correct" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -375,7 +375,7 @@ export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:
   clientIntents.settle(requestIntent("POST","registry/verify/"+patientId,{intent}),r.status);
   setBusy(false);
   if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
-  onDone(true);
+  markSaved();onDone(true);
  }
  return <><FormCard title={t.verifyTitle} data="verify" actions={<Actions t={t} ok={t.verify} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Sel t={t} label={t.evidence} value={ev} onChange={v=>{setEv(v);setError("");}} options={t.evidences.map((x,k)=>[EVIDENCE_CODES[k],x] as [string,string])}/>
@@ -490,6 +490,7 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
     if(!x.ok){setError(x.status===403?t.forbidden:t.unknown);return;}
    }
    await readPlaces(true);
+   markSaved();   // every step of the wizard answered 2xx
    onDone(fill(point?t.savedMsg:t.createdMsg,{n:names.nameEn}));
   }finally{setBusy(false);}
  }

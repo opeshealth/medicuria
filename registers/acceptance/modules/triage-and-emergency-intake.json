@@ -546,6 +546,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): Arrivals day read returns uncapped counts (total, byStage, byHour in facility zone, byChannel, byPoint)."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Waiting-room display returns `earlier` (ticket numbers already called today at the point, newest first, hospital-zone day, numbers only); count is facility setting m03.queueDisplay.earlierCount (V1154/R1154, default 6, 0-20, append-only versions + consultation_audit) with GET/POST /api/v1/triage/queue-calls/display-settings (consultation:manage); QueueDisplay renders \"Earlier · Déjà appelés\" EN/FR. PG test written, not run locally (no PostgreSQL)."
     }
   ]
 }

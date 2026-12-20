@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * Runs when MEDICURIA_OPS_PG_TEST=1, like M14SurgeryPgTest.
  */
 final class M14CssdPgTest {
+ /** Test fixture: the facility zone an installation would set in medicuria.ops.facility-zone (no zone is written in production Java). */
+ static final String TEST_ZONE="Africa/Douala";
  private static final Set<String> TECH=Set.of("m14:read","m14:readiness","m14:configure");
  private final DataSource shared=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
   System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
@@ -34,7 +36,7 @@ final class M14CssdPgTest {
   final JdbcTemplate jdbc=new JdbcTemplate(shared);final JsonMapper json=JsonMapper.builder().build();
   final OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
   final M14Service theatre=new M14Service(store,jdbc,json);
-  final M14CssdService s=new M14CssdService(store,jdbc,theatre);
+  final M14CssdService s=new M14CssdService(store,jdbc,theatre,TEST_ZONE);
   Actor a(UUID who,Set<String> perms){return new Actor(who,cell,fac,perms);}
   Actor A(){return a(p1,TECH);} Actor B(){return a(p2,TECH);}
   String machine(){

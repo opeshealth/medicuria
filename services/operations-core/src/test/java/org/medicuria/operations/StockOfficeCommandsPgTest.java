@@ -19,6 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
  * the operations outbox (V661), due delivery dates and budget category of orders (V660, V020 commitments), and variance reasons (V662).
  */
 final class StockOfficeCommandsPgTest {
+ /** Test fixture: the facility zone an installation would set in medicuria.ops.facility-zone (no zone is written in production Java). */
+ static final String TEST_ZONE = "Africa/Douala";
  private final UUID cell = UUID.randomUUID(), facility = UUID.randomUUID();
  private final UUID keeper = UUID.randomUUID(), closer = UUID.randomUUID(), signer = UUID.randomUUID(), buyer = UUID.randomUUID();
  private static void ready() { Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST"))); }
@@ -34,7 +36,7 @@ final class StockOfficeCommandsPgTest {
  private StockOfficeCommandsService commands() {
   var s = store();
   return new StockOfficeCommandsService(s, new JdbcTemplate(ds), new StockRequestService(s, new JdbcTemplate(ds)),
-    new ProcurementService(s, new JdbcTemplate(ds)));
+    new ProcurementService(s, new JdbcTemplate(ds)), TEST_ZONE);
  }
  private OperationWorkflow.Actor actor(UUID id, UUID f, String... perms) { return new OperationWorkflow.Actor(id, cell, f, Set.of(perms)); }
  private static String denied(Runnable r) {
@@ -112,7 +114,7 @@ final class StockOfficeCommandsPgTest {
  }
 
  @Test void ordersCarryTheirBudgetCategoryAndDueDeliveryDate() {
-  ready(); var s = store(); var p = new ProcurementOfficeService(s, new JdbcTemplate(ds));
+  ready(); var s = store(); var p = new ProcurementOfficeService(s, new JdbcTemplate(ds), TEST_ZONE);
   String centre = "cc-" + UUID.randomUUID().toString().substring(0, 8), po = "PO-" + UUID.randomUUID().toString().substring(0, 8);
   UUID req = UUID.randomUUID();
   admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"

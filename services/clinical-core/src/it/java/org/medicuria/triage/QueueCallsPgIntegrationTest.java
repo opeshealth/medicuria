@@ -91,4 +91,53 @@ final class QueueCallsPgIntegrationTest {
   var other=new QueueCalls(f.scoped(f.who(f.tenant,f.fac2,Set.of("triage:read"))));
   assertNull(other.patient(patient,start.plusSeconds(10)).call());
  }
+
+ /** Inserts one call row directly (as the migration owner), the way ConsultationJdbc.act records it, with a ticket number. */
+ private void called(UUID tenant,UUID facility,UUID at,int number,String outcome,Instant when)throws SQLException{
+  try(Connection c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO consultation_queue_calls(tenant_id,facility_id,call_id,command_id,stage,subject_id,patient_id,point_id,queue_number,door_label,outcome,called_by,called_at) "
+    +"VALUES(?,?,?,?,'CONSULTATION',?,?,?,?,'3B',?,?,?)",tenant,facility,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),patient,at,number,outcome,staff.actorId(),Timestamp.from(when));
+  }
+ }
+
+ @Test void earlierNumbersAreTodaysCalledTicketsNewestFirstCappedByTheSettingAndKeptPerFacility() throws Exception {
+  Instant dayStart=start.minusSeconds(3600),now=start.plusSeconds(600);
+  called(f.tenant,f.fac,point,7,"CALLED",dayStart.minusSeconds(60));       // yesterday: not today's
+  called(f.tenant,f.fac,point,8,"CALLED",start.plusSeconds(10));
+  called(f.tenant,f.fac,point,9,"NO_ANSWER",start.plusSeconds(20));        // never reached the patient: not shown
+  called(f.tenant,f.fac,point,10,"RECALLED",start.plusSeconds(30));
+  for(int n=11;n<=18;n++)called(f.tenant,f.fac,point,n,"CALLED",start.plusSeconds(30L+n));
+  var board=calls.display(point,now,dayStart);
+  // Install default 6; newest first; numbers only (the record carries no patient, subject or actor).
+  assertEquals(List.of(18,17,16,15,14,13),board.earlier());
+  assertEquals(QueueCalls.EARLIER_DEFAULT,calls.displaySettings().earlierCount());
+  assertEquals(0L,calls.displaySettings().version());
+
+  // The administrator sets 3: one version, one audit row; the same command again is a replay; an old version is refused.
+  UUID cmd=UUID.randomUUID();
+  assertEquals(1L,calls.changeDisplaySettings(staff,cmd,0,3,"HOSPITAL_POLICY",now).version());
+  assertTrue(calls.changeDisplaySettings(staff,cmd,0,3,"HOSPITAL_POLICY",now).replayed());
+  assertThrows(ConsultationJdbc.Refused.class,()->calls.changeDisplaySettings(staff,cmd,0,4,"HOSPITAL_POLICY",now));
+  assertThrows(ConsultationJdbc.Refused.class,()->calls.changeDisplaySettings(staff,UUID.randomUUID(),0,4,"HOSPITAL_POLICY",now));
+  assertThrows(IllegalArgumentException.class,()->calls.changeDisplaySettings(staff,UUID.randomUUID(),1,21,"HOSPITAL_POLICY",now));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM consultation_audit WHERE subject_id=? AND action='display.settings_changed'",f.fac));
+  assertEquals(List.of(18,17,16),calls.display(point,now,dayStart).earlier());
+  // 0 lists no number (the line shows a dash).
+  assertEquals(2L,calls.changeDisplaySettings(staff,UUID.randomUUID(),1,0,"HOSPITAL_POLICY",now).version());
+  assertEquals(List.of(),calls.display(point,now,dayStart).earlier());
+
+  // Another facility: its own point and its own setting (default 6); it never sees this facility's numbers or point.
+  var otherStaff=f.who(f.tenant,f.fac2,Set.of("triage:read","triage:receive","consultation:manage"));
+  var otherDb=new ConsultationJdbc(f.scoped(otherStaff));
+  UUID otherPoint=otherDb.create(otherStaff,UUID.randomUUID(),"ROOM2","Consultation","Consultation","",start).pointId();
+  called(f.tenant,f.fac2,otherPoint,42,"CALLED",start.plusSeconds(15));
+  var other=new QueueCalls(f.scoped(otherStaff));
+  assertEquals(List.of(42),other.display(otherPoint,now,dayStart).earlier());
+  assertEquals(QueueCalls.EARLIER_DEFAULT,other.displaySettings().earlierCount());
+  assertThrows(ConsultationJdbc.Refused.class,()->other.display(point,now,dayStart));
+  // The setting rows are append-only.
+  try(Connection c=SafetyPgFixture.admin()){
+   assertThrows(SQLException.class,()->SafetyPgFixture.exec(c,"UPDATE consultation_display_settings SET earlier_count=5"));
+  }
+ }
 }

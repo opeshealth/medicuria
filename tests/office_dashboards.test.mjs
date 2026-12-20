@@ -477,3 +477,24 @@ test("reception day source builds its window in the facility time zone",async()=
  assert.equal(q.get("from"),"2026-12-04T23:00:00Z");
  assert.equal(q.get("to"),"2026-12-05T23:00:00Z");
 });
+
+// Unsaved mark (m01.reception.unsavedChangesWarning): a save button no longer clears the mark on click; markSaved() does, after a 2xx answer.
+test("reception forms stay edited after a failed save and are cleared only by markSaved after a 2xx",()=>{
+ const dir=path.join(root,"apps/web/components/dashboards/office");
+ const kit=readFileSync(path.join(dir,"reception-kit.tsx"),"utf8");
+ assert.match(kit,/export function markSaved\(\)/);
+ const scope=kit.slice(kit.indexOf("export function UnsavedScope"));
+ // Cancel clears at once; a save button only waits for its answer.
+ assert.match(scope,/data-reception-form-cancel\]"\)\)\{awaitingSave\.delete\(clear\);setDirty\(false\);\}/);
+ assert.match(scope,/closest\(SAVE_BUTTONS\)\)awaitingSave\.add\(clear\)/);
+ assert.doesNotMatch(scope,/closest\("\[data-reception-run\]/);
+ // Every reception save calls markSaved only on its success path.
+ const pages=readFileSync(path.join(dir,"ReceptionPages.tsx"),"utf8"),flows=readFileSync(path.join(dir,"ReceptionWorkflows.tsx"),"utf8"),stock=readFileSync(path.join(dir,"ReceptionStock.tsx"),"utf8");
+ assert.match(pages,/if\(r\.ok\)\{markSaved\(\);setDone\(true\)/);                       // identify
+ assert.match(pages,/markSaved\(\);[^\n]*\n\s*setOk\(fill\(t\.saved/);                    // register
+ assert.match(flows,/markSaved\(\);[^\n]*\n\s*onDone\(fill\(point\?t\.savedMsg/);         // check-in point wizard
+ assert.equal((flows.match(/markSaved\(\);onDone\(true\)/g)??[]).length,8);               // FormCard saves
+ assert.match(stock,/if\(r\?\.requestNo\)\{markSaved\(\);/);                              // stock draft
+ assert.equal((stock.match(/\{markSaved\(\);setForm\(null\);\}/g)??[]).length,2);         // stock submit
+ for(const src of [pages,flows,stock])assert.doesNotMatch(src,/if\(!\w+\.ok\)\{markSaved/);
+});

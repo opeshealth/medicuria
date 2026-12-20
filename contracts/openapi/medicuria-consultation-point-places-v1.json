@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria consultation point places (calling service)",
-    "version": "1.0.0",
-    "description": "Where each consultation point is: its door, block and floor (clinical-core V490 and V506). Administrators set them; the A4 poster, the door card, the waiting-room display and the patient's phone show them. No patient or staff detail is carried. Served by QueueCallHttpHandler; its waiting-room display and patient status routes are described elsewhere.",
+    "version": "1.1.0",
+    "description": "Where each consultation point is: its door, block and floor (clinical-core V490 and V506). Administrators set them; the A4 poster, the door card, the waiting-room display and the patient's phone show them. No patient or staff detail is carried. Served by QueueCallHttpHandler; The waiting-room display (numbers and doors, with the earlier numbers called today) and its facility setting are described here too; the patient status route is described elsewhere.",
     "license": {
       "name": "Proprietary"
     }
@@ -28,6 +28,10 @@
     {
       "name": "Consultation points",
       "description": "Where a consultation point is."
+    },
+    {
+      "name": "Waiting-room display",
+      "description": "The public screen of a consultation point: numbers and doors only."
     }
   ],
   "paths": {
@@ -236,6 +240,301 @@
           }
         }
       }
+    },
+    "/triage/queue-calls/display/{pointId}": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "parameters": [
+        {
+          "name": "pointId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getQueueDisplay",
+        "tags": [
+          "Waiting-room display"
+        ],
+        "summary": "The waiting-room display of a consultation point",
+        "description": "The numbers being called now (latest first, at most 8, each shown for 15 minutes), the numbers still waiting, and `earlier`: the ticket numbers already called today at this point (drawing 4-reception, \"Earlier · Déjà appelés\"). Today starts at midnight in the hospital's time zone. `earlier` holds the latest real call of each ticket (an unanswered call is left out), newest first, without the numbers on the now-calling list, at most the facility setting m03.queueDisplay.earlierCount (default 6; 0 gives an empty list and the line shows a dash). No name, patient id, subject id or staff id is ever carried. A query string is refused with 400.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:display",
+            "consultation:manage",
+            "triage:queue"
+          ],
+          "orAssignedToPoint": true
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The display of the point.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueDisplay"
+                },
+                "examples": {
+                  "busy": {
+                    "value": {
+                      "point": {
+                        "pointId": "00000000-0000-4000-8000-0000000000b1",
+                        "nameEn": "Outpatient room 1",
+                        "nameFr": "Salle de consultation 1",
+                        "door": "3B",
+                        "block": "B",
+                        "floor": "2",
+                        "active": true
+                      },
+                      "called": [
+                        {
+                          "callId": "00000000-0000-4000-8000-0000000000c1",
+                          "queueNumber": 24,
+                          "door": "3B",
+                          "outcome": "CALLED",
+                          "stage": "CONSULTATION",
+                          "calledAt": "2026-12-20T09:15:00Z"
+                        }
+                      ],
+                      "waiting": [
+                        25,
+                        26,
+                        27
+                      ],
+                      "waitingWithoutNumber": 1,
+                      "earlier": [
+                        23,
+                        22,
+                        21,
+                        20,
+                        19,
+                        18
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
+    },
+    "/triage/queue-calls/display-settings": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET or POST."
+      },
+      "get": {
+        "operationId": "getQueueDisplaySettings",
+        "tags": [
+          "Waiting-room display"
+        ],
+        "summary": "The facility's waiting-room display setting",
+        "description": "Facility setting m03.queueDisplay.earlierCount (V1154): how many earlier numbers the display lists. Version 0 means the install default applies.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Send the request again."
+        },
+        "responses": {
+          "200": {
+            "description": "The setting in force.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueDisplaySettings"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "key": "m03.queueDisplay.earlierCount",
+                      "earlierCount": 6,
+                      "defaultEarlierCount": 6,
+                      "min": 0,
+                      "max": 20,
+                      "version": 0,
+                      "changedAt": null,
+                      "changedBy": null,
+                      "reasonCode": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeQueueDisplaySettings",
+        "tags": [
+          "Waiting-room display"
+        ],
+        "summary": "Store a new version of the waiting-room display setting",
+        "description": "Append-only: each change is a new version with its author, time and reason, plus one consultation_audit record (`display.settings_changed`) in the same transaction. `expectedVersion` is the version read (0 for the default); another version in force is 409 stale_revision. The same commandId with the same values answers as a replay (`replayed: true`); with other values 409 conflict. The body is at most 1024 bytes of `application/json`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:manage"
+          ]
+        },
+        "x-retry": {
+          "strategy": "same-command-id",
+          "afterLostReply": "Send the same body with the same commandId: a stored change answers as a replay and nothing is recorded twice."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueDisplaySettingsChange"
+              },
+              "examples": {
+                "three": {
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-0000000000d1",
+                    "expectedVersion": 0,
+                    "earlierCount": 3,
+                    "reasonCode": "HOSPITAL_POLICY"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change was stored, or replayed.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "replayed",
+                    "earlierCount"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "earlierCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 20
+                    }
+                  }
+                },
+                "examples": {
+                  "stored": {
+                    "value": {
+                      "version": 1,
+                      "replayed": false,
+                      "earlierCount": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/QueueWriteConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -376,6 +675,224 @@
           "code": {
             "type": "string",
             "pattern": "^[a-z_]{2,64}$"
+          }
+        }
+      },
+      "QueueDisplay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "point",
+          "called",
+          "waiting",
+          "waitingWithoutNumber",
+          "earlier"
+        ],
+        "properties": {
+          "point": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pointId",
+              "nameEn",
+              "nameFr",
+              "door",
+              "block",
+              "floor",
+              "active"
+            ],
+            "properties": {
+              "pointId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "nameEn": {
+                "type": "string"
+              },
+              "nameFr": {
+                "type": "string"
+              },
+              "door": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "block": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "floor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "active": {
+                "type": "boolean"
+              }
+            }
+          },
+          "called": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "callId",
+                "queueNumber",
+                "door",
+                "outcome",
+                "stage",
+                "calledAt"
+              ],
+              "properties": {
+                "callId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "queueNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 99999
+                },
+                "door": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "outcome": {
+                  "enum": [
+                    "CALLED",
+                    "RECALLED"
+                  ]
+                },
+                "stage": {
+                  "enum": [
+                    "TRIAGE",
+                    "CONSULTATION"
+                  ]
+                },
+                "calledAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "waiting": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999
+            }
+          },
+          "waitingWithoutNumber": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "earlier": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "Ticket numbers already called today, newest first; at most m03.queueDisplay.earlierCount. Numbers only.",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999
+            }
+          }
+        }
+      },
+      "QueueDisplaySettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "earlierCount",
+          "defaultEarlierCount",
+          "min",
+          "max",
+          "version",
+          "changedAt",
+          "changedBy",
+          "reasonCode"
+        ],
+        "properties": {
+          "key": {
+            "const": "m03.queueDisplay.earlierCount"
+          },
+          "earlierCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "defaultEarlierCount": {
+            "type": "integer"
+          },
+          "min": {
+            "const": 0
+          },
+          "max": {
+            "const": 20
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "changedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasonCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "QueueDisplaySettingsChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedVersion",
+          "earlierCount",
+          "reasonCode"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "earlierCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
           }
         }
       }
@@ -592,7 +1109,8 @@
                     "code": {
                       "enum": [
                         "conflict",
-                        "serialization_conflict"
+                        "serialization_conflict",
+                        "stale_revision"
                       ]
                     }
                   }
