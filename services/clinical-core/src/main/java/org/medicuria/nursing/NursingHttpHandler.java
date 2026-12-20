@@ -35,7 +35,7 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/care-plans-to-review","plan.reviewQueue"),r("GET","/care-plan-counts","plan.counts"),r("GET","/care-plans/("+U+")","plan.get"),r("POST","/care-plans/("+U+")/draft-revision","plan.draft"),r("POST","/care-plans/("+U+")/publish","plan.publish"),
   r("POST","/care-plans/("+U+")/revisions","plan.revise"),r("POST","/care-plans/("+U+")/revisions/([1-9][0-9]{0,5})/decision","plan.decide"),r("POST","/care-plans/("+U+")/close","plan.close"),
   r("GET","/wards/("+U+")/tasks","task.ward"),r("GET","/encounters/("+U+")/tasks","task.encounter"),r("GET","/my-tasks","task.mine"),r("GET","/tasks-to-verify","task.verifyList"),
-  r("GET","/tasks-assigned-by-me","task.assignedByMe"),r("GET","/my-completed-tasks","task.completedByMe"),r("POST","/wards/("+U+")/tasks","task.createWard"),r("POST","/tasks/("+U+")/accept","task.accept"),
+  r("GET","/tasks-assigned-by-me","task.assignedByMe"),r("GET","/tasks-created-by-me","task.createdByMe"),r("GET","/desk-tasks","task.desk"),r("GET","/my-completed-tasks","task.completedByMe"),r("POST","/wards/("+U+")/tasks","task.createWard"),r("POST","/tasks/("+U+")/accept","task.accept"),
   r("POST","/encounters/("+U+")/tasks","task.create"),r("GET","/tasks/("+U+")","task.get"),r("POST","/tasks/escalation-sweep","task.sweep"),
   r("POST","/tasks/("+U+")/assign","task.assign"),r("POST","/tasks/("+U+")/perform","task.perform"),r("POST","/tasks/("+U+")/not-done","task.notDone"),
   r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),r("POST","/tasks/("+U+")/reopen","task.reopen"),r("GET","/tasks/("+U+")/comments","task.comments"),r("POST","/tasks/("+U+")/comments","task.addComment"),r("POST","/tasks/("+U+")/stop-repeating","task.stopRepeating"),
@@ -87,7 +87,7 @@ public final class NursingHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
+   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_desk_task","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -115,7 +115,7 @@ public final class NursingHttpHandler implements HttpHandler {
    int limit=50;UUID after=null;String scopeQ=null;UUID wardQ=null;Instant fromQ=null,toQ=null;String zoneQ=null;
    String q=uri.getRawQuery();
    if(q!=null){
-    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.completedByMe","task.comments","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList","task.assignedByMe","task.createdByMe","task.desk","task.completedByMe","task.comments","ho.listScoped","hoNote.list","hoStab.unstable","activity.mine","totals.mine").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
     Set<String> seen=new HashSet<>();
     for(String kv:q.split("&",-1)){
      String[] p=kv.split("=",2);
@@ -204,6 +204,8 @@ public final class NursingHttpHandler implements HttpHandler {
      case "task.mine"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"open",null,null,a.actorId(),after,limit)),rid);
      case "task.verifyList"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"verify",null,null,null,after,limit)),rid);
      case "task.assignedByMe"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).assignedByMe(a,after,limit)),rid);
+     case "task.createdByMe"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).createdByMe(a,after,limit)),rid);
+     case "task.desk"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).deskTasks(a,after,limit)),rid);
      case "task.completedByMe"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).completedByMe(a,after,limit)),rid);
      case "task.get"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "task.create"->{

@@ -71,8 +71,9 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
    const base="/api/scheduling/proxy/",a=obj(await must(base+"appointments/"+ref));
    if(s(a.appointmentId).toLowerCase()!==ref)throw new Refusal("unavailable");
    if(CLOSED_APPOINTMENT.includes(s(a.status)))throw new Refusal("closed");
-   const [facility,links,person]=await Promise.all([maybe(base+"facility/settings"),maybe(base+"appointments/"+ref+"/links"),a.patientRef?patient(a.patientRef):Promise.resolve<Optional>({gap:"refused"})]);
-   return {records:{appointment:a,facility,links,patient:person}};
+   // The hospital's own preparation sentence (m01.reception.appointmentPreparationFr / En); unread, the slip says it is missing.
+   const [facility,links,person,desk]=await Promise.all([maybe(base+"facility/settings"),maybe(base+"appointments/"+ref+"/links"),a.patientRef?patient(a.patientRef):Promise.resolve<Optional>({gap:"refused"}),maybe("/api/registry/proxy/reception-settings")]);
+   return {records:{appointment:a,facility,links,patient:person,desk}};
   }
   if(code==="P08"){
    const outcome=obj(await must("/api/beds/proxy/outcome/"+ref,"noDischarge"));
@@ -170,6 +171,9 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   fields.encounter_1="body" in links?cell(obj(links.body).encounterRef):{gap:links.gap};
   fields.encounter_2=cell(place);
   for(const n of [1,2,3,4,5,6])fields["education_"+n]={gap:"noPreparation"};
+  const desk=(records.desk??{gap:"noSource"}) as Optional,key="m01.reception.appointmentPreparation"+(locale==="fr"?"Fr":"En");
+  const sentence="body" in desk?s(list(obj(desk.body).settings).find(x=>x.key===key)?.value).trim():"";
+  if(sentence)fields.education_1={value:sentence};
   // The language the patient asked for, from the registry; an interpreter need is not recorded anywhere yet.
   const person0=(records.patient??{gap:"noSource"}) as Optional;
   if("body" in person0&&s(obj(person0.body).language))fields.education_3={value:t.preferredLanguage+" "+s(obj(person0.body).language)+" / "+t.interpreterUnknown};

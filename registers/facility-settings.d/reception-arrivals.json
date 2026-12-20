@@ -1,0 +1,108 @@
+[
+ {
+  "key": "m03.reception.appointmentPoints",
+  "module": "M03",
+  "labelEn": "Check-in point of each appointment service",
+  "labelFr": "Point d'accueil de chaque service de rendez-vous",
+  "type": "list",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157)",
+  "basis": "Drawing 4-reception (Appointments, Arrived): an appointment marked Arrived gives the person today's next number at the check-in point of its service. Each entry is SERVICE_CODE=POINT_CODE (the service code of M02, the point code of M03). Default empty: no pairing is invented, and reception is asked for the point until the hospital has set one. Each change is an append-only version with author, time and reason, plus a consultation_audit record.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "appointmentPoints",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "appointmentPoints",
+      "labelEn": "Service and point codes, for example CARDIOLOGY=ROOM_3, separated by commas (empty: reception chooses)",
+      "labelFr": "Codes de service et de point, par exemple CARDIOLOGIE=SALLE_3, séparés par des virgules (vide : l'accueil choisit)",
+      "type": "list",
+      "required": false
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "APPOINTMENT_POINTS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.checkInPoints.staffOnDutyOnly",
+  "module": "M03",
+  "labelEn": "Check-in point team: list only staff on duty today",
+  "labelFr": "Équipe d'un point d'accueil : ne lister que le personnel de service aujourd'hui",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157)",
+  "basis": "Drawing 4-reception (New check-in point, Team): \"Only staff on duty today are listed\". Default on. Duty comes from the published M24 roster; without a roster for the day, or for a profession nobody has rostered, everyone is listed, so a point can always be set up. Each change is an append-only version with author, time and reason, plus a consultation_audit record.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "staffOnDutyOnly",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "staffOnDutyOnly",
+      "labelEn": "List only staff on duty today when a roster is published",
+      "labelFr": "Ne lister que le personnel de service aujourd'hui lorsqu'un planning est publié",
+      "type": "boolean",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "STAFF_ON_DUTY_ONLY"
+    }
+   }
+  }
+ }
+]

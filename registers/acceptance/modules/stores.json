@@ -16,6 +16,7 @@
   "productionAuthorized": false,
   "requiredIndependentAuthorization": false,
   "implementationProgress": [
+    "2026-12-20 engineering only, no requirement status changed (unverified; Java not compiled, no test, PostgreSQL or browser run): the department stock request list returns firstTitle (item name on the first line) and the page shows it with 'and N more' / 'et N de plus'; q also matches the name or code of any item on the request.",
     "2026-12-19 engineering only, no requirement status changed (unverified): visual pass round 2 against the drawings (drawing CSS generator fixed for script-built and page-prefixed rules, line-height normal, measured screen fixes, five-step consultation, letterhead on every printed page, demo job grants for drawn menu items, doctors get health programmes per owner 18 Dec). Run: apps/web tsc clean; related node tests pass. No clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): measured visual pass against the drawings (page padding, phone bottom bar, card and tile sizes, heading weights, line height, greeting wording, transport route). Run: apps/web tsc clean; related node tests pass. Partial: most screens not yet measured on the demo; no clinical or production approval claimed.",
     "2026-12-18 engineering only, no requirement status changed (unverified): responsive and unbuilt-items pass: stock office grids fit phone widths. Run: apps/web tsc clean and the related node tests. Not yet verified in a browser; no clinical or production approval claimed.",
@@ -517,12 +518,4 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
-  "extractedSpecCrosswalk": {
-    "specification": "registers/acceptance/specifications/stores.json",
-    "extractedItems": 24,
-    "sourceMappedItems": 24,
-    "wholeSpecReview": "pending",
-    "runtimeVerification": "pending"
-  }
-}
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-20 (reception, web, engineering only, tests not run by owner order): the receptionist's Stock requests menu item opens the shared page /workforce/stock-requests (the old ?desk=stock address still obeys the hide setting and redirects); test hooks added on the unit, reason and receipt fields; e2e_reception_staff_browser.cjs drives the shared pages. Update 2026-12-20 (web, engineering only, not compiled, tests not run by owner order): when m01.reception.stockRequestsScreen is HIDDEN, a receptionist who opens any stock request address (list, new, one request, edit, print, my request

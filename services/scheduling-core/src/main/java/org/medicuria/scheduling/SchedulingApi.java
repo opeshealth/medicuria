@@ -72,7 +72,7 @@ public class SchedulingApi {
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody FacilitySettings request){
   return reply(store.setFacility(a(jwt),key(key),request));
  }
- /** Hospital setting m02.reception.mayPublishSlots (default OFF) and whether the viewer may publish slots now. */
+ /** Hospital setting m02.reception.mayPublishSlots (default ON) and whether the viewer may publish, and block or reopen, slots now. */
  @GetMapping("/reception-publish-settings")
  public ResponseEntity<Map<String,Object>> receptionPublish(@AuthenticationPrincipal Jwt jwt){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.receptionPublish(a(jwt)));
@@ -123,8 +123,8 @@ public class SchedulingApi {
  }
  @PostMapping("/appointments/{id}/reminders")
  public ResponseEntity<Object> reminder(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
-   @RequestHeader(value="Idempotency-Key",required=false) String key){
-  return reply(store.reminder(a(jwt),key(key),id));
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody(required=false) Reminder request){
+  return reply(store.reminder(a(jwt),key(key),id,request));
  }
  @GetMapping("/{collection}")
  public ResponseEntity<List<Map<String,Object>>> list(@AuthenticationPrincipal Jwt jwt,
@@ -144,6 +144,11 @@ public class SchedulingApi {
  public ResponseEntity<Object> resource(@AuthenticationPrincipal Jwt jwt,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Resource request){
   return reply(store.resource(a(jwt),key(key),request));
+ }
+ @PostMapping("/resources/{id}/names")
+ public ResponseEntity<Object> resourceNames(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ResourceNames request){
+  return reply(store.nameResource(a(jwt),key(key),id,request));
  }
  @PostMapping("/slots")
  public ResponseEntity<Object> slot(@AuthenticationPrincipal Jwt jwt,

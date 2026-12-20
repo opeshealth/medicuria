@@ -12,6 +12,10 @@ const GET_ROUTES=[
  "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,"tasks/"+U+"/comments",
  // V496: the tasks the caller assigned (head of department / administrator status view)
  "tasks-assigned-by-me",
+ // V1158: the tasks the caller created, also those given to a department and not to a person
+ "tasks-created-by-me",
+ // V1159: reception's own department tasks that nobody has started
+ "desk-tasks",
  "encounters/"+U+"/handovers","my-handovers","handovers/"+U,
  // V515/V519: scoped handover lists and the tasks the caller completed (my-completed-tasks)
  "my-completed-tasks","handovers","handover-notes","handover-settings",
@@ -50,7 +54,7 @@ const POST_ROUTES=[
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);
-const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i,/^tasks-assigned-by-me$/i,/^my-completed-tasks$/i];
+const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i,/^tasks-assigned-by-me$/i,/^tasks-created-by-me$/i,/^desk-tasks$/i,/^my-completed-tasks$/i];
 /** V515 scoped handover lists and notes: only scope/wardId/from/to/limit, each validated (the handler re-checks). */
 const SCOPED=[/^handovers$/i,/^handover-notes$/i,/^unstable-patients$/i];
 

@@ -14,8 +14,8 @@ import styles from "./arrivals.module.css";
 type Lang="en"|"fr";
 type Point={pointId:string;nameEn:string;nameFr:string;department:string};
 type Answer={questionId:string;promptEn:string;promptFr:string;value:string;valueEn?:string;valueFr?:string};
-type Arrival={arrivalId:string;pointId:string;pointNameEn:string;pointNameFr:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE";identified:boolean;patientId:string|null;
- declaredName:string|null;declaredPhone:string|null;language:string;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string};
+type Arrival={arrivalId:string;pointId:string;pointNameEn:string;pointNameFr:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE"|"APPOINTMENT";identified:boolean;patientId:string|null;
+ declaredName:string|null;declaredPhone:string|null;language:string;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;bookingReason?:string|null};
 type Day={serviceDay:string;arrivals:Arrival[];truncated:boolean;points:Point[];canRegister:boolean;canIdentify:boolean};
 type Reply<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 const BASE="/api/clinical/triage/arrivals";
@@ -35,7 +35,7 @@ const TEXT={
   patient:"Registered patient",patientHint:"Search the patient register. Leave empty if the person is not registered yet: give their name below and confirm the identity later.",
   name:"Name given by the person",phone:"Phone number",submit:"Give a queue number",busy:"Registering…",pointMissing:"Choose the consultation point.",nameMissing:"Choose the patient or enter the name.",
   given:"Queue number given",number:"No.",who:"Person",how:"Registered by",stage:"Stage",answers:"Answers",
-  SELF:"Self (QR code)",GATE:"Gate",TRIAGE:"Triage",
+  SELF:"Self (QR code)",GATE:"Gate",TRIAGE:"Triage",APPOINTMENT:"Appointment",
   IDENTITY:"Identity to confirm",REGISTERED:"Registered",AWAITING_TRIAGE:"Waiting for triage",AWAITING_VITALS:"Waiting for vital signs",AWAITING_PAYMENT:"Waiting for payment",
   WAITING:"In the queue",CALLED:"Called",IN_CONSULTATION:"In consultation",COMPLETED:"Seen",REMOVED:"Left the queue",CANCELLED:"Cancelled",
   outside:"Identified patient (outside your care scope)",identify:"Confirm identity",identifyTitle:"Confirm who this person is",identifyBody:"Choose the registered patient this ticket belongs to. The ticket keeps its number and joins the queue.",
@@ -47,7 +47,7 @@ const TEXT={
   patient:"Patient enregistré",patientHint:"Recherchez dans le registre des patients. Laissez vide si la personne n’est pas encore enregistrée : saisissez son nom ci-dessous et confirmez l’identité plus tard.",
   name:"Nom donné par la personne",phone:"Numéro de téléphone",submit:"Donner un numéro de passage",busy:"Enregistrement…",pointMissing:"Choisissez le point de consultation.",nameMissing:"Choisissez le patient ou saisissez le nom.",
   given:"Numéro de passage donné",number:"N°",who:"Personne",how:"Enregistré par",stage:"Étape",answers:"Réponses",
-  SELF:"Lui-même (code QR)",GATE:"Entrée",TRIAGE:"Triage",
+  SELF:"Lui-même (code QR)",GATE:"Entrée",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",
   IDENTITY:"Identité à confirmer",REGISTERED:"Enregistré",AWAITING_TRIAGE:"En attente du triage",AWAITING_VITALS:"En attente des signes vitaux",AWAITING_PAYMENT:"En attente du paiement",
   WAITING:"Dans la file",CALLED:"Appelé",IN_CONSULTATION:"En consultation",COMPLETED:"Vu",REMOVED:"Sorti de la file",CANCELLED:"Annulé",
   outside:"Patient identifié (hors de votre périmètre de soins)",identify:"Confirmer l’identité",identifyTitle:"Confirmer l’identité de cette personne",identifyBody:"Choisissez le patient enregistré à qui appartient ce ticket. Le ticket garde son numéro et rejoint la file.",
@@ -157,6 +157,7 @@ function ArrivalRow({lang,arrival:a,label,canIdentify,canCancel,onDone}:{lang:La
    <p className={styles.name}><strong>{label}</strong>{a.declaredPhone?<span className={styles.meta}>{" · "+a.declaredPhone}</span>:null}</p>
    <p className={styles.meta}>{lang==="fr"?a.pointNameFr:a.pointNameEn} · {t.how}: {t[a.channel]} · {showTime(a.recordedAt,{part:"time"})}</p>
    <p><span className={styles.stage} data-stage={stage}>{t[stage]??String(stage)}</span></p>
+   {a.bookingReason&&<p className={styles.meta}>{t.reason}{lang==="fr"?" : ":": "}{a.bookingReason}</p>}
    {answers.length>0&&<details className={styles.answersToggle}><summary>{t.answers}</summary><dl className={styles.answers}>{answers.map(x=><div key={x.questionId}><dt>{lang==="fr"?x.promptFr:x.promptEn}</dt>
     <dd>{x.value==="YES"?(lang==="fr"?"Oui":"Yes"):x.value==="NO"?(lang==="fr"?"Non":"No"):(lang==="fr"?x.valueFr:x.valueEn)??x.value}</dd></div>)}</dl></details>}
   </div>

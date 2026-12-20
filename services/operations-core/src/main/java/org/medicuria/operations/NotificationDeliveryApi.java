@@ -69,8 +69,18 @@ public final class NotificationDeliveryApi {
  public List<Map<String,Object>> receipts(@PathVariable UUID itemId,@RequestParam(defaultValue="50")int limit,
   @AuthenticationPrincipal Jwt jwt){return service.receipts(actor(jwt),itemId,limit);}
  @PostMapping("/api/v1/operations/connectors/M37/{itemId}/acknowledge")
- public ResponseEntity<Void> acknowledge(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){
-  service.acknowledge(actor(jwt),itemId);return ResponseEntity.noContent().build();}
+ public ResponseEntity<Void> acknowledge(@PathVariable UUID itemId,@RequestBody(required=false) AcknowledgeRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.acknowledge(actor(jwt),itemId,r==null?null:r.note());return ResponseEntity.noContent().build();}
+ /** note null: the screen has no note field; a blank note: a form offered the field and it was left empty (see the service). */
+ public record AcknowledgeRequest(String note){}
+ public record ReadRequest(List<UUID> itemIds){}
+ /** "Mark read" and "Mark all read": the signed-in person's own read marks. Never acknowledges. */
+ @PostMapping("/api/v1/operations/connectors/M37/inbox/read")
+ public Map<String,Object> markRead(@RequestBody ReadRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("read",service.markRead(actor(jwt),r==null?null:r.itemIds()));}
+ /** Raised, delivered, read, forwarded, escalated and acknowledged, each with its time and person, for a message in the caller's inbox. */
+ @GetMapping("/api/v1/operations/connectors/M37/{itemId}/history")
+ public List<Map<String,Object>> history(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){return service.history(actor(jwt),itemId);}
  /** Drawing 20 "Not my patient: forward" {commandId, toStaffId, reason}. */
  @PostMapping("/api/v1/operations/connectors/M37/{itemId}/forward")
  public Map<String,Object> forward(@PathVariable UUID itemId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){
@@ -143,6 +153,13 @@ public final class NotificationDeliveryApi {
  @PutMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
  public Map<String,Long> putEmergencyAlertRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
   return Map.of("revision",service.putEmergencyAlertRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
+ /** V1278: FORM (default) a form that offers the note must carry it for a critical message; ALWAYS every screen must; OFF never. */
+ public record CriticalNoteRequest(String rule,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")
+ public NotificationDeliveryService.CriticalNote criticalNote(@AuthenticationPrincipal Jwt jwt){return service.getCriticalNote(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note")
+ public Map<String,Long> putCriticalNote(@RequestBody CriticalNoteRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putCriticalNote(actor(jwt),r.rule(),r.expectedRevision()));}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

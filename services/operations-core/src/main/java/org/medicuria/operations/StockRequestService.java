@@ -525,6 +525,8 @@ public final class StockRequestService {
      "SELECT r.request_no AS \"requestNo\",r.unit_code AS \"unitCode\",r.status,r.priority,r.needed_by::text AS \"neededBy\","
      + "r.requested_by::text AS \"requestedBy\",r.created_at::text AS \"createdAt\",r.submitted_at::text AS \"submittedAt\","
      + "(SELECT count(*) FROM medicuria_operations.stock_request_lines l WHERE l.request_id=r.request_id) AS \"lineCount\","
+     // The drawn Items cell names the first line and counts the others ("and N more").
+     + "(SELECT l.title FROM medicuria_operations.stock_request_lines l WHERE l.request_id=r.request_id ORDER BY l.line_no LIMIT 1) AS \"firstTitle\","
      + "COALESCE((SELECT sum(GREATEST(l.quantity_approved-l.quantity_issued,0)) FROM medicuria_operations.stock_request_lines l "
      + " WHERE l.request_id=r.request_id AND l.quantity_approved IS NOT NULL AND (l.quantity_issued>0 OR r.status='PART_ISSUED')),0) AS \"backOrderQuantity\","
      + "COALESCE((SELECT string_agg(DISTINCT COALESCE(i.fields->>'stockClass','GENERAL_SUPPLIES'),',') FROM medicuria_operations.stock_request_lines l "
@@ -541,8 +543,10 @@ public final class StockRequestService {
    if (unitFilter != null) { sql.append(" AND r.unit_code=?"); params.add(unitFilter); }
    if (status != null) { sql.append(" AND r.status=?"); params.add(status); }
    if (pattern != null) {
-    sql.append(" AND (r.request_no ILIKE ? OR r.unit_code ILIKE ? OR r.reason ILIKE ?)");
-    params.add(pattern); params.add(pattern); params.add(pattern);
+    // Number, unit, reason, or an item on the request: the name and code kept on the line when it was asked for.
+    sql.append(" AND (r.request_no ILIKE ? OR r.unit_code ILIKE ? OR r.reason ILIKE ? OR EXISTS (SELECT 1 FROM medicuria_operations.stock_request_lines l "
+      + "WHERE l.request_id=r.request_id AND (l.title ILIKE ? OR l.sku ILIKE ?)))");
+    for (int i = 0; i < 5; i++) params.add(pattern);
    }
    sql.append(" ORDER BY r.created_at DESC,r.request_no DESC LIMIT ?");
    params.add(limit);
@@ -552,6 +556,7 @@ public final class StockRequestService {
     m.put("requestNo", r.get("requestNo")); m.put("unitCode", r.get("unitCode")); m.put("status", r.get("status"));
     m.put("priority", r.get("priority")); m.put("neededBy", r.get("neededBy")); m.put("requestedBy", r.get("requestedBy"));
     m.put("requestedByName", null); m.put("createdAt", r.get("createdAt")); m.put("submittedAt", r.get("submittedAt"));
+    m.put("firstTitle", r.get("firstTitle"));
     m.put("lineCount", r.get("lineCount")); m.put("backOrderQuantity", r.get("backOrderQuantity")); m.put("version", r.get("version"));
     // Item classes on the request's lines, for the drawn Category filter (round 3, 2026-12-19).
     String cls = String.valueOf(r.get("stockClasses") == null ? "" : r.get("stockClasses"));

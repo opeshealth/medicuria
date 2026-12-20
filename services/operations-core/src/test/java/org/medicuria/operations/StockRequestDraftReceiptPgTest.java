@@ -85,6 +85,13 @@ final class StockRequestDraftReceiptPgTest {
   assertEquals("DRAFT", edited.get("status"));
   var submitted = s.submitRequest(me, no, new StockRequestService.VersionedCommand(version(edited), UUID.randomUUID()));
   assertEquals("SUBMITTED", submitted.get("status")); // default: office approval on, head approval off
+  // The list names the first line, counts the others, and finds a request by any of its items (name or code).
+  var listed = s.listRequests(other, "mine", null, null, "DRF-2", 100);
+  assertEquals(List.of(no), listed.stream().map(r -> r.get("requestNo")).toList());
+  assertEquals("synthetic gloves", listed.getFirst().get("firstTitle"));
+  assertEquals(2L, ((Number) listed.getFirst().get("lineCount")).longValue());
+  assertEquals(1, s.listRequests(other, "mine", null, null, "GLOVES", 100).size());
+  assertTrue(s.listRequests(other, "mine", null, null, "no such item", 100).isEmpty());
   assertTrue(s.listRequests(office, "queue", null, null, null, 100).stream().anyMatch(r -> no.equals(r.get("requestNo"))));
   assertEquals("invalid_transition", denied(() -> s.saveDraft(me, no, new StockRequestService.DraftRequest(needed, "ROUTINE", "front desk supplies",
     List.of(new StockRequestService.LineInput(gloves, 1)), version(submitted), UUID.randomUUID()))));

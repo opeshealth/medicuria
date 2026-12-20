@@ -702,7 +702,7 @@
     "/api/v1/clinical/patients/{patientId}/duplicate-candidates": {
       "get": {
         "operationId": "reviewPatientDuplicateCandidates",
-        "description": "Reviewer-only (patient:identity-review). Same-facility non-merged patients sharing this patient's keyed name+date-of-birth lookup token. Empty when the indexing service has not run or no key is configured. Never merges automatically.",
+        "description": "Reviewer-only (patient:identity-review). Other non-merged patients of the same facility that may be the same person, at most 20. basis says why: SAME_PHONE (the same own phone number; only for a caller with patient:attribute-read, and never the number itself), KEYED_NAME_DOB_MATCH (the keyed name and date-of-birth token; none when the indexing service has not run), SAME_BIRTH_DATE_AND_SEX. phoneStatus is available, refused (no patient:attribute-read) or unavailable (key custody not configured). Never merges automatically.",
         "security": [
           {
             "bearerAuth": []
@@ -721,7 +721,98 @@
         ],
         "responses": {
           "200": {
-            "description": "items: patientId, candidateRevision, identityStatus, basis"
+            "description": "items: patientId, candidateRevision, identityStatus, basis; phoneStatus"
+          },
+          "400": {
+            "description": "Malformed request or query string"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Not found in the scope of the verified caller"
+          },
+          "503": {
+            "description": "Unavailable (fail closed)"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/change-history": {
+      "get": {
+        "operationId": "readPatientChangeHistory",
+        "description": "The drawn change history of one record, oldest first. Needs patient:read; the facility comes from the verified bearer and row-level security. The old phone numbers and the full evidence reference (it holds the document number) are answered only to a caller who also holds patient:attribute-read, and that read is recorded; otherwise they are null and phoneStatus says why.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries and whether the phone numbers could be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "phoneStatus"
+                  ],
+                  "properties": {
+                    "phoneStatus": {
+                      "enum": [
+                        "available",
+                        "refused",
+                        "unavailable"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "DETAILS_CHANGED carries the OLD legalName, dateOfBirth, estimatedAgeYears, birthInformation, administrativeSex, language and phone, with changeKind (UPDATE or CORRECTION) and reasonCode. PHONE_CHANGED carries the OLD phone. IDENTITY_VERIFIED carries evidenceKind and, with patient:attribute-read, evidenceRef.",
+                        "required": [
+                          "kind",
+                          "at",
+                          "actorId"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "DETAILS_CHANGED",
+                              "PHONE_CHANGED",
+                              "IDENTITY_VERIFIED"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "actorId": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed request or query string"
@@ -1742,10 +1833,98 @@
         ]
       }
     },
+    "/api/v1/clinical/patients/reception-day-plan": {
+      "get": {
+        "operationId": "readReceptionDayPlan",
+        "summary": "My workday at reception: today's steps of the hospital's day plan (m01.reception.dayPlan) and when the signed-in person marked each one done. Needs consultation:arrival. The person comes from the session and the day is the hospital's own calendar day.",
+        "responses": {
+          "200": {
+            "description": "The day plan of today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["workDate", "steps"],
+                  "properties": {
+                    "workDate": {"type": "string", "format": "date"},
+                    "steps": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["time", "en", "fr", "doneAt"],
+                        "properties": {
+                          "time": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+                          "en": {"type": "string", "maxLength": 80},
+                          "fr": {"type": "string", "maxLength": 80},
+                          "doneAt": {"type": ["string", "null"], "format": "date-time"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "authentication_required"},
+          "403": {"description": "permission_denied"},
+          "404": {"description": "not_found"},
+          "503": {"description": "unavailable"}
+        },
+        "security": [{"bearerAuth": []}]
+      },
+      "post": {
+        "operationId": "markReceptionDayStepDone",
+        "summary": "Mark one step of today's day plan done for the signed-in person. Needs consultation:arrival. The added row (who, when, the words of the step) is the audit record and a facility.reception_day_step.done outbox event is written in the same transaction. Repeating the command, or marking a step that is already done, is a replay and adds nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["commandId", "stepTime"],
+                "properties": {
+                  "commandId": {"type": "string", "format": "uuid"},
+                  "stepTime": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "Time of the step in the day plan now."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, now or earlier today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["stepTime", "replay"],
+                  "properties": {
+                    "stepTime": {"type": "string"},
+                    "replay": {"type": "boolean"}
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "authentication_required"},
+          "403": {"description": "permission_denied"},
+          "404": {"description": "not_found"},
+          "409": {"description": "conflict (command_id_reused)"},
+          "422": {"description": "day_step_not_in_plan"},
+          "503": {"description": "unavailable"}
+        },
+        "security": [{"bearerAuth": []}]
+      }
+    },
     "/api/v1/clinical/patients/reception-settings": {
       "get": {
         "operationId": "readReceptionSettings",
-        "summary": "Reception desk settings for the caller's facility (M01-S01): check-in point blocks, floors, departments and the registration form's first language, whether the Stock requests menu item is shown (stockRequestsScreen) and which French wording the reception screens use (frenchWording). Version 0 means the registered defaults. Any signed-in staff member of the facility may read. V1151 adds unsavedChangesWarning (ON|OFF, default OFF) and the date/number display locales m01.facility.displayLocaleFr / displayLocaleEn (BCP 47, defaults fr-CM / en-CM).",
+        "summary": "Reception desk settings for the caller's facility (M01-S01): check-in point blocks, floors, departments and the registration form's first language, whether the Stock requests menu item is shown (stockRequestsScreen) and which French wording the reception screens use (frenchWording). Version 0 means the registered defaults. Any signed-in staff member of the facility may read. V1151 adds unsavedChangesWarning (ON|OFF, default OFF) and the date/number display locales m01.facility.displayLocaleFr / displayLocaleEn (BCP 47, defaults fr-CM / en-CM). V1156 adds what each reception page shows (noAnswerButton, panelVisitType, emergencyMark, reviewQuestionRow, phonePointPicker, teamView, consentRemindersOnTasks, workdayGateScan), the default ward and kind of Add a task, the records office message role, the appointment preparation sentence in French and English, the day plan (list whose code is the time HH:MM) and m01.facility.installationType.",
         "responses": {
           "200": {
             "description": "Settings in force",
@@ -1792,7 +1971,22 @@
                               "m01.reception.frenchWording",
                               "m01.reception.unsavedChangesWarning",
                               "m01.facility.displayLocaleFr",
-                              "m01.facility.displayLocaleEn"
+                              "m01.facility.displayLocaleEn",
+                              "m01.reception.noAnswerButton",
+                              "m01.reception.panelVisitType",
+                              "m01.reception.emergencyMark",
+                              "m01.reception.reviewQuestionRow",
+                              "m01.reception.phonePointPicker",
+                              "m01.reception.teamView",
+                              "m01.reception.consentRemindersOnTasks",
+                              "m01.reception.defaultTaskWard",
+                              "m01.reception.defaultTaskKind",
+                              "m01.reception.recordsOfficeRole",
+                              "m01.reception.appointmentPreparationFr",
+                              "m01.reception.appointmentPreparationEn",
+                              "m01.reception.dayPlan",
+                              "m01.reception.workdayGateScan",
+                              "m01.facility.installationType"
                             ]
                           },
                           "value": {
@@ -1825,14 +2019,8 @@
                               },
                               {
                                 "type": "string",
-                                "enum": [
-                                  "fr",
-                                  "en",
-                                  "STOCK_REQUESTS",
-                                  "HIDDEN",
-                                  "CORRECTED",
-                                  "DRAWING"
-                                ]
+                                "maxLength": 300,
+                                "description": "Every value that is not a list: a choice named in the request schema, a locale tag, a ward id, a task kind or role key (empty when none is chosen) or a sentence."
                               }
                             ]
                           }
@@ -1950,6 +2138,83 @@
                     "type": "string",
                     "pattern": "^en-[A-Z]{2}$",
                     "description": "V1151. BCP 47 tag for dates and numbers on screens shown in English (default en-CM). Left out: the value in force is kept."
+                  },
+                  "noAnswerButton": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. No answer button on a called row of Arrivals and Today's queue. HIDDEN (default) follows the drawing. Left out: the value in force is kept."
+                  },
+                  "panelVisitType": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. Visit type line of the arrival panel. HIDDEN (default) follows the drawing. Left out: the value in force is kept."
+                  },
+                  "emergencyMark": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. Red Emergency pill and row edge in Arrivals and Today's queue. SHOWN (default): a patient-safety cue the drawing leaves out. Left out: the value in force is kept."
+                  },
+                  "reviewQuestionRow": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. Pregnancy question row on Review of a check-in point. HIDDEN (default) follows the drawing. Left out: the value in force is kept."
+                  },
+                  "phonePointPicker": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. Check-in point list above the patient phone. HIDDEN (default) follows the drawing: the first open point is shown. Left out: the value in force is kept."
+                  },
+                  "teamView": {
+                    "type": "string",
+                    "enum": ["DRAWN", "EXTENDED"],
+                    "description": "V1156. DRAWN (default) shows today's team only; EXTENDED adds the date field and the vacant shifts. Left out: the value in force is kept."
+                  },
+                  "consentRemindersOnTasks": {
+                    "type": "string",
+                    "enum": ["SHOWN", "HIDDEN"],
+                    "description": "V1156. Consent reminders (count and list) on Tasks. HIDDEN (default) follows the drawing; the reminders themselves stay open in the privacy service. Left out: the value in force is kept."
+                  },
+                  "defaultTaskWard": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$",
+                    "description": "V1156. Ward id Add a task uses. Empty (default): the form asks for the department. Left out: the value in force is kept."
+                  },
+                  "defaultTaskKind": {
+                    "type": "string",
+                    "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,63})?$",
+                    "description": "V1156. Category code of the active nursing task policy Add a task uses. Empty (default): the form asks for the kind. Left out: the value in force is kept."
+                  },
+                  "recordsOfficeRole": {
+                    "type": "string",
+                    "pattern": "^([A-Z][A-Z0-9_]{2,63})?$",
+                    "description": "V1156. M37 role route key behind Records office in the To list of Messages (default RECORDS_OFFICE). Empty: not offered. Left out: the value in force is kept."
+                  },
+                  "appointmentPreparationFr": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "V1156. What a patient does before an appointment, printed on the slip in French (default: the drawn sentence). Left out: the value in force is kept."
+                  },
+                  "appointmentPreparationEn": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "V1156. The same sentence in English. Left out: the value in force is kept."
+                  },
+                  "dayPlan": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "V1156. Steps of the day on My workday, one per line: HH:MM|English|French. 1 to 50 lines, one step per time (default: the five drawn steps). Left out: the value in force is kept."
+                  },
+                  "workdayGateScan": {
+                    "type": "string",
+                    "enum": ["ON", "OFF"],
+                    "description": "V1156. Gate QR scan and attendance rows on My workday. OFF (default) follows the drawing. Left out: the value in force is kept."
+                  },
+                  "installationType": {
+                    "type": "string",
+                    "enum": ["ON_PREMISES", "HOSTED"],
+                    "description": "V1156. Where this hospital's server runs. ON_PREMISES (default) lets the top bar say Online (Local); HOSTED says Online. Left out: the value in force is kept."
                   }
                 }
               }

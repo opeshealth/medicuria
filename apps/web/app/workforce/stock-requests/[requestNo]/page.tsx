@@ -1,3 +1,4 @@
+import {ReceptionStockGate} from "../../../../components/stock-requests/ReceptionStockGate";
 import {StockRequestDetail} from "../../../../components/stock-requests/StockRequestDetail";
 import {guardDepartmentPage,requestNoParam} from "../../../../lib/stock-requests/guard";
 import {recordTitle} from "../../../../components/record-detail/guard";
@@ -6,7 +7,7 @@ import {recordTitle} from "../../../../components/record-detail/guard";
 export const dynamic="force-dynamic";
 export async function generateMetadata(){return recordTitle({en:"Stock request",fr:"Demande de stock"});}
 export default async function StockRequestPage({params}:{params:Promise<{requestNo:string}>}){
- await guardDepartmentPage();
+ const {reception}=await guardDepartmentPage();
  const requestNo=requestNoParam((await params).requestNo);
- return <StockRequestDetail key={requestNo} requestNo={requestNo}/>;
+ return <ReceptionStockGate reception={reception}><StockRequestDetail key={requestNo} requestNo={requestNo}/></ReceptionStockGate>;
 }

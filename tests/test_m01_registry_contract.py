@@ -10,7 +10,7 @@ HANDLER_ROUTES = {
     ('POST', BASE), ('GET', BASE), ('GET', BASE + '/{id}'),
     ('POST', BASE + '/{id}/demographics'), ('POST', BASE + '/{id}/identity-verification'),
     ('POST', BASE + '/merge-requests'), ('POST', BASE + '/merge-requests/{id}/decision'),
-    ('GET', BASE + '/{id}/duplicate-candidates'),
+    ('GET', BASE + '/{id}/duplicate-candidates'), ('GET', BASE + '/{id}/change-history'),
     ('POST', BASE + '/unmerge-requests'), ('POST', BASE + '/unmerge-requests/{id}/decision'),
     ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'),
     ('GET', BASE + '/identity-proof-settings'), ('POST', BASE + '/identity-proof-settings'),
@@ -18,6 +18,7 @@ HANDLER_ROUTES = {
     ('POST', BASE + '/reversal-items/{id}/proposal'), ('POST', BASE + '/reversal-items/{id}/decision'),
     ('POST', BASE + '/{id}/identity-proofs'), ('POST', BASE + '/{id}/provisional-reason'), ('GET', BASE + '/counts'),
     ('GET', BASE + '/reception-settings'), ('POST', BASE + '/reception-settings'),  # V1148 reception desk settings
+    ('GET', BASE + '/reception-day-plan'), ('POST', BASE + '/reception-day-plan'),  # V1156 My workday steps
 }
 ALLOW = {
     'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared', 'administrativeSex'},
@@ -32,7 +33,10 @@ ALLOW = {
     'issuePatientIdentityProof': {'commandId', 'purpose', 'evidenceKind', 'evidenceRef', 'legalName', 'dateOfBirth', 'identifierCode', 'identifierValue', 'guardianRelation', 'documentType'},
     'changeIdentityProofSettings': {'commandId', 'expectedVersion', 'verifiedDays', 'provisionalDays', 'presentMinutes', 'intakeMinutes', 'verifiedPurposes', 'evidenceKinds', 'documentTypes', 'reasonCode'},
     'recordProvisionalReason': {'commandId', 'reason', 'motherPatientId', 'noteRef'},
-    'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode'},
+    'changeReceptionSettings': {'commandId', 'expectedVersion', 'pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage', 'stockRequestsScreen', 'frenchWording', 'unsavedChangesWarning', 'displayLocaleFr', 'displayLocaleEn', 'reasonCode',
+                                'noAnswerButton', 'panelVisitType', 'emergencyMark', 'reviewQuestionRow', 'phonePointPicker', 'teamView', 'consentRemindersOnTasks', 'defaultTaskWard', 'defaultTaskKind',
+                                'recordsOfficeRole', 'appointmentPreparationFr', 'appointmentPreparationEn', 'dayPlan', 'workdayGateScan', 'installationType'},  # V1156
+    'markReceptionDayStepDone': {'commandId', 'stepTime'},
 }
 
 def contract_routes():

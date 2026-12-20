@@ -95,6 +95,15 @@ Limits:
 
 Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `NotificationInboxPgTest`, `tests/m37_notifications_web.test.mjs`, `tests/ops_proxy_route_execution.test.mjs`, `tests/test_m37_notification_openapi_parity.py`.
 
+## Read state, acknowledgement note and history (V1278, 2026-12-20)
+`POST .../M37/inbox/read {itemIds}` marks messages of the caller's own inbox as read. It never acknowledges: the state, the deadline and the escalation of an urgent or critical message are unchanged. A routine message (the hospital's routine severities) that its recipient has read is no longer escalated when its deadline passes; a read mark made before the latest forward does not count.
+
+`POST .../M37/{itemId}/acknowledge` takes an optional `note`. The note and the time are written once and PostgreSQL refuses a later change. The setting `m37.criticalAcknowledgementNote` decides when a CRITICAL message needs one: FORM (default: a form that offers the field), ALWAYS (every screen) or OFF.
+
+`GET .../M37/{itemId}/history` returns what happened to a message of the caller's inbox, with staff accounts. This service holds no staff names: the web app takes them from the staff directory. The inbox field is `read_at`, not `read`, so a screen that hides Acknowledge on a `read` row keeps offering it.
+
+Not run yet: compile, tests, PostgreSQL, browser.
+
 ## Shared delivery limits (V151, 2026-12-03)
 
 **Scope.** Each limit is a one-minute window within one cell and one facility: `provider-per-minute` (120), `tenant-per-minute` (300, the

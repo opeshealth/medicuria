@@ -166,6 +166,21 @@ async function workday(page, lang) {
   const resp = await page.evaluate(() => fetch("/api/hr/proxy/me/workday?date=" + new Date().toISOString().slice(0, 10), { cache: "no-store" }).then(r => r.status));
   if (resp >= 500) throw new Error(`workday read ${resp}`);
   await need(page.locator("main [data-reception-card], main table.list-rows, main h2"), "workday card");
+  // The day plan (m01.reception.dayPlan): Mark done is kept for this person and this hospital day, once.
+  const url = "/api/registry/proxy/reception-day-plan", plan = await bff(page, "GET", url);
+  if (plan.status !== 200) throw new Error(`day plan ${plan.status}`);
+  const next = plan.json.steps.find(x => !x.doneAt);
+  if (next) {
+    const button = await need(page.locator(`[data-reception-mark-done="${next.time}"]`), `[data-reception-mark-done="${next.time}"]`);
+    const w = awaitResponse(page, x => isPost(x, /reception-day-plan$/)); await button.click();
+    const x = await w; if (x?.status() !== 200) throw new Error(`mark done ${x?.status()}`);
+    await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang);
+    await need(page.locator("main table.list-rows"), "day plan list");
+    if (await page.locator(`[data-reception-mark-done="${next.time}"]`).count()) throw new Error("the step is still to do after a reload");
+    const again = uuid(), r = await bff(page, "POST", url, { commandId: again, stepTime: next.time }, again);
+    if (r.status !== 200 || r.json?.replay !== true) throw new Error(`a second Mark done must be a replay: ${r.status} ${JSON.stringify(r.json)}`);
+  }
+  if (await page.locator("[data-reception-gate-scan]").count()) throw new Error("the gate scan shows although m01.reception.workdayGateScan is OFF by default");
   await noOverflow(page);
 }
 
@@ -204,7 +219,7 @@ async function tasks(page, lang, s) {
   }
   await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang);
   // Doing / Done / Reopen with reason.
-  for (const cmd of ["start", "perform", "done"]) {
+  for (const cmd of ["accept", "perform"]) {
     const b = page.locator(`[data-reception-task-cmd="${cmd}"]`).first();
     if (await b.count()) { const w = awaitResponse(page, x => isPost(x, /\/tasks\/[^/]+\/[a-z-]+$/)); await b.click(); const x = await w; if (x && x.status() >= 400) throw new Error(`task ${cmd} ${x.status()}`); }
   }
@@ -359,14 +374,27 @@ async function help(page, lang) {
 
 /* ---------------- Stock requests ---------------- */
 const STOCK = "/api/operations/proxy/M22/stores";
+// The shared department page (/workforce/stock-requests): the menu opens it, and the old address (?desk=stock) redirects to it.
+async function openStock(page, lang) {
+  await page.goto(`${WEB}/workforce/stock-requests`, { waitUntil: "domcontentloaded" });
+  await setLang(page, lang);
+  await page.locator("main h1:visible, main h2:visible").first().waitFor({ timeout: 15000 });
+}
+async function openStockRequest(page, lang, no) {
+  await openStock(page, lang);
+  await (await need(page.locator("table.list-rows tbody tr").filter({ hasText: no }).locator("[data-stock-open]"), `[data-stock-open] of ${no}`, 15000)).click();
+  await page.waitForURL(u => u.pathname.endsWith("/stock-requests/" + no), { timeout: 15000 });
+}
 async function stock(page, lang, s) {
-  await openDesk(page, lang, "stock");
-  const neu = await need(hook(page, "[data-stock-new]", page.locator("main .button-primary")), "[data-stock-new]");
-  if (await neu.isDisabled()) throw new Blocked("no stock catalogue for the reception unit");
-  await neu.click();
-  const line = hook(page, "[data-stock-item]", page.locator("main select")).first(); await need(line, "[data-stock-item]");
-  await line.selectOption(await line.evaluate(e => [...e.options].map(o => o.value).find(x => x)));
-  await hook(page, "[data-stock-qty]", page.locator('main input[type="number"]')).first().fill("4");
+  await openStock(page, lang);
+  await (await need(page.locator("[data-stock-new]"), "[data-stock-new]")).click();
+  await page.waitForURL(u => u.pathname.endsWith("/stock-requests/new"), { timeout: 15000 });
+  await need(page.locator("[data-stock-reason]"), "[data-stock-reason]", 15000);
+  const unit = page.locator("[data-stock-unit]"); // asked only when this person requests for several units
+  if (await unit.count()) await unit.selectOption(await unit.evaluate(e => [...e.options].map(o => o.value).find(x => x)));
+  await (await need(page.locator("[data-stock-item]"), "[data-stock-item] (an item of the stores catalogue)", 15000)).click();
+  await (await need(page.locator("[data-stock-qty]"), "[data-stock-qty]")).fill("4");
+  await page.locator("[data-stock-reason]").fill("SYNTHETIC-E2E reception stock request");
   const w = awaitResponse(page, r => r.request().method() === "POST" && /M22\/stores\/requests(\/[^/]+\/draft)?$/.test(new URL(r.url()).pathname));
   await (await need(page.locator("[data-stock-draft]"), "[data-stock-draft]")).click();
   const r = await w; if (![200, 201].includes(r?.status())) throw new Error(`save draft ${r?.status()}`);
@@ -374,11 +402,14 @@ async function stock(page, lang, s) {
   if (!s.req) throw new Error("draft answer has no requestNo");
   const n0 = count(OPS, `SELECT count(*) FROM medicuria_operations.stock_requests WHERE request_no='${esc(s.req)}'`);
   if (n0 !== 1) throw new Error(`stock_requests rows for ${s.req}: ${n0}`);
+  // Save draft opens the request on its own address; the reload reads it back from the server.
+  await page.waitForURL(u => u.pathname.endsWith("/stock-requests/" + s.req), { timeout: 15000 });
   await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang);
   await page.getByText(s.req).first().waitFor({ timeout: 15000 });
-  await hook(page.locator("table.list-rows tbody tr").filter({ hasText: s.req }), "[data-stock-open]", page.locator("table.list-rows tbody tr").filter({ hasText: s.req }).getByRole("button")).first().click();
+  await openStockRequest(page, lang, s.req);
   await (await need(page.locator("[data-stock-edit]"), "[data-stock-edit]")).click();
-  await hook(page, "[data-stock-qty]", page.locator('main input[type="number"]')).first().fill("5");
+  await page.waitForURL(u => u.pathname.endsWith("/edit"), { timeout: 15000 });
+  await (await need(page.locator("[data-stock-qty]"), "[data-stock-qty]", 15000)).fill("5");
   const w2 = awaitResponse(page, x => isPost(x, /\/submit$|\/requests$/));
   await page.locator("[data-stock-submit]").click();
   const x = await w2; if (![200, 201].includes(x?.status())) throw new Error(`submit ${x?.status()}`);
@@ -409,12 +440,10 @@ async function stockIssueAndReceive(browser, page, lang, s) {
     const issue = { carriedBy: "SYNTHETIC porter", expectedVersion: d.version, commandId: uuid() };
     must("issue", await bff(sp, "POST", `${STOCK}/requests/${s.req}/issue`, issue, issue.commandId));
   });
-  await openDesk(page, lang, "stock");
-  await hook(page.locator("table.list-rows tbody tr").filter({ hasText: s.req }), "[data-stock-open]", page.locator("table.list-rows tbody tr").filter({ hasText: s.req }).getByRole("button")).first().click();
-  const qty = hook(page, "[data-stock-receive-qty]", page.locator('main input[type="number"]')).first();
-  await need(qty, "received quantity input");
-  await qty.fill("3");
-  const note = hook(page, "[data-stock-receive-note]", page.locator("main textarea, main input[type=text]")).last(); await note.fill("SYNTHETIC-E2E short delivery: 2 missing");
+  await openStockRequest(page, lang, s.req);
+  await (await need(page.locator("[data-stock-receipt-open]"), "[data-stock-receipt-open]", 15000)).click();
+  await (await need(page.locator("[data-stock-receive-qty]"), "[data-stock-receive-qty]")).fill("3");
+  await page.locator("[data-stock-receive-note]").fill("SYNTHETIC-E2E short delivery: 2 missing");
   const w = awaitResponse(page, x => isPost(x, /\/receipt$/));
   await (await need(page.locator("[data-stock-receive]"), "[data-stock-receive]")).click();
   const x = await w; if (![200, 201].includes(x?.status())) throw new Error(`receipt ${x?.status()}`);
@@ -437,8 +466,9 @@ async function stockSelfReceiptRefused(browser) {
   } finally { await ctx.close(); }
 }
 async function stockEarlier(page, lang) {
-  await openDesk(page, lang, "stock");
-  const earlier = hook(page, "[data-stock-earlier]", page.getByText(/Requests made before|Demandes faites avant/));
+  await openStock(page, lang);
+  const earlier = page.locator("[data-stock-earlier]");
+  await earlier.first().waitFor({ timeout: 10000 }).catch(() => {}); // read after the page's own list
   if (!(await earlier.count())) throw new NotVerified("earlier requests section not shown (no older M22/items records in synthetic data)");
 }
 // Hospital settings: every reception decision is a setting, so both values are proven (tests/helpers/reception-settings.cjs changes it as
@@ -452,13 +482,13 @@ async function withSetting(browser, changes, fn) {
   const h = await settingsKit.withReceptionSettings({ ...settingsArgs(changes), browser });
   try { return await fn(); } finally { const w = await h.restore(); if (w) console.log(w); }
 }
-// m01.reception.stockRequestsScreen: STOCK_REQUESTS shows the menu item (role-nav.json "Stock requests", href /workforce?desk=stock) and
-// the page; HIDDEN hides both.
+// m01.reception.stockRequestsScreen: STOCK_REQUESTS shows the menu item (role-nav.json "Stock requests", href /workforce/stock-requests) and
+// lets the old address (?desk=stock) open that page; HIDDEN hides the item and the old address says it is switched off.
 async function stockScreenSetting(browser, lang, value) {
   await withSetting(browser, { stockRequestsScreen: value }, () => asRegistrar(browser, async rp => {
     await openDesk(rp, lang, "workday");
     await rp.waitForTimeout(1500); // the shell reads the setting after the first paint
-    const nav = await rp.locator('nav a[href*="desk=stock"]').count();
+    const nav = await rp.locator('nav a[href*="stock-requests"]').count();
     await openDesk(rp, lang, "stock");
     // The page waits for the reception settings ([data-stock-off="loading"]) before it offers or hides anything.
     await rp.locator('[data-stock-off="hidden"], [data-stock-off="denied"], [data-stock-new], [data-stock-draft]').first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -467,6 +497,12 @@ async function stockScreenSetting(browser, lang, value) {
     if (value === "HIDDEN") {
       if (nav) throw new Error("menu still lists Stock requests with stockRequestsScreen=HIDDEN");
       if (page) throw new Error("stock request page still offered with stockRequestsScreen=HIDDEN");
+      // The shared page itself, by its own address (list and new request): the switched-off words, no request action (ReceptionStockGate).
+      for (const path of ["/workforce/stock-requests", "/workforce/stock-requests/new"]) {
+        await rp.goto(new URL(path, rp.url()).href, { waitUntil: "domcontentloaded" });
+        await rp.locator('[data-stock-gate="reception"] [data-stock-off="hidden"]').waitFor({ timeout: 15000 });
+        if (await rp.locator("[data-stock-new], [data-stock-draft], [data-stock-submit]").count()) throw new Error(path + " still offers stock requests with stockRequestsScreen=HIDDEN");
+      }
     } else {
       if (!nav) throw new Error("menu does not list Stock requests with stockRequestsScreen=STOCK_REQUESTS");
       if (!page) throw new Error("stock request page not offered with stockRequestsScreen=STOCK_REQUESTS");
@@ -653,11 +689,11 @@ async function journey(browser, page, lang, vp) {
   await step(page, lang, screen, "messages-open-marks-read-reply", () => messagesInboxRead(page, lang));
   await step(page, lang, screen, "workday", () => workday(page, lang));
   await step(page, lang, screen, "tasks-add-doing-done-reopen", () => tasks(page, lang, s));
-  await step(page, lang, screen, "tasks-consents-close-followup", () => consentFollowups(page, lang));
+  await step(page, lang, screen, "tasks-consents-close-followup", () => withSetting(browser, { consentRemindersOnTasks: "SHOWN" }, () => consentFollowups(page, lang)));
   await step(page, lang, screen, "handover-note-acknowledge", () => handover(page, lang, s));
   await step(page, lang, screen, "handover-print-preview", () => printPreview(page, lang, "handover", "handover"));
   await step(page, lang, screen, "incidents-each-kind-privacy", () => incidents(page, lang, s));
-  await step(page, lang, screen, "team-roster-date", () => team(page, lang));
+  await step(page, lang, screen, "team-roster-date", () => withSetting(browser, { teamView: "EXTENDED" }, () => team(page, lang)));
   await step(page, lang, screen, "reports-load", () => reports(page, lang));
   await step(page, lang, screen, "reports-print-daily", () => printPreview(page, lang, "reports", "daily report"));
   await step(page, lang, screen, "help", () => help(page, lang));
@@ -690,10 +726,4 @@ drawnNav.run({
       await step(page, lang, "reception-staff-shared", "wrong-role-refused", () => wrongRole(browser, lang));
       await step(page, lang, "reception-staff-shared", "stock-self-receipt-refused", () => stockSelfReceiptRefused(browser));
       for (const v of ["HIDDEN", "STOCK_REQUESTS"]) await step(page, lang, "reception-staff-shared", "setting-stock-screen-" + v.toLowerCase(), () => stockScreenSetting(browser, lang, v));
-      if (lang === "fr") for (const v of ["DRAWING", "CORRECTED"]) await step(page, lang, "reception-staff-shared", "setting-french-wording-" + v.toLowerCase(), () => frenchWordingSetting(browser, v));
-      for (const v of ["DISABLED", "OUTCOME_AUTHOR_OR_SUPERVISOR"]) await step(page, lang, "reception-staff-shared", "setting-task-reopen-" + v.toLowerCase(), () => taskReopenSetting(browser, lang, v));
-      if (lang === "en") { await signIn(page, PERSONA).catch(() => {}); await step(page, lang, "reception-staff-shared", "en-fr-switch-persists", () => langSwitch(page)); }
-      await ctx.close();
-    }
-  },
-}).catch(e => { console.error(e); process.exit(2); });
+      if (lang === "fr") for (const v of [

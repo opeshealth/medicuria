@@ -30,3 +30,6 @@ billing|insurance|m20:claim_validate
 billing|insurance|m20:claim_submit
 billing|insurance|m20:appeal
 billing|insurance|m20:cancel
+# Removed 20 December 2026: reception tasks use the narrow nursing_task:desk_perform; these two also opened patients' nursing tasks.
+registrar|clinical|nursing_task:create
+registrar|clinical|nursing_task:read

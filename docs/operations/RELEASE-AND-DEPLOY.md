@@ -136,6 +136,11 @@ keeps only who stored what, when, and the file's SHA-256 (operations V1140). The
   production grants come from `services/identity/db/job_roles_document_store_v1.sql` (apply after
   `job_roles_support_request_v1.sql`): every job that already does emergency, nursing, doctor, imaging, blood bank, director or
   portal-reply work receives both on its next grant rebuild; an administrator can switch them off per cell in the permission catalogue.
+- **Reception tasks** (clinical audience): `nursing_task:desk_perform` lets reception add, start, finish and reopen its own department
+  tasks (clinical V1159). The production grant comes from `services/identity/db/job_roles_reception_tasks_v1.sql` (apply after
+  `job_roles_document_store_v1.sql`): every job that registers patients and records arrivals receives it on its next grant rebuild. The
+  demo and live receive it from `pilot-roles.catalog` through `refresh-personas.sh`, which also withdraws `nursing_task:create` and
+  `nursing_task:read` from the receptionist.
 - **Patients' own files** (portal V350): portal-core checks the thread is the patient's, then stores the file through its own service
   client. Set `MEDICURIA_PORTAL_DOCUMENTS_BASE_URL`, `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_AUDIENCE` on portal-core (all or
   none) and give that client an operations workforce grant holding only `documents:read` and `documents:attach`. Without them the

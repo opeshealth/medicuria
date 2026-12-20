@@ -143,7 +143,8 @@ public final class ReceptionQueueHttpHandler {
      // Payment stage for the "At cashier / Cashier confirmed" label: billing words only.
      "paymentState",e.paymentState(),"paymentDeferred",r.paymentDeferred(),
      // The name the person gave at the desk (already on the arrivals list); the M01 patient id only when the caller's scope covers it.
-     "declaredName",r.declaredName(),"patientId",named?r.patient():null));
+     // The name of an appointment arrival (V1157) is the registry's, so it follows the scope rule too.
+     "declaredName",r.expectedPatient()==null||a.permittedPatientIds().contains(r.expectedPatient())?r.declaredName():null,"patientId",named?r.patient():null));
   }
   // Number order: the order the patients hold their tickets in.
   rows.sort(Comparator.comparingInt(o->(Integer)o.get("queueNumber")));

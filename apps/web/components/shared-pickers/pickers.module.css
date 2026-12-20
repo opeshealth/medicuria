@@ -7,3 +7,16 @@
 .search>.label{flex:1 1 180px}
 .note{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);overflow-wrap:anywhere}
 .note strong{color:var(--text)}
+/* PatientCombobox: one box with a chevron, and its entries on a flat list below it. */
+.combo{position:relative;min-width:0;font-weight:400}
+.combo>input:global(.in){width:100%;padding-inline-end:calc(var(--space-3) + var(--icon-md))}
+.combo>svg{position:absolute;inset-inline-end:var(--space-2);top:0;bottom:0;margin-block:auto;width:var(--icon-md);height:var(--icon-md);color:var(--muted);pointer-events:none}
+.options{position:absolute;inset-inline:0;top:calc(100% + var(--space-1));z-index:var(--layer-menu);max-height:264px;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:0;list-style:none;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--text);font-size:var(--type-body);font-weight:400}
+.options[hidden]{display:none}
+.options>li{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);cursor:pointer;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.options>li+li{border-top:1px solid var(--border)}
+.options>li:hover{background:var(--surface-hover)}
+.options>li[aria-selected="true"]{background:var(--selected);color:var(--selected-fg);font-weight:600}
+.options>li[data-active]{outline:2px solid var(--focus);outline-offset:-2px}
+.options>li[aria-disabled="true"]{color:var(--muted);cursor:progress}
+@media (max-width:767px){.options>li{min-he

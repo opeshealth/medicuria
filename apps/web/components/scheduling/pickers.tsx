@@ -3,14 +3,15 @@
 import {useEffect,useState} from "react";
 import {Field} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
-import {api,uuid,type Row} from "../../lib/scheduling/client";
+import {api,serviceName,uuid,type Row} from "../../lib/scheduling/client";
 import {slotsByDay} from "./appointment-detail.mjs";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 
 type Lang="en"|"fr";
 const KINDS:Record<string,[string,string]>={CLINIC:["Clinic","Consultation"],ROOM:["Room","Salle"],PROVIDER:["Care provider","Soignant"],EQUIPMENT:["Equipment","Équipement"],IMAGING:["Imaging","Imagerie"]};
 export const kindName=(kind:string|undefined,lang:Lang)=>kind&&Object.hasOwn(KINDS,kind)?KINDS[kind][lang==="fr"?1:0]:"—";
-export const resourceName=(r:Row|undefined,lang:Lang)=>r?.resource_code?r.resource_code+" · "+kindName(r.resource_type,lang):"—";
+/** The resource by name in the page language (its code while it has none), then its kind. */
+export const resourceName=(r:Row|undefined,lang:Lang)=>r?.resource_code?serviceName(r,lang)+" · "+kindName(r.resource_type,lang):"—";
 export type ResourceList={rows:Row[];ready:boolean;failure:ReadFailure|null};
 
 export function ResourceSelect({label,lang,list,value,onChange,required,error}:{label:string;lang:Lang;list:ResourceList;value:string;onChange:(v:string)=>void;required?:boolean;error?:string|null}){

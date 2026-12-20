@@ -707,7 +707,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  // (Calendar, Waiting list), provisional identities on Tasks ("Resolve provisional identities", to duplicate review).
  if(board.id==="reception")return <section className={styles.rxPage} aria-labelledby={deskPage?undefined:"my-work"} lang={lang} data-role-home data-office-dashboard={board.id}>
   {!deskPage&&<h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>}
-  <ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)} statuses={statuses} loaded={loaded} now={ctx.now} who={who} resolvePatientName={resolvePatientName}/>
+  <ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)} statuses={statuses} loaded={loaded} now={ctx.now} who={who}/>
   {!connected&&<StateMessage kind="denied" message={t.notConnected}/>}
  </section>;
  const officeBody=!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>

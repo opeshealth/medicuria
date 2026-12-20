@@ -158,7 +158,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
    <section className={css.card} aria-labelledby="sr-lines">
     <h2 id="sr-lines">{t.requestCount(lines.length)}</h2>
     {units.value.length>1&&!requestNo&&<label className={css.field}>{t.unit}
-     <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required>
+     <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required data-stock-unit>
       <option value="">—</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
      </select></label>}
     {helpers&&showHelpers&&<div className={css.bar}>
@@ -179,7 +179,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
     <label className={css.field}>{t.neededBy}<input className={css.input} type="date" min={today} value={neededBy} onChange={e=>setNeededBy(e.target.value)} required/></label>
     <label className={css.field}>{t.priority}<select className={cx(css.input,css.select)} value={priority} onChange={e=>setPriority(e.target.value as Priority)}>
      {PRIORITIES.map(p=><option key={p} value={p}>{PRIORITY[lang][p]}</option>)}</select></label>
-    <label className={css.field}>{t.reason}<textarea className={cx(css.input,css.textarea)} rows={3} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} required/></label>
+    <label className={css.field}>{t.reason}<textarea className={cx(css.input,css.textarea)} rows={3} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} required data-stock-reason/></label>
     <div className={css.bar}>
      <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("create:true")||busy?.startsWith("submit:"))||undefined} onClick={()=>void save(true)} data-stock-submit data-reception-run><Send aria-hidden="true"/>{t.submitToOffice}</button>
      <button type="button" className={cx("button-secondary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("draft:")||busy?.startsWith("create:false"))||undefined} onClick={()=>void save(false)} data-stock-draft><Save aria-hidden="true"/>{t.saveDraft}</button>

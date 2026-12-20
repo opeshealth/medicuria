@@ -258,7 +258,9 @@ public final class ProductionCompositionRoot {
    org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())),
    (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).identityDocuments(a,p,t)).autoIndexing(autoIndex)
    // Reception Patients list phone column: decrypted in the attribute service, shown only with patient:attribute-read.
-   .recentPhones((a,ids,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).primaryPhones(a,ids,t));
+   .recentPhones((a,ids,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).primaryPhones(a,ids,t))
+   // The old numbers of the change history and the same-phone part of the possible duplicates, under the same permission.
+   .patientPhones(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()));
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);
@@ -305,10 +307,20 @@ public final class ProductionCompositionRoot {
   catch(IllegalArgumentException invalid){System.getLogger("org.medicuria.production").log(System.Logger.Level.ERROR,invalid.getMessage());throw no("facility_time_zone");}
   // The waiting-room display counts its "Earlier · Déjà appelés" numbers (V1154) from midnight in the hospital's zone.
   queueCalls.inZone(facilityZone::of);
+  // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day.
+  registry.hospitalDay(facilityZone::today);
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
-    .withPaymentClearance(payment);
+    .withPaymentClearance(payment)
+    // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
+    .withAppointments(org.medicuria.triage.AppointmentReads.configured(env,cfg.cell(),cfg.tenant(),clock))
+    // The registered phone of someone who came for an appointment: opened in M01, only for a caller with patient:attribute-read and the patient in scope.
+    .withRegisteredPhones(org.medicuria.registration.api.PatientPhoneReads.over(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())))
+    .withReceptionSettings(a->org.medicuria.registration.ReceptionSettings.read(()->scoped.open(a),a));
+  // V1157: the doctor and nurse lists of a check-in point hold staff on duty today (published M24 roster) unless the hospital switched that off.
+  consultationHandler.withDutyRoster(org.medicuria.triage.PointDutyRoster.configured(env,cfg.cell(),cfg.tenant(),facilityZone::of,clock),
+    a->new org.medicuria.triage.ConsultationArrivals(()->scoped.open(a)).settings().staffOnDutyOnly());
   // Reception's "Today's queue" (drawing 4): numbers, call facts and payment stage only, behind consultation:arrival; acts through the same queue store.
   var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->new org.medicuria.triage.ConsultationArrivals(()->scoped.open(a)),a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),eligibility::store,facilityZone::today,clock);
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).

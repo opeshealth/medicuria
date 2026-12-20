@@ -84,7 +84,9 @@ test("commands reuse the existing services with one command id per action",()=>{
  assert.match(ho,/nursingCall\("POST","encounters\/"\+v\.encounterId\+"\/handovers",\{commandId:cmds\.get\(key\),\.\.\.body\}\)/,"Send handover submits one per patient");
  const notes=read(DIR+"/DoctorNotifications.tsx");
  assert.match(notes,/"\/api\/operations\/proxy\/connectors\/M37\/"\+encodeURIComponent\(id\)\+"\/acknowledge"/);
- assert.match(notes,/"Idempotency-Key":key/,"Mark all read never acknowledges twice");
+ assert.match(notes,/"Idempotency-Key":key/,"an acknowledgement is never sent twice");
+ const markAll=notes.slice(notes.indexOf("const markAll="),notes.indexOf("const [note,setNote]"));
+ assert.ok(markAll.length>0&&/markRead\(/.test(markAll)&&!/\back\(/.test(markAll),"Mark all read marks as read only: a critical alert still needs acknowledging");
 });
 
 test("patient sex is male or female; an empty sex is 'Not recorded' and never an option",()=>{

@@ -10,8 +10,10 @@ clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imag
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments. Reads and records the day's arrivals (facility:view, consultation:arrival).
 # Runs the check-in points (drawing 4): consultation:manage lists, creates and edits points, reads the waiting-room display and its earlier-count setting.
+# Tasks (drawing 4: Add task, Start, Done, Reopen): nursing_task:desk_perform reaches reception's own department tasks and those assigned to the
+# receptionist, never a patient's, critical or verified one. NOT nursing_task:create, :read or :perform: those open the nurses' care tasks.
 # Deliberately NOT triage:read: that would show clinical triage data (complaint, observations, priority) to the front desk.
-registrar|clinical||facility:view,consultation:arrival,consultation:manage,patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:create,nursing_task:read
+registrar|clinical||facility:view,consultation:arrival,consultation:manage,patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:desk_perform
 # Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
 # receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
 admissionapprover|clinical||patient:read

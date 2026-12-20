@@ -79,6 +79,56 @@ class ConsultationArrivalHttpHandlerTest {
   assertEquals("Privée",out.get(2).valueFr());
  }
 
+ /** V1157: the arrival settings and the appointment route. */
+ @Test void appointmentAndSettingsRoutesAreServedAndNothingBelowThem(){
+  assertTrue(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals/from-appointment"));
+  assertTrue(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals/settings"));
+  assertFalse(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals/settings/"+Q1));
+  assertFalse(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals/from-appointment/"+Q1));
+  for(String code:List.of("point_required","appointment_not_arrived","appointment_not_today"))assertEquals(409,ConsultationArrivalHttpHandler.status(code));
+  assertEquals(503,ConsultationArrivalHttpHandler.status("scheduling_unavailable"));
+ }
+
+ /** The registered phone belongs to appointment arrivals only: the confirmed patient's, else the booked one's. */
+ @Test void onlyAppointmentArrivalsShowARegisteredPhone(){
+  UUID booked=UUID.randomUUID(),confirmed=UUID.randomUUID();
+  assertEquals(booked,ConsultationArrivalHttpHandler.phoneOwner("APPOINTMENT",null,booked));
+  assertEquals(confirmed,ConsultationArrivalHttpHandler.phoneOwner("APPOINTMENT",confirmed,booked));
+  assertNull(ConsultationArrivalHttpHandler.phoneOwner("GATE",confirmed,null));
+ }
+ /** M01 is not even asked for a caller without patient:attribute-read, or for a patient outside the caller's care scope. */
+ @Test void registeredPhonesNeedThePermissionAndTheCareScope(){
+  UUID patient=UUID.randomUUID();Instant now=Instant.parse("2026-12-20T10:00:00Z");
+  var reads=org.medicuria.registration.api.PatientPhoneReads.over(a->{throw new AssertionError("the store must not be opened");});
+  assertEquals(Map.of(),reads.phones(caller(patient,"consultation:arrival","triage:intake"),List.of(patient),now));
+  assertEquals(Map.of(),reads.phones(caller(patient,"consultation:arrival","patient:attribute-read"),List.of(UUID.randomUUID()),now));
+ }
+
+ @Test void removalReasonsAreCodesAndClinicalWordsStayInScope(){
+  assertEquals("PATIENT_LEFT",ConsultationArrivalHttpHandler.removal("REGISTERED","reception:PATIENT_LEFT",false).code());
+  assertEquals("MOVED",ConsultationArrivalHttpHandler.removal("REGISTERED","moved to another consultation point",false).code());
+  assertEquals("Patient left",ConsultationArrivalHttpHandler.removal("CANCELLED","Patient left",false).text());
+  assertEquals("sent home",ConsultationArrivalHttpHandler.removal("REGISTERED","sent home",true).text());
+  assertNull(ConsultationArrivalHttpHandler.removal("REGISTERED","sent home",false).text());
+  assertNull(ConsultationArrivalHttpHandler.removal("REGISTERED",null,true).code());
+ }
+
+ @Test void theServiceToPointMappingIsStrict(){
+  assertEquals(Map.of("CARDIO","ROOM_1"),ConsultationArrivalHttpHandler.mapping(List.of("CARDIO=ROOM_1")));
+  assertEquals(Map.of(),ConsultationArrivalHttpHandler.mapping(null));
+  assertThrows(IllegalArgumentException.class,()->ConsultationArrivalHttpHandler.mapping(List.of("CARDIO")));
+  assertThrows(IllegalArgumentException.class,()->ConsultationArrivalHttpHandler.mapping(List.of("CARDIO=ROOM_1","CARDIO=ROOM_2")));
+ }
+
+ @Test void aRosterLimitsOnlyTheProfessionsItCovers(){
+  UUID d1=UUID.randomUUID(),d2=UUID.randomUUID(),n1=UUID.randomUUID();
+  var register=List.of(new ConsultationJdbc.Staff(d1,"DOCTOR","A"),new ConsultationJdbc.Staff(d2,"DOCTOR","B"),new ConsultationJdbc.Staff(n1,"NURSE","C"));
+  assertEquals(List.of(d1,n1),PointDutyRoster.limit(register,Set.of(d1)).stream().map(ConsultationJdbc.Staff::staffId).toList());
+  var zone=java.time.ZoneId.of("Africa/Douala");
+  assertEquals(60,PointDutyRoster.minutesLeft(java.time.Instant.parse("2026-12-20T22:00:00Z"),zone));
+  assertEquals(1440,PointDutyRoster.minutesLeft(java.time.Instant.parse("2026-12-19T23:00:00Z"),zone));
+ }
+
  @Test void requiredQuestionMustBeAnswered(){
   var refused=assertThrows(ConsultationJdbc.Refused.class,()->ConsultationArrivalHttpHandler.answers(List.of(answer(Q2,"NO")),QUESTIONS));
   assertEquals("answer_required",refused.code());

@@ -23,7 +23,7 @@ test("nobody who enters something also holds the permission that checks it",()=>
  const never={
   clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize","m16:receiving_review"],
   wardnurse:["medication:witness","medication:authorize","nursing_plan:publish","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
-  registrar:["patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
+  registrar:["nursing_task:perform","nursing_task:create","nursing_task:assign","nursing_task:read","nursing_task:verify","nursing_task:cancel","patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
   billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],
   hrmanager:["m24:staff_manage","m24:contract_manage","m24:roster_manage","m24:leave_request","m24:attendance_capture"],
   hrofficer:["m24:staff_approve","m24:contract_approve"],
@@ -33,6 +33,19 @@ test("nobody who enters something also holds the permission that checks it",()=>
   wardmanager:["nursing_plan:write","nursing_handover:submit","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
+});
+
+// Drawing 4-reception, Tasks: Start, Done and Reopen. The narrow permission reaches department tasks only; the server holds the rule.
+test("the receptionist works on department tasks through the narrow desk permission, and nobody else is given it",()=>{
+  assert.ok(held("registrar").has("nursing_task:desk_perform"));
+  assert.deepEqual(rows.filter(r=>r.perms.includes("nursing_task:desk_perform")).map(r=>r.key+"|"+r.audience),["registrar|clinical"]);
+  const gone=readFileSync(new URL("../deploy/synthetic/init/retired-grants.catalog",import.meta.url),"utf8");
+  for(const p of ["nursing_task:create","nursing_task:read"])assert.ok(gone.includes("\nregistrar|clinical|"+p+"\n"),p+" is withdrawn from stacks built earlier");
+  const java=readFileSync(new URL("../services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",import.meta.url),"utf8");
+  assert.match(java,/DESK="nursing_task:desk_perform"/);
+  assert.match(java,/if\(t\.patient\(\)!=null\|\|t\.encounter\(\)!=null\|\|t\.requiresVerification\(\)\)throw new Refused\("not_desk_task"\)/,"no patient task and no verified task");
+  const jobs=readFileSync(new URL("../services/identity/db/job_roles_reception_tasks_v1.sql",import.meta.url),"utf8");
+  assert.ok(jobs.includes("jobs.perms@>ARRAY['patient:register','consultation:arrival']")&&jobs.includes("ARRAY['nursing_task:desk_perform']"),"a real installation grants it to the reception jobs");
 });
 
 // Owner decision 20 Dec 2026: "reception may also publish clinic slots" is the hospital setting m02.reception.mayPublishSlots

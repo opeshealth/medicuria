@@ -10,8 +10,10 @@
 export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"PRIVACY_BREACH"|"OTHER";
 export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
 export type IncidentScope="open"|"mine"|"closed";
-export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null;
+export type IncidentRow={id:string;/** The hospital's own report number (V1158); null from an older server. */number:number|null;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null;
  immediateAction:string|null;place:string|null;occurredAt:string|null;witness:string|null;whyItHappened:string|null;hideReporter:boolean;reportedById:string|null;reportedByMe:boolean;reviewDueAt:string|null;immediateAlert:boolean}&IncidentDetails;
+/** The number people say and print: "IN-12", the same in English and French. A report without one shows a dash, never part of its id. */
+export const incidentNo=(r:Pick<IncidentRow,"number">):string=>r.number===null?"—":"IN-"+r.number;
 /** The rest of the drawn report (V920), every part optional. */
 export const INCIDENT_DETAIL_KEYS=["affectedPerson","sequenceOfEvents","injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"] as const;
 export type IncidentDetailKey=typeof INCIDENT_DETAIL_KEYS[number];
@@ -90,7 +92,7 @@ export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentR
  if(!items)return {rows:null,failed:true};
  const str=(v:unknown)=>typeof v==="string"?v:"";
  const mapped=items.filter((x):x is Record<string,unknown>=>!!x&&typeof x==="object").map(x=>({
-  id:str(x.incidentId),category:str(x.category),severity:str(x.severity),description:str(x.description),
+  id:str(x.incidentId),number:typeof x.number==="number"&&Number.isInteger(x.number)&&x.number>0?x.number:null,category:str(x.category),severity:str(x.severity),description:str(x.description),
   encounterId:typeof x.encounterId==="string"?x.encounterId:null,status:str(x.status),createdAt:typeof x.reportedAt==="string"?x.reportedAt:null,
   patientId:typeof x.patientId==="string"?x.patientId:null,
    immediateAction:typeof x.immediateAction==="string"?x.immediateAction:null,whyItHappened:typeof x.whyItHappened==="string"?x.whyItHappened:null,place:typeof x.place==="string"?x.place:null,

@@ -1,12 +1,17 @@
 openapi: 3.1.0
 info:
   title: M03 reception arrival identification (Confirm identity, steps 1 and 2)
-  version: 1.3.0
+  version: 1.5.0
   description: >-
     Drawing 4-reception.html "Confirm identity". Links an arrival waiting for identity to the M01 patient and records this visit's type and
     payment intent. V842 adds the optional service point: the receptionist may send the arrival to another active consultation point of the
     facility; the arrival keeps its day queue number and point_changed_from keeps the declared point. Audit (arrival.identified) and outbox
     (consultation.arrival.identified, payload pointId = the point in force; V1152 adds visitType, paymentIntent, payLaterReasonRecorded and paymentDeferred, codes only - the reason text stays on the arrival) are written in the same transaction. Retries use expectedRevision.
+    1.4.0 (V1157, additive) adds the arrival channel APPOINTMENT with POST /consultation-arrivals/from-appointment, the removal reason and the
+    appointment on the arrivals list, the arrival settings, the public ticket status (block, floor and cashier state), the staff on duty today for a
+    check-in point, and refuses pay later (EMERGENCY_PAY_LATER) when the visit type is not EMERGENCY.
+    1.5.0 (V1160, additive) adds bookingReason to the arrivals list, and declaredPhone carries the registered phone of a patient who came for an
+    appointment, for callers who may read it.
 servers:
   - url: /api/v1/triage
 paths:
@@ -61,7 +66,7 @@ paths:
                         additionalProperties: {type: integer, minimum: 0}
                       byChannel:
                         type: object
-                        description: Keyed by channel (SELF, GATE, TRIAGE); a channel with none is absent.
+                        description: Keyed by channel (SELF, GATE, TRIAGE, APPOINTMENT); a channel with none is absent.
                         additionalProperties: {type: integer, minimum: 0}
                       byPoint:
                         type: array
@@ -103,6 +108,7 @@ paths:
                           - SELF
                           - GATE
                           - TRIAGE
+                          - APPOINTMENT
                         identified:
                           type: boolean
                         patientId:
@@ -115,10 +121,14 @@ paths:
                           type:
                           - string
                           - 'null'
+                          description: What the person said. For channel APPOINTMENT it is the registered name, and it and the answers are given only when the caller's care scope covers the booked patient (else null and an empty list).
                         declaredPhone:
                           type:
                           - string
                           - 'null'
+                          description: The phone the person gave. For channel APPOINTMENT nobody typed one, so it is the patient's registered phone, read
+                            live from M01 (never copied to the arrival) and only for a caller with patient:attribute-read whose care scope covers the
+                            patient. Null for everyone else, when none is registered, and while M01's values cannot be opened.
                         language:
                           type:
                           - string
@@ -174,6 +184,30 @@ paths:
                           type: boolean
                           description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default off,
                             stamped by the database at identification). Triage is never bypassed.
+                        removalReasonCode:
+                          type: [string, 'null']
+                          description: V1157. Why the arrival left the queue, as a code the screen words in both languages - PATIENT_LEFT, REGISTERED_TWICE,
+                            SENT_TO_EMERGENCY or OTHER (the desk's Remove), MOVED (the queue closed the ticket because staff sent the patient to another
+                            point). null while the arrival is live and when removalReason holds the words instead.
+                        removalReason:
+                          type: [string, 'null']
+                          maxLength: 200
+                          description: V1157. The words written when the arrival was cancelled, or by care staff when they removed its ticket. The latter are
+                            returned only when the caller's care scope covers the patient.
+                        appointmentId:
+                          type: [string, 'null']
+                          format: uuid
+                          description: V1157. The M02 appointment this arrival came from; set for channel APPOINTMENT only.
+                        appointmentPatientId:
+                          type: [string, 'null']
+                          format: uuid
+                          description: V1157. The patient the appointment was booked for, not yet confirmed at reception; only inside the caller's care scope.
+                        bookingReason:
+                          type: [string, 'null']
+                          maxLength: 200
+                          description: V1160. The reason given when the appointment was booked, when the check-in point has no written question to hold it.
+                            Null when answers already holds it, when none was given, for the other channels, and when the booked patient is outside
+                            the caller's care scope.
                   truncated:
                     type: boolean
                   points:
@@ -228,6 +262,172 @@ paths:
       - triage:intake
       - triage:queue
       - consultation:manage
+  /consultation-arrivals/from-appointment:
+    post:
+      operationId: arriveFromAppointment
+      summary: An appointment marked Arrived becomes today's arrival
+      description: V1157 (drawing 4-reception.html, Appointments "Arrived"). The appointment is read from M02 through its API; it must be ARRIVED and booked
+        for today in the hospital's time zone, and its patient must be in the caller's care scope. The arrival takes the next number of the day at the
+        check-in point of the appointment's service (setting m03.reception.appointmentPoints) and waits for identity (AWAITING_IDENTITY) with channel
+        APPOINTMENT. Without a mapping, or when its point is closed, the answer is point_required and the caller sends pointId. One live arrival per
+        appointment, so a second press or a retry returns the first ticket (200). If the patient already holds a ticket at the point today, that ticket
+        is returned. The booking reason answers the point's first written question; a point without one keeps it as bookingReason (V1160). Audit arrival.recorded and outbox
+        consultation.arrival.recorded are written in the same transaction.
+      x-module: M03
+      x-permission: [consultation:arrival, triage:intake]
+      x-audit-event: arrival.recorded
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, appointmentId]
+              properties:
+                commandId: {type: string, format: uuid}
+                appointmentId: {type: string, format: uuid}
+                pointId: {type: string, format: uuid, description: The check-in point chosen at the desk; absent uses the hospital's mapping}
+                language: {type: string, enum: [en, fr], default: en}
+      responses:
+        "200":
+          description: The appointment, or its patient at this point, already has a ticket today
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArrivalTicket'}}}
+        "201":
+          description: Arrival recorded
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArrivalTicket'}}}
+        "400": {description: Invalid request}
+        "401": {description: Authentication required}
+        "403": {description: Permission denied}
+        "404": {description: "No such appointment, patient (or patient outside the caller's care scope) or point in this facility"}
+        "409": {description: "point_required, appointment_not_arrived, appointment_not_today, point_inactive or conflict"}
+        "503": {description: "scheduling_unavailable (M02 cannot be read) or service_unavailable; nothing was recorded"}
+  /consultation-arrivals/settings:
+    get:
+      operationId: arrivalSettings
+      summary: The arrival settings in force
+      description: V1157. m03.reception.appointmentPoints and m03.checkInPoints.staffOnDutyOnly; version 0 means the install defaults apply.
+      x-module: M03
+      x-permission: [consultation:manage]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The settings
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArrivalSettings'}}}
+        "401": {description: Authentication required}
+        "403": {description: Permission denied}
+    post:
+      operationId: changeArrivalSettings
+      summary: Change one arrival setting
+      description: V1157. A new append-only version with its author, time and reason, audited as arrival.settings_changed in the same transaction. The
+        other setting keeps its value. The same command answers again as before.
+      x-module: M03
+      x-permission: [consultation:manage]
+      x-audit-event: arrival.settings_changed
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, expectedVersion, setting, reasonCode]
+              properties:
+                commandId: {type: string, format: uuid}
+                expectedVersion: {type: integer, minimum: 0, description: The version the administrator saw; 0 for the install defaults}
+                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY]}
+                appointmentPoints:
+                  type: array
+                  maxItems: 100
+                  description: For APPOINTMENT_POINTS. One "SERVICE_CODE=POINT_CODE" per M02 service; empty or absent clears the mapping.
+                  items: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}=[A-Z][A-Z0-9_]{1,39}$'}
+                staffOnDutyOnly: {type: boolean, description: For STAFF_ON_DUTY_ONLY}
+                reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{2,63}$'}
+      responses:
+        "200":
+          description: The settings now in force
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArrivalSettings'}}}
+        "400": {description: Invalid request}
+        "403": {description: Permission denied}
+        "409": {description: "stale_revision, or conflict when the command id was used for another change"}
+        "422": {description: A point code names no check-in point of the hospital}
+  /consultation-arrivals/self/status:
+    get:
+      operationId: selfRegistrationStatus
+      summary: The patient phone reads its own ticket back
+      description: Public, no sign-in and no patient identity. The receipt is the command id the person's own device generated. Served by the configured
+        self check-in identity, which holds no capability. Rate limited.
+      x-module: M03
+      x-permission: []
+      security: []
+      parameters:
+        - {name: receipt, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queueNumber, serviceDay, pointNameEn, pointNameFr, state, queueState, door, calledAt, block, blockEn, blockFr, floor, floorEn, floorFr, paymentState]
+                properties:
+                  queueNumber: {type: integer, minimum: 1}
+                  serviceDay: {type: string, format: date}
+                  pointNameEn: {type: string}
+                  pointNameFr: {type: string}
+                  state: {type: string, enum: [AWAITING_IDENTITY, REGISTERED, CANCELLED]}
+                  queueState: {type: [string, 'null'], description: "WAITING, CALLED, IN_CONSULTATION, COMPLETED or REMOVED once queued"}
+                  door: {type: [string, 'null'], description: The door the ticket was called to; null until it is called}
+                  calledAt: {type: [string, 'null'], format: date-time}
+                  block: {type: [string, 'null'], description: V1157. The point's block code}
+                  blockEn: {type: [string, 'null'], description: "V1157. The block's English name from m01.reception.pointBlocks; the code when it has none"}
+                  blockFr: {type: [string, 'null'], description: V1157. The same in French}
+                  floor: {type: [string, 'null'], description: V1157. The point's floor code}
+                  floorEn: {type: [string, 'null'], description: "V1157. The floor's English name from m01.reception.pointFloors; the code when it has none"}
+                  floorFr: {type: [string, 'null'], description: V1157. The same in French}
+                  paymentState: {type: [string, 'null'], enum: [AWAITING_PAYMENT, null], description: "V1157. AWAITING_PAYMENT while the patient must go to the cashier first; no other payment fact is public"}
+        "400": {description: Invalid receipt}
+        "404": {description: No ticket for this receipt}
+        "429": {description: rate_limited}
+        "503": {description: self_check_in_not_configured}
+  /consultation-points/staff-candidates:
+    get:
+      operationId: listPointStaffCandidates
+      summary: Staff who can be assigned to a check-in point
+      description: Names and profession only. duty=today (V1157) limits each profession to the people on the published M24 roster for the rest of today,
+        when the setting m03.checkInPoints.staffOnDutyOnly is on. Without a roster, for a profession nobody has rostered, or when the roster cannot be
+        read, everyone is listed.
+      x-module: M03
+      x-permission: [consultation:manage]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: duty, in: query, required: false, schema: {type: string, enum: [today]}}
+      responses:
+        "200":
+          description: The people to choose from
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [limitedToDuty, practitioners]
+                properties:
+                  limitedToDuty: {type: boolean, description: True when a roster limited the list}
+                  practitioners:
+                    type: array
+                    items:
+                      type: object
+                      required: [practitionerId, displayName, professionCode]
+                      properties:
+                        practitionerId: {type: string, format: uuid}
+                        displayName: {type: string}
+                        professionCode: {type: [string, 'null']}
+        "403": {description: Permission denied}
   /consultation-arrivals/{arrivalId}/identify:
     post:
       operationId: identifyConsultationArrival
@@ -247,8 +447,8 @@ paths:
               properties:
                 expectedRevision: {type: integer, minimum: 1}
                 patientId: {type: string, format: uuid}
-                visitType: {type: string, maxLength: 40}
-                paymentIntent: {type: string, maxLength: 40}
+                visitType: {type: string, enum: [NEW_PROBLEM, FOLLOW_UP, EMERGENCY]}
+                paymentIntent: {type: string, enum: [SEND_TO_CASHIER, INSURANCE_CHECKED, EMERGENCY_PAY_LATER], description: "V1157: EMERGENCY_PAY_LATER is refused with 400 unless visitType is EMERGENCY"}
                 payLaterReason: {type: string, maxLength: 200, description: Required when paymentIntent is EMERGENCY_PAY_LATER, refused otherwise}
                 pointId: {type: string, format: uuid, description: "V842: optional active consultation point of the facility; absent keeps the declared point"}
       responses:
@@ -257,3 +457,29 @@ paths:
         "403": {description: Permission denied}
         "404": {description: Arrival, patient or point not found in the caller's facility}
         "409": {description: "stale_revision, state_conflict, already_arrived or point_inactive"}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    ArrivalTicket:
+      type: object
+      required: [arrivalId, queueNumber, created, state, revision, pointId]
+      properties:
+        arrivalId: {type: string, format: uuid}
+        queueNumber: {type: integer, minimum: 1}
+        created: {type: boolean, description: False when an earlier ticket is returned}
+        state: {type: string, enum: [AWAITING_IDENTITY, REGISTERED]}
+        revision: {type: integer, minimum: 1}
+        pointId: {type: string, format: uuid}
+    ArrivalSettings:
+      type: object
+      required: [appointmentPoints, staffOnDutyOnly, version, changedAt, changedBy, reasonCode]
+      properties:
+        appointmentPoints:
+          type: array
+          items: {type: string}
+        staffOnDutyOnly: {type: boolean}
+        version: {type: integer, minimum: 0}
+        changedAt: {type: [string, 'null'], format: date-time}
+        changedBy: {type: [string, 'null'], format: uuid}
+        reasonCode: {type: [string, 'null']}

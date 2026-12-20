@@ -20,13 +20,15 @@ import org.medicuria.security.TrustedAccessContext;
  * a closed set of body fields. Routes (all under /api/v1/clinical/patients):
  *   POST ""                              register (provisional)         GET ""?limit&after  keyset page
  *   GET  "/{id}"                         read with lineage              POST "/{id}/demographics"  update or correction
+ *   GET  "/{id}/duplicate-candidates"    possible duplicates            GET  "/{id}/change-history"  old values, and who verified on what evidence
  *   POST "/{id}/identity-verification"   maker-checker verification     POST "/merge-requests"  propose a merge (never merges)
  *   POST "/merge-requests/{id}/decision" a DIFFERENT person decides     GET "/{id}/unmerge-preview"  impact of a reversal
  *   POST "/unmerge-requests"             propose a reversal             POST "/unmerge-requests/{id}/decision"  a DIFFERENT person decides
  *   GET  "/reversal-items"               records to attribute           POST "/reversal-items/{id}/proposal|decision"
  *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist?limit=&after="
  *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
- *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language)
+ *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language, what each page shows)
+ *   GET|POST "/reception-day-plan"       My workday at reception: today's steps of the hospital's day plan and the caller's own "Mark done"
  */
 public final class PatientRegistryHttpHandler implements HttpHandler {
  /** Facility/shift/grant posture the registration policy needs; supplied by the verified workforce source, never by the request. */
@@ -36,7 +38,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|change-history|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|reception-day-plan|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -47,6 +49,45 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private final IdentityDocuments documents;
  /** Phones for the recent list ({@link PatientAttributeService#primaryPhones}); null when the attribute store is not wired. */
  public interface RecentPhones { Map<UUID,String> read(TrustedAccessContext a,Collection<UUID> patients,Instant now); }
+ /** The hospital's calendar day at an instant (its own time zone setting); without it the reception day plan answers 503. */
+ public interface HospitalDay { LocalDate of(TrustedAccessContext a,Instant now); }
+ private volatile HospitalDay hospitalDay;
+ /** Wires the hospital's day for the reception day plan (My workday). */
+ public PatientRegistryHttpHandler hospitalDay(HospitalDay d){this.hospitalDay=d;return this;}
+ private LocalDate today(TrustedAccessContext a,Instant now){HospitalDay d=hospitalDay;if(d==null)throw new PatientIdentityJdbc.Refused("unavailable");return d.of(a,now);}
+ /** The sealed phone numbers one record needs ({@link PatientAttributeService}): its own history, and other records with the same number. */
+ private volatile java.util.function.Function<TrustedAccessContext,PatientAttributeService> patientPhones;
+ /** Wires the phone part of the change history and of the possible duplicates; without it both answer without phones. */
+ public PatientRegistryHttpHandler patientPhones(java.util.function.Function<TrustedAccessContext,PatientAttributeService> store){this.patientPhones=store;return this;}
+ /**
+  * The change history of one record. phoneStatus says why the old numbers are missing: refused without patient:attribute-read, unavailable when the
+  * store is not wired or could not be read. The rest of the history is then still answered, with phone null.
+  */
+ private Map<String,Object> changeHistory(PatientIdentityJdbc svc,TrustedAccessContext a,UUID patient,Instant now){
+  PatientIdentityJdbc.need(a,"patient:read");
+  boolean mayRead=a.capabilities().contains(PatientAttributeService.READ);
+  List<PatientAttributeService.PhoneRecord> list=null;String status=mayRead?"unavailable":"refused";
+  if(mayRead&&patientPhones!=null)try{list=patientPhones.apply(a).phoneHistory(a,patient,now);status="available";}catch(RuntimeException refusedOrUnavailable){/* said by phoneStatus */}
+  Map<String,Object> out=new LinkedHashMap<>();
+  out.put("items",svc.changeHistory(a,patient,list,mayRead));out.put("phoneStatus",status);
+  return out;
+ }
+ /**
+  * Possible duplicates: the registry's own matches, then the records with the same phone number for a caller who may read contacts. When the numbers
+  * cannot be read the other matches are still answered and phoneStatus says so, as in the change history.
+  */
+ private Map<String,Object> duplicates(PatientIdentityJdbc svc,TrustedAccessContext a,UUID patient,int limit,Instant now){
+  List<Map<String,Object>> items=svc.possibleDuplicates(a,patient,limit);
+  boolean mayRead=a.capabilities().contains(PatientAttributeService.READ);String status=mayRead?"unavailable":"refused";
+  if(mayRead&&patientPhones!=null)try{
+   Set<Object> seen=new HashSet<>();for(var m:items)seen.add(m.get("patientId"));
+   // The same phone comes first: with a common birth date it must not fall off the end of the list.
+   List<Map<String,Object>> all=new ArrayList<>();for(var m:patientPhones.apply(a).samePhone(a,patient,limit,now))if(!seen.contains(m.get("patientId")))all.add(m);
+   all.addAll(items);items=all.size()>limit?new ArrayList<>(all.subList(0,limit)):all;status="available";
+  }catch(RuntimeException refusedOrUnavailable){/* said by phoneStatus */}
+  Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("phoneStatus",status);
+  return out;
+ }
  private volatile RecentPhones phones;
  /** Wires the phone column of the reception Patients list; without it every item carries phone null. */
  public PatientRegistryHttpHandler recentPhones(RecentPhones p){this.phones=p;return this;}
@@ -141,7 +182,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings"->422; // invalid_settings: a settings change outside its bounds
+   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings","day_step_not_in_plan"->422; // invalid_settings: a settings change outside its bounds; day_step_not_in_plan: no such step in the day plan now
    default->503;
   };
  }
@@ -155,7 +196,8 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9)),reception="reception-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
+   boolean changes="change-history".equals(sub),cand=changes||"duplicate-candidates".equals(sub), // both: one record, GET only, no query
+lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),dayPlan="reception-day-plan".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9))||dayPlan,reception="reception-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
    boolean preview="unmerge-preview".equals(sub);
    boolean isWrite=merge||unmerge||item||settings?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
    boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview);
@@ -179,7 +221,8 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(isWrite){
     byte[] raw=x.getRequestBody().readNBytes(8193);
     if(raw.length>8192||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    try{body=parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    // The reception settings are one form of more than 16 fields with lists of up to 4000 characters; every other body keeps the shared bounds.
+    try{body=reception?org.medicuria.http.StrictJson.parse(raw,40,4000):parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
    var svc=new PatientIdentityJdbc(connections.forActor(a));
    try{
@@ -195,20 +238,32 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
     }
     if(isRead&&(listing||preview)){
      if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
+     if(dayPlan){send(x,200,render(ReceptionDayPlan.read(connections.forActor(a),a,today(a,now))),rid);return;}
      if(settings){send(x,200,render(reception?ReceptionSettings.read(connections.forActor(a),a):IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
      if("counts".equals(m.group(9))){send(x,200,render(svc.counts(a)),rid);return;}
      if("duplicate-pairs".equals(m.group(9))){send(x,200,render(svc.duplicatePairs(a)),rid);return;}
      send(x,200,render(preview?reversal.preview(a,patient):"reversal-items".equals(m.group(9))?reversal.worklist(a):proofs.unreconciled(a)),rid);return;
     }
+    if(dayPlan){ // My workday, Mark done: the step is named by its time; the person and the day come from the session and the hospital's clock
+     allow(body,"commandId","stepTime");
+     LocalDate day=today(a,now);String step=text(body,"stepTime",true);
+     boolean replay=ReceptionDayPlan.done(connections.forActor(a),a,uuid(body.get("commandId")),step,day,now);
+     send(x,200,"{\"stepTime\":"+json(step)+",\"replay\":"+replay+"}",rid);return;
+    }
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
-     allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode");
+     allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode",
+      "noAnswerButton","panelVisitType","emergencyMark","reviewQuestionRow","phonePointPicker","teamView","consentRemindersOnTasks","defaultTaskWard","defaultTaskKind","recordsOfficeRole",
+      "appointmentPreparationFr","appointmentPreparationEn","dayPlan","workdayGateScan","installationType");
+     // V1156: every choice is optional in the body; one left out keeps the value in force.
+     Map<String,String> screen=new LinkedHashMap<>();
+     for(var o:ReceptionSettings.ScreenOption.values())if(body.containsKey(o.field()))screen.put(o.field(),text(body,o.field(),true));
      var o=ReceptionSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new ReceptionSettings(whole(body,"expectedVersion"),text(body,"pointBlocks",true),text(body,"pointFloors",true),
       text(body,"pointDepartments",true),text(body,"defaultRegistrationLanguage",true),
       // V1150: optional in the body so older admin screens keep working; absent (null) keeps the value in force.
       body.containsKey("stockRequestsScreen")?text(body,"stockRequestsScreen",true):null,body.containsKey("frenchWording")?text(body,"frenchWording",true):null,
       // V1151: same rule, absent keeps the value in force.
       body.containsKey("unsavedChangesWarning")?text(body,"unsavedChangesWarning",true):null,body.containsKey("displayLocaleFr")?text(body,"displayLocaleFr",true):null,
-      body.containsKey("displayLocaleEn")?text(body,"displayLocaleEn",true):null),text(body,"reasonCode",true),now);
+      body.containsKey("displayLocaleEn")?text(body,"displayLocaleEn",true):null,screen),text(body,"reasonCode",true),now);
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(settings){
@@ -263,7 +318,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      if(status!=null&&order==null)throw new IllegalArgumentException("query"); // the status filter is only defined on the recent list
      send(x,200,render(order==null?svc.page(a,limit,after):attachPhones(svc.recentPage(a,limit,after,status),a,now)),rid);return;
     }
-    if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
+    if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(changes?changeHistory(svc,a,patient,now):duplicates(svc,a,patient,20,now)),rid);return;}
     if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}
     if(patient==null&&!merge){ // register
      allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex");

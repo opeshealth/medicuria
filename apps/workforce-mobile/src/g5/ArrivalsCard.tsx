@@ -8,8 +8,8 @@ import { space } from '../theme';
 import { getArrivals, refusal, type ArrivalDay } from './triageFlow';
 
 const TX = {
-  en: { title: 'Arrivals today', empty: 'No arrivals yet today.', link: 'Link record', channel: { SELF: 'Self check-in', GATE: 'Gate', TRIAGE: 'Triage' } as Record<string, string>, unnamed: 'Name not given', more: 'List shortened: only the first 500 are shown.' },
-  fr: { title: 'Arrivées du jour', empty: 'Aucune arrivée aujourd’hui.', link: 'Lier le dossier', channel: { SELF: 'Auto-enregistrement', GATE: 'Entrée', TRIAGE: 'Triage' } as Record<string, string>, unnamed: 'Nom non donné', more: 'Liste raccourcie : seules les 500 premières sont affichées.' },
+  en: { title: 'Arrivals today', empty: 'No arrivals yet today.', link: 'Link record', channel: { SELF: 'Self check-in', GATE: 'Gate', TRIAGE: 'Triage', APPOINTMENT: 'Appointment' } as Record<string, string>, unnamed: 'Name not given', more: 'List shortened: only the first 500 are shown.' },
+  fr: { title: 'Arrivées du jour', empty: 'Aucune arrivée aujourd’hui.', link: 'Lier le dossier', channel: { SELF: 'Auto-enregistrement', GATE: 'Entrée', TRIAGE: 'Triage', APPOINTMENT: 'Rendez-vous' } as Record<string, string>, unnamed: 'Nom non donné', more: 'Liste raccourcie : seules les 500 premières sont affichées.' },
 } as const;
 
 export function ArrivalsCard() {

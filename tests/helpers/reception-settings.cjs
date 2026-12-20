@@ -23,6 +23,13 @@ const FIELDS = {
   "m01.reception.defaultRegistrationLanguage": "defaultRegistrationLanguage", "m01.reception.stockRequestsScreen": "stockRequestsScreen",
   "m01.reception.frenchWording": "frenchWording", "m01.reception.unsavedChangesWarning": "unsavedChangesWarning",
   "m01.facility.displayLocaleFr": "displayLocaleFr", "m01.facility.displayLocaleEn": "displayLocaleEn",
+  // V1156: what each reception page shows, the task defaults, the records office role, the slip sentence, the day plan and the installation type.
+  "m01.reception.noAnswerButton": "noAnswerButton", "m01.reception.panelVisitType": "panelVisitType", "m01.reception.emergencyMark": "emergencyMark",
+  "m01.reception.reviewQuestionRow": "reviewQuestionRow", "m01.reception.phonePointPicker": "phonePointPicker", "m01.reception.teamView": "teamView",
+  "m01.reception.consentRemindersOnTasks": "consentRemindersOnTasks", "m01.reception.defaultTaskWard": "defaultTaskWard", "m01.reception.defaultTaskKind": "defaultTaskKind",
+  "m01.reception.recordsOfficeRole": "recordsOfficeRole", "m01.reception.appointmentPreparationFr": "appointmentPreparationFr",
+  "m01.reception.appointmentPreparationEn": "appointmentPreparationEn", "m01.reception.dayPlan": "dayPlan", "m01.reception.workdayGateScan": "workdayGateScan",
+  "m01.facility.installationType": "installationType",
 };
 const asText = v => Array.isArray(v) ? v.map(x => typeof x === "string" ? x : [x.code, x.en ?? x.code, x.fr ?? x.en ?? x.code].join("|")).join("\n") : v;
 

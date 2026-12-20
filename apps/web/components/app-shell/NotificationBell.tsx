@@ -4,6 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {noticeKind,noticeSeverity,noticeWhen} from "../../lib/app-shell/notice-words";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
+import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -24,7 +25,12 @@ type NotificationItem = {
  ackDeadlineAt?: string;
  createdAt?: string;
  templateRef?: string;
+ /** Marked read by this person, or acknowledged. */
  read: boolean;
+ /** Acknowledged. Reading never sets it: a critical alert stays open until somebody acknowledges it. */
+ acked: boolean;
+ /** The server's rule: escalated, or urgent and not acknowledged. */
+ actionRequired: boolean;
 };
 
 /** The panel exactly as the reception drawing (4-reception.html, pop()): its heading, buttons and the empty line. */
@@ -36,11 +42,11 @@ const DRAWN = {
 const T = {
  en: {
   label: "Notifications",
-  unreadSuffix: "unread",
+  unreadSuffix: "unread or to acknowledge",
   heading: "Clinical alerts & notifications",
   empty: "No active notifications.",
   markRead: "Acknowledge",
-  markAll: "Acknowledge all",
+  markAll: "Mark all read",
   openInbox: "See all notifications",
   closePanel: "Close notifications",
   openDetail: "Open detail page",
@@ -56,15 +62,15 @@ const T = {
   fallbackTitle: "Hospital notification",
   loadFailed: "Notifications could not be loaded. Try again later.",
   ackFailed: "Not acknowledged: the service did not confirm. Try again.",
-  ackPartial: "Some notifications were not acknowledged. Try again.",
+  readFailed: "Not marked read: the service did not confirm. Try again.",
  },
  fr: {
   label: "Notifications",
-  unreadSuffix: "non lue(s)",
+  unreadSuffix: "non lue(s) ou à acquitter",
   heading: "Alertes cliniques et notifications",
   empty: "Aucune notification active.",
   markRead: "Acquitter",
-  markAll: "Tout acquitter",
+  markAll: "Tout marquer lu",
   openInbox: "Voir toutes les notifications",
   closePanel: "Fermer les notifications",
   openDetail: "Ouvrir la page de détail",
@@ -80,7 +86,7 @@ const T = {
   fallbackTitle: "Notification de l’hôpital",
   loadFailed: "Les notifications n’ont pas pu être chargées. Réessayez plus tard.",
   ackFailed: "Non acquittée : le service n’a pas confirmé. Réessayez.",
-  ackPartial: "Certaines notifications n’ont pas été acquittées. Réessayez.",
+  readFailed: "Non marquée lue : le service n’a pas confirmé. Réessayez.",
  },
 } as const;
 
@@ -155,7 +161,7 @@ export function NotificationBell({
      ackDeadlineAt: typeof x.ack_deadline_at === "string" ? x.ack_deadline_at : typeof x.ackDeadlineAt === "string" ? x.ackDeadlineAt : undefined,
      createdAt: typeof x.created_at === "string" ? x.created_at : typeof x.createdAt === "string" ? x.createdAt : undefined,
      templateRef: typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : undefined,
-     read: x.acknowledged === true || x.read === true || x.state === "ACKNOWLEDGED" || x.status === "ACKNOWLEDGED" || x.status === "READ",
+     ...noticeFacts(x),
     }));
    setItems(mapped);
    setProblem(null);
@@ -169,6 +175,13 @@ export function NotificationBell({
   setSelected(null);
   void load();
  }, [scopeKey, load]);
+
+ // The Notifications page and the inbox say when something was read or acknowledged, so the count follows at once.
+ useEffect(() => {
+  const changed = () => void load();
+  window.addEventListener("medicuria:inbox-updated", changed);
+  return () => window.removeEventListener("medicuria:inbox-updated", changed);
+ }, [load]);
 
  useEffect(() => {
   if (!open && !selected) return;
@@ -195,7 +208,9 @@ export function NotificationBell({
   };
  }, [open, selected]);
 
- const unreadCount = items.filter((i) => !i.read).length;
+ // Reception counts unread as drawn. For every other role an alert that still needs an acknowledgement keeps counting after it was read.
+ const waiting = (i: NotificationItem) => !i.read || (!reception && i.actionRequired);
+ const unreadCount = items.filter(waiting).length;
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
  const ackKeys = useRef(new Map<string, string>());
@@ -221,8 +236,9 @@ export function NotificationBell({
  };
 
  const confirmAck = (ids: ReadonlySet<string>) => {
-  setItems((prev) => prev.map((item) => (ids.has(item.id) ? { ...item, read: true, state: "ACKNOWLEDGED" } : item)));
-  setSelected((prev) => (prev && ids.has(prev.id) ? { ...prev, read: true, state: "ACKNOWLEDGED" } : prev));
+  const done = { read: true, acked: true, actionRequired: false, state: "ACKNOWLEDGED" };
+  setItems((prev) => prev.map((item) => (ids.has(item.id) ? { ...item, ...done } : item)));
+  setSelected((prev) => (prev && ids.has(prev.id) ? { ...prev, ...done } : prev));
  };
 
  // The item is shown as acknowledged only after the service confirms (2xx); the inbox is then re-read from the service.
@@ -240,16 +256,20 @@ export function NotificationBell({
   void load();
  };
 
- const markAll = async () => {
-  const unread = items.filter((item) => !item.read && !acking.has(item.id));
-  if (unread.length === 0) return;
-  setAcking(new Set(unread.map((item) => item.id)));
-  const done = new Set<string>();
-  for (const item of unread) if (await ackRemote(item.id)) done.add(item.id);
-  setAcking(new Set());
-  confirmAck(done);
-  setProblem(done.size === unread.length ? null : t.ackPartial);
-  void load();
+ const markAll = () => markRead(items.filter((item) => !item.read && !acking.has(item.id)).map((item) => item.id));
+
+ // Marks as read only, for every role: nothing is acknowledged here, so an urgent or critical alert stays open.
+ const markRead = async (ids: string[]) => {
+  if (ids.length === 0) return;
+  setAcking((prev) => new Set([...prev, ...ids]));
+  const done = await markNoticesRead(ids);
+  setAcking((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
+  setItems((prev) => prev.map((item) => (done.has(item.id) ? { ...item, read: true } : item)));
+  // The list is read again only on success, because a successful read of the list would clear the message.
+  if (done.size === ids.length) {
+   setProblem(null);
+   void load();
+  } else setProblem(t.readFailed);
  };
 
  const detailPageHref = screenPath("M37-S02");
@@ -282,7 +302,7 @@ export function NotificationBell({
      <div className={styles.bellMenu} role="dialog" aria-label={d?.heading ?? t.heading}>
       <div className={styles.bellHead}>
        <strong>{d ? <>{d.heading}<small>{unreadCount} {d.unread}</small></> : t.heading}</strong>
-       {unreadCount > 0 && (
+       {items.some((i) => !i.read) && (
         <button type="button" className={styles.bellMarkAll} disabled={acking.size > 0} aria-busy={acking.size > 0} onClick={() => void markAll()}>
          {d ? <><Check size={16} aria-hidden="true" /> {d.markAll}</> : t.markAll}
         </button>
@@ -297,7 +317,7 @@ export function NotificationBell({
       ) : (
        <ul className={styles.bellList}>
         {(reception ? items.slice(0, 5) : items).map((item) => (
-         <li key={item.id} data-unread={!item.read ? "true" : undefined}>
+         <li key={item.id} data-unread={waiting(item) ? "true" : undefined}>
           <div className={styles.bellRow}>
            {item.severity === "CRITICAL" || item.severity === "HIGH" ? (
             <CircleAlert size={16} aria-hidden="true" className={styles.bellUrgentIcon} />
@@ -329,7 +349,8 @@ export function NotificationBell({
              )}
             </button>
            </div>
-           {!item.read && (
+           {/* Reception: Mark read, as drawn. Every other role: Acknowledge, offered until the alert is acknowledged. */}
+           {(reception ? !item.read : !item.acked) && (
             <button
              type="button"
              className={styles.bellCheck}
@@ -337,7 +358,7 @@ export function NotificationBell({
              title={d?.markRead ?? t.markRead}
              disabled={acking.has(item.id)}
              aria-busy={acking.has(item.id)}
-             onClick={() => void markOne(item.id)}
+             onClick={() => void (reception ? markRead([item.id]) : markOne(item.id))}
             >
              <Check size={16} aria-hidden="true" />
             </button>
@@ -394,7 +415,7 @@ export function NotificationBell({
         </div>
         <div>
          <dt>{t.status}</dt>
-         <dd>{selected.read ? t.acknowledged : selected.state === "ESCALATED" ? t.escalated : t.pending}</dd>
+         <dd>{selected.acked ? t.acknowledged : selected.state === "ESCALATED" ? t.escalated : t.pending}</dd>
         </div>
         <div>
          <dt>{t.sla}</dt>
@@ -407,7 +428,7 @@ export function NotificationBell({
       </div>
       {problem && <p className={styles.bellEmpty} role="alert">{problem}</p>}
       <div className={styles.alertDrawerActions}>
-       {!selected.read && (
+       {!selected.acked && (
         <button type="button" className={styles.alertDrawerPrimary} disabled={acking.has(selected.id)} aria-busy={acking.has(selected.id)} onClick={() => void markOne(selected.id)}>
          <Check size={16} aria-hidden="true" />
          {t.markRead}

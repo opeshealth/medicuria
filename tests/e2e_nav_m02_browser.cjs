@@ -148,7 +148,7 @@ async function publishSlots(page, lang, s) {
   if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND status='BLOCKED'`) !== "1") throw new Error("blocked slot not read back in database");
 }
 
-// Hospital setting m02.reception.mayPublishSlots (default OFF; owner decision 20 Dec 2026). Changed by the persona holding
+// Hospital setting m02.reception.mayPublishSlots (default ON, V566; owner decision 20 Dec 2026). Changed by the persona holding
 // m02:facility_settings (synthetic "scheduler", deploy/synthetic/init/secrets.sh) in its own browser context; restore() puts the value
 // read before back and never throws. GET answers {configured, mode, version, viewerMayPublish}; POST {mode, reasonCode, expectedVersion}.
 const PUBLISH_SETTING_URL = "/api/scheduling/proxy/reception-publish-settings";
@@ -163,7 +163,7 @@ async function withReceptionPublish(page, mode) {
     await signIn(admin, PUBLISH_ADMIN);
     const before = await read();
     if (before.status !== 200) throw new Blocked(`${PUBLISH_ADMIN} cannot read m02.reception.mayPublishSlots (${before.status})`);
-    const original = before.json?.mode || "OFF";
+    const original = before.json?.mode || "ON";
     const w = await write(mode);
     if (![200, 201].includes(w.status)) throw new Blocked(`${PUBLISH_ADMIN} could not set m02.reception.mayPublishSlots=${mode} (${w.status})`);
     return { async restore() {
@@ -204,6 +204,20 @@ async function receptionMayPublishBothWays(page, lang, s) {
   } finally { const w = await h.restore(); if (w) console.log(w); }
 }
 
+// The drawn Patient field: one search-and-pick combobox (PatientCombobox). #<id>-name is the box, #<id> the hidden field with the chosen id,
+// and each entry is [role=option][data-patient-id]. Chosen by keyboard alone; an entry stays aria-disabled until its name has been read.
+async function pickPatient(form, id, s) {
+  const box = form.locator(`#${id}-name`);
+  await box.fill(s.legalName);
+  await box.press("Enter");
+  const option = form.locator(`[role=option][data-patient-id="${s.patient}"]:not([aria-disabled])`);
+  await option.waitFor({ timeout: 15000 });
+  const total = await form.locator(`#${id}-list [role=option]`).count();
+  for (let i = 0; i < total && (await box.getAttribute("aria-activedescendant")) !== `${id}-opt-${s.patient}`; i++) await box.press("ArrowDown");
+  await box.press("Enter");
+  if ((await form.locator(`#${id}`).inputValue()) !== s.patient) throw new Error("the patient was not chosen with the keyboard");
+  if (!(await box.inputValue()).includes(s.patient.slice(0, 8).toUpperCase())) throw new Error("the chosen patient does not read name and record number");
+}
 // Calendar tab: book through the drawn BookForm (patient preselected by the patient row's Book appointment link, ?book=<id>), reload, retry.
 async function book(page, lang, s) {
   const t = T[lang];
@@ -241,10 +255,7 @@ async function retryNoDuplicate(page, lang, s) {
   // The same booking again from the screen: the slot is taken, so the form refuses and nothing new is written.
   await page.locator('[data-reception-form-open="book"]').click();
   const form = page.locator('[data-reception-form="book"]');
-  await form.locator("#rx-book-patient-name").fill(s.legalName);
-  await form.locator("#rx-book-patient-name").press("Enter");
-  await form.locator(`#rx-book-patient option[value="${s.patient}"]`).waitFor({ state: "attached", timeout: 15000 });
-  await form.locator("#rx-book-patient").selectOption(s.patient);
+  await pickPatient(form, "rx-book-patient", s);
   await proveIdentity(form, t);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
@@ -285,10 +296,7 @@ async function waitlistAdd(page, lang, s) {
   await tab(page, t.waitList);
   await page.locator('[data-reception-form-open="waitadd"]').click();
   const form = page.locator('[data-reception-form="waitadd"]');
-  await form.locator("#rx-wait-patient-name").fill(s.legalName);
-  await form.locator("#rx-wait-patient-name").press("Enter");
-  await form.locator(`#rx-wait-patient option[value="${s.patient}"]`).waitFor({ state: "attached", timeout: 15000 });
-  await form.locator("#rx-wait-patient").selectOption(s.patient);
+  await pickPatient(form, "rx-wait-patient", s);
   await proveIdentity(form, t);
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.priority, { exact: true }).selectOption("3");
@@ -373,7 +381,7 @@ async function journey(page, lang, vp) {
   try { Object.assign(s, await registerPatient(page, label)); s.resourceId = await makeResource(page, s.code); }
   catch (e) { record(lang, screen, "setup", e instanceof Blocked ? "BLOCKED" : "BROKEN", String(e.message).slice(0, 300)); return; }
   await signIn(page, "registrar");
-  // The registrar publishes only under m02.reception.mayPublishSlots=ON (default OFF): switched ON for this step, restored after.
+  // The registrar publishes only under m02.reception.mayPublishSlots=ON (the default): set ON for this step in case the hospital turned it off, restored after.
   await step(page, lang, screen, "clinic-slots-publish-block", async () => { const h = await withReceptionPublish(page, "ON");
     try { await signIn(page, "registrar"); await publishSlots(page, lang, s); } finally { const w = await h.restore(); if (w) console.log(w); } });
   await step(page, lang, screen, "setting-reception-may-publish-both-ways", () => receptionMayPublishBothWays(page, lang, s));

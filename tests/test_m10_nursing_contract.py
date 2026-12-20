@@ -42,7 +42,7 @@ class Parity(unittest.TestCase):
     def test_routes_equal(self):
         got = {op['x-kind']: (method.upper(), re.sub(r'\{[A-Za-z]+\}', '{p}', path)) for path, method, op in self.ops()}
         self.assertEqual(got, java_routes())
-        self.assertEqual(len(got), 75)  # V1153: reopen.settings, reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 20 routes, among them task.rounds and effect.list; V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings; V515: ho.listScoped, ho.submitWard, ho.ackWard, hoNote.list, hoNote.create, hoNote.ack, hoSettings.get, hoSettings.change; completed-read: task.completedByMe; V519: task.comments, task.addComment, task.stopRepeating
+        self.assertEqual(len(got), 77)  # V1159: task.desk; V1158: task.createdByMe; V1153: reopen.settings, reopen.changeSettings; V1147: task.reopen; round 2 (drawn nurse screens) added 20 routes, among them task.rounds and effect.list; V496: task.createWard, task.accept, task.assignedByMe; V507: ward.checks, ward.addCheck, ward.entry, ward.settings, ward.changeSettings; V515: ho.listScoped, ho.submitWard, ho.ackWard, hoNote.list, hoNote.create, hoNote.ack, hoSettings.get, hoSettings.change; completed-read: task.completedByMe; V519: task.comments, task.addComment, task.stopRepeating
 
     def test_body_fields_equal_the_handler(self):
         checked = 0

@@ -86,7 +86,8 @@ public final class NursingPolicyJdbc {
  }
 
  public List<Map<String,Object>> list(TrustedAccessContext a){
-  NursingDb.need(a,"nursing_policy:read");
+  // V1159: the reception desk picks the kind of a task it adds from this list (codes and rules only, no patient data)
+  if(!a.capabilities().contains(NursingTaskJdbc.DESK))NursingDb.need(a,"nursing_policy:read");
   return NursingDb.tx(connections,c->{
    List<Map<String,Object>> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT policy_id,category_system,category_code,version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note FROM nursing_task_policies ORDER BY category_system,category_code,version LIMIT 500")){

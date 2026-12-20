@@ -3,7 +3,7 @@ import {useEffect} from "react";
 import {useRouter} from "next/navigation";
 import {LoaderCircle,Package,RefreshCw,ShieldX} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
-import {Head,List,Pill,useRead,type Col} from "./reception-kit";
+import {Head,List,Home,Pill,useRead,type Col} from "./reception-kit";
 
 /**
  * Reception's "Stock requests". The drawn page (list, New / Edit form, request, receipt, printed sheet) is the shared department page
@@ -38,6 +38,11 @@ export function StockPage({lang,on,known=true,hidden=false}:{lang:Lang;on:boolea
  return <><Head icon={Package} title={t.title} sub={t.sub}/>
   <div className="cx-card cx-empty" role="status" data-stock-off={on?undefined:!known?"loading":hidden?"hidden":"denied"}><I aria-hidden="true"/><b>{title}</b>{text&&<span>{text}</span>}
    {!on&&!hidden&&<button type="button" className="button-primary" onClick={()=>window.location.reload()}><RefreshCw aria-hidden="true"/><span>{t.retry}</span></button>}</div></>;
+}
+
+/** The same switched-off (or still loading) page for the shared addresses under /workforce/stock-requests (ReceptionStockGate), on the reception sheet. */
+export function ReceptionStockOff({lang,known}:{lang:Lang;known:boolean}){
+ return <Home data-stock-gate="reception"><StockPage lang={lang} known={known} hidden={known} on={false}/></Home>;
 }
 
 /** Read-only list of the earlier STOCK_REQUEST records on M22/items (the call the page used before), so nothing recorded disappears.

@@ -26,7 +26,8 @@ export function upstream(method,segments,query){
    if(a===undefined)return query?null:base;
    if(b!==undefined)return null;
    if(a==="resolve")return TOKEN.test(query)?base+"/resolve?"+query:null;
-   return a==="staff-candidates"&&!query?base+"/staff-candidates":null;
+   // duty=today (V1157): only staff on duty today, when a published roster exists.
+   return a==="staff-candidates"&&(!query||query==="duty=today")?base+"/staff-candidates"+(query?"?"+query:""):null;
   }
   if(query)return null;
   if(a===undefined)return base;

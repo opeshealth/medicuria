@@ -11,7 +11,7 @@ const codes=[
  {codeId:P,codeKind:"CONTACT_USE",code:"syn.use",labelEn:"x",labelFr:"y",issuerRequired:false,status:"ACTIVE"}];
 
 test("BFF allow-list maps only the documented attribute, code and search routes", () => {
- for(const [m,r,u] of [["POST","search","/search"],["GET","attribute-codes","/attribute-codes"],["POST","attribute-codes","/attribute-codes"],["GET","attributes/"+P,"/"+P+"/attributes"],["POST","attributes/"+P,"/"+P+"/attributes"],["POST","attribute-retire/"+P,"/attributes/"+P+"/retire"],["POST","attribute-code-decision/"+P,"/attribute-codes/"+P+"/decision"],["POST","attribute-code-retire/"+P,"/attribute-codes/"+P+"/retire"]]){
+ for(const [m,r,u] of [["POST","search","/search"],["GET","attribute-codes","/attribute-codes"],["POST","attribute-codes","/attribute-codes"],["POST","attribute-code-defaults","/attribute-codes/defaults"],["GET","attributes/"+P,"/"+P+"/attributes"],["POST","attributes/"+P,"/"+P+"/attributes"],["POST","attribute-retire/"+P,"/attributes/"+P+"/retire"],["POST","attribute-code-decision/"+P,"/attribute-codes/"+P+"/decision"],["POST","attribute-code-retire/"+P,"/attribute-codes/"+P+"/retire"]]){
   assert.equal(registry.policy(m,r),true,r);assert.equal(registry.upstreamRoute(r),"/api/v1/clinical/patients"+u,r);
  }
  assert.equal(registry.policy("GET","search"),false,"search text never travels in a URL");

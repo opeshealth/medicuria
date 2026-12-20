@@ -1,7 +1,7 @@
 /**
  * Allow-list for the M02 scheduling browser-to-service proxy. Every route and every query key is explicitly validated per route.
  * A signed M01 identity proof may be presented here; proofs from other issuers, the roster feed write side (machine to machine), appointment
- * overrides (clinical governance) are NOT proxied to browsers. A staff reminder request (m02:remind, confirmed appointments only) is: the
+ * overrides (clinical governance) are NOT proxied to browsers. A staff reminder request (m02:remind, requested or confirmed appointments) is: the
  * reception drawing's "Record a reminder"; scheduling-core decides and owns delivery.
  */
 const UUID = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
@@ -28,7 +28,7 @@ const GET_ROUTES = [
   "staff-resources",
   "roster/shifts",
   "facility/settings",
-  // Hospital setting m02.reception.mayPublishSlots (default OFF) plus whether this viewer may publish slots now.
+  // Hospital setting m02.reception.mayPublishSlots (default ON) plus whether this viewer may publish, and block or reopen, slots now.
   "reception-publish-settings",
   // Doctor follow-ups (V100): own list, or the facility's with m02:read.
   "follow-ups",
@@ -45,6 +45,8 @@ const POST_ROUTES = [
   "waitlist",
   `waitlist/${UUID}/(?:offer|accept|expire|cancel)`,
   "resources",
+  // The English and French name of a resource (m02:resource_write, optimistic version).
+  `resources/${UUID}/names`,
   "recurrence-rules",
   "facility/settings",
   "reception-publish-settings",

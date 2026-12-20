@@ -23,7 +23,8 @@ export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[]};
 export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:string|null;stockClass:string;available:number};
 export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
  requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number;
- /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[]};
+ /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[];
+ /** Item name on the first line; older servers omit it. */ firstTitle?:string|null};
 export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
  quantityApproved:number|null;quantityPicked:number;quantityIssued:number;quantityReceived:number;approvalNote:string|null;
  /** Stock office callers only; null for department callers. */

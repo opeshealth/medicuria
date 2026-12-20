@@ -90,5 +90,35 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "m37.criticalAcknowledgementNote",
+  "module": "M37",
+  "labelEn": "Note needed to acknowledge a critical notification",
+  "labelFr": "Note exigée pour acquitter une notification critique",
+  "type": "CHOICE",
+  "default": "FORM",
+  "allowed": [
+   "FORM",
+   "ALWAYS",
+   "OFF"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/critical-acknowledgement-note",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/critical-acknowledgement-note",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Default FORM follows the approved reception drawing (4-reception.html: Note, required: what you did) where the note field exists, without refusing the screens of other roles that have no note field yet. Stored in notification_settings.critical_acknowledgement_note (V1278), audited by the V194 trigger. The rule applied is stamped on the message (acknowledgement_note_required) and checked by PostgreSQL.",
+  "helpEn": "FORM: a page that offers the note must carry it for a critical notification. ALWAYS: every screen must, so a screen without a note field cannot acknowledge a critical notification. OFF: the note is optional.",
+  "helpFr": "FORM : une page qui propose la note doit la transmettre pour une notification critique. ALWAYS : tous les écrans doivent la transmettre ; un écran sans champ de note ne peut donc pas acquitter une notification critique. OFF : la note est facultative.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "gapEn": "M37-S03 has no form for this yet; it is set through the API.",
+  "gapFr": "M37-S03 n'a pas encore de formulaire ; il se règle par l'API.",
+  "web": {
+   "read": ""
+  }
  }
 ]

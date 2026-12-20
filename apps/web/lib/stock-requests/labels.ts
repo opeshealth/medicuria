@@ -147,7 +147,7 @@ export const TEXT={
   // shared
   stockRequests:"Stock requests",deptSub:(unit:string)=>`${unit} · requests sent to the stock office`,allUnits:"All my units",unit:"Department",
   all:"All",search:"Search number, item or reason",searchList:"Search this list",of:(a:number,b:number)=>`${a} of ${b}`,
-  request:"Request",items:"Items",itemsCount:(n:number)=>n===1?"1 item":`${n} items`,neededBy:"Needed by",priority:"Priority",status:"Status",reason:"Reason",
+  request:"Request",items:"Items",itemsCount:(n:number)=>n===1?"1 item":`${n} items`,moreItems:(n:number)=>`and ${n} more`,noItems:"No items",neededBy:"Needed by",priority:"Priority",status:"Status",reason:"Reason",
   open:"Open",previous:"Previous",next:"Next",page:(a:number,b:number)=>`Page ${a} of ${b}`,loading:"Loading…",reload:"Reload",tryAgain:"Try again",
   notYet:"Not available yet",notYetList:"Not available yet: the stock request service is not connected.",
   notYetAction:"Not available yet: this step is not connected.",
@@ -205,7 +205,7 @@ export const TEXT={
  fr:{
   stockRequests:"Demandes de stock",deptSub:(unit:string)=>`${unit} · demandes envoyées au magasin`,allUnits:"Toutes mes unités",unit:"Service",
   all:"Tout",search:"Chercher un numéro, article ou motif",searchList:"Rechercher dans cette liste",of:(a:number,b:number)=>`${a} sur ${b}`,
-  request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,neededBy:"Requis pour le",priority:"Priorité",status:"État",reason:"Motif",
+  request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,moreItems:(n:number)=>`et ${n} de plus`,noItems:"Aucun article",neededBy:"Requis pour le",priority:"Priorité",status:"État",reason:"Motif",
   open:"Ouvrir",previous:"Précédent",next:"Suivant",page:(a:number,b:number)=>`Page ${a} sur ${b}`,loading:"Chargement…",reload:"Recharger",tryAgain:"Réessayer",
   notYet:"Pas encore disponible",notYetList:"Pas encore disponible : le service des demandes de stock n’est pas connecté.",
   notYetAction:"Pas encore disponible : cette étape n’est pas connectée.",

@@ -35,7 +35,7 @@ export function StockRequestList(){
   listRequests({scope:"mine",unit:unit||null}).then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));
  },[unit]);
  useEffect(load,[load]);
- // The list carries no reason, so the words are also asked of the server (number, unit, reason); what it finds is added to the matches on screen.
+ // The list carries no reason, so the words are also asked of the server (number, unit, reason, any item on the request); what it finds is added to the matches on screen.
  const [found,setFound]=useState<ReadonlySet<string>>(new Set());
  useEffect(()=>{
   const words=q.trim();if(!words){setFound(new Set());return;}
@@ -87,7 +87,7 @@ export function StockRequestList(){
      <tbody>{shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=><tr key={r.requestNo}>
       <td data-label={t.request} data-primary=""><Link className={css.recLink} href={DEPT_BASE+"/"+r.requestNo}>{r.requestNo}</Link>
        <span className={css.cellSub}>{when(r.createdAt)} · {by(r)}</span></td>
-      <td data-label={t.items}>{t.itemsCount(r.lineCount)}{!unit&&units.state==="ok"&&units.value.length>1&&<span className={css.cellSub}>{unitName(r.unitCode)}</span>}</td>
+      <td data-label={t.items}>{r.lineCount===0?t.noItems:r.firstTitle??t.itemsCount(r.lineCount)}{r.firstTitle&&r.lineCount>1&&<span className={css.cellSub}>{t.moreItems(r.lineCount-1)}</span>}{!unit&&units.state==="ok"&&units.value.length>1&&<span className={css.cellSub}>{unitName(r.unitCode)}</span>}</td>
       <td data-label={t.neededBy} data-time="">{day(r.neededBy)}</td>
       <td data-label={t.priority}><PriorityPill priority={r.priority} lang={lang}/></td>
       <td data-label={t.status}><StatusPill status={r.status} lang={lang}/></td>

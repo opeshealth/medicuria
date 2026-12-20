@@ -19,12 +19,13 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /patients/search                          POST /patients/search-index/run
  *   GET|POST /patients/{id}/attributes             POST /patients/attributes/{attributeId}/retire
  *   GET|POST /patients/attribute-codes             POST /patients/attribute-codes/{id}/decision|retire
+ *   POST /patients/attribute-codes/defaults        proposes the installation default codes that are missing; another person approves each
  */
 public final class PatientAttributeHttpHandler implements HttpHandler {
  /** Runs one index pass as the separate indexing role; a null provider means that role is not configured and the route refuses. */
  public interface IndexRunners { PatientLookupIndexRunner forActor(TrustedAccessContext a); }
  private static final String BASE="/api/v1/clinical/patients",U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(search)|/(search-index/run)|/(attribute-codes)(?:/("+U+")/(decision|retire))?|/attributes/("+U+")/retire|/("+U+")/attributes)$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(search)|/(search-index/run)|/(attribute-codes)(?:/("+U+")/(decision|retire))?|/attributes/("+U+")/retire|/("+U+")/attributes|/(attribute-codes/defaults))$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final Function<TrustedAccessContext,PatientAttributeService> services;private final IndexRunners runners;private final Clock clock;
  public PatientAttributeHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,PatientAttributeService> services,IndexRunners runners,Clock clock){
@@ -97,9 +98,15 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
      allow(b,"legalName","dateOfBirth","phone","recordPrefix");String dob=text(b,"dateOfBirth");
      String phone=text(b,"phone"),prefix=text(b,"recordPrefix"),name=text(b,"legalName");
      if((phone!=null&&prefix!=null)||(name!=null&&(phone!=null||prefix!=null)))throw new IllegalArgumentException("search_mode");
+     // A name alone and a date of birth alone are searches too (the drawn Patients page and duplicate check); both together stay the exact keyed match.
      var items=phone!=null?svc.searchByPhone(a,phone,now):prefix!=null?svc.searchByRecordPrefix(a,prefix,now)
+      :name!=null&&dob==null?svc.searchByName(a,name,now):name==null&&dob!=null?svc.searchByBirthDate(a,LocalDate.parse(dob),now)
       :svc.search(a,name,dob==null?null:LocalDate.parse(dob),now);
      ClinicalResponse.send(x,200,json(Map.of("items",items)),rid);return;
+    }
+    if(m.group(8)!=null){
+     allow(b,"commandId","reasonCode");
+     ClinicalResponse.send(x,200,json(Map.of("proposed",svc.proposeDefaults(a,uuid(b,"commandId"),text(b,"reasonCode"),now))),rid);return;
     }
     if(m.group(3)!=null&&m.group(4)==null){
      if(get){ClinicalResponse.send(x,200,json(Map.of("items",svc.codes(a))),rid);return;}

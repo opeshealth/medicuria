@@ -33,8 +33,8 @@ class SchedulingReceptionPublishSettingIntegrationTest{
  private DriverManagerDataSource ds(String user,String password){return new DriverManagerDataSource(System.getenv("MEDICURIA_M02_TEST_JDBC_URL"),user,password);}
  private final Actor settingsAdmin=new Actor(ADMIN,CELL,FAC,Set.of("m02:facility_settings","m02:read"));
  /** The registrar persona: books, never holds m02:slot_publish (pilot_roles_catalog separation-of-duty test). */
- private final Actor registrar=new Actor(REGISTRAR,CELL,FAC,Set.of("m02:book","m02:read"));
- private final Actor otherRegistrar=new Actor(REGISTRAR,CELL,OTHER_FAC,Set.of("m02:book","m02:read"));
+ private final Actor registrar=new Actor(REGISTRAR,CELL,FAC,Set.of("m02:book","m02:arrive","m02:read"));
+ private final Actor otherRegistrar=new Actor(REGISTRAR,CELL,OTHER_FAC,Set.of("m02:book","m02:arrive","m02:read"));
  @BeforeEach void setup()throws Exception{
   Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_M02_PG_TEST")));
   var root=ds(System.getenv("MEDICURIA_M02_TEST_ADMIN_USER"),System.getenv("MEDICURIA_M02_TEST_ADMIN_PASSWORD"));
@@ -66,6 +66,10 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   assertEquals(0L,admin.queryForObject("SELECT reception_setting_version FROM medicuria_schedule.slots WHERE id=?",Long.class,first));
   // Someone holding neither the publish nor the booking permission is still refused.
   code("permission_denied",()->store.slot(new Actor(REGISTRAR,CELL,FAC,Set.of("m02:read")),key(),slotIn(res,2)));
+  // A doctor books (m02:book) but does not work the front desk (m02:arrive): the reception setting gives them nothing.
+  Actor doctor=new Actor(REGISTRAR,CELL,FAC,Set.of("m02:book","m02:read"));
+  code("permission_denied",()->store.slot(doctor,key(),slotIn(res,2)));
+  assertEquals(false,store.receptionPublish(doctor).get("viewerMayPublish"));assertEquals(false,store.receptionPublish(doctor).get("viewerMayBlock"));
   // Only m02:facility_settings may change it, with a reason from the list and the right version.
   code("permission_denied",()->store.setReceptionPublish(registrar,key(),new ReceptionPublishSettings("ON","HOSPITAL_POLICY",0L)));
   code("invalid_setting",()->store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("MAYBE","HOSPITAL_POLICY",0L)));
@@ -89,6 +93,29 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   // A scheduler with m02:slot_publish is never stamped and never affected by the setting.
   UUID sched=id(store.slot(new Actor(ADMIN,CELL,FAC,Set.of("m02:slot_publish")),key(),slotIn(res,5)));
   assertEquals(false,admin.queryForObject("SELECT published_by_reception FROM medicuria_schedule.slots WHERE id=?",Boolean.class,sched));
+ }
+
+ /** V567: block and reopen follow the same setting as publishing, in Java and in the database. */
+ @Test void receptionBlocksAndReopensOnlyWhileTheSettingIsOn(){
+  UUID res=resource(FAC);Actor supervisor=new Actor(ADMIN,CELL,FAC,Set.of("m02:slot_block"));
+  UUID slot=id(store.slot(registrar,key(),slotIn(res,2)));
+  assertEquals(true,store.receptionPublish(registrar).get("viewerMayBlock"));
+  assertEquals("BLOCKED",body(store.blockSlot(registrar,key(),slot,new Block(1,"OTHER_ADMINISTRATIVE"))).get("status"));
+  var stamp=admin.queryForMap("SELECT reception_block_setting_version AS v,reception_block_slot_version AS s FROM medicuria_schedule.slots WHERE id=?",slot);
+  assertEquals(0L,((Number)stamp.get("v")).longValue());assertEquals(2L,((Number)stamp.get("s")).longValue());
+  assertEquals("OPEN",body(store.unblockSlot(registrar,key(),slot,new Version(2))).get("status"));
+  store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("OFF","HOSPITAL_POLICY",0L));
+  assertEquals(false,store.receptionPublish(registrar).get("viewerMayBlock"));
+  code("permission_denied",()->store.blockSlot(registrar,key(),slot,new Block(3,"OTHER_ADMINISTRATIVE")));
+  code("permission_denied",()->store.blockSlot(new Actor(REGISTRAR,CELL,FAC,Set.of("m02:read")),key(),slot,new Block(3,"OTHER_ADMINISTRATIVE")));
+  // Straight SQL with a reception stamp: refused for the default stamp, for the OFF version and for a stamp of another slot version.
+  for(long version:new long[]{0,1})assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE medicuria_schedule.slots SET status='BLOCKED',version=version+1,reception_block_setting_version=?,reception_block_slot_version=4 WHERE id=?",version,slot));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.slots SET status='BLOCKED',version=version+1,reception_block_setting_version=1,reception_block_slot_version=9 WHERE id=?",slot));
+  // The previous version of the service leaves an older stamp in place, and a supervisor is never affected by the setting.
+  assertEquals(1,admin.update("UPDATE medicuria_schedule.slots SET status='BLOCKED',block_reason='MAINTENANCE',version=version+1 WHERE id=?",slot));
+  assertEquals("OPEN",body(store.unblockSlot(supervisor,key(),slot,new Version(4))).get("status"));
+  assertNull(admin.queryForObject("SELECT reception_block_slot_version FROM medicuria_schedule.slots WHERE id=?",Long.class,slot));
  }
 
  @Test void theDatabaseRefusesAReceptionStampWhenTheStampedVersionIsNotOnAndTheStampIsImmutable(){

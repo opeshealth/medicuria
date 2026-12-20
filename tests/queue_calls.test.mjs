@@ -26,6 +26,10 @@ test("the door of a point is written through the guarded consultation BFF only",
  assert.equal(consultationUpstream("POST",["points",point,"door"],"x=1"),null);
  assert.equal(consultationUpstream("GET",["points",point,"door"],""),null);
  assert.equal(consultationUpstream("POST",["points",point.toUpperCase(),"door"],""),null);
+ // V1157: the staff list of a point, optionally only those on duty today; no other query.
+ assert.equal(consultationUpstream("GET",["points","staff-candidates"],""),"/api/v1/triage/consultation-points/staff-candidates");
+ assert.equal(consultationUpstream("GET",["points","staff-candidates"],"duty=today"),"/api/v1/triage/consultation-points/staff-candidates?duty=today");
+ assert.equal(consultationUpstream("GET",["points","staff-candidates"],"duty=all"),null);
  // The existing point actions are unchanged.
  assert.equal(consultationUpstream("POST",["points",point,"qr-token"],""),"/api/v1/triage/consultation-points/"+point+"/qr-token");
 });

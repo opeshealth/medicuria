@@ -534,7 +534,7 @@
           },
           "actionRequired": {
             "type": "boolean",
-            "description": "True when the stored severity is CRITICAL or HIGH, or the message is escalated, and it is not yet ACKNOWLEDGED"
+            "description": "Not yet acknowledged, and either escalated or delivered with a severity outside the hospital's routine severities (LOW, MEDIUM and ROUTINE unless changed). Marking it read does not change it."
           },
           "urgent": {
             "type": "boolean",
@@ -554,7 +554,147 @@
             "type": [
               "string",
               "null"
+            ],
+            "description": "Staff account that raised the message. The display name comes from the staff directory (GET /api/v1/hr/staff-directory, userRef)."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the caller marked the message read; null when never. Reading is not an acknowledgement: state is unchanged."
+          },
+          "noteRequired": {
+            "type": "boolean",
+            "description": "True for a CRITICAL message not yet acknowledged while the hospital setting critical-acknowledgement-note is FORM or ALWAYS: a screen that offers the note must send it"
+          },
+          "acknowledged_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "acknowledged_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null for an acknowledgement made before V1278; the history gives its time from the audit record"
+          },
+          "acknowledgement_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      },
+      "AcknowledgeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "What the person did. Left out by a screen without a note field. Blank means a form offered the field and it was left empty: refused with acknowledgement_note_required for a CRITICAL message unless the hospital switched the rule OFF."
+          }
+        }
+      },
+      "ReadRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemIds"
+        ],
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "CriticalNoteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "expectedRevision"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "FORM",
+              "ALWAYS",
+              "OFF"
             ]
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "HistoryRow": {
+        "type": "object",
+        "required": [
+          "event",
+          "occurred_at",
+          "actor_ref",
+          "to_ref",
+          "note"
+        ],
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "RAISED",
+              "DELIVERED",
+              "READ",
+              "FORWARDED",
+              "ESCALATED",
+              "ACKNOWLEDGED"
+            ]
+          },
+          "occurred_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "actor_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Staff account id; null when the system did it"
+          },
+          "to_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Staff account id or role:<ROLE> it was delivered or forwarded to; never a patient reference"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The acknowledgement note or the reason of a forward"
           }
         }
       },
@@ -1072,7 +1212,7 @@
           },
           "actionRequired": {
             "type": "boolean",
-            "description": "True when the stored severity is CRITICAL or HIGH, or the message is escalated, and it is not yet ACKNOWLEDGED"
+            "description": "Not yet acknowledged, and either escalated or delivered with a severity outside the hospital's routine severities (LOW, MEDIUM and ROUTINE unless changed). Marking it read does not change it."
           },
           "urgent": {
             "type": "boolean",
@@ -1097,6 +1237,19 @@
           "recipient_ref": {
             "type": "string",
             "description": "Who the message was addressed to (staff:<uuid> or role:<ROLE>)"
+          },
+          "held_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "role_not_addressable",
+              "nobody_on_duty",
+              "roster_unavailable",
+              null
+            ],
+            "description": "Why a message to a role is waiting: no active role route names its receivers (role_not_addressable, known at once), nobody of the role is on shift and its escalation target cannot be reached (nobody_on_duty), or the roster could not be read (roster_unavailable). Null for a message to a person and for a message that is not held."
           }
         }
       }
@@ -1859,6 +2012,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgeRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Acknowledged"
@@ -1915,6 +2078,306 @@
           },
           "422": {
             "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/inbox/read": {
+      "post": {
+        "operationId": "NotificationDeliveryApi_markRead",
+        "summary": "Mark messages of the caller's own inbox as read (Mark read, Mark all read). Never acknowledges: a critical alert keeps its state, deadline and escalation. Idempotent; items outside the caller's inbox are left out of the answer.",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:inbox",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS; the reader is the verified actor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The items now marked read by the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "read"
+                  ],
+                  "properties": {
+                    "read": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/{itemId}/history": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_history",
+        "summary": "What happened to one message of the caller's inbox, oldest first: raised, delivered, read, forwarded, escalated, acknowledged, with time, person and note",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:inbox",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS; only a message in the caller's own inbox",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/settings/critical-acknowledgement-note": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_criticalNote",
+        "summary": "When a critical message needs a note to be acknowledged: FORM (default) from a form that offers it, ALWAYS from every screen, OFF never (V1278)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:deliver",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "responses": {
+          "200": {
+            "description": "Current rule and settings revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "rule",
+                    "revision"
+                  ],
+                  "properties": {
+                    "rule": {
+                      "type": "string",
+                      "enum": [
+                        "FORM",
+                        "ALWAYS",
+                        "OFF"
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "NotificationDeliveryApi_putCriticalNote",
+        "summary": "Change the critical acknowledgement note rule (m37:approve, optimistic revision; audited by trigger in the same transaction)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:approve",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriticalNoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "revision"
+                  ],
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4642,30 +5105,4 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "commandId",
-                  "toStaffId",
-                  "reason"
-                ],
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "toStaffId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 500
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
+                  "c

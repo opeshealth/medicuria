@@ -18,6 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Consultation points and their queues. Scope and actor come only from the verified bearer.
  *   GET/POST /api/v1/triage/consultation-points                     list; create (consultation:manage)
  *   GET      /api/v1/triage/consultation-points/resolve?token=      which point a scanned QR belongs to (grants nothing)
+ *   GET      /api/v1/triage/consultation-points/staff-candidates[?duty=today]   names to assign (consultation:manage); duty=today limits them to staff on duty
  *   POST     /api/v1/triage/consultation-points/{id}[/staff|/staff-removal|/qr-token]   (consultation:manage)
  *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
  *   GET      /api/v1/triage/consultation-queue?scope=mine-in-consultation   the consultations the caller started and has not finished
@@ -35,6 +36,9 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private volatile TriagePersistencePort cases;
  /** Gives the doctor's read of the triage case behind a queue entry; without it that route answers 503. */
  public ConsultationHttpHandler reading(TriagePersistencePort triageCases){this.cases=triageCases;return this;}
+ private volatile PointDutyRoster duty=PointDutyRoster.NONE;private volatile java.util.function.Predicate<TrustedAccessContext> dutyLimited=a->true;
+ /** Who is on duty today (published M24 roster) and the hospital's setting m03.checkInPoints.staffOnDutyOnly, for staff-candidates?duty=today (V1157). */
+ public ConsultationHttpHandler withDutyRoster(PointDutyRoster roster,java.util.function.Predicate<TrustedAccessContext> limited){this.duty=Objects.requireNonNull(roster);this.dutyLimited=Objects.requireNonNull(limited);return this;}
  private volatile Function<TrustedAccessContext,ConsultationPatientFacts> patientFacts;
  /** Adds age, sex and time waited to each queue row (owner flow 2026-12-09, step 5); without it the rows carry none of them. */
  public ConsultationHttpHandler withPatientFacts(Function<TrustedAccessContext,ConsultationPatientFacts> facts){this.patientFacts=facts;return this;}
@@ -158,11 +162,16 @@ public final class ConsultationHttpHandler implements HttpHandler {
      var p=db.byToken(query.substring(6)).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
      send(x,200,map("pointId",p.pointId(),"code",p.code(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),"active",p.active()),rid);return;
     }
-    if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+    boolean today=candidates&&"duty=today".equals(query);
+    if(query!=null&&!today){refuse(x,400,"invalid_request",rid);return;}
     if(candidates){
      // Names to assign to a point: the facility's staff register (M05), names and profession only. No credential or privilege is disclosed.
      need(a,MANAGE);
-     send(x,200,map("practitioners",db.staffRegister().stream().map(s->map("practitionerId",s.staffId(),"displayName",s.displayName(),"professionCode",s.role())).toList()),rid);return;
+     // duty=today (V1157): only staff on duty today when the hospital's setting is on and a published roster exists; everyone otherwise.
+     var register=db.staffRegister();
+     Optional<Set<UUID>> onDuty=today&&dutyLimited.test(a)?duty.today(a):Optional.empty();
+     boolean limited=onDuty.isPresent()&&register.stream().anyMatch(s->onDuty.get().contains(s.staffId()));
+     send(x,200,map("limitedToDuty",limited,"practitioners",(limited?PointDutyRoster.limit(register,onDuty.get()):register).stream().map(s->map("practitionerId",s.staffId(),"displayName",s.displayName(),"professionCode",s.role())).toList()),rid);return;
     }
     if(read){
      need(a,"triage:read",MANAGE);

@@ -294,7 +294,7 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   code("invalid_override",()->store.override(actor("m02:override_request"),key(),appt,new OverrideRequest("lower case",1)));
   code("override_governance_unavailable",()->store.override(actor("m02:override_request"),key(),appt,new OverrideRequest("CLINICAL_URGENCY",1)));
   code("stale_version",()->store.override(actor("m02:override_request"),key(),appt,new OverrideRequest("CLINICAL_URGENCY",9)));
-  code("invalid_transition",()->store.reminder(actor("m02:remind"),key(),appt),"only a confirmed appointment is reminded");
+  code("reminder_channel_unavailable",()->store.reminder(actor("m02:remind"),key(),appt),"a requested appointment may be reminded too, but no channel is connected");
   store.appointmentAction(actor("m02:confirm"),key(),appt,"confirm",new Version(1));
   code("permission_denied",()->store.reminder(actor("m02:book"),key(),appt));
   code("reminder_channel_unavailable",()->store.reminder(actor("m02:remind"),key(),appt));

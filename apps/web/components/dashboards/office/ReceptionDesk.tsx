@@ -17,7 +17,7 @@ import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
 import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
-import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
+import {PointWizard,PrintPreview,workflowText,type PrintLang} from "./ReceptionWorkflows";
 import {downloadCsv,setSheetPrinter} from "./ReceptionOutputs";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
@@ -25,7 +25,8 @@ import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col
 import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
-import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
+import {RECEPTION_PAGES,ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
+import {serviceName} from "../../../lib/scheduling/client";
 
 type Lang="en"|"fr";
 type Statuses=Record<string,string|undefined>|undefined;
@@ -50,10 +51,10 @@ const TEXT={
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
   confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",register:"Register patient",
   nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",
-  block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",
+  block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",
   byHour:"Arrivals by hour",byHourSub:"Today",byHow:"How they came",byHowSub:"Today's arrivals",byPoint:"Queue by service",byPointSub:"Waiting or called now",
   byWeek:"Arrivals, last 7 days",byWeekSub:"Today is the dark column",nothing:"Nothing yet",total:"total",activity:"Latest activity",arrived:"arrived",scannedQr:"scanned the QR code",addedDesk:"added at the desk",calledTo:"called to Door {d}",calledNow:"called",nothingHalf:"Nothing is half done",
-  loading:"Loading…",denied:"Not available to your role",failed:"Could not be read",retry:"Retry",
+  loading:"Loading…",denied:"Not available to your role",signedOut:"You are signed out",failed:"Could not be read",retry:"Retry",
   arrivals:"Arrivals",arrivalsNote:"People who scanned a check-in QR code or were given a number at the desk. Give a number to a walk-in, confirm who they are, then they join the queue.",
   arrivalsSub:"to handle · from QR codes, the desk and appointments",
   identifyTitle:"Confirm who this person is",identifyBody:"Choose the registered patient this ticket belongs to. The ticket keeps its number and joins the queue.",
@@ -75,24 +76,24 @@ const TEXT={
   desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
   confirm:"Confirmer l’identité",cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
   nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Clôturé",
-  block:"Bloc",door:"Porte",floor:"Étage",SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",
+  block:"Bloc",door:"Porte",floor:"Étage",SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",
   byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Mode d’arrivée",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelé",
   byWeek:"Arrivées, 7 derniers jours",byWeekSub:"La colonne foncée est aujourd’hui",nothing:"Rien pour l’instant",total:"total",activity:"Activité récente",arrived:"est arrivé(e)",scannedQr:"a scanné le QR code",addedDesk:"ajouté au guichet",calledTo:"appelé(e) à la porte {d}",calledNow:"appelé(e)",nothingHalf:"Rien n’est en cours",
-  loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",retry:"Réessayer",
-  arrivals:"Arrivées",arrivalsNote:"Personnes qui ont scanné un code QR d’enregistrement ou reçu un numéro à l’accueil. Donnez un numéro à une personne sans rendez-vous, confirmez son identité, puis elle rejoint la file.",
-  arrivalsSub:"à traiter · par code QR, à l’accueil et sur rendez-vous",
+  loading:"Chargement…",denied:"Non accessible à votre rôle",signedOut:"Vous êtes déconnecté(e)",failed:"Lecture impossible",retry:"Réessayer",
+  arrivals:"Arrivées",arrivalsNote:"Personnes qui ont scanné un QR code d’enregistrement ou reçu un numéro à l’accueil. Donnez un numéro à une personne sans rendez-vous, confirmez son identité, puis elle rejoint la file.",
+  arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",
   identifyTitle:"Confirmer l’identité de cette personne",identifyBody:"Choisissez le patient enregistré à qui appartient ce ticket. Le ticket garde son numéro et rejoint la file.",
   patient:"Patient enregistré *",choose:"Choisissez le patient.",close:"Fermer",confirmShort:"Confirmer",no:"N°",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   department:"Département",state:"État",place:"Lieu",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Aucun infirmier assistant",
   points:"Points d’enregistrement",pointsSub:"Chaque point a son QR code, une affiche et une carte de porte.",point:"Point",doctorNurse:"Médecin et infirmier",noDoctor:"Aucun médecin",
-  screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de code QR",all:"Tout",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",
+  screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de QR code",all:"Tout",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",
   handoverFailed:"Les notes de transmission n’ont pas pu être lues.",handoverToRead:"notes de transmission à lire.",
-  phoneSub:"Ce que voit le patient après le scan. Sans compte ni mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de code QR.",
+  phoneSub:"Ce que voit le patient après le scan. Sans compte ni mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de QR code.",
   screenSub:"Numéros et salles seulement : ni noms ni motifs.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Ouvrir en plein écran",
   openHandover:"Ouvrir la transmission",newPoint:"Nouveau point",poster:"Affiche",doorCard:"Affiche de porte",edit:"Modifier",closePoint:"Fermer",openPoint:"Ouvrir",scans:"Scans et arrivées au guichet",scansSub:"Aujourd’hui",
-  play:"Diffuser l’annonce",voices:{en:"Voix : anglais",fr:"Voix : Français"},nobodyCalled:"Personne n’est appelé",say:"Numéro {n}, veuillez vous rendre à {d}",sayDoor:"la porte ",posterTitle:"Affiche et carte de porte",posterSheet:"Affiche d’enregistrement",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",inactivePrint:"Ce point est fermé. Ouvrez-le avant d’imprimer son affiche et sa carte de porte."}
+  play:"Diffuser l’annonce",voices:{en:"Voix : anglais",fr:"Voix : Français"},nobodyCalled:"Personne n’est appelé",say:"Numéro {n}, veuillez vous rendre à {d}",sayDoor:"la porte ",posterTitle:"Affiche et carte de porte",posterSheet:"Affiche d’enregistrement",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun QR code ne peut être créé.",inactivePrint:"Ce point est fermé. Ouvrez-le avant d’imprimer son affiche et sa carte de porte."}
 } as const;
 type T=(typeof TEXT)[Lang];
 
@@ -102,7 +103,7 @@ function useArrivals(on:boolean){
  const read=useCallback(async()=>{
   if(!on){setState({kind:"off"});return;}
   const r=await call<Day>("");
-  setState(r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&(r.status===401||r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
+  setState(r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&r.status===401?{kind:"signedout"}:!r.ok&&(r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
  },[on]);
  useEffect(()=>{void read();},[read]);
  useAutoRefresh(()=>void read(),on,15000);
@@ -126,7 +127,13 @@ function usePoints(on:boolean){
 }
 
 /* The appointment day read by the office board (source "day", M02). */
-type Appt={id?:unknown;patientId?:unknown;startsAt?:unknown;status?:unknown;resourceCode?:unknown};
+type Appt={id?:unknown;appointmentId?:unknown;patientId?:unknown;patientRef?:unknown;startsAt?:unknown;status?:unknown;resourceCode?:unknown;
+ /* The service's names (V567), and the reason told to reception: sent only to viewers who may read patients. */
+ resourceNameEn?:unknown;resourceNameFr?:unknown;reason?:unknown};
+const textOr=(v:unknown)=>typeof v==="string"?v:null;
+const apptPatient=(a:Appt)=>textOr(a.patientRef)??textOr(a.patientId);
+/** As drawn: the service by name in the page language (its code while it has none), then the reason. */
+const apptLine=(a:Appt,lang:Lang)=>[serviceName({resource_code:textOr(a.resourceCode),name_en:textOr(a.resourceNameEn),name_fr:textOr(a.resourceNameFr)},lang),textOr(a.reason)].filter(Boolean).join(" · ");
 export function dayAppointments(loaded:Loaded|undefined):{phase:string;rows:Appt[];left:number|null}{
  const s=loaded?.day;
  if(!s)return {phase:"off",rows:[],left:null};
@@ -173,8 +180,8 @@ export function arrivalsByHour(times:(number|null)[]):[string,number][]{
  * ?desk=phone, ?desk=screen), opened from the menu. The home shows nothing the drawing does not: the day's lists live on Appointments
  * (calendar, waiting list) and Register patient (provisional identities).
  */
-export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePatientName}:{lang:Lang;arrivals:boolean;statuses?:Statuses;loaded?:Loaded;now?:Date;
- who?:ReceptionWho;resolvePatientName?:(id:string)=>string|null}){
+export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang;arrivals:boolean;statuses?:Statuses;loaded?:Loaded;now?:Date;
+ who?:ReceptionWho}){
  const params=useSearchParams();
  const router=useRouter();
  const asked=params?.get("desk")??"";
@@ -201,9 +208,11 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const [said,setSaid]=useState("");
  useEffect(()=>{if(!said)return;const timer=setTimeout(()=>setSaid(""),4000);return()=>clearTimeout(timer);},[said]);
  const appts=dayAppointments(loaded);
+ // The names of the next appointments shown on the home, read from the registry when the viewer may (M01).
+ const apptNames=useNames(can("M01")&&!view?appts.rows.slice(0,3).map(apptPatient).filter((x):x is string=>!!x):[]);
  const list=useMemo(()=>day.kind==="ready"?day.day.arrivals:[],[day]);
  const stage=(a:Arrival)=>receptionStage(a);
- const why=day.kind==="loading"?t.loading:day.kind==="failed"?t.failed:t.denied;
+ const why=day.kind==="loading"?t.loading:day.kind==="failed"?t.failed:day.kind==="signedout"?t.signedOut:t.denied;
  const toConfirm=list.filter(a=>a.state==="AWAITING_IDENTITY").sort((a,b)=>a.queueNumber-b.queueNumber);
  const atDesk=list.filter(a=>a.state==="AWAITING_IDENTITY"||stage(a)==="AWAITING_PAYMENT").sort((a,b)=>a.queueNumber-b.queueNumber);
  const canIdentify=day.kind==="ready"&&day.day.canIdentify;
@@ -223,7 +232,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const notRead=<Problem text={why} t={t}/>;
  // Charts leave cancelled arrivals out, like the tiles; the server's counts are used when present.
  const live=list.filter(a=>a.state!=="CANCELLED");
- const how=(["SELF","GATE","TRIAGE"] as const).map(c=>[t[c],dc?.byChannel[c]??live.filter(a=>a.channel===c).length] as [string,number]).filter(x=>x[1]>0);
+ const how=(["APPOINTMENT","GATE","SELF","TRIAGE"] as const).map(c=>[t[c],dc?.byChannel[c]??live.filter(a=>a.channel===c).length] as [string,number]).filter(x=>x[1]>0);
  // Queue by service from the arrivals reply's own points (no consultation-admin read needed), counting every queued stage like tile 3.
  const dayPoints=day.kind==="ready"?day.day.points??[]:[];
  const queueByPoint:[string,number][]=dc?.byPoint?.length?dc.byPoint.map(p=>[lang==="fr"?p.nameFr:p.nameEn,p.queued] as [string,number])
@@ -326,11 +335,11 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
      {appts.phase!=="ready"?<Problem text={apptWhy} t={t}/>
       :appts.rows.length===0?<p className="g">{t.noAppts}</p>
       :appts.rows.slice(0,3).map((a,k)=>{
-       const pid=typeof a.patientId==="string"?a.patientId:null;
-       const name=(pid&&resolvePatientName?resolvePatientName(pid):null)||"—";
+       const pid=apptPatient(a);
+       const name=(pid?apptNames[pid]:null)||"—";
        const ok=a.status==="CONFIRMED";
        const at=typeof a.startsAt==="string"?showTime(a.startsAt,{part:"time"}):"—";
-       return <Line key={String(a.id??k)} title={at+" · "+name} sub={typeof a.resourceCode==="string"?a.resourceCode:""}
+       return <Line key={String(a.appointmentId??a.id??k)} title={at+" · "+name} sub={apptLine(a,lang)}
         right={<Pill tone={ok?"ok":"warn"}>{statusText(a.status,lang)}</Pill>}/>;})}
     </Box>
     <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
@@ -516,20 +525,24 @@ function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|
  const lists=usePlaceLists(),floor=lists.floors.find(f=>f.code===place?.floor),dept=lists.departments.find(d=>d.code===p.department);
  // The preview's Print runs the sheet's own print (its A4 or A5 frame), handed over by PointPosters once the sheet is drawn.
  const printer=useRef<((kind:"poster"|"card")=>void)|null>(null);
+ const [sheetLang,setSheetLang]=useState<PrintLang>("both");   // as every reception sheet: opens on FR + EN, or one language alone
  const [origin,setOrigin]=useState<string|null|undefined>(undefined);
  useEffect(()=>{let live=true;void request<{origin:string}>("/api/consultation/web-origin").then(o=>{if(live)setOrigin(o.ok?o.data.origin:null);});return()=>{live=false;};},[]);
  const url=checkInUrl(origin??null,p.qrToken);
  const image=useMemo(()=>{if(!url)return "";const qr=qrcode(0,"M");qr.addData(url);qr.make();return qr.createDataURL(8,32);},[url]);
- // Export: the facts printed on the sheet, in both languages like the sheet itself.
+ // Export: the facts printed on the sheet, in the language or languages chosen for the sheet itself.
  const staff=(role:string)=>(p.staff??[]).filter(s=>s.role===role).map(s=>s.displayName).join(", ")||"—";
- const facts=()=>downloadCsv({title:p.code,file:(sheet==="poster"?"poster-":"door-card-")+p.code,head:[],rows:[["Français",p.nameFr],["English",p.nameEn],["Département / Department",dept?.en??p.department??"—"],
-  ["Bloc / Block",place?.block||"—"],["Étage / Floor",[...new Set([floor?.fr,floor?.en??place?.floor].filter(Boolean))].join(" / ")||"—"],["Porte / Door",place?.door||"—"],
-  ...(sheet==="card"?[["Médecin / Doctor",staff("DOCTOR")],["Infirmier(e) / Nurse",staff("NURSE")]]:[])]});
- return <PrintPreview title={sheet==="poster"?t.posterSheet:t.doorCard} paper={sheet==="poster"?"A4":"A5"} t={w} onClose={onClose} onPrint={()=>printer.current?.(sheet)} onExport={facts}
+ const both=sheetLang==="both",label=(fr:string,en:string)=>both?fr+" / "+en:sheetLang==="fr"?fr:en;
+ const deptName=(sheetLang==="fr"?dept?.fr:dept?.en)??p.department;
+ const floorName=both?[...new Set([floor?.fr,floor?.en??place?.floor].filter(Boolean))].join(" / "):(sheetLang==="fr"?floor?.fr:floor?.en)??place?.floor;
+ const facts=()=>downloadCsv({title:p.code,file:(sheet==="poster"?"poster-":"door-card-")+p.code,head:[],rows:[...(sheetLang==="en"?[]:[["Français",p.nameFr]]),...(sheetLang==="fr"?[]:[["English",p.nameEn]]),[label("Département","Department"),deptName||"—"],
+  [label("Bloc","Block"),place?.block||"—"],[label("Étage","Floor"),floorName||"—"],[label("Porte","Door"),place?.door||"—"],
+  ...(sheet==="card"?[[label("Médecin","Doctor"),staff("DOCTOR")],[label("Infirmier(e)","Nurse"),staff("NURSE")]]:[])]});
+ return <PrintPreview title={sheet==="poster"?t.posterSheet:t.doorCard} paper={sheet==="poster"?"A4":"A5"} t={w} onClose={onClose} onPrint={()=>printer.current?.(sheet)} onExport={facts} language={{value:sheetLang,set:setSheetLang}}
   record={{documentType:sheet==="poster"?"CHECKIN_POSTER":"DOOR_CARD",documentRef:"point:"+p.pointId,title:sheet==="poster"?"Affiche d’enregistrement / Check-in wall poster":"Carte de porte / Door card"}}>
   {origin===undefined?<p className="g" role="status">{t.loading}</p>
    :!url?<p className="g" role="status">{t.noOrigin}</p>
-   :<div className={sheet==="poster"?"rc-only-poster":"rc-only-card"}><PointPosters drawn onPrintReady={print=>{printer.current=print;}} point={{...p,department:dept?.en??p.department,block:place?.block??null,floor:floor?.en??place?.floor??null,floorFr:floor?.fr??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
+   :<div className={sheet==="poster"?"rc-only-poster":"rc-only-card"}><PointPosters drawn only={sheetLang==="both"?undefined:sheetLang} onPrintReady={print=>{printer.current=print;}} point={{...p,department:deptName,block:place?.block??null,floor:floor?.en??place?.floor??null,floorFr:floor?.fr??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
  </PrintPreview>;
 }
 /** The point's waiting room screen (/queue-display?point=<id>) and its patient phone page (/check-in?point=<QR token>). */
@@ -564,8 +577,9 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
 function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<void>;lang:Lang}){
  const t=TEXT[lang];
  const profile=useFacilityProfile() as {values?:{hospitalName?:string|null}}|undefined;
+ const {phonePointPicker}=usePlaceLists();   // m01.reception.phonePointPicker: the drawing has only the phone, showing the first open point
  const [pick,setPick]=useState("");
- const [shown,setShown]=useState<Lang>("en");   // the drawn phone opens in English; its button says Français
+ const [shown,setShown]=useState<Lang>("en");  // the drawn phone opens in English; its button says Français
  if(state.kind!=="ready")return <section className="cx-card"><Problem text={state.kind==="loading"?t.loading:state.kind==="failed"?t.failed:t.denied} retry={state.kind==="failed"?()=>void retry():undefined} t={t}/></section>;
  const usable=state.points.filter(p=>p.active&&pointLinks(p,shown).phone);
  const point=usable.find(p=>p.pointId===pick)??usable[0];
@@ -573,7 +587,7 @@ function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<vo
  const link=point?pointLinks(point,shown).phone:null,phone=link?link+"&view=patient":null;
  const other:Lang=shown==="en"?"fr":"en";
  return <>
-  {usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select className="in" value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
+  {phonePointPicker&&usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select className="in" value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
    {usable.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></label>}
   <div className="rc-phone" data-reception-phone>
    <div className="cx-row between"><b>{profile?.values?.hospitalName||"—"}</b>

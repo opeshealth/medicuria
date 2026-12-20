@@ -67,7 +67,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
    {r.status==="DRAFT"&&<><Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/edit"} data-stock-edit><Pencil aria-hidden="true"/>{t.editDraft}</Link>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void submit()} data-stock-submit><Send aria-hidden="true"/>{t.submit}</button></>}
    {r.status==="HEAD_APPROVAL"&&isHead&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setWhy("");setView("head");}}><Check aria-hidden="true"/>{t.headTitle}</button>}
-   {canReceive&&<button type="button" className={cx("button-primary",css.btn)} onClick={openReceipt}><Check aria-hidden="true"/>{t.confirmReceipt}</button>}
+   {canReceive&&<button type="button" className={cx("button-primary",css.btn)} onClick={openReceipt} data-stock-receipt-open><Check aria-hidden="true"/>{t.confirmReceipt}</button>}
    <Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/new?from="+r.requestNo}><RotateCcw aria-hidden="true"/>{t.reorder}</Link>
    <Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/print"}><Printer aria-hidden="true"/>{t.print}</Link>
    {canCancel&&<button type="button" className={cx("button-danger",css.btn)} onClick={()=>{setWhy("");setView("cancel");}}><X aria-hidden="true"/>{t.cancelRequest}</button>}
@@ -89,9 +89,9 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
    {r.lines.filter(l=>l.quantityIssued>0).map(l=><div key={l.lineNo} className={css.item}>
     <span className={css.itemMain}><b>{l.title}</b><span className={css.cellSub}>{t.issuedNotReceived(l.quantityIssued,l.unit??"")}</span></span>
     <input className={cx(css.input,css.qty)} type="number" min={0} max={l.quantityIssued} step={1} inputMode="numeric" value={got[l.lineNo]??""}
-     onChange={e=>setGot(g=>({...g,[l.lineNo]:e.target.value}))} aria-label={t.receivedOf(l.title)}/>
+     onChange={e=>setGot(g=>({...g,[l.lineNo]:e.target.value}))} aria-label={t.receivedOf(l.title)} data-stock-receive-qty/>
    </div>)}
-   <label className={css.field}>{t.shortReason}<textarea className={cx(css.input,css.textarea)} rows={2} maxLength={500} value={shortReason} onChange={e=>setShortReason(e.target.value)}/></label>
+   <label className={css.field}>{t.shortReason}<textarea className={cx(css.input,css.textarea)} rows={2} maxLength={500} value={shortReason} onChange={e=>setShortReason(e.target.value)} data-stock-receive-note/></label>
    <div className={css.bar}>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void receive()} data-stock-receive><Check aria-hidden="true"/>{t.recordReceipt}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("detail")}><ArrowLeft aria-hidden="true"/>{t.notYetBtn}</button>

@@ -536,6 +536,11 @@ extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],
  return null;
 }});
 // ===== proxy slot reception print record and M37 sent end =====
+// ===== proxy slot M37 read state and history begin =====
+// Notifications page and bell: mark own messages read (POST {itemIds}, never an acknowledgement) and read what happened to one own message.
+extraPost.push(/^connectors\/M37\/inbox\/read$/);
+extraGet.push(new RegExp("^connectors/M37/"+uuid+"/history$"));
+// ===== proxy slot M37 read state and history end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

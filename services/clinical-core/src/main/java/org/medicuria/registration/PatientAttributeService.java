@@ -25,6 +25,25 @@ public final class PatientAttributeService {
  public static final int MAX_SEARCH_RESULTS=20;
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:-]{1,120}$"),REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final List<String> ADDRESS_FIELDS=List.of("line1","line2","locality","region","postalCode","country");
+ /** The patient's own contact, not the next of kin's or guardian's, by the words of the governed code (the reception desk uses the same words). */
+ private static final String OWN_CONTACT="t.code !~* '(kin|proche|next|emergency|urgence|guardian|tuteur)'";
+ /** A name reduced to lower-case words without accents, computed by the database for both sides of the comparison. */
+ private static String nameKey(String expression){
+  return "btrim(regexp_replace(lower(regexp_replace(normalize("+expression+",NFKD),'[\\u0300-\\u036f]','','g')),'[^[:alnum:]]+',' ','g'))";
+ }
+ /**
+  * Setting m01.registration.defaultAttributeCodes: the codes offered to a new hospital, in the order of the drawn registration form.
+  * They are NEVER written by themselves. {@link #proposeDefaults} proposes them for an administrator and a different person approves
+  * each one, like any other code; the hospital can refuse or retire them and add its own.
+  */
+ private record DefaultCode(String kind,String code,String labelEn,String labelFr){}
+ private static final List<DefaultCode> INSTALL_DEFAULT_CODES=List.of(
+  new DefaultCode("IDENTIFIER_SYSTEM","NATIONAL_ID","National ID card","Carte nationale d’identité"),
+  new DefaultCode("IDENTIFIER_SYSTEM","PASSPORT","Passport","Passeport"),
+  new DefaultCode("IDENTIFIER_SYSTEM","BIRTH_CERTIFICATE","Birth certificate","Acte de naissance"),
+  new DefaultCode("IDENTIFIER_SYSTEM","INSURANCE_CARD","Insurance card","Carte d’assurance"),
+  new DefaultCode("CONTACT_USE","PHONE","Phone","Téléphone"),
+  new DefaultCode("CONTACT_USE","NEXT_OF_KIN_PHONE","Next of kin phone","Téléphone du proche"));
  public record Added(UUID attributeId,boolean replayed){}
  public record CodeResult(UUID codeId,String status,boolean replayed){}
  private final RegistrationJdbc.Connections connections;private final PatientAttributeKeys keys;private final int searchesPerMinute;
@@ -232,8 +251,9 @@ public final class PatientAttributeService {
   if(a==null||Set.of(READ,WRITE,CODE_PROPOSE,CODE_DECIDE).stream().noneMatch(a.capabilities()::contains))throw no("permission_denied");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT code_id,code_kind,code,label_en,label_fr,issuer_required,status FROM patient_attribute_codes WHERE status IN ('PROPOSED','ACTIVE') ORDER BY code_kind,code LIMIT 500")){
-    bind(s);try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("codeId",r.getString(1));m.put("codeKind",r.getString(2));m.put("code",r.getString(3));m.put("labelEn",r.getString(4));m.put("labelFr",r.getString(5));m.put("issuerRequired",r.getBoolean(6));m.put("status",r.getString(7));out.add(m);}}
+   try(PreparedStatement s=c.prepareStatement("SELECT code_id,code_kind,code,label_en,label_fr,issuer_required,status FROM patient_attribute_codes WHERE status IN ('PROPOSED','ACTIVE') ORDER BY code_kind,array_position(?,code) NULLS LAST,code LIMIT 500")){
+    // The usual documents first, as the registration form lists them, then the hospital's own codes.
+    s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("text",INSTALL_DEFAULT_CODES.stream().map(DefaultCode::code).toArray()));try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("codeId",r.getString(1));m.put("codeKind",r.getString(2));m.put("code",r.getString(3));m.put("labelEn",r.getString(4));m.put("labelFr",r.getString(5));m.put("issuerRequired",r.getBoolean(6));m.put("status",r.getString(7));out.add(m);}}
    }
    return out;
   });
@@ -249,6 +269,33 @@ public final class PatientAttributeService {
     exec(c,"INSERT INTO patient_attribute_codes(tenant_id,facility_id,code_id,code_kind,code,label_en,label_fr,issuer_required,status,proposed_by,proposed_at,propose_reason,propose_command) VALUES(?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?)",a.tenantId(),a.facilityId(),id,kind,code,en,fr,issuerRequired,a.actorId(),now,why,command);
     return new CodeResult(id,"PROPOSED",false);
    }catch(SQLException e){if("23505".equals(e.getSQLState()))throw no("conflict");throw e;}
+  });
+ }
+ /**
+  * Proposes the installation default codes this hospital has never had. Each becomes an ordinary PROPOSED row (who, when, why) that a DIFFERENT
+  * person must approve with {@link #decide}; nothing becomes active here. A code the hospital already proposed, approved, refused or retired is left
+  * alone, so pressing twice, or a retry after a lost reply, proposes nothing twice. Returns the codes that wait because of this command.
+  */
+ public List<Map<String,Object>> proposeDefaults(TrustedAccessContext a,UUID command,String reasonCode,Instant now){
+  need(a,CODE_PROPOSE);String why=reason(reasonCode);if(command==null)throw no("invalid_value");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){bind(s,"m01-default-codes|"+a.tenantId()+"|"+a.facilityId());s.execute();}
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(DefaultCode d:INSTALL_DEFAULT_CODES){
+    // One command per code, derived from the caller's: the unique propose_command then recognises the retry.
+    UUID own=UUID.nameUUIDFromBytes((command+"|"+d.kind()+"|"+d.code()).getBytes(StandardCharsets.UTF_8));UUID id=null;boolean known=false;
+    try(PreparedStatement s=c.prepareStatement("SELECT code_id,propose_command,status FROM patient_attribute_codes WHERE code_kind=? AND code=?")){
+     bind(s,d.kind(),d.code());
+     try(ResultSet r=s.executeQuery()){while(r.next()){known=true;if(own.equals(r.getObject(2,UUID.class))&&"PROPOSED".equals(r.getString(3)))id=r.getObject(1,UUID.class);}}
+    }
+    if(!known){
+     id=UUID.randomUUID();
+     exec(c,"INSERT INTO patient_attribute_codes(tenant_id,facility_id,code_id,code_kind,code,label_en,label_fr,issuer_required,status,proposed_by,proposed_at,propose_reason,propose_command) VALUES(?,?,?,?,?,?,?,false,'PROPOSED',?,?,?,?)",
+      a.tenantId(),a.facilityId(),id,d.kind(),d.code(),d.labelEn(),d.labelFr(),a.actorId(),now,why,own);
+    }
+    if(id!=null){Map<String,Object> m=new LinkedHashMap<>();m.put("codeId",id.toString());m.put("codeKind",d.kind());m.put("code",d.code());out.add(m);}
+   }
+   return out;
   });
  }
  public CodeResult decide(TrustedAccessContext a,UUID command,UUID codeId,boolean approve,String reasonCode,Instant now){
@@ -321,6 +368,110 @@ public final class PatientAttributeService {
   if(refusal[0]!=null)throw no(refusal[0]);
   return out;
  }
+ /**
+  * Search by name alone, as the drawn Patients page and the drawn duplicate check need: every word typed must be in the name, in any order, whatever
+  * the case or the accents. The same name (same words) comes first with basis SAME_NAME, the others follow as NAME_CONTAINS. Reads the recorded
+  * demographics of the caller's facility, so it also finds patients without a date of birth, who are never in the keyed index. Same capability,
+  * rate limit and audit as the other modes; the text typed is not stored.
+  */
+ public List<Map<String,Object>> searchByName(TrustedAccessContext a,String name,Instant now){
+  if(name==null||name.length()>200||name.codePoints().filter(Character::isLetterOrDigit).count()<2||name.chars().anyMatch(Character::isISOControl))throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   String words="(SELECT array_agg(w ORDER BY w) FROM unnest(string_to_array(%s,' ')) w)";
+   try(PreparedStatement s=c.prepareStatement("WITH q AS MATERIALIZED (SELECT "+nameKey("?::text")+" AS k), "+
+    "n AS (SELECT d.tenant_id,d.patient_id,"+nameKey("d.legal_name")+" AS k FROM patient_registration_demographics d WHERE d.tenant_id=? AND d.facility_id=? AND d.legal_name IS NOT NULL) "+
+    "SELECT m.patient_id,m.identity_status,m.revision,"+words.formatted("n.k")+"="+words.formatted("q.k")+" AS same_name FROM q CROSS JOIN n "+
+    "JOIN patient_master_index m ON m.tenant_id=n.tenant_id AND m.patient_id=n.patient_id "+
+    "WHERE m.identity_status<>'MERGED' AND q.k<>'' AND NOT EXISTS(SELECT 1 FROM unnest(string_to_array(q.k,' ')) w WHERE position(w IN n.k)=0) "+
+    "ORDER BY same_name DESC,n.k,m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    bind(s,name,a.tenantId(),a.facilityId());
+    try(ResultSet r=s.executeQuery()){while(r.next())items.add(hit(r,ids,r.getBoolean(4)?"SAME_NAME":"NAME_CONTAINS"));}
+   }
+   return items;
+  });
+ }
+ /** Search by date of birth alone: the facility's patients born that day, by name. Same capability, rate limit and audit as the other modes. */
+ public List<Map<String,Object>> searchByBirthDate(TrustedAccessContext a,LocalDate dob,Instant now){
+  if(dob==null)throw no("invalid_lookup");
+  return searched(a,now,(c,ids)->{
+   List<Map<String,Object>> items=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,m.identity_status,m.revision FROM patient_registration_demographics d "+
+    "JOIN patient_master_index m ON m.tenant_id=d.tenant_id AND m.patient_id=d.patient_id "+
+    "WHERE d.tenant_id=? AND d.facility_id=? AND d.date_of_birth=? AND m.identity_status<>'MERGED' ORDER BY d.legal_name,m.patient_id LIMIT "+MAX_SEARCH_RESULTS)){
+    bind(s,a.tenantId(),a.facilityId(),dob);
+    try(ResultSet r=s.executeQuery()){while(r.next())items.add(hit(r,ids,"BIRTH_DATE"));}
+   }
+   return items;
+  });
+ }
+ /** One search result (patient, state, revision in columns 1 to 3), noted for the audit. */
+ private static Map<String,Object> hit(ResultSet r,List<UUID> ids,String basis)throws SQLException{
+  UUID p=r.getObject(1,UUID.class);ids.add(p);
+  Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",p.toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));m.put("basis",basis);return m;
+ }
+ private String contactValue(TrustedAccessContext a,UUID patient,UUID attribute,String keyId,byte[] envelope){
+  try{Object v=PatientRegistryHttpHandler.parse(LongitudinalEnvelopeCrypto.open(ctx(a,patient,attribute,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,envelope),keys.envelope().resolve(keyId))).get("value");
+   return v instanceof String s&&!s.isBlank()?s:null;
+  }catch(RuntimeException undecryptable){return null;}
+ }
+ /** One phone number the patient had: from when, and who recorded it. */
+ public record PhoneRecord(String value,Instant recordedAt,UUID recordedBy){}
+ /**
+  * The patient's own phone numbers in the order they were recorded, replaced and retired ones included, for the change history. Needs READ; the
+  * read is recorded in the append-only attribute events. A value that cannot be opened is left out.
+  */
+ public List<PhoneRecord> phoneHistory(TrustedAccessContext a,UUID patient,Instant now){
+  need(a,READ);configured();if(patient==null)throw no("invalid_value");
+  return tx(c->{
+   List<PhoneRecord> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.attribute_id,t.envelope_key_id,t.envelope,t.created_at,t.created_by FROM patient_identity_attributes t "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.patient_id=? AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" ORDER BY t.created_at,t.attribute_id LIMIT 200")){
+    bind(s,a.tenantId(),a.facilityId(),patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     String v=contactValue(a,patient,r.getObject(1,UUID.class),r.getString(2),r.getBytes(3));
+     if(v!=null)out.add(new PhoneRecord(v,r.getTimestamp(4).toInstant(),r.getObject(5,UUID.class)));
+    }}
+   }
+   event(c,a,null,patient,null,"READ",null,null,now);
+   return out;
+  });
+ }
+ /**
+  * Other records of the facility with the same phone number as this patient (drawn "Possible duplicates"): ids and state only, never a number.
+  * The numbers are sealed, so the active contacts are opened and compared here, like {@link #searchByPhone}. Needs READ; the read is recorded.
+  */
+ public List<Map<String,Object>> samePhone(TrustedAccessContext a,UUID patient,int limit,Instant now){
+  need(a,READ);configured();if(patient==null)throw no("invalid_value");if(limit<1||limit>MAX_SEARCH_RESULTS)throw no("invalid_limit");
+  return tx(c->{
+   Set<String> own=new HashSet<>();Map<UUID,Map<String,Object>> found=new LinkedHashMap<>();
+   record Other(UUID patient,String status,long revision,String digits){}
+   List<Other> others=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision FROM patient_identity_attributes t "+
+    "JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND m.identity_status<>'MERGED' "+
+    "ORDER BY (t.patient_id=?) DESC,t.created_at DESC,t.attribute_id LIMIT 20000")){
+    bind(s,a.tenantId(),a.facilityId(),patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     UUID p=r.getObject(1,UUID.class);
+     // The patient's own rows come first: without a number there is nothing to compare.
+     if(!p.equals(patient)&&own.isEmpty())break;
+     String digits=digitsOf(contactValue(a,p,r.getObject(2,UUID.class),r.getString(3),r.getBytes(4)));
+     if(digits.length()<6)continue;
+     if(p.equals(patient))own.add(digits);else others.add(new Other(p,r.getString(5),r.getLong(6),digits));
+    }}
+   }
+   for(Other o:others){
+    if(found.size()>=limit)break;
+    if(own.stream().anyMatch(n->samePhoneDigits(n,o.digits())))found.computeIfAbsent(o.patient(),p->{Map<String,Object> m=new LinkedHashMap<>();
+     m.put("patientId",p.toString());m.put("candidateRevision",o.revision());m.put("identityStatus",o.status());m.put("basis","SAME_PHONE");return m;});
+   }
+   if(!own.isEmpty())event(c,a,null,patient,null,"READ",null,null,now);
+   return new ArrayList<>(found.values());
+  });
+ }
+ /** The same number, also when one of the two carries the country code (9 digits or more in common at the end). */
+ private static boolean samePhoneDigits(String x,String y){return x.equals(y)||x.length()>=9&&y.endsWith(x)||y.length()>=9&&x.endsWith(y);}
  private static String digitsOf(String v){
   if(v==null)return "";
   StringBuilder b=new StringBuilder();
@@ -342,7 +493,7 @@ public final class PatientAttributeService {
    List<Map<String,Object>> items=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope,m.identity_status,m.revision "+
     "FROM patient_identity_attributes t JOIN patient_master_index m ON m.tenant_id=t.tenant_id AND m.patient_id=t.patient_id "+
-    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND m.identity_status<>'MERGED' "+
+    "WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND m.identity_status<>'MERGED' "+
     "ORDER BY t.created_at DESC,t.attribute_id LIMIT 20000")){
     bind(s,a.tenantId(),a.facilityId());
     try(ResultSet r=s.executeQuery()){while(r.next()&&items.size()<MAX_SEARCH_RESULTS){
@@ -375,7 +526,7 @@ public final class PatientAttributeService {
   return tx(c->{
    // DISTINCT ON keeps the newest active contact per patient; the patient index V031 covers the lookup.
    try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (t.patient_id) t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope "+
-    "FROM patient_identity_attributes t WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND t.patient_id=ANY(?) "+
+    "FROM patient_identity_attributes t WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND "+OWN_CONTACT+" AND t.patient_id=ANY(?) "+
     "ORDER BY t.patient_id,t.created_at DESC,t.attribute_id DESC")){
     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
     s.setArray(3,c.createArrayOf("uuid",patients.toArray()));

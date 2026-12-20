@@ -12,7 +12,9 @@ import {webOrigin} from "../consultation-bff.mjs";
 const BASE="/api/v1/triage/consultation-arrivals";
 /** Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival (clinical-core ReceptionQueueHttpHandler). */
 const DESK_QUEUE="/api/v1/triage/reception-queue";
-const REFUSALS=["command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","already_arrived","invalid_request","constraint_violation","answer_required","self_check_in_not_configured"];
+const REFUSALS=["command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","already_arrived","invalid_request","constraint_violation","answer_required","self_check_in_not_configured",
+ // V1157: an appointment marked Arrived becoming an arrival.
+ "point_required","appointment_not_arrived","appointment_not_today"];
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
 
@@ -30,6 +32,9 @@ export function staffUpstream(method,segments,query){
   return !query&&lower(b)?DESK_QUEUE+"/"+b:null;
  }
  if(query)return null;
+ // V1157: the arrival settings (administrators), and an appointment marked Arrived that becomes an arrival.
+ if(a==="settings")return b===undefined?BASE+"/settings":null;
+ if(a==="from-appointment")return method==="POST"&&b===undefined?BASE+"/from-appointment":null;
  if(a==="questions"){
   if(b===undefined)return BASE+"/questions";
   return method==="POST"&&lower(b)?BASE+"/questions/"+b:null;

@@ -65,6 +65,53 @@ final class NotificationInboxPgTest {
   assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id IN (?,?,?)",Integer.class,waiting,theirs,escalated));
   s.acknowledge(as(doctor,"m37:acknowledge"),escalated);   // unchanged: an accountable holder may take an escalated message
  }
+ private void severity(UUID item,String word){admin().update("UPDATE medicuria_operations.items SET fields=jsonb_set(fields,'{severity}',to_jsonb(?::text)) WHERE id=?",word,item);}
+ private void overdue(UUID item){admin().update("UPDATE medicuria_operations.notification_jobs SET delivered_at=now()-interval '2 hours',ack_deadline_at=now()-interval '1 hour' WHERE item_id=?",item);}
+ private String state(UUID item){return admin().queryForObject("SELECT state FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,item);}
+ /** V1278: reading is not acknowledging. A critical alert that was read stays open and is still escalated; a routine message that was read is not. */
+ @Test void markingReadNeverAcknowledges(){
+  var s=service();var me=as(doctor,"m37:inbox");
+  UUID critical=message("staff:"+doctor,"DELIVERED",5,facility),routine=message("staff:"+doctor,"DELIVERED",4,facility),unread=message("staff:"+doctor,"DELIVERED",3,facility),theirs=message("staff:"+colleague,"DELIVERED",2,facility);
+  severity(critical,"CRITICAL");severity(routine,"MEDIUM");severity(unread,"MEDIUM");
+  assertEquals(Set.of(critical,routine),new HashSet<>(s.markRead(me,List.of(critical,routine,theirs,UUID.randomUUID()))));
+  s.markRead(me,List.of(critical));
+  assertEquals("DELIVERED",state(critical));assertEquals("DELIVERED",state(routine));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action='M37_READ'",Integer.class,critical));
+  assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_reads WHERE item_id=?",Integer.class,theirs));
+  var row=s.inbox(me,null,null,1,critical).getFirst();
+  assertNotNull(row.get("read_at"));assertEquals(true,row.get("actionRequired"));assertEquals(true,row.get("noteRequired"));
+  var plain=s.inbox(me,null,null,1,routine).getFirst();assertEquals(false,plain.get("actionRequired"));assertEquals(false,plain.get("noteRequired"));
+  assertNull(s.inbox(me,null,null,1,unread).getFirst().get("read_at"));
+  for(UUID id:List.of(critical,routine,unread))overdue(id);
+  assertEquals(2,s.escalateOverdue(as(sender,"m37:escalate"),100));
+  assertEquals("ESCALATED",state(critical));assertEquals("DELIVERED",state(routine));assertEquals("ESCALATED",state(unread));
+  refused("invalid_read_request",()->s.markRead(me,List.of()));refused("capability_denied",()->s.markRead(as(doctor,"m37:read"),List.of(critical)));
+  assertThrows(RuntimeException.class,()->admin().update("DELETE FROM medicuria_operations.notification_reads WHERE item_id=?",critical));
+ }
+ /** V1278: the note and the time are kept with the acknowledgement, shown in the history, and never changed afterwards. */
+ @Test void theAcknowledgementKeepsItsNoteAndHistory(){
+  var s=service();var me=as(doctor,"m37:inbox");
+  UUID critical=message("staff:"+doctor,"DELIVERED",5,facility),quiet=message("staff:"+doctor,"DELIVERED",4,facility);
+  severity(critical,"CRITICAL");severity(quiet,"CRITICAL");overdue(critical);
+  refused("acknowledgement_note_required",()->s.acknowledge(me,critical," "));
+  refused("invalid_acknowledgement_note",()->s.acknowledge(me,critical,"x".repeat(501)));
+  s.markRead(me,List.of(critical));s.acknowledge(me,critical," Called the ward ");
+  var row=s.inbox(me,null,null,1,critical).getFirst();
+  assertEquals("Called the ward",row.get("acknowledgement_note"));assertEquals(doctor,row.get("acknowledged_by"));assertNotNull(row.get("acknowledged_at"));
+  var history=s.history(me,critical);
+  assertEquals(List.of("RAISED","DELIVERED","READ","ACKNOWLEDGED"),history.stream().sorted(Comparator.comparingInt(r->List.of("RAISED","DELIVERED","READ","ACKNOWLEDGED").indexOf(r.get("event")))).map(r->r.get("event")).toList());
+  assertEquals("Called the ward",history.getLast().get("note"));assertEquals(doctor.toString(),history.getLast().get("actor_ref"));
+  assertTrue(history.stream().anyMatch(r->"DELIVERED".equals(r.get("event"))&&doctor.toString().equals(r.get("to_ref"))));
+  refused("not_found",()->s.history(as(colleague,"m37:inbox"),critical));
+  assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.notification_jobs SET acknowledgement_note='changed' WHERE item_id=?",critical));
+  // ALWAYS: refused from a screen without a note too, in the service and in PostgreSQL. FORM (default) accepts it.
+  assertEquals(1,s.putCriticalNote(as(sender,"m37:approve"),"ALWAYS",0));
+  refused("acknowledgement_note_required",()->s.acknowledge(me,quiet));
+  assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.notification_jobs SET state='ACKNOWLEDGED' WHERE item_id=?",quiet));
+  refused("stale_revision",()->s.putCriticalNote(as(sender,"m37:approve"),"FORM",0));refused("invalid_settings",()->s.putCriticalNote(as(sender,"m37:approve"),"NEVER",1));
+  assertEquals(2,s.putCriticalNote(as(sender,"m37:approve"),"FORM",1));s.acknowledge(me,quiet);
+  assertNull(s.inbox(me,null,null,1,quiet).getFirst().get("acknowledgement_note"));
+ }
  /** The Sent list: only what the signed-in person sent, newest first, with the inbox cursor rules and the recipient shown. */
  @Test void eachPersonSeesOnlyWhatTheySent(){
   var s=service();

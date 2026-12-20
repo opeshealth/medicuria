@@ -6,6 +6,7 @@ import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {selfAnswers,type SelfQuestion} from "../../lib/consultation/arrivals.mjs";
+import {ticketNo} from "../../lib/consultation/ticket-no";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./check-in.module.css";
 
@@ -13,7 +14,9 @@ type Lang="en"|"fr";
 type PointInfo={nameEn:string;nameFr:string;department:string;active:boolean;questions:SelfQuestion[]};
 type Ticket={queueNumber:number;serviceDay:string;pointNameEn:string;pointNameFr:string;state:"AWAITING_IDENTITY"|"REGISTERED"|"CANCELLED";queueState:string|null;
  /** V490: the door the holder was called to and when, once staff call this ticket (null before). */
- door?:string|null;calledAt?:string|null};
+ door?:string|null;calledAt?:string|null;
+ /** V1157: the point's block and floor in the hospital's own words, and whether the cashier comes first. Absent on an older server. */
+ blockEn?:string|null;blockFr?:string|null;floorEn?:string|null;floorFr?:string|null;paymentState?:"AWAITING_PAYMENT"|null};
 type Reply<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 const BASE="/api/check-in/self";
 
@@ -32,7 +35,7 @@ const TEXT={
   nameMissing:"Enter your name.",answerMissing:"Answer every question marked with *.",phoneBad:"Enter the phone number with digits only.",
   ticket:"Your queue number",point:"Consultation point",status:"Status",keep:"Keep this screen open. You will be called by this number.",
   AWAITING_IDENTITY:"Registered. Go to reception: staff confirm who you are, then you join the queue.",AWAITING_PAYMENT:"Please go to the cashier, then wait to be called.",REGISTERED:"Registered. You are in the queue process.",CANCELLED:"This ticket was cancelled. Ask at reception.",
-  WAITING:"Waiting to be called",CALLED:"Called: go now to the consultation point",calledTo:"Called: go now to Door {door}",IN_CONSULTATION:"Consultation started",COMPLETED:"Consultation finished",REMOVED:"No longer in the queue. Ask at reception.",
+  WAITING:"Waiting to be called",CALLED:"Called: go now to the consultation point",calledTo:"Called: go now to {place}",block:"Block",door:"Door",IN_CONSULTATION:"Consultation started",COMPLETED:"Consultation finished",REMOVED:"No longer in the queue. Ask at reception.",
   refresh:"Refresh",print:"Print my ticket",again:"Register another person",
   notConfigured:"Self-registration is not available here yet. Go to reception or triage and say which point you scanned. You have not been registered.",
   closed:"This point is closed. Ask at reception. You have not been registered.",
@@ -45,7 +48,7 @@ const TEXT={
   nameMissing:"Saisissez votre nom.",answerMissing:"Répondez à chaque question marquée d’un *.",phoneBad:"Saisissez le numéro avec des chiffres uniquement.",
   ticket:"Votre numéro de passage",point:"Point de consultation",status:"État",keep:"Gardez cet écran ouvert. Vous serez appelé par ce numéro.",
   AWAITING_IDENTITY:"Enregistré. Allez à l’accueil : on confirme votre identité, puis vous rejoignez la file.",AWAITING_PAYMENT:"Passez à la caisse, puis attendez d’être appelé.",REGISTERED:"Enregistré. Vous êtes dans le circuit de la file.",CANCELLED:"Ce ticket a été annulé. Adressez-vous à l’accueil.",
-  WAITING:"En attente d’appel",CALLED:"Appelé : allez maintenant au point de consultation",calledTo:"Appelé : allez maintenant à Porte {door}",IN_CONSULTATION:"Consultation commencée",COMPLETED:"Consultation terminée",REMOVED:"Plus dans la file. Adressez-vous à l’accueil.",
+  WAITING:"En attente d’appel",CALLED:"Appelé : allez maintenant au point de consultation",calledTo:"Appelé : allez maintenant à {place}",block:"Bloc",door:"Porte",IN_CONSULTATION:"Consultation commencée",COMPLETED:"Consultation terminée",REMOVED:"Plus dans la file. Adressez-vous à l’accueil.",
   refresh:"Actualiser",print:"Imprimer mon ticket",again:"Enregistrer une autre personne",
   notConfigured:"L’auto-enregistrement n’est pas encore disponible ici. Allez à l’accueil ou au triage et indiquez le point scanné. Vous n’êtes pas enregistré.",
   closed:"Ce point est fermé. Adressez-vous à l’accueil. Vous n’êtes pas enregistré.",
@@ -62,8 +65,6 @@ function stored(token:string):{commandId:string;done:boolean}|null{
   return v&&typeof v.commandId==="string"&&v.day===new Date().toDateString()?{commandId:v.commandId,done:v.done===true}:null;}catch{return null;}
 }
 function keep(token:string,commandId:string,done:boolean){try{window.localStorage.setItem(receiptKey(token),JSON.stringify({commandId,done,day:new Date().toDateString()}));}catch{/* private mode: the ticket stays on screen */}}
-/** The number as drawn on the ticket, the reception lists and the waiting room screen: G-012 (reception-kit ticketNo; not imported, this page is public). */
-const ticketNo=(n:number)=>"G-"+String(n).padStart(3,"0");
 function forget(token:string){try{window.localStorage.removeItem(receiptKey(token));}catch{/* nothing kept */}}
 
 /** patientView: drawn inside reception's Patient phone frame, with the drawing's bare form and ticket; the public page keeps its hints and links. */
@@ -157,7 +158,10 @@ function TicketView({lang,receipt,patientView,onAgain}:{lang:Lang;receipt:string
  const print=<button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-sm" aria-hidden="true"/>{t.print}</button>;
  // The door shows only while the ticket is called; a door label is plain text from the hospital's point set-up.
  const door=ticket?.queueState==="CALLED"&&typeof ticket.door==="string"&&ticket.door.trim()?ticket.door.trim():null;
- const live=door?t.calledTo.replace("{door}",door):ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
+ // Where to go, as drawn: Block A · Ground floor · Door 3. A part the hospital has not set is left out; in French the floor follows in lower case.
+ const block=lang==="fr"?ticket?.blockFr:ticket?.blockEn,storey=lang==="fr"?ticket?.floorFr:ticket?.floorEn;
+ const place=door?[block&&t.block+" "+block,storey&&(lang==="fr"&&block?storey.charAt(0).toLowerCase()+storey.slice(1):storey),t.door+" "+door].filter(Boolean).join(" · "):"";
+ const live=door?t.calledTo.replace("{place}",()=>place):ticket?.paymentState==="AWAITING_PAYMENT"?t.AWAITING_PAYMENT:ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
  const calledTime=door&&ticket?.calledAt&&!Number.isNaN(Date.parse(ticket.calledAt))?showTime(ticket.calledAt):null;
  // The drawn ticket: the number, the point, one status note, the keep-open line and two buttons. The status still refreshes every 15 seconds.
  if(patientView)return <div className={styles.phoneTicket}>

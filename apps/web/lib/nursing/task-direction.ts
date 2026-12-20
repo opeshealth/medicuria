@@ -153,6 +153,8 @@ export const REFUSALS:Record<string,{en:string;fr:string}>={
  already_accepted:{en:"This task was already accepted.",fr:"Cette tâche a déjà été acceptée."},
  assignee_not_on_shift:{en:"This nurse is not on a published shift now or at the due time. Choose a nurse on the roster.",fr:"Cet infirmier n’est pas de service maintenant ni à l’échéance. Choisissez un infirmier inscrit au planning."},
  not_assignee:{en:"Only the nurse the task is assigned to can do this.",fr:"Seul l’infirmier à qui la tâche est attribuée peut le faire."},
+ not_desk_task:{en:"Reception can only work on its own department tasks, not on nursing care.",fr:"L’accueil ne peut traiter que les tâches de son propre service, pas les soins infirmiers."},
+ not_on_shift:{en:"You are not on a published shift now, so the task was not changed. Ask for your shift to be published.",fr:"Vous n’êtes pas de service au planning publié en ce moment ; la tâche n’a pas été modifiée. Demandez la publication de votre garde."},
  no_active_policy:{en:"This task category is not active. Choose another category.",fr:"Cette catégorie de tâche n’est pas active. Choisissez-en une autre."},
  invalid_ward:{en:"This ward is not known to the hospital.",fr:"Ce service n’est pas connu de l’hôpital."},
  invalid_dose_reference:{en:"A listed dose does not belong to this patient. Reload the medication chart.",fr:"Une dose listée n’appartient pas à ce patient. Rechargez le plan d’administration."},

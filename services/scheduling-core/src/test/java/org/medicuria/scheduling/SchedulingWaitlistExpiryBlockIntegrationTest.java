@@ -53,26 +53,37 @@ class SchedulingWaitlistExpiryBlockIntegrationTest{
  }
  private UUID wait(UUID res,Integer prio,Instant from,Instant until){return id(store.waitlist(actor("m02:waitlist"),key(),new Wait(PATIENT,proof(),res,prio,from,until)));}
 
- @Test void offerExpiryBlocksAcceptReleasesOnlyAfterExpiryAndIsAudited()throws Exception{
+ @Test void offerExpiryBlocksAcceptAndStaffEndTheOfferAsExpiredOnce()throws Exception{
   UUID res=resource(),s=slot(res,3600);UUID w=wait(res,2,null,null);
   assertEquals((short)2,admin.queryForObject("SELECT priority FROM medicuria_schedule.waitlist WHERE id=?",Short.class,w));
   var o=actor("m02:offer");
   code("invalid_offer_expiry",()->store.offer(o,key(),w,new Offer(1,s,future(-5))));
   code("invalid_offer_expiry",()->store.offer(o,key(),w,new Offer(1,s,future(40L*86400))));
   assertEquals(200,store.offer(o,key(),w,new Offer(1,s,future(2))).status());
-  code("offer_not_expired",()->store.expireOffer(o,key(),w,new Version(2)));
   code("permission_denied",()->store.expireOffer(actor("m02:read"),key(),w,new Version(2)));
   Thread.sleep(2500);
   code("offer_expired",()->store.accept(actor("m02:waitlist_accept"),key(),w,new Version(2)));
   code("stale_version",()->store.expireOffer(o,key(),w,new Version(1)));
   code("not_found",()->store.expireOffer(stranger("m02:offer"),key(),w,new Version(2)));
-  var r=store.expireOffer(o,key(),w,new Version(2));
-  assertEquals("WAITING",body(r).get("status"));
-  assertNull(admin.queryForObject("SELECT offered_slot_id FROM medicuria_schedule.waitlist WHERE id=?",UUID.class,w));
+  UUID k=key();
+  assertEquals("EXPIRED",body(store.expireOffer(o,k,w,new Version(2))).get("status"));
+  assertEquals("EXPIRED",body(store.expireOffer(o,k,w,new Version(2))).get("status"),"a retry after a lost reply replays the answer");
+  assertEquals(s,admin.queryForObject("SELECT offered_slot_id FROM medicuria_schedule.waitlist WHERE id=?",UUID.class,w),"the row keeps what was offered");
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE aggregate_id=? AND action='OFFER_EXPIRED'",Long.class,w));
   code("invalid_transition",()->store.expireOffer(o,key(),w,new Version(3)));
-  assertEquals(200,store.offer(o,key(),w,new Offer(3,s)).status(),"the freed slot can be offered again, here without expiry");
-  assertEquals(200,store.accept(actor("m02:waitlist_accept"),key(),w,new Version(4)).status());
+  code("invalid_transition",()->store.offer(o,key(),w,new Offer(3,s)));
+  code("invalid_transition",()->store.cancelWaitlist(actor("m02:waitlist"),key(),w,new Closure(3,"PATIENT_REQUEST")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.waitlist SET status='WAITING',offered_slot_id=NULL,offer_expires_at=NULL,version=version+1 WHERE id=?",w),
+   "the database refuses to reopen an expired entry");
+ }
+ @Test void staffMayEndALiveOfferEarlyAndTheSlotIsFreeAgain(){
+  UUID res=resource(),s=slot(res,3600);UUID w=wait(res,2,null,null),next=wait(res,3,null,null);var o=actor("m02:offer");
+  assertEquals(200,store.offer(o,key(),w,new Offer(1,s,future(86400))).status());
+  code("slot_in_use",()->store.blockSlot(actor("m02:slot_block"),key(),s,new Block(1,"MAINTENANCE")));
+  assertEquals("EXPIRED",body(store.expireOffer(o,key(),w,new Version(2))).get("status"));
+  assertEquals("EXPIRED",store.record(actor("m02:read"),"waitlist",w).get("status"));
+  assertEquals(200,store.offer(o,key(),next,new Offer(1,s)).status(),"the freed slot is offered to the next patient");
+  assertEquals(200,store.accept(actor("m02:waitlist_accept"),key(),next,new Version(2)).status());
  }
  @Test void databaseRefusesEarlyReleaseAndPriorityRewrite()throws Exception{
   UUID res=resource(),s=slot(res,3600);UUID w=wait(res,null,null,null);
