@@ -205,10 +205,58 @@ for s in "${SWAPPABLE[@]}"; do
   [ "$cur" = "$new" ] && echo "unchanged $s" || CHANGED+=("$s")
 done
 echo "to swap: ${CHANGED[*]:-none}"
+# Swap mode (MEDICURIA_SWAP_MODE): "overlap" (default) starts the new container NEXT TO the old one, waits until the new one is
+# healthy, takes the old one off the network, lets in-flight requests drain, then stops it, so callers never see the service gone.
+# Used only where that is safe: the service has a healthcheck, publishes no host port, and is not in NO_OVERLAP (identity keeps
+# sign-in codes and sessions in one process; the workers must never run twice). Everything else, and "recreate" mode, uses the
+# classic --force-recreate (a gap of a few seconds to a minute for that one service).
+SWAP_MODE=${MEDICURIA_SWAP_MODE:-overlap}
+DRAIN=${MEDICURIA_SWAP_DRAIN_SECONDS:-15}
+NO_OVERLAP=" oidc-issuer staff-signin tls-edge m13-feed-relay m07-nutrition-delivery analytics-feed audit-relay ${MEDICURIA_SWAP_NO_OVERLAP:-} "
+can_overlap() {
+  local id=$1 svc=$2
+  [ "$SWAP_MODE" = overlap ] || return 1
+  case "$NO_OVERLAP" in *" $svc "*) return 1 ;; esac
+  [ "$(docker inspect -f '{{if .Config.Healthcheck}}{{len .Config.Healthcheck.Test}}{{else}}0{{end}}' "$id")" != 0 ] || return 1
+  [ "$(docker inspect -f '{{len .HostConfig.PortBindings}}' "$id")" = 0 ] || return 1
+}
+wait_healthy() { # <container id> <seconds>
+  local id=$1 until=$((SECONDS+$2)) st
+  while [ $SECONDS -lt "$until" ]; do
+    st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || echo gone/)
+    case "$st" in running/healthy) return 0 ;; exited/*|dead/*|gone/*|*/unhealthy) return 1 ;; esac
+    sleep 3
+  done
+  return 1
+}
+swap_overlap() { # <service> <old container id>
+  local s=$1 old=$2 new net
+  "${DC[@]}" up -d --no-build --no-deps --no-recreate --scale "$s=2" "$s"
+  new=$("${DC[@]}" ps -q "$s" | grep -v "^${old:0:12}" | head -n1)
+  [ -n "$new" ] || return 1
+  if ! wait_healthy "$new" 600; then
+    echo "new $s container did not become healthy; removing it, the old one keeps serving" >&2
+    docker logs --tail 40 "$new" >&2 || true
+    docker rm -f "$new" >/dev/null || true
+    return 1
+  fi
+  # Off the network first (out of DNS), drain, then stop: the old container never takes a new request after this point.
+  for net in $(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$old"); do
+    docker network disconnect "$net" "$old" || true
+  done
+  sleep "$DRAIN"
+  docker stop -t 30 "$old" >/dev/null && docker rm "$old" >/dev/null
+}
 for s in "${CHANGED[@]}"; do
-  echo "-- swap $s"
   SWAPPED=$((SWAPPED+1))
-  "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s"
+  old=$("${DC[@]}" ps -q "$s" | head -n1)
+  if can_overlap "$old" "$s"; then
+    echo "-- swap $s (overlap: old keeps serving until the new one is healthy)"
+    swap_overlap "$s" "$old" || die "$s: the new container did not become healthy (the old one is still serving)"
+  else
+    echo "-- swap $s (recreate)"
+    "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s"
+  fi
   bash ./readiness.sh --wait 600 "$s" || die "$s did not become ready"
 done
 {

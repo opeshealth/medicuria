@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads billable services from the clinical and pharmacy databases with a read-only login (db/source-authority), by keyset with an overlap,
+ * paced by the governed interval and backing off while nothing is new,
  * stores each once and prices what the hospital's tariff covers. Off unless MEDICURIA_M19_CAPTURE_* is configured and M19 is authorized.
  * Nothing before MEDICURIA_M19_CAPTURE_FROM is billed. Logs counts and codes only.
  */
@@ -23,6 +24,8 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private static final String PREFIX="MEDICURIA_M19_CAPTURE_";
  /** Governed M19 setting: minutes of already-read activity each run reads again (default 15, never less). */
  static final String OVERLAP_SETTING="charge_capture_overlap_minutes";
+ /** Governed M19 settings: seconds between runs while there is new activity (default 10, as fixed in code before) and the longest idle back-off (default 60). */
+ static final String INTERVAL_SETTING="charge_capture_interval_seconds",IDLE_MAX_SETTING="charge_capture_idle_max_seconds";
  private static final int PAGE=500;
  record Source(String kind,boolean pharmacy,String sql){}
  /** Each query returns ref, code, label, patient, encounter, quantity, at. Parameters: two scope ids, then after-time and after-ref. */
@@ -48,6 +51,8 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final ConsultationFeeService fees;
  private ScheduledExecutorService exec;
  private volatile boolean running;
+ /** Current wait between runs, in seconds. Reset to the interval when a run finds work, doubled up to the idle maximum when it does not. */
+ private long delaySeconds=-1;
  // M39: the source connections declare the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
  public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.placements=placements;}
@@ -71,29 +76,54 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   Settings s=Settings.of(System.getenv());
   if(s==null){LOG.warn("m19 automatic charge capture is not configured ({}*): no charge is captured automatically",PREFIX);return;}
   exec=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m19-capture");t.setDaemon(true);return t;});
-  exec.scheduleWithFixedDelay(()->runOnce(s),5,10,TimeUnit.SECONDS);
   running=true;
+  exec.schedule(()->cycle(s),5,TimeUnit.SECONDS);
  }
  @Override public synchronized void stop(){running=false;if(exec!=null)exec.shutdown();}
  @Override public boolean isRunning(){return running;}
 
- void runOnce(Settings s){
-  if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return;
+ /** One run, then the next one is scheduled: soon while there is work, backing off (doubling) while nothing is new. */
+ private void cycle(Settings s){
+  boolean work=true;
+  try{work=runOnce(s);}catch(RuntimeException e){LOG.error("m19 capture run failed: {}",e.getClass().getSimpleName());}
+  long next=10;
+  try{next=nextDelay(s,work);}catch(RuntimeException e){LOG.error("m19 capture pacing settings unreadable: {}",e.getClass().getSimpleName());}
+  if(running)exec.schedule(()->cycle(s),next,TimeUnit.SECONDS);
+ }
+ private long nextDelay(Settings s,boolean work){
+  var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+  long interval=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",INTERVAL_SETTING));
+  long idleMax=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",IDLE_MAX_SETTING));
+  delaySeconds=pace(delaySeconds,work,interval,idleMax);
+  return delaySeconds;
+ }
+ /** Next wait: the interval after work; otherwise double the last wait, never below the interval nor above the idle maximum. */
+ static long pace(long last,boolean work,long interval,long idleMax){
+  long ceiling=Math.max(interval,idleMax);
+  if(work||last<interval)return interval;
+  return Math.min(ceiling,last*2);
+ }
+
+ /** Returns true when the run stored, charged or prepared anything, so the next run comes at the normal interval. */
+ boolean runOnce(Settings s){
+  if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return false;
+  boolean work=false;
   // One failing source never holds back the others, and its cursor stays where it was.
   for(Source source:SOURCES){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
-   try{read(s,source);}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.kind(),e.getClass().getSimpleName());}
+   try{if(read(s,source)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.kind(),e.getClass().getSimpleName());}
   }
-  try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0)LOG.info("m19 capture charged={}",charged);}
+  try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0){work=true;LOG.info("m19 capture charged={}",charged);}}
   catch(RuntimeException e){LOG.error("m19 capture pricing failed: {}",e.getClass().getSimpleName());}
   // The consultation fee is posted and put on a draft invoice at once, so the cashier only issues it and takes the payment.
-  try{int ready=fees.prepare(s.cell(),s.facility(),200);if(ready>0)LOG.info("m19 consultation fees ready={}",ready);}
+  try{int ready=fees.prepare(s.cell(),s.facility(),200);if(ready>0){work=true;LOG.info("m19 consultation fees ready={}",ready);}}
   catch(RuntimeException e){LOG.error("m19 consultation fee preparation failed: {}",e.getClass().getSimpleName());}
   try{names(s);}catch(SQLException|RuntimeException e){LOG.error("m19 capture patient names failed: {}",e.getClass().getSimpleName());}
+  return work;
  }
 
  private Connection source(Settings s,boolean pharmacy)throws SQLException{
-  Connection c=DriverManager.getConnection(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()));
+  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()));
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
@@ -104,13 +134,14 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   }catch(SQLException e){c.close();throw e;}
  }
 
- private void read(Settings s,Source source)throws SQLException{
+ /** Reads one source after its high-water mark (less the overlap) and stores what is not stored yet. Returns how many items were new. */
+ int read(Settings s,Source source)throws SQLException{
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),source.kind()));
   long overlapMinutes=core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",OVERLAP_SETTING));
   Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(Duration.ofMinutes(overlapMinutes));
   if(after.isBefore(s.from()))after=s.from();
-  UUID afterRef=new UUID(0,0);Instant high=null;
+  UUID afterRef=new UUID(0,0);Instant high=null;int stored=0;
   try(Connection c=source(s,source.pharmacy());
       PreparedStatement p=c.prepareStatement(source.sql()+" AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE)){
    while(true){
@@ -119,7 +150,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
     try(ResultSet r=p.executeQuery()){
      while(r.next())page.add(new ChargeCaptureService.Item(source.kind(),r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getBigDecimal(6),r.getTimestamp(7).toInstant()));
     }
-    for(var item:page)capture.record(s.cell(),s.facility(),item);
+    // The overlap window is read again every run: only records not stored yet are inserted (the insert stays ON CONFLICT DO NOTHING).
+    Set<UUID> known=page.isEmpty()?Set.of():capture.known(s.cell(),s.facility(),source.kind(),page.stream().map(ChargeCaptureService.Item::sourceRef).toList());
+    for(var item:page)if(!known.contains(item.sourceRef())&&capture.record(s.cell(),s.facility(),item))stored++;
     if(page.isEmpty())break;
     after=page.getLast().occurredAt();afterRef=page.getLast().sourceRef();high=after;
     if(page.size()<PAGE)break;
@@ -130,6 +163,8 @@ public class ChargeCaptureWorker implements SmartLifecycle {
    core.scoped(actor,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,?) ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",
     s.cell(),s.facility(),source.kind(),done));
   }
+  if(stored>0)LOG.info("m19 capture {} stored={}",source.kind(),stored);
+  return stored;
  }
 
  private void names(Settings s)throws SQLException{

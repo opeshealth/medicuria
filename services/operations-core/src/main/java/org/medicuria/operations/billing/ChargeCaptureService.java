@@ -34,13 +34,25 @@ public class ChargeCaptureService {
    "VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",cell,facility,i.sourceKind(),i.sourceRef(),cut(i.sourceCode(),80),cut(i.sourceLabel(),200),i.patientRef(),i.encounterRef(),i.quantity(),
    java.sql.Timestamp.from(i.occurredAt()))>0);
  }
+ /** Which of these source records of one kind are already stored. Read-only; lets a run skip the overlap it has already stored. */
+ public Set<UUID> known(UUID cell,UUID facility,String kind,List<UUID> refs){
+  if(refs.isEmpty())return Set.of();
+  OperationWorkflow.Actor a=principal(cell,facility);
+  return new HashSet<>(core.scoped(a,()->core.jdbc.queryForList("SELECT source_ref FROM medicuria_operations.m19_billable_items WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_ref=ANY(?::uuid[])",
+   UUID.class,cell,facility,kind,refs.stream().map(UUID::toString).toArray(String[]::new))));
+ }
  private static String cut(String s,int max){return s.length()>max?s.substring(0,max):s;}
 
  /** Tries to charge up to {@code max} unpriced items, the ones not tried for longest first. Returns how many were charged. */
  public int price(UUID cell,UUID facility,int max){
   OperationWorkflow.Actor a=principal(cell,facility);
-  List<Map<String,Object>> items=core.scoped(a,()->core.jdbc.queryForList("SELECT source_kind,source_ref,source_code,patient_ref,encounter_ref,quantity FROM medicuria_operations.m19_billable_items "+
-   "WHERE cell_id=? AND facility_id=? AND status='UNPRICED' ORDER BY tried_at NULLS FIRST,occurred_at LIMIT ?",cell,facility,max));
+  // Governed M19 setting charge_capture_unpriced_retry_minutes (default 5): an item that could not be priced keeps its UNPRICED status and
+  // reason on the cashier's list and is tried again after that pause, instead of on every run. Never-tried items are always taken first.
+  List<Map<String,Object>> items=core.scoped(a,()->{
+   long retry=org.medicuria.operations.FacilitySettings.number(core.jdbc,cell,facility,"M19","charge_capture_unpriced_retry_minutes");
+   return core.jdbc.queryForList("SELECT source_kind,source_ref,source_code,patient_ref,encounter_ref,quantity FROM medicuria_operations.m19_billable_items "+
+    "WHERE cell_id=? AND facility_id=? AND status='UNPRICED' AND (tried_at IS NULL OR tried_at<=clock_timestamp()-make_interval(mins=>?)) ORDER BY tried_at NULLS FIRST,occurred_at LIMIT ?",cell,facility,(int)retry,max);
+  });
   int charged=0;
   for(Map<String,Object> item:items){
    String reason;

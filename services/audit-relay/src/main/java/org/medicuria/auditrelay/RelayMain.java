@@ -27,7 +27,14 @@ public final class RelayMain {
   CellPlacements placements=CellPlacements.from(System::getenv);
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
   DriverManager.setLoginTimeout(10);
-  return ()->DriverManager.getConnection(url,placements.connect(user,password));
+  // Pooled (install setting MEDICURIA_AUDIT_RELAY_DB_POOL_SIZE, default 2): every poll used to open a new connection. The relay sets its scope with
+  // set_config(...,true), which ends with the transaction, and the pool rolls back and resets auto-commit on return.
+  com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
+  h.setPoolName("audit-relay");h.setJdbcUrl(url);h.setDataSourceProperties(placements.connect(user,password));
+  int size=2;try{String raw=System.getenv("MEDICURIA_AUDIT_RELAY_DB_POOL_SIZE");if(raw!=null&&!raw.isBlank())size=Math.max(1,Math.min(10,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){/* default */}
+  h.setMaximumPoolSize(size);h.setMinimumIdle(0);h.setConnectionTimeout(10_000);h.setIdleTimeout(300_000);h.setMaxLifetime(600_000);h.setKeepaliveTime(120_000);h.setInitializationFailTimeout(-1);
+  com.zaxxer.hikari.HikariDataSource pool=new com.zaxxer.hikari.HikariDataSource(h);
+  return pool::getConnection;
  }
  public static void main(String[] args)throws Exception{
   try{System.exit(execute(args));}
@@ -66,7 +73,20 @@ public final class RelayMain {
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(relay.runOnce()));return 0;}
-   case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(relay.runOnce()));Thread.sleep(Duration.ofSeconds(5));}return 0;}
+   case "run"->{
+    // Polls every 5 seconds while evidence moves; when a pass finds nothing it waits longer, up to idlePollMaxSeconds (default 60),
+    // so 39 idle sources do not reconnect to PostgreSQL every 5 seconds. Any captured or delivered row resets the wait to 5 seconds.
+    Duration base=Duration.ofSeconds(5);
+    Duration idleMax=Duration.ofSeconds(cfg.hasNonNull("idlePollMaxSeconds")?Math.max(5,cfg.get("idlePollMaxSeconds").asLong()):60);
+    Duration wait=base;
+    while(!Thread.currentThread().isInterrupted()){
+     Relay.Summary pass=relay.runOnce();
+     System.out.println(json.writeValueAsString(pass));
+     wait=Relay.nextPollDelay(pass,wait,base,idleMax);
+     Thread.sleep(wait);
+    }
+    return 0;
+   }
    case "status"->{
     var status=relay.status();System.out.println(json.writeValueAsString(status));
     long maxAge=cfg.hasNonNull("maxUndeliveredSeconds")?cfg.get("maxUndeliveredSeconds").asLong():900;

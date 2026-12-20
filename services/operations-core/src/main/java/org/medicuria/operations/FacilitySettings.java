@@ -44,6 +44,15 @@ public final class FacilitySettings {
    // Patient names on the cashier work lists are copied from registration and read again after this many minutes.
    SettingSpec.number("patient_name_refresh_minutes","Minutes before a patient name shown on the cashier work lists is read again from registration",
     "Minutes avant qu'un nom de patient affiché sur les listes de la caisse soit relu depuis l'enregistrement",15,1,1440),
+   // Charge capture pacing (ChargeCaptureWorker): seconds between runs while there is new activity, and the longest wait it backs off to
+   // (doubling) while nothing is new. A new service is billed at most this late; nothing is ever skipped, only read later.
+   SettingSpec.number("charge_capture_interval_seconds","Seconds between charge capture runs while new services are being recorded",
+    "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",10,5,600),
+   SettingSpec.number("charge_capture_idle_max_seconds","Longest wait, in seconds, between charge capture runs when nothing new was recorded",
+    "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",60,5,3600),
+   // A service that could not be priced stays UNPRICED on the cashier's list with its reason; it is tried again after this many minutes.
+   SettingSpec.number("charge_capture_unpriced_retry_minutes","Minutes before a service that could not be priced is tried again",
+    "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",5,0,1440),
    // Cash and bank (director overview, drawing 12-director; BillingService.cashAndBank): ledger account classes counted as cash and bank.
    // SYSCOHADA default: class 52 (banks) and 57 (cash). A hospital on another chart lists its own account prefixes.
    SettingSpec.codes("cash_bank_account_prefixes","Ledger account prefixes counted as cash and bank",

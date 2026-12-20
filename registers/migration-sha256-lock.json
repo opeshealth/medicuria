@@ -189,6 +189,10 @@
     "V1120__incident_follow_up.sql": "9ac3caccb1de3ea85f89a81376c56fb62271e026cf12ac39de59465bc77cc98d",
     "V1140__portal_care_team_choice.sql": "9feefbc2880233e69abc8819b6b8267418412e524dadd32f633c76aa0c9b6a0e",
     "V1141__m39_fence_round3_tables.sql": "8d6cc312818e61c558532682a14839c06dfc095a093acb3800268d2d31339ecb",
-    "V1142__clinical_foreign_key_indexes_round2.sql": "45163121dbe0593d022efbddf29b0bcbbd6f2d38a30ddf52d6526bd156c9aada"
+    "V1142__clinical_foreign_key_indexes_round2.sql": "45163121dbe0593d022efbddf29b0bcbbd6f2d38a30ddf52d6526bd156c9aada",
+    "V1143__clinical_outbox_poll_indexes_and_wakeup.sql": "6141096a41683a09e1563531336c8aee4dab1ed2a00a7b6ee2ef5014f90d4e98",
+    "V1144__m19_charge_capture_keyset_indexes.sql": "bd6b873b7a07f7b00d121d9e38f62c5573ba16a182caa6d556d69b61cf41d587",
+    "V1145__imaging_worklist_read_indexes.sql": "7c56fae35fede5a1ae250805e42209c87f43090034986eeabfcb4ee582e694dd",
+    "V1146__ward_and_dose_round_read_indexes.sql": "6fa20e218672d1bec86221800c8ab70044174c7ebd3bd2e7be8595d1cf22f2a8"
   }
 }

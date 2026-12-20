@@ -14,6 +14,8 @@ x-recovery: &recovery "unless-stopped"
 
 x-spring: &spring
   logging: *logs
+  # CPU weight under contention (Docker default 1024). Background services yield to the web, sign-in, database and clinical-core.
+  cpu_shares: ${MEDICURIA_CPU_SHARES_BACKGROUND:-512}
   restart: *recovery
   networks: [backend]
   read_only: true
@@ -37,6 +39,21 @@ services:
     user: "0:0"
     entrypoint: ["sh", "/init/secrets.sh"]
     network_mode: none
+    # JVM sizing install settings, written into each service.env on every start (docs/operations/PERFORMANCE-TUNING.md).
+    environment:
+      MEDICURIA_JVM_HOT_SERVICES: ${MEDICURIA_JVM_HOT_SERVICES:-clinical-core operations-core pharmacy-core}
+      MEDICURIA_JVM_HEAP_HOT: ${MEDICURIA_JVM_HEAP_HOT:-768m}
+      MEDICURIA_JVM_HEAP_HOT_MIN: ${MEDICURIA_JVM_HEAP_HOT_MIN:-256m}
+      MEDICURIA_JVM_CODE_CACHE_HOT: ${MEDICURIA_JVM_CODE_CACHE_HOT:-96m}
+      MEDICURIA_JVM_GC_PAUSE_HOT_MS: ${MEDICURIA_JVM_GC_PAUSE_HOT_MS:-100}
+      MEDICURIA_JVM_PRIORITY_SERVICES: ${MEDICURIA_JVM_PRIORITY_SERVICES:-portal-core staff-signin scheduling-core}
+      MEDICURIA_JVM_HEAP_PRIORITY: ${MEDICURIA_JVM_HEAP_PRIORITY:-320m}
+      MEDICURIA_JVM_HEAP_WORKER: ${MEDICURIA_JVM_HEAP_WORKER:-128m}
+      MEDICURIA_JVM_JIT_LEVEL_PRIORITY: ${MEDICURIA_JVM_JIT_LEVEL_PRIORITY:-4}
+      MEDICURIA_JVM_JIT_LEVEL_WORKER: ${MEDICURIA_JVM_JIT_LEVEL_WORKER:-1}
+      MEDICURIA_JVM_CODE_CACHE_PRIORITY: ${MEDICURIA_JVM_CODE_CACHE_PRIORITY:-64m}
+      MEDICURIA_JVM_CODE_CACHE_WORKER: ${MEDICURIA_JVM_CODE_CACHE_WORKER:-24m}
+      MEDICURIA_JVM_EXTRA_OPTS: ${MEDICURIA_JVM_EXTRA_OPTS:-}
     volumes:
       - secrets:/secrets
       - backup-archive:/backup-archive
@@ -49,14 +66,33 @@ services:
     user: postgres
     restart: *recovery
     networks: [backend]
-    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/medicuria/server.crt", "-c", "ssl_key_file=/run/medicuria/server.key"]
+    # Memory and planner settings are install values (deploy/production/REQUIRED_INPUTS.md, "PostgreSQL tuning"). Defaults suit an 8 GB host
+    # shared with the application containers; raise MEDICURIA_PG_SHARED_BUFFERS to about 25% of RAM on a dedicated database server.
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/medicuria/server.crt", "-c", "ssl_key_file=/run/medicuria/server.key",
+      "-c", "shared_buffers=${MEDICURIA_PG_SHARED_BUFFERS:-1GB}",
+      "-c", "effective_cache_size=${MEDICURIA_PG_EFFECTIVE_CACHE_SIZE:-3GB}",
+      "-c", "work_mem=${MEDICURIA_PG_WORK_MEM:-8MB}",
+      "-c", "maintenance_work_mem=${MEDICURIA_PG_MAINTENANCE_WORK_MEM:-256MB}",
+      "-c", "max_connections=${MEDICURIA_PG_MAX_CONNECTIONS:-200}",
+      "-c", "random_page_cost=${MEDICURIA_PG_RANDOM_PAGE_COST:-1.1}",
+      "-c", "effective_io_concurrency=${MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY:-200}",
+      "-c", "wal_buffers=${MEDICURIA_PG_WAL_BUFFERS:-16MB}",
+      "-c", "checkpoint_completion_target=0.9",
+      "-c", "shared_preload_libraries=pg_stat_statements",
+      "-c", "pg_stat_statements.track=top",
+      "-c", "track_io_timing=on",
+      "-c", "log_min_duration_statement=${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}"]
+    shm_size: ${MEDICURIA_PG_SHM_SIZE:-1536m}
     environment:
       POSTGRES_PASSWORD_FILE: /run/medicuria/postgres_password
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
-      interval: 3s
+      # Quick checks while starting, then a calmer pace: every check starts a process. Install setting.
+      interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
+      start_period: 120s
+      start_interval: 3s
       timeout: 3s
       retries: 40
     depends_on:
@@ -144,6 +180,7 @@ services:
     image: medicuria-synthetic/clinical-core
     build: { context: ../../services/clinical-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     restart: *recovery
+    cpu_shares: ${MEDICURIA_CPU_SHARES_CLINICAL:-2048}
     networks: [backend]
     hostname: clinical-core
     read_only: true
@@ -294,6 +331,7 @@ services:
 
   operations-core:
     <<: *spring
+    cpu_shares: ${MEDICURIA_CPU_SHARES_CORE:-1024}
     build: { context: ../../services/operations-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/operations-core
     environment:
@@ -324,6 +362,7 @@ services:
   # (init/secrets.sh or deploy/synthetic/enable-m13-release.sh on an existing stack). Without those settings release stays on the refusing authority.
   pharmacy-core:
     <<: *spring
+    cpu_shares: ${MEDICURIA_CPU_SHARES_CORE:-1024}
     profiles: [m13-pharmacy]
     build: { context: ../../services/pharmacy-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/pharmacy-core
@@ -350,6 +389,7 @@ services:
 
   portal-core:
     <<: *spring
+    cpu_shares: ${MEDICURIA_CPU_SHARES_CORE:-1024}
     build: { context: ../../services/portal-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/portal-core
     environment:
@@ -501,6 +541,7 @@ services:
     build: { context: ../.., dockerfile: apps/web/Dockerfile, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/web
     restart: *recovery
+    cpu_shares: ${MEDICURIA_CPU_SHARES_WEB:-2048}
     networks: [backend, edge]
     read_only: true
     tmpfs: ["/tmp", "/app/apps/web/.next/cache:uid=1000,gid=1000"]

@@ -43,10 +43,21 @@ export function opsCallback(config:OpsConfig){
  return config.webOrigin+"/api/operations/auth/callback";
 }
 export type OidcDiscovery={issuer:string;authorization_endpoint:string;token_endpoint:string};
+// The discovery document is public issuer metadata (same for every user). Keeping a validated copy for a few minutes saves one
+// HTTPS round trip on every /login render and sign-in start. Only successes are kept, so an issuer outage is retried at once.
+const DISCOVERY_KEEP_MS=300_000;
+const discoveryKept=new Map<string,{value:OidcDiscovery;at:number}>();
 export async function opsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
+ const kept=discoveryKept.get(config.issuer);
+ if(kept&&Date.now()-kept.at<DISCOVERY_KEEP_MS)return kept.value;
+ const value=await fetchOpsDiscovery(config);
+ discoveryKept.set(config.issuer,{value,at:Date.now()});
+ return value;
+}
+async function fetchOpsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
  installSyntheticPreviewFetch();
  const endpoint=config.issuer+"/.well-known/openid-configuration";
- const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(6000)});
+ const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(3000)});
  if(!response.ok)throw new Error("operations_oidc_unavailable");
  const json=await response.json() as Partial<OidcDiscovery>;
  const issuerOrigin=new URL(config.issuer).origin;

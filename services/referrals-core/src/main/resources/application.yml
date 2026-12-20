@@ -12,8 +12,10 @@ spring:
     username: ${MEDICURIA_REFERRAL_DB_USERNAME}
     password: ${MEDICURIA_REFERRAL_DB_PASSWORD}
     hikari:
-      maximum-pool-size: 8
-      minimum-idle: 0
+      # Install settings: MEDICURIA_DB_POOL_SIZE (most connections this service holds) and MEDICURIA_DB_POOL_MIN_IDLE (warm connections kept
+      # so the first request after a quiet spell does not pay the TCP, TLS and login handshake). Sum of all pools must stay under max_connections.
+      maximum-pool-size: ${MEDICURIA_DB_POOL_SIZE:8}
+      minimum-idle: ${MEDICURIA_DB_POOL_MIN_IDLE:1}
       # A database failover must not leave the pool waiting for ever: a login or a query that gets no answer is given up, and idle connections are probed.
       keepalive-time: 120000
       data-source-properties:

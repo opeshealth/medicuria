@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import https from "node:https";
 import http from "node:http";
+import http2 from "node:http2";
 import { WEB_HOST, writeAuthNavigationError } from "./auth-navigation.mjs";
 import { edgeRoutes } from "./edge-routes.mjs";
 
@@ -10,36 +11,54 @@ const dir = "/run/medicuria/";
 const PUBLIC_PORT = /^[0-9]{2,5}$/.test(process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "") ? process.env.MEDICURIA_SYNTHETIC_WEB_PORT : "13443";
 const pick = edgeRoutes({ webHost: WEB_HOST, issuer: process.env.MEDICURIA_SYNTHETIC_ISSUER, staffSignin: process.env.MEDICURIA_SYNTHETIC_STAFF_SIGNIN === "1" });
 
-const listener = (port) => https.createServer(
-  { pfx: fs.readFileSync(dir + "tls.p12"), passphrase: fs.readFileSync(dir + "tls.pass", "utf8").trim() },
-  (req, res) => {
-    const hostHeader = req.headers.host || "";
+// Install settings (docs/operations/PERFORMANCE-TUNING.md). HTTP/2 lets a browser load every chunk and API call over one connection instead of
+// queueing behind six HTTP/1.1 connections; HTTP/1.1 clients are still served. Upstream connections are kept alive and reused.
+const HTTP2 = (process.env.MEDICURIA_EDGE_HTTP2 || "1") !== "0";
+const KEEPALIVE_SOCKETS = Number(process.env.MEDICURIA_EDGE_UPSTREAM_SOCKETS || "64") || 64;
+const STATIC_CACHE = process.env.MEDICURIA_EDGE_STATIC_CACHE_CONTROL || "public, max-age=31536000, immutable";
+const tlsOptions = { pfx: fs.readFileSync(dir + "tls.p12"), passphrase: fs.readFileSync(dir + "tls.pass", "utf8").trim() };
+// Read once: a synchronous disk read on every proxied request stalls the edge's single thread.
+const CA = fs.existsSync(dir + "ca.pem") ? fs.readFileSync(dir + "ca.pem") : undefined;
+const httpAgent = new http.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000 });
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: KEEPALIVE_SOCKETS, keepAliveMsecs: 15000, ca: CA });
+// Headers that belong to one connection: never forwarded, and forbidden in an HTTP/2 response.
+const HOP = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "http2-settings", "te"]);
+const clean = (h) => Object.fromEntries(Object.entries(h).filter(([k]) => !k.startsWith(":") && !HOP.has(k.toLowerCase())));
+
+const handler = (req, res) => {
+    const hostHeader = req.headers[":authority"] || req.headers.host || "";
+    const inbound = { ...clean(req.headers), host: hostHeader };
+    // auth-navigation reads host and url only; HTTP/2 pseudo-headers would make its Headers() throw.
+    const view = { headers: inbound, url: req.url };
     const route = pick(hostHeader.split(":")[0].toLowerCase(), req.url || "/");
     if (!route) { res.statusCode = 421; res.end(); return; }
-    const headers = { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-host": hostHeader };
+    const headers = { ...inbound, "x-forwarded-proto": "https", "x-forwarded-host": hostHeader };
     // Staff sign-in limits tries per device address: it gets the address this edge saw, never one the browser wrote.
     if (route.host === "staff-signin") headers["x-forwarded-for"] = req.socket.remoteAddress || "";
     // The issuer speaks TLS with a certificate from this stack's CA, for its own name; it is checked, never skipped.
     if (route.tls) headers.host = route.host;
     const request = route.tls
-      ? (options, cb) => https.request({ ...options, servername: route.host, ca: fs.readFileSync(dir + "ca.pem") }, cb)
-      : http.request;
+      ? (options, cb) => https.request({ ...options, servername: route.host, ca: CA, agent: httpsAgent }, cb)
+      : (options, cb) => http.request({ ...options, agent: httpAgent }, cb);
     const proxy = request({ host: route.host, port: route.port, method: req.method, path: route.path, headers }, (up) => {
-      if (writeAuthNavigationError(req, res, up.statusCode || 502, up.headers)) {
+      if (writeAuthNavigationError(view, res, up.statusCode || 502, up.headers)) {
         up.resume();
         return;
       }
-      res.writeHead(up.statusCode || 502, up.headers);
+      const out = clean(up.headers);
+      // Build-hashed Next.js assets never change under the same name: let browsers keep them instead of asking again on every page.
+      if ((req.url || "").startsWith("/_next/static/") && (up.statusCode || 0) === 200) out["cache-control"] = STATIC_CACHE;
+      res.writeHead(up.statusCode || 502, out);
       up.pipe(res);
     });
     proxy.on("error", () => {
-      if (!res.headersSent && writeAuthNavigationError(req, res, 502)) return;
+      if (!res.headersSent && writeAuthNavigationError(view, res, 502)) return;
       if (!res.headersSent) res.writeHead(502);
       res.end();
     });
     req.pipe(proxy);
-  },
-);
+};
+const listener = () => HTTP2 ? http2.createSecureServer({ ...tlsOptions, allowHTTP1: true }, handler) : https.createServer(tlsOptions, handler);
 // 443 serves the private cell origin: the BFF requires an https origin with no port. The public port is also served inside the network,
 // so a service can reach an issuer named with that port (for example https://medicuria.hospital:13443/oidc on a demo machine).
 for (const port of new Set([8443, 443, ...(PUBLIC_PORT === "8080" ? [] : [Number(PUBLIC_PORT)])])) listener(port).listen(port, () => console.log(`SYNTHETIC tls edge on ${port}`));

@@ -8,14 +8,33 @@ import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
 const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui)([/]|$)/;
+// Issuer keys, kept for a few minutes per issuer. Without this every staff page paid two serial HTTPS calls (discovery, then JWKS) to the
+// issuer before rendering. Only a successful load is kept; a token that fails against kept keys is checked once more against fresh keys,
+// so a key rotation is picked up at once and a revoked key stops working within the keep time.
+const JWKS_KEEP_MS=300_000;
+const jwksKept=new Map<string,{keys:unknown,at:number}>();
+async function issuerJwks(issuer:string,fresh:boolean){
+  const kept=jwksKept.get(issuer);
+  if(!fresh&&kept&&Date.now()-kept.at<JWKS_KEEP_MS)return {keys:kept.keys,cached:true};
+  const keys=await fetchIssuerJwks(issuer);
+  jwksKept.set(issuer,{keys,at:Date.now()});
+  return {keys,cached:false};
+}
+function verifiedWith(token:string,issuer:string,audience:string,jwks:unknown){
+  try{return Boolean(verifiedClaims(token,{issuer,audience,jwks}));}catch{return false;}
+}
 async function signedOut(request:NextRequest){
   let config:ReturnType<typeof opsConfig>;
   try{config=opsConfig();}catch{return false;/* no operations identity here: the P03 sign-in and the services decide */}
   if(!config.clientSecret)return false;
   const token=request.cookies.get(OPS_COOKIE.token)?.value;
   if(!token)return true;
-  try{return !verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks:await fetchIssuerJwks(config.issuer)});}
-  catch{return true;}
+  try{
+    const first=await issuerJwks(config.issuer,false);
+    if(verifiedWith(token,config.issuer,config.clientId,first.keys))return false;
+    if(!first.cached)return true;
+    return !verifiedWith(token,config.issuer,config.clientId,(await issuerJwks(config.issuer,true)).keys);
+  }catch{return true;}
 }
 
 // Layouts cannot read search parameters. Forward explicit display choices to the root

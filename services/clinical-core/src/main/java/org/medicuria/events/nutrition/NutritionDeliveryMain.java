@@ -2,7 +2,6 @@ package org.medicuria.events.nutrition;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.DriverManager;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Properties;
@@ -49,7 +48,9 @@ public final class NutritionDeliveryMain {
         options.setProperty("connectTimeout","4");
         options.setProperty("socketTimeout","25");
         if (options.getProperty("password").isEmpty()) throw new IllegalArgumentException("missing_database_credential");
-        AllergyDelivery.Connections connections=()->DriverManager.getConnection(dbUrl,options);
+        // Pooled: each pass used to open a new verify-full TLS connection. Both relays set their role and limits with SET LOCAL, so nothing outlives a transaction.
+        var pool=org.medicuria.persistence.PooledDataSource.secondary("nutrition-delivery",dbUrl,options,env,"MEDICURIA_NUTRITION_RELAY_DB_POOL_SIZE",2);
+        AllergyDelivery.Connections connections=pool::getConnection;
         return new Relays(new AllergyDelivery(scope,connections,http),new ContextDelivery(scope,connections,http));
     }
     private static boolean pass(Relays relays) throws Exception {

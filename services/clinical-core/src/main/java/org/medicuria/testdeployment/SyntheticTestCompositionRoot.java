@@ -283,7 +283,10 @@ public final class SyntheticTestCompositionRoot {
   String outboxUrl=env.apply("MEDICURIA_OUTBOX_DB_URL");
   if(outboxUrl!=null&&!outboxUrl.isBlank()){
    String outboxUser=env.apply("MEDICURIA_OUTBOX_DB_USER"),outboxPassword=env.apply("MEDICURIA_OUTBOX_DB_PASSWORD");
-   org.medicuria.events.ClinicalOutboxDispatcher.Connections dispatcher=()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;};
+   java.util.Properties outboxConnect=new java.util.Properties();outboxConnect.setProperty("user",outboxUser);outboxConnect.setProperty("password",outboxPassword);
+   // Pooled like production (MEDICURIA_DB_POOL_SIZE_OUTBOX, default 4): every poll of every relay used to open a new connection.
+   DataSource outboxPool=org.medicuria.persistence.PooledDataSource.secondary("clinical-synthetic-outbox",outboxUrl,outboxConnect,System.getenv(),"MEDICURIA_DB_POOL_SIZE_OUTBOX",4);
+   org.medicuria.events.ClinicalOutboxDispatcher.Connections dispatcher=()->{java.sql.Connection c=outboxPool.getConnection();c.setAutoCommit(false);return c;};
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(ds,dispatcher,clock);
    eligibility.runner(dispatcher).start(java.time.Duration.ofSeconds(5));
    // Same relay as production. It asks the synthetic issuer for its own token.
@@ -414,8 +417,10 @@ public final class SyntheticTestCompositionRoot {
  static org.medicuria.registration.PatientAttributeHttpHandler.IndexRunners lookupIndexRunners(SyntheticDeploymentConfig cfg,Function<String,String> env,byte[] key){
   String password=env.apply("MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD");
   if(password==null||password.isBlank())return null;
+  java.util.Properties connect=new java.util.Properties();connect.setProperty("user","medicuria_lookup_indexer");connect.setProperty("password",password.strip());
+  DataSource pool=org.medicuria.persistence.PooledDataSource.secondary("clinical-synthetic-indexer",cfg.jdbcUrl(),connect,System.getenv(),"MEDICURIA_DB_POOL_SIZE_LOOKUP_INDEXER",2);
   return actor->new org.medicuria.registration.PatientLookupIndexRunner(()->{
-   Connection c=DriverManager.getConnection(cfg.jdbcUrl(),"medicuria_lookup_indexer",password.strip());
+   Connection c=pool.getConnection();
    try{c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,actor);return c;}
    catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}
   },key);

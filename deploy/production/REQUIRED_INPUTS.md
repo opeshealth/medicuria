@@ -28,6 +28,25 @@ None of these exist in this repository, and none may be invented. The chart refu
 
 The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners. Keep `log_statement` below `ddl` while the provision job runs.
 
+## PostgreSQL tuning (install values, compose stacks)
+
+Read by `deploy/synthetic/compose.yaml` (single server) and `deploy/synthetic/ha/node.sh` (failover nodes, through `compose.ha.yaml`). Set them in the environment or `live.env` before `docker compose`. Defaults suit an 8 GB host shared with the application containers; on a dedicated database server use about 25% of RAM for shared buffers and 75% for the cache size. In the failover overlay both nodes on one machine each take `MEDICURIA_PG_SHARED_BUFFERS`. `pg_stat_statements` is always preloaded and created by `init/db-init.sh` in the `postgres` database (read by the admin role only); `track_io_timing` is on.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MEDICURIA_PG_SHARED_BUFFERS` | `1GB` | PostgreSQL page cache |
+| `MEDICURIA_PG_EFFECTIVE_CACHE_SIZE` | `3GB` | Planner estimate of OS cache |
+| `MEDICURIA_PG_WORK_MEM` | `8MB` | Per sort or hash, per query node |
+| `MEDICURIA_PG_MAINTENANCE_WORK_MEM` | `256MB` | Vacuum and index builds |
+| `MEDICURIA_PG_MAX_CONNECTIONS` | `200` | Must cover every service pool; same value on both failover nodes |
+| `MEDICURIA_PG_RANDOM_PAGE_COST` | `1.1` | SSD storage; use `4` on spinning disks |
+| `MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY` | `200` | SSD storage; use `2` on spinning disks |
+| `MEDICURIA_PG_WAL_BUFFERS` | `16MB` | WAL buffer |
+| `MEDICURIA_PG_LOG_MIN_DURATION_MS` | `500` | Statements slower than this are logged; `-1` turns it off |
+| `MEDICURIA_PG_SHM_SIZE` | `1536m` | Container shared memory; keep above shared buffers |
+
+Relay idle polling: `idlePollMaxSeconds` in the audit relay config (default 60) and the M13 feed relay config (default 20). Both poll every 5 seconds while work moves.
+
 ## Identity and governance
 
 | Value | Meaning |

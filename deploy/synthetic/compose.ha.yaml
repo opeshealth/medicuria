@@ -16,11 +16,14 @@ x-pg-node: &pg-node
   user: postgres
   restart: unless-stopped
   networks: [backend]
+  shm_size: ${MEDICURIA_PG_SHM_SIZE:-1536m}
   entrypoint: ["sh", "/ha/node.sh"]
   stop_grace_period: 40s
   healthcheck:
     test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8008/health',timeout=2)"]
-    interval: 5s
+    interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
+    start_period: 120s
+    start_interval: 3s
     timeout: 4s
     retries: 40
   depends_on:
@@ -40,14 +43,16 @@ services:
       - pg-witness-data:/var/lib/witness
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:2379/health',timeout=2)"]
-      interval: 3s
+      interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
+      start_period: 120s
+      start_interval: 3s
       timeout: 3s
       retries: 40
 
   pg-a:
     logging: *logs
     <<: *pg-node
-    environment: { NODE: pg-a }
+    environment: { NODE: pg-a, MEDICURIA_PG_SHARED_BUFFERS: "${MEDICURIA_PG_SHARED_BUFFERS:-1GB}", MEDICURIA_PG_EFFECTIVE_CACHE_SIZE: "${MEDICURIA_PG_EFFECTIVE_CACHE_SIZE:-3GB}", MEDICURIA_PG_WORK_MEM: "${MEDICURIA_PG_WORK_MEM:-8MB}", MEDICURIA_PG_MAINTENANCE_WORK_MEM: "${MEDICURIA_PG_MAINTENANCE_WORK_MEM:-256MB}", MEDICURIA_PG_MAX_CONNECTIONS: "${MEDICURIA_PG_MAX_CONNECTIONS:-200}", MEDICURIA_PG_RANDOM_PAGE_COST: "${MEDICURIA_PG_RANDOM_PAGE_COST:-1.1}", MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY: "${MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY:-200}", MEDICURIA_PG_WAL_BUFFERS: "${MEDICURIA_PG_WAL_BUFFERS:-16MB}", MEDICURIA_PG_LOG_MIN_DURATION_MS: "${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}" }
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
       - pg-a-data:/var/lib/postgresql
@@ -55,7 +60,7 @@ services:
   pg-b:
     logging: *logs
     <<: *pg-node
-    environment: { NODE: pg-b }
+    environment: { NODE: pg-b, MEDICURIA_PG_SHARED_BUFFERS: "${MEDICURIA_PG_SHARED_BUFFERS:-1GB}", MEDICURIA_PG_EFFECTIVE_CACHE_SIZE: "${MEDICURIA_PG_EFFECTIVE_CACHE_SIZE:-3GB}", MEDICURIA_PG_WORK_MEM: "${MEDICURIA_PG_WORK_MEM:-8MB}", MEDICURIA_PG_MAINTENANCE_WORK_MEM: "${MEDICURIA_PG_MAINTENANCE_WORK_MEM:-256MB}", MEDICURIA_PG_MAX_CONNECTIONS: "${MEDICURIA_PG_MAX_CONNECTIONS:-200}", MEDICURIA_PG_RANDOM_PAGE_COST: "${MEDICURIA_PG_RANDOM_PAGE_COST:-1.1}", MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY: "${MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY:-200}", MEDICURIA_PG_WAL_BUFFERS: "${MEDICURIA_PG_WAL_BUFFERS:-16MB}", MEDICURIA_PG_LOG_MIN_DURATION_MS: "${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}" }
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
       - pg-b-data:/var/lib/postgresql
@@ -68,7 +73,9 @@ services:
     command: ["-f", "/ha/haproxy.cfg"]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
-      interval: 3s
+      interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
+      start_period: 120s
+      start_interval: 3s
       timeout: 3s
       retries: 60
     depends_on:

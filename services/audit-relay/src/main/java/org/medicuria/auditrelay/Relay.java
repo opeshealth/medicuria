@@ -45,6 +45,16 @@ public final class Relay {
  }
  private <T> T relayTx(Evidence.Scope scope,Work<T> w)throws SQLException{return scoped(relayDb,List.of("medicuria.cell","medicuria.facility"),scope.cell(),scope,w);}
 
+ /**
+  * Wait before the next pass. A pass that captured or delivered evidence returns to the base interval; an idle pass doubles
+  * the wait up to idleMax. Retries keep their own next_attempt_at; the longest extra delay an idle relay adds is idleMax.
+  */
+ static Duration nextPollDelay(Summary pass,Duration current,Duration base,Duration idleMax){
+  if(pass.captured()>0||pass.delivered()>0)return base;
+  Duration doubled=current.multipliedBy(2);
+  return doubled.compareTo(idleMax)>0?idleMax:doubled;
+ }
+
  public Summary runOnce(){
   int captured=0,delivered=0,retrying=0,awaiting=0,blocked=0;
   for(Evidence.Scope scope:scopes){

@@ -114,4 +114,8 @@ if grep -q '^medicuria_m19_capture_reader ' /run/medicuria/helper_roles; then
   if [ "$bad" != 0 ]; then echo "FAIL m19 capture login not restricted"; rc=1; fi
   echo "m19 capture: grants applied, login restricted=$([ "$bad" = 0 ] && echo yes || echo no)"
 fi
+# Query statistics for slow-query diagnosis (pg_stat_statements is preloaded by the postgres command). Admin database only, read by the
+# postgres role; runtime roles get nothing. Never fails the init: a server started without the preload simply has no statistics.
+if $PSQL -d postgres -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" >/tmp/out 2>&1; then echo "pg_stat_statements: ready";
+else echo "WARN pg_stat_statements not created: $(grep -m1 ERROR /tmp/out)"; fi
 exit $rc

@@ -41,14 +41,11 @@ public class Db {
 
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
-   Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
-    "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
-   String principal=jdbc.queryForObject("SELECT current_user",String.class);
+   // One round trip: the role check and the transaction-local scope together (they were 6 separate queries per transaction).
+   java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.tenants',?,true),set_config('medicuria.fence_cell',?,true)",actor.cell().toString(),actor.facility().toString(),actor.tenants().isEmpty()?"*":String.join(",",actor.tenants().stream().map(Object::toString).sorted().toList()),actor.fenceCell()==null?"":actor.fenceCell().toString());
+   Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
-   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.tenants',?,true)",String.class,actor.tenants().isEmpty()?"*":String.join(",",actor.tenants().stream().map(Object::toString).sorted().toList()));
-   jdbc.queryForObject("SELECT set_config('medicuria.fence_cell',?,true)",String.class,actor.fenceCell()==null?"":actor.fenceCell().toString());
    return op.get();
   }));
  }

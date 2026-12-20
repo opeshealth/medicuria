@@ -46,7 +46,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   let res:Response;
   if(method==="GET"){
    const q=new URLSearchParams({actor_ref:identity.adminId,facility_id:identity.facility});
-   res=await fetch(channel.url+path+"?"+q.toString(),{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error"});
+   res=await fetch(channel.url+path+"?"+q.toString(),{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
   }else{
    const text=await request.text();
    if(text.length>16384)return out(413,{error:"payload_too_large"});
@@ -54,7 +54,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
    const made=formBody(path,body,identity) as {form?:URLSearchParams;error?:string};
    if(!made.form)return out(made.error==="malformed_request"||made.error==="forbidden_field"?400:422,{error:made.error});
    res=await fetch(channel.url+path,{method:"POST",headers:{Authorization:"Bearer "+channel.secret,"Content-Type":"application/x-www-form-urlencoded"},
-    body:made.form.toString(),cache:"no-store",redirect:"error"});
+    body:made.form.toString(),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
   }
   const data=await res.json().catch(()=>({error:"unavailable"}));
   return out(res.status,data);
