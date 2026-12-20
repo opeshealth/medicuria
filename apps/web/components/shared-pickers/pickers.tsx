@@ -78,19 +78,6 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+t.ref+" "+id.slice(0,8).toUpperCase();};
  const known=!value||options.some(r=>r.patientId===value);
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
-   <label id={id+"-group"} htmlFor={id} className={css.legend}>{label??t.patient}</label>
-   <input id={id+"-name"} type="search" className="in" value={name} maxLength={200} autoComplete="off" placeholder={t.find} aria-label={t.findHint} title={t.findHint}
-    onChange={e=>{setName(e.target.value);searchTyped(e.target.value,400);}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();searchTyped(name,0);}}}/>
-   <select id={id} className="in" value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
-    <option value="">{t.choose}</option>
-    {!known&&<option value={value}>{entry(value,detail?.patient===value?detail.data.legalName:null)}</option>}
-    {options.map(r=><option key={r.patientId} value={r.patientId}>{entry(r.patientId,names[r.patientId]?.legalName)}</option>)}
-   </select>
-   {note&&<p className={css.note} role="status" aria-live="polite">{note}</p>}
-   {listNote&&<p className={css.note} role="status">{listNote}</p>}
-  </div>;
- }
- return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
   <div className={css.search}>
    <label htmlFor={id+"-name"} className={css.label}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void search();}}}/></label>

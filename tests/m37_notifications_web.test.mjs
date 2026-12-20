@@ -22,6 +22,7 @@ test("the operations proxy allows exactly the documented M37 connector routes", 
  for (const w of ["templates","templates/activate","escalations/sweep","unconfirmed/sweep","dispatch"]) assert.ok(p.m37Writes.test("connectors/M37/"+w), w);
  assert.ok(p.m37Preferences.test("connectors/M37/preferences"));
  assert.ok(p.m37Redrive.test("connectors/M37/"+ID+"/redrive")&&p.m37Settings.test("connectors/M37/settings")&&p.m37Settings.test("connectors/M37/allocation")&&p.m37Settings.test("connectors/M37/limits"));
+ assert.ok(p.m37Settings.test("connectors/M37/settings/critical-acknowledgement-note")&&!p.m37Settings.test("connectors/M37/settings/critical-acknowledgement-note/x"));
  assert.ok(p.m37Schedule.test("connectors/M37/"+ID+"/schedule"));
  // the HMAC-authenticated provider callback and anything else must never be reachable from the browser
  for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x","connectors/M37/"+ID+"/schedule/x","connectors/M37/not-a-uuid/schedule","connectors/M37/settings/x","connectors/M37/"+ID+"/redrive/x","connectors/M37/not-a-uuid/redrive"]) {
@@ -154,7 +155,18 @@ test("M37-S03 role routes: proxy allows read/propose/activate only, and the form
  assert.ok(ui.includes('"connectors/M37/role-routes/activate"')&&ui.includes('"maker_checker_required"'));
  // no client-side shortcut: the form never sends an approver or a status
  assert.ok(!/approvedBy\s*:/.test(ui.slice(ui.indexOf("const propose"))));
- for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Routes de rôle"/.test(ui)&&ui.includes(k+":"),k);
+ for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Qui reçoit les messages envoyés à un rôle"/.test(ui)&&ui.includes(k+":"),k);
+});
+
+test("M37-S03 names receivers without typed ids, sets the critical note rule, and reception says when nobody is named (EN and FR)", () => {
+ const ui=read(root+"components/notifications/RoleRoutes.tsx"),note=read(root+"components/notifications/CriticalNoteRule.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
+ assert.ok(ui.includes('scheduling<Row[]>("GET","resources"')&&ui.includes("useStaffDirectory()")&&ui.includes('"RECORDS_OFFICE"'));
+ const part=l=>{const from=ui.indexOf("\n "+l+":{heading:");return [...ui.slice(from,ui.indexOf("Record<string,string>}",from)).matchAll(/(?:\{|",\s*)([a-zA-Z]+):["(]/g)].map(m=>m[1]);};
+ assert.ok(part("en").includes("notNamed"));assert.deepEqual(part("en"),part("fr"));
+ assert.ok(note.includes("settings/critical-acknowledgement-note")&&note.includes("{rule,expectedRevision:revision}")&&wb.includes("<CriticalNoteRule "));
+ const pages=read(root+"components/dashboards/office/ReceptionPages.tsx"),desk=read(root+"components/dashboards/office/ReceptionDesk.tsx");
+ for (const k of ["heldAny","heldNoReceiver","heldNobodyOnDuty","msgHeld"]) assert.equal(pages.split(k+":").length-1,2,k+" present in EN and FR");
+ assert.equal(desk.split("alertHeld:").length-1,2);assert.ok(desk.includes('held_reason==="role_not_addressable"'));
 });
 
 test("M37-S03 role route form validation mirrors the server rules", async () => {

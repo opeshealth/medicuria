@@ -5105,4 +5105,30 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "c
+                  "commandId",
+                  "toStaffId",
+                  "reason"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "toStaffId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

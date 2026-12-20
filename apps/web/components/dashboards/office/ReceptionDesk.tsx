@@ -22,7 +22,7 @@ import {downloadCsv,setSheetPrinter} from "./ReceptionOutputs";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
-import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,getJson,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_PAGES,ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
@@ -45,7 +45,7 @@ const identifyHref=(a:{arrivalId:string})=>"/workforce?desk=identify&arrival="+e
 /* Wording of the drawing (4-reception.html, 13 December 2026: "My work", Arrivals, Check-in points, Patient phone, Waiting room screen), with the French. */
 const TEXT={
  en:{welcome:"Welcome back,",receptionist:"Receptionist",reception:"Reception",takeNext:"Take next arrival",find:"Find patient",resume:"Resume",actions:"Page actions",
-  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",alertSent:"Emergency nurse alerted",alertFailed:"The alert could not be sent. Try again.",alertDenied:"Your role cannot send this alert",alertBody:"Reception: a patient at the front desk needs the emergency nurse now.",notYet:"Not connected: no service for this yet",
+  emergency:"Emergency? Send to the emergency room first. Register and pay afterwards.",alertNurse:"Alert emergency nurse",alertSent:"Emergency nurse alerted",alertFailed:"The alert could not be sent. Try again.",alertDenied:"Your role cannot send this alert",alertHeld:"Nobody has been alerted: no receiver is named for this alert. Go to or call the emergency room, and tell the administrator.",alertBody:"Reception: a patient at the front desk needs the emergency nurse now.",notYet:"Not connected: no service for this yet",
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
@@ -70,7 +70,7 @@ const TEXT={
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voices:{en:"Voice: English",fr:"Voice: Français"},nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",sayDoor:"door ",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
  fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Chercher un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrer et payer après.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrer et payer après.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertHeld:"Personne n’a été alerté : aucun destinataire n’est désigné pour cette alerte. Allez ou appelez aux urgences, et prévenez l’administrateur.",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
   toConfirm:"À confirmer",atDesk:"au guichet",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelés",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vus",counts:"Compteurs",
   desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
@@ -401,7 +401,12 @@ function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
  * facility's two-person m37 role route). One Idempotency-Key per press, kept until the server answers, so a retry after a lost reply sends once. */
 function AlertNurse({t,lang}:{t:T;lang:Lang}){
  const key=useRef<string|null>(null);
- const [st,setSt]=useState<"idle"|"busy"|"sent"|"failed"|"denied">("idle");
+ const [st,setSt]=useState<"idle"|"busy"|"sent"|"held"|"failed"|"denied">("idle");
+ // An accepted alert reaches nobody while the administrator has not named its receivers, so the desk must not read "alerted" (M37 sent, held_reason).
+ const reachesNobody=async(id:unknown)=>{
+  const r=await getJson<{item_id:string;held_reason?:string|null}[]>("/api/operations/proxy/connectors/M37/sent?limit=25");
+  return r.ok&&Array.isArray(r.data)&&r.data.find(m=>m.item_id===id)?.held_reason==="role_not_addressable";
+ };
  const send=async()=>{
   if(st==="busy")return;
   key.current??=uuidV4();setSt("busy");
@@ -409,12 +414,12 @@ function AlertNurse({t,lang}:{t:T;lang:Lang}){
    const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",
     headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key.current,...csrfHeader()},
     body:JSON.stringify({recipientRef:"alert:emergency",title:t.alertNurse,body:t.alertBody,severity:"CRITICAL",locale:lang,commandId:key.current})});
-   if(r.ok){key.current=null;setSt("sent");}else if(r.status===401||r.status===403){key.current=null;setSt("denied");}else setSt("failed");
+   if(r.ok){key.current=null;const item=await r.json().catch(()=>null) as {id?:unknown}|null;setSt(await reachesNobody(item?.id)?"held":"sent");}else if(r.status===401||r.status===403){key.current=null;setSt("denied");}else setSt("failed");
   }catch{setSt("failed");}
  };
  // The answer is a toast, as drawn: a success goes after a few seconds, a failure or refusal stays until the next press.
  useEffect(()=>{if(st!=="sent")return;const timer=setTimeout(()=>setSt("idle"),4000);return()=>clearTimeout(timer);},[st]);
- const msg=st==="sent"?t.alertSent:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
+ const msg=st==="sent"?t.alertSent:st==="held"?t.alertHeld:st==="failed"?t.alertFailed:st==="denied"?t.alertDenied:"";
  return <><button type="button" className="button-secondary" disabled={st==="busy"} aria-busy={st==="busy"} title={msg||undefined} onClick={()=>void send()} data-reception-action="alert-nurse">
   <Ambulance aria-hidden="true"/><span>{t.alertNurse}</span></button><span role="status" className={msg?"toast":"visually-hidden"} data-reception-said={msg?"":undefined}>{msg}</span></>;
 }

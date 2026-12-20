@@ -518,4 +518,12 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-20 (reception, web, engineering only, tests not run by owner order): the receptionist's Stock requests menu item opens the shared page /workforce/stock-requests (the old ?desk=stock address still obeys the hide setting and redirects); test hooks added on the unit, reason and receipt fields; e2e_reception_staff_browser.cjs drives the shared pages. Update 2026-12-20 (web, engineering only, not compiled, tests not run by owner order): when m01.reception.stockRequestsScreen is HIDDEN, a receptionist who opens any stock request address (list, new, one request, edit, print, my request
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-20 (reception, web, engineering only, tests not run by owner order): the receptionist's Stock requests menu item opens the shared page /workforce/stock-requests (the old ?desk=stock address still obeys the hide setting and redirects); test hooks added on the unit, reason and receipt fields; e2e_reception_staff_browser.cjs drives the shared pages. Update 2026-12-20 (web, engineering only, not compiled, tests not run by owner order): when m01.reception.stockRequestsScreen is HIDDEN, a receptionist who opens any stock request address (list, new, one request, edit, print, my requests, deliveries to confirm) sees the switched-off page and nothing of the request page is mounted or read (ReceptionStockGate); other roles are unchanged; this is presentation, the stores service still authorises every call.",
+  "extractedSpecCrosswalk": {
+    "specification": "registers/acceptance/specifications/stores.json",
+    "extractedItems": 24,
+    "sourceMappedItems": 24,
+    "wholeSpecReview": "pending",
+    "runtimeVerification": "pending"
+  }
+}

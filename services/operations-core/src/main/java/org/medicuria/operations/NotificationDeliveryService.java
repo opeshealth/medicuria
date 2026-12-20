@@ -962,7 +962,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /**
   * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as
-  * {@link #inbox}. The only extra column is recipient_ref, because a sender needs to see whom the message went to.
+  * {@link #inbox}. The extra columns are recipient_ref, because a sender needs to see whom the message went to, and held_reason:
+  * why a message to a role is still waiting. A role without an active route is told at once, before the dispatcher has tried.
   * The filter is always the caller's own id (items.created_by): no parameter can name another sender, and FORCE RLS
   * keeps the read inside the caller's cell and facility. Holding m37:create (to send) or m37:inbox (to read) is enough.
   */
@@ -974,7 +975,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
-   "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
+   "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
+   "CASE WHEN n.recipient_ref LIKE 'role:%' AND n.state IN('QUEUED','FAILED','RETRYING') THEN CASE WHEN NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_routes r "+
+   "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.role_key=substr(n.recipient_ref,6) AND r.status='ACTIVE') THEN 'role_not_addressable' "+
+   "WHEN n.last_error_code IN('nobody_on_duty','roster_unavailable') THEN n.last_error_code END END AS held_reason FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
    "WHERE n.cell_id=? AND n.facility_id=? AND i.module_id='M37' AND i.created_by=? "+
    "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) "+

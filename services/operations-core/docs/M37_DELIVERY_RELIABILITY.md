@@ -102,6 +102,8 @@ Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `Not
 
 `GET .../M37/{itemId}/history` returns what happened to a message of the caller's inbox, with staff accounts. This service holds no staff names: the web app takes them from the staff directory. The inbox field is `read_at`, not `read`, so a screen that hides Acknowledge on a `read` row keeps offering it.
 
+`GET .../M37/sent` returns `held_reason` for a message to a role that is waiting: `role_not_addressable` (no active role route, known at once), `nobody_on_duty` or `roster_unavailable`. M37-S03 has the forms for role routes (teams and people chosen by name; one person proposes, another activates) and for `m37.criticalAcknowledgementNote` (one `m37:approve` holder, audited).
+
 Not run yet: compile, tests, PostgreSQL, browser.
 
 ## Shared delivery limits (V151, 2026-12-03)

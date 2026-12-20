@@ -105,7 +105,10 @@ const P={
   docsTitle:"Documents to preview and print",docsSub:"“To be built” means the platform does not print it yet.",code:"Code",document:"Document",paper:"Paper",platform:"Platform",inPlatform:"In platform",toBuild:"To be built",preview:"Preview",
   printedToday:"Documents printed today",fromDesk:"From this desk",
   messages:"Messages",unread:"unread",newMessage:"New message",from:"From",subject:"Subject",read:"Read",unreadOne:"Unread",sent:"Sent",done:"Done",noMessages:"No message",reply:"Reply",
-  to:"To",message:"Message",send:"Send",sendReport:"Send report",msgSent:"Saved",msgRefused:"Message not sent: ",fillIn:"Fill in: ",yesterday:"Yesterday",replyNoSender:"The sender is not shown for this message, so it cannot be answered here.",noAccount:"This person has no account to receive a message.",staffFailed:"The staff list could not be read.",
+  to:"To",message:"Message",send:"Send",sendReport:"Send report",msgSent:"Saved",msgHeld:"Waiting",
+  heldAny:"A message you sent has not been delivered: nobody is named to receive it. It is kept and waits. Ask the administrator to name who receives these messages.",
+  heldNoReceiver:"Not delivered yet: nobody is named to receive this message. It is kept and waits. Ask the administrator to name who receives it.",
+  heldNobodyOnDuty:"Not delivered yet: nobody who receives this message is on shift. It is sent again automatically.",msgRefused:"Message not sent: ",fillIn:"Fill in: ",yesterday:"Yesterday",replyNoSender:"The sender is not shown for this message, so it cannot be answered here.",noAccount:"This person has no account to receive a message.",staffFailed:"The staff list could not be read.",
   workday:"My workday",onDuty:"on duty",noShift:"no shift planned today",work:"Work",shift:"Planned shift",attendance:"Attendance",todo:"To do",markDay:"Mark done",dayProgress:"Day progress",stepsDone:"Steps done",nothingPlanned:"Nothing planned today",
   gateNote:"Arrival and departure are recorded at the gate: scan the gate QR code.",gateScan:"Scan the gate QR code",recordsOffice:"Records office",consentNeeded:"Record consent",
   tasks:"Tasks",tasksSub:"Your tasks for today",addTask:"Add task",addTaskTitle:"Add a task",task:"Task",due:"Due",doing:"Doing",start:"Start",reopen:"Reopen",reopenWhy:"Why reopen it? (at least 5 characters)",taskUpdated:"Task updated.",taskSaving:"Saving…",normal:"Normal",
@@ -169,7 +172,10 @@ const P={
   docsTitle:"Documents à consulter et imprimer",docsSub:"« À construire » : la plateforme ne l’imprime pas encore.",code:"Code",document:"Document",paper:"Papier",platform:"Plateforme",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu",
   printedToday:"Documents imprimés aujourd’hui",fromDesk:"Depuis ce guichet",
   messages:"Messages",unread:"non lus",newMessage:"Nouveau message",from:"De",subject:"Objet",read:"Lu",unreadOne:"Non lu",sent:"Envoyé",done:"Fait",noMessages:"Aucun message",reply:"Répondre",
-  to:"À",message:"Message",send:"Envoyer",sendReport:"Envoyer le rapport",msgSent:"Enregistré",msgRefused:"Message non envoyé : ",fillIn:"Renseignez : ",yesterday:"Hier",replyNoSender:"L’expéditeur de ce message n’est pas affiché : impossible d’y répondre ici.",noAccount:"Cette personne n’a pas de compte pour recevoir un message.",staffFailed:"La liste du personnel n’a pas pu être lue.",
+  to:"À",message:"Message",send:"Envoyer",sendReport:"Envoyer le rapport",msgSent:"Enregistré",msgHeld:"En attente",
+  heldAny:"Un message que vous avez envoyé n’est pas remis : personne n’est désigné pour le recevoir. Il est gardé et attend. Demandez à l’administrateur de désigner qui reçoit ces messages.",
+  heldNoReceiver:"Pas encore remis : personne n’est désigné pour recevoir ce message. Il est gardé et attend. Demandez à l’administrateur de désigner qui le reçoit.",
+  heldNobodyOnDuty:"Pas encore remis : aucune personne qui reçoit ce message n’est de service. Il sera renvoyé automatiquement.",msgRefused:"Message non envoyé : ",fillIn:"Renseignez : ",yesterday:"Hier",replyNoSender:"L’expéditeur de ce message n’est pas affiché : impossible d’y répondre ici.",noAccount:"Cette personne n’a pas de compte pour recevoir un message.",staffFailed:"La liste du personnel n’a pas pu être lue.",
   workday:"Ma journée",onDuty:"de service",noShift:"aucun poste prévu aujourd’hui",work:"Travail",shift:"Poste prévu",attendance:"Présence",todo:"À faire",markDay:"Marquer comme fait",dayProgress:"Avancement du jour",stepsDone:"Étapes faites",nothingPlanned:"Rien de prévu aujourd’hui",
   gateNote:"L’arrivée et le départ se notent à l’entrée : scannez le QR code du poste de garde.",gateScan:"Scanner le QR code du poste de garde",recordsOffice:"Bureau des dossiers",consentNeeded:"Enregistrez le consentement",
   tasks:"Tâches",tasksSub:"Vos tâches du jour",addTask:"Ajouter une tâche",addTaskTitle:"Ajouter une tâche",task:"Tâche",due:"À faire",doing:"En cours",start:"Commencer",reopen:"Rouvrir",reopenWhy:"Pourquoi la rouvrir ? (au moins 5 caractères)",taskUpdated:"Tâche mise à jour.",taskSaving:"Enregistrement…",normal:"Normal",
@@ -1428,6 +1434,8 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
 type Msg={item_id:string;title:string|null;severity?:string|null;state:string;local_escalated_at?:string|null;created_at:string;source?:string|null;body?:string|null;sender_ref?:string|null;
  /* Sent rows (GET connectors/M37/sent) carry recipient_ref; outgoing marks them on this page only. */
  recipient_ref?:string|null;outgoing?:boolean;
+ /** Sent rows: why a message to a role is waiting (role_not_addressable: the administrator has not named who receives it). */
+ held_reason?:string|null;
  /** This person's own read mark (V1278), and the server's rule that somebody must acknowledge it (urgent or escalated). */
  read_at?:string|null;actionRequired?:boolean};
 const isMsgs=(v:unknown):v is Msg[]=>Array.isArray(v);
@@ -1530,17 +1538,19 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const cols:Col<Msg>[]=[
   {t:t.from,f:m=><Who name={from(m)} sub={msgWhen(m.created_at,ctx,t)}/>,sort:m=>from(m)},
   {t:t.subject,f:m=>!m.outgoing&&!msgRead(m)?<b>{m.title||"—"}</b>:m.title||"—",sort:m=>m.title??""},
-  {t:t.state,f:m=><Pill tone={m.outgoing?"ok":"warn"}>{m.outgoing?t.done:word(m)}</Pill>},
+  {t:t.state,f:m=><Pill tone={m.outgoing&&!m.held_reason?"ok":"warn"}>{m.outgoing?(m.held_reason?t.msgHeld:t.done):word(m)}</Pill>},
   {t:t.action,f:m=><button type="button" className="button-secondary" onClick={()=>void open(m)}><MailOpen aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>
   <Head icon={MessagesSquare} title={t.messages} sub={state.phase==="ready"?`${unread} ${t.unread}`:why(t,state.phase)} acts={<button type="button" className="button-primary" aria-expanded={compose} onClick={()=>{setCompose(!compose);setTo("");setSaid("");}} data-reception-new-message><Send aria-hidden="true"/><span>{t.newMessage}</span></button>}/>
   <Said text={said}/>
   {compose&&<MessageCompose ctx={ctx} t={t} to={to||undefined} onClose={()=>{setCompose(false);setTo("");}} onDone={m=>{setCompose(false);setTo("");setSaid(m);void read();void sentRead.read();}}/>}
+  {sentRows.some(m=>m.held_reason==="role_not_addressable")&&<Note icon={Hourglass} tone="warn" role="status">{t.heldAny}</Note>}
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} retry={()=>void read()}/>
    :<List rows={rows} cols={cols} rowKey={m=>m.item_id} lang={ctx.lang} empty={t.noMessages} data="messages" search={m=>[from(m),m.title,m.body].join(" ")}
      sel={sel} onSel={k=>k?void open(rows.find(m=>m.item_id===k)):setSel(null)}
      panel={m=><><h2>{m.title||"—"}</h2><small>{from(m)} · {msgWhen(m.created_at,ctx,t)}</small>{m.body&&<p>{m.body}</p>}
+     {m.outgoing&&m.held_reason&&<Note icon={Hourglass} tone="warn">{m.held_reason==="role_not_addressable"?t.heldNoReceiver:t.heldNobodyOnDuty}</Note>}
      {repliesTo(m).map(r=><Note key={r.item_id} icon={CornerDownRight}>{t.you}, {time(r.created_at)}: {r.body}</Note>)}
      <Row>{m.outgoing?null:m.sender_ref?<button type="button" className="button-primary" aria-expanded={replyTo===m.item_id} onClick={()=>setReplyTo(replyTo===m.item_id?null:m.item_id)} data-reception-reply><Send aria-hidden="true"/><span>{t.reply}</span></button>
       :<button type="button" className="button-primary" disabled title={t.replyNoSender}><Send aria-hidden="true"/><span>{t.reply}</span><span className="visually-hidden"> ({t.replyNoSender})</span></button>}</Row>

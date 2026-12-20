@@ -544,4 +544,11 @@
     },
     {
       "date": "2026-12-20",
-      "note": "Engineering only (read-through correction; not compiled, tests not run by owner order): under m02.reception.mayPublishSlots, reception now means m02:book together with m02:arrive. With the default ON, m02:book alone would have let every doctor publish, block an
+      "note": "Engineering only (read-through correction; not compiled, tests not run by owner order): under m02.reception.mayPublishSlots, reception now means m02:book together with m02:arrive. With the default ON, m02:book alone would have let every doctor publish, block and reopen clinic slots."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified: not compiled, not browser-checked, tests not run by owner order): Reception's New appointment and Add to the waiting list forms choose the patient in one search-and-pick field as drawn (PatientCombobox in shared-pickers: entries 'name · record number', empty 'Choose', keyboard and screen reader list box, English and French). It replaces the search box above a separate list; other screens keep PatientPicker. Typing takes the earlier choice away, so the form saves only the patient shown. tests/e2e_nav_m02_browser.cjs chooses the patient by keyboard; its stale 'default OFF' comments on m02.reception.mayPublishSlots are corrected."
+    }
+  ]
+}

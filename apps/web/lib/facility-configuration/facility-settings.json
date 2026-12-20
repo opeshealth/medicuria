@@ -10892,10 +10892,10 @@
   "permission": "m37:approve",
   "effect": "immediate",
   "basis": "Two people: m37:approve proposes a route version, a different m37:activate holder activates it (POST .../role-routes/activate). No role is addressable by default; a message to a role without an active route is held and its escalation recorded.",
+  "helpEn": "Set on the notification settings screen, under Who receives messages sent to a role: choose the role (for example Records office), the teams whose staff on shift receive its messages, and who receives them when nobody is on shift. A second person activates it.",
+  "helpFr": "Se règle sur l'écran des paramètres de notification, sous Qui reçoit les messages envoyés à un rôle : choisissez le rôle (par exemple le bureau des dossiers), les équipes dont le personnel de garde reçoit ses messages, et qui les reçoit quand personne n'est de garde. Une seconde personne l'active.",
   "table": "medicuria_operations.notification_role_routes",
   "clinical": false,
-  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
-  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
   "web": {
    "read": ""
   },
@@ -10918,8 +10918,6 @@
   "basis": "Part of the same two-person route version (escalationRef, staff:<id> or role:<KEY>). If the target cannot be reached either, the message stays held, is retried and is shown to m37:acknowledge holders.",
   "table": "medicuria_operations.notification_role_routes",
   "clinical": false,
-  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
-  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
   "web": {
    "read": ""
   },
@@ -10997,10 +10995,9 @@
   "helpFr": "FORM : une page qui propose la note doit la transmettre pour une notification critique. ALWAYS : tous les écrans doivent la transmettre ; un écran sans champ de note ne peut donc pas acquitter une notification critique. OFF : la note est facultative.",
   "table": "medicuria_operations.notification_settings",
   "clinical": true,
-  "gapEn": "M37-S03 has no form for this yet; it is set through the API.",
-  "gapFr": "M37-S03 n'a pas encore de formulaire ; il se règle par l'API.",
   "web": {
-   "read": ""
+   "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+   "valuePath": "rule"
   },
   "state": "working"
  },

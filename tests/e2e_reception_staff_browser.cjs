@@ -726,4 +726,10 @@ drawnNav.run({
       await step(page, lang, "reception-staff-shared", "wrong-role-refused", () => wrongRole(browser, lang));
       await step(page, lang, "reception-staff-shared", "stock-self-receipt-refused", () => stockSelfReceiptRefused(browser));
       for (const v of ["HIDDEN", "STOCK_REQUESTS"]) await step(page, lang, "reception-staff-shared", "setting-stock-screen-" + v.toLowerCase(), () => stockScreenSetting(browser, lang, v));
-      if (lang === "fr") for (const v of [
+      if (lang === "fr") for (const v of ["DRAWING", "CORRECTED"]) await step(page, lang, "reception-staff-shared", "setting-french-wording-" + v.toLowerCase(), () => frenchWordingSetting(browser, v));
+      for (const v of ["DISABLED", "OUTCOME_AUTHOR_OR_SUPERVISOR"]) await step(page, lang, "reception-staff-shared", "setting-task-reopen-" + v.toLowerCase(), () => taskReopenSetting(browser, lang, v));
+      if (lang === "en") { await signIn(page, PERSONA).catch(() => {}); await step(page, lang, "reception-staff-shared", "en-fr-switch-persists", () => langSwitch(page)); }
+      await ctx.close();
+    }
+  },
+}).catch(e => { console.error(e); process.exit(2); });

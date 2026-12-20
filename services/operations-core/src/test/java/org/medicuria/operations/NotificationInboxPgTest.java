@@ -132,4 +132,19 @@ final class NotificationInboxPgTest {
   refused("invalid_cursor",()->s.sent(as(sender,"m37:inbox"),at,null,50));refused("invalid_limit",()->s.sent(as(sender,"m37:inbox"),null,null,101));
   refused("capability_denied",()->s.sent(as(sender,"m37:read"),null,null,50));
  }
+ /** The sender is told why a message to a role waits: at once when no active route names a receiver, otherwise from the last attempt. */
+ @Test void theSenderSeesWhyARoleMessageIsHeld(){
+  var s=service();var me=as(sender,"m37:create");
+  UUID held=message("role:SYNTHETIC_ROLE","QUEUED",2,facility);
+  message("staff:"+doctor,"QUEUED",1,facility);
+  var rows=s.sent(me,null,null,50);
+  assertNull(rows.getFirst().get("held_reason"),"a message to a person has no role to wait for");
+  assertEquals(held,rows.get(1).get("item_id"));assertEquals("role_not_addressable",rows.get(1).get("held_reason"));
+  int version=s.proposeRoleRoute(as(doctor,"m37:approve"),"SYNTHETIC_ROLE",List.of(UUID.randomUUID()),"staff:"+colleague,"Names the receivers");
+  assertEquals("role_not_addressable",s.sent(me,null,null,50).get(1).get("held_reason"),"a proposal alone names nobody");
+  s.activateRoleRoute(as(colleague,"m37:activate"),"SYNTHETIC_ROLE",version);
+  assertNull(s.sent(me,null,null,50).get(1).get("held_reason"));
+  admin().update("UPDATE medicuria_operations.notification_jobs SET last_error_code='nobody_on_duty' WHERE item_id=?",held);
+  assertEquals("nobody_on_duty",s.sent(me,null,null,50).get(1).get("held_reason"));
+ }
 }
