@@ -48,6 +48,7 @@ public class InsuranceApi{
  public record AppealDecision(long expectedVersion,UUID claimId,String outcome,Long approvedMinor,String decisionRef,String decisionSha256){}
  public record SettleRequest(long expectedVersion,String paymentRef,Long amountMinor){}
  public record WriteOffRequest(long expectedVersion,String reason){}
+ public record WriteOffDecision(long expectedVersion,String decision,String note){}
 
  // configuration
  @GetMapping("/payers") public ResponseEntity<List<Map<String,Object>>> payers(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){return ok(store.payers(a(jwt),limit));}
@@ -149,5 +150,10 @@ public class InsuranceApi{
  }
  @PostMapping("/claims/{id}/write-off") public ResponseEntity<Object> writeOff(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody WriteOffRequest r){
   return reply(store.writeOffClaim(a(jwt),key(key),id,r.expectedVersion(),r.reason()));
+ }
+ /** The write-offs asked for, and the decision on one: always by another person than the one who asked. */
+ @GetMapping("/claim-write-offs") public ResponseEntity<List<Map<String,Object>>> writeOffs(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){return ok(store.writeOffs(a(jwt),limit));}
+ @PostMapping("/claim-write-offs/{requestId}/decision") public ResponseEntity<Object> decideWriteOff(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID requestId,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody WriteOffDecision r){
+  return reply(store.decideWriteOff(a(jwt),key(key),requestId,r.expectedVersion(),r.decision(),r.note()));
  }
 }

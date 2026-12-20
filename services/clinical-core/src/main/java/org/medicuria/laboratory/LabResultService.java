@@ -28,6 +28,9 @@ import org.medicuria.security.TrustedAccessContext;
  * Inbound contract for the analyzer gateway (M36 owns device code; nothing device-specific exists here): an idempotent, source-attributed submission,
  * keyed by (sourceSystem, sourceMessageId), that lands as an ENTERED result held for human verification. The submitting integration principal is the
  * recorded enterer, so it can never verify its own submission.
+ *
+ * Analyser result, two people (V1167, drawing "Accept the analyser result ... waits for validation by another person"): one person accepts the value,
+ * another verifies it. The hospital setting lab.analyserSecondPerson (on by default) can waive the acceptance; the database reads the same setting.
  */
 public final class LabResultService {
  private static final Pattern NUM = Pattern.compile("^-?\\d{1,18}(\\.\\d{1,12})?$");
@@ -169,6 +172,40 @@ public final class LabResultService {
   });
  }
 
+ /**
+  * Accept one analyser result (Analyser results page): the value stays ENTERED and moves to "To validate" for another person. A critical value needs
+  * the name of the person who was told. Bench staff (lab:result_enter) or a verifier (lab:verify) may accept; whoever accepts cannot verify it.
+  */
+ public Result accept(TrustedAccessContext a, UUID command, UUID resultId, String note, String criticalToldTo, Instant now) {
+  String ref = a.capabilities().contains("lab:result_enter") ? k.guard(a, "lab:result_enter") : k.guard(a, "lab:verify");
+  if (note != null && (note.isBlank() || note.length() > 300)) throw new Refused("invalid_note");
+  String told = criticalToldTo == null || criticalToldTo.isBlank() ? null : criticalToldTo.strip();
+  if (told != null && (told.length() < 2 || told.length() > 200)) throw new Refused("receiver_required");
+  String d = digest("lab.result.accept", resultId.toString(), String.valueOf(note), String.valueOf(told));
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.result.accept", d);
+   if (done != null) return new Result(done, true);
+   UUID orderId = one(c, "SELECT order_id FROM lab_results WHERE result_id = ?", r -> r.getObject(1, UUID.class), resultId);
+   if (orderId == null) throw new Refused("not_found");
+   // same order of locks as verify: the panel first, then the result is read
+   LabOrderService.lockPanel(c, a, orderId);
+   Object[] r = one(c, "SELECT status, source, entered_by, patient_id, interpretation FROM lab_results WHERE result_id = ?",
+    x -> new Object[]{x.getString(1), x.getString(2), x.getObject(3, UUID.class), x.getObject(4, UUID.class), x.getString(5)}, resultId);
+   if (r == null) throw new Refused("not_found");
+   k.checkPatient(c, a, (UUID) r[3]);
+   if (!"ENTERED".equals(r[0]) || !"INBOUND_SUBMISSION".equals(r[1])) throw new Refused("result_state");
+   if (a.actorId().equals(r[2])) throw new Refused("separation_of_duties");
+   if (r[4] != null && ((String) r[4]).startsWith("CRITICAL_") && told == null) throw new Refused("receiver_required");
+   if (one(c, "SELECT 1 FROM lab_result_acceptances WHERE result_id = ?", x -> 1, resultId) != null) throw new Refused("already_decided");
+   UUID id = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_result_acceptances (tenant_id,facility_id,acceptance_id,command_id,result_id,note,critical_told_to,accepted_by,accepted_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, resultId, note == null ? null : note.strip(), told, a.actorId(), now);
+   k.outbox(c, a, "lab_result_acceptance", id, 1, "lab.result.accepted", command, Map.of("resultId", resultId.toString(), "orderId", orderId.toString()));
+   k.audit(c, a, ref, command, "lab.result.accept", "lab_result", resultId, resultId, d);
+   return new Result(resultId, false);
+  });
+ }
+
  /** Second step. decision VERIFIED or RETURNED (return needs a note and sends the result back for re-entry). */
  public Result verify(TrustedAccessContext a, UUID command, UUID resultId, String decision, String note, Instant now) {
   String ref = k.guard(a, "lab:verify");
@@ -180,13 +217,19 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
-   Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id FROM lab_results WHERE result_id = ?",
-    x -> new Object[]{x.getString(1), x.getObject(2, UUID.class), x.getObject(3, UUID.class), x.getObject(4, UUID.class), x.getString(5), x.getObject(6, UUID.class)}, resultId);
+   Object[] r = one(c, "SELECT status, entered_by, order_id, patient_id, interpretation, amends_result_id, source FROM lab_results WHERE result_id = ?",
+    x -> new Object[]{x.getString(1), x.getObject(2, UUID.class), x.getObject(3, UUID.class), x.getObject(4, UUID.class), x.getString(5), x.getObject(6, UUID.class), x.getString(7)}, resultId);
    if (r == null) throw new Refused("not_found");
    if (!"ENTERED".equals(r[0])) throw new Refused("result_state");
    if (a.actorId().equals(r[1])) throw new Refused("separation_of_duties");
    k.checkPatient(c, a, (UUID) r[3]);
    LabOrderService.lockPanel(c, a, (UUID) r[2]);
+   if ("VERIFIED".equals(decision) && "INBOUND_SUBMISSION".equals(r[6])) {
+    // An analyser result needs an acceptance by somebody else first, unless the hospital switched that off (the V1167 trigger checks the same).
+    UUID accepter = one(c, "SELECT accepted_by FROM lab_result_acceptances WHERE result_id = ?", x -> x.getObject(1, UUID.class), resultId);
+    if (a.actorId().equals(accepter)) throw new Refused("separation_of_duties");
+    if (accepter == null && LabSettingsService.current(c).analyserSecondPerson()) throw new Refused("acceptance_required");
+   }
    // the database re-checks separation of duties and the LAB_RESULT_VERIFIER qualification in this insert; a concurrent second decision hits the unique key
    exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at) VALUES (?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at);
@@ -229,15 +272,37 @@ public final class LabResultService {
   });
  }
 
- /** Results of one order with provenance. Delta / QC are reported as NOT_CONFIGURED: their policies are reviewer-owned and empty. */
  /**
-  * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED, newest first, at most 200,
+  * What waits for a second person, with the values: every ENTERED result, and every verified correction that the latest released report does not carry
+  * yet. waitingFor is ACCEPTANCE (analyser value nobody accepted), VALIDATION or CORRECTED_REPORT. A correction (amendsResultId) also gives the value
+  * it replaces: its order stays VERIFIED, so the lists by order status cannot show it. Oldest first, at most 500, patients in the caller's scope only.
+  */
+ public List<Map<String, Object>> pending(TrustedAccessContext a) {
+  k.guard(a, "lab:read");
+  return k.tx(c -> query(c, "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
+    + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
+    + "CASE WHEN r.status = 'VERIFIED' THEN 'CORRECTED_REPORT' WHEN r.source = 'INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ? THEN 'ACCEPTANCE' ELSE 'VALIDATION' END "
+    + "FROM lab_results r JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
+    + "LEFT JOIN lab_results old ON old.tenant_id=r.tenant_id AND old.facility_id=r.facility_id AND old.result_id=r.amends_result_id "
+    + "LEFT JOIN lab_result_acceptances ac ON ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id "
+    + "WHERE (? OR r.patient_id = ANY(?)) AND o.status <> 'CANCELLED' AND (r.status = 'ENTERED' OR (r.status = 'VERIFIED' AND r.amends_result_id IS NOT NULL AND EXISTS ("
+    + "SELECT 1 FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=r.result_id)))) "
+    + "ORDER BY r.entered_at, r.result_id LIMIT 500",
+   LabRows.map("resultId", "orderId", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "interpretation", "status", "source", "enteredBy", "enteredAt",
+    "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor"),
+   LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+ }
+
+ /**
+  * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED and not accepted yet, newest first, at most 200,
   * each with its sample's accession number. Read-only; only patients in the caller's scope are listed (row-level security applies too).
   */
  public List<Map<String, Object>> pendingSubmissions(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.order_id,r.specimen_id,s.accession_no,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source_system,r.interpretation,r.status,r.entered_at FROM lab_results r JOIN lab_specimens s ON s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.specimen_id=r.specimen_id WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' ORDER BY r.entered_at DESC, r.result_id LIMIT 200",
+   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.order_id,r.specimen_id,s.accession_no,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source_system,r.interpretation,r.status,r.entered_at FROM lab_results r JOIN lab_specimens s ON s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.specimen_id=r.specimen_id WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' AND NOT EXISTS (SELECT 1 FROM lab_result_acceptances ac WHERE ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id) ORDER BY r.entered_at DESC, r.result_id LIMIT 200",
     LabRows.map("resultId", "orderId", "specimenId", "accessionNo", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "sourceSystem", "interpretation", "status", "enteredAt"));
    List<Map<String, Object>> out = new ArrayList<>();
    for (var m : rows) {
@@ -251,13 +316,25 @@ public final class LabResultService {
   });
  }
 
+ /**
+  * Results of one order with provenance, who accepted an analyser value, and the patient's previous verified value of the same analyte from another
+  * order (the validator reads it beside the new one). Delta / QC are reported as NOT_CONFIGURED: their policies are reviewer-owned and empty.
+  */
  public Map<String, Object> forOrder(TrustedAccessContext a, UUID orderId) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
    if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
-   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.specimen_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source,r.source_system,r.interpretation,r.reference_policy_id,r.critical_policy_id,r.status,r.supersedes_id,r.amends_result_id,r.amendment_reason_code,r.entered_by,r.entered_at,r.verified_by,r.verified_at,c.lower_bound,c.upper_bound FROM lab_results r LEFT JOIN lab_config_versions c ON c.tenant_id=r.tenant_id AND c.facility_id=r.facility_id AND c.config_id=r.reference_policy_id WHERE r.order_id = ? ORDER BY r.entered_at, r.result_id",
-    LabRows.map("resultId", "specimenId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "source", "sourceSystem", "interpretation", "referencePolicyId", "criticalPolicyId", "status", "supersedesId", "amendsResultId", "amendmentReasonCode", "enteredBy", "enteredAt", "verifiedBy", "verifiedAt", "referenceLower", "referenceUpper"), orderId);
+   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.specimen_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source,r.source_system,r.interpretation,r.reference_policy_id,r.critical_policy_id,r.status,r.supersedes_id,r.amends_result_id,r.amendment_reason_code,r.entered_by,r.entered_at,r.verified_by,r.verified_at,c.lower_bound,c.upper_bound,"
+    + "ac.accepted_by,ac.accepted_at,ac.note,ac.critical_told_to,pv.value_numeric,pv.value_text,pv.unit,pv.observed_at,"
+    + "(r.status='ENTERED' AND r.source='INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ?) FROM lab_results r LEFT JOIN lab_config_versions c ON c.tenant_id=r.tenant_id AND c.facility_id=r.facility_id AND c.config_id=r.reference_policy_id "
+    + "LEFT JOIN lab_result_acceptances ac ON ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id "
+    + "LEFT JOIN LATERAL (SELECT p.value_numeric,p.value_text,p.unit,p.observed_at FROM lab_results p WHERE p.tenant_id=r.tenant_id AND p.facility_id=r.facility_id AND p.patient_id=r.patient_id "
+    + "AND p.test_code=r.test_code AND p.analyte_code=r.analyte_code AND p.order_id<>r.order_id AND p.status='VERIFIED' AND p.value_kind<>'NOT_PERFORMED' AND p.observed_at<r.observed_at "
+    + "ORDER BY p.observed_at DESC, p.result_id LIMIT 1) pv ON true WHERE r.order_id = ? ORDER BY r.entered_at, r.result_id",
+    LabRows.map("resultId", "specimenId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "source", "sourceSystem", "interpretation", "referencePolicyId", "criticalPolicyId", "status", "supersedesId", "amendsResultId", "amendmentReasonCode", "enteredBy", "enteredAt", "verifiedBy", "verifiedAt", "referenceLower", "referenceUpper",
+     "acceptedBy", "acceptedAt", "acceptanceNote", "criticalToldTo", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "acceptanceRequired"),
+    LabSettingsService.current(c).analyserSecondPerson(), orderId);
    for (var m : rows) if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);

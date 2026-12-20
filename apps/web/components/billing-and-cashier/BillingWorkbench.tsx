@@ -87,7 +87,7 @@ function tabForHref(href:string):string|null{
  if(own&&billingTabForHref(href)==="S01")return own;
  return billingTabForHref(href);
 }
-type QueueRow={invoiceId:string;invoiceNumber?:string;orderSummary?:string;patientName?:string};
+type QueueRow={rowId?:string;invoiceId:string;invoiceNumber?:string;orderSummary?:string;patientName?:string};
 
 // The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
 // No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
@@ -127,7 +127,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
    if(ctl.signal.aborted||!r.ok||!r.data)return;
    const items=Array.isArray(r.data.items)?r.data.items:[];
    const total=Number(r.data.total??items.length);
-   const currentIds=new Set(items.map(i=>i.invoiceId));
+   const currentIds=new Set(items.map(i=>i.rowId??i.invoiceId));
    setQueueTotal(total);
    setQueueItems(items);
    if(seenQueueRef.current===null){
@@ -238,7 +238,7 @@ function Tabs({initial,embed=false}:{initial:Tab;embed?:boolean}){
   :tab==="stock"?t("dw.job"+job)+" · "+head.sub:head.sub;
  const title=head.title||(isVirtualTab?t("tab."+tab):screenLabel("M19-"+tab,lang));
  const [acts,setActs]=useState<HTMLDivElement|null>(null);
- const newItems=queueItems.filter(i=>newQueueIds.includes(i.invoiceId));
+ const newItems=queueItems.filter(i=>newQueueIds.includes(i.rowId??i.invoiceId));
  /* total-cashier: the drawn page is the only UI on its route for the drawn jobs. */
  // Price list, Reports and Help exist only as drawn pages (the old screens were deleted by owner order); the other drawn pages replace the old ones for the drawn jobs.
  const DrawnPage=drawnMenu||tab==="prices"||tab==="reports"||tab==="help"||tab==="stock"?CX[tab]:undefined;

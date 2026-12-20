@@ -20,7 +20,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
-import {commandLedger,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
+import {commandLedger,sendToPoint,sendTriageSteps,type TriageStep} from "../../lib/triage-handoff.mjs";
 import {buildObservations} from "../../lib/triage-vitals.mjs";
 import {NEWS_RESPONSE,triageNews} from "../../lib/triage-news.mjs";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
@@ -43,12 +43,12 @@ const DANGER=["breathing","bleeding","unconscious","chest","convulsions"] as con
 export const TRIAGE_AGAIN_TEXT={
  en:{repeat:"repeat triage",save:"Save new triage",saving:"Saving…",rationale:"Repeat triage by the nurse",reading:"Readings",
   ok:"New triage saved.",okPriority:" The priority was changed.",priorityKept:" A clinician with the priority right changes the priority; yours is in the triage note.",
-  unreadable:"This patient's triage record could not be read. Try again.",noSendTo:"A repeat triage does not move the patient: the doctor's queue keeps the patient where they are.",
+  unreadable:"This patient's triage record could not be read. Try again.",sendToHint:"Leave empty to keep the patient in the same doctor's queue.",moved:" The patient is now in the queue of {p}.",stayed:" The patient was already in the queue of {p}.",movedHeld:" The patient will join {p} when payment or the vital signs allow it.",withDoctor:" The patient is already with a doctor and was not moved.",notMoved:" The patient was NOT moved to {p}. Move them from the triage queue.",
   readingsNote:"The readings are recorded as observations with this repeat triage.",
   news:"NEWS2 {n}"},
  fr:{repeat:"nouveau triage",save:"Enregistrer le nouveau triage",saving:"Enregistrement…",rationale:"Nouveau triage par l’infirmière",reading:"Mesures",
   ok:"Nouveau triage enregistré.",okPriority:" La priorité a été modifiée.",priorityKept:" Un clinicien qui a le droit de priorité change la priorité ; la vôtre figure dans la note de triage.",
-  unreadable:"Le dossier de triage de ce patient n’a pas pu être lu. Réessayez.",noSendTo:"Un nouveau triage ne déplace pas le patient : la file du médecin le garde à sa place.",
+  unreadable:"Le dossier de triage de ce patient n’a pas pu être lu. Réessayez.",sendToHint:"Laissez vide pour garder le patient dans la même file du médecin.",moved:" Le patient est maintenant dans la file de {p}.",stayed:" Le patient était déjà dans la file de {p}.",movedHeld:" Le patient rejoindra {p} dès que le paiement ou les constantes le permettent.",withDoctor:" Le patient est déjà avec un médecin et n’a pas été déplacé.",notMoved:" Le patient n’a PAS été déplacé vers {p}. Déplacez-le depuis la file de triage.",
   readingsNote:"Les mesures sont enregistrées comme observations avec ce nouveau triage.",
   news:"NEWS2 {n}"},
 } as const;
@@ -133,8 +133,18 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    rev.current=result.revision;
    const p=await sendTriageSteps({ledger:ledger.current,caseId,revision:result.revision,screen:"M03-S04",steps:[{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
-   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+"");
+   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+(sendTo?await moveTo(sendTo):""));
   }finally{setBusy(false);}
+ }
+ /** The drawn "Send to": the doctor's queue really changes. The same command as the triage queue's Move (one live ticket per patient, so a
+  *  repeat after a lost reply moves nothing twice); the server refuses a patient who is already with a doctor. */
+ async function moveTo(pointId:string):Promise<string>{
+  const point=points.find(x=>x.pointId===pointId),place=point?(L==="fr"?point.nameFr:point.nameEn):"—";
+  const r=await sendToPoint({patientId,pointId,source:"TRIAGE",triageCaseId:caseId},(text:string)=>fetch("/api/clinical/triage/consultation/queue",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(REPLY_WAIT_MS)}));
+  const words=r.kind==="queued"||r.kind==="moved"?a.moved:r.kind==="already"?a.stayed:r.kind==="inConsultation"||(r.kind==="refused"&&r.reason==="inConsultation")?a.withDoctor
+   :r.kind==="heldPayment"||r.kind==="heldVitals"||r.kind==="heldTriage"||r.kind==="held"?a.movedHeld:a.notMoved;
+  return words.replace("{p}",place);
  }
  const name=who?.name??(who?.loading?"…":t.notRead);
  const demo=[who?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:""].filter(Boolean).join(" · ");
@@ -171,8 +181,8 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    <div className={s.row}>
     {opt("ac",t.priority,Flag,[["",t.choose],...priorities.map(p=>[p.value,p.label] as [string,string])])}
     <div className={s.field}><label className={s.label} htmlFor="na-to"><Send aria-hidden="true"/>{t.narrative.sendTo}</label>
-     {/* enable-nurse-2: on; the consultation points come from the triage service; a repeat triage cannot move the patient yet, so a choice here is said not saved */}
-     <select className={s.in} id="na-to" value={sendTo} aria-describedby="na-to-why" onChange={e=>setSendTo(e.target.value)}><option value="">—</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{L==="fr"?p.nameFr:p.nameEn}</option>)}</select><span id="na-to-why" className={s.sr}>{a.noSendTo}</span></div>
+     {/* The consultation points come from the triage service. A choice is kept on the triage case and then moves the patient to that queue. */}
+     <select className={s.in} id="na-to" value={sendTo} aria-describedby="na-to-why" onChange={e=>setSendTo(e.target.value)}><option value="">—</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{L==="fr"?p.nameFr:p.nameEn}</option>)}</select><span id="na-to-why" className={s.sr}>{a.sendToHint}</span></div>
    </div>
    <div className={s.end}>
     <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.cancel}</button>

@@ -139,7 +139,7 @@ public final class LabSendoutService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, op, d);
    if (done != null) return new Result(done, true);
-   Object[] row = one(c, "SELECT status, version FROM lab_sendouts WHERE sendout_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getInt(2)}, sendoutId);
+   Object[] row = one(c, "SELECT status, version, order_id FROM lab_sendouts WHERE sendout_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class)}, sendoutId);
    if (row == null) throw new Refused("not_found");
    if (!from.contains((String) row[0])) throw new Refused("sendout_state");
    UUID id = UUID.randomUUID();
@@ -147,6 +147,11 @@ public final class LabSendoutService {
     a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now);
    exec(c, "UPDATE lab_sendouts SET status=?, version=version+1 WHERE sendout_id=?", to, sendoutId);
    k.outbox(c, a, "lab_sendout", sendoutId, (Integer) row[1] + 1L, eventType, command, Map.of("sendoutId", sendoutId.toString(), "eventId", id.toString()));
+   // A reviewed outside result is part of the order (LabOrderService.orderDetail, outsideResults); the ordering doctor is told of it.
+   if ("REVIEWED".equals(kind)) {
+    UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), row[2]);
+    k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.outside_result", command, Map.of("orderId", row[2].toString(), "sendoutId", sendoutId.toString(), "recipientId", doctor.toString()));
+   }
    k.audit(c, a, ref, command, op, "lab_sendout", sendoutId, id, d);
    return new Result(id, false);
   });

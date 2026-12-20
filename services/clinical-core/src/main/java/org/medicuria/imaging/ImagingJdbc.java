@@ -52,9 +52,11 @@ public final class ImagingJdbc {
  public record ImagingSettings(long version,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,UUID changedBy,Instant changedAt,String reasonCode,WorkflowRules rules){
   public static final ImagingSettings DEFAULT=new ImagingSettings(0,30,null,false,null,null,null,WorkflowRules.DEFAULT);
  }
- /** V870: the four drawn workflow rules (registers/facility-settings.d/imaging-workflow.json), defaults from that catalogue. */
- public record WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports){
-  public static final WorkflowRules DEFAULT=new WorkflowRules(true,false,false,true);
+ /** V870 and V1170: the drawn workflow rules (registers/facility-settings.d/imaging-workflow.json), defaults from that catalogue. */
+ public record WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival){
+  public static final WorkflowRules DEFAULT=new WorkflowRules(true,false,false,true,true);
+  /** V1170: scanAfterArrival is null when the caller did not send it (an older client); the value in force is then kept. */
+  WorkflowRules orArrival(boolean inForce){return scanAfterArrival!=null?this:new WorkflowRules(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,inForce);}
  }
  static final Set<String> ATTEMPT_METHODS=Set.of("PHONE","PAGER","IN_PERSON","SECURE_MESSAGE");
  static final Set<String> ATTEMPT_OUTCOMES=Set.of("REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT");
@@ -761,12 +763,12 @@ public final class ImagingJdbc {
    throw new ImagingRefusal("invalid_settings");
  }
  private static ImagingSettings settingsCurrent(Connection c)throws SQLException{
-  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports FROM imaging_settings ORDER BY version DESC LIMIT 1");
+  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival FROM imaging_settings ORDER BY version DESC LIMIT 1");
   if(r==null)return ImagingSettings.DEFAULT;
   return new ImagingSettings(((Number)r.get("version")).longValue(),((Number)r.get("ackMinutes")).intValue(),str(r.get("escalateToRoleCode")),
    Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")),
    new WorkflowRules(Boolean.TRUE.equals(r.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(r.get("onlyOrderingDoctorAcknowledges")),
-    Boolean.TRUE.equals(r.get("paymentBeforeScan")),Boolean.TRUE.equals(r.get("sonographerPreliminaryReports"))));
+    Boolean.TRUE.equals(r.get("paymentBeforeScan")),Boolean.TRUE.equals(r.get("sonographerPreliminaryReports")),Boolean.TRUE.equals(r.get("scanAfterArrival"))));
  }
  public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
   need(a,"imaging:read");
@@ -779,7 +781,7 @@ public final class ImagingJdbc {
    out.put("imagingWalkIn",org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn());
    WorkflowRules w=s.rules();
    out.put("riskyScreeningSecondPerson",w.riskyScreeningSecondPerson());out.put("onlyOrderingDoctorAcknowledges",w.onlyOrderingDoctorAcknowledges());
-   out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());
+   out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());out.put("scanAfterArrival",w.scanAfterArrival());
    return out;
   });
  }
@@ -791,22 +793,22 @@ public final class ImagingJdbc {
  public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,WorkflowRules rulesIn,Instant now){
   need(a,"imaging:config-approve");validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
   return tx((c,ref)->{
-   final WorkflowRules rules=rulesIn!=null?rulesIn:settingsCurrent(c).rules();
+   final WorkflowRules inForce=settingsCurrent(c).rules(),rules=rulesIn!=null?rulesIn.orArrival(inForce.scanAfterArrival()):inForce;
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
-   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports FROM imaging_settings WHERE command_id=?",command);
+   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival FROM imaging_settings WHERE command_id=?",command);
    if(done!=null){
     if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired"))
-     ||(rulesIn!=null&&!rulesIn.equals(new WorkflowRules(Boolean.TRUE.equals(done.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(done.get("onlyOrderingDoctorAcknowledges")),
-       Boolean.TRUE.equals(done.get("paymentBeforeScan")),Boolean.TRUE.equals(done.get("sonographerPreliminaryReports"))))))
+     ||(rulesIn!=null&&!rulesIn.orArrival(Boolean.TRUE.equals(done.get("scanAfterArrival"))).equals(new WorkflowRules(Boolean.TRUE.equals(done.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(done.get("onlyOrderingDoctorAcknowledges")),
+       Boolean.TRUE.equals(done.get("paymentBeforeScan")),Boolean.TRUE.equals(done.get("sonographerPreliminaryReports")),Boolean.TRUE.equals(done.get("scanAfterArrival"))))))
      throw new ImagingRefusal("command_id_reused");
     return m("version",done.get("version"),"replayed",true);
    }
    var next=one(c,"SELECT COALESCE(max(version),0)+1 AS v FROM imaging_settings");
    long v=((Number)next.get("v")).longValue();
    exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at,"
-     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now,
-    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports());
+    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports(),rules.scanAfterArrival());
    audit(c,a,null,"m12.settings.change",command,ref);
    return m("version",v,"replayed",false);
   });
@@ -1335,13 +1337,19 @@ public final class ImagingJdbc {
     +" ORDER BY v.critical_finding DESC,v.verified_at,v.version_id LIMIT 200",a.actorId());
    case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
    case "patient-identifiers"->mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a);
-   case "requests"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests ORDER BY created_at DESC,request_id LIMIT 200");
+   // 08-H6, 08-H7: each request also says where its latest report stands, so a returned report or an unfinished amendment is found by its author.
+   // Reports waiting for their author come first, or an old one would fall behind the 200 newest requests.
+   case "requests"->mine(rows(c,"SELECT "+REQ_COLS+",l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
+     +" LEFT JOIN LATERAL (SELECT v.version_id AS report_version_id,v.kind AS report_kind,v.status AS report_status,v.author_id AS report_author_id,v.return_reason_code AS report_return_reason_code,v.returned_at AS report_returned_at"
+     +" FROM imaging_report_versions v WHERE v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.request_id=r.request_id ORDER BY v.version_no DESC LIMIT 1) l ON true"
+     +" ORDER BY (l.report_status IS NOT NULL AND l.report_status IN ('DRAFT','RETURNED')) DESC,r.created_at DESC,r.request_id LIMIT 200"),"reportAuthorId","reportByMe",a);
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    // Each examination carries the study reference sent on the scanner worklist, so the acquisition form shows it instead of asking for it.
    // With walk-in allowed (V498) the radiographer also sees requests that are cleared and not yet booked.
-   case "acquisition"->withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
-    org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn()));
+   // V1170: readyToScan says whether the drawn scanning queue lists it: the patient was checked in, unless the hospital lists before the check-in.
+   case "acquisition"->readyToScan(settingsCurrent(c).rules().scanAfterArrival(),withStudyUid(rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND no_show_at IS NULL AND (lifecycle_state='SCHEDULED' OR lifecycle_state='REQUESTED' AND screening_state IN ('CLEARED','REVIEW_APPROVED') AND ?) ORDER BY created_at,request_id LIMIT 200",
+    org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn())));
    case "dose-log"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,r.priority,a.acquisition_id,a.performed_by,a.performed_at,a.outcome,a.number_of_series,a.number_of_instances,"
      +"a.contrast_given,a.contrast_agent,a.contrast_volume_ml::text AS contrast_volume_ml,a.ctdi_vol_mgy::text AS ctdi_vol_mgy,a.dlp_mgy_cm::text AS dlp_mgy_cm,a.dap_gy_cm2::text AS dap_gy_cm2,a.fluoro_seconds"
      +" FROM imaging_acquisitions a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id WHERE a.modality_code<>'US' ORDER BY a.performed_at DESC,r.accession_number LIMIT 200");
@@ -1361,6 +1369,10 @@ public final class ImagingJdbc {
  private static boolean badNumber(java.math.BigDecimal v){return v!=null&&(v.signum()<0||v.precision()-v.scale()>8||v.scale()>4);}
  private static List<Map<String,Object>> mine(List<Map<String,Object>> rows,String by,String flag,TrustedAccessContext a){
   for(var r:rows)r.put(flag,a.actorId().toString().equals(r.get(by)));
+  return rows;
+ }
+ private static List<Map<String,Object>> readyToScan(boolean afterArrival,List<Map<String,Object>> rows){
+  for(var r:rows)r.put("readyToScan",!afterArrival||r.get("arrivedAt")!=null);
   return rows;
  }
  private static List<Map<String,Object>> withStudyUid(List<Map<String,Object>> rows){

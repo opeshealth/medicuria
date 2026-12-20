@@ -37,6 +37,24 @@ final class BillCategories {
   for(List<Map<String,Object>> l:out.values())l.sort(Comparator.comparingInt(m->ORDER.indexOf((String)m.get("category"))));
   return out;
  }
+ /**
+  * The same for what an account owes that is not issued yet: its charges on the listed drafts and, when {@code posted}, its POSTED charges.
+  * Keyed by account. Call inside the scoped transaction of the list that shows them.
+  */
+ static Map<UUID,List<Map<String,Object>>> ofUnissued(BillingCore core,OperationWorkflow.Actor a,Collection<UUID> accounts,Collection<UUID> drafts,boolean posted){
+  Map<UUID,List<Map<String,Object>>> out=new HashMap<>();
+  if(accounts.isEmpty())return out;
+  for(Map<String,Object> r:core.jdbc.queryForList("SELECT x.account_id,x.category,sum(x.amount) AS amount FROM (SELECT c.account_id,c.net_minor+c.tax_minor AS amount,"+CATEGORY+" AS category "+
+    "FROM medicuria_operations.m19_charges c WHERE c.cell_id=? AND c.facility_id=? AND c.account_id=ANY(?::uuid[]) AND ((?::boolean AND c.status='POSTED') OR (c.status='INVOICED' AND c.invoice_id=ANY(?::uuid[])))) x "+
+    "GROUP BY x.account_id,x.category",
+    a.cell(),a.facility(),accounts.stream().distinct().map(UUID::toString).toArray(String[]::new),posted,drafts.stream().distinct().map(UUID::toString).toArray(String[]::new))){
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("category",r.get("category"));m.put("amountMinor",((Number)r.get("amount")).longValue());
+   out.computeIfAbsent((UUID)r.get("account_id"),k->new ArrayList<>()).add(m);
+  }
+  for(List<Map<String,Object>> l:out.values())l.sort(Comparator.comparingInt(m->ORDER.indexOf((String)m.get("category"))));
+  return out;
+ }
  /** The category with the largest amount (the first one drawn when equal); null for a bill without lines. */
  static String main(List<Map<String,Object>> categories){
   String best=null;long most=Long.MIN_VALUE;

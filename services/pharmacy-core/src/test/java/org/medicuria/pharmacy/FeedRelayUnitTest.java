@@ -36,7 +36,7 @@ class FeedRelayUnitTest {
   for(String s:new String[]{"HELD","COMPLETED","DISCONTINUED","CANCELLED"})assertEquals("CANCELLED",body(s,"5").get("status"),s);
   assertEquals("12.5",body("AUTHORIZED","12.500000").get("quantity"));
   assertEquals("100",body("AUTHORIZED","100.000000").get("quantity"));
-  assertEquals(11,body("AUTHORIZED","1.25").size(),"exactly the fields of the closed feed body");
+  assertEquals(12,body("AUTHORIZED","1.25").size(),"exactly the fields of the closed feed body");
  }
  @Test void aQuantityThatDoesNotFitIsRefusedNotRounded(){
   Feed f=FeedRelay.feedOf(UUID.randomUUID(),1,"AUTHORIZED",UUID.randomUUID(),"routine",new BigDecimal("1.00005"),"urn:s","S",UUID.randomUUID());

@@ -47,7 +47,9 @@ export const isImagingPage=(v:string):v is ImagingPage=>(IMAGING_PAGES as readon
 // ---------------- reads ----------------
 type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureDisplay:string;procedureCode?:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;
  cancelledAt:string|null;indication?:string;requestedAt?:string;createdAt?:string;version?:number;vettingState?:string;vettingProtocol?:string|null;arrivedAt?:string|null;noShowAt?:string|null;noShowCount?:number;
- releasedAt?:string|null;releasedToCode?:string|null;releaseCollectorName?:string|null;requesterId?:string};
+ releasedAt?:string|null;releasedToCode?:string|null;releaseCollectorName?:string|null;requesterId?:string;
+ /** The latest report version of the request, and whether the scan room may take the patient (V1170). */
+ reportKind?:string|null;reportStatus?:string|null;reportByMe?:boolean;reportReturnReasonCode?:string|null;readyToScan?:boolean};
 type VerifyRow={versionId:string;requestId:string;accessionNumber:string;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;patientId?:string};
 type Attempt={attemptId?:string;methodCode:string;outcomeCode:string;attemptedBy?:string|null;attemptedAt?:string;reachedStaffId?:string|null};
 type AlertRow={alertId:string;requestId:string;patientId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;status:string;raisedAt:string;attempts:Attempt[];
@@ -100,9 +102,11 @@ function GateMessage({gate,lang,onRetry}:{gate:Gate;lang:Lang;onRetry:()=>void})
 type Crit="Not communicated"|"Communicated"|"Acknowledged";
 type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
  kind?:string;crit?:Crit;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;noShowCount?:number;
- releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;encounterId:string};
+ releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null};
 const modOf=(code:string):Ord["mod"]=>/^(CT)$/i.test(code)?"CT":/^(US)$/i.test(code)?"US":/^(CR|DX|RF|MG|XA|DR|XR|PX|IO)$/i.test(code)?"XR":"OTHER";
 const priOf=(p:string):Pri=>p==="STAT"?"Emergency":p==="ASAP"||p==="URGENT"?"Urgent":"Routine";
+/** The latest report version waits for its author: not submitted yet, or returned for correction. */
+const reportIsOpen=(r:Row)=>r.reportStatus==="DRAFT"||r.reportStatus==="RETURNED";
 /** The drawn status from the service's lifecycle, screening, vetting, arrival and release fields (V509 stamps all of them). */
 function drawnState(r:Row):Drawn{
  if(r.cancelledAt)return "Cancelled";
@@ -115,8 +119,9 @@ function drawnState(r:Row):Drawn{
    if(r.arrivedAt)return "Arrived";
    return r.vettingState==="NEW"?"New":"To schedule";
   case "SCHEDULED":return r.arrivedAt?"Arrived":r.noShowAt?"No show":"Scheduled";
-  case "ACQUIRED":return "To report";
-  case "REPORTED":return "To verify";
+  // A report started, or returned by the verifier, is its author's work again: "Draft", as drawn.
+  case "ACQUIRED":return reportIsOpen(r)?"Draft":"To report";
+  case "REPORTED":return reportIsOpen(r)?"Draft":"To verify";
   case "VERIFIED":return "Verified";
   default:return "To schedule";
  }
@@ -124,7 +129,8 @@ function drawnState(r:Row):Drawn{
 const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.patientId,exam:r.procedureDisplay||r.accessionNumber,mod:modOf(r.modalityCode),pri:priOf(r.priority),
  st:drawnState(r),question:r.indication??"",screening:r.screeningState,at:r.requestedAt??r.createdAt??null,
  version:typeof r.version==="number"?r.version:0,vettingState:r.vettingState??"",vettingProtocol:r.vettingProtocol??null,arrivedAt:r.arrivedAt??null,noShowCount:r.noShowCount??0,
- releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",encounterId:r.encounterId??""});
+ releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",encounterId:r.encounterId??"",
+ reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null});
 const critOf=(a:AlertRow):Crit=>a.status==="ACKNOWLEDGED"?"Acknowledged":(a.attempts??[]).some(x=>x.outcomeCode==="REACHED")?"Communicated":"Not communicated";
 const PRI_ORDER:Record<Pri,number>={Emergency:0,Urgent:1,Routine:2};
 const byPriority=(a:Ord[])=>a.map((o,i)=>[o,i] as const).sort((x,y)=>PRI_ORDER[x[0].pri]-PRI_ORDER[y[0].pri]||x[1]-y[1]).map(x=>x[0]);
@@ -144,6 +150,8 @@ function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string):Step|nul
  if(o.st==="Scheduled"&&(role==="reception"||role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"))return {label:t.checkIn,icon:DoorOpen,href:imagingHref("arrival-queue")};
  if(o.st==="Arrived"&&(role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"||role==="head"))return {label:t.recordScan,icon:ScanLine,screen:"M12-S04"};
  if(o.st==="To report"&&(rad||role==="sonographer"&&o.mod==="US"))return {label:role==="sonographer"?t.measureDraft:t.writeReport,icon:FilePen,screen:"M12-S06"};
+ // An amendment in progress keeps the order "Verified"; for its author the next step is to finish it.
+ if((o.st==="Draft"||o.reportOpen&&o.reportByMe)&&(rad||role==="sonographer"&&o.mod==="US"))return {label:t.finishReport,icon:FilePen,screen:"M12-S06"};
  if(o.st==="To verify"&&rad)return {label:t.verify,icon:Signature,screen:"M12-S07"};
  if(o.st==="Verified"&&o.crit!=="Not communicated"&&(role==="reception"||rad))return {label:t.release,icon:Send,href:imagingHref("results-to-release")};
  return null;
@@ -180,8 +188,10 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
  "request-queue":{source:["requests"],rows:l=>reqs(l,o=>o.st==="New"||o.st==="Returned"||o.st==="To schedule"&&o.vettingState==="NEW"),tabs:t=>[{key:"new",label:t.new,test:o=>o.st==="New"},{key:"returned",label:t.returnedToDoctor,test:o=>o.st==="Returned"},{key:"urgent",label:t.urgentOrEmergency,test:o=>o.pri!=="Routine"&&(o.st==="New"||o.st==="Returned")}]},
  "screening-review":{source:["screening"],rows:l=>l.screening?l.screening.map(fromRow):null,tabs:t=>[{key:"Emergency",label:t.emergency,test:o=>o.pri==="Emergency"},{key:"Urgent",label:t.urgent,test:o=>o.pri==="Urgent"},{key:"Routine",label:t.routine,test:o=>o.pri==="Routine"}]},
  "arrival-queue":{source:["requests"],rows:l=>reqs(l,o=>o.st==="To schedule"||o.st==="Scheduled"||o.st==="Arrived"||o.st==="New"||o.st==="No show"),tabs:t=>[{key:"ts",label:t.toSchedule,test:o=>o.st==="To schedule"||o.st==="New"||o.st==="No show"},{key:"ex",label:t.expected,test:o=>o.st==="Scheduled"},{key:"ar",label:t.arrived,test:o=>o.st==="Arrived"}]},
- "scanning-queue":{source:["acquisition"],rows:l=>l.acquisition?l.acquisition.map(fromRow):null,tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"}]},
- "reporting-queue":{source:["requests"],rows:l=>reqs(l,o=>o.st==="To report"),tabs:t=>[{key:"tr",label:t.toReport,test:o=>o.st==="To report"},{key:"dr",label:t.myDrafts,unknown:"drafts"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"}]},
+ "scanning-queue":{source:["acquisition"],// Arrived and cleared, as drawn; the service decides with the hospital's setting (an older service without the answer lists all).
+  rows:l=>l.acquisition?l.acquisition.filter(r=>r.readyToScan!==false).map(r=>({...fromRow(r),st:"Ready" as Drawn})):null,tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"}]},
+ "reporting-queue":{source:["requests"],// An amendment in progress stays "Verified" everywhere else; here it is a draft to finish.
+  rows:l=>reqs(l,o=>o.st==="To report"||!!o.reportOpen)?.map(o=>o.reportOpen?{...o,st:"Draft" as Drawn}:o)??null,tabs:t=>[{key:"tr",label:t.toReport,test:o=>o.st==="To report"},{key:"dr",label:t.myDrafts,test:o=>o.st==="Draft"&&!!o.reportByMe},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"}]},
  "verification-queue":{source:["verification","requests"],rows:l=>{if(!l.verification)return null;const by=new Map((l.requests??[]).map(r=>[r.requestId,r]));
   return l.verification.map(v=>{const r=by.get(v.requestId);const base=r?fromRow(r):{id:v.requestId,acc:v.accessionNumber,patientId:v.patientId??"",exam:v.accessionNumber,mod:"OTHER" as const,pri:"Routine" as const,question:"",screening:"",at:null,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""};
    return {...base,st:"To verify" as Drawn,kind:v.kind,critFlag:v.criticalFinding,at:v.submittedAt};});},
@@ -189,7 +199,7 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
  "critical-findings":{source:["alerts"],cols:"crit",rows:l=>l.alerts?l.alerts.map(a=>({id:a.requestId,acc:a.accessionNumber,patientId:a.patientId,exam:a.procedureDisplay||a.accessionNumber,mod:modOf(a.modalityCode),pri:"Routine" as Pri,st:"To verify" as Drawn,question:"",screening:"",at:a.raisedAt,crit:critOf(a),alertId:a.alertId,version:0,vettingState:"",vettingProtocol:null,arrivedAt:null,releasedAt:null,releasedToCode:null,releaseCollectorName:null,procedureCode:"",requesterId:"",encounterId:""})):null,
   tabs:t=>[{key:"nc",label:t.notCommunicated,test:o=>o.crit==="Not communicated"},{key:"wa",label:t.waitingAck,test:o=>o.crit==="Communicated"},{key:"ak",label:t.acknowledged,test:o=>o.crit==="Acknowledged"}]},
  "results-to-release":{source:["requests","alerts"],rows:l=>{const r=reqs(l,o=>o.st==="Verified"||o.st==="Released");return r&&withAlerts(r,l);},tabs:t=>[{key:"vf",label:t.verified,test:o=>o.st==="Verified"},{key:"rl",label:t.releasedTab,test:o=>o.st==="Released"}]},
- "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"}]},
+ "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"||o.st==="Draft"}]},
 };
 const PER_PAGE=8;
 
@@ -222,6 +232,8 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
   const sideForm=(o:Ord):ReactNode=>{
    if(page==="request-queue"&&o.st==="New"&&(role==="radiologist"||role==="head"))return <VetForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="request-queue"&&o.st==="Returned")return <ResendForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
+   // A walk-in without a booking is checked in here too; the service refuses it when the hospital does not take walk-ins.
+   if(page==="arrival-queue"&&o.st==="To schedule")return <CheckInForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
    if(page==="results-to-release"&&o.st==="Verified")return <ReleaseForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
    if(page==="critical-findings"&&o.alertId){const a=(lists.alerts??[]).find(x=>x.alertId===o.alertId);return a?<CriticalActions alert={{...a,canAcknowledge:a.status==="OPEN"}} lang={lang} t={t} onDone={()=>void load()}/>:null;}
@@ -273,13 +285,14 @@ function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdent
    <div><dt>{t.orderedBy}</dt><dd>—</dd></div>
    <div><dt>{t.slot}</dt><dd>{o.st==="To schedule"||o.st==="New"||o.st==="No show"?t.notScheduled:o.st==="Arrived"?when(o.arrivedAt):"—"}</dd></div>
      {(o.noShowCount??0)>0&&<div><dt>{t.missedCount}</dt><dd>{o.noShowCount}</dd></div>}
+    {o.returnReason&&<div><dt>{t.returnedBecause}</dt><dd>{o.returnReason.replace(/_/g," ").toLowerCase()}</dd></div>}
     {o.vettingProtocol&&<div><dt>{t.protocol}</dt><dd>{o.vettingProtocol}</dd></div>}
     {o.releasedAt&&<div><dt>{t.releasedTab}</dt><dd>{when(o.releasedAt)}{o.releaseCollectorName?" · "+o.releaseCollectorName:""}</dd></div>}
    <div><dt>{t.safety}</dt><dd>{o.screening==="PENDING_REVIEW"?t.needsReview:o.screening==="CLEARED"||o.screening==="REVIEW_APPROVED"?t.cleared:o.screening?t.notScreened:"—"}</dd></div>
    <div><dt>{t.payment}</dt><dd>{t.notRead}</dd></div>
   </dl>
   {form}
-   {!form&&step&&<StepButton step={step} o={o} primary/>}
+   {(!form||o.st==="To schedule")&&step&&<StepButton step={step} o={o} primary/>}
   <GoButton href={openHref(o)} icon={Eye} label={t.open} primary={!step}/>
  </div>;
 }
@@ -833,7 +846,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();
@@ -897,7 +910,7 @@ function turnaroundOf(events:AuditRow[]|null|undefined,orders:Ord[]){
 function dailyActivity(orders:Ord[]){
  const m=new Map<string,{n:number;scans:number;verified:number}>();
  orders.forEach(o=>{const d=dayOf(o.at);const r=m.get(d)??{n:0,scans:0,verified:0};r.n++;
-  if(["To report","To verify","Verified","Released"].includes(o.st))r.scans++;if(o.st==="Verified"||o.st==="Released")r.verified++;m.set(d,r);});
+  if(["To report","Draft","To verify","Verified","Released"].includes(o.st))r.scans++;if(o.st==="Verified"||o.st==="Released")r.verified++;m.set(d,r);});
  return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
 }
 type DocRow={key:string;cells:ReactNode[];line:string[];search:string};
@@ -1018,11 +1031,11 @@ function Reports(){
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
  const v=(f:(o:Ord)=>boolean)=>orders?orders.filter(f).length:"—";
- const tiles:Kpi[]=[{key:"o",icon:Inbox,label:t.reportTiles[0],value:orders?orders.length:"—"},{key:"s",icon:ScanLine,label:t.reportTiles[1],value:v(o=>o.st==="To report"||o.st==="To verify"||o.st==="Verified"||o.st==="Released")},
+ const tiles:Kpi[]=[{key:"o",icon:Inbox,label:t.reportTiles[0],value:orders?orders.length:"—"},{key:"s",icon:ScanLine,label:t.reportTiles[1],value:v(o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"||o.st==="Released")},
   {key:"v",icon:CheckCheck,label:t.reportTiles[2],value:v(o=>o.st==="Verified"||o.st==="Released")},{key:"r",icon:Repeat,label:t.reportTiles[3],value:lists.repeats?lists.repeats.length:"—"}];
  const daily=dailyActivity(orders??[]);
  const monthly=(()=>{const days=new Map<string,{n:number;scans:number;ver:number;rej:number;crit:number}>();
-   (orders??[]).forEach(o=>{const d=dayOf(o.at);const r=days.get(d)??{n:0,scans:0,ver:0,rej:0,crit:0};r.n++;if(["To report","To verify","Verified","Released"].includes(o.st))r.scans++;if(o.st==="Verified"||o.st==="Released")r.ver++;days.set(d,r);});
+   (orders??[]).forEach(o=>{const d=dayOf(o.at);const r=days.get(d)??{n:0,scans:0,ver:0,rej:0,crit:0};r.n++;if(["To report","Draft","To verify","Verified","Released"].includes(o.st))r.scans++;if(o.st==="Verified"||o.st==="Released")r.ver++;days.set(d,r);});
    (lists.repeats??[]).forEach(r=>{const d=dayOf(r.recordedAt);const x=days.get(d)??{n:0,scans:0,ver:0,rej:0,crit:0};x.rej++;days.set(d,x);});
    (lists.alerts??[]).forEach(a=>{const d=dayOf(a.raisedAt);const x=days.get(d)??{n:0,scans:0,ver:0,rej:0,crit:0};x.crit++;days.set(d,x);});
    return [...days.entries()].sort((a,b)=>a[0].localeCompare(b[0]));})();
@@ -1144,11 +1157,11 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  if(gate!=="open")return <ImagingShell><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const counts:Partial<Record<ImagingPage,number|null>>={
   "request-queue":orders?orders.filter(o=>o.st==="New"||o.st==="Returned").length:null,"screening-review":lists.screening?.length??null,"arrival-queue":orders?orders.filter(o=>o.st==="To schedule"||o.st==="Scheduled"||o.st==="No show").length:null,
-  "scanning-queue":lists.acquisition?.length??null,"reporting-queue":orders?orders.filter(o=>o.st==="To report").length:null,"verification-queue":lists.verification?.length??null,
+  "scanning-queue":lists.acquisition?.filter(r=>r.readyToScan!==false).length??null,"reporting-queue":orders?orders.filter(o=>o.st==="To report"||!!o.reportOpen).length:null,"verification-queue":lists.verification?.length??null,
   "critical-findings":lists.alerts?lists.alerts.filter(a=>a.status!=="ACKNOWLEDGED").length:null,"results-to-release":orders?orders.filter(o=>o.st==="Verified").length:null};
  const first=work?.[0];const firstStep=first?nextStep(first,role,t,t.notBuilt):null;
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
- const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","To verify","Verified","Released"];
+ const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","Draft","To verify","Verified","Released"];
  return <div className={seal.on?glassClass:undefined} style={seal.style}><ImagingShell><div data-imaging-home={role}>
   <div className={css.homeTop}>
    <div className={css.welcome} style={{lineHeight:"normal"}}><span>{t.welcome}</span><b role="heading" aria-level={1}>{user??""}</b><small>{ROLE_TITLE[lang][role]} · {t.imaging} · {today}</small></div>

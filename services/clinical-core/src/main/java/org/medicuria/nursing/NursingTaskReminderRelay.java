@@ -29,11 +29,16 @@ public final class NursingTaskReminderRelay implements ClinicalOutboxDispatcher.
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX))){
     var relay=new NursingTaskReminderRelay(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock));
-    return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),Set.of("nursing_task"),null,relay,clock,null,()->{},Set.of(NursingTaskReminders.EVENT));
+    return runner(dispatcher,Set.of("nursing_task"),Set.of(NursingTaskReminders.EVENT),relay,clock);
    }
    warnings.add(PREFIX+"* is not configured: task reminders are recorded on the task but no M37 inbox message is sent.");
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid: task reminders are recorded on the task but no M37 inbox message is sent.");}
   return null;
+ }
+
+ /** The loop of an M10 relay: it claims only the named event types, so other events of the same records stay with their own consumers. */
+ static ClinicalOutboxRunner runner(ClinicalOutboxDispatcher.Connections dispatcher,Set<String> aggregates,Set<String> events,ClinicalOutboxDispatcher.Sink sink,Clock clock){
+  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),aggregates,null,sink,clock,null,()->{},events);
  }
 
  /** The M37 request for one event. An unknown event type fails, so it is never marked delivered. */

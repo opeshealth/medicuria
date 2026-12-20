@@ -35,7 +35,9 @@ public class InsuranceApplication{
  }
  public static final Set<String> PERMISSIONS=Set.of("m20:read","m20:configure","m20:payer_activate",
   "m20:coverage","m20:eligibility","m20:auth_request","m20:auth_record","m20:claim_prepare","m20:claim_validate",
-  "m20:claim_submit","m20:adjudicate","m20:adjudicate_confirm","m20:appeal","m20:appeal_record","m20:settle","m20:cancel");
+  "m20:claim_submit","m20:adjudicate","m20:adjudicate_confirm","m20:appeal","m20:appeal_record","m20:settle","m20:cancel",
+  // Decides the write-off of a refused claim (drawing 1, Approvals: the finance manager). It never records money received, which is m20:settle.
+  "m20:writeoff_decide");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -90,7 +92,7 @@ public class InsuranceApplication{
     case "grant_denied","permission_denied","independent_checker_required"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
-         "already_settled","duplicate_entry","payer_active_suspend_first"->409;
+         "already_settled","duplicate_entry","writeoff_already_waiting","payer_active_suspend_first"->409;
     case "db_role_denied","billing_ledger_unavailable","payer_endpoint_not_configured","payer_gateway_failed"->503;
     default->422;
    };

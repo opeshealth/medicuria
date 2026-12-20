@@ -201,7 +201,7 @@ export function urgentItems(data){
  const out=[];
  const add=(id,count,target)=>{if(count>0)out.push({id,count,target});};
  add("labCritical",(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status==="").length,"M11-S08");
- add("imagingCritical",(data.imagingResults??[]).filter(r=>r.critical).length,"M12-S07");
+ add("imagingCritical",(data.imagingResults??[]).filter(r=>r.critical).length,"M12-S01");
  add("obsCritical",(data.alerts??[]).filter(r=>r.kind==="CRITICAL"&&!r.acknowledged).length,"M06-S02");
  add("triageEscalated",(data.triage??[]).filter(r=>r.stage!=="CLOSED"&&(r.escalated||r.safetyHold||r.emergency)).length,"M03-S01");
  add("referralsUrgent",(data.referrals??[]).filter(r=>r.urgency==="EMERGENCY"&&!["CLOSED","CANCELLED","WITHDRAWN","ATTENDED","REJECTED"].includes(r.status)).length,"M16-S01");
@@ -214,6 +214,69 @@ export function criticalResults(data){
  return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical)})
   .sort((a,b)=>(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
+// ---- work sent back to the doctor: imaging returned or declined, laboratory orders returned, blood requests refused, pharmacist questions.
+// Each parser gives null when the body is not the documented contract, so a broken read is said and never looks like "nothing sent back".
+const longText=v=>typeof v==="string"&&v.trim()?v.trim().slice(0,1000):null;
+const same=(a,b)=>typeof a==="string"&&typeof b==="string"&&a.toLowerCase()===b.toLowerCase();
+/** The state a doctor needs to see on an imaging request: a declined safety review and a returned order come before the general lifecycle state. */
+export function imagingState(r){
+ if(r.lifecycleState==="REQUESTED"&&r.screeningState==="REVIEW_DECLINED")return "DECLINED";
+ if(r.lifecycleState==="REQUESTED"&&r.vettingState==="RETURNED")return "RETURNED";
+ return str(r.lifecycleState)??"";
+}
+/** GET worklists/requests: every request returned or declined and not cancelled; `owner` is the clinician who asked. */
+export function parseReturnedImaging(body){
+ const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
+ return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)&&!r.cancelledAt&&["RETURNED","DECLINED"].includes(imagingState(r))).map(r=>({key:"img:"+r.requestId,kind:"img",state:imagingState(r),id:r.requestId.toLowerCase(),
+  patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,owner:str(r.requesterId),what:str(r.procedureDisplay)??str(r.modalityCode),
+  // The reason of a declined safety review is only on the request's own detail read; the panel reads it there.
+  reason:imagingState(r)==="RETURNED"?str(r.vettingReturnReasonCode):null,note:null,at:time(r.updatedAt)??time(r.createdAt),version:Number.isInteger(r.version)?r.version:null}));
+}
+/** GET orders/status/CANCELLED: only the orders the laboratory returned (they carry returnedAt); an ordinary cancellation is not shown as returned. */
+export function parseReturnedLab(body){
+ const items=arr(body,"orders");if(!items)return null;
+ return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)&&isTime(r.returnedAt)).map(r=>({key:"lab:"+r.orderId,kind:"lab",state:"RETURNED",id:r.orderId.toLowerCase(),patientId:r.patientId.toLowerCase(),
+  encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,owner:str(r.orderingClinicianId),what:null,codes:Array.isArray(r.testCodes)?r.testCodes.filter(x=>typeof x==="string"):[],
+  reason:str(r.returnReasonCode),note:longText(r.returnNote),at:r.returnedAt,version:null}));
+}
+/** GET orders: what was ordered and when, to know that a returned test has been ordered again. */
+export function parseLabOrdered(body){
+ const items=arr(body,"orders");if(!items)return null;
+ return items.filter(r=>r&&isId(r.patientId)&&isTime(r.requestedAt)&&r.status!=="CANCELLED").map(r=>({patientId:r.patientId.toLowerCase(),at:r.requestedAt,codes:Array.isArray(r.testCodes)?r.testCodes.filter(x=>typeof x==="string"):[]}));
+}
+/** GET blood-bank requests: each request with its owner, state and the reason of a refusal. */
+export function parseBloodAsked(body){
+ if(!Array.isArray(body))return null;
+ return body.filter(r=>r&&isId(r.requestId)&&isId(r.patientRef)&&typeof r.status==="string").map(r=>({key:"blood:"+r.requestId,kind:"blood",state:r.status,id:r.requestId.toLowerCase(),patientId:r.patientRef.toLowerCase(),
+  encounterId:null,owner:str(r.requestedBy),what:str(r.product),units:Number.isInteger(r.units)?r.units:null,reason:longText(r.refusalReason),note:null,at:time(r.decidedAt)??time(r.createdAt),createdAt:time(r.createdAt),version:null}));
+}
+/** GET questions/open (pharmacy): only which order has an open question; no patient and no text. */
+export function parseOpenQuestions(body){
+ if(!Array.isArray(body))return null;
+ return body.filter(r=>r&&isId(r.questionId)&&isId(r.orderRef)).map(r=>({id:r.questionId.toLowerCase(),order:r.orderRef.toLowerCase()}));
+}
+/** GET orders/{order}/questions (pharmacy): the open questions of one prescription. */
+export function parseOrderQuestions(body){
+ if(!Array.isArray(body))return null;
+ return body.filter(r=>r&&isId(r.questionId)&&isId(r.orderRef)&&isId(r.patientRef)&&r.status==="OPEN").map(r=>({key:"rx:"+r.questionId,kind:"rx",state:"QUESTION",id:r.questionId.toLowerCase(),order:r.orderRef.toLowerCase(),
+  patientId:r.patientRef.toLowerCase(),encounterId:null,owner:null,what:null,reason:str(r.reasonCode),note:longText(r.message),at:time(r.askedAt),version:null}));
+}
+/**
+ * What was sent back to this doctor, newest first. Imaging, laboratory and blood rows are the doctor's own (the person who asked); a pharmacist's
+ * question reaches every doctor who has the prescription in their own list. A returned laboratory order or a refused blood request leaves the
+ * list once the same test or product was asked again for the patient; nothing is hidden for any other reason.
+ */
+export function returnedWork({imaging,lab,ordered,blood,questions}={},me){
+ const mine=r=>same(r.owner,me),later=(a,b)=>Date.parse(a??"")>Date.parse(b??"");
+ const bloodMine=(blood??[]).filter(mine);
+ return [
+  ...(questions??[]),
+  ...(imaging??[]).filter(mine),
+  ...(lab??[]).filter(mine).filter(r=>!(ordered??[]).some(o=>o.patientId===r.patientId&&later(o.at,r.at)&&o.codes.some(c=>r.codes.includes(c)))),
+  ...bloodMine.filter(r=>r.state==="REFUSED"&&!bloodMine.some(o=>o.patientId===r.patientId&&o.what===r.what&&later(o.createdAt,r.at))),
+ ].sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
+}
+
 /** Needs attention: the urgent exceptions other than critical results (those are the critical alert above, not repeated). */
 export function attentionItems(data){return urgentItems(data).filter(u=>u.id!=="labCritical"&&u.id!=="imagingCritical");}
 

@@ -166,11 +166,13 @@ public final class LabOrderService {
 
  /**
   * Return to doctor (drawing 6-laboratory.html, Accept dialog; V860): a REQUESTED order the laboratory cannot accept as written is closed as
-  * CANCELLED with reason RETURNED_TO_DOCTOR and one append-only return row keeps the laboratory's reason and note; the ordering doctor is told
-  * through the lab.order.returned outbox event. Same capability as accepting an order (lab:order). Audit and outbox in the same transaction.
+  * CANCELLED with reason RETURNED_TO_DOCTOR and one append-only return row keeps the laboratory's reason and note. The ordering doctor is told
+  * by a message (lab.notice.order_returned, relayed to M37 by LabNotificationRelay) and sees the reason and note on the order reads below.
+  * Drawn for the laboratory (Accept panel), whose staff accept and reject with lab:specimen and see the whole facility (lab:facility); anyone
+  * else needs lab:order. Audit and outbox in the same transaction.
   */
  public Result returnToDoctor(TrustedAccessContext a, UUID command, UUID orderId, String reasonCode, String note, Integer expectedVersion, Instant now) {
-  String ref = k.guard(a, "lab:order");
+  String ref = k.guard(a, facilityWide(a) && a.capabilities().contains("lab:specimen") ? "lab:specimen" : "lab:order");
   if (reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_reason");
   String n = note == null ? null : note.strip();
   if (n != null && (n.length() < 3 || n.length() > 300)) throw new Refused("invalid_note");
@@ -178,9 +180,9 @@ public final class LabOrderService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.order.return", d);
    if (done != null) return new Result(done, true);
-   UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null) throw new Refused("not_found");
-   requireScope(a, patient);
+   UUID[] who = one(c, "SELECT patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new UUID[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class)}, orderId);
+   if (who == null) throw new Refused("not_found");
+   requireScope(a, who[0]);
    lockPanel(c, a, orderId);
    Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status = 'REQUESTED' FOR UPDATE", r -> r.getInt(1), orderId);
    if (version == null) throw new Refused("order_state");
@@ -189,6 +191,7 @@ public final class LabOrderService {
    exec(c, "INSERT INTO lab_order_returns (tenant_id,facility_id,order_id,command_id,reason_code,note,returned_by,returned_at) VALUES (?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), orderId, command, reasonCode, n, a.actorId(), now);
    k.outbox(c, a, "lab_order", orderId, version + 1, "lab.order.returned", command, Map.of("orderId", orderId.toString(), "reasonCode", reasonCode));
+   k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.order_returned", command, Map.of("orderId", orderId.toString(), "recipientId", who[1].toString()));
    k.audit(c, a, ref, command, "lab.order.return", "lab_order", orderId, orderId, d);
    return new Result(orderId, false);
   });
@@ -314,6 +317,9 @@ public final class LabOrderService {
    recompute(c, k, a, (UUID) s[2], command, now);
    k.outbox(c, a, "lab_specimen", specimenId, ((Integer) s[1]) + 1, "lab.specimen.rejected", command, Map.of("specimenId", specimenId.toString(), "orderId", s[2].toString(), "reasonCode", reasonCode));
    k.outbox(c, a, "lab_specimen", replacement, 1, "lab.specimen.created", command, Map.of("specimenId", replacement.toString(), "orderId", s[2].toString()));
+   // The panel says "the doctor is told": the message to the ordering doctor (lab_notice aggregate, relayed to M37).
+   UUID doctor = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), s[2]);
+   k.outbox(c, a, "lab_notice", UUID.randomUUID(), 1, "lab.notice.specimen_rejected", command, Map.of("orderId", s[2].toString(), "specimenId", specimenId.toString(), "recipientId", doctor.toString()));
    k.audit(c, a, ref, command, "lab.specimen.reject", "lab_specimen", specimenId, replacement, d);
    return new Result(replacement, false);
   });
@@ -372,12 +378,15 @@ public final class LabOrderService {
 
  // ---------------------------------------------------------------- read models
  private static final String LAST_CALL = "(SELECT %s FROM lab_patient_calls pc WHERE pc.tenant_id=lab_orders.tenant_id AND pc.facility_id=lab_orders.facility_id AND pc.order_id=lab_orders.order_id ORDER BY pc.called_at DESC, pc.call_id DESC LIMIT 1)";
+ // The laboratory's return of the order to its doctor (V860): one row at most per order, so all three are null for an ordinary cancellation.
+ private static final String RETURN = "(SELECT %s FROM lab_order_returns rt WHERE rt.tenant_id=lab_orders.tenant_id AND rt.facility_id=lab_orders.facility_id AND rt.order_id=lab_orders.order_id)";
  // The latest patient call: when, its outcome and the caller as the registered practitioner name of this facility (never the staff id).
  private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at,"
   + LAST_CALL.formatted("pc.called_at") + "," + LAST_CALL.formatted("pc.outcome") + ","
-  + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)") + ",requesting_unit";
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "testCodes", "releasedAt");
+  + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)") + ",requesting_unit,"
+  + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "testCodes", "releasedAt");
  private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName", "collectedByMe");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
   // The collector as the registered practitioner name of this facility (M05 registry, same runtime scope); null when not collected or not registered, never the staff id.
@@ -401,6 +410,15 @@ public final class LabOrderService {
    Map<String, Object> o = one(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE order_id = ?", ORDER_ROW, orderId);
    if (o == null || !inScope(a, UUID.fromString((String) o.get("patientId")))) throw new Refused("not_found");
    o.put("tests", query(c, "SELECT test_code FROM lab_order_items WHERE order_id = ? ORDER BY test_code", r -> r.getString(1), orderId));
+   // The ids billing keeps against each ordered test: the Accept panel asks billing for the payment state of these, and nothing else.
+   o.put("itemIds", query(c, "SELECT item_id::text FROM lab_order_items WHERE order_id = ? ORDER BY test_code, item_id", r -> r.getString(1), orderId));
+   // Outside laboratory results reviewed and attached to this order (V620): the text exactly as their report has it, never a measured analyte of ours.
+   o.put("outsideResults", query(c, "SELECT s.sendout_id, s.sendout_no, s.test_text, l.name, res.result_text, res.their_report_no, rev.note, rev.performed_at FROM lab_sendouts s "
+     + "JOIN lab_outside_laboratories l ON l.tenant_id=s.tenant_id AND l.facility_id=s.facility_id AND l.outside_lab_id=s.outside_lab_id "
+     + "JOIN lab_sendout_events res ON res.tenant_id=s.tenant_id AND res.facility_id=s.facility_id AND res.sendout_id=s.sendout_id AND res.event_kind='RESULT_RECEIVED' "
+     + "JOIN lab_sendout_events rev ON rev.tenant_id=s.tenant_id AND rev.facility_id=s.facility_id AND rev.sendout_id=s.sendout_id AND rev.event_kind='REVIEWED' "
+     + "WHERE s.order_id = ? AND s.status = 'REVIEWED' ORDER BY rev.performed_at, s.sendout_no",
+    LabRows.map("sendoutId", "sendoutNo", "testText", "outsideLabName", "resultText", "theirReportNo", "comment", "reviewedAt"), orderId));
    o.put("panels", query(c, "SELECT i.test_code,c.version,c.required_analytes,CASE WHEN c.required_analytes IS NOT NULL THEN ARRAY(SELECT a FROM unnest(c.required_analytes) a " +
     "WHERE NOT EXISTS(SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id,r.test_code,r.analyte_code)=" +
     "(i.tenant_id,i.facility_id,i.order_id,i.test_code,a) AND r.status='VERIFIED') ORDER BY a) END " +

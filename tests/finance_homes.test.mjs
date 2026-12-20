@@ -272,6 +272,6 @@ test("exact pass: no strip under a drawn sidebar, drawn head actions, the drawn 
  const rp=read("cx/Reports.tsx");const order=["Documents to preview and print","Issued documents and reprints","Charts and figures"].map(x=>rp.indexOf('w("'+x+'")'));assert.ok(order.every(x=>x>0));assert.deepEqual([...order].sort((a,c)=>a-c),order);
  assert.doesNotMatch(pages,/"(POST|PUT|PATCH|DELETE)"/,"the drawn pages only read");
  assert.match(pages,/\["P11","Payment receipt","Reçu de paiement","80mm",true,\["C","F"\]\]/);
- // Stock requests (total-cashier): the drawn page reads the stock office's own requests (M22 STOCK_REQUEST); nothing is kept in the browser.
- const st=read("cx/Stock.tsx");assert.match(st,/recordType==="STOCK_REQUEST"/);assert.doesNotMatch(st,/localStorage/);assert.doesNotMatch(pages,/function StockRequestsScreen/);
+ // Stock requests (total-cashier): the drawn page reads the department's own requests from the stock request service (scope=mine); nothing is kept in the browser.
+ const st=read("cx/Stock.tsx");assert.match(st,/listRequests\(\{scope:"mine"\}\)/);assert.doesNotMatch(st,/localStorage/);assert.doesNotMatch(pages,/function StockRequestsScreen/);
 });

@@ -208,6 +208,13 @@
     "V1158__reception_incident_numbers_and_record_search_indexes.sql": "72aad35a8e1f89867b7e0cc536b7fdd94ffc28ee0750aab772eb89c89baa8b42",
     "V1159__m10_reception_desk_tasks.sql": "77f87b29b7b53ed859a96a8dc1498ed9deb312d59463038992964e85b0d28193",
     "V1160__m03_arrival_booking_reason.sql": "e32c38609655ea4d324b3e5ccf4a201b26f8397cc68f45c3a0ff71cf47a8474a",
-    "V1161__m09_dose_entry_details_and_bedside_witness.sql": "79a18feda32af17338700f57ffaefde1a9cfaedecdcb8091f729a90a223391c2"
+    "V1161__m09_dose_entry_details_and_bedside_witness.sql": "79a18feda32af17338700f57ffaefde1a9cfaedecdcb8091f729a90a223391c2",
+    "V1163__m04_admission_request_details.sql": "eb5c297cc0e66eb40984d127ab405df335beb729c4d8d753fffc2942f47f9a14",
+    "V1164__m04_death_sent_to_mortuary.sql": "27fc0294984e81caabda52c070a614de970e1c877654d6b80806913b4d4a7990",
+    "V1165__m10_nurse_reports_to_the_doctor.sql": "e7127a2fc2e154c36972aa9eda7557d3be496e4af5b67463d1611695b865d4a1",
+    "V1166__m10_nurse_report_settings.sql": "cfde0f0cca96d2168975daefc148834fd6edca2aa813de68d03948b53ce6a605",
+    "V1167__m11_analyser_acceptance_and_phoned_critical_acknowledgement.sql": "3ad08a7c4ac253860fbf7c56e566bb71f204c3f36276dae1356481881c4e4b40",
+    "V1169__m03_emergency_handover_mortuary_and_review_due.sql": "b32af35747a87855ad2b714a20282defb1927063c7e6e60460ac65d86089dcbc",
+    "V1170__m12_scan_queue_after_arrival.sql": "f9c192bbb1ab6263bc8e3691d2817512158620fa36d3bd79af1a47fe8ad6aa56"
   }
 }

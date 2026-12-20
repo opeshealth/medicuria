@@ -42,6 +42,9 @@ public final class NursingHttpHandler implements HttpHandler {
   // V600 rounds, V601 effect check after a dose, V602 nurse death report
   r("POST","/tasks/("+U+")/skip-round","task.skipRound"),r("GET","/tasks/("+U+")/rounds","task.rounds"),
   r("GET","/doses/("+U+")/effect-checks","effect.list"),r("POST","/doses/("+U+")/effect-checks","effect.record"),r("POST","/death-reports","death.report"),
+  // V1165/V1166: what a nurse reports to the doctor, the report behind an M37 message, and who receives it
+  r("POST","/doctor-reports","report.send"),r("GET","/doctor-reports/("+U+")","report.get"),r("GET","/doctor-reports/by-message/("+U+")","report.byMessage"),
+  r("GET","/doctor-report-settings","report.settings"),r("POST","/doctor-report-settings","report.changeSettings"),
   r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
   r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"),
    r("GET","/handovers","ho.listScoped"),r("POST","/handovers/ward","ho.submitWard"),r("POST","/handovers/ward/("+U+")/acknowledge","ho.ackWard"),
@@ -266,6 +269,18 @@ public final class NursingHttpHandler implements HttpHandler {
       Instant found;try{found=Instant.parse(text(body,"foundAt"));}catch(RuntimeException e){throw new IllegalArgumentException("foundAt");}
       var res=new NurseDeathReportJdbc(conn::open,ref).report(a,uuid(body.get("commandId")),new NurseDeathReportJdbc.Report(uuid(body.get("patientId")),found,text(body,"observations"),text(body,"colleaguePresent")),now);
       send(x,res.replayed()?200:201,ok(Map.of("reportId",res.reportId().toString(),"replay",res.replayed())),rid);}
+     // ---- V1165 reports to the doctor ----
+     case "report.send"->{
+      allow(body,Set.of("commandId","patientId","kind"),Set.of("encounterId","orderId","reasonCode","subject","note"));
+      var res=new NurseDoctorReportJdbc(conn::open,ref).report(a,uuid(body.get("commandId")),new NurseDoctorReportJdbc.Input(text(body,"kind"),uuid(body.get("patientId")),optUuid(body,"encounterId"),optUuid(body,"orderId"),optText(body,"reasonCode"),optText(body,"subject"),optText(body,"note")),now);
+      send(x,res.replayed()?200:201,ok(Map.of("reportId",res.reportId().toString(),"replay",res.replayed())),rid);}
+     case "report.get"->send(x,200,ok(new NurseDoctorReportJdbc(conn::open,ref).get(a,id)),rid);
+     case "report.byMessage"->send(x,200,ok(new NurseDoctorReportJdbc(conn::open,ref).byMessage(a,id)),rid);
+     case "report.settings"->send(x,200,ok(new NurseDoctorReportSettings(conn::open,ref).settings(a)),rid);
+     case "report.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","receiver","doseNotGiven","lateLimit","reasonCode"),Set.of());
+      var res=new NurseDoctorReportSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"receiver"),text(body,"doseNotGiven"),num(body,"lateLimit"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      // ---- handovers ----
      case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).forEncounter(a,id))),rid);
      case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).inbox(a))),rid);

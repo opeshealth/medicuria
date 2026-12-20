@@ -14,7 +14,7 @@
  *    for that patient, where the dose is checked and recorded (allergy, dose and witness checks stay there, unchanged).
  * One command id per intent (lib/nursing/task-direction commandIds): a retry after a lost answer is a replay, never a second record.
  */
-import {NOT_CONNECTED} from "./NurseNotConnected";
+import {DOCTOR_REPORT_TEXT,tellTheDoctor} from "./nurse-doctor-report";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowLeft,Bed,Check,CircleHelp,ClipboardList,MousePointerClick,NotebookText,Pill,Send,X} from "lucide-react";
@@ -145,8 +145,18 @@ export function NurseDoctorOrders(){
  async function tell(){
   if(!why)return;
   if(!why.reason){setBad("rs");setToast(t.eReason);requestAnimationFrame(()=>document.getElementById("no-rs")?.focus());return;}
-  // enable-nurse-2: "Cannot do" on a medicine order runs on screen; no service takes a missed dose from here yet, so nothing is saved.
-  if(why.row.kind==="med"){setWhy(null);setBad("");setToast(NOT_CONNECTED[L]+" "+t.medCannot);return;}
+  // "Cannot do" on a medicine order: the doctor is told with the reason (V1165). The order itself stays as it is, so the row stays due;
+  // a dose that is not given is still recorded on the medication round, and only there.
+  if(why.row.kind==="med"){
+   const r=why.row,order=str(r.raw.orderId).toLowerCase(),note=why.details.trim(),inputs={order,reason:why.reason,note};
+   setBusy(r.key);setToast("");
+   try{
+    const sent=await tellTheDoctor(cmds.id("cannot-med",inputs),{kind:"ORDER_NOT_DONE",patientId:r.patientId,orderId:order,reasonCode:why.reason,subject:r.order||undefined,note:note||undefined});
+    if(sent==="delivered"||sent==="kept"){cmds.done("cannot-med",inputs);setWhy(null);setBad("");}
+    setToast(DOCTOR_REPORT_TEXT[L][sent]+(sent==="delivered"?" "+t.medCannot:""));
+   }finally{setBusy("");}
+   return;
+  }
   const r=why.row,x=r.raw,id=str(x.taskId).toLowerCase(),details=why.details.trim().slice(0,500),inputs={task:id,version:x.version,reason:why.reason,details};
   setBusy(r.key);setToast("");
   try{

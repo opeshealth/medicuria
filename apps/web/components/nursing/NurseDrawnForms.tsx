@@ -17,7 +17,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
-import {FileBadge,Repeat} from "lucide-react";
+import {Check,FileBadge,Repeat} from "lucide-react";
 import {FormDialog,type L} from "../drawn-work/DrawnKit";
 
 const DEATH={
@@ -115,15 +115,26 @@ export function AskSwapButton({lang}:{lang:L}){
 }
 
 const SWAP_LIST={
- en:{caption:"My swap requests",date:"Date",shift:"My shift",cover:"Cover by",state:"State",none:"No swap requests yet.",failed:"Your swap requests could not be read. Try again later.",
+ en:{caption:"My swap requests",date:"Date",shift:"My shift",cover:"Cover by",state:"State",action:"Action",accept:"Accept",accepting:"Accepting…",accepted:"You accepted. The roster reviewer decides.",asksYou:"{n} asks you to cover",acceptFailed:"Not accepted: ",none:"No swap requests yet.",failed:"Your swap requests could not be read. Try again later.",
   states:{REQUESTED:"Waiting",APPROVED:"Approved",REJECTED:"Refused",CANCELLED:"Cancelled"} as Record<string,string>},
- fr:{caption:"Mes demandes d’échange",date:"Date",shift:"Ma garde",cover:"Remplacé par",state:"État",none:"Pas encore de demande d’échange.",failed:"Vos demandes d’échange n’ont pas pu être lues. Réessayez plus tard.",
+ fr:{caption:"Mes demandes d’échange",date:"Date",shift:"Ma garde",cover:"Remplacé par",state:"État",action:"Action",accept:"Accepter",accepting:"Acceptation…",accepted:"Vous avez accepté. Le valideur du planning décide.",asksYou:"{n} vous demande de le remplacer",acceptFailed:"Non accepté : ",none:"Pas encore de demande d’échange.",failed:"Vos demandes d’échange n’ont pas pu être lues. Réessayez plus tard.",
   states:{REQUESTED:"En attente",APPROVED:"Acceptée",REJECTED:"Refusée",CANCELLED:"Annulée"} as Record<string,string>},
 } as const;
 /** Team & roster › Cover & swaps: the nurse's own swap requests (HR GET roster-swaps?staffId=), the same read as the doctor's Team page. */
 export function MySwapRequests({lang}:{lang:L}){
  const t=SWAP_LIST[lang];const profile=useFacilityProfile();
  const [rows,setRows]=useState<Record<string,unknown>[]|null|"failed">(null);const own=useRef("");
+ // The colleague's own step (HR POST roster-swaps/{id}/accept; the server checks that the caller is that colleague). The reviewer still decides.
+ const [accepted,setAccepted]=useState<ReadonlySet<string>>(new Set()),[busy,setBusy]=useState(""),[problem,setProblem]=useState("");
+ const keys=useRef<Record<string,string>>({});
+ const accept=async(x:Record<string,unknown>)=>{
+  const id=sx(x.id);if(!id||busy)return;
+  setBusy(id);setProblem("");
+  const r=await call("POST","roster-swaps/"+encodeURIComponent(id)+"/accept",{key:keys.current[id]??=newKey(),body:{expectedVersion:Number(x.version)}});
+  setBusy("");
+  if(!r.ok){setProblem(t.acceptFailed+r.code);return;}
+  delete keys.current[id];setAccepted(s=>new Set([...s,id]));
+ };
  useEffect(()=>{let live=true;
   void call<{linked:boolean;employment?:{id?:string}}>("GET","me/profile").then(async p=>{
    const own=p.ok&&p.data.linked&&typeof p.data.employment?.id==="string"?p.data.employment.id:"";
@@ -137,9 +148,13 @@ export function MySwapRequests({lang}:{lang:L}){
  if(rows===null)return <p className="g" role="status">…</p>;
  if(!rows.length)return <p className="g" role="status">{t.none}</p>;
  const zone=profile.timeZone||null;
- return <table className="list-rows" data-nurse-swaps=""><caption className="visually-hidden">{t.caption}</caption>
-  <thead><tr><th scope="col">{t.date}</th><th scope="col">{t.shift}</th><th scope="col">{t.cover}</th><th scope="col">{t.state}</th></tr></thead>
-  <tbody>{rows.map((x,i)=><tr key={sx(x.id)||i}><td data-label={t.date}>{sx(x.startsAt)?facilityDay(sx(x.startsAt),zone):"—"}</td>
+ return <><table className="list-rows" data-nurse-swaps=""><caption className="visually-hidden">{t.caption}</caption>
+  <thead><tr><th scope="col">{t.date}</th><th scope="col">{t.shift}</th><th scope="col">{t.cover}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
+  <tbody>{rows.map((x,i)=>{
+   const id=sx(x.id),asked=!!own.current&&sx(x.colleagueStaffId)===own.current,done=accepted.has(id)||!!sx(x.colleagueAcceptedAt);
+   return <tr key={id||i} data-swap-asks-me={asked||undefined}><td data-label={t.date}>{sx(x.startsAt)?facilityDay(sx(x.startsAt),zone):"—"}</td>
    <td data-label={t.shift}>{sx(x.startsAt)?showTime(sx(x.startsAt),{part:"time"})+(sx(x.endsAt)?"–"+showTime(sx(x.endsAt),{part:"time"}):""):"—"}</td>
-   <td data-label={t.cover}>{(own.current&&sx(x.staffId)===own.current?[sx(x.colleagueGivenName),sx(x.colleagueFamilyName)]:[sx(x.givenName),sx(x.familyName)]).filter(Boolean).join(" ")||"—"}</td><td data-label={t.state}>{t.states[sx(x.status)]??sx(x.status)}</td></tr>)}</tbody></table>;
+   <td data-label={t.cover}>{(own.current&&sx(x.staffId)===own.current?[sx(x.colleagueGivenName),sx(x.colleagueFamilyName)]:[sx(x.givenName),sx(x.familyName)]).filter(Boolean).join(" ")||"—"}</td><td data-label={t.state}>{t.states[sx(x.status)]??sx(x.status)}{asked&&<small>{t.asksYou.replace("{n}",[sx(x.givenName),sx(x.familyName)].filter(Boolean).join(" ")||"—")}</small>}</td>
+   <td data-label={t.action} data-action>{asked&&sx(x.status)==="REQUESTED"?done?<span role="status">{t.accepted}</span>
+    :<button type="button" className="button-primary" disabled={!!busy} aria-busy={busy===id||undefined} onClick={()=>void accept(x)} data-nurse-swap-accept=""><Check aria-hidden="true"/>{busy===id?t.accepting:t.accept}</button>:"—"}</td></tr>;})}</tbody></table>{problem&&<p className="g" role="alert">{problem}</p>}</>;
 }

@@ -591,6 +591,14 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): every row of GET /api/v1/triage/facility-queue carries signedAt, the time the triage assessment was signed (the audited attestedAt, null while unsigned); contract medicuria-triage-to-consultation-v1.json 1.5.0, additive. The web BFF accepts and validates it (an older service without the field is still accepted). The nurse's Triaged today list shows that time and no longer the arrival time; without it, a dash. No migration."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (nothing compiled, tested or seen in a browser; no requirement status changed): emergency hand-offs. V1169/R1169 add HANDOVER_SENT, HANDOVER_ACCEPTED and MORTUARY_SENT steps and a stored next-review time to emergency_case_events (same rules in Java and in a database trigger; never accepted by the sender; mortuary only after a confirmed death) and the setting emergency.observation_review_minutes (default 60). The board answers confirmation, second opinion, handover and review state and keeps unfinished cases for 7 days. Web: patients waiting for the doctor, in treatment and leaving stay in the emergency lists; Outcomes to confirm for the medical director and the doctor; Send handover with the M04 bed request; signed death confirmation and Send to mortuary; ambulance line on every home with an urgent message; second opinion revises the triage priority; overdue observation reviews are marked. Contract medicuria-m03-emergency-case-events-v1.yaml 1.1.0."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (hand-off review by reading; nothing compiled or tested): the new permission triage:confirm_outcome lets a person record OUTCOME_CONFIRMED only, never assess or treat; the demo medical director gets it with triage:read. The web proxy passes party, sealNumber, dueMinutes and the observation review setting. The waiting-room display also shows laboratory calls."
     }
   ]
 }

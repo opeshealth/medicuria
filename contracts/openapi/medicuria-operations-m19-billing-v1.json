@@ -389,6 +389,84 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/accounts/{id}/payable-invoice": {
+   "post": {
+    "operationId": "BillingApi_post_accounts_id_payable_invoice",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "billing.payableInvoice",
+    "x-required-permission": "m19:cashier",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedMinor": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "description": "The cashier makes what an account still owes payable just before taking the money (drawing 1). The account's POSTED charges go on its draft invoice (or on a new one drafted by the billing service principal) and the caller issues it, in one transaction with audit and outbox. Also needs m19:issue. Refused with 403 maker_checker_violation when the caller drafted the invoice or posted one of the charges added here; 409 bill_changed when expectedMinor (the amount the cashier saw) is no longer what is owed, 409 nothing_to_bill, 409 draft_invoice_for_payer (the draft is billed to another payer), 409 bill_not_issued (setting cashier_collects_posted_charges is 0 and the draft is not a consultation fee). Returns {accountId, invoiceId, status, invoiceNumber, totalMinor}. It takes no money: the payment is POST /payments or /payments/batch."
+   }
+  },
   "/api/v1/operations/M19/billing/accounts/{id}/coverages": {
    "post": {
     "operationId": "BillingApi_post_accounts_id_coverages",
@@ -1010,7 +1088,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "clearance.visit",
-    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays).",
+    "description": "Routine queue clearance of one visit, no amount and no name. visitRef is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION). state is one of PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, or PAY_LATER (cleared: reception recorded an append-only EMERGENCY_PAY_LATER deferral with reason and author; the debt stays). INSURED with decisionRef insurance-check:{arrival} is a patient whose insurance card reception checked (setting insurance_checked_clears_queue, default 1, and a clearance policy that accepts insurance); the fee stays on the cashier desk.",
     "x-required-permission": "m19:clearance_read",
     "parameters": [
      {
@@ -2649,6 +2727,7 @@
     }
    }
   },
+  "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/write-off": {"post":{"operationId":"BillingApi_post_ledger_claims_claimRef_write_off","tags":["BillingApi"],"security":[{"hospitalWorkforceBearer":[]}],"x-java-controller":"BillingApi","x-scope-policy":"Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS","x-parity-level":"routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service","x-browser-reachable":false,"x-java-service-method":"billing.writeOffClaim","x-required-permission":"m19:payer","parameters":[{"name":"claimRef","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"One key per intent: a retry of the same command reuses it."}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{}},"additionalProperties":false}}}},"responses":{"200":{"description":"Authorized response (JSON)."},"400":{"description":"Malformed request or invalid input."},"401":{"description":"Missing or invalid bearer token."},"403":{"description":"No current workforce grant or missing permission."},"404":{"description":"Not found in the caller facility."},"409":{"description":"State, version or idempotency conflict."},"422":{"description":"Workflow rule or missing facility configuration."}}}},
   "/api/v1/operations/M19/billing/ledger/claims/{claimRef}/settlements": {
    "post": {
     "operationId": "BillingApi_post_ledger_claims_claimRef_settlements",
@@ -5511,7 +5590,7 @@
   },
   "/api/v1/operations/M19/billing/worklists/unpaid": {
    "get": {
-    "description": "Every issued invoice with a balance: emergencies first, then the oldest. {total, emergencyTotal, offset, items}. Each item: patientDueMinor (this bill), accountDueMinor (all issued bills of the account), emergency, visitKind (INPATIENT, EMERGENCY, OUTPATIENT or null when M19 does not know), wardCode, wardName, bedCode, sourceLabel (the ward of an admitted patient, else null), categories [{category, amountMinor}] and orderCategory (the largest one). Categories: CONSULTATION, LAB_TEST, IMAGING, MEDICATION, PROCEDURE, WARD, THEATRE, MATERNITY, OTHER. The reading of patient names is recorded as a disclosure.",
+    "description": "Everyone with a balance, one row per bill: emergencies first, then the oldest. {total, emergencyTotal, offset, items}. billState ISSUED is an issued invoice; TO_ISSUE is what an account owes that no issued invoice carries yet (its posted charges and its draft): invoiceId is null, draftInvoiceId names the draft if there is one, and POST /accounts/{id}/payable-invoice turns it into an issued invoice. rowId identifies the row (the invoice, or the account of a TO_ISSUE row). Query account keeps one account. With the setting cashier_collects_posted_charges at 0 only consultation fee drafts are TO_ISSUE. Each item: patientDueMinor (this bill), accountDueMinor (all rows of the account), createdAt, issuedAt (issued bills only), insuranceChecked (reception checked an insurance card), emergency, visitKind (INPATIENT, EMERGENCY, OUTPATIENT or null when M19 does not know), wardCode, wardName, bedCode, sourceLabel (the ward of an admitted patient, else null), categories [{category, amountMinor}] and orderCategory (the largest one). Categories: CONSULTATION, LAB_TEST, IMAGING, MEDICATION, PROCEDURE, WARD, THEATRE, MATERNITY, OTHER. The reading of patient names is recorded as a disclosure.",
     "operationId": "BillingApi_get_worklists_unpaid",
     "tags": [
      "BillingApi"
@@ -5527,7 +5606,17 @@
     "x-browser-reachable": true,
     "x-java-service-method": "worklists.unpaid",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "account",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -10059,6 +10148,74 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "config.labTestPrices",
+    "x-required-permission-any": [
+     "m19:lab_price_read",
+     "m19:read"
+    ]
+   }
+  },
+  "/api/v1/operations/M19/billing/lab-payment": {
+   "get": {
+    "operationId": "getLabTestPayment",
+    "summary": "Payment state of one ordered laboratory test, never an amount. Read-only; m19:lab_price_read or m19:read (drawing 6-laboratory.html, Accept panel).",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "item",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Payment state",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "paymentState"
+         ],
+         "properties": {
+          "paymentState": {
+           "enum": [
+            "PAID",
+            "NOTHING_DUE",
+            "PART_PAID",
+            "UNPAID",
+            "UNPRICED",
+            "NOT_CAPTURED",
+            "REVERSED"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "capability_denied"
+     }
+    },
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.labPayment",
     "x-required-permission-any": [
      "m19:lab_price_read",
      "m19:read"

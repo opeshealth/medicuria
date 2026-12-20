@@ -13,6 +13,23 @@ OUT = ROOT / "contracts/openapi/medicuria-m13-pharmacy-v1.json"
 BASE = "/api/v1/pharmacy"
 MAPPING = re.compile(r'@(Get|Post|Put)Mapping\("([^"]+)"\)\s*\n\s*public ResponseEntity<[^\n]*?> (\w+)\(([^\n]*)\)\{')
 BODY = re.compile(r"@RequestBody (?:\w+\.)?(\w+) b")
+# Request fields a caller may leave out: an older feed relay does not send the prescriber's own status word.
+OPTIONAL = {"sourceStatus"}
+NOTES = {
+    "openQuestions": ("Prescriptions with a question waiting for the prescriber: questionId, orderRef and askedAt only. "
+                      "Permission pharmacy.read or pharmacy.question.reply."),
+    "orderCare": ("The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. "
+                  "Permission pharmacy.read; or pharmacy.question.reply / pharmacy.order_care.read when the medication service lets the same person open "
+                  "the prescription (404 otherwise, 503 when it cannot be asked)."),
+    "replyQuestion": ("The prescriber's answer. Permission pharmacy.question.reply on a prescription this person may open in the medication service, "
+                      "or pharmacy.feed for the prescribing service. A question is answered once."),
+    "substitutionList": ("Substitutions on prescriptions still to be given, the ones waiting for approval first. requestedBy is the proposer, "
+                         "who can never decide it (403 approver_must_be_independent)."),
+    "confirmStop": ("The pharmacist writes what was done after the prescriber stopped the order: the reserved stock is freed and the prescriber reads it on the order. "
+                    "409 outcome_unknown_use_status_lookup while a release answer is missing."),
+    "consume": ("Takes the one-use release decision. 403 release_approver_must_be_independent when a controlled medicine (or every medicine, setting "
+                "DISPENSING/SECOND_CHECK_SCOPE) was prepared by the same person."),
+}
 RECORD = re.compile(r"record (\w+)\(([^)]*)\)")
 
 
@@ -74,8 +91,9 @@ def build():
             for prm in op["parameters"]:
                 if prm["name"] == "kind":
                     prm["description"] = ("Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, "
-                                          "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} "
-                                          "and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).")
+                                          "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, "
+                                          "PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; "
+                                          "defaults apply until a version is approved).")
         if method == "resolve":
             op["description"] = ("A different authorized worker confirms the local outcome. For a locally resolved stop, "
                                  "the same route retries peer confirmation without repeating reconciliation or dispensing.")
@@ -89,10 +107,21 @@ def build():
         if method == "sweep":
             op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
                                  "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
+        if method in NOTES:
+            op["description"] = NOTES[method]
         if method == "queue":
-            op["responses"]["200"]["description"] = "OK: ACTIVE orders with their latest dispense, hold, question and review state, plus the queue flags"
+            op["responses"]["200"]["description"] = ("OK: ACTIVE orders, and orders the prescriber stopped until the stop is settled, with their latest dispense, "
+                                                     "hold, question and review state, plus the queue flags")
             op["responses"]["200"]["content"] = {"application/json": {"schema": {"type": "array", "items": {
                 "type": "object", "additionalProperties": True, "properties": {
+                    "stopRequested": {"type": "boolean", "description": "the prescriber stopped this order or a release already given; it cannot be handed over"},
+                    "orderStopId": {"type": ["string", "null"], "format": "uuid",
+                                    "description": "stop to confirm with POST /stops/{id}/confirmation; null when the stop is a STOP_REQUESTED exception settled by two people"},
+                    "stopReceivedAt": {"type": ["string", "null"], "format": "date-time"},
+                    "sourceStatus": {"type": ["string", "null"], "description": "the prescriber's own word: HELD, CANCELLED, DISCONTINUED or COMPLETED"},
+                    "approvedSubstitutionId": {"type": ["string", "null"], "format": "uuid", "description": "approved change of medicine for this order version; send it with the reservation"},
+                    "approvedSubstituteCode": {"type": ["string", "null"]},
+                    "substitutionWaiting": {"type": "boolean", "description": "a proposed change of medicine waits for its approver"},
                     "allergyState": {"type": "string", "enum": ["HAS_ALLERGIES", "NO_KNOWN_ALLERGIES", "NOT_ASSESSED", "UNKNOWN"],
                                      "description": "from the clinical allergy record (GET /api/v1/clinical/patients/{id}/allergies, acting user's exchanged token); UNKNOWN when not configured, refused or failed: never read as no allergy"},
                     "allergyOnRecord": {"type": ["boolean", "null"],
@@ -108,7 +137,8 @@ def build():
             fields = split_fields(known[(type_prefix, body.group(1))])
             op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {
                 "type": "object", "additionalProperties": False,
-                "required": [n for _, n in fields], "properties": {n: schema_type(t) for t, n in fields}}}}}
+                "required": [n for _, n in fields if n not in OPTIONAL],
+                "properties": {n: {"type": ["string", "null"]} if n in OPTIONAL else schema_type(t) for t, n in fields}}}}}
         paths.setdefault(BASE + path, {})[verb] = op
     return {"openapi": "3.1.0",
             "info": {"title": "Medicuria M13 pharmacy dispensing and medication inventory (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)", "version": "1.0.0"},

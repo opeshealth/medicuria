@@ -638,6 +638,7 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): registration.api.PatientPhoneReads lets another module show the registered phone of patients to a caller with patient:attribute-read and the patient in care scope (same sealed read as the recent list). First user: M03 arrivals made from an appointment."
-    }
+    },
+    {"date": "2026-12-20", "note": "Engineering only, no requirement status changed (second reading; nothing compiled, no test or migration run): admission_request_details (V1163) is one of the tables a merge reversal examines, with its words in English and French."}
   ]
 }

@@ -22,9 +22,9 @@ import {useMass} from "./ed-m29";
 import {usePendingOutcomes,useProvisional} from "./useEdAdt";
 import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
-import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,caseStates,refusalText,useBoard,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,useSettingsProposals,useDecideProposal,word} from "./ed-events";
+import {MODE_WORDS,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
-import {BEING_STAGES,DOCTOR_STAGES,LEFT,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
+import {BEING_STAGES,DOCTOR_STAGES,hasLeft,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,targetOf,useEd,useTrEd} from "./ed-context";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
 
@@ -36,7 +36,7 @@ const readResume=()=>{try{const v=sessionStorage.getItem(RESUME_KEY);return v?v.
 export function useEdForms(){
  const ed=useEd();const tr=useTrEd();const forms=useForms();
  const levels=useMemo<[string,string][]>(()=>(ed.labels??[]).map(l=>[l.code,ed.L==="fr"?l.fr:l.en]),[ed.labels,ed.L]);
- const open=useCallback((id:FormId,x:{reassessHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
+ const open=useCallback((id:FormId,x:{reassessHref?:string;stockOpenHref?:string;run?:FormCtx["run"];doctors?:[string,string][];beds?:[string,string][];reviewMinutes?:number;toWard?:boolean;wards?:[string,string][]}={})=>forms.open(edForm(id,tr,{levels,stockNewHref:"/workforce/stock-requests/new",...x})),[forms,tr,levels]);
  return {open,node:forms.node};
 }
 
@@ -47,7 +47,8 @@ export function HomeView(){
  const f=useEdForms();
  const [resume,setResume]=useState<[string,string]|null>(null);
  useEffect(()=>{setResume(readResume());},[]);
- const inDept=queue.filter(r=>!LEFT.has(r.stage));
+ const {states,board:obsBoard}=ed;
+ const inDept=queue.filter(r=>!hasLeft(r,states.get(r.caseId)));
  const toTriage=inDept.filter(r=>TRIAGE_STAGES.has(r.stage));
  const forDoctor=inDept.filter(r=>DOCTOR_STAGES.has(r.stage));
  const main=role==="triage"?toTriage:role==="doctor"?forDoctor:role==="director"?[]:inDept;
@@ -67,10 +68,19 @@ export function HomeView(){
  const resusList=useResusList(clinical);
  const resusRunning=Array.isArray(resusList)?resusList.filter(x=>x.running).length:undefined;
  const provisional=useProvisional(role==="clerk");
- const obsBoard=useBoard(clinical);
+ // 10-H1: emergency outcomes nobody confirmed yet, from the department board; the ward-stay outcomes stay listed below them for the director.
+ const confirmable=role==="director"||role==="doctor"?[...states.values()].filter(toConfirm).sort((a,b)=>String(a.outcomeAt).localeCompare(String(b.outcomeAt))):[];
+ const openOutcome=(c:{caseId:string;patientId:string})=>go("patients",{case:c.caseId,patient:c.patientId,tab:"outcome",key:null});
+ const confirmTable=<Table cols={[t.patient,tr("Outcome","Issue"),tr("Decided","Décidée"),""]} rows={confirmable.slice(0,8).map(c=>({key:c.caseId,cells:[ed.nameOf(c.patientId),word(OUTCOME_WORDS,c.outcome,L==="fr"),c.outcomeAt?showTime(c.outcomeAt):"—",<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} onClick={()=>openOutcome(c)}/>]}))}/>;
+ // 10-H10: observation reviews past their time, for the people who do them. 10-H5: ambulances announced and not here yet, for everyone.
+ const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
+ const pre=usePreAlerts();
+ const coming=Array.isArray(pre.value)?pre.value.filter(p=>!p.outcome):[];
  const outWord=(o:string)=>o==="DISCHARGED"?tr("Discharge","Sortie"):o==="LEFT_AGAINST_ADVICE"?tr("Left against advice","Sortie contre avis"):o==="DECEASED"?tr("Death","Décès"):o==="ADMISSION_CANCELLED"?tr("Admission cancelled","Admission annulée"):o;
  return <>
   {st&&typeof st!=="string"&&st.level!=="NORMAL"&&<Alerts label={t.mcStatus}><CriticalAlert id="mass-status" title={st.level==="MASS_CASUALTY"?t.mcMass:t.mcAlert} detail={[st.incident,st.location].filter(Boolean).join(" · ")} href="/workforce/emergency?view=mass" actionLabel={tr("Open board","Ouvrir le tableau")}/></Alerts>}
+  {coming.length>0&&<Alerts label={t.ambulance}>{coming.map(p=><CriticalAlert key={p.alertId} id={"ambulance-"+p.alertId} title={tr("Ambulance expected ","Ambulance attendue ")+showTime(p.expectedAt)} detail={p.what+" · "+p.from}
+    href={canArrival?"/workforce/emergency?view=arrival":undefined} actionLabel={canArrival?t.uOpen:undefined}/>)}</Alerts>}
   <div className="hero">
    <div className="greet"><span>{t.welcome}</span><b>{person??PAGE.home[L]}</b><span suppressHydrationWarning>{(L==="fr"?ROLE_FR:ROLE_EN)[role]} · {showTime(now.toISOString())}</span></div>
    {next?<OpenLink href={targetOf(next)} patientId={next.patientId} label={t.takeNext} primary icon={Play}/>:<Btn primary icon={Play} label={t.takeNext} why={queueState?t.unavailable:t.nothingWaiting}/>}
@@ -86,12 +96,14 @@ export function HomeView(){
   <div className="home2">
    <div>
     <Card title={title} id="em-main">
-     {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+     {role==="director"&&confirmable.length>0&&confirmTable}
+     {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?confirmable.length>0?null:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),showTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
       :<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={outcomes===null?t.loading:outcomes==="denied"?tr("Your role may not read the outcomes waiting for confirmation.","Votre rôle ne peut pas lire les issues en attente de confirmation."):tr("The outcomes could not be read. Try again later.","Les issues n’ont pas pu être lues. Réessayez plus tard.")}/>)
       :queueState?<StateMessage {...queueState}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={main.slice(0,8).map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,<OpenCase key="o" r={r}/>]}))}/>}
     </Card>
+    {role==="doctor"&&confirmable.length>0&&<Card title={tr("Outcomes to confirm","Issues à confirmer")} id="em-confirm">{confirmTable}</Card>}
     <Card title={t.latest} id="em-latest">
      <p className="note">{t.latestSub}</p>
      {queueState?<StateMessage {...queueState}/>:<Timeline empty={t.nothingHere} items={latest.map(r=>({key:r.caseId,what:ed.nameOf(r.patientId),meta:showTime(r.arrivedAt)+" · "+ed.labelOf(r)}))}/>}
@@ -99,14 +111,15 @@ export function HomeView(){
    </div>
    <div>
     <Card title={t.attention} id="em-attn">
-     {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length):0; // clerk: uncapped total
-      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
+     {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length+(role==="director"?confirmable.length:0)):role==="director"?confirmable.length:0; // clerk: uncapped total
+      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
       {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
       {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>
 
       :fview.allLocked?<StateMessage kind="denied" message={t.denied} lang={L}/>:attention.length>0?
        <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+t[attentionKey[x.key]]} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
        :queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:<Empty>{t.nothingUrgent}</Empty>}
+     {late.length>0&&<Alerts label={t.attention}>{late.map(c=><CriticalAlert key={c.caseId} id={"obs-"+c.caseId} title={tr("Observation review overdue: ","Revue d’observation en retard : ")+ed.nameOf(c.patientId)} detail={[c.observationBed,tr("Due ","Prévue ")+showTime(c.reviewDueAt!)].filter(Boolean).join(" · ")} href={"/workforce/emergency?view=patients&case="+c.caseId+"&patient="+c.patientId+"&tab=obs"} actionLabel={t.uOpen}/>)}</Alerts>}
      {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+tr("resuscitations running","réanimations en cours")} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>
     <Card title={t.byPriority} id="em-prio">
@@ -124,16 +137,26 @@ const ROLE_FR={clerk:"Accueil des urgences",triage:"Infirmier de tri",nurse:"Inf
 export function ArrivalView(){
  const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();
  const pre=usePreAlerts();const preCmd=usePreAlertCommands();
- const recordPre=async(v:Record<string,string>)=>{const e=await preCmd.record(v.what??"",v.from??"",Number(v.eta??"0"));if(e)return refusalText(e,L==="fr");};
+ const [notice,setNotice]=useState(""),[arrived,setArrived]=useState<PreAlert|null>(null);
+ const recordPre=async(v:Record<string,string>)=>{const e=await preCmd.record(v.what??"",v.from??"",Number(v.eta??"0"));if(e)return refusalText(e,L==="fr");
+  // Urgent message to the doctor on duty and the emergency team (settings m37.doctorOnDutyRole and m37.emergencyAlertRole); the red line on My work shows it to everyone.
+  const title=tr("Ambulance pre-alert","Pré-alerte ambulance"),text=(v.what??"").trim()+" · "+(v.from??"").trim()+" · "+(v.eta??"")+" min";
+  const told=await Promise.all([sendEscalationAlert("DOCTOR",title,text,L),sendEscalationAlert("CHARGE",title,text,L)]);
+  setNotice(told.every(Boolean)?tr("Pre-alert saved. The doctor on duty and the emergency team were told.","Pré-alerte enregistrée. Le médecin de garde et l’équipe des urgences sont prévenus."):tr("Pre-alert saved and shown on My work, but a message could not be sent: tell the doctor and the charge nurse.","Pré-alerte enregistrée et visible sur Mon travail, mais un message n’est pas parti : prévenez le médecin et l’infirmière-cheffe."));};
+ /** "Arrived" closes the pre-alert and brings the clerk to the arrival form, with what was announced, so the patient is registered. */
+ const arrive=async(p:PreAlert)=>{const e=await preCmd.close(p.alertId,"ARRIVED");if(e){setNotice(refusalText(e,L==="fr"));return;}
+  setNotice("");setArrived(p);const form=document.getElementById("em-arr");form?.scrollIntoView({block:"start"});form?.querySelector<HTMLElement>("input,select,button")?.focus();};
  return <>
   <Head icon={UserPlus} title={t.v_arrival} sub={tr("Register first. Unknown details stay empty. Care is never delayed for payment or papers.","Enregistrez d’abord. Les informations inconnues restent vides. Les soins ne sont jamais retardés.")}/>
   {/* 10-emergency New arrival: one card with the drawn form in its order (Already registered?, Arrival mode *, Name, Sex, Estimated age,
       Presenting concern, Accompanying person, Register arrival). Fields the intake service does not take yet are drawn switched off with the reason. */}
+  {notice&&<p className="note" role="status">{notice}</p>}
+  {arrived&&<Banner icon={Ambulance} title={tr("Register this patient now","Enregistrez ce patient maintenant")} action={<Btn icon={Check} label={tr("Done","Fait")} onClick={()=>setArrived(null)}/>}>{tr("Arrived by ambulance","Arrivé en ambulance")+" · "+arrived.what+" · "+arrived.from}</Banner>}
   <Card id="em-arr"><EmergencyIntakeWorkbench embedded/></Card>
   <Card title={t.ambulance} id="em-amb" extra={<Btn icon={Ambulance} label={tr("Record pre-alert","Noter une pré-alerte")} onClick={()=>f.open("prealert",{run:{prealert:recordPre}})}/>}>
    {Array.isArray(pre.value)?(pre.value.length?<Table cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} rows={pre.value.map(p=>({key:p.alertId,cells:[showTime(p.expectedAt),p.what,p.from,
      p.outcome?<Pill key="o" tone={p.outcome==="ARRIVED"?"ok":undefined}>{p.outcome==="ARRIVED"?tr("Arrived","Arrivé"):tr("Cancelled","Annulée")}</Pill>
-      :<Row key="a"><Btn icon={Check} label={tr("Arrived","Arrivé")} onClick={()=>void preCmd.close(p.alertId,"ARRIVED")}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
+      :<Row key="a"><Btn icon={Check} label={tr("Arrived","Arrivé")} onClick={()=>void arrive(p)}/><Btn icon={X} label={tr("Cancel","Annuler")} onClick={()=>void preCmd.close(p.alertId,"CANCELLED")}/></Row>]}))}/>
      :<Empty>{tr("No ambulance announced.","Aucune ambulance annoncée.")}</Empty>)
     :<NcTable cols={[tr("Expected","Attendu"),tr("What","Motif"),tr("From","De"),""]} why={pre.value===undefined?t.loading:t.unavailable}/>}
   </Card>
@@ -147,13 +170,15 @@ export function ListView({kind}:{kind:ListKind}){
  const [chip,setChip]=useState("all");
  const [query,setQuery]=useState(""),[sort,setSort]=useState<"urgent"|"wait"|"name">("urgent"),[arrival,setArrival]=useState("");
  const page=PAGE[kind];
- const board=useBoard();const states=useMemo(()=>caseStates(board.value),[board.value]);
+ const {board,states}=ed;
  const boardOk=!!board.value&&typeof board.value==="object";
  // V710 stages: the latest recorded stage of a case still without an outcome; leaving lists cases moved to leaving or with an outcome today.
  const inStage=(r:{caseId:string},st:string)=>{const c=states.get(r.caseId);return !!c&&!c.outcome&&c.stage===st;};
  const isLeaving=(r:{caseId:string})=>{const c=states.get(r.caseId);return !!c&&(c.stage==="LEAVING"||!!c.outcome);};
+ // Drawn "Leaving: to confirm": decided and not yet confirmed by a second person (an outcome moves the patient there; no separate step is recorded).
+ const leavingToConfirm=(r:{caseId:string})=>toConfirm(states.get(r.caseId))||inStage(r,"LEAVING");
  const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?TRIAGE_STAGES.has(r.stage):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?DOCTOR_STAGES.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
-  :chip==="treat"?inStage(r,"TREATMENT"):chip==="obs"?inStage(r,"OBSERVATION"):chip==="leave"||chip==="confirm"?inStage(r,"LEAVING"):false;
+  :chip==="treat"?inStage(r,"TREATMENT"):chip==="obs"?inStage(r,"OBSERVATION"):chip==="leave"||chip==="confirm"?leavingToConfirm(r):false;
  const resus=useResusList(kind==="resus");
  const resusOf=useMemo(()=>new Map<string,ResusRecord>(Array.isArray(resus)?resus.map(x=>[x.caseId,x]):[]),[resus]);
  const live=kind==="patients"||(kind==="resus"&&Array.isArray(resus))||(kind==="leaving"&&boardOk);
@@ -169,17 +194,17 @@ export function ListView({kind}:{kind:ListKind}){
  const q4=(n:number)=>queueState||!live?"—":n;
  const b4=(n:number)=>queueState||!boardOk?"—":n;
  const chips=kind==="leaving"
-  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(r=>inStage(r,"LEAVING")).length)}]
+  ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}]
   :kind==="resus"?[]:[
    {id:"all",label:t.cAll,n:q4(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
    {id:"doctor",label:t.cDoctor,n:q4(queue.filter(r=>DOCTOR_STAGES.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q4(queue.filter(r=>r.stage==="HANDED_OVER").length)},
-   {id:"treat",label:tr("In treatment","En soins"),n:b4(queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:b4(queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(r=>inStage(r,"LEAVING")).length)}];
+   {id:"treat",label:tr("In treatment","En soins"),n:b4(queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:b4(queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:b4(queue.filter(leavingToConfirm).length)}];
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
  const listHead=[t.patient,t.priority,t.waiting,tr("Concern","Motif"),lastCol];
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
  const listRows=shown.map(r=>[ed.nameOf(r.patientId),r.emergency&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const printList=()=>doc(page[L],<table><thead><tr>{listHead.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{listRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
- function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):""):word(STAGE_WORDS,c?.stage,L==="fr");}
+ function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;
  const sub=kind==="patients"?tr("Most urgent first.","Les plus urgents d’abord."):kind==="resus"?tr("Now and earlier today.","En cours et plus tôt."):tr("Decided, to confirm, and gone today.","Décidées, à confirmer, parties.");
  const nonChip=["treat","obs","leave","confirm"].includes(chip)&&!boardOk;
@@ -208,16 +233,18 @@ export function ListView({kind}:{kind:ListKind}){
 
 /* ====================================================== Observation beds ====================================================== */
 export function ObsView(){
- const {t,L,nameOf,queue,go}=useEd();const tr=useTrEd();
+ const {t,L,nameOf,queue,go,board,now}=useEd();const tr=useTrEd();
  // V711 beds of the hospital's settings; V710 the open case whose latest bed is each one.
- const settings=useEdSettings();const board=useBoard();
+ const settings=useEdSettings();
  const beds=settings.value&&typeof settings.value==="object"?settings.value.observationBeds:null;
  const inBed=new Map((board.value&&typeof board.value==="object"?board.value.cases:[]).filter(c=>!c.outcome&&c.stage==="OBSERVATION"&&c.observationBed).map(c=>[c.observationBed as string,c]));
  const why=settings.value===undefined||board.value===undefined?t.loading:!beds||!(board.value&&typeof board.value==="object")?t.unavailable:null;
  return <>
   <Head icon={BedDouble} title={t.v_obs} sub={tr("Each bed, its patient and the next review.","Chaque lit, son patient et la prochaine revue.")}/>
   <Tiles>{beds&&beds.length>0?beds.map(b=>{const c=inBed.get(b);const row=c?queue.find(r=>r.caseId===c.caseId):undefined;
-    return <Tile key={b} icon={BedDouble} title={b} lines={c?[nameOf(c.patientId),tr("Since ","Depuis ")+showTime(c.lastAt)]:[tr("Free","Libre")]}
+    // The next review as stored; past its time the tile turns to the overdue tone and says so in words.
+    const overdue=reviewOverdue(c,now);
+    return <Tile key={b} icon={BedDouble} title={b} tone={overdue?"od":undefined} lines={c?[nameOf(c.patientId),c.reviewDueAt?(overdue?tr("Review overdue since ","Revue en retard depuis "):tr("Next review ","Prochaine revue "))+showTime(c.reviewDueAt):tr("No review time set","Aucune revue prévue")]:[tr("Free","Libre")]}
      onClick={row?()=>go("patients",{case:row.caseId,patient:row.patientId,tab:"obs"}):undefined}/>;})
    :<Tile icon={BedDouble} title={tr("No bed listed","Aucun lit listé")} lines={[why??tr("No observation bed is set for this hospital.","Aucun lit d’observation n’est paramétré.")]}/>}</Tiles>
   {why&&<NotConnected why={why}/>}
@@ -236,7 +263,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const statusPill=(h:Handover)=><Pill tone={h.status==="WAITING"?"warn":"ok"}>{h.status==="WAITING"?tr("Waiting","En attente"):tr("Accepted","Acceptée")}</Pill>;
  const where=(caseId:string)=>{const r=queue.find(q=>q.caseId===caseId);return r?(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:""):tr("No longer in the queue","Plus dans la file");};
  const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="error" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")}/>:list==="unavailable"?<StateMessage kind="error" message={unav}/>:null;
- const inDept=queue.filter(r=>!LEFT.has(r.stage)).slice(0,50);
+ const inDept=queue.filter(r=>!hasLeft(r,ed.states.get(r.caseId))).slice(0,50);
  const writeRun=async(v:Record<string,string>)=>cmd.write(v.text??"",inDept.map(r=>({caseId:r.caseId,patientId:r.patientId})));
  if(keyId){
   const h=Array.isArray(list)?list.find(x=>x.reference===keyId||x.handoverId===keyId):undefined;
@@ -322,15 +349,16 @@ export function SettingsView(){
    {k:"modes",label:tr("Arrival modes (one code per line)","Modes d’arrivée (un code par ligne)"),type:"textarea",req:true,value:cur.arrivalModes.join("\n")},
    {k:"concerns",label:tr("Common concerns (one per line)","Motifs courants (un par ligne)"),type:"textarea",value:cur.commonConcerns.join("\n")},
    {k:"preMax",label:tr("Longest ambulance pre-alert (minutes)","Pré-alerte ambulance maximale (minutes)"),type:"number",req:true,min:1,max:1440,value:String(cur.preAlertMaxMinutes??600)},
+   {k:"review",label:tr("Next observation review after (minutes)","Prochaine revue d’observation après (minutes)"),type:"number",req:true,min:5,max:1440,value:String(cur.observationReviewMinutes??60)},
    {k:"two",label:tr("Changes need a second person","Les modifications exigent une seconde personne"),type:"select",req:true,options:[["yes",tr("Yes","Oui")],["no",tr("No","Non")]],value:cur.twoPerson===false?"no":"yes"}],
-  run:async v=>{const e=await save(cur.version,lines(v.beds??""),lines(v.modes??""),lines(v.concerns??""),{preAlertMaxMinutes:Number(v.preMax??"600"),twoPerson:v.two!=="no"});if(e)return refusalText(e,L==="fr");set.reload();props.reload();}});
+  run:async v=>{const e=await save(cur.version,lines(v.beds??""),lines(v.modes??""),lines(v.concerns??""),{preAlertMaxMinutes:Number(v.preMax??"600"),twoPerson:v.two!=="no",observationReviewMinutes:Number(v.review??"60")});if(e)return refusalText(e,L==="fr");set.reload();props.reload();}});
  const props=useSettingsProposals(boss);const decide=useDecideProposal();const names=useStaffNames();
  const pending=Array.isArray(props.value)?props.value:[];
  const sections:SetSection[]=[
   {id:"levels",name:tr("Priority levels","Niveaux de priorité"),icon:Siren,desc:tr("Longest wait before a patient must be seen.","Délai maximal avant prise en charge."),
    rows:(labels??[]).length?(labels??[]).map(l=>({k:l.code,label:l.code+" · "+(L==="fr"?l.fr:l.en),type:"info" as const,info:<span>{tr("Target time: not connected","Délai cible : non relié")}</span>}))
     :[{k:"none",label:tr("No active priority policy","Aucune politique de priorité active"),type:"info",info:<span>—</span>}]},
-  {id:"beds",name:tr("Observation beds","Lits d’observation"),icon:BedDouble,rows:[{k:"beds",label:tr("Beds","Lits"),type:"chips",value:cur?.observationBeds??[]}]},
+  {id:"beds",name:tr("Observation beds","Lits d’observation"),icon:BedDouble,rows:[{k:"beds",label:tr("Beds","Lits"),type:"chips",value:cur?.observationBeds??[]},{k:"review",label:tr("Next review after","Prochaine revue après"),type:"info",info:<span>{(cur?.observationReviewMinutes??60)+" min"}</span>}]},
   {id:"arr",name:tr("Arrival and outcome","Arrivée et issue"),icon:UserPlus,rows:[{k:"modes",label:tr("Arrival modes","Modes d’arrivée"),type:"chips",value:(cur?.arrivalModes??[]).map(m=>word(MODE_WORDS,m,L==="fr"))},{k:"concerns",label:tr("Common concerns","Motifs courants"),type:"chips",value:cur?.commonConcerns??[]},{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"toggle",value:false}]},
   {id:"safety",name:tr("Safety rules","Règles de sécurité"),icon:ShieldCheck,desc:tr("These cannot be switched off.","Non désactivables."),rows:[{k:"a",label:tr("Care is never delayed for payment or paperwork","Les soins ne sont jamais retardés"),type:"lock"},{k:"b",label:tr("Emergency access to a record is reviewed afterwards","Accès d’urgence revu après coup"),type:"lock"}]},
  ];
@@ -339,7 +367,7 @@ export function SettingsView(){
   {boss&&cur&&<ListTools><Btn icon={Pencil} label={tr("Change settings","Modifier les paramètres")} onClick={edit}/></ListTools>}
   {boss&&pending.length>0&&<Card title={tr("Changes waiting for a second person","Modifications en attente d’une seconde personne")} id="em-set-props">
    <Table cols={[tr("Proposed","Proposée"),tr("By","Par"),tr("Change","Modification"),""]} rows={pending.map(p=>({key:p.proposalId,cells:[showTime(p.proposedAt),staffName(names,p.proposedBy,L==="fr"?"fr":"en"),
-    [p.observationBeds.join(", ")||"—",p.arrivalModes.join(", "),tr("pre-alert ","pré-alerte ")+p.preAlertMaxMinutes+" min",p.twoPerson?tr("two-person","deux personnes"):tr("one person","une personne")].join(" · "),
+    [p.observationBeds.join(", ")||"—",p.arrivalModes.join(", "),tr("pre-alert ","pré-alerte ")+p.preAlertMaxMinutes+" min",tr("review every ","revue toutes les ")+(p.observationReviewMinutes??60)+" min",p.twoPerson?tr("two-person","deux personnes"):tr("one person","une personne")].join(" · "),
     <Row key="d"><Btn icon={Check} label={tr("Approve","Approuver")} onClick={()=>void decide(p.proposalId,"APPROVED").then(()=>{set.reload();props.reload();})}/><Btn icon={X} label={tr("Reject","Rejeter")} onClick={()=>void decide(p.proposalId,"REJECTED").then(()=>props.reload())}/></Row>]}))}/>
   </Card>}
   {forms.node}

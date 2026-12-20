@@ -392,8 +392,11 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
   if(UUID_RE.test(dispense)&&["release","denied","handover"].includes(r.stage)){
    const target=r.stage==="handover"?g.handover:g.release;
    const label=r.stage==="handover"?w("Hand over","Remettre"):r.stage==="denied"?w("Review denial","Revoir refus"):w("Check","Contrôler");
+   // The prescription's own address opens the right drawer; a plain page link lost the row.
+   if(detail)return <Link href={detail} className={ph.dark} onClick={e=>nav(e,detail)}>{label}</Link>;
    return <RowChip screen={target} onNavigate={()=>stashDispense(dispense)} className={ph.dark}>{label}</RowChip>;
   }
+  if(detail)return <Link href={detail} className={ph.dark} onClick={e=>nav(e,detail)}>{w("Dispense","Dispenser")}</Link>;
   return <RowChip screen={g.workbench} onNavigate={()=>stashOrder(r)} className={ph.dark}>{w("Dispense","Dispenser")}</RowChip>;
  };
  // The drawing's "more" (dots) opens the prescription's own page, which holds every other step (part, substitute, hold, ask the doctor, prints).
@@ -401,7 +404,8 @@ function PharmacyHome({reads,t,lang,now,who,readAt,refresh}:{reads:Reads;t:T;lan
   return to?<Link href={to} className={ph.phMoreBtn} onClick={e=>nav(e,to)} aria-label={w("More for ","Plus pour ")+name} title={w("Show details","Voir le détail")}><Ellipsis aria-hidden="true"/></Link>:<span aria-hidden="true">—</span>;};
  const urgentCount=v.queue.filter(isUrgent).length,normalCount=v.queue.length-urgentCount;
  const stopOn=new Set(v.stops.filter(e=>e.status!=="RESOLVED").map(e=>show(e.dispenseId).toLowerCase()));
- const stopped=(r:Row)=>stopOn.has(show(r.latestDispenseId).toLowerCase());
+ // The queue itself says when the doctor stopped a prescription before the release; the exception list only knows the later ones.
+ const stopped=(r:Row)=>r.stopRequested===true||stopOn.has(show(r.latestDispenseId).toLowerCase());
  // The drawing's queue pages: eight rows a page, "Page 1 of 2" beside the title.
  const PER=8,pages=Math.max(1,Math.ceil(rows.length/PER)),[page,setPage]=useState(0),at=Math.min(page,pages-1),shown=rows.slice(at*PER,at*PER+PER);
  const known=(x:string)=>x==="ready"||x==="empty";

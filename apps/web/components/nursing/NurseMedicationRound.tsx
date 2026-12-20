@@ -22,6 +22,7 @@ import {ArrowLeft,ArrowRight,Check,HelpCircle,Pencil,Phone,Pill,Play,RefreshCw,S
 import {uuidV4} from "../../lib/uuid";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
+import {DOCTOR_REPORT_TEXT,doseIsReported} from "./nurse-doctor-report";
 import {NurseSheetButton} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {nursingCall} from "../../lib/nursing/client";
@@ -320,6 +321,8 @@ export function NurseMedicationRound(){
    ...(form.det.trim()?{details:form.det.trim()}:{})});
   if(!r.ok)return toast(t("denied")+failText(r.code));
   setGiven(g=>({...g,[d.doseId]:nowHHMM()}));setOpen("");setMode("");toast(t("tRecorded"));if(cur)void loadMar(cur);
+  // The server tells the doctor from the dose record itself (V1165); this line says so only when the hospital's setting includes this outcome.
+  void doseIsReported(outcome).then(told=>{if(told)toast(DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold);});
  };
  // ---- correction note ----
  const addNote=async(d:Dose)=>{
@@ -505,7 +508,7 @@ export function NurseMedicationRound(){
    const key=doseId+"|"+effect;const commandId=effCmds.current[key]??=uuidV4();
    const r=await nursingCall("POST","doses/"+doseId.toLowerCase()+"/effect-checks",{commandId,effect});
    if(!r.ok){toast(t("denied")+errorText(lang as Lang,r.error));return;}
-   delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));toast(t("effSaved"));void loadEffects(doseId);
+   delete effCmds.current[key];setEffPick(p=>({...p,[doseId]:""}));toast(effect==="SIDE_EFFECT"?DOCTOR_REPORT_TEXT[lang==="fr"?"fr":"en"].doseTold:t("effSaved"));void loadEffects(doseId);
   };
   const record=(d:Dose)=>{
    const h=hist[d.doseId];

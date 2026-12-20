@@ -646,7 +646,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
   if(board.id!=="finance")return;
   const ready=loaded.unpaidQueue?.phase==="ready"||loaded.invoices?.phase==="ready";
   if(!ready)return;
-  const current=new Set(unpaidRows.map(r=>String(r.invoiceId??"")).filter(Boolean));
+  const current=new Set(unpaidRows.map(r=>String(r.rowId??r.invoiceId??"")).filter(Boolean));
   if(seenPayIdsRef.current===null){seenPayIdsRef.current=current;return;}
   const arrivals:string[]=[];
   for(const id of current){
@@ -658,7 +658,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    return [...arrivals,...active.filter(id=>!arrivals.includes(id))];
   });
  },[board.id,loaded,unpaidRows]);
- const newPayItems=useMemo(()=>unpaidRows.filter(r=>newPayIds.includes(String(r.invoiceId??""))),[unpaidRows,newPayIds]);
+ const newPayItems=useMemo(()=>unpaidRows.filter(r=>newPayIds.includes(String(r.rowId??r.invoiceId??""))),[unpaidRows,newPayIds]);
  const queueHref=route("M19-S04");
 
  // Batch-resolve patient names across reception/finance panels when rows expose patient UUIDs.

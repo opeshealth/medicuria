@@ -10,8 +10,9 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * V602: a nurse reports a death to the doctor (drawn Inpatients "Report a death to the doctor"). Only a doctor confirms a
  * death (V518); this keeps the nurse's observations, append-only, and in the same transaction writes the hash-chained
- * audit row and the outbox event nursing_death.reported (PHI-free: report and patient ids) that M37 turns into the call
- * to the doctor on duty. Idempotent by command id.
+ * audit row and the outbox event nursing_death.reported (PHI-free: report and patient ids). V1165: the same transaction
+ * adds the report to the doctor ({@link NurseDoctorReportJdbc}, kind DEATH), which the relay hands to M37: that is the
+ * call to the doctor on duty. Idempotent by command id.
  */
 public final class NurseDeathReportJdbc {
  public record Report(UUID patient,Instant foundAt,String observations,String colleaguePresent){}
@@ -45,6 +46,8 @@ public final class NurseDeathReportJdbc {
     a.tenantId(),a.facilityId(),id,command,in.patient(),found,obs,col,a.actorId(),now,authRef);
    NursingDb.outbox(c,a,"nurse_death_report",id,1,"nursing_death.reported",command,authRef,
     "\"reportId\":"+NursingJson.quote(id.toString())+",\"patientId\":"+NursingJson.quote(in.patient().toString()));
+   // the call to the doctor on duty; the doctor reads what was seen and who was there, and only the doctor confirms the death
+   NurseDoctorReportJdbc.raise(c,a,authRef,command,new NurseDoctorReportJdbc.New("DEATH",in.patient(),null,id,null,null,null,col,obs,a.actorId(),found),now);
    return new Result(id,false);
   });
  }

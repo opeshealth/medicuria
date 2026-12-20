@@ -352,7 +352,7 @@
   "/api/v1/clinical/lab/orders": {
    "get": {
     "operationId": "listLabOrders",
-    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
+    "summary": "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -493,7 +493,7 @@
   "/api/v1/clinical/lab/orders/status/{status}": {
    "get": {
     "operationId": "listLabOrdersByStatus",
-    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
+    "summary": "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -542,7 +542,7 @@
   "/api/v1/clinical/lab/patients/{id}/orders": {
    "get": {
     "operationId": "listLabOrdersOfPatient",
-    "summary": "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted) and releasedAt (when its first report was released, null when none)",
+    "summary": "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -591,7 +591,7 @@
   "/api/v1/clinical/lab/orders/{id}": {
    "get": {
     "operationId": "getLabOrder",
-    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it",
+    "summary": "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1031,7 +1031,7 @@
   "/api/v1/clinical/lab/orders/{id}/results": {
    "get": {
     "operationId": "listLabResults",
-    "summary": "Results of an order with provenance; delta and QC reported NOT_CONFIGURED",
+    "summary": "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -1320,7 +1320,7 @@
   "/api/v1/clinical/lab/critical/open": {
    "get": {
     "operationId": "listOpenCriticalNotifications",
-    "summary": "Open and escalated critical-result notifications",
+    "summary": "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2078,7 +2078,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512)",
+    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default)",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2115,7 +2115,7 @@
    },
    "post": {
     "operationId": "changeLabSettings",
-    "summary": "Store a new version of the laboratory settings with a reason (optimistic version)",
+    "summary": "Store a new version of the laboratory settings with a reason (optimistic version). A switch that is not sent keeps its value",
     "x-required-capability": "lab:config_propose",
     "x-outbox-events": [
      "lab.settings.changed"
@@ -2139,7 +2139,7 @@
       "description": "Not found in the scope of the verified caller"
      },
      "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+      "description": "State conflict, lost race, replay with a different body, or stale_version: the row changed since the caller read the given expectedVersion"
      },
      "422": {
       "description": "Refused by governed configuration (including configuration_empty) or by validation"
@@ -2165,13 +2165,22 @@
          "commandId",
          "qcStopOnFail",
          "reasonCode",
-         "statTurnaroundMinutes",
-         "version"
+         "statTurnaroundMinutes"
         ],
         "properties": {
+         "analyserSecondPerson": {
+          "type": "boolean"
+         },
          "commandId": {
           "type": "string",
           "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "phoneAcknowledgement": {
+          "type": "boolean"
          },
          "qcStopOnFail": {
           "type": "boolean"
@@ -2435,10 +2444,11 @@
   "/api/v1/clinical/lab/orders/{id}/return": {
    "post": {
     "operationId": "returnLabOrderToDoctor",
-    "summary": "Return a REQUESTED order to the ordering doctor (closes it as CANCELLED, reason RETURNED_TO_DOCTOR; append-only return row, V860)",
-    "x-required-capability": "lab:order",
+    "summary": "Return a REQUESTED order to the ordering doctor (closes it as CANCELLED, reason RETURNED_TO_DOCTOR; append-only return row, V860). A caller without the facility-wide laboratory view (lab:facility) needs lab:order instead",
+    "x-required-capability": "lab:specimen",
     "x-outbox-events": [
-     "lab.order.returned"
+     "lab.order.returned",
+     "lab.notice.order_returned"
     ],
     "security": [
      {
@@ -3297,7 +3307,8 @@
     "x-outbox-events": [
      "lab.specimen.rejected",
      "lab.specimen.created",
-     "lab.order.recollect_required"
+     "lab.order.recollect_required",
+     "lab.notice.specimen_rejected"
     ],
     "security": [
      {
@@ -3613,7 +3624,7 @@
   "/api/v1/clinical/lab/results/{id}/verifications": {
    "post": {
     "operationId": "verifyLabResult",
-    "summary": "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database)",
+    "summary": "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
      "lab.result.verified",
@@ -3820,8 +3831,8 @@
   "/api/v1/clinical/lab/critical/{id}/attempts": {
    "post": {
     "operationId": "recordCriticalAttempt",
-    "summary": "Append a manual communication attempt",
-    "x-required-capability": "lab:critical_ack",
+    "summary": "Append a manual communication attempt; REACHED names the clinician reached. A holder of lab:critical_ack may record one too",
+    "x-required-capability": "lab:critical_call",
     "x-outbox-events": [
      "lab.critical.attempted"
     ],
@@ -3908,7 +3919,7 @@
   "/api/v1/clinical/lab/critical/{id}/acknowledge": {
    "post": {
     "operationId": "acknowledgeCriticalResult",
-    "summary": "Clinical acknowledgement with read-back (recipient, or any holder once escalated)",
+    "summary": "Clinical acknowledgement with read-back (recipient, or any holder once escalated). With reachedStaffId the laboratory records a read-back taken by telephone and needs lab:critical_call instead: methodCode records the call in the same step, otherwise an earlier REACHED call to that clinician is needed; before escalation only the requesting doctor counts (V1167; setting lab.criticalPhoneAcknowledgement)",
     "x-required-capability": "lab:critical_ack",
     "x-outbox-events": [
      "lab.critical.acknowledged"
@@ -3973,9 +3984,17 @@
           "type": "string",
           "format": "uuid"
          },
+         "methodCode": {
+          "type": "string",
+          "maxLength": 400
+         },
          "note": {
           "type": "string",
           "maxLength": 400
+         },
+         "reachedStaffId": {
+          "type": "string",
+          "format": "uuid"
          },
          "readBackConfirmed": {
           "type": "boolean"
@@ -4250,7 +4269,8 @@
     "summary": "Record an analyzer fault; an unusable machine leaves service",
     "x-required-capability": "lab:result_enter",
     "x-outbox-events": [
-     "lab.equipment.event"
+     "lab.equipment.event",
+     "lab.notice.analyser_fault"
     ],
     "security": [
      {
@@ -4811,7 +4831,8 @@
     "summary": "Review the outside report and attach it to the record (REVIEWED); refused with report_mismatch when it does not match (V620)",
     "x-required-capability": "lab:verify",
     "x-outbox-events": [
-     "lab.sendout.reviewed"
+     "lab.sendout.reviewed",
+     "lab.notice.outside_result"
     ],
     "security": [
      {
@@ -5027,6 +5048,127 @@
         }
        }
       }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/results/{id}/accept": {
+   "post": {
+    "operationId": "acceptAnalyserResult",
+    "summary": "Accept a waiting analyser result (V1167): it stays ENTERED and waits for validation by another person. A critical value needs criticalToldTo. A holder of lab:verify may accept too; whoever accepts cannot verify (separation_of_duties)",
+    "x-required-capability": "lab:result_enter",
+    "x-outbox-events": [
+     "lab.result.accepted"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "criticalToldTo": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/lab/results/pending": {
+   "get": {
+    "operationId": "listPendingLabResults",
+    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
      }
     }
    }

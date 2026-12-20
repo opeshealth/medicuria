@@ -65,7 +65,7 @@ class InsurancePgIntegrationTest{
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_insurance_runtime') THEN CREATE ROLE medicuria_insurance_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm20-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_insurance CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   try(var files=Files.list(Path.of("db","migration"))){for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));}
+   try(var files=Files.list(Path.of("db","migration"))){for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt((Path p)->Integer.parseInt(p.getFileName().toString().replaceAll("^V(\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));}
   }
   runtimeDs=ds("medicuria_insurance_runtime","m20-ci-only");
   ledgerUp=true;gatewayUp=true;postings.set(0);sent.clear();
@@ -258,8 +258,8 @@ class InsurancePgIntegrationTest{
   assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
   // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
-  // changes, reminders) added FORCE RLS tables.
-  assertEquals(25,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // changes, reminders) added FORCE RLS tables; V1286 added the claim write-off requests.
+  assertEquals(26,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_versions','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.audit_events','DELETE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.payers','DELETE')",Boolean.class));

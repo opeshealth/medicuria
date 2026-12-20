@@ -64,3 +64,15 @@ type Text=Record<string,string>;
 export const DOCTOR_TEXT:{en:Text;fr:Text};
 /** Reads a service row whether its field names are snake_case or camelCase. */
 export declare const camelKeys:(row:unknown)=>unknown;
+/** One piece of work sent back to the doctor (see returnedWork). `reason` is a code, except for blood where it is the blood bank's own words. */
+export type Returned={key:string;kind:"rx"|"lab"|"img"|"blood";state:string;id:string;patientId:string;encounterId:string|null;owner:string|null;what:string|null;
+ reason:string|null;note:string|null;at:string|null;version:number|null;order?:string;codes?:string[];units?:number|null;createdAt?:string|null};
+export type LabOrdered={patientId:string;at:string;codes:string[]};
+export function imagingState(row:{lifecycleState?:unknown;screeningState?:unknown;vettingState?:unknown}):string;
+export function parseReturnedImaging(body:unknown):Returned[]|null;
+export function parseReturnedLab(body:unknown):Returned[]|null;
+export function parseLabOrdered(body:unknown):LabOrdered[]|null;
+export function parseBloodAsked(body:unknown):Returned[]|null;
+export function parseOpenQuestions(body:unknown):{id:string;order:string}[]|null;
+export function parseOrderQuestions(body:unknown):Returned[]|null;
+export function returnedWork(reads:{imaging?:Returned[]|null;lab?:Returned[]|null;ordered?:LabOrdered[]|null;blood?:Returned[]|null;questions?:Returned[]|null},me:string|null|undefined):Returned[];

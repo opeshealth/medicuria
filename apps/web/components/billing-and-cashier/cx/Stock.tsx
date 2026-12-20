@@ -1,38 +1,47 @@
 "use client";
 /**
- * Stock requests, as drawn (the shared department "Stock requests" layer of 1-cashier-billing-finance.html): the department's requests to the
- * stock office, by state, with search. The list is the stock office's own (M22 items of kind STOCK_REQUEST), read the same way as on the
- * reception desk; "New request" opens the department request form. Nothing is kept in the browser.
+ * Stock requests, as drawn (the shared department "Stock requests" layer of 1-cashier-billing-finance.html): the cash office's requests to the
+ * stock office, by state, with search. The list is the stock request service's own (scope=mine: the departments this person belongs to), the
+ * same requests the stock office approves, picks and issues; a request opens on its record page, where the receipt is confirmed.
+ * The state words are the department words of lib/stock-requests, because "Issued" on an invoice is another word in French.
  */
 import {useEffect,useState} from "react";
 import {Package,Plus} from "./icons";
-import {Badge,Btn,Head,List,Note,Page} from "./Kit";
+import {Btn,Head,List,Note,Page} from "./Kit";
 import type {Col} from "./Kit";
-import {str,useFmt} from "./data";
-import type {Row as R} from "./data";
+import {useFmt} from "./data";
 import {useW} from "./words";
+import {useBilling} from "../ui";
+import {failure,listRequests,type Failure,type StockRequestSummary} from "../../../lib/stock-requests/api";
+import {DEPT_STATUS,DEPT_TABS,DEPT_TONE,PRIORITY,PRIORITY_TONE,refusalText,type Tone} from "../../../lib/stock-requests/labels";
 
-const NEW_REQUEST="/workforce/stock-requests/new";
-const WORD:Record<string,string>={STOCK_REQUESTED:"Submitted",STOCK_APPROVED:"Approved",STOCK_FULFILLED:"Issued",STOCK_CANCELLED:"Cancelled"};
+const BASE="/workforce/stock-requests";
+const PILL:Record<Tone,string>={neutral:"off",info:"info",warning:"warn",good:"ok",urgent:"urg"};
 export function StockRequests(){
- const w=useW();const f=useFmt();const [s,setS]=useState<{rows:R[];failure?:number;loading:boolean}>({rows:[],loading:true});
- useEffect(()=>{const ctl=new AbortController();
-  void fetch("/api/operations/proxy/M22/items?limit=50",{signal:ctl.signal,credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
-   .then(async r=>{if(!r.ok){setS({rows:[],failure:r.status,loading:false});return;}const d=await r.json() as unknown;const items=Array.isArray(d)?d as R[]:Array.isArray((d as {items?:unknown})?.items)?(d as {items:R[]}).items:[];
-    setS({rows:items.filter(i=>i.recordType==="STOCK_REQUEST"),loading:false});})
-   .catch(()=>{if(!ctl.signal.aborted)setS({rows:[],failure:0,loading:false});});
-  return()=>ctl.abort();},[]);
- const fld=(i:R,k:string)=>{const v=(i.fields as R|undefined)?.[k];return typeof v==="string"||typeof v==="number"?String(v):"";};
- const state=(i:R)=>WORD[str(i.status)]??"Draft";
- const cols:Col<R>[]=[{t:w("Request"),f:i=><><b>{str(i.id).slice(0,8).toUpperCase()}</b><small>{f.day(i.createdAt)}</small></>,sort:i=>str(i.createdAt)},
-  {t:w("Items"),f:i=><>{fld(i,"title")||fld(i,"sku")||w("No items")}<small>{[fld(i,"quantity"),fld(i,"unit")].filter(Boolean).join(" ")}</small></>},
-  {t:w("Needed by"),f:i=>fld(i,"neededBy")||"—"},{t:w("Priority"),f:i=>fld(i,"priority")?<Badge s={fld(i,"priority")}/>:"—"},{t:w("Status"),f:i=><Badge s={state(i)}/>}];
+ const w=useW();const f=useFmt();const {lang:shell}=useBilling();const lang=shell==="fr"?"fr":"en";const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const [s,setS]=useState<{rows:StockRequestSummary[];failure?:Failure}>({rows:[]});
+ useEffect(()=>{let live=true;
+  const read=()=>void listRequests({scope:"mine"}).then(rows=>{if(live)setS({rows});},e=>{if(live)setS({rows:[],failure:failure(e)});});
+  read();
+  // The stock office moves requests on: read again every 30 seconds while the page is visible.
+  const id=setInterval(()=>{if(document.visibilityState==="visible")read();},30000);
+  return()=>{live=false;clearInterval(id);};},[]);
+ const pill=(tone:Tone,text:string)=><span className={"pill "+PILL[tone]}>{text}</span>;
+ const toConfirm=(r:StockRequestSummary)=>r.status==="ISSUED"||r.status==="PART_ISSUED";
+ const cols:Col<StockRequestSummary>[]=[
+  {t:w("Request"),f:r=><><b><a href={BASE+"/"+r.requestNo}>{r.requestNo}</a></b><small>{f.day(r.createdAt)}</small></>,sort:r=>r.createdAt},
+  {t:w("Items"),f:r=><>{r.firstTitle||w("No items")}{r.lineCount>1&&<small>{say(`and ${r.lineCount-1} more`,`et ${r.lineCount-1} de plus`)}</small>}</>},
+  {t:w("Needed by"),f:r=>f.day(r.neededBy),sort:r=>r.neededBy},
+  {t:w("Priority"),f:r=>pill(PRIORITY_TONE[r.priority],PRIORITY[lang][r.priority])},
+  {t:w("Status"),f:r=>pill(DEPT_TONE[r.status],DEPT_STATUS[lang][r.status])},
+  {t:say("Next step","Étape suivante"),f:r=><a className={toConfirm(r)?"b p":"b"} href={BASE+"/"+r.requestNo}>{toConfirm(r)?say("Confirm receipt","Confirmer la réception"):say("Open","Ouvrir")}</a>}];
+ const problem=s.failure&&(s.failure.kind==="denied"?w("Your job does not send stock requests."):s.failure.kind==="refused"?refusalText(lang,s.failure.code):w("The stock office is not answering"));
  return <Page>
   <Head icon={<Package aria-hidden="true"/>} title={w("Stock requests")} sub={w("Requests sent to the stock office")}>
-   <Btn kind="p" label={w("New request")} icon={<Plus aria-hidden="true"/>} onClick={()=>{window.location.href=NEW_REQUEST;}}/></Head>
-  {s.failure!==undefined&&<Note tone="urg">{s.failure===403?w("Your job does not send stock requests."):w("The stock office is not answering")}</Note>}
-  <List label={w("Stock requests")} rows={s.rows} cols={cols} rowKey={i=>str(i.id)} per={10} search={i=>str(i.id)+" "+fld(i,"title")+" "+fld(i,"sku")+" "+fld(i,"reason")}
-   chips={["Draft","Submitted","Approved","Issued","Cancelled"].map(k=>({key:k,label:w(k)}))} chipOf={i=>[state(i)]}
-   empty={s.rows.length?w("No request matches this filter."):w("No stock requests yet. Use New request to ask the stock office for items.")}/>
+   <Btn kind="p" label={w("New request")} icon={<Plus aria-hidden="true"/>} onClick={()=>{window.location.href=BASE+"/new";}}/></Head>
+  {problem&&<Note tone="urg">{problem}</Note>}
+  <List label={w("Stock requests")} rows={s.rows} cols={cols} rowKey={r=>r.requestNo} per={10} search={r=>[r.requestNo,r.firstTitle,r.requestedByName].filter(Boolean).join(" ")}
+   chips={DEPT_TABS.filter(k=>k!=="HEAD_APPROVAL"||s.rows.some(r=>r.status===k)).map(k=>({key:k,label:DEPT_STATUS[lang][k]}))} chipOf={r=>[r.status]}
+   empty={s.rows.length?w("No request matches this filter."):problem?undefined:w("No stock requests yet. Use New request to ask the stock office for items.")}/>
  </Page>;
 }

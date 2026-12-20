@@ -9,12 +9,18 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 
-export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED";code:string|null;note:string|null;recordedBy:string;recordedAt:string};
-export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;stage:"TREATMENT"|"OBSERVATION"|"LEAVING"|null;observationBed:string|null;outcome:string|null;outcomeAt:string|null;lastAt:string};
+export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL_MODE"|"STAGE"|"OBS_BED"|"OBS_REVIEW"|"OUTCOME"|"DOCUMENT"|"CARE_NOTE"|"ESCALATION"|"SECOND_OPINION"|"OUTCOME_CONFIRMED"|"HANDOVER_SENT"|"HANDOVER_ACCEPTED"|"MORTUARY_SENT";code:string|null;note:string|null;recordedBy:string;recordedAt:string;
+ /** V1169: the receiver of a hand-off, the mortuary seal, and when the next observation review is due. */
+ party?:string|null;sealNumber?:string|null;dueAt?:string|null};
+export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;stage:"TREATMENT"|"OBSERVATION"|"LEAVING"|null;observationBed:string|null;outcome:string|null;outcomeAt:string|null;lastAt:string;
+ /** V1169 follow-up; absent from an older service. */
+ outcomeBy?:string|null;outcomeConfirmedAt?:string|null;outcomeConfirmedBy?:string|null;secondOpinion?:string|null;secondOpinionAt?:string|null;secondOpinionBy?:string|null;reviewDueAt?:string|null;
+ handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null};
+export type EventExtra={party?:string;sealNumber?:string;dueMinutes?:number};
 export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number};
-export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null};
+export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
 /** V844: a settings change waiting for a second person. */
-export type EdProposal={proposalId:string;expectedVersion:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];preAlertMaxMinutes:number;twoPerson:boolean;reason:string;proposedBy:string;proposedAt:string;decision:string|null};
+export type EdProposal={proposalId:string;expectedVersion:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];preAlertMaxMinutes:number;twoPerson:boolean;observationReviewMinutes?:number;reason:string;proposedBy:string;proposedAt:string;decision:string|null};
 export type Death={confirmationId:string;patientId:string;encounterId:string;confirmedBy:string;confirmedAt:string;causeDirect:string;manner:string};
 export type Loaded<T>=T|"denied"|"unavailable"|undefined;
 
@@ -85,13 +91,21 @@ export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
  return new Map(b&&typeof b==="object"?b.cases.map(c=>[c.caseId,c]):[]);
 }
 
+/** Decided and not yet confirmed by a second person: the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
+export const toConfirm=(c:EdCaseState|undefined):boolean=>!!c?.outcome&&!c.outcomeConfirmedAt;
+/** The patient has left: the outcome is confirmed and nothing is left to hand over. */
+export const finished=(c:EdCaseState|undefined):boolean=>!!c?.outcomeConfirmedAt&&(c.outcome==="ADMITTED"||c.outcome==="TRANSFERRED"?!!c.handoverAcceptedAt:c.outcome==="DECEASED"?!!c.mortuarySentAt:true);
+/** Observation review due and not recorded yet (10-H10). */
+export const reviewOverdue=(c:EdCaseState|undefined,now:Date):boolean=>!!c?.reviewDueAt&&!c.outcome&&Date.parse(c.reviewDueAt)<=now.getTime();
+
 /** Records one step; the command id is kept per intent until the service answers. Returns null when saved, else the refusal code. */
 export function useRecordEvent(){
  const ids=useRef(new Map<string,string>());
- return useCallback(async(caseId:string,patientId:string,kind:EdEvent["kind"],code?:string|null,note?:string|null):Promise<string|null>=>{
-  const intent=JSON.stringify([caseId,patientId,kind,code??null,(note??"").trim()||null]);
+ return useCallback(async(caseId:string,patientId:string,kind:EdEvent["kind"],code?:string|null,note?:string|null,extra?:EventExtra):Promise<string|null>=>{
+  const intent=JSON.stringify([caseId,patientId,kind,code??null,(note??"").trim()||null,extra?.party??null,extra?.sealNumber??null,extra?.dueMinutes??null]);
   let id=ids.current.get(intent);if(!id){id=uuidV4();ids.current.set(intent,id);}
   const body:Record<string,unknown>={commandId:id,patientId,kind};if(code)body.code=code;if(note&&note.trim())body.note=note.trim();
+  if(extra?.party)body.party=extra.party.trim();if(extra?.sealNumber)body.sealNumber=extra.sealNumber.trim();if(extra?.dueMinutes)body.dueMinutes=extra.dueMinutes;
   const r=await call<unknown>("POST",base+"cases/"+caseId+"/events",body);
   if(r.ok||r.status!==0)ids.current.delete(intent);
   if(r.ok){announce();return null;}
@@ -102,7 +116,7 @@ export function useRecordEvent(){
 /** Saves a new settings version replacing {@code expected}; null when saved, else the refusal code. */
 export function useSaveSettings(){
  const ids=useRef(new Map<string,string>());
- return useCallback(async(expected:number,beds:string[],modes:string[],concerns:string[],limits?:{preAlertMaxMinutes?:number;twoPerson?:boolean}):Promise<string|null>=>{
+ return useCallback(async(expected:number,beds:string[],modes:string[],concerns:string[],limits?:{preAlertMaxMinutes?:number;twoPerson?:boolean;observationReviewMinutes?:number}):Promise<string|null>=>{
   const body={expectedVersion:expected,observationBeds:beds.join("\n"),arrivalModes:modes.join("\n"),commonConcerns:concerns.join("\n"),reason:"EMERGENCY_SETTINGS_CHANGE",...(limits??{})};
   const intent=JSON.stringify(body);let id=ids.current.get(intent);if(!id){id=uuidV4();ids.current.set(intent,id);}
   const r=await call<unknown>("POST",base+"settings",{commandId:id,...body});
@@ -120,12 +134,16 @@ export const OUTCOME_WORDS:Record<string,Bi>={DISCHARGED:["Discharged home","Sor
 export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","À pied"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
  POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],OTHER:["Other","Autre"]};
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
- OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"]};
+ OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
+ HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"]};
 export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
 /** The refusal words of the event service. */
 export function refusalText(code:string,fr:boolean):string{
- const m:Record<string,Bi>={own_outcome:["A second person confirms the outcome you recorded.","Une autre personne confirme l’issue que vous avez enregistrée."],
+ const m:Record<string,Bi>={own_handover:["Somebody else accepts the handover you sent.","Une autre personne accepte la transmission que vous avez envoyée."],
+  already_sent:["Already sent.","Déjà envoyé."],already_accepted:["This handover is already accepted.","Cette transmission est déjà acceptée."],no_handover:["No handover to accept yet.","Aucune transmission à accepter."],
+  wrong_outcome:["The recorded outcome does not allow this step.","L’issue enregistrée ne permet pas cette étape."],not_confirmed:["A second person confirms the outcome first.","Une seconde personne confirme d’abord l’issue."],
+  own_outcome:["A second person confirms the outcome you recorded.","Une autre personne confirme l’issue que vous avez enregistrée."],
   already_confirmed:["This outcome is already confirmed.","Cette issue est déjà confirmée."],outcome_changed:["The outcome changed. Read it again.","L’issue a changé. Relisez-la."],no_outcome:["No outcome to confirm yet.","Aucune issue à confirmer."],
   own_proposal:["Somebody else must approve your own change.","Une autre personne doit approuver votre propre modification."],
   already_decided:["This change was already decided.","Cette modification a déjà été décidée."],over_setting:["Longer than the hospital allows for a pre-alert.","Plus long que ce que l’hôpital autorise pour une pré-alerte."],

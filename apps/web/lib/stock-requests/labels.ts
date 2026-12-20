@@ -35,8 +35,8 @@ export const OFFICE_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROV
  PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"urgent"};
 /** Drawn order of the stock office chips (Urgent and Back-order are views of the same rows, not statuses). */
 /** The drawn chips of the stock office request lists, in the drawn order: All, Urgent, Draft, Submitted, Approved, Picked, Issued, Part received,
- * Received, Rejected, Back-order. "Issued" holds full and part issues (the drawing shows both as Issued). "Part received" has no server state
- * (a receipt with a short reason is not in the list summary), so its chip has no count and shows the "not available yet" line. */
+ * Received, Rejected, Back-order. "Issued" holds full and part issues (the drawing shows both as Issued). "Part received" is a received request
+ * of which less arrived than was approved (partReceived in the list summary). */
 export type OfficeChip="ALL"|"URGENT"|"DRAFT"|"SUBMITTED"|"APPROVED"|"PICKED"|"ISSUED"|"PART_RECEIVED"|"RECEIVED"|"REJECTED"|"BACK_ORDER";
 export const OFFICE_CHIPS:OfficeChip[]=["ALL","URGENT","DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_RECEIVED","RECEIVED","REJECTED","BACK_ORDER"];
 export const OFFICE_CHIP_LABEL:Record<Lang,Record<OfficeChip,string>>={
@@ -52,7 +52,9 @@ export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"neutral",URGENT:"warn
 
 /** The server's refusal codes, in words. A code not listed is shown as it came, never hidden. */
 export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csrf_denied"|"route_denied"|"unsupported_filter"|"invalid_limit",string>>={
- en:{cancel_after_picking_denied:"This request can no longer be cancelled: picking has started.",
+ en:{back_order_exists:"The back-order for this request already exists.",
+  self_membership_denied:"You cannot add yourself. Another person must add you.",
+  cancel_after_picking_denied:"This request can no longer be cancelled: picking has started.",
   idempotency_collision:"This action was already sent with other details. Reload the request and try again.",
   insufficient_available_stock:"The store does not have enough usable stock for this.",
   internal_error:"The stock service could not complete this. Nothing was changed.",
@@ -74,7 +76,9 @@ export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csr
   module_not_authorized:"Stores is not switched on for this hospital.",
   csrf_denied:"Your session check failed. Reload the page and try again.",
   route_denied:"Not available yet.",unsupported_filter:"Not available yet.",invalid_limit:"Not available yet."},
- fr:{cancel_after_picking_denied:"Cette demande ne peut plus être annulée : la préparation a commencé.",
+ fr:{back_order_exists:"Le reliquat de cette demande existe déjà.",
+  self_membership_denied:"Vous ne pouvez pas vous ajouter vous-même. Une autre personne doit le faire.",
+  cancel_after_picking_denied:"Cette demande ne peut plus être annulée : la préparation a commencé.",
   idempotency_collision:"Cette action a déjà été envoyée avec d’autres détails. Rechargez la demande et réessayez.",
   insufficient_available_stock:"Le magasin n’a pas assez de stock utilisable pour cela.",
   internal_error:"Le service des stocks n’a pas pu terminer. Rien n’a été modifié.",

@@ -14,7 +14,7 @@ import {useStaffNames} from "../notes/use-staff-names";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
-import {Flow} from "./drawn/LabFlow";
+import {Flow,valueWords} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {labSettingBody} from "../../lib/lab/settings";
@@ -283,17 +283,34 @@ function Results({t}:{t:LabPageText}){
  const {lang,t:lt,post,busy,confirm}=useLab();
  const toValidate=useLabList("orders/status/PROCESSED","orders"),verified=useLabList("orders/status/VERIFIED","orders"),critical=useLabList("critical/open","notifications");
  const {released,failed:reportsFailed}=useReleased(verified.rows);
+ // Values that wait for a second person, and corrections of released reports (GET results/pending): the order of a correction stays VERIFIED,
+ // so the lists by status cannot show it. One line per order; a correction still to validate comes before one to release.
+ const pending=useLabList("results/pending","results");
+ const corrections=(release:boolean):Row[]=>{
+  const byOrder=new Map<string,Row>();
+  for(const r of (pending.rows??[]).filter(x=>x.amendsResultId&&(x.waitingFor==="CORRECTED_REPORT")===release)){
+   const id=s(r.orderId),seen=byOrder.get(id);
+   if(seen){const codes=seen.testCodes as string[];if(!codes.includes(s(r.testCode)))codes.push(s(r.testCode));}
+   else byOrder.set(id,{orderId:id,patientId:r.patientId,testCodes:[s(r.testCode)],requestedAt:r.enteredAt,correction:true});
+  }
+  return [...byOrder.values()];
+ };
+ const toCheck=corrections(false),checking=new Set(toCheck.map(r=>s(r.orderId)));
+ const toIssue=corrections(true).filter(r=>!checking.has(s(r.orderId))),issuing=new Set(toIssue.map(r=>s(r.orderId)));
+ const settled=(r:Row)=>!checking.has(s(r.orderId))&&!issuing.has(s(r.orderId));
+ /** The values of one order on this tab: what must be validated, or the corrected values to release. */
+ const valuesOf=(r:Row)=>(pending.rows??[]).filter(x=>s(x.orderId)===s(r.orderId)&&(x.waitingFor==="CORRECTED_REPORT")===(tab==="release"));
  const [tab,setTab]=useState<ResultTab>("validate");
  const testNames=useTestNames();
- const all=[...(toValidate.rows??[]),...(verified.rows??[]),...(critical.rows??[])];
+ const all=[...(toValidate.rows??[]),...(verified.rows??[]),...(critical.rows??[]),...(pending.rows??[])];
  const patient=usePatientNames(all.map(r=>s(r.patientId)));
  const byTab:Record<ResultTab,Row[]|null>={
-  validate:toValidate.rows,
-  release:verified.rows&&released?verified.rows.filter(r=>released[s(r.orderId)]===false):null,
-  released:verified.rows&&released?verified.rows.filter(r=>released[s(r.orderId)]===true):null,
+  validate:toValidate.rows?[...toCheck,...toValidate.rows.filter(r=>!checking.has(s(r.orderId)))]:null,
+  release:verified.rows&&released?[...toIssue,...verified.rows.filter(r=>settled(r)&&released[s(r.orderId)]===false)]:null,
+  released:verified.rows&&released?verified.rows.filter(r=>settled(r)&&released[s(r.orderId)]===true):null,
   critical:critical.rows?[...critical.rows].sort((a,b)=>s(a.dueAt).localeCompare(s(b.dueAt))):null,
  };
- const failed={validate:toValidate.failed,release:verified.failed||reportsFailed,released:verified.failed||reportsFailed,critical:critical.failed}[tab];
+ const failed={validate:toValidate.failed||pending.failed,release:verified.failed||reportsFailed||pending.failed,released:verified.failed||reportsFailed,critical:critical.failed}[tab];
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
@@ -302,7 +319,7 @@ function Results({t}:{t:LabPageText}){
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}
  };
- useEffect(()=>{if(changed){void toValidate.load();void verified.load();void critical.load();}},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(changed){void toValidate.load();void pending.load();void verified.load();void critical.load();}},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
  const action=(r:Row)=>{
   const order=s(r.orderId);
   if(tab==="critical")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>;
@@ -323,9 +340,11 @@ function Results({t}:{t:LabPageText}){
   {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
     <><b>{patient(r.patientId)}</b><small>{recordNumber(s(r.patientId))}</small></>,
-    tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{t.since} {when(r.requestedAt)}</small></>,
-    tab==="critical"?<><b>{finding(r)}</b><small>{t.due} {when(r.dueAt)}</small></>:<span>—</span>,
-    <span className={css.pill+" "+tone}>{t.resultSteps[tab]}</span>,
+    tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{r.correction?(lang==="fr"?"Correction envoyée":"Correction sent"):t.since} {when(r.requestedAt)}</small></>,
+    tab==="critical"?<><b>{finding(r)}</b><small>{t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>
+     {x.amendsResultId?<small>{lang==="fr"?"au lieu de":"instead of"} {valueWords({valueKind:x.valueKind,valueNumeric:x.replacedValueNumeric,valueText:x.replacedValueText,unit:x.replacedUnit},lang)}</small>
+      :x.waitingFor==="ACCEPTANCE"?<small>{lang==="fr"?"Automate : à accepter d’abord":"Analyser: accept it first"}</small>:null}</div>)}</>:<span>—</span>;})(),
+    <span className={css.pill+" "+tone}>{r.correction?"Correction":t.resultSteps[tab]}</span>,
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>
    :<Empty>{t.noRows}</Empty>}
   {failed&&list&&<Empty>{lt.refreshFailed}</Empty>}

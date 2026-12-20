@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria doctor death confirmations (clinical-core, M04)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Engineering contract for org.medicuria.facility.DeathConfirmationHttpHandler (services/clinical-core). The drawn doctor death record (2-doctor.html): ticks for identity/examination/no signs of life, direct/due-to/underlying causes, manner, family told and next steps, and the named witness. Signing records the confirmation and frees the encounter's bed in the same transaction; the ADT DECEASED outcome (maker-checker) remains the administrative closure. No witness PIN is taken or stored. Tenant, facility and actor come only from the verified bearer. Capability: encounter.discharge.authorize."
  },
  "paths": {
@@ -148,6 +148,111 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/death-confirmations/sent-to-mortuary": {
+   "get": {
+    "operationId": "listBodiesSentToMortuary",
+    "summary": "The bodies sent to the mortuary in the last 90 days, newest first (at most 200)",
+    "description": "Requires death:mortuary_read. No cause of death. Patients outside the reader's care scope are counted in notShown, never listed. The mortuary receives a body in its own register (M27 INTAKE); that register names the confirmation in the authorising document.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "DeathConfirmationHttpHandler",
+    "x-required-permission": "death:mortuary_read",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items",
+          "notShown"
+         ],
+         "properties": {
+          "notShown": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "confirmationId",
+             "patientId",
+             "recordNumber",
+             "sex",
+             "ward",
+             "confirmedAt",
+             "belongingsListed"
+            ],
+            "properties": {
+             "confirmationId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordNumber": {
+              "type": "string"
+             },
+             "sex": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "enum": [
+               "MALE",
+               "FEMALE",
+               null
+              ],
+              "description": "null when not yet recorded"
+             },
+             "ward": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The last ward of the stay"
+             },
+             "confirmedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "belongingsListed": {
+              "type": "boolean"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "Missing death:mortuary_read"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -241,6 +346,16 @@
       "type": "string",
       "maxLength": 160,
       "description": "Name of the witness present at signing; no PIN is taken or stored"
+     },
+     "sentToMortuary": {
+      "type": "boolean",
+      "default": false,
+      "description": "The body was transferred to the mortuary (V1164): it appears in the mortuary's list"
+     },
+     "belongingsListed": {
+      "type": "boolean",
+      "default": false,
+      "description": "The belongings were listed and handed over (V1164)"
      }
     }
    }

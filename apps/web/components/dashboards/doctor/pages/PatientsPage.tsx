@@ -17,18 +17,19 @@ import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {SOURCES,parserFor} from "../../../../lib/dashboards/nurse.mjs";
-import {BarChart3,ChevronLeft,ChevronRight,FileHeart,IdCard,PieChart,Search,ShieldCheck,Siren,User,UserPlus,UserRound,Users,CalendarDays,Activity,MousePointerClick,FolderOpen} from "lucide-react";
+import {BarChart3,ChevronLeft,ChevronRight,FileHeart,IdCard,PieChart,Search,ShieldCheck,Siren,User,UserPlus,UserRound,Users,CalendarDays,Activity,MousePointerClick,FolderOpen,Signature,LockOpen} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
 import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs";
-import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StateMessage} from "../../kit";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead} from "../DrawnMore";
 import {AGE_BANDS,GroupTabs,Pill,ReadLines,TodayChip,TopButtons,WhoCell,ageBand,fill,sexKey,usePageLang,type Lang} from "./PageKit";
+import {ConsentDrawer,EmergencyDrawer} from "../drawn/PatientActions";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {showDate} from "../../../../lib/facility-profile";
 
@@ -46,12 +47,12 @@ const TEXT={
   openRecord:"Open record",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",today:"Today",
   showing:"Showing {a}–{b} of {n}",none:"None of your patients today.",noHit:"No patient found.",searching:"Searching…",searchFailed:"The search could not be run. Try again.",
   srcQueue:"consultation queue",srcMine:"your admitted patients",charts:"Patient charts",bySex:"My patients today by sex",byAge:"By age",female:"Female",male:"Male",notRecorded:"Not recorded",patients:"patients",
-  mrn:"MRN: {m}",ofN:"{a} of {b}",prev:"Previous",next:"Next",page:"Page {p} / {n}",pages:"Pages of the list",srcTriage:"triage queue",srcBeds:"your beds this shift",searchNurse:"Search patient or MRN"},
+  mrn:"MRN: {m}",ofN:"{a} of {b}",prev:"Previous",next:"Next",page:"Page {p} / {n}",pages:"Pages of the list",srcTriage:"triage queue",srcBeds:"your beds this shift",searchNurse:"Search patient or MRN",consent:"Consent",emergency:"Emergency access"},
  fr:{title:"Patients",line:"Recherche de patient · Par nom, n° de dossier ou téléphone",top:"Pages des patients",tabs:"Pages des patients",list:"Recherche de patient",search:"Rechercher par nom, n° de dossier ou téléphone",
   openRecord:"Ouvrir le dossier",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",today:"Aujourd’hui",
   showing:"Affichage de {a} à {b} sur {n}",none:"Aucun de vos patients aujourd’hui.",noHit:"Aucun patient trouvé.",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",
   srcQueue:"file de consultation",srcMine:"vos patients hospitalisés",charts:"Graphiques des patients",bySex:"Mes patients du jour par sexe",byAge:"Par âge",female:"Femme",male:"Homme",notRecorded:"Non renseigné",patients:"patients",
-  mrn:"N° de dossier : {m}",ofN:"{a} sur {b}",prev:"Précédent",next:"Suivant",page:"Page {p} / {n}",pages:"Pages de la liste",srcTriage:"file de triage",srcBeds:"vos lits de cette garde",searchNurse:"Rechercher un patient ou un n° de dossier"},
+  mrn:"N° de dossier : {m}",ofN:"{a} sur {b}",prev:"Précédent",next:"Suivant",page:"Page {p} / {n}",pages:"Pages de la liste",srcTriage:"file de triage",srcBeds:"vos lits de cette garde",searchNurse:"Rechercher un patient ou un n° de dossier",consent:"Consentement",emergency:"Accès d’urgence"},
 } as const;
 export const PATIENT_TOP=[
  {id:"M32-S02",icon:ShieldCheck,label:{en:"Consent",fr:"Consentement"}},
@@ -67,8 +68,8 @@ export const PATIENT_TABS=[
 const PAGE=8;
 const parseTriage=(b:unknown)=>parserFor("triageQueue")(b) as {patientId:string;arrivedAt:string|null}[]|null;
 const parseBeds=(b:unknown)=>parserFor("myAssignments")(b) as {patientId:string}[]|null;
-/** Nurse top buttons (3-nurse.html): Consent, Health record, Emergency access; registering a patient stays at reception and in All work areas. */
-const NURSE_TOP=PATIENT_TOP.filter(b=>b.id!=="M01-S02");
+/** Nurse top buttons (3-nurse.html): Health record opens its page; Consent and Emergency access open the same drawn forms as the doctor's Patients page. */
+const NURSE_TOP=PATIENT_TOP.filter(b=>b.id==="care-chart");
 export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const lang=usePageLang(asked),t=TEXT[lang],nurse=role==="nurse";
  const queue=useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue);
@@ -82,6 +83,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
   for(const b of beds.data??[])if(!seen.has(b.patientId))seen.set(b.patientId,null);
   return [...seen].map(([id,at])=>({id,at}));},[queue.data,mine.data,triage.data,beds.data]);
  const [page,setPage]=useState(1);
+ const [form,setForm]=useState<null|"consent"|"emergency">(null),[said,setSaid]=useState("");
  const [query,setQuery]=useState(""),[hits,setHits]=useState<{state:"idle"|"busy"|"ready"|"failed";rows:Hit[]}>({state:"idle",rows:[]});
  const q=query.trim();
  useEffect(()=>{
@@ -108,8 +110,14 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const pageRows=nurse?rows.slice((at-1)*PAGE,at*PAGE):rows;
  const sexes={female:0,male:0,none:0},ages:Record<string,number>=Object.fromEntries(AGE_BANDS.map(b=>[b,0]));
  for(const p of today){const w=who[p.id];if(!w||w.loading)continue;sexes[sexKey(w.sex)??"none"]++;const b=ageBand(w.age);if(b)ages[b]++;}
+ // The forms choose from the patients the page shows (today's, or the search results), as on the doctor's page.
+ const choices=rows.map(r=>({id:r.id,name:patientLabel(who[r.id]?{...who[r.id],age:null}:undefined,lang)}));
  const lastVisit=(at:string|null)=>{if(!at)return "—";try{return showDate(at,lang);}catch{return "—";}};
  return <Dw2Page data-drawn-patients="">
+  {nurse&&<div role="group" aria-label={t.top} data-nurse-patient-forms="" style={{display:"flex",flexWrap:"wrap",justifyContent:"flex-end",gap:8}}>
+   <button type="button" className="button-secondary" onClick={()=>setForm("consent")}><Signature aria-hidden="true"/>{t.consent}</button>
+   <button type="button" className="button-secondary" onClick={()=>setForm("emergency")}><LockOpen aria-hidden="true"/>{t.emergency}</button></div>}
+  {said&&<p role="status">{said}</p>}
   <TopButtons items={nurse?NURSE_TOP:PATIENT_TOP} lang={lang} label={t.top}/>
   <DrawnHead icon={Users} title={t.title} line={t.line} id="pt-title" actions={<TodayChip lang={lang}/>}/>
   <GroupTabs tabs={PATIENT_TABS} current="M01-S01" lang={lang} label={t.tabs}/>
@@ -139,6 +147,8 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
      <button type="button" className="button-secondary" disabled={at>=pages} onClick={()=>setPage(at+1)}>{t.next}<ChevronRight aria-hidden="true"/></button></nav>}
    </>)}
   </DrawnCard>
+  {form==="consent"&&<ConsentDrawer lang={lang} patients={choices} onClose={()=>setForm(null)} onDone={setSaid}/>}
+  {form==="emergency"&&<EmergencyDrawer lang={lang} patients={choices} onClose={()=>setForm(null)} onDone={setSaid}/>}
   {!nurse&&ready&&today.length>0&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.bySex} data-chart="sex"><CountRing label={t.bySex+" ("+today.length+" "+t.patients+")"} rows={[{key:"female",label:t.female,value:sexes.female,tone:"navy"},{key:"male",label:t.male,value:sexes.male,tone:"blue"},
     ...(sexes.none?[{key:"none",label:t.notRecorded,value:sexes.none,tone:"grey" as const}]:[])]}/></DrawnChart>

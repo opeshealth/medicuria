@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.laboratory.api.LabPatientCallReads;
 import org.medicuria.safety.ContentJson;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
@@ -21,6 +22,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class QueueCalls {
  public static final String AGGREGATE="consultation_call",EVENT="consultation.queue.called";
  public static final Set<String> OUTCOMES=Set.of("CALLED","RECALLED","NO_ANSWER"),STAGES=Set.of("TRIAGE","CONSULTATION");
+ /** A laboratory call for a sample. Recorded by the laboratory (M11), only shown here, so it is never a stage this class records. */
+ public static final String LABORATORY="LABORATORY";
  /** How long a call stays on the waiting-room display and in the patient's live status. */
  public static final Duration SHOWN=Duration.ofMinutes(15);
  private static final Pattern DOOR=Pattern.compile("^[^\\p{Cntrl}<>]{1,24}$");
@@ -177,6 +180,7 @@ public final class QueueCalls {
      +"WHERE outcome<>'NO_ANSWER' AND queue_number IS NOT NULL AND (stage<>'CONSULTATION' OR EXISTS (SELECT 1 FROM consultation_queue_entries e WHERE e.entry_id=latest.subject_id AND e.state='CALLED')) "
      +"ORDER BY called_at DESC,call_id LIMIT 8",
     r->new Shown(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getString(5),r.getTimestamp(6).toInstant()),pointId,now.minus(SHOWN));
+   called=withLaboratory(c,called,pointId,now);
    var waiting=SafetySql.query(c,"SELECT (SELECT a.queue_number FROM consultation_arrivals a WHERE a.tenant_id=q.tenant_id AND a.facility_id=q.facility_id AND a.patient_id=q.patient_id "
      +"AND a.state<>'CANCELLED' AND a.recorded_at<=q.queued_at AND a.recorded_at>q.queued_at-interval '1 day' ORDER BY (a.point_id=q.point_id) DESC,a.recorded_at DESC LIMIT 1) "
      +"FROM consultation_queue_entries q WHERE q.point_id=? AND q.state='WAITING' ORDER BY q.emergency DESC,q.queued_at,q.entry_id LIMIT 60",
@@ -196,12 +200,32 @@ public final class QueueCalls {
    return new Display(p,called,numbers,waiting.size()-numbers.size(),earlier);
   });
  }
+ /**
+  * Adds the laboratory's current calls (M11 public read) of patients whose latest arrival today is at this point: the number they hold and
+  * "laboratory", nothing else. A patient without a number is not shown, as for every other call. Newest first, at most 8.
+  */
+ private static List<Shown> withLaboratory(Connection c,List<Shown> called,UUID pointId,Instant now) throws SQLException {
+  var all=new ArrayList<Shown>(called);
+  for(var k:LabPatientCallReads.active(c,null,now.minus(SHOWN),20)){
+   var held=SafetySql.query(c,"SELECT queue_number,point_id FROM consultation_arrivals WHERE patient_id=? AND state<>'CANCELLED' AND recorded_at<=?::timestamptz AND recorded_at>?::timestamptz-interval '1 day' "
+     +"ORDER BY recorded_at DESC LIMIT 1",r->new Object[]{r.getInt(1),r.getObject(2,UUID.class)},k.patientId(),now,now);
+   if(held.isEmpty()||(Integer)held.get(0)[0]<1||!pointId.equals(held.get(0)[1]))continue;
+   all.add(new Shown(k.callId(),(Integer)held.get(0)[0],null,k.again()?"RECALLED":"CALLED",LABORATORY,k.calledAt()));
+  }
+  all.sort(Comparator.comparing(Shown::calledAt).reversed());
+  return all.size()>8?List.copyOf(all.subList(0,8)):all;
+ }
  /** The patient's number today and the call they should act on now (recent and not unanswered), if any. */
  public PatientStatus patient(UUID patient,Instant now){
   return tx(c->{
    Integer number=number(c,patient,null,now);
    var latest=SafetySql.one(c,CALL+"WHERE patient_id=? AND called_at>?::timestamptz ORDER BY called_at DESC,call_id LIMIT 1",QueueCalls::call,patient,now.minus(SHOWN))
     .filter(k->!"NO_ANSWER".equals(k.outcome())).orElse(null);
+   // The newer of the two calls: the queue's own, or the laboratory's.
+   var lab=LabPatientCallReads.active(c,patient,now.minus(SHOWN),1);
+   if(!lab.isEmpty()&&(latest==null||lab.get(0).calledAt().isAfter(latest.calledAt()))){
+    var l=lab.get(0);latest=new Call(l.callId(),LABORATORY,l.orderId(),patient,null,number,null,l.again()?"RECALLED":"CALLED",null,l.calledAt());
+   }
    return new PatientStatus(number,latest);
   });
  }

@@ -33,6 +33,11 @@ public final class StockRequestApi {
  public List<Map<String, Object>> requestUnits(@AuthenticationPrincipal Jwt jwt) {
   return service.requestUnits(actor(jwt));
  }
+ /** Every request unit and who may ask for it (stock office list "Who may ask"). */
+ @GetMapping("/request-unit-directory")
+ public List<Map<String, Object>> unitDirectory(@AuthenticationPrincipal Jwt jwt) {
+  return service.unitDirectory(actor(jwt));
+ }
  @GetMapping("/request-units/{unitCode}/members")
  public List<Map<String, Object>> members(@PathVariable String unitCode, @AuthenticationPrincipal Jwt jwt) {
   return service.members(actor(jwt), unitCode);
@@ -126,13 +131,32 @@ public final class StockRequestApi {
   return service.issueRequest(actor(jwt), requestNo, r);
  }
 
+ /** The rest of a part delivery, once received, as a new approved request (drawn "Create back-order"). */
+ @PostMapping("/requests/{requestNo}/back-order") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String, Object> backOrder(@PathVariable String requestNo,
+   @RequestBody StockRequestService.VersionedCommand r, @AuthenticationPrincipal Jwt jwt) {
+  return service.createBackOrder(actor(jwt), requestNo, r);
+ }
+ /** Enquiries opened by a short receipt (drawn under Adjustments). */
+ @GetMapping("/short-deliveries")
+ public List<Map<String, Object>> shortDeliveries(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
+  return service.shortDeliveries(actor(jwt), limit);
+ }
+ @PostMapping("/short-deliveries/{enquiryId}/close")
+ public Map<String, Object> closeShortDelivery(@PathVariable UUID enquiryId,
+   @RequestBody StockRequestService.CloseEnquiryRequest r, @AuthenticationPrincipal Jwt jwt) {
+  return service.closeShortDelivery(actor(jwt), enquiryId, r);
+ }
+
  @ExceptionHandler(WorkflowViolation.class)
- public ResponseEntity<Map<String, String>> refused(WorkflowViolation ex) {
+ public ResponseEntity<Map<String, String>> refused(WorkflowViolation ex) { return refusal(ex); }
+ /** Shared with MedicineRequestApi, whose screens sort refusals the same way. */
+ static ResponseEntity<Map<String, String>> refusal(WorkflowViolation ex) {
   String code = ex.getMessage();
   HttpStatus status = switch (code) {
    case "not_found" -> HttpStatus.NOT_FOUND;
    case "stale_version", "idempotency_collision", "invalid_transition", "stale_stock_balance",
-        "cancel_after_picking_denied" -> HttpStatus.CONFLICT;
+        "cancel_after_picking_denied", "back_order_exists" -> HttpStatus.CONFLICT;
    case "insufficient_available_stock", "lot_expired", "stock_not_released",
         "m22_medication_item_refused", "short_reason_required" -> HttpStatus.UNPROCESSABLE_ENTITY;
    case "invalid_reference", "invalid_stock_request", "invalid_limit",

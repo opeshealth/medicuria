@@ -12,7 +12,7 @@
 import {useMemo,useState} from "react";
 import {AlertTriangle,BarChart3,Clock,FlaskConical,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck,Dot,IdCard} from "lucide-react";
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
-import {SOURCES,camelKeys,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,imagingState,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -92,7 +92,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  // Imaging requests (M12 worklists/requests): the request, its procedure and lifecycle state; read only when the tab is open.
  type ImgReq={id:string;patientId:string;study:string;at:string;state:string};
  const imgReq=useJsonRead<ImgReq[]>(tab==="imgRequests"?"/api/imaging/proxy/worklists/requests":null,b=>{const l=Array.isArray(b)?b:b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)?(b as {items:unknown[]}).items:null;
-  return l?(l as Record<string,unknown>[]).map(x=>camelKeys(x) as Record<string,unknown>).filter(x=>x&&WUUID.test(String(x.requestId))&&WUUID.test(String(x.patientId))).map(x=>({id:String(x.requestId),patientId:String(x.patientId).toLowerCase(),study:String(x.procedureDisplay??x.procedureCode??"—"),at:String(x.createdAt??""),state:String(x.lifecycleState??"")})):null;});
+  return l?(l as Record<string,unknown>[]).map(x=>camelKeys(x) as Record<string,unknown>).filter(x=>x&&WUUID.test(String(x.requestId))&&WUUID.test(String(x.patientId))).map(x=>({id:String(x.requestId),patientId:String(x.patientId).toLowerCase(),study:String(x.procedureDisplay??x.procedureCode??"—"),at:String(x.createdAt??""),state:imagingState(x)})):null;});
  const waiting=useJsonRead<Waiting[]>(tab==="waiting"?"/api/lab/proxy/expected-results":null,parseWaiting);
  const who=usePatientIdentities([...(imgReq.data??[]).map(x=>x.patientId),...all.map(r=>r.patientId),...(blood.data??[]).map(b=>b.patientId),...done.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
@@ -106,7 +106,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const shownAll=inTab.filter(r=>kind==="all"||resultKind(r)===kind);
  const q=query.trim().toLocaleLowerCase();
  const shown=shownAll.filter(r=>!q||[name(r.patientId),what(r),kindWord(r)].some(x=>x.toLocaleLowerCase().includes(q)));
- const screenOf=(r:Result)=>r.source==="imaging"?(r.critical?"M12-S07":"M12-S01"):r.critical?"M11-S08":"M11-S09";
+ // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
+ const screenOf=(r:Result)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
  return <Dw2Page data-drawn-results="">
   <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title"/>
@@ -175,7 +176,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       <caption className="visually-hidden">{t.imgRequests}</caption>
       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ScanLine}/>{t.study}</th><th scope="col"><ThIcon icon={Clock}/>{t.requested}</th><th scope="col"><ThIcon icon={Dot}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
       <tbody>{(imgReq.data??[]).filter(x=>!q||[name(x.patientId),x.study].some(v=>v.toLocaleLowerCase().includes(q))).map(x=><tr key={x.id}><td data-primary="" data-label={t.patient}>{name(x.patientId)}</td><td data-label={t.study}>{x.study}</td>
-       <td data-time="" data-label={t.requested}>{x.at?showTime(x.at):"—"}</td><td data-label={t.state}><span className={drawn.pill} data-tone="info">{plainCode(x.state,lang)}</span></td>
+       <td data-time="" data-label={t.requested}>{x.at?showTime(x.at):"—"}</td><td data-label={t.state}><span className={drawn.pill} data-tone={x.state==="DECLINED"?"urgent":x.state==="RETURNED"?"warning":"info"}>{plainCode(x.state,lang)}</span></td>
        <td data-action=""><PatientTaskLink screen="M12-S02" patient={x.patientId} className={"button-primary "+drawn.rowAction} aria-label={t.openRequest+": "+x.study+", "+name(x.patientId)}><ScanLine aria-hidden="true"/>{t.openRequest}</PatientTaskLink></td></tr>)}</tbody>
      </table></div>}
    </DrawnCard>}

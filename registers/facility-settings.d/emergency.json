@@ -115,5 +115,26 @@
   "helpFr": "Activé : une modification reste une proposition jusqu’à son approbation par une autre personne.",
   "default": true,
   "basis": "The drawing states two-person approval; four-eyes on configuration is the usual default. A hospital may switch it off through an approved change."
+ },
+ {
+  "module": "M03",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/emergency/settings",
+  "writeApi": "POST /api/v1/triage/emergency/settings",
+  "screenId": "M03-S02",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "emergency.observation_review_minutes",
+  "type": "integer",
+  "table": "emergency_settings (V1169)",
+  "labelEn": "Next observation review after (minutes)",
+  "labelFr": "Prochaine revue d’observation après (minutes)",
+  "helpEn": "The time the observation form proposes until the next review of a patient in an emergency observation bed. The nurse or doctor can enter another time for the patient; past it the bed, the file and My work say the review is overdue.",
+  "helpFr": "Délai proposé avant la prochaine revue d’un patient en lit d’observation des urgences. L’infirmier ou le médecin peut saisir un autre délai ; une fois dépassé, le lit, le dossier et Mon travail signalent la revue en retard.",
+  "default": 60,
+  "basis": "The approved drawing (10-emergency.html, Observe and Observation review) proposes 60 minutes; a hospital chooses 5-1440."
  }
 ]

@@ -154,20 +154,22 @@ public class FolioService {
   "(SELECT COALESCE(sum(total_minor-paid_minor-payer_allocated_minor-credited_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='ISSUED') AS due,"+
   "(SELECT COALESCE(sum(payer_allocated_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status IN('ISSUED','SETTLED')) AS insured,"+
   "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status<>'CANCELLED') AS invoiced,"+
-  "(SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held";
+  "(SELECT COALESCE(sum(amount_minor-applied_minor-refunded_minor),0) FROM medicuria_operations.m19_folio_deposits WHERE cell_id=? AND facility_id=? AND account_id=?) AS held,"+
+  // the patient's draft invoice: no longer unbilled, not issued yet, still owed
+  "(SELECT COALESCE(sum(total_minor),0) FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='DRAFT' AND bill_to_payer_ref IS NULL) AS drafted";
  /** GET folios/{id}: the account, its charges and invoices, with the running debt, deposits and the patient's bed. */
  public Map<String,Object> folio(OperationWorkflow.Actor a,UUID accountId){
   a.require("m19:read");
   Map<String,Object> out=new LinkedHashMap<>(billing.accountDetail(a,accountId));
   return core.scoped(a,()->{
-   Object[] args=new Object[18];
-   for(int i=0;i<6;i++){args[i*3]=a.cell();args[i*3+1]=a.facility();args[i*3+2]=accountId;}
+   Object[] args=new Object[21];
+   for(int i=0;i<7;i++){args[i*3]=a.cell();args[i*3+1]=a.facility();args[i*3+2]=accountId;}
    Map<String,Object> x=core.jdbc.queryForMap(METRICS,args);
-   long wip=n(x.get("wip")),due=n(x.get("due")),held=n(x.get("held"));
+   long wip=n(x.get("wip")),due=n(x.get("due")),held=n(x.get("held")),drafted=n(x.get("drafted"));
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("unbilledWipMinor",wip);m.put("unbilledCount",n(x.get("wip_count")));m.put("billedDueMinor",due);m.put("outstandingDebtMinor",wip+due);
+   m.put("unbilledWipMinor",wip);m.put("unbilledCount",n(x.get("wip_count")));m.put("billedDueMinor",due);m.put("draftedMinor",drafted);m.put("outstandingDebtMinor",wip+due+drafted);
    m.put("insuredMinor",n(x.get("insured")));m.put("grossCareMinor",wip+n(x.get("invoiced")));m.put("depositsHeldMinor",held);
-   m.put("netPayableMinor",Math.max(0,wip+due-held));m.put("cleared",wip+due==0);
+   m.put("netPayableMinor",Math.max(0,wip+due+drafted-held));m.put("cleared",wip+due+drafted==0);
    out.put("metrics",m);
    UUID patient=(UUID)out.get("patient_ref");Object enc=out.get("encounter_ref");
    List<Map<String,Object>> bed=core.jdbc.queryForList("SELECT ward_code AS \"wardCode\",ward_name AS \"wardName\",bed_code AS bed,COALESCE(acuity,'') AS acuity,admitted_at AS \"admittedAt\","+
@@ -189,13 +191,14 @@ public class FolioService {
  private static final String DEBT_FROM="FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
   "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status IN('CALCULATED','POSTED')) AS wip,"+
   "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='ISSUED') AS due,"+
-  "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor-x.refunded_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held) d "+
+  "(SELECT COALESCE(sum(x.amount_minor-x.applied_minor-x.refunded_minor),0) FROM medicuria_operations.m19_folio_deposits x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id) AS held,"+
+  "(SELECT COALESCE(sum(x.total_minor),0) FROM medicuria_operations.m19_invoices x WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id AND x.status='DRAFT' AND x.bill_to_payer_ref IS NULL) AS drafted) d "+
   "LEFT JOIN LATERAL (SELECT s.ward_code,s.ward_name,s.bed_code,s.acuity,s.expected_discharge,s.admitted_at FROM medicuria_operations.m19_inpatient_stays s WHERE s.cell_id=a.cell_id AND s.facility_id=a.facility_id "+
   "AND s.patient_ref=a.patient_ref AND s.released_at IS NULL AND (a.encounter_ref IS NULL OR s.encounter_ref=a.encounter_ref) ORDER BY s.admitted_at DESC LIMIT 1) st ON true "+
   "LEFT JOIN medicuria_operations.m19_patient_labels l ON l.cell_id=a.cell_id AND l.facility_id=a.facility_id AND l.patient_ref=a.patient_ref "+
   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'";
  /**
-  * What each OPEN account owes: charges not yet invoiced ("unbilled"), the patient share still due on ISSUED invoices ("billed due"), deposits held
+  * What each OPEN account owes: charges not yet invoiced ("unbilled"), the patient share still due on ISSUED invoices ("billed due"), a draft not issued yet ("drafted"), deposits held
   * and the net payable, with the bed of an admitted patient. {@code kind}: ALL, UNCLEARED (something owed) or INPATIENTS (in a bed now). The summary
   * covers the whole list; money totals are given only when every account is in one currency (no conversion).
   */
@@ -204,24 +207,24 @@ public class FolioService {
   if(!Set.of("ALL","UNCLEARED","INPATIENTS").contains(kind))throw BillingException.bad("invalid_kind");
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
   LocalDate today=zones.apply(a.cell(),a.facility()).map(z->LocalDate.ofInstant(clock.instant(),z)).orElse(LocalDate.ofInstant(clock.instant(),ZoneOffset.UTC));
-  String where=DEBT_FROM+switch(kind){case "UNCLEARED"->" AND d.wip+d.due>0";case "INPATIENTS"->" AND st.ward_code IS NOT NULL";default->"";};
+  String where=DEBT_FROM+switch(kind){case "UNCLEARED"->" AND d.wip+d.due+d.drafted>0";case "INPATIENTS"->" AND st.ward_code IS NOT NULL";default->"";};
   return core.scoped(a,()->{
    Map<String,Object> s=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE st.ward_code IS NOT NULL) AS admitted,"+
-    "count(*) FILTER(WHERE st.ward_code IS NOT NULL AND d.wip+d.due>0) AS unclear,count(DISTINCT a.currency) AS currencies,min(a.currency) AS currency,"+
-    "COALESCE(sum(d.wip),0) AS wip,COALESCE(sum(d.due),0) AS due,COALESCE(sum(d.held),0) AS held,COALESCE(sum(GREATEST(d.wip+d.due-d.held,0)),0) AS net "+where,a.cell(),a.facility());
+    "count(*) FILTER(WHERE st.ward_code IS NOT NULL AND d.wip+d.due+d.drafted>0) AS unclear,count(DISTINCT a.currency) AS currencies,min(a.currency) AS currency,"+
+    "COALESCE(sum(d.wip),0) AS wip,COALESCE(sum(d.due),0) AS due,COALESCE(sum(d.held),0) AS held,COALESCE(sum(GREATEST(d.wip+d.due+d.drafted-d.held,0)),0) AS net "+where,a.cell(),a.facility());
    boolean one=n(s.get("currencies"))<=1;
    Map<String,Object> summary=new LinkedHashMap<>();
    summary.put("admittedCount",n(s.get("admitted")));summary.put("unclearInpatientCount",n(s.get("unclear")));summary.put("singleCurrency",one);
    summary.put("totalWipMinor",one?n(s.get("wip")):null);summary.put("totalBilledDueMinor",one?n(s.get("due")):null);
    summary.put("totalDepositsHeldMinor",one?n(s.get("held")):null);summary.put("totalNetOutstandingMinor",one?n(s.get("net")):null);
    List<Map<String,Object>> items=core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,"+
-    "a.created_at AS \"openedAt\",d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",d.held AS \"depositsHeldMinor\","+
-    "GREATEST(d.wip+d.due-d.held,0) AS \"netPayableMinor\",(d.wip+d.due=0) AS cleared,(st.ward_code IS NOT NULL) AS \"isAdmitted\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\","+
+    "a.created_at AS \"openedAt\",d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",d.drafted AS \"draftedMinor\",(d.wip+d.due+d.drafted) AS \"outstandingDebtMinor\",d.held AS \"depositsHeldMinor\","+
+    "GREATEST(d.wip+d.due+d.drafted-d.held,0) AS \"netPayableMinor\",(d.wip+d.due+d.drafted=0) AS cleared,(st.ward_code IS NOT NULL) AS \"isAdmitted\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\","+
     "st.bed_code AS \"bedCode\",st.admitted_at AS \"admittedAt\",(st.expected_discharge IS NOT NULL AND st.expected_discharge<=?) AS \"dischargeProposed\","+
     "lc.description AS \"latestCareLabel\",lc.created_at AS \"latestCareAt\" "+
     where.replaceFirst("LEFT JOIN medicuria_operations.m19_patient_labels","LEFT JOIN LATERAL (SELECT c.description,c.created_at FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id "+
      "AND c.account_id=a.account_id ORDER BY c.created_at DESC LIMIT 1) lc ON true LEFT JOIN medicuria_operations.m19_patient_labels")+
-    " ORDER BY (st.ward_code IS NULL),(d.wip+d.due) DESC,a.created_at,a.account_id LIMIT ? OFFSET ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit,offset);
+    " ORDER BY (st.ward_code IS NULL),(d.wip+d.due+d.drafted) DESC,a.created_at,a.account_id LIMIT ? OFFSET ?",java.sql.Date.valueOf(today),a.cell(),a.facility(),limit,offset);
    // Reading patient names is a disclosure: recorded with who read the list and the patients shown (same rule as the other cashier lists).
    List<String> named=items.stream().filter(x->x.get("patientName")!=null).map(x->x.get("patientRef").toString()).distinct().sorted().toList();
    if(!named.isEmpty())core.event(new Cmd(a,UUID.randomUUID()),"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,null,Map.of("list","PATIENT_DEBT","patients",named));

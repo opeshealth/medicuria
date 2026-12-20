@@ -1,7 +1,7 @@
 import type {Field,FormSpec} from "../../dw/dw";
 
 type Tr=(en:string,fr:string)=>string;
-export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder";
+export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend";
 export type FormCtx={
  /** Priority levels of the hospital's own policy: code and name. Empty when no policy is active. */
  levels:[string,string][];
@@ -14,6 +14,10 @@ export type FormCtx={
  kinds?:[string,string][];
  /** Observation beds of the hospital's emergency settings (V711): code and label. */
  beds?:[string,string][];
+ /** Minutes until the next observation review proposed by the hospital's setting (emergency.observation_review_minutes, default 60). */
+ reviewMinutes?:number;
+ /** V1169 handover: true for an admission (the ward is chosen), and the wards that could be read. */
+ toWard?:boolean;wards?:[string,string][];
 };
 
 /** The 21 drawn forms of 10-emergency.html (and the few its screens open besides), with the drawing's words. A form no service can save is read only with the reason. */
@@ -56,7 +60,22 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
    fields:[F("priority",tr("Priority","Priorité"),"select",true,{options:[["ROUTINE",tr("Routine","Routine")],["URGENT","Urgent"],["EMERGENCY",tr("Emergency","Urgence")]]}),F("reason",tr("Reason","Motif"),"textarea",true)],
    note:undefined};
   case "resusStart":return {title:tr("Start resuscitation","Commencer la réanimation"),submit:tr("Start","Commencer"),off:c.run?.resusStart?undefined:R.resus,run:c.run?.resusStart,fields:[F("leader",tr("Team leader","Chef d’équipe"),"select",true,{options:c.doctors??(c.run?.resusStart?[["self",tr("Me (signed in)","Moi (connecté)")]]:[])})]};
-  case "bedChange":return {title:tr("Change bed","Changer de lit"),submit:tr("Save","Enregistrer"),off:c.run?.bedChange?undefined:R.obs,run:c.run?.bedChange,fields:[F("bed",tr("New bed","Nouveau lit"),"select",true,{options:c.beds??[]})]};
+  // Drawn "Observe": the bed, the minutes until the next review (default 60) and the plan.
+  case "bedChange":return {title:tr("Observation bed","Lit d’observation"),submit:tr("Save","Enregistrer"),off:c.run?.bedChange?undefined:R.obs,run:c.run?.bedChange,fields:[F("bed",tr("Bed","Lit"),"select",true,{options:c.beds??[]}),
+   F("mins",tr("Next review in (minutes)","Prochaine revue (minutes)"),"number",true,{min:1,max:1440,value:String(c.reviewMinutes??60)}),F("plan",tr("Plan","Conduite à tenir"),"textarea")]};
+  case "handoverSend":return {title:tr("Send handover","Transmettre"),submit:tr("Send handover","Transmettre"),off:c.run?.handoverSend?undefined:R.record,run:c.run?.handoverSend,
+   intro:c.toWard?tr("The admissions desk receives the bed request with this note.","Le bureau des admissions reçoit la demande de lit avec cette note."):undefined,
+   fields:[c.toWard&&c.wards?.length?F("ward",tr("To","À"),"select",true,{options:c.wards}):F("to",tr("To","À"),"text",true),F("note",tr("Note","Note"),"textarea",true)]};
+  case "handoverAccept":return {title:tr("Record acceptance","Enregistrer l’acceptation"),submit:tr("Save","Enregistrer"),off:c.run?.handoverAccept?undefined:R.record,run:c.run?.handoverAccept,
+   fields:[F("name",tr("Name of the receiving person","Nom de la personne qui reçoit"),"text",true)]};
+  case "signDeath":return {title:tr("Sign death confirmation","Signer le constat de décès"),submit:tr("Sign","Signer"),off:c.run?.signDeath?undefined:R.record,run:c.run?.signDeath,
+   intro:tr("The mortuary sees the body in its list once this is signed.","La morgue voit le corps dans sa liste après la signature."),
+   fields:[F("identity",tr("Identity checked against the wristband or identity card","Identité vérifiée avec le bracelet ou la carte d’identité"),"checkbox"),F("examined",tr("I examined the body myself","J’ai examiné moi-même le corps"),"checkbox"),F("life",tr("No signs of life","Aucun signe de vie"),"checkbox"),
+    F("cause",tr("Direct cause","Cause directe"),"text",true),F("due",tr("Due to","Due à")),
+    F("manner",tr("Manner of death","Circonstances du décès"),"select",true,{options:[["NATURAL",tr("Natural","Naturelle")],["ACCIDENT",tr("Accident","Accident")],["VIOLENCE",tr("Violence","Violence")],["UNKNOWN",tr("Unknown","Inconnue")]]}),
+    F("witness",tr("Witness name","Nom du témoin"),"text",true),F("family",tr("Family told","Famille prévenue"),"checkbox"),F("belongings",tr("Belongings listed","Effets personnels listés"),"checkbox")]};
+  case "mortuarySend":return {title:tr("Send to mortuary","Envoyer à la morgue"),submit:tr("Send to mortuary","Envoyer à la morgue"),off:c.run?.mortuarySend?undefined:R.record,run:c.run?.mortuarySend,
+   fields:[F("seal",tr("Seal number","Numéro de scellé"),"text",true),F("belongings",tr("Belongings","Effets personnels"),"textarea",true),F("receiver",tr("Received by","Reçu par"),"text",true)]};
   case "backToTreatment":return {title:tr("Back to treatment","Retour en soins"),submit:tr("Save","Enregistrer"),off:c.run?.backToTreatment?undefined:R.obs,run:c.run?.backToTreatment,fields:[F("why",tr("Why","Motif"),"textarea",true)]};
   case "stockCancel":return {title:tr("Cancel request","Annuler la demande"),submit:tr("Save","Enregistrer"),off:R.stock,link:c.stockOpenHref?{href:c.stockOpenHref,label:tr("Open the request","Ouvrir la demande")}:undefined,fields:[F("why",tr("Reason","Motif"),"textarea",true)]};
   case "emergencyAccess":return {title:tr("Emergency access","Accès d’urgence"),submit:tr("Open record","Ouvrir le dossier"),off:R.access,fields:[F("why",tr("Why you need the earlier record now","Pourquoi ce dossier est nécessaire maintenant"),"textarea",true)]};
@@ -64,7 +83,7 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
   case "timedEntry":return {title:tr("Timed entry","Entrée horodatée"),submit:tr("Save","Enregistrer"),off:c.run?.timedEntry?undefined:R.resus,run:c.run?.timedEntry,fields:[F("kind",tr("Kind","Type"),"select",true,{options:[["airway",tr("Airway","Voies aériennes")],["breathing",tr("Breathing","Respiration")],["circulation",tr("Circulation","Circulation")],["medicine",tr("Medicine given","Médicament donné")],["reading",tr("Reading","Mesure")],["other",tr("Other","Autre")]]}),F("note",tr("What was done","Ce qui a été fait"),"textarea",true)]};
   case "resusEnd":return {title:tr("End resuscitation","Terminer la réanimation"),submit:tr("End","Terminer"),off:c.run?.resusEnd?undefined:R.resus,run:c.run?.resusEnd,fields:[F("end",tr("Result","Résultat"),"select",true,{options:[["stabilised",tr("Stabilised","Stabilisé")],["transferred",tr("Transferred to theatre or intensive care","Transféré au bloc ou en réanimation")],["died",tr("Died","Décédé")]]})]};
   case "doseGiven":return {title:tr("Record dose given","Enregistrer l’administration"),submit:tr("Save","Enregistrer"),off:R.order,fields:[F("result",tr("Dose, route and reaction","Dose, voie et réaction"),"textarea",true)]};
-  case "obsReview":return {title:tr("Observation review","Revue d’observation"),submit:tr("Save","Enregistrer"),off:c.run?.obsReview?undefined:R.obs,run:c.run?.obsReview,fields:[F("note",tr("Findings","Constat"),"textarea",true),F("mins",tr("Next review in (minutes)","Prochaine revue (minutes)"),"number",true,{min:1,max:1440})]};
+  case "obsReview":return {title:tr("Observation review","Revue d’observation"),submit:tr("Save","Enregistrer"),off:c.run?.obsReview?undefined:R.obs,run:c.run?.obsReview,fields:[F("note",tr("Findings","Constat"),"textarea",true),F("mins",tr("Next review in (minutes)","Prochaine revue (minutes)"),"number",true,{min:1,max:1440,value:String(c.reviewMinutes??60)})]};
   case "declareAlert":return declare("declareAlert");
   case "declareMass":return declare("declareMass");
   case "outcomeDecide":return {title:tr("Decide outcome","Décider l’issue"),submit:tr("Save decision","Enregistrer la décision"),off:c.run?.outcomeDecide?undefined:R.record,run:c.run?.outcomeDecide,fields:[F("kind",tr("Outcome","Issue"),"select",true,{options:[["DISCHARGED",tr("Discharge home","Retour à domicile")],["ADMITTED",tr("Admit to a ward","Admission dans un service")],["TRANSFERRED",tr("Refer or transfer out","Transfert externe")],["DECEASED",tr("Death","Décès")],["LEFT_AGAINST_ADVICE",tr("Left against advice","Sortie contre avis médical")]]}),F("destination",tr("Destination","Destination"),"text",true),F("summary",tr("Summary and advice","Résumé et conseils"),"textarea",true)]};

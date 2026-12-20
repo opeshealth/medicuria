@@ -175,9 +175,12 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 }});
 // M22 department stock requests (contract medicuria-operations-m22-stock-requests-v1). The service checks m22:request and unit membership, or m22:read/approve/reserve/issue/configure.
 const stockReqNo="REQ-[0-9]{4,9}",stockReqUnit="[A-Z0-9_]{2,32}";
-extraGet.push(new RegExp("^M22/stores/(?:request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|reception-unit|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
-extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue)|request-units/"+stockReqUnit+"/members)$"));
-extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests)$/);
+extraGet.push(new RegExp("^M22/stores/(?:short-deliveries|medicine-requests|request-unit-directory|request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|reception-unit|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
+extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue|back-order)|short-deliveries/"+uuid+"/close|medicine-requests(?:/SR-[0-9]{3,9}/(?:decision|receipt))?|request-units/"+stockReqUnit+"/members)$"));
+extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests)$/);
+extraQuery.push({test:p=>p==="M22/stores/medicine-requests",keys:["scope"],validate:(sp,url)=>{
+ const scope=sp.get("scope");if(scope!=="mine"&&scope!=="queue")return "invalid_filter";url.searchParams.set("scope",scope);return null;
+}});
 extraQuery.push({test:p=>p==="M22/stores/requests",keys:["scope","unit","status","q"],validate:(sp,url)=>{
  const scope=sp.get("scope"),unit=sp.get("unit"),st=sp.get("status"),q=sp.get("q");
  if(scope!=="mine"&&scope!=="queue")return "invalid_filter";url.searchParams.set("scope",scope);

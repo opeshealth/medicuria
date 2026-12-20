@@ -887,6 +887,14 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [form,setForm]=useState<""|"book"|"waitadd"|"slotadd"|"move"|"cancelap"|"offer">(bookFor?"book":"");
  const cal=useRead<{items:SRow[]}>(tab==="cal"?"/api/scheduling/proxy/appointments/page?limit=100":null,60000,isPage);
  const wait=useRead<{items:SRow[]}>(tab==="wait"?"/api/scheduling/proxy/waitlist/page?limit=100":null,60000,isPage);
+ // What the doctor asked for (V100): the reason and phone of a waiting row, and follow-ups asked at discharge, which have no waiting-list entry.
+ type Asked={followUpId:string;version:number;patientRef:string;dueOn:string;reason:string|null;contactPhone:string|null;status:string;stands:string};
+ const followFrom=facilityDay(new Date(new Date(ctx.now).getTime()-90*86400000),ctx.timeZone)??"";
+ const follow=useRead<Asked[]>(tab==="wait"&&followFrom?"/api/scheduling/proxy/follow-ups?limit=100&from="+followFrom:null,60000,(v):v is Asked[]=>Array.isArray(v));
+ const asked=follow.state.phase==="ready"?follow.state.data.filter(f=>f.status==="OPEN"):[];
+ const askedOf=(r:SRow)=>asked.find(f=>f.patientRef===r.patient_ref&&(!r.preferred_from||f.dueOn===facilityDay(new Date(r.preferred_from),ctx.timeZone)));
+ /** The follow-up being booked from the waiting list: the booking form opens with its patient, and the new appointment is linked to it. */
+ const [bookAsk,setBookAsk]=useState<Asked|null>(null);
  const slots=useRead<{items:SRow[]}>(tab==="slots"?"/api/scheduling/proxy/slots/page?limit=100":null,60000,isPage);
  // Publish slot is offered only when the server says this viewer may publish: m02:slot_publish, or the hospital setting
  // m02.reception.mayPublishSlots is ON and the viewer books. The server holds the default and re-checks on save.
@@ -903,7 +911,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const x=r.resource_code||!r.resource_id?undefined:resources?.find(s=>s.id===r.resource_id);
   return x?{...r,resource_code:x.resource_code,resource_name_en:x.name_en,resource_name_fr:x.name_fr}:r;});
  const svc=(r:SRow)=>svcOf(r,lang);
- const names=useNames(rows.map(r=>r.patient_ref).filter((x):x is string=>!!x));
+ const names=useNames([...rows.map(r=>r.patient_ref),...asked.map(f=>f.patientRef)].filter((x):x is string=>!!x));
  // Slot doctor names: the slot's practitionerId (a staff reference) looked up in the staff directory. "No doctor" only when the server says the
  // slot has none (null); a name that cannot be read, or an older server that sends no such field, stays "—".
  const staffDir=useStaffDirectory();
@@ -960,6 +968,14 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   await cur.read();
  }
  const done=(saved:boolean)=>{setForm("");if(saved){setSaid(w.saved);setActed(n=>n+1);void cur.read();}};
+ /** After New appointment. When it answers a doctor's follow-up, the appointment is linked to it, so the doctor sees "Booked" and the desk no longer
+  *  sees it as still to book. The service refuses the link when another patient was chosen in the form: the follow-up then stays on the list. */
+ async function linkFollowUp(appointmentId:string){
+  const ask=bookAsk;
+  if(!ask)return;
+  const r=await send("follow-ups/"+ask.followUpId+"/actions",{action:"LINK",expectedVersion:ask.version,appointmentId});
+  if(!r.ok)setError(lang==="fr"?"Le rendez-vous est pris, mais il n’a pas été relié à la demande de suivi. Elle reste dans la liste d’attente.":"The appointment is booked, but it was not linked to the follow-up request. The request stays on the waiting list.");
+ }
  const day=(iso?:string)=>iso?(facilityDay(new Date(iso),ctx.timeZone)===today?t.today:dmy(facilityDay(new Date(iso),ctx.timeZone))):"—";
  const nameOf=(r:SRow)=>r.patient_ref?names[r.patient_ref]||"—":"—";
  const words=(x:T):Record<string,string>=>({...apptWords(x),
@@ -972,7 +988,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const btn=(route:string,label:string,icon:LucideIcon,primary?:boolean,body:object={},hook?:string,confirm?:SRow)=>{const I=icon;   // hook: optional data-reception-* test attribute; confirm: see run()
   return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={busy!==""} aria-busy={busy===route||undefined} onClick={()=>void run(route,body,confirm)} {...(hook?{[hook]:""}:{})}><I aria-hidden="true"/><span>{label}</span></button>;};
  const toggle=(f:typeof form,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
-  return <button type="button" className={primary?"button-primary":"button-secondary"} aria-expanded={form===f} onClick={()=>setForm(form===f?"":f)} data-reception-form-open={f}><I aria-hidden="true"/><span>{label}</span></button>;};
+  return <button type="button" className={primary?"button-primary":"button-secondary"} aria-expanded={form===f} onClick={()=>{setBookAsk(null);setForm(form===f?"":f);}} data-reception-form-open={f}><I aria-hidden="true"/><span>{label}</span></button>;};
  /** Arrived and Did not come, for a Requested or Confirmed appointment of today, as drawn. */
  const stepBtn=(r:SRow,action:"arrive"|"no-show",label:string,icon:LucideIcon,primary?:boolean)=>{const first=r.status==="REQUESTED";
   return btn("appointments/"+r.id+"/"+action,label,icon,primary,{expectedVersion:first?r.version+1:r.version},undefined,first?r:undefined);};
@@ -1021,6 +1037,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    search={r=>[nameOf(r),r.patient_ref?recordNumber(r.patient_ref):""].join(" ")}
    panel={r=><><h2>{nameOf(r)}</h2>{badge(r.status)}<Kv rows={[[t.number,r.id.slice(0,8).toUpperCase()],[t.service,svc(r)],[t.priority,String(r.priority??"—")],
     [t.wanted,dmy(r.preferred_from?.slice(0,10)??null)+(lang==="fr"?" au ":" to ")+dmy(r.preferred_until?.slice(0,10)??null)],
+    ...((a):[string,ReactNode][]=>a?[[lang==="fr"?"Motif":"Reason",a.reason||"—"],[lang==="fr"?"Téléphone":"Phone",a.contactPhone?<a key="tel" href={"tel:"+a.contactPhone}>{a.contactPhone}</a>:"—"]]:[])(askedOf(r)),
     ...(r.offered_slot_id?[[t.offered,<OfferedAt key={r.offered_slot_id} slotId={r.offered_slot_id} timeZone={ctx.timeZone}/>] as [string,ReactNode]]:[]),...(r.offer_expires_at?[[t.answerBefore,dmy(r.offer_expires_at.slice(0,10))] as [string,string]]:[])]}/>
     <Row>{r.status==="WAITING"&&toggle("offer",t.offerTime,Send,true)}
      {r.status==="OFFERED"&&<>{btn("waitlist/"+r.id+"/accept",t.accepts,Check,true,{expectedVersion:r.version})}{btn("waitlist/"+r.id+"/expire",t.offerExpired,Hourglass,false,{expectedVersion:r.version})}</>}
@@ -1036,13 +1053,23 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
     {t:t.doctor,f:r=>doctorOf(r),sort:r=>doctorOf(r)},{t:t.state,f:r=>badge(r.status)},
     {t:t.action,f:r=>!mayBlock?"—":r.status==="BLOCKED"?btn("slots/"+r.id+"/unblock",t.unblock,LockOpen,false,{expectedVersion:r.version})
      :r.status==="OPEN"?<button type="button" className="button-secondary" data-reception-slot-block disabled={busy!==""} onClick={()=>{setBusy("block");setError("");void block(r as WRow).then(x=>{setBusy("");if(!x.ok)setError(x.message);void cur.read();});}}><Lock aria-hidden="true"/><span>{t.block}</span></button>:"—"}]}/>;
+ // Follow-ups a doctor asked for that are on no waiting-list row (after a discharge): the desk books them from here.
+ if(tab==="wait"){
+  const paired=new Set(rows.map(r=>askedOf(r)?.followUpId)),alone=cur.state.phase==="ready"?asked.filter(f=>!paired.has(f.followUpId)&&(f.stands==="DUE"||f.stands==="MISSED")):[];
+  if(alone.length)body=<>{body}<h2>{lang==="fr"?"Suivis demandés par un médecin":"Follow-ups asked by a doctor"}</h2>
+   <List rows={alone} rowKey={f=>f.followUpId} lang={lang} data="follow-ups" search={f=>[names[f.patientRef]||"",recordNumber(f.patientRef),f.reason??""].join(" ")}
+    cols={[{t:t.patient,f:f=><Who name={names[f.patientRef]||"—"} sub={recordNumber(f.patientRef)}/>,sort:f=>names[f.patientRef]||""},
+     {t:t.wanted,f:f=>dmy(f.dueOn),sort:f=>f.dueOn},{t:lang==="fr"?"Motif":"Reason",f:f=>f.reason||"—"},
+     {t:lang==="fr"?"Téléphone":"Phone",f:f=>f.contactPhone?<a href={"tel:"+f.contactPhone}>{f.contactPhone}</a>:"—"},
+     {t:t.action,f:f=><button type="button" className="button-secondary" onClick={()=>{setBookAsk(f);setSel(null);setTab("cal");setForm("book");}}><Calendar aria-hidden="true"/><span>{t.bookFor}</span></button>}]}/></>;
+ }
  const lead=tab==="cal"?toggle("book",t.newAppt,Plus,true):tab==="wait"?toggle("waitadd",t.addWait,Plus,true):mayPublish?toggle("slotadd",t.publishSlot,Plus,true):null;
  return <>
   <Head icon={Calendar} title={t.appointments} sub={t.apptsSub} acts={<>{lead}{tab==="cal"&&<SheetButton label={t.printApptList} lang={lang} disabled={cur.state.phase!=="ready"} make={apptListSheet(rows.filter(isToday),nameOf,today)}/>}</>}/>
-  {form==="book"&&tab==="cal"&&<BookForm lang={lang} t={w} timeZone={ctx.timeZone} patient={bookFor??undefined} onDone={done}/>}
+  {form==="book"&&tab==="cal"&&<BookForm lang={lang} t={w} timeZone={ctx.timeZone} key={bookAsk?.followUpId??"new"} patient={bookAsk?.patientRef??bookFor??undefined} onBooked={id=>void linkFollowUp(id)} onDone={saved=>{setBookAsk(null);done(saved);}}/>}
   {form==="waitadd"&&tab==="wait"&&<WaitForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
   {form==="slotadd"&&tab==="slots"&&mayPublish&&<SlotForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
-  <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");}}/>
+  <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");setBookAsk(null);}}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {body}
   <Said text={said}/>

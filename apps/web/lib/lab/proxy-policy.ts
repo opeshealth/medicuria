@@ -25,6 +25,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^analyzers$"),
  // GET only: the analyser results waiting for review (read-only). POSTing a submission stays server-to-server (PA-14).
  new RegExp("^results/submissions$"),
+ // What waits for a second person, with values and corrections (V1167).
+ new RegExp("^results/pending$"),
  new RegExp("^reports/(?:today|week|month)$"),
  new RegExp("^lab-settings$"),
  // Send-outs to outside laboratories (V620).
@@ -39,7 +41,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"/(accept|cancel|report|call|return)$"),
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
  // results/submissions is the analyser/LIS server-to-server contract: never reachable from a browser (audit PA-14).
- new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),
+ new RegExp("^results/"+U+"/(supersede|verifications|amendments|accept)$"),
  new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
  new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),

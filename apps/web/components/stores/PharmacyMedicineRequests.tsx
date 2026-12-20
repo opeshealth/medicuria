@@ -1,0 +1,87 @@
+"use client";
+/**
+ * The pharmacy's Procurement page (5-pharmacy.html): "Request from stores" for one medicine and a quantity, then the requests by state:
+ * Waiting for stores, Approved, Received. The stores answer on their request queue (MedicineRequests). When the medicine arrives the
+ * pharmacy confirms the quantity here and records the batch under Inventory, as drawn. The numbers and rules are the server's.
+ * Drawn with the pharmacy's own page kit; rendered by PharmacyDrawnPages inside its frame.
+ */
+import {useCallback,useEffect,useRef,useState} from "react";
+import {AlertTriangle,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-react";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {PHARMACY_UNIT,createMedicineRequest,failure,listMedicineRequests,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest} from "../../lib/stock-requests/api";
+import {refusalText} from "../../lib/stock-requests/labels";
+import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useSay,type Lang} from "../pharmacy/drawn/kit";
+import {useClock,useMedicineNames} from "../pharmacy/drawn/data";
+
+const STATE:Record<MedicineRequest["status"],{key:string;tone:string;en:string;fr:string}>={
+ WAITING:{key:"WAITING",tone:"Waiting",en:"Waiting for stores",fr:"En attente du magasin"},APPROVED:{key:"APPROVED",tone:"Approved",en:"Approved",fr:"Approuvé"},
+ REJECTED:{key:"REJECTED",tone:"Rejected",en:"Refused",fr:"Refusé"},RECEIVED:{key:"RECEIVED",tone:"Received",en:"Received",fr:"Reçu"}};
+/** The reason an action failed, in words. */
+const why=(e:unknown,lang:Lang)=>{const f=failure(e);return f.kind==="denied"
+ ?(lang==="fr"?"Votre poste ne permet pas de demander des médicaments au magasin.":"Your job cannot request medicines from the stores."):refusalText(lang,f.code);};
+/** Sends one intent: the same command id is kept while no answer came, so a retry never makes a second request. */
+function useSend(done:()=>void){
+ const {lang}=useSay();const id=useRef("");const [busy,setBusy]=useState(false),[err,setErr]=useState("");
+ const send=async(act:(commandId:string)=>Promise<unknown>)=>{
+  if(!id.current)id.current=newCommandId();
+  setBusy(true);setErr("");
+  try{await act(id.current);id.current="";done();}
+  catch(e){if(!retryable(failure(e)))id.current="";setErr(why(e,lang));}
+  finally{setBusy(false);}
+ };
+ return {send,busy,err,setErr};
+}
+
+function RequestForm({done}:{done:()=>void}){
+ const {lang,say}=useSay();const med=useMedicineNames(lang);const {send,busy,err,setErr}=useSend(done);
+ const [name,setName]=useState(""),[quantity,setQuantity]=useState("");
+ const submit=()=>{
+  const text=name.trim(),n=Number(quantity);
+  if(text.length<2||!Number.isSafeInteger(n)||n<1)return setErr(say("Give the medicine and a whole quantity above 0.","Indiquez le médicament et une quantité entière supérieure à 0."));
+  // The code goes along when the name is one of the hospital's medicines; a name typed by hand is sent as it is.
+  const known=med.list.find(m=>m.name.toLowerCase()===text.toLowerCase());
+  void send(commandId=>createMedicineRequest({unitCode:PHARMACY_UNIT,medicineCode:known?known.code.toUpperCase():null,medicineName:known?.name??text,quantity:n,unit:null,commandId}));
+ };
+ return <><Field label={say("Medicine","Médicament")}><input value={name} list="ph-request-medicines" maxLength={240} onChange={e=>setName(e.target.value)}/></Field>
+  <datalist id="ph-request-medicines">{[...new Set(med.list.map(m=>m.name))].map(n=><option key={n} value={n}/>)}</datalist>
+  <Field label={say("Quantity","Quantité")}><input type="number" min={1} value={quantity} onChange={e=>setQuantity(e.target.value)}/></Field>
+  <Note icon={Info}>{say("The stores approve and deliver. The pharmacy records the delivery under Inventory.","Le magasin approuve et livre. La pharmacie enregistre la livraison dans l’inventaire.")}</Note>
+  <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={submit}>{say("Send to stores","Envoyer au magasin")}</Ok></>;
+}
+function ReceiveForm({r,done}:{r:MedicineRequest;done:()=>void}){
+ const {say}=useSay();const {send,busy,err,setErr}=useSend(done);
+ const [quantity,setQuantity]=useState(String(r.quantity)),[note,setNote]=useState("");
+ const submit=()=>{
+  const n=Number(quantity);
+  if(quantity.trim()===""||!Number.isSafeInteger(n)||n<0||n>r.quantity)return setErr(say(`Give a quantity from 0 to ${r.quantity}.`,`Indiquez une quantité de 0 à ${r.quantity}.`));
+  if(n<r.quantity&&note.trim().length<5)return setErr(say("Less arrived than was requested: say why (at least 5 letters).","Il est arrivé moins que demandé : dites pourquoi (au moins 5 lettres)."));
+  void send(commandId=>receiveMedicineRequest(r.requestNo,{quantityReceived:n,note:note.trim()||null,expectedVersion:r.version,commandId}));
+ };
+ return <><p><b>{r.medicineName}</b> · {r.requestNo}</p>
+  <Field label={say("Quantity received","Quantité reçue")}><input type="number" min={0} max={r.quantity} value={quantity} onChange={e=>setQuantity(e.target.value)}/></Field>
+  <Field label={say("Note","Note")}><textarea rows={2} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></Field>
+  <Note icon={Info}>{say(`Then record the batch under Inventory, Receive delivery, with ${r.requestNo} as the source.`,`Enregistrez ensuite le lot dans Inventaire, Recevoir une livraison, avec ${r.requestNo} comme source.`)}</Note>
+  <Ok err={err} icon={PackageCheck} off={busy&&say("Working…","En cours…")} onClick={submit}>{say("Confirm receipt","Confirmer la réception")}</Ok></>;
+}
+
+export function PharmacyMedicineRequests(){
+ const {lang,say}=useSay();const {toast}=useIo();const {date}=useClock();const drawer=useDrawer();
+ const [rows,setRows]=useState<MedicineRequest[]|null>(null),[fail,setFail]=useState("");
+ const load=useCallback(()=>{void listMedicineRequests("mine").then(r=>{setRows(r);setFail("");},e=>{setRows([]);setFail(why(e,lang));});},[lang]);
+ useEffect(load,[load]);
+ // The stores answer from their own page: read again every 30 seconds while this one is visible.
+ useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return()=>clearInterval(id);},[load]);
+ const ok=(message:string)=>()=>{drawer.close();toast(message);load();};
+ const stateText=(r:MedicineRequest)=>say(STATE[r.status].en,STATE[r.status].fr);
+ return <><Bar><B icon={ShoppingCart} primary onClick={()=>drawer.open({title:say("Request from stores","Demander au magasin"),body:<RequestForm done={ok(say("Request sent to the stores","Demande envoyée au magasin"))}/>})}>{say("Request from stores","Demander au magasin")}</B></Bar>
+  {fail&&<Note tone="warn" icon={AlertTriangle}>{fail}</Note>}
+  <List rows={rows} keyOf={r=>r.requestNo} label={say("Procurement","Achats")} search={r=>r.requestNo+" "+r.medicineName} chips={Object.values(STATE).map(x=>({key:x.key,text:say(x.en,x.fr)}))} chipOf={r=>r.status}
+   empty={say("Nothing matches.","Rien ne correspond.")} cols={[
+    {head:say("Request","Demande"),cell:r=><>{r.requestNo}<br/><small>{date(r.requestedAt)}</small></>,sort:r=>r.requestNo},
+    {head:say("Medicine","Médicament"),cell:r=>r.medicineName,sort:r=>r.medicineName},
+    {head:say("Quantity","Quantité"),cell:r=>r.quantityReceived!==null&&r.quantityReceived<r.quantity?say(`${r.quantityReceived} of ${r.quantity}`,`${r.quantityReceived} sur ${r.quantity}`):String(r.quantity)},
+    {head:say("State","État"),cell:r=><><Tag tone={STATE[r.status].tone} text={stateText(r)}/>{r.status==="REJECTED"&&r.decisionNote&&<><br/><small>{r.decisionNote}</small></>}</>,sort:stateText},
+    {head:"",cell:r=>r.status==="APPROVED"?<B icon={PackageCheck} onClick={()=>drawer.open({title:say("Confirm receipt","Confirmer la réception"),body:<ReceiveForm r={r} done={ok(say("Receipt confirmed. Record the batch under Inventory","Réception confirmée. Enregistrez le lot dans l’inventaire"))}/>})}>{say("Confirm receipt","Confirmer la réception")}</B>
+     :r.status==="RECEIVED"&&r.quantityReceived?<B icon={Truck} href={screenPath("M22-S01")}>{say("Open Inventory","Ouvrir l’inventaire")}</B>:null}]}/>
+  {drawer.node}</>;
+}

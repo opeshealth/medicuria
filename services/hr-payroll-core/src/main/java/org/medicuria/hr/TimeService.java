@@ -450,7 +450,7 @@ public class TimeService {
    String f=" FROM medicuria_hr.roster_swap_requests w JOIN medicuria_hr.staff s1 ON s1.id=w.staff_id JOIN medicuria_hr.staff s2 ON s2.id=w.colleague_staff_id JOIN medicuria_hr.roster_shifts sh ON sh.id=w.shift_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT w.id,w.roster_id,w.shift_id,w.staff_id,w.colleague_staff_id,w.reason,w.status,w.requested_by,w.decided_by,w.decision_note,w.version,s1.staff_number,s1.family_name,s1.given_name,s2.staff_number AS colleague_staff_number,s2.family_name AS colleague_family_name,s2.given_name AS colleague_given_name,sh.starts_at,sh.ends_at"+f+w+
+   return db.pageOf(db.rows("SELECT w.id,w.roster_id,w.shift_id,w.staff_id,w.colleague_staff_id,w.reason,w.status,w.requested_by,w.decided_by,w.decision_note,w.version,s1.staff_number,s1.family_name,s1.given_name,s2.staff_number AS colleague_staff_number,s2.family_name AS colleague_family_name,s2.given_name AS colleague_given_name,w.colleague_accepted_at,sh.starts_at,sh.ends_at"+f+w+
     " ORDER BY w.created_at DESC,w.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

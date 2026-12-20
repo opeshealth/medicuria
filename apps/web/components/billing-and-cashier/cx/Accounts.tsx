@@ -27,6 +27,8 @@ import {useToast} from "./Kit";
 import {useW} from "./words";
 import {frenchWords} from "./words-fr-number";
 import {useSetting} from "./Books";
+import {askDepositRefundAct,depositRefusal,depositToBillAct,dueBills,heldDeposits} from "./Deposits";
+import {useIns} from "./Insurance";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOURCES=["CONSULTATION","LAB_TEST","IMAGING","DISPENSE","BED","REGISTRATION","OTHER"];
@@ -37,6 +39,9 @@ const VISIT:Record<string,string>={OUTPATIENT:"Outpatient",INPATIENT:"Inpatient"
 const kindOf=(...from:(R|undefined)[])=>{const k=from.map(x=>str(x?.visitKind).toUpperCase()).find(Boolean)??(from.some(x=>x?.isAdmitted===true)?"INPATIENT":"");return VISIT[k]??k;};
 /** A triage case or manual reference is a code, never a sentence about the patient. */
 const TRIAGE_REF=/^[A-Za-z0-9_.\/:-]{1,80}$/;
+
+/** The drawn balance: what is owed, less the deposits still held, never below nothing. The service's own debt keeps both apart until a deposit is used on a bill. */
+const netOwed=(d:R)=>Math.max(0,numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor))-numv(d.depositsHeldMinor));
 
 /** The insurers of the insurance service, for the drawn payer lists; empty while they cannot be read. */
 function usePayers(){
@@ -72,7 +77,7 @@ export function PatientAccounts(){
  const byAcct=useMemo(()=>new Map(listOf(debt.data).map(d=>[str(d.accountId),d])),[debt.data]);
  const names=usePatientNames(accts.items.map(a=>str(a.patientRef)));
  const rowName=(a:R)=>str(byAcct.get(str(a.accountId))?.patientName)||names(a.patientRef);
- const balance=(a:R)=>{const d=byAcct.get(str(a.accountId));return d?numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor)):null;};
+ const balance=(a:R)=>{const d=byAcct.get(str(a.accountId));return d?netOwed(d):null;};
  const done=(m:string)=>{setTick(x=>x+1);toast.show(m);};
  const cols:Col<R>[]=[{t:w("Patient"),f:a=><Who n={rowName(a)} sub={short(a.patientRef)}/>,sort:a=>rowName(a)},
   {t:w("Account"),f:a=><>{short(a.accountId)}<small>{[str(byAcct.get(str(a.accountId))?.wardCode),str(byAcct.get(str(a.accountId))?.bedCode)].filter(Boolean).join(" · ")||"—"}</small></>,sort:a=>str(a.accountId)},
@@ -104,7 +109,7 @@ export function PatientAccounts(){
    run:async v=>{const d=dated?v.d:"";if(d>today)return censusWhy.business_date_in_future;
     if(d&&d<new Date(Date.parse(today+"T00:00:00Z")-numv(backDays)*86400000).toISOString().slice(0,10))return censusWhy.business_date_too_old;
     const r=await call<R>("POST","folios/census-accrue",{body:d?{businessDate:d}:{}});if(!r.ok)return censusWhy[r.code]??refusal(w,r.code);setCensusDay("");done(w("Saved"));return "";}}};
- const visits=Object.entries(listOf(debt.data).reduce<Record<string,number>>((m,d)=>{const k=kindOf(d,accts.items.find(a=>str(a.accountId)===str(d.accountId)));const o=numv(d.outstandingDebtMinor);if(o>0)m[k]=(m[k]??0)+o;return m;},{}));
+ const visits=Object.entries(listOf(debt.data).reduce<Record<string,number>>((m,d)=>{const k=kindOf(d,accts.items.find(a=>str(a.accountId)===str(d.accountId)));const o=netOwed(d);if(o>0)m[k]=(m[k]??0)+o;return m;},{}));
  const debtCur=str(listOf(debt.data)[0]?.currency).trim();const oneCur=listOf(debt.data).every(d=>str(d.currency).trim()===debtCur);const knownKind=visits.some(([k])=>k);
  return <Page>
   <Head icon={<FolderPlus/>} title={w("Patient accounts")} sub={w("One running account for each visit or stay")}><Actions items={[newac,census]} open={headOpen} setOpen={setHeadOpen} onDone={done}/></Head>
@@ -131,7 +136,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
  const cname=useMemo(()=>new Map(listOf(codes.data).map(x=>[str(x.code),str(x.description)])),[codes.data]);
  const cur=str(a.currency);const dec=decimalsFor(digits,cur);const charges=listOf(d.charges);
  const posted=charges.filter(x=>["POSTED","INVOICED"].includes(str(x.status)));
- const bal=folio?numv(folio.outstandingDebtMinor):null;
+ const bal=folio?netOwed(folio):null;const owed=folio?numv(folio.outstandingDebtMinor):null;
  // The statement adds up: charges before discount, then the discount, the insurers, the deposits held and what was paid on the invoices.
  const discount=posted.reduce((n,x)=>n+numv(x.discountMinor),0);const paid=d.invoices===undefined?null:listOf(d.invoices).filter(x=>str(x.status)!=="CANCELLED").reduce((n,x)=>n+numv(x.paidMinor),0);
  const closed=str(a.status)==="CLOSED";const ok=(m:string)=>{setTick(x=>x+1);done(m);};
@@ -156,7 +161,15 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    run:async o=>{const r=await call("POST","folios/"+id+"/interim-bill",{body:{...(o.to&&o.to!=="P"?{billToPayerRef:o.to}:{}),...(o.due?{dueDate:o.due}:{})}});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
  const close:Act={id:"closeac",label:w("Close account"),icon:<Lock aria-hidden="true"/>,
   form:{title:w("Close the account"),ok:w("Close"),info:w("Only when nothing is owed and nothing is left to post."),fields:[{k:"c",label:w("I have checked the statement with the patient"),type:"check"}],
-   run:async()=>{if(bal!==null&&bal>0)return w("Still owes")+" "+f.money(bal,cur);if(charges.some(x=>str(x.status)==="CALCULATED"))return w("Post or reverse the waiting charges first");const r=await call("POST","accounts/"+id+"/close",{body:{}});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
+   run:async()=>{if(owed!==null&&owed>0)return bal===0?w("Use the deposit on the bill first"):w("Still owes")+" "+f.money(bal,cur);if(charges.some(x=>str(x.status)==="CALCULATED"))return w("Post or reverse the waiting charges first");const r=await call("POST","accounts/"+id+"/close",{body:{}});if(!r.ok)return depositRefusal(w,r.code);ok(w("Saved"));return "";}}};
+ // The deposits that still hold money: use them on an issued bill, or ask for one to be given back.
+ const held=heldDeposits(stay);const [giveBack,setGiveBack]=useState("");const chosen=held.find(x=>str(x.depositId)===giveBack)??held[0];
+ const useDep=depositToBillAct({w,money:f.money,digits,can:flow.can,deposits:held,bills:dueBills(stay),done:()=>undefined});
+ const refundDep=chosen?askDepositRefundAct({w,money:f.money,digits,can:flow.can,deposit:chosen,done:()=>undefined}):null;
+ if(refundDep){refundDep.label=w("Refund a deposit");
+  // With several deposits, the one to give back is chosen first; no more than what is left of that one is accepted.
+  if(held.length>1&&refundDep.form){refundDep.form.fields=[{k:"dep",label:w("Deposit"),type:"select",options:held.map(x=>({v:str(x.depositId),l:str(x.receiptNumber)+" · "+w("left")+" "+f.money(x.availableMinor,x.currency)})),def:str(chosen.depositId)},...refundDep.form.fields];
+   refundDep.form.onChange=(key,v)=>{if(key==="dep")setGiveBack(v);};}}
  const print=(path:string,title:string,body?:Record<string,unknown>)=>void pr.print(path,title,body).then(e=>{if(e)done(refusal(w,e));});
  return <>
   <Who n={name} sub={[short(a.patientRef),short(id),kind?w(kind):""].filter(Boolean).join(" · ")}/>
@@ -169,7 +182,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    <Line a={w("Deposits")} b={folio?"− "+f.money(folio.depositsHeldMinor,cur):"—"}/>
    <Line a={w("Paid")} b={paid===null?"—":"− "+f.money(paid,cur)}/>
   </div>
-  <Actions items={closed?[]:[chg,dep,interim,close]} open={open} setOpen={setOpen} onDone={ok}/>
+  <Actions items={closed?[]:[chg,dep,useDep,refundDep,interim,close]} open={open} setOpen={setOpen} onDone={ok}/>
   <Row><Btn label={w("Statement")} icon={<Printer aria-hidden="true"/>} onClick={()=>print("print/statements",w("Account statement"),{accountId:id})}/>
    <Btn label={w("Interim bill")} icon={<FileText aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/preview-summary",w("Interim bill"))}/>
    {stay?.bedInfo!=null&&<Btn label={w("Discharge receipt")} icon={<DoorOpen aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/discharge-receipt",w("Discharge receipt"))}/>}
@@ -264,11 +277,15 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
  const post=async(path:string,body:Record<string,unknown>={})=>{const r=await call("POST",path,{body});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";};
  // The payer comes from the insurers of the insurance service; its name can be typed only while that list cannot be read.
  const payerField=(label:string)=>payers.active.length?{k:"p",label,type:"select" as const,options:payers.active}:{k:"p",label,type:"text" as const};
+ // The claim the share belongs to: picked from the patient's open claims, so the insurer's money or a write-off finds the share again. While no
+ // claim can be shown, the reference is typed (its full number).
+ const claims=useIns("claims",{limit:100}).rows.filter(x=>!!str(d.patientRef)&&str(x.patient_ref)===str(d.patientRef)&&!["CANCELLED","SETTLED"].includes(str(x.status)));
+ const claimField={k:"cl",label:w("Claim reference"),optional:true,...(claims.length?{type:"select" as const,options:claims.map(x=>({v:str(x.id),l:short(x.id)+" · "+payers.name(x.payer_id)+" · "+f.money(x.total_minor,x.currency)}))}:{type:"text" as const})};
  // One of the two is shown (setting invoice_cancellation_needs_request, default 0 as drawn): cancel now, or ask a second person on Approvals.
  const cancelByRequest=numv(setting("invoice_cancellation_needs_request"))===1;
  const alloc:Act={id:"alloc",label:w("Allocate to payer"),icon:<Split aria-hidden="true"/>,
-  form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"}],
-   run:async o=>{const m=toMinor(o.n,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);return post("invoices/"+id+"/allocations",{payerRef:o.p.trim(),amountMinor:m.minor});}}};
+  form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"},claimField],
+   run:async o=>{const m=toMinor(o.n,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);return post("invoices/"+id+"/allocations",{payerRef:o.p.trim(),amountMinor:m.minor,claimRef:o.cl.trim()||undefined});}}};
  const allocRows=listOf(d.allocations).filter(x=>str(x.status)==="ALLOCATED");
  const release:Act={id:"release",label:w("Settle or release"),icon:<CheckCheck aria-hidden="true"/>,disabled:flow.can("m19:payer")?undefined:w("Your job does not allocate to payers."),
   form:{title:w("Settle or release an allocation"),ok:w("Save"),icon:<CheckCheck aria-hidden="true"/>,
@@ -284,7 +301,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
  const split:Act={id:"payer",label:w("Payers"),icon:<Split aria-hidden="true"/>,disabled:!flow.can("m19:payer")?w("Your job does not allocate to payers."):str(d.status)==="DRAFT"?w("Issue the invoice first, then split it between payers."):undefined,
   form:{title:w("Split between payers"),ok:w("Save split"),icon:<Split aria-hidden="true"/>,
    info:w("The payer's share is a percentage of the invoice total. The rest stays with the patient."),
-   fields:[payerField(w("Insurer")),{k:"pct",label:w("Insurer pays (%)"),type:"text"},{k:"cl",label:w("Claim reference"),type:"text",optional:true}],
+   fields:[payerField(w("Insurer")),{k:"pct",label:w("Insurer pays (%)"),type:"text"},claimField],
    run:async o=>{const pct=Number(o.pct);if(!Number.isFinite(pct)||pct<=0||pct>100)return w("Fill in:")+" "+w("Insurer pays (%)");
     const r=await call("POST",`invoices/${id}/allocations/percent`,{body:{payerRef:o.p.trim(),percentBp:Math.round(pct*100),claimRef:o.cl.trim()||undefined}});
     if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
@@ -343,7 +360,7 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
   const x=await call<R>("GET","accounts/"+acct+"/clearance");if(x.ok&&asked.current===acct)setToCheck({acct,rows:listOf(x.data.unverifiedPayments)});};
  const cur=str(debt[0]?.currency);const one=debt.every(d=>str(d.currency)===cur);const sum=(k:string)=>one?f.money(debt.reduce((s,d)=>s+numv(d[k]),0),cur):"—";
  const out=(d:R)=>numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor));
- const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&d.cleared!==true||chip==="Credit balance"&&out(d)<0);
+ const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&d.cleared!==true||chip==="Credit balance"&&out(d)<numv(d.depositsHeldMinor));
  const acctOpts=accounts.filter(a=>str(a.status)==="OPEN").map(a=>({v:str(a.accountId),l:short(a.accountId)+" "+rowName(a)}));
  const clear:Act={id:"clear",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,disabled:flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
   form:{title:w("Credit or exemption for routine clearance"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
@@ -372,7 +389,7 @@ function FolioExtras({accounts,debt,rowName,done}:{accounts:R[];debt:R[];rowName
  return <>
   <Kpis items={[{t:w("Admitted"),v:String(debt.filter(d=>d.isAdmitted===true).length),icon:<Bed/>},{t:w("Not yet billed (4181)"),v:sum("unbilledWipMinor"),icon:<Hourglass/>},
    {t:w("Billed, due (4111)"),v:sum("billedDueMinor"),icon:<FileText/>,tone:"warn"},{t:w("Deposits held (4191)"),v:sum("depositsHeldMinor"),icon:<PiggyBank/>,tone:"ok"},
-   {t:w("Net to collect"),v:one?f.money(debt.reduce((s,d)=>s+out(d),0),cur):"—",icon:<Coins/>,tone:"warn"}]}/>
+   {t:w("Net to collect"),v:one?f.money(debt.reduce((s,d)=>s+netOwed(d),0),cur):"—",icon:<Coins/>,tone:"warn"}]}/>
   <Card title={w("Folios and clearance")}>
    <div className={"cx-chips bare"} role="group" aria-label={w("Folios and clearance")}>{["All","Inpatients","Not cleared","Credit balance"].map(x=><button key={x} type="button" aria-pressed={chip===x} onClick={()=>setChip(x)}>{w(x)}</button>)}</div>
    {shown.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Folios and clearance")}</caption><thead><tr>{["Patient","Not yet billed","Billed due","Deposits","Cleared",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>

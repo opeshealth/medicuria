@@ -17,10 +17,12 @@ import {Facts,RecordPage,RecordPatient,Related,Timeline,readJson,rows,s,useDetai
 
 const TEXT={en:{title:"Laboratory order",clinician:"Requested by",accepted:"Accepted",tests:"Tests",container:"Container",rejectReason:"Rejection reason",
  stepRequested:"Order requested",stepAccepted:"Order accepted",stepCollected:"Specimen collected",stepReceived:"Specimen received",stepRejected:"Specimen rejected",
- stepEntered:"Result entered",stepVerified:"Result verified",stepReleased:"Report released",historyTitle:"Recorded steps"},
+ stepEntered:"Result entered",stepVerified:"Result verified",stepReleased:"Report released",historyTitle:"Recorded steps",
+ returned:"Returned by the laboratory",outside:"Outside laboratory results",outsideLab:"Laboratory",reportNo:"Report number",comment:"Comment for the doctor",reviewed:"Reviewed"},
  fr:{title:"Demande de laboratoire",clinician:"Demandé par",accepted:"Acceptée",tests:"Examens",container:"Contenant",rejectReason:"Motif du rejet",
  stepRequested:"Demande enregistrée",stepAccepted:"Demande acceptée",stepCollected:"Échantillon prélevé",stepReceived:"Échantillon réceptionné",stepRejected:"Échantillon rejeté",
- stepEntered:"Résultat saisi",stepVerified:"Résultat vérifié",stepReleased:"Rapport validé",historyTitle:"Étapes enregistrées"}};
+ stepEntered:"Résultat saisi",stepVerified:"Résultat vérifié",stepReleased:"Rapport validé",historyTitle:"Étapes enregistrées",
+ returned:"Renvoyée par le laboratoire",outside:"Résultats de laboratoires extérieurs",outsideLab:"Laboratoire",reportNo:"Numéro du compte rendu",comment:"Commentaire pour le médecin",reviewed:"Vérifié"}};
 
 const NEXT:Record<string,{screen:LabTask;label:"doCollect"|"doReceive"|"doEnter"|"doVerify"|"doReport";icon:LucideIcon}>={
  ACCEPTED:{screen:"M11-S03",label:"doCollect",icon:TestTube},RECOLLECT_REQUIRED:{screen:"M11-S03",label:"doCollect",icon:TestTube},
@@ -79,6 +81,7 @@ export function LabOrderDetail({orderId}:{orderId:string}){
     {label:x.accepted,value:order.acceptedAt?when(order.acceptedAt):""},
     {label:t.indication,value:s(order.indication)},
     {label:t.constraints,value:s(order.collectionConstraints)},
+    {label:x.returned,value:order.returnedAt?[when(order.returnedAt),plainCode(s(order.returnReasonCode),lang),s(order.returnNote)].filter(Boolean).join(" · "):""},
    ]}/>
    <Panel title={t.specimens}>
     {specimens.length?<WorklistTable caption={t.specimens} rows={specimens} rowKey={r=>s(r.specimenId)} clinical columns={[
@@ -103,6 +106,16 @@ export function LabOrderDetail({orderId}:{orderId:string}){
       {key:"status",label:t.status,render:r=>status(r.status)}]}/>
      :<StateMessage kind="empty" message={t.nothingWaiting} lang={lang}/>}
    </Panel>
+   {/* Reviewed results of outside laboratories, as written on their report. */}
+   {rows(order.outsideResults).length>0&&<Panel title={x.outside}>
+    <WorklistTable caption={x.outside} rows={rows(order.outsideResults)} rowKey={r=>s(r.sendoutId)} clinical columns={[
+     {key:"test",label:t.test,render:r=>s(r.testText)},
+     {key:"value",label:t.value,render:r=>s(r.resultText)||"—"},
+     {key:"lab",label:x.outsideLab,render:r=>s(r.outsideLabName)||"—"},
+     {key:"no",label:x.reportNo,render:r=>s(r.theirReportNo)||"—"},
+     {key:"comment",label:x.comment,render:r=>s(r.comment)||"—"},
+     {key:"reviewed",label:x.reviewed,render:r=>when(r.reviewedAt)}]}/>
+   </Panel>}
    <Panel title={t.reports}>
     {reports.kind==="loading"?<StateMessage kind="loading" message={t.loading} lang={lang}/>
      :reports.kind==="failed"?<StateMessage kind="unavailable" message={t.orderFailed} lang={lang}/>

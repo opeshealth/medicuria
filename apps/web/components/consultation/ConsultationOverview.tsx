@@ -32,6 +32,7 @@ import {PatientRecord} from "../encounters/PatientRecord";
 import {DetailPanel} from "../ui/DetailPanel";
 import {PatientDemographicsCard} from "../encounters/PatientDemographicsCard";
 import {PatientSummaryCard} from "./PatientSummaryCard";
+import {DoctorPharmacyQuestions} from "../pharmacy/DoctorPharmacyQuestions";
 import "./consultation-overview.css";
 
 type Lang="en"|"fr";
@@ -903,6 +904,8 @@ export default function ConsultationOverview({
       const latestD=history?.[0];
       return <tr key={o.orderId}>
        <td data-label={t.colMed}><strong>{o.medication}</strong>
+        {/* What the pharmacy did with this prescription, and the box to answer its question. */}
+        <DoctorPharmacyQuestions orderId={o.orderId} lang={locale==="fr"?"fr":"en"} canReply/>
         {(o.prescriberId||o.priority||o.updatedAt)&&<p className="cvw-muted">{[
          o.prescriberId?t.prescribedBy+": "+staffName(staff,o.prescriberId,locale):"",
          o.priority?t.priority+": "+stateLabel(o.priority,locale):"",

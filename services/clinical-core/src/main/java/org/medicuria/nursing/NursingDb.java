@@ -21,7 +21,10 @@ public final class NursingDb {
  static final Pattern SYSTEM=Pattern.compile("^(https?://[A-Za-z0-9./_#-]{3,180}|urn:[A-Za-z0-9:._-]{3,180})$");
  static final Pattern DATE=Pattern.compile("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
 
- public static <T> T tx(BedOccupancyJdbc.Connections connections,Work<T> work){
+ /** This module's own opener of an actor-scoped connection, so new nursing code does not lean on the beds module's type. */
+ @FunctionalInterface public interface Open{Connection open() throws SQLException;}
+ public static <T> T tx(BedOccupancyJdbc.Connections connections,Work<T> work){return inTx(connections::open,work);}
+ public static <T> T inTx(Open connections,Work<T> work){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw new Refused("unavailable");
    try{T out=work.run(c);c.commit();return out;}
@@ -54,11 +57,14 @@ public final class NursingDb {
  /** Outbox event in the same transaction. The payload is PHI-free by construction: ids, machine codes and the authorization reference only. */
  public static void outbox(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregateId,long revision,String eventType,UUID correlation,String authRef,String extraJson) throws SQLException {
   String payload="{\"authorizationRef\":"+NursingJson.quote(authRef)+(extraJson==null||extraJson.isEmpty()?"":","+extraJson)+"}";
-  // hash-chained command audit in the same transaction (V084); the chain fields are computed by the database
-  exec(c,"INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,command_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (?,?,1,?,?,?,?,?,?,?,transaction_timestamp(),repeat('0',64),repeat('0',64))",
-   a.tenantId(),a.facilityId(),UUID.randomUUID(),correlation,a.actorId(),eventType,aggregateType,aggregateId,authRef);
+  audit(c,a,aggregateType,aggregateId,eventType,correlation,authRef);
   exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregateType,aggregateId,revision,eventType,correlation,payload);
+ }
+ /** Hash-chained command audit in the same transaction (V084); the chain fields are computed by the database. */
+ static void audit(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregateId,String operation,UUID command,String authRef) throws SQLException {
+  exec(c,"INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,command_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (?,?,1,?,?,?,?,?,?,?,transaction_timestamp(),repeat('0',64),repeat('0',64))",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),command,a.actorId(),operation,aggregateType,aggregateId,authRef);
  }
  public static void checkPatient(Connection c,UUID patient) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){

@@ -218,6 +218,14 @@ public class StockService {
   a.require(Perm.READ);
   return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.patient_ref,d.product_code,d.quantity,d.unit,d.status,d.reserved_at,b.batch_no,h.recipient_ref,h.actor_id AS handed_over_by,h.witness_id,h.occurred_at AS handed_over_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id LEFT JOIN "+S+"handovers h ON h.cell_id=d.cell_id AND h.facility_id=d.facility_id AND h.dispense_id=d.dispense_id WHERE d.batch_id=? ORDER BY d.reserved_at DESC LIMIT 200",batch));
  }
+ /** Medicines sent back to a supplier (drawn supplier profile, "Returns and claims"). A return is stored as an ADJUST_OUT movement; the audit row
+  *  written with the proposal is what marks it as a return and keeps the reason, so the list is read from both. Read only. */
+ public List<Map<String,Object>> supplierReturns(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT r.movement_id,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,b.unit,r.source_ref AS supplier_ref,r.reason_code,e.details->>'reason' AS reason,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r "+
+   "JOIN "+S+"audit_events e ON e.cell_id=r.cell_id AND e.facility_id=r.facility_id AND e.aggregate_type='MOVEMENT' AND e.aggregate_id=r.movement_id AND e.action='PROPOSED' AND e.details->>'type'='RETURN_TO_SUPPLIER' "+
+   "JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));
+ }
  public List<Map<String,Object>> movements(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->db.rows("SELECT r.movement_id,r.movement_type,r.batch_id,b.batch_no,b.product_code,r.location_code,r.quantity,r.source_ref,r.reason_code,r.status,r.proposed_by,r.proposed_at,r.decided_by,r.decided_at FROM "+S+"movement_requests r JOIN "+S+"batches b ON b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.batch_id=r.batch_id ORDER BY (r.status<>'PROPOSED'),r.proposed_at DESC LIMIT 200"));

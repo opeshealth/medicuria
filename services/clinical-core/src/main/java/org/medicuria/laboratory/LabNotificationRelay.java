@@ -11,14 +11,17 @@ import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * Relays released and amended reports and critical alerts from the clinical outbox to M37's governed MESSAGE workflow, the path M06 and M14 use. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
- * A message carries a fixed title and record identifiers only: no patient, test, value or interpretation. The reader opens the record in M11, where the care scope applies.
+ * Relays released and amended reports, critical alerts and the laboratory's notices (lab_notice: order returned, sample rejected, outside result
+ * attached, analyser fault) from the clinical outbox to M37's governed MESSAGE workflow, the path M06 and M14 use. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * A message carries a fixed title and record identifiers only: no patient, test, value or interpretation (an analyser fault also names the machine's own code). The reader opens the record in M11, where the care scope applies.
  * An unacknowledged critical alert is retried until M37 takes it; LabAlertBacklog handles what was waiting before the relay first started.
  * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. An M37 outage keeps the event pending for as long as it lasts.
  */
 public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink {
  public static final String PREFIX="MEDICURIA_M11_ALERTS_";
- static final Set<String> PERMISSIONS=Set.of("m37:create"),AGGREGATES=Set.of("lab_report","lab_critical");
+ static final Set<String> PERMISSIONS=Set.of("m37:create"),AGGREGATES=Set.of("lab_report","lab_critical","lab_notice");
+ /** Who hears of an analyser fault. The people behind the role, and who is asked when nobody is on duty, are the hospital's M37 role route. */
+ static final String MAINTENANCE_ROLE="role:MAINTENANCE_TEAM";
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000011a2");
  private static final System.Logger LOG=System.getLogger(LabNotificationRelay.class.getName());
  private static final Set<String> CRITICAL=Set.of("lab.critical.created","lab.critical.escalated");
@@ -48,6 +51,15 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    case "lab.critical.created"->message(e,"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
    // The escalation names a role, not a person. M37 staff see it on the delivery queue; every holder of lab:critical_ack already sees the escalated alert on M11-S08.
    case "lab.critical.escalated"->message(e,"Critical laboratory result escalated","role:"+Objects.requireNonNull(p.get("escalateToRoleCode")),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   // Hand-offs back to the ordering doctor. The words, reasons and results are read on the order itself, where the care scope applies.
+   case "lab.notice.order_returned"->message(e,"Laboratory request returned to you",id(p,"recipientId"),"M11_ORDER_RETURNED","HIGH",order+"/returned");
+   case "lab.notice.specimen_rejected"->message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));
+   case "lab.notice.outside_result"->message(e,"Outside laboratory result attached",id(p,"recipientId"),"M11_OUTSIDE_RESULT","NORMAL",order+"/sendout/"+id(p,"sendoutId"));
+   // The machine's code tells maintenance which analyser; no patient or order is involved. A machine out of use is the urgent case.
+   case "lab.notice.analyser_fault"->{
+    boolean stopped="false".equals(p.get("usable"));
+    yield message(e,(stopped?"Laboratory analyser out of service: ":"Laboratory analyser fault: ")+Objects.requireNonNull(p.get("analyzerCode")),MAINTENANCE_ROLE,"M11_ANALYSER_FAULT",stopped?"HIGH":"NORMAL","m11:analyzer/"+id(p,"analyzerId")+"/event/"+id(p,"eventId"));
+   }
    case "lab.critical.attempted","lab.critical.acknowledged"->Optional.empty();
    default->throw new IllegalStateException("unmapped laboratory event");
   };

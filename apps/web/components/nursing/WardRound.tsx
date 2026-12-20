@@ -28,6 +28,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityDay} from "../../lib/facility-format";
+import {DOCTOR_REPORT_TEXT,tellTheDoctor,type DoctorReport} from "./nurse-doctor-report";
 import {useNurseSheet} from "./NursePrintSheet";
 import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -47,7 +48,7 @@ type T=Readonly<Record<string,string>>;
 export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt?:string|null;lastNews2?:number|null;allergy:AllergyState};
 /** ids: the observations this save made, so the entry is not listed twice once the chart has been read again. */
 type Saved={at:string;kind:CheckId;line:string;ids?:string[]};
-type Told="idle"|"busy"|"done"|"refused"|"failed"|"unavailable";
+type Told="idle"|"busy"|"done"|"refused"|"failed"|"reported"|"kept";
 type Shown={lines:string[];alerts:Worry|null};
 type Heading="h1"|"h2";
 
@@ -297,6 +298,8 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const entryDraft=useRef<{key:string;commandId:string;recordedAt:string}|null>(null);
  const addDraft=useRef<{key:string;commandId:string}|null>(null);
  const escalateKeys=useRef<Record<string,string>>({});
+ // What to tell the doctor when the hospital's limits raised no alert: the check, what was entered and why it is worrying (V1165).
+ const concern=useRef<DoctorReport|null>(null);
  const mounted=useRef(false);
  const b=BEDSIDE_TEXT[lang];
  const staff=useStaffNames();
@@ -366,6 +369,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   if(!mounted.current)return;
   const w=worryOf({alerts,news:k==="vitals"?newsFor(values):null});
   const lines=[...(w.critical.length?[t.worryCritical]:[]),...(w.newsResponse==="emergency"||w.newsResponse==="urgent"?[fill(t.worryNews,{n:String(w.newsTotal)})]:[])];
+  concern.current={kind:"VITAL_SIGN",patientId:pid,encounterId:enc,subject:label("check_"+k),note:[...lines,summary(k,values)].filter(Boolean).join("\n")};
   setWorry(w.worrying?{lines,alerts:w}:null);setTold("idle");setUnread(w.unread);
   obsDraft.current=null;
   recorded(k,values,new Date().toISOString(),d.observations.map(o=>o.observationId));
@@ -379,6 +383,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   if(!mounted.current)return;
   if(!r.ok){if(r.definite)entryDraft.current=null;setFormMsg(t["fail_"+r.failure]??t.fail_unavailable);return;}
   entryDraft.current=null;
+  concern.current={kind:"WARD_CONCERN",patientId:pid,encounterId:enc,subject:label("check_"+k),note:[...r.entry.reasons.map(c=>reasonWords(c,lang)),summary(k,values)].filter(Boolean).join("\n")||label("check_"+k)};
   setWorry(r.entry.worrying?{lines:r.entry.reasons.map(c=>reasonWords(c,lang)),alerts:null}:null);setTold("idle");setUnread(false);
   recorded(k,values,r.entry.recordedAt);
  };
@@ -414,8 +419,17 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
  const tell=async()=>{
   if(!worry||told==="busy")return;
   const pending=worry.alerts?.notEscalated??[];
-  if(!pending.length){setTold(worry.alerts?.critical.length?"done":"unavailable");return;}
+  if(!pending.length&&worry.alerts?.critical.length){setTold("done");return;}
   setTold("busy");
+  if(!pending.length){
+   // A wound, a drip line, a fall or another entry, and a reading without a hospital alert: the nurse's own report goes to the doctor.
+   const report=concern.current;
+   if(!report){setTold("failed");return;}
+   const key="report|"+JSON.stringify(report);
+   const sent=await tellTheDoctor(escalateKeys.current[key]??=uuidV4(),report);
+   if(mounted.current)setTold(sent==="delivered"?"reported":sent);
+   return;
+  }
   let outcome:Told="done";
   for(const a of pending){
    const commandId=(escalateKeys.current[a.alertId]??=uuidV4());
@@ -476,8 +490,8 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
   <div className={styles.card}>
    <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:t.allergyUnknown}</div>
    {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
-    <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="unavailable"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
-    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="unavailable"?t.tellUnavailable:""}</small></>}
+    <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="reported"||told==="kept"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
+    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:""}</small></>}
    {unread&&<small className={styles.small} role="status">{t.alertUnread}</small>}
    <b className={styles.question} id="ward-round-checking">{t.checking}</b>
    <div className={styles.hint}>{!plan?t.loading:ready?(ready.admissionReason?fill(t.planFor,{r:ready.admissionReason}):t.planForStay):t["plan_"+plan.phase]??t.plan_unavailable}</div>

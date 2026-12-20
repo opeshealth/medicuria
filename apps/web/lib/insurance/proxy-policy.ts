@@ -4,11 +4,11 @@ const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9
 export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
 const reads=new RegExp("^(rules|terms|eligibility|authorization|auth-history|claim|claim-history)/"+uuid+"$");
-const plainReads=new Set(["payers","coverages","eligibility","authorizations","claims"]);
+const plainReads=new Set(["payers","coverages","eligibility","authorizations","claims","claim-writeoffs"]);
 /** Drawn registers of drawing 17 (V537): the list of one screen, the steps of one case, a new case, a drawn step. */
 const registerRead=new RegExp("^(register-settings|registers/(eligibility|preauth|tracking|claims|submissions|appeals)|register-steps/"+uuid+")$");
 const registerWrite=new RegExp("^(register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
-const idWrites=new RegExp("^(payer-status|payer-refuse|rule-add|rule-retire|rule-review|terms-propose|terms-decision|auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|claim-writeoff|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
+const idWrites=new RegExp("^(payer-status|payer-refuse|rule-add|rule-retire|rule-review|terms-propose|terms-decision|auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|claim-writeoff|claim-writeoff-decision|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
 const closeWrite=new RegExp("^auth-close/"+uuid+"/(cancel|expire)$");
 const plainWrites=new Set(["payer-create","coverage-create","eligibility-record","auth-create","claim-prepare"]);
 export function validSegments(parts:unknown):parts is string[]{
@@ -20,7 +20,7 @@ export function policy(method:"GET"|"POST",route:string){
 }
 const base="/api/v1/insurance";
 const postMap:Record<string,string>={"payer-status":"/payers/#/status","payer-refuse":"/payers/#/refuse","rule-add":"/payers/#/rules","rule-retire":"/rules/#/retire","rule-review":"/rules/#/review","terms-propose":"/payers/#/terms","terms-decision":"/term-proposals/#/decision","auth-submit":"/authorizations/#/submit","auth-decision":"/authorizations/#/decision","claim-revise":"/claims/#/revise",
- "claim-validate":"/claims/#/validate","claim-submit":"/claims/#/submit","claim-cancel":"/claims/#/cancel","claim-writeoff":"/claims/#/write-off","coverage-end":"/coverages/#/end",
+ "claim-validate":"/claims/#/validate","claim-submit":"/claims/#/submit","claim-cancel":"/claims/#/cancel","claim-writeoff":"/claims/#/write-off","claim-writeoff-decision":"/claim-write-offs/#/decision","coverage-end":"/coverages/#/end",
  "appeal":"/claims/#/appeals","settlement":"/claims/#/settlement","adjudication":"/claims/#/adjudications",
  "adjudication-confirm":"/adjudications/#/confirm","appeal-decision":"/appeals/#/decision"};
 const getMap:Record<string,string>={"rules":"/payers/#/rules","terms":"/payers/#/terms","eligibility":"/coverages/#/eligibility","authorization":"/authorizations/#",
@@ -29,6 +29,7 @@ export function upstreamRoute(route:string):string|null{
  if(["payers","coverages","eligibility","authorizations","claims"].includes(route))return base+"/"+route;
  const plain:Record<string,string>={"payer-create":"/payers","coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
  if(plain[route])return base+plain[route];
+ if(route==="claim-writeoffs")return base+"/claim-write-offs";
  if(route==="register-create")return base+"/registers/cases";
  if(route==="register-settings")return base+"/registers/settings";
  if(route==="register-setting-propose")return base+"/registers/settings/proposals";

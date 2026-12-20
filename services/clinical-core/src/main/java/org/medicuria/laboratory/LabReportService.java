@@ -60,7 +60,7 @@ public final class LabReportService {
 
  /**
   * Amendment of the LATEST report of an order. At least one result of the amended report must have been replaced by a VERIFIED amendment (amend + verify run on
-  * the result first); the new version contains the order's current verified results. The original report row and its result links are untouched.
+  * the result first, which closes the replaced result AMENDED; a value corrected twice before the new report is released counts too); the new version contains the order's current verified results. The original report row and its result links are untouched.
   */
  public Result amend(TrustedAccessContext a, UUID command, UUID reportId, String reasonCode, String note, Lineage m31, Instant now) {
   String ref = k.guard(a, "lab:amend");
@@ -77,7 +77,7 @@ public final class LabReportService {
    k.checkPatient(c, a, (UUID) p[1]);
    LabOrderService.lockPanel(c, a, (UUID) p[0]);
    if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_already_exists");
-   Integer replaced = one(c, "SELECT count(*)::int FROM lab_results n JOIN lab_report_results rr ON rr.tenant_id=n.tenant_id AND rr.facility_id=n.facility_id AND rr.result_id=n.amends_result_id WHERE rr.report_id = ? AND n.status = 'VERIFIED'", r -> r.getInt(1), reportId);
+   Integer replaced = one(c, "SELECT count(*)::int FROM lab_results o JOIN lab_report_results rr ON rr.tenant_id=o.tenant_id AND rr.facility_id=o.facility_id AND rr.result_id=o.result_id WHERE rr.report_id = ? AND o.status = 'AMENDED'", r -> r.getInt(1), reportId);
    if (replaced == null || replaced == 0) throw new Refused("no_verified_amendment");
    if (one(c, "SELECT 1 FROM lab_results WHERE order_id = ? AND status = 'ENTERED' LIMIT 1", r -> 1, p[0]) != null) throw new Refused("results_incomplete");
    List<UUID> results = currentVerified(c, (UUID) p[0]);

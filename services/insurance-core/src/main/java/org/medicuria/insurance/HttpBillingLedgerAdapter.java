@@ -86,4 +86,17 @@ public final class HttpBillingLedgerAdapter implements BillingLedgerPort {
   if(n.hasNonNull("postingRef"))return n.get("postingRef").asString();
   throw unavailable();
  }
+
+ /** Idempotent on commandId. Billing finds the live payer shares by {@code claimId} (their claimRef) and releases them to the patient. */
+ @Override public ClaimRelease releaseClaim(UUID cell,UUID facility,UUID claimId,String reason,UUID commandId){
+  if(claimId==null||commandId==null||reason==null)throw new InsuranceApplication.Problem("billing_ledger_rejected:invalid_request");
+  requireConfigured();
+  String body=json.writeValueAsString(Map.of("reason",reason));
+  JsonNode n=call(HttpRequest.newBuilder(URI.create(baseUrl+BASE_PATH+"/claims/"+claimId+"/write-off")).header("Content-Type","application/json")
+   .header("Idempotency-Key",commandId.toString()).POST(HttpRequest.BodyPublishers.ofString(body)));
+  // An answer without the released amount is not an answer: the claim is then not closed.
+  if(n.hasNonNull("releasedMinor")&&n.hasNonNull("postingRef")&&n.get("releasedMinor").asLong()>=0)
+   return new ClaimRelease(n.get("releasedMinor").asLong(),n.get("postingRef").asString());
+  throw unavailable();
+ }
 }

@@ -2400,7 +2400,8 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
-    }
+    },
+    "summary": "Ask for a refused claim to be written off. The claim does not change until another person decides the request."
    }
   },
   "/api/v1/insurance/payers/{id}/refuse": {
@@ -2780,6 +2781,151 @@
      }
     },
     "description": "Second person approves (applied to the payer in the same transaction) or refuses (reason) a terms proposal."
+   }
+  },
+  "/api/v1/insurance/claim-write-offs": {
+   "get": {
+    "operationId": "InsuranceApi_get_claim_write_offs",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.writeOffs",
+    "x-required-permission": "m20:read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/insurance/claim-write-offs/{requestId}/decision": {
+   "post": {
+    "operationId": "InsuranceApi_post_claim_write_offs_requestId_decision",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.decideWriteOff",
+    "x-required-permission": "m20:writeoff_decide",
+    "parameters": [
+     {
+      "name": "requestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "x-request-dto": "WriteOffDecision",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "expectedVersion": {},
+         "decision": {
+          "enum": [
+           "APPROVE",
+           "REJECT"
+          ]
+         },
+         "note": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "201": {
+      "description": "Created."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     },
+     "503": {
+      "description": "Billing did not answer; nothing was recorded."
+     }
+    },
+    "summary": "Approve or refuse a write-off, by another person than the one who asked. Approval releases the insurer's share to the patient's account in billing (releasedMinor; 0 when no share carries the claim) and closes the claim. A refusal needs a note."
    }
   }
  }

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria M04 ADT workflow (ward privilege, admission consent, encounter outcomes, census/throughput/length-of-stay)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Engineering contract for AdtWorkflowHttpHandler (mount at /api/v1/clinical/adt). Tenant, facility and actor come only from the verified bearer. Outcomes bind to the encrypted case aggregate through EncounterAdmissionGateway; with no gateway wired every outcome/consent call fails closed. No hospital or clinical acceptance is implied."
  },
  "components": {
@@ -3511,6 +3511,206 @@
       "bearerAuth": []
      }
     ]
+   }
+  },
+  "/api/v1/clinical/adt/admission-requests": {
+   "get": {
+    "operationId": "listAdmissionRequests",
+    "summary": "Admissions waiting for approval or for a bed, oldest first, at most 100 (V1163). Needs encounter.worklist or bed:read.",
+    "description": "Drawn in 14-wards-maternity.html \"Waiting for a bed\" (Patient, Ward asked, Reason). Only patients in the reader's care scope. A request approved before V1163 has no details and is not listed after its approval. Listing approves nothing: the approval stays with a different person.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items",
+          "truncated"
+         ],
+         "properties": {
+          "truncated": {
+           "type": "boolean"
+          },
+          "items": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "encounterId",
+             "patientId",
+             "state",
+             "wardAskedId",
+             "wardAsked",
+             "reason",
+             "requestedAt",
+             "ownRequest"
+            ],
+            "properties": {
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "AWAITING_APPROVAL",
+               "WAITING_FOR_BED"
+              ]
+             },
+             "wardAskedId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             },
+             "wardAsked": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The ward's name; null when no ward was asked"
+             },
+             "reason": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "null when the request was made without details"
+             },
+             "requestedAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "ownRequest": {
+              "type": "boolean",
+              "description": "The reader recorded the request, so the reader may not approve it"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "503": {
+      "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/adt/encounters/{encounterId}/admission-request": {
+   "post": {
+    "operationId": "recordAdmissionRequestDetails",
+    "summary": "The ward asked and the reason of an admission request (V1163). Needs encounter.write. Append-only, idempotent by commandId.",
+    "description": "Sent after the encounter command encounter.request_admission. Writes the row and the outbox event admission.request_recorded in one transaction.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "wardId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command: {revision, replay}"
+     },
+     "201": {
+      "description": "Recorded: {revision, replay}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "503": {
+      "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
+     },
+     "404": {
+      "description": "Patient or ward not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "admission_not_requested, encounter_closed, ward_closed, command_id_reused, patient_merged, encounter_unverified or encounter_patient_mismatch"
+     },
+     "422": {
+      "description": "Invalid input"
+     }
+    }
    }
   }
  }

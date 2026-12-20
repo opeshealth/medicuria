@@ -18,5 +18,8 @@
 .pillTab.pillTab{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--border-soft);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);box-shadow:none}
 .pillTab.pillTab svg{width:15px;height:15px}
 .pillTab.pillTab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--on-action)}
+/* The drawing's own .cx-tabs button rule is stronger than one class pair: without this the chosen tab is navy words on navy. */
+.pillTabs.pillTabs .pillTab.pillTab{background:var(--surface);color:var(--navy);margin:0;border:1px solid var(--border-soft)}
+.pillTabs.pillTabs .pillTab.pillTab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--on-action)}
 .pillTab.pillTab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:767px){.pillTab.pillTab{min-height:48px}}

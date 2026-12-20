@@ -33,6 +33,8 @@ class PharmacyPgIntegrationTest {
   volatile long safetyRevision=7;volatile Duration ttl=Duration.ofMinutes(5);volatile boolean loseConsume=false;volatile Outcome outcome=Outcome.AUTHORIZED;volatile long decisionRevision=-1;
   final Map<UUID,Decision> decided=new ConcurrentHashMap<>();
   @Override public Ticket requestTicket(Actor a,TicketRequest r){issued.incrementAndGet();return new Ticket(UUID.randomUUID(),r.dispenseId(),safetyRevision,r.orderVersion(),r.reservationDigest(),Instant.now().plus(ttl));}
+  volatile boolean visible=true;
+  @Override public boolean prescriptionVisible(Actor a,UUID order){return visible;}
   @Override public Decision consume(Actor a,ConsumeRequest r){
    Decision d=new Decision(UUID.randomUUID(),r.ticketId(),r.dispenseId(),outcome,decisionRevision>0?decisionRevision:r.safetyRevision(),outcome==Outcome.DENIED?"SYN_DENIED":null);
    decided.put(r.dispenseId(),d);
@@ -238,7 +240,11 @@ class PharmacyPgIntegrationTest {
   reserved(o,"4");
   assertEquals("order_quantity_exceeded",refused(()->dispense.reserve(pharm,k(),res(o,"3"))));
   UUID d2=prepared(o,"2");
-  dispense.consume(pharm,k(),d2);
+  // A controlled medicine: the person who prepared it never takes its release decision, in the service and in the database.
+  assertEquals("release_approver_must_be_independent",refused(()->dispense.consume(pharm,k(),d2)));
+  assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.dispenses SET status='CONSUME_PENDING' WHERE dispense_id=?",d2));
+  assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.dispenses SET status='CONSUME_PENDING',release_checked_by=prepared_by WHERE dispense_id=?",d2));
+  dispense.consume(second,k(),d2);
   assertEquals("witness_required",refused(()->dispense.handover(pharm,k(),d2,hand("2",null))));
   assertEquals("witness_must_be_independent",refused(()->dispense.handover(pharm,k(),d2,hand("2",pharm.id()))));
   assertEquals("23514",attempt(pharm,"INSERT INTO medicuria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())",cell,fac,d2,pharm.id()),"the database also requires the witness");
@@ -379,6 +385,40 @@ class PharmacyPgIntegrationTest {
   same("8",bal(b,"on_hand"));same("0",bal(b,"reserved"));
   assertEquals("RECONCILED",scalar("SELECT status FROM medicuria_pharmacy.dispenses WHERE dispense_id=?",d));
   assertEquals("already_handed_over",refused(()->dispense.handover(pharm,k(),d,hand("2",null))),"the reconciled handover cannot be repeated");
+ }
+
+ @Test void aStopBeforeTheReleaseStaysOnTheQueueUntilThePharmacistWritesWhatWasDone(){
+  configure();
+  UUID b=batch(PROD,"STOP-EARLY",days(30),"10");
+  UUID o=order("5");
+  UUID d=prepared(o,"2");
+  same("2",bal(b,"reserved"));
+  dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(UUID.randomUUID(),"Synthetic Patient",2,PROD,"5",UNIT,"urn:synthetic:units",UNIT,"SYN_ROUTINE","CANCELLED",UUID.randomUUID(),"HELD"));
+  var row=dispense.queue(pharm).stream().filter(r->o.equals(r.get("orderRef"))).findFirst().orElseThrow();
+  assertEquals(true,row.get("stopRequested"));assertEquals("HELD",row.get("sourceStatus"));
+  assertEquals("stop_requested",refused(()->dispense.consume(pharm,k(),d)));
+  UUID stop=UUID.fromString(row.get("orderStopId").toString());
+  assertEquals("invalid_text",refused(()->dispense.confirmStop(pharm,k(),stop,new DispenseService.ConfirmStop("no"))));
+  assertEquals(1,body(dispense.confirmStop(pharm,k(),stop,new DispenseService.ConfirmStop("synthetic: put back on the shelf"))).get("reservationsReleased"));
+  same("0",bal(b,"reserved"));same("10",bal(b,"on_hand"));
+  assertEquals("invalid_transition",refused(()->dispense.confirmStop(pharm,k(),stop,new DispenseService.ConfirmStop("synthetic again"))));
+  assertTrue(dispense.queue(pharm).stream().noneMatch(r->o.equals(r.get("orderRef"))));
+  assertEquals("synthetic: put back on the shelf",((Map<?,?>)((List<?>)dispense.orderCare(pharm,o).get("stops")).getFirst()).get("whatWasDone"));
+  verifyAuditChain();
+ }
+
+ @Test void aPersonOutsideThePharmacyReadsAndAnswersOnlyWhatTheMedicationServiceLetsThemOpen(){
+  UUID o=order("5");
+  UUID q=id(dispense.askDoctor(pharm,k(),o,new DispenseService.AskDoctor("DOSE","synthetic question",null)),"questionId");
+  Actor doctor=actor(UUID.randomUUID(),Set.of(Perm.QUESTION_REPLY)),ward=actor(UUID.randomUUID(),Set.of(Perm.ORDER_CARE_READ));
+  m08.visible=false;
+  assertEquals("not_found",refused(()->dispense.orderCare(doctor,o)));
+  assertEquals("not_found",refused(()->dispense.replyQuestion(doctor,k(),q,new DispenseService.ReplyQuestion("synthetic answer"))));
+  m08.visible=true;
+  assertEquals("permission_denied",refused(()->dispense.queue(doctor)),"the answer right never opens the queue");
+  assertEquals("permission_denied",refused(()->dispense.replyQuestion(ward,k(),q,new DispenseService.ReplyQuestion("synthetic answer"))));
+  assertEquals("REPLIED",body(dispense.replyQuestion(doctor,k(),q,new DispenseService.ReplyQuestion("synthetic answer"))).get("status"));
+  assertEquals("synthetic answer",dispense.questionsOf(pharm,o).getFirst().get("replyText"));
  }
 
  @Test void aStopRequestBlocksHandoverAndIsDeduplicated(){

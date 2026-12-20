@@ -315,6 +315,68 @@ public class BillingService implements BillingLedgerPort {
    return Map.of("invoiceId",invoiceId.toString(),"status","ISSUED","invoiceNumber",number,"version",((Number)inv.get("version")).longValue()+1);
   });
  }
+ /** Governed M19 setting: 1 (as drawn) = posted charges and drafts are on the cashier desk at once; 0 = only a bill a second person issued. */
+ static final String CASHIER_COLLECTS_SETTING="cashier_collects_posted_charges";
+ /** True when the hospital lets the cashier collect posted charges directly. Call inside a scoped transaction. */
+ static boolean cashierCollects(BillingCore core,OperationWorkflow.Actor a){
+  return org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",CASHIER_COLLECTS_SETTING)==1;
+ }
+ /**
+  * Makes what an account still owes payable, at the moment the cashier takes the money (drawing 1: a posted charge is on the cashier desk at once).
+  * Posted charges go on the account's draft (or on a new one drafted by the billing service principal, since every amount is the approved tariff's)
+  * and the cashier issues it, in one transaction. The two-person rule stays: {@link #issueInvoice} needs m19:issue and refuses whoever drafted the
+  * invoice, and a cashier who posted one of the charges added here is refused too. {@code expectedMinor} is the amount the cashier saw; when it is no
+  * longer what is owed, nothing is issued and the screen reads the bill again. No money is taken here: that stays the ordinary payment.
+  */
+ public Map<String,Object> payableInvoice(Cmd c,UUID accountId,Map<String,Object> raw){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
+  Body b=Body.of(raw,"expectedMinor");Long expected=b.optMinor("expectedMinor");
+  return core.command(c,BillingCore.fingerprint("account.payable","id",accountId,"body",new TreeMap<>(raw)),()->{
+   Map<String,Object> acc=account(a,accountId,true);
+   if(!"OPEN".equals(acc.get("status")))throw BillingException.conflict("account_closed");
+   boolean collects=cashierCollects(core,a);
+   Map<String,Object> draft=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_invoices WHERE cell_id=? AND facility_id=? AND account_id=? AND status='DRAFT' FOR UPDATE",
+    a.cell(),a.facility(),accountId).stream().findFirst().orElse(null);
+   // Without the setting only the consultation fee, which the service drafts for the cashier, is issued here; every other bill waits for billing.
+   if(draft!=null&&!collects&&!ConsultationFeeService.FEE_PRINCIPAL.equals(draft.get("drafted_by")))throw BillingException.conflict("bill_not_issued");
+   // A draft billed to an insurer or another payer is not the patient's to pay.
+   if(draft!=null&&draft.get("bill_to_payer_ref")!=null)throw BillingException.conflict("draft_invoice_for_payer");
+   List<Map<String,Object>> posted=!collects?List.of():core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? AND status='POSTED' ORDER BY created_at,charge_id FOR UPDATE",
+    a.cell(),a.facility(),accountId);
+   if(draft==null&&posted.isEmpty())throw BillingException.conflict("nothing_to_bill");
+   long total=draft==null?0:((Number)draft.get("total_minor")).longValue();
+   for(Map<String,Object> ch:posted){
+    if(a.actor().equals(ch.get("posted_by")))throw BillingException.denied("maker_checker_violation");
+    total+=((Number)ch.get("net_minor")).longValue()+((Number)ch.get("tax_minor")).longValue();
+   }
+   if(total<=0)throw BillingException.conflict("nothing_to_bill");
+   if(expected!=null&&expected!=total)throw BillingException.conflict("bill_changed");
+   UUID invoice;
+   if(draft==null)invoice=UUID.fromString(draftInvoice(new Cmd(ConsultationFeeService.principal(a.cell(),a.facility()),payableId(c,"draft")),accountId).get("invoiceId").toString());
+   else{invoice=(UUID)draft.get("invoice_id");if(!posted.isEmpty())addToDraft(c,invoice,posted);}
+   long version=((Number)lockInvoice(a,invoice).get("version")).longValue();
+   Map<String,Object> issued=issueInvoice(new Cmd(a,payableId(c,"issue")),invoice,Map.of("expectedVersion",version));
+   return Map.of("accountId",accountId.toString(),"invoiceId",invoice.toString(),"status","ISSUED","invoiceNumber",issued.get("invoiceNumber"),"totalMinor",total);
+  });
+ }
+ private static UUID payableId(Cmd c,String step){
+  return UUID.nameUUIDFromBytes(("m19-payable|"+c.actor().actor()+"|"+c.id()+"|"+step).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+ }
+ /** Adds posted charges to an existing DRAFT: new lines and higher totals; the lines already there are never changed. The caller holds the row locks. */
+ private void addToDraft(Cmd c,UUID invoice,List<Map<String,Object>> charges){
+  OperationWorkflow.Actor a=c.actor();
+  int n=core.jdbc.queryForObject("SELECT COALESCE(max(line_no),0)+1 FROM medicuria_operations.m19_invoice_lines WHERE cell_id=? AND facility_id=? AND invoice_id=?",Integer.class,a.cell(),a.facility(),invoice);
+  long sub=0,tax=0;
+  for(Map<String,Object> ch:charges){
+   sub+=((Number)ch.get("net_minor")).longValue();tax+=((Number)ch.get("tax_minor")).longValue();
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_invoice_lines(cell_id,facility_id,invoice_id,line_no,charge_id,description,quantity,unit_price_minor,discount_minor,tax_code,tax_rate_bp,net_minor,tax_minor) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),invoice,n++,ch.get("charge_id"),ch.get("description"),ch.get("quantity"),ch.get("unit_price_minor"),ch.get("discount_minor"),ch.get("tax_code"),ch.get("tax_rate_bp"),ch.get("net_minor"),ch.get("tax_minor"));
+   core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='INVOICED',invoice_id=?,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",invoice,a.cell(),a.facility(),ch.get("charge_id"));
+  }
+  core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET subtotal_minor=subtotal_minor+?,tax_minor=tax_minor+?,total_minor=total_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",
+   sub,tax,sub+tax,a.cell(),a.facility(),invoice);
+  core.event(c,"INVOICE",invoice,"LINES_ADDED","DRAFT","DRAFT",null,Map.of("addedMinor",sub+tax,"lines",charges.size()));
+ }
  /** Cancel a DRAFT, or an ISSUED invoice with no payment, payer allocation or in-flight payment; charges return to POSTED. */
  public Map<String,Object> cancelInvoice(Cmd c,UUID invoiceId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:cancel_invoice");
@@ -857,7 +919,29 @@ public class BillingService implements BillingLedgerPort {
  public AllocationView writeOffAllocation(Cmd c,UUID allocationId,String reason){
   OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
   if(reason==null||reason.isBlank()||reason.length()>240)throw BillingException.bad("invalid_reason");
-  core.command(c,BillingCore.fingerprint("payer.writeoff","id",allocationId,"reason",reason),()->{
+  core.command(c,BillingCore.fingerprint("payer.writeoff","id",allocationId,"reason",reason),()->writeOffInner(c,allocationId,reason));
+  return allocation(a,allocationId);
+ }
+ /**
+  * M20 write-off by claim: every live payer share carrying this claimRef goes back to what the patient owes. No live share is not an error (0 released).
+  * Shares already released by this same write-off (an earlier try whose answer was lost) are counted, never released twice. Grant m19:payer.
+  */
+ public Map<String,Object> writeOffClaim(Cmd c,String claimRef,String reason){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
+  if(claimRef==null||claimRef.isBlank()||claimRef.length()>120)throw BillingException.bad("invalid_claimRef");
+  if(reason==null||reason.isBlank()||reason.length()>240)throw BillingException.bad("invalid_reason");
+  return core.command(c,BillingCore.fingerprint("payer.writeoff_claim","claim",claimRef,"reason",reason),()->{
+   List<Map<String,Object>> live=core.jdbc.queryForList("SELECT allocation_id FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND lower(claim_ref)=lower(?) AND status='ALLOCATED' ORDER BY allocation_id FOR UPDATE",
+    a.cell(),a.facility(),claimRef);
+   for(Map<String,Object> al:live)writeOffInner(c,(UUID)al.get("allocation_id"),reason);
+   Long released=core.jdbc.queryForObject("SELECT COALESCE(sum(amount_minor),0)::bigint FROM medicuria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND lower(claim_ref)=lower(?) AND status='RELEASED' AND release_reason=?",
+    Long.class,a.cell(),a.facility(),claimRef,reason);
+   return Map.of("claimRef",claimRef,"releasedMinor",released==null?0L:released,"postingRef","WRITEOFF-"+c.id());
+  });
+ }
+ /** One share released to the patient, inside the caller's command. */
+ private Map<String,Object> writeOffInner(Cmd c,UUID allocationId,String reason){
+   OperationWorkflow.Actor a=c.actor();
    Map<String,Object> al=lockAllocation(a,allocationId);
    if(!"ALLOCATED".equals(al.get("status")))throw BillingException.conflict("invalid_state");
    UUID invoiceId=(UUID)al.get("invoice_id");lockInvoice(a,invoiceId);
@@ -870,8 +954,6 @@ public class BillingService implements BillingLedgerPort {
    core.event(c,"PAYER_ALLOCATION",allocationId,"WRITTEN_OFF","ALLOCATED","RELEASED","m19.payer_allocation.written_off",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt,"reason",reason));
    clearance.recalculateInvoice(c,invoiceId);
    return Map.of("allocationId",allocationId.toString());
-  });
-  return allocation(a,allocationId);
  }
 
  // ------------------------------------------------------------------ helpers shared with the cashier service

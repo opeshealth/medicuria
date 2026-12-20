@@ -11,7 +11,10 @@ export function noticeWhen(at:string|null|undefined,lang:"en"|"fr"):string{
  const words=day===facilityToday()?(lang==="fr"?"Aujourd’hui":"Today"):noon.getUTCDate()+" "+new Intl.DateTimeFormat(lang,{month:"short",timeZone:"UTC"}).format(noon);
  return words+" "+showTime(at,{part:"time"});
 }
-const KINDS:Record<string,{en:string;fr:string}>={"staff-message":{en:"Message",fr:"Message"},"staff-reply":{en:"Reply",fr:"Réponse"}};
+const KINDS:Record<string,{en:string;fr:string}>={"staff-message":{en:"Message",fr:"Message"},"staff-reply":{en:"Reply",fr:"Réponse"},
+ // Laboratory hand-offs (LabNotificationRelay, clinical-core).
+ "M11_ORDER_RETURNED":{en:"Laboratory request returned",fr:"Demande de laboratoire renvoyée"},"M11_SPECIMEN_REJECTED":{en:"Laboratory sample rejected",fr:"Échantillon rejeté"},
+ "M11_OUTSIDE_RESULT":{en:"Outside laboratory result",fr:"Résultat d’un laboratoire extérieur"},"M11_ANALYSER_FAULT":{en:"Analyser fault",fr:"Panne d’automate"}};
 /** The kind of a notification from its template reference; an unknown one is shown by its reference with spaces, a missing one is empty. */
 export function noticeKind(ref:string|null|undefined,lang:"en"|"fr"):string{
  return ref?KINDS[ref]?.[lang]??ref.replace(/[-_]+/g," "):"";

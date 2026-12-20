@@ -64,6 +64,7 @@ const CODES: Record<string, [string, string]> = {
   release_outcome_unknown: ['The prescribing service did not answer. Try again shortly.', 'Le service de prescription n’a pas répondu. Réessayez sous peu.'],
   already_handed_over: ['This dispense was already handed over.', 'Cette dispensation a déjà été remise.'],
   witness_required: ['This product needs a witness. Enter the witness before handing over.', 'Ce produit exige un témoin. Indiquez le témoin avant la remise.'],
+  release_approver_must_be_independent: ['The person who prepared this medicine cannot check it. A different person must do it.', 'La personne qui a préparé ce médicament ne peut pas le contrôler. Une autre personne doit le faire.'],
   witness_must_be_independent: ['The witness must be a different person from the one handing over.', 'Le témoin doit être une autre personne que celle qui effectue la remise.'],
   handover_quantity_mismatch: ['The quantity handed over must equal the quantity reserved.', 'La quantité remise doit être égale à la quantité réservée.'],
   instructions_acknowledgement_required: ['Confirm that the instructions were given to the recipient.', 'Confirmez que les instructions ont été données au destinataire.'],

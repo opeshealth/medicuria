@@ -462,7 +462,7 @@ public class PatientStore {
   Object call=raw==null?null:raw.get("call");
   if(call instanceof Map<?,?> m&&m.get("outcome") instanceof String o&&Set.of("CALLED","RECALLED").contains(o)&&m.get("calledAt") instanceof String at){
    var c=new LinkedHashMap<String,Object>();
-   c.put("stage",m.get("stage") instanceof String st&&Set.of("TRIAGE","CONSULTATION").contains(st)?st:null);
+   c.put("stage",m.get("stage") instanceof String st&&Set.of("TRIAGE","CONSULTATION","LABORATORY").contains(st)?st:null);
    c.put("queueNumber",m.get("queueNumber") instanceof Number q&&q.longValue()>=1&&q.longValue()<=99999?q.intValue():null);
    c.put("door",m.get("door") instanceof String d&&d.matches("[^\\p{Cntrl}<>]{1,24}")?d:null);
    c.put("outcome",o);

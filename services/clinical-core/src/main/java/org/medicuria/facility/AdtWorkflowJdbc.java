@@ -58,8 +58,11 @@ public final class AdtWorkflowJdbc {
   }
  }
  private static void outbox(Connection c,TrustedAccessContext a,UUID aggregate,long revision,String type,UUID correlation) throws SQLException {
-  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'encounter_outcome',?,?,?,1,?,'{}'::jsonb)",
-   a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregate,revision,type,correlation);
+  outbox(c,a,"encounter_outcome",aggregate,revision,type,correlation);
+ }
+ private static void outbox(Connection c,TrustedAccessContext a,String kind,UUID aggregate,long revision,String type,UUID correlation) throws SQLException {
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,'{}'::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),kind,aggregate,revision,type,correlation);
  }
  /**
   * M01 identity gate for intake. The gate answers on its own connection, so the row is then re-read here under FOR SHARE: a merge that commits after the gate
@@ -160,6 +163,82 @@ public final class AdtWorkflowJdbc {
   });
  }
 
+ // ---------------------------------------------------------------- admission requests waiting for a bed (V1163)
+ public record RequestRecorded(long revision,boolean replayed){}
+ /**
+  * Keeps the ward asked and the reason next to an admission request (drawn doctor form "Admit a patient": Ward, Reason), so that the admissions
+  * desk and the ward can read them. The request itself is the encounter command {@code encounter.request_admission}; nothing is approved here.
+  * Refused when the visit is closed or no admission was requested. Append-only revisions; the same command id with the same content is a replay.
+  */
+ public RequestRecorded recordAdmissionRequest(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID wardAsked,String reason,Instant now){
+  need(a,"encounter.write"); // the right the admission request itself needs
+  String why=reason==null?"":reason.strip();
+  if(command==null||encounter==null||patient==null||why.isEmpty()||why.length()>1000||why.chars().anyMatch(ch->ch<32&&ch!='\n'))throw new BedOccupancyJdbc.Refused("invalid_input");
+  String digest=sha256Hex(encounter+"|"+patient+"|"+wardAsked+"|"+why);
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT revision,content_digest,recorded_by FROM admission_request_details WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(!digest.equals(r.getString(2))||!a.actorId().equals(r.getObject(3,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return new RequestRecorded(r.getLong(1),true);}}
+   }
+   patientUsable(c,a,patient);
+   var f=facts(a,encounter,patient);
+   if(f.stage()!=Stage.ACTIVE)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   if(!f.admissionApproved()){
+    // Not approved yet: the worklist index (written with the case) says whether an admission was asked for.
+    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM encounter_worklist_index WHERE encounter_id=? AND patient_id=? AND admission_awaiting_approval")){
+     s.setQueryTimeout(5);s.setObject(1,encounter);s.setObject(2,patient);
+     try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("admission_not_requested");}
+    }
+   }
+   if(wardAsked!=null)try(PreparedStatement s=c.prepareStatement("SELECT status FROM ward_units WHERE ward_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,wardAsked);
+    try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");if(!"ACTIVE".equals(r.getString(1)))throw new BedOccupancyJdbc.Refused("ward_closed");}
+   }
+   long revision;
+   try(PreparedStatement s=c.prepareStatement("SELECT COALESCE(max(revision),0)+1 FROM admission_request_details WHERE encounter_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,encounter);
+    try(ResultSet r=s.executeQuery()){r.next();revision=r.getLong(1);}
+   }
+   exec(c,"INSERT INTO admission_request_details (tenant_id,facility_id,encounter_id,revision,command_id,patient_id,ward_asked_id,reason,content_digest,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),encounter,(int)revision,command,patient,wardAsked,why,digest,a.actorId(),now);
+   outbox(c,a,"admission_request",encounter,revision,"admission.request_recorded",command);
+   return new RequestRecorded(revision,false);
+  });
+ }
+ /**
+  * The drawn list "Waiting for a bed" (14-wards-maternity.html: Patient, Ward asked, Reason), oldest first, at most 100: admissions requested and
+  * not yet approved, and approved ones whose patient has not been given a bed. Readers of the encounter worklist or of the beds, and only patients
+  * in the reader's care scope, as on the worklist. An approved request made before V1163 has no row here, so it is not listed after its approval.
+  */
+ public Map<String,Object> admissionRequests(TrustedAccessContext a){
+  if(!a.capabilities().contains("encounter.worklist"))need(a,"bed:read");
+  return tx(c->{
+   List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   Map<String,Object> out=new LinkedHashMap<>();
+   if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,i.patient_id,i.admission_awaiting_approval,d.ward_asked_id,w.ward_name,d.reason,d.recorded_at,d.recorded_by "
+     +"FROM encounter_worklist_index i LEFT JOIN LATERAL (SELECT x.ward_asked_id,x.reason,x.recorded_at,x.recorded_by FROM admission_request_details x "
+     +"WHERE x.tenant_id=i.tenant_id AND x.facility_id=i.facility_id AND x.encounter_id=i.encounter_id ORDER BY x.revision DESC LIMIT 1) d ON true "
+     +"LEFT JOIN ward_units w ON w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.ward_id=d.ward_asked_id "
+     +"WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage='ACTIVE' AND (i.admission_awaiting_approval OR d.recorded_at IS NOT NULL) "
+     // a stay that holds or held a bed is no longer waiting; a bed given by mistake does not count
+     +"AND NOT EXISTS (SELECT 1 FROM bed_assignments b WHERE b.tenant_id=i.tenant_id AND b.facility_id=i.facility_id AND b.encounter_id=i.encounter_id AND (b.released_at IS NULL OR b.release_reason<>'ASSIGNED_IN_ERROR')) "
+     +"AND NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.encounter_id=i.encounter_id AND o.status='CONFIRMED') "
+     +"ORDER BY COALESCE(d.recorded_at,i.updated_at),i.encounter_id LIMIT 101")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(items.size()==100){truncated=true;break;}
+     Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("patientId",r.getString(2));
+     m.put("state",r.getBoolean(3)?"AWAITING_APPROVAL":"WAITING_FOR_BED");m.put("wardAskedId",r.getString(4));m.put("wardAsked",r.getString(5));m.put("reason",r.getString(6));
+     m.put("requestedAt",r.getTimestamp(7)==null?null:r.getTimestamp(7).toInstant().toString());
+     m.put("ownRequest",a.actorId().equals(r.getObject(8,UUID.class)));items.add(m);
+    }}
+   }
+   out.put("items",items);out.put("truncated",truncated);return out;
+  });
+ }
+
  // ---------------------------------------------------------------- encounter outcomes (maker-checker)
  private static String releaseReasonFor(String outcome){
   return switch(outcome){case "DECEASED"->"DECEASED";case "ADMISSION_CANCELLED"->"ASSIGNED_IN_ERROR";default->"DISCHARGED";};
@@ -238,7 +317,7 @@ public final class AdtWorkflowJdbc {
  }
  // ---------------------------------------------------------------- death confirmation (drawn doctor form)
  public record DeathRequest(UUID patientId,UUID encounterId,boolean identityConfirmed,boolean examined,boolean noSignsOfLife,
-  String causeDirect,String causeDueTo,String causeUnderlying,String manner,boolean familyTold,String familyNextSteps,String witnessName){}
+  String causeDirect,String causeDueTo,String causeUnderlying,String manner,boolean familyTold,String familyNextSteps,String witnessName,boolean sentToMortuary,boolean belongingsListed){}
  public record DeathConfirmation(UUID confirmationId,UUID encounterId,String status,boolean replayed){}
  private static final Set<String> MANNERS=Set.of("NATURAL","ACCIDENT","VIOLENCE","UNKNOWN");
  private static String deathText(String v,int max,boolean required){
@@ -268,7 +347,9 @@ public final class AdtWorkflowJdbc {
   String nextSteps=deathText(r.familyNextSteps(),1000,false);
   String witness=deathText(r.witnessName(),160,true);
   if(witness.length()<2)throw new BedOccupancyJdbc.Refused("invalid_death_confirmation");
-  String digest=sha256Hex(String.join("|",r.patientId().toString(),r.encounterId().toString(),direct,String.valueOf(dueTo),String.valueOf(underlying),r.manner(),String.valueOf(r.familyTold()),String.valueOf(nextSteps),witness));
+  String digest=sha256Hex(String.join("|",r.patientId().toString(),r.encounterId().toString(),direct,String.valueOf(dueTo),String.valueOf(underlying),r.manner(),String.valueOf(r.familyTold()),String.valueOf(nextSteps),witness)
+   // appended only when ticked, so a confirmation signed before V1164 replays with the digest it was stored with
+   +(r.sentToMortuary()?"|mortuary":"")+(r.belongingsListed()?"|belongings":""));
   return tx(c->{
    try(PreparedStatement s=c.prepareStatement("SELECT confirmation_id,content_digest FROM death_confirmations WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
@@ -281,10 +362,10 @@ public final class AdtWorkflowJdbc {
    if(f.stage()==Stage.DISCHARGED)throw new BedOccupancyJdbc.Refused("encounter_closed");
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO death_confirmations (tenant_id,facility_id,confirmation_id,command_id,patient_id,encounter_id,confirmed_by,confirmed_at,"
-    +"identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,cause_due_to,cause_underlying,manner_code,family_told,family_next_steps,witness_name,content_digest) "
-    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    +"identity_confirmed,examined_by_confirmer,no_signs_of_life,cause_direct,cause_due_to,cause_underlying,manner_code,family_told,family_next_steps,witness_name,content_digest,sent_to_mortuary,belongings_listed) "
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,r.patientId(),r.encounterId(),a.actorId(),now,
-    true,true,true,direct,dueTo,underlying,r.manner(),r.familyTold(),nextSteps,witness,digest);
+    true,true,true,direct,dueTo,underlying,r.manner(),r.familyTold(),nextSteps,witness,digest,r.sentToMortuary(),r.belongingsListed());
    beds.releaseEncounterStay(c,a,command,r.encounterId(),"DECEASED",now);
    outbox(c,a,id,1,"death.confirmation.recorded",command);
    return new DeathConfirmation(id,r.encounterId(),"RECORDED",false);
@@ -304,6 +385,31 @@ public final class AdtWorkflowJdbc {
     s.setQueryTimeout(5);s.setTimestamp(1,java.sql.Timestamp.from(since));
     try(ResultSet r=s.executeQuery()){while(r.next())out.add(new DeathEntry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),
      r.getTimestamp(5).toInstant(),r.getString(6),r.getString(7)));}
+   }
+   return out;
+  });
+ }
+ /** One body the doctor sent to the mortuary: who, from which ward and when. The cause of death is never part of it. */
+ public record MortuaryEntry(UUID confirmationId,UUID patientId,String administrativeSex,String ward,Instant confirmedAt,boolean belongingsListed){}
+ /**
+  * The mortuary's list (V1164): signed deaths whose body was sent to it since {@code since}, newest first, at most 200. It has its own narrow
+  * right, because the deaths register also shows the cause and belongs to clinicians. The caller leaves out patients outside the reader's coverage.
+  */
+ public List<MortuaryEntry> sentToMortuary(TrustedAccessContext a,Instant since){
+  need(a,"death:mortuary_read");
+  return tx(c->{
+   List<MortuaryEntry> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT d.confirmation_id,d.patient_id,"
+     +"(SELECT w.ward_name FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
+     +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "
+     +"WHERE x.tenant_id=d.tenant_id AND x.facility_id=d.facility_id AND x.encounter_id=d.encounter_id ORDER BY x.assigned_at DESC LIMIT 1),"
+     +"d.confirmed_at,d.belongings_listed FROM death_confirmations d WHERE d.sent_to_mortuary AND d.confirmed_at>=? ORDER BY d.confirmed_at DESC,d.confirmation_id LIMIT 200")){
+    s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(since));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     UUID patient=r.getObject(2,UUID.class);
+     String sex=org.medicuria.registration.api.PatientSexReads.administrativeSex(c,patient).map(d->d.administrativeSex()).orElse(null);
+     out.add(new MortuaryEntry(r.getObject(1,UUID.class),patient,sex,r.getString(3),r.getTimestamp(4).toInstant(),r.getBoolean(5)));
+    }}
    }
    return out;
   });

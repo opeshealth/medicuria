@@ -189,7 +189,7 @@ const todayIn=(tz?:string|null)=>facilityDay(new Date(),tz)??new Date().toISOStr
 const plusDays=(d:string,n:number)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
 
 /** New appointment, as drawn: Patient, Identity checked with, Service, Date, Time, Reason; Book. */
-export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void}){
+export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void;/** The new appointment's id, given before onDone: the caller links it to what asked for it. */onBooked?:(appointmentId:string)=>void}){
  const res=useResources(),cmd=useCommand(t);
  const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
@@ -206,6 +206,7 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
    const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot,...(why?{reason:why}:{})});
    if(!r.ok){setError(r.message);return;}
+   if(r.data?.id)onBooked?.(r.data.id);
    markSaved();onDone(true);
   }finally{setBusy(false);}
  }
