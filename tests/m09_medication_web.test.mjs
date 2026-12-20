@@ -2,7 +2,7 @@ import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {randomBytes} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
 import {handleDoseAdministrationRequest,moduleAuthorized,parseBody,VERBS,VOCABULARY} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
 import {dict,errorText,detectLang} from "../apps/web/components/dose-administration/dose-administration-i18n.ts";
@@ -119,6 +119,32 @@ test("T16 EN/FR parity, refusal codes translated, and the five screens are label
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");assert.ok(page.includes('screen.module==="M09"')&&page.includes("DoseAdministrationWorkbench"));
  const routes=read("registers/screen-routes.json");for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(JSON.parse(routes).screens.some(row=>row.screen_id===id&&row.route===screenPath(id)),id);
  const r=read("apps/web/app/api/dose-administration/proxy/[...segments]/route.ts");assert.ok(r.indexOf("moduleAuthorized()")<r.indexOf("readBoundedBody("));
+});
+
+test("drawing 3-nurse: the typed details of a dose are closed and bounded",()=>{
+ const all={batchNumber:"LOT-1",productExpiry:"2027-06",rate:"100 per hour",painScore:0,wastedAmount:"0.5",comment:"Synthetic comment"};
+ assert.ok(parseBody("administer",{...give(),...all}));
+ for(const bad of [{batchNumber:" "},{batchNumber:"x".repeat(65)},{productExpiry:"06/2027"},{productExpiry:"2027-13"},{rate:""},{painScore:11},{painScore:"3"},{wastedAmount:"x".repeat(61)},{comment:"a\nb"},{comment:"x".repeat(501)}])assert.equal(parseBody("administer",{...give(),...bad}),null,JSON.stringify(bad));
+ const outcome={commandId:cmd,doseId:dose,patientId:patient,orderVersion:1,outcome:"REFUSED",reasonCode:"SYNTHETIC_X",occurredAt:"2026-11-09T08:00:00Z"};
+ assert.ok(parseBody("outcome",{...outcome,details:"Synthetic details"}));assert.equal(parseBody("outcome",{...outcome,details:""}),null);
+});
+
+test("bedside witness: the PIN goes only to the sign-in service, and only its proof goes to the cell",async()=>{
+ const witness="77777777-7777-4777-8777-777777777777",body={commandId:cmd,doseId:dose,patientId:patient,checkId:cmd,staffId:"SYN-0002",pin:"2468"};
+ const e={...env,MEDICURIA_STAFF_SIGNIN_INTERNAL_URL:"https://signin.internal",MEDICURIA_STAFF_SIGNIN_UNLOCK_SECRET:"unlock-secret-for-tests-only-9876543210"};
+ const run=async(answer,status=200,useEnv=e)=>{const calls=[],base=cell(calls);
+  const r=await handleDoseAdministrationRequest(req("POST","witnessPin",dose,{body,e:useEnv}),"witnessPin",dose,JSON.stringify(body),{env:useEnv,fetcher:async(url,init)=>{if(url.endsWith("/internal/step-up")){calls.push({url,init});return json(answer,status);}return base(url,init);}});
+  return {r,calls};};
+ const ok=await run({result:"ok",proof:"cHJvb2Y.c2ln",user_ref:witness,expiresAt:1});assert.equal(ok.r.status,200);
+ const step=ok.calls.find(x=>x.url.endsWith("/internal/step-up")),sent=new URLSearchParams(step.init.body);
+ assert.equal(sent.get("staff_id"),"SYN-0002");assert.equal(sent.get("pin"),"2468");assert.equal(sent.get("purpose"),"MEDICATION_WITNESS");
+ assert.equal(sent.get("request_hash"),createHash("sha256").update(["m09-witness-v1",cmd,dose,patient,actor].join("|")).digest("hex"));
+ const up=ok.calls.find(x=>x.url.endsWith("/medication-dose-witnesses/bedside"));
+ assert.deepEqual(JSON.parse(up.init.body),{commandId:cmd,doseId:dose,patientId:patient,checkId:cmd,witnessId:witness,pinProof:"cHJvb2Y.c2ln"});
+ for(const [answer,status,useEnv,code] of [[{result:"refused",signOut:false},403,e,"witness_pin_refused"],[{result:"refused",signOut:true},403,e,"witness_pin_locked"],[{},400,e,"witness_pin_unavailable"],[{result:"ok",proof:"x"},200,e,"witness_pin_unavailable"],[{},200,env,"witness_pin_unavailable"]]){
+  const x=await run(answer,status,useEnv);assert.equal((await x.r.json()).code,code);assert.ok(!x.calls.some(k=>k.url.includes("/bedside")),"nothing reaches the cell without a proof");
+ }
+ for(const bad of [{pin:""},{staffId:" "},{witnessId:witness},{pinProof:"x.y"}])assert.equal(parseBody("witnessPin",{...body,...bad}),null,JSON.stringify(bad));
 });
 
 test("a manual check carries a closed reason, never together with a scan",()=>{

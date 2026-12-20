@@ -40,18 +40,19 @@ export const NEW_TASK_TEXT={
    ins:"Instructions",patientOpt:"Patient (optional)",noPatient:"No patient (the whole ward)",often:"How often",once:"Once",daily:"Every day",weekly:"Every week",
    hour:"First time (hour)",times:"Number of times",priority:"Priority",routine:"Routine",urgent:"Urgent",repeatBad:"Choose how many times (2 to 366) and when it is due.",assign:"Assign",
    h2:"Every 2 hours",h4:"Every 4 hours",h8:"Every 8 hours",twice:"Twice a day"},
- fr:{title:"Nouvelle tâche",patient:"Patient",what:"À faire",to:"Confier à",due:"Échéance",kind:"Type de tâche",choose:"Choisir",cancel:"Annuler",save:"Enregistrer",
+ fr:{title:"Nouvelle tâche",patient:"Patient",what:"À faire",to:"Attribuer à",due:"Échéance",kind:"Type de tâche",choose:"Choisir",cancel:"Annuler",save:"Enregistrer",
   bed:"Lit",noWard:"Choisissez d’abord votre service dans Hospitalisés : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans votre service.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",
   noPolicy:"Impossible de confier une tâche : l’hôpital n’a pas de type de tâche actif. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus. Réessayez plus tard.",
   needPatient:"Choisissez le patient",needWhat:"Écrivez ce qu’il faut faire",needTo:"Choisissez qui le fait",needDue:"Indiquez l’échéance",needKind:"Choisissez le type de tâche",
   saving:"Enregistrement…",saved:"Tâche enregistrée et confiée à {n}.",refused:"Non enregistré : ",
    ins:"Consignes",patientOpt:"Patient (facultatif)",noPatient:"Aucun patient (tout le service)",often:"Fréquence",once:"Une fois",daily:"Chaque jour",weekly:"Chaque semaine",
-   hour:"Première fois (heure)",times:"Nombre de fois",priority:"Priorité",routine:"Routine",urgent:"Urgente",repeatBad:"Choisissez le nombre de fois (2 à 366) et l’échéance.",assign:"Confier",
+   hour:"Première fois (heure)",times:"Nombre de fois",priority:"Priorité",routine:"Normal",urgent:"Urgente",repeatBad:"Choisissez le nombre de fois (2 à 366) et l’échéance.",assign:"Confier",
    h2:"Toutes les 2 heures",h4:"Toutes les 4 heures",h8:"Toutes les 8 heures",twice:"Deux fois par jour"},
 } as const;
 
-export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(message:string)=>void}){
+/** initialTo: the account of the colleague already chosen (Team & roster > Assign task). */
+export function NurseNewTask({onClose,onSaved,initialTo=""}:{onClose:()=>void;onSaved:(message:string)=>void;initialTo?:string}){
  const [lang]=useShellLanguage();const t=NEW_TASK_TEXT[lang];
  const profile=useFacilityProfile();
  const staff=useStaffDirectory();
@@ -78,7 +79,7 @@ export function NurseNewTask({onClose,onSaved}:{onClose:()=>void;onSaved:(messag
   void nursingCall("GET","policies").then(r=>{if(!live)return;const p=r.ok?r.data.policies:null;setPolicies(Array.isArray(p)?{rows:rows(p).filter(x=>x.status==="ACTIVE"),failed:false}:{rows:null,failed:true});});
   return()=>{live=false;};},[]);
  const who=usePatientIdentities((beds.rows??[]).map(r=>r.patientId));
- const [f,setF]=useState({encounter:"",what:"",ins:"",to:"",due:"",policy:"",pri:"ROUTINE",often:"ONCE",hour:"12",times:"3"});
+ const [f,setF]=useState({encounter:"",what:"",ins:"",to:initialTo,due:"",policy:"",pri:"ROUTINE",often:"ONCE",hour:"12",times:"3"});
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const set=(k:keyof typeof f)=>(v:string)=>{setError("");setF(p=>({...p,[k]:v}));};
  const bed=(beds.rows??[]).find(r=>r.encounterId===f.encounter);

@@ -13,14 +13,16 @@ import org.medicuria.safety.SafetyRefused;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * The three things M09 reads but does not own. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * The things M09 reads but does not own. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * {@link #unintegrated()} is used whenever the M30 and M36 connections are not configured: every call refuses or answers UNKNOWN. {@link #configured} supplies the real adapters.
  *
  * DEPENDENCY ON M08 (orders). dose_id is minted by the order/schedule owner, never by M09 and never at click time; this port is the only way a dose_id enters M09.
  * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
  */
-public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){
- public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);}
+public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary,WitnessPinPort witnessPin){
+ public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);Objects.requireNonNull(witnessPin);}
+ /** Without the sign-in service's proof key: a witness confirms only from their own sign-in. */
+ public DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){this(orders,bedside,formulary,NO_WITNESS_PIN);}
 
  /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. assessedPostRevision is the safety revision the order was last assessed at: null, or a value behind the patient's current revision, refuses as order_review_required. */
  public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){}
@@ -50,6 +52,11 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
   /** True when one scan may verify one dose only. */
   default boolean scanIsSingleUse(){return false;}
  }
+ /** Proof from the sign-in service that a named person typed their own PIN to witness one check (WitnessPinProof). It never answers "yes" without a valid proof. */
+ public interface WitnessPinPort {
+  /** Refuses with witness_pin_refused, or returns a stable identifier of the proof (SHA-256, hexadecimal) that is stored so the proof serves once. */
+  String verify(String proof,UUID witness,String requestHash,Instant now);
+ }
  public enum ContentStatus{APPROVED,WITHDRAWN,UNAVAILABLE}
  /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */
  public interface FormularyPort {
@@ -64,8 +71,14 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  /** The M30 content and M36 bedside ports together, or neither: with only one of them configured M09 stays as closed as with none. */
  public static DoseAdministrationPorts configured(DoseOrderPort orders,Optional<M30Content> content,Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(content.isEmpty())return ordersOnly(orders);
-  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders));
+  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders)).withWitnessPin(env);
  }
+ /** Adds the bedside witness PIN when MEDICURIA_M09_WITNESS_PROOF_KEY_FILE names a readable key; otherwise the ports stay as they are. */
+ public DoseAdministrationPorts withWitnessPin(Map<String,String> env){
+  return WitnessPinProof.configured(env).map(w->new DoseAdministrationPorts(orders,bedside,formulary,w)).orElse(this);
+ }
+ private static final WitnessPinPort NO_WITNESS_PIN=(proof,witness,hash,now)->{throw new SafetyRefused("witness_pin_unavailable");};
+ public boolean witnessPinConfigured(){return witnessPin!=NO_WITNESS_PIN;}
  private static final BedsideVerificationPort NO_BEDSIDE=(a,d,p,r,m)->Verdict.UNKNOWN;
  private static final FormularyPort NO_FORMULARY=(a,m,v)->ContentStatus.UNAVAILABLE;
  /** False while either the M36 bedside port or the M30 content port is still the shipped refusing stand-in. DOWNTIME entry is refused until both exist. */

@@ -7,7 +7,9 @@ import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNu
 import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import styles from "./settings.module.css";
 /** Plain EN/FR words for CHOICE option codes; an unknown code is shown as itself. M19 consultation_fee_charge_point: TRIAGE | RECEPTION. */
-const CHOICE_WORDS:Record<string,{en:string;fr:string}>={TRIAGE:{en:"At triage",fr:"Au triage"},RECEPTION:{en:"At reception",fr:"À l’accueil"}};
+const CHOICE_WORDS:Record<string,{en:string;fr:string}>={TRIAGE:{en:"At triage",fr:"Au triage"},RECEPTION:{en:"At reception",fr:"À l’accueil"},
+ // M19 expense_cashier_can_list and stock_requests_menu.
+ ALL:{en:"All",fr:"Toutes"},OWN:{en:"Only their own",fr:"Seulement les siennes"},NONE:{en:"None",fr:"Aucune"},HIDDEN:{en:"Hidden",fr:"Masqué"},SHOWN:{en:"Shown",fr:"Affiché"}};
 
 type Lang="en"|"fr";
 const TEXT={

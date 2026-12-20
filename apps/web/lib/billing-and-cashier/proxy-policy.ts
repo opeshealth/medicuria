@@ -26,7 +26,7 @@ const POST_ROUTES = [
  `deposits/${uuid}/(?:applications|refunds)`, `deposit-refunds/${uuid}/(?:decision|settle)`,
  `accounts/${uuid}/discount-requests`, `invoices/${uuid}/cancellation-requests`, `invoices/${uuid}/credit-note`, `cancellation-requests/${uuid}/decision`, "payments/manual",
  "ledger/periods", "ledger/transfers", `ledger/journals/${uuid}/reverse`, `invoices/${uuid}/allocations/percent`, `invoices/${uuid}/allocations/${uuid}/(?:settle|release|write-off|clear-settlement)`,
- `print/exit-passes/${uuid}`, `print/proformas/${uuid}`, `print/instalment-plans/${uuid}`, `print/exemption-certificates/${uuid}`, `print/eligibility-slips/${uuid}`, `print/billetage/${uuid}`, `print/deposit-slips/${uuid}`, "print/cash-book", `print/petty-cash-vouchers/${uuid}`, "print/aged-balances", `print/bank-reconciliation-statements/${uuid}`, "print/insurer-batch-statements", "print/remittances", "print/price-lists", `print/prior-authorizations/${uuid}`, `print/claim-forms/${uuid}`
+ `print/exit-passes/${uuid}`, `print/proformas/${uuid}`, `print/instalment-plans/${uuid}`, `print/exemption-certificates/${uuid}`, `print/eligibility-slips/${uuid}`, `print/billetage/${uuid}`, `print/deposit-slips/${uuid}`, `print/transfer-slips/${uuid}`, "print/cash-book", `print/petty-cash-vouchers/${uuid}`, "print/aged-balances", `print/bank-reconciliation-statements/${uuid}`, "print/insurer-batch-statements", "print/remittances", "print/price-lists", `print/prior-authorizations/${uuid}`, `print/claim-forms/${uuid}`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

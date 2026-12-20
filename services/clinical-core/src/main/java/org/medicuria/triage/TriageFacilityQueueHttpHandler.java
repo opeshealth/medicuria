@@ -53,7 +53,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+
    ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(i.live()!=null?i.live().state():s.paymentState())+
    ",\"paymentCheckedAt\":"+text(i.live()!=null?i.liveAt().toString():s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+
-   ",\"paymentCleared\":"+(i.live()==null?"null":Boolean.toString(i.live().cleared()))+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+",\"arrivalChannel\":"+text(s.arrivalChannel())+"}";
+   ",\"paymentCleared\":"+(i.live()==null?"null":Boolean.toString(i.live().cleared()))+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+",\"arrivalChannel\":"+text(s.arrivalChannel())+
+   ",\"signedAt\":"+text(s.signedAt()==null?null:s.signedAt().toString())+"}";
  }
  private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
    var patients=new TreeSet<>(actor.permittedPatientIds());

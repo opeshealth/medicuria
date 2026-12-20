@@ -2991,7 +2991,17 @@
     "x-browser-reachable": true,
     "x-java-service-method": "billing.journals",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "description": "Journals with their lines, newest first, one page at a time.",
+    "parameters": [
+     {"name": "sourceType", "in": "query", "required": false, "schema": {"type": "string"}},
+     {"name": "sourceId", "in": "query", "required": false, "schema": {"type": "string", "format": "uuid"}},
+     {"name": "kind", "in": "query", "required": false, "schema": {"type": "string", "pattern": "^[A-Z_]{1,40}$"}},
+     {"name": "accountCode", "in": "query", "required": false, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,40}$"}},
+     {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "First day, in the facility's time zone."},
+     {"name": "to", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Last day, included."},
+     {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 0, "default": 0}},
+     {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 200}}
+    ],
     "responses": {
      "200": {
       "description": "Journals, newest first, at most 200.",
@@ -3139,7 +3149,11 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "parameters": []
+    "description": "Debits and credits per account and currency. With from, what was posted earlier is given as openingDebitMinor and openingCreditMinor.",
+    "parameters": [
+     {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "First day, in the facility's time zone."},
+     {"name": "to", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Last day, included."}
+    ]
    }
   },
   "/api/v1/operations/M19/billing/me": {
@@ -3257,6 +3271,7 @@
     }
    },
    "get": {
+    "description": "Payments, newest first. categories [{category, amountMinor}] and orderCategory say what the paid bill is for, with the bill's own amounts.",
     "operationId": "BillingApi_get_payments",
     "tags": [
      "BillingApi"
@@ -5053,6 +5068,7 @@
     }
    },
    "get": {
+    "description": "Shifts, newest first, with shiftNumber (SH-0001), closedBy and paidOutMinor. A shift not closed yet also has expectedCashMinor, takenByTender [{tenderCode, amountMinor}] and receiptsCount (confirmed payments and folio deposits).",
     "operationId": "BillingApi_get_shifts",
     "tags": [
      "BillingApi"
@@ -5289,7 +5305,11 @@
     "x-browser-reachable": true,
     "x-java-service-method": "print.verify",
     "x-required-permission": "m19:read",
-    "parameters": [],
+    "description": "Checks a printed document. doc is the receipt, invoice or deposit number on the paper (12, RC-12, INV-12, DEP-12) or the stored copy id; sig is the printed verification code. Answers status FOUND, VALID, MISMATCH or NOT_FOUND with documentId, documentNumber, docCode, copyNo, duplicate, patientRef, patientName, amountMinor, currency, minorDigits, recordState and alternatives [{docCode, documentNumber, lookup}]. Without doc: recent, the latest 20 stored copies.",
+    "parameters": [
+     {"name": "doc", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 80}},
+     {"name": "sig", "in": "query", "required": false, "schema": {"type": "string", "minLength": 16, "maxLength": 64}}
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -5491,6 +5511,7 @@
   },
   "/api/v1/operations/M19/billing/worklists/unpaid": {
    "get": {
+    "description": "Every issued invoice with a balance: emergencies first, then the oldest. {total, emergencyTotal, offset, items}. Each item: patientDueMinor (this bill), accountDueMinor (all issued bills of the account), emergency, visitKind (INPATIENT, EMERGENCY, OUTPATIENT or null when M19 does not know), wardCode, wardName, bedCode, sourceLabel (the ward of an admitted patient, else null), categories [{category, amountMinor}] and orderCategory (the largest one). Categories: CONSULTATION, LAB_TEST, IMAGING, MEDICATION, PROCEDURE, WARD, THEATRE, MATERNITY, OTHER. The reading of patient names is recorded as a disclosure.",
     "operationId": "BillingApi_get_worklists_unpaid",
     "tags": [
      "BillingApi"
@@ -6138,10 +6159,11 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Recorded advance deposits, newest first, with the patient's name (disclosure recorded).",
+    "description": "Supplier bills, newest first: {currency, scope, items}. M19 setting expense_cashier_can_list limits a cashier who does not approve bills: ALL (default), OWN (bills recorded or paid by the caller) or NONE (403 expense_list_not_allowed); scope says which applied. Each item has vatMode, vatRateBp, canApprove (never true for the person who recorded the bill) and canPay.",
     "x-required-permission": "m19:read"
    },
    "post": {
+    "description": "Records a supplier bill as DRAFT. The server works out the VAT; a taxMinor that differs from the result is refused (400 invalid_taxMinor).",
     "operationId": "ExpenseApi_post_expenses",
     "tags": [
      "ExpenseApi"
@@ -6183,6 +6205,21 @@
          "dueDate": {},
          "netMinor": {},
          "taxMinor": {},
+         "vatMode": {
+          "type": "string",
+          "enum": [
+           "STANDARD",
+           "EXEMPT",
+           "CUSTOM"
+          ],
+          "description": "STANDARD: the hospital's rate (M19 setting expense_vat_rate_bp). EXEMPT: no VAT. CUSTOM: vatRateBp or taxMinor of the bill, refused with 409 custom_vat_not_allowed when the setting expense_allow_custom_vat is 0. Left out: worked out from taxMinor."
+         },
+         "vatRateBp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Only with CUSTOM: the rate in basis points."
+         },
          "vendorName": {}
         },
         "additionalProperties": false
@@ -6266,7 +6303,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Recorded advance deposits, newest first, with the patient's name (disclosure recorded).",
+    "description": "One supplier bill, with the same limit as the list (outside it: 404).",
     "x-required-permission": "m19:read"
    }
   },
@@ -6442,7 +6479,12 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "ledger.statements",
-    "parameters": [],
+    "description": "Income statement and VAT of the period; balance sheet and treasury as they stood on the to day. Without from and to: everything posted.",
+    "parameters": [
+     {"name": "currency", "in": "query", "required": false, "schema": {"type": "string", "pattern": "^[A-Z]{3}$"}},
+     {"name": "from", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "First day, in the facility's time zone."},
+     {"name": "to", "in": "query", "required": false, "schema": {"type": "string", "format": "date"}, "description": "Last day, included."}
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -6554,10 +6596,11 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Recorded advance deposits, newest first, with the patient's name (disclosure recorded).",
+    "description": "Reconciliations, newest first, and the accounts that can be reconciled. Each item has clearedEntryIds (the ticked journals), clearedCount and clearedMinor; statementEndingMinor and differenceMinor are null until the statement is entered.",
     "x-required-permission": "m19:read"
    },
    "post": {
+    "description": "Starts a reconciliation. accountCode is enough: periodLabel defaults to today, and statementEndingMinor and clearedEntryIds may wait for the closing unless the M19 setting reconciliation_statement_at_start is 1 (400 statement_required).",
     "operationId": "LedgerReportApi_post_reconciliations",
     "tags": [
      "LedgerReportApi"
@@ -6629,6 +6672,7 @@
   },
   "/api/v1/operations/M19/billing/reconciliations/{id}/close": {
    "post": {
+    "description": "Closes a reconciliation for good. statementEndingMinor is needed when it was not given at the start (400 statement_required) and never replaces one already recorded (409 statement_already_recorded). clearedEntryIds are added to those ticked before. A difference needs a note (400 close_note_required).",
     "operationId": "LedgerReportApi_post_reconciliations_id_close",
     "tags": [
      "LedgerReportApi"
@@ -6671,7 +6715,9 @@
        "schema": {
         "type": "object",
         "properties": {
-         "note": {}
+         "clearedEntryIds": {},
+         "note": {},
+         "statementEndingMinor": {}
         },
         "additionalProperties": false
        }
@@ -8258,6 +8304,83 @@
          "from": {},
          "locale": {},
          "until": {}
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/print/transfer-slips/{id}": {
+   "post": {
+    "operationId": "PrintApi_post_print_transfer_slips_id",
+    "tags": [
+     "PrintApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "PrintApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "print.printTransferSlip",
+    "x-required-permission": "m19:print",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "One key per intent: a retry of the same command reuses it."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "locale": {}
         },
         "additionalProperties": false
        }

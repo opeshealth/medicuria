@@ -207,6 +207,7 @@
     "V1157__m03_appointment_arrivals_and_arrival_settings.sql": "1a6a41d27af2e9a35f9b222f680545ac5372bd0866bbfa7252649f6b2273ed74",
     "V1158__reception_incident_numbers_and_record_search_indexes.sql": "72aad35a8e1f89867b7e0cc536b7fdd94ffc28ee0750aab772eb89c89baa8b42",
     "V1159__m10_reception_desk_tasks.sql": "77f87b29b7b53ed859a96a8dc1498ed9deb312d59463038992964e85b0d28193",
-    "V1160__m03_arrival_booking_reason.sql": "e32c38609655ea4d324b3e5ccf4a201b26f8397cc68f45c3a0ff71cf47a8474a"
+    "V1160__m03_arrival_booking_reason.sql": "e32c38609655ea4d324b3e5ccf4a201b26f8397cc68f45c3a0ff71cf47a8474a",
+    "V1161__m09_dose_entry_details_and_bedside_witness.sql": "79a18feda32af17338700f57ffaefde1a9cfaedecdcb8091f729a90a223391c2"
   }
 }

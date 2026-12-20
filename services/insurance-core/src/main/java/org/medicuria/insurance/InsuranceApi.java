@@ -86,6 +86,7 @@ public class InsuranceApi{
   return reply(store.endCoverage(a(jwt),key(key),id,r.expectedVersion(),r.endDate(),r.reason()));
  }
  @GetMapping("/coverages/{id}/eligibility") public ResponseEntity<List<Map<String,Object>>> eligibility(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.eligibility(a(jwt),id,limit));}
+ @GetMapping("/eligibility") public ResponseEntity<List<Map<String,Object>>> eligibilityAll(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){return ok(store.eligibilityAll(a(jwt),limit));}
  @PostMapping("/eligibility") public ResponseEntity<Object> recordEligibility(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody EligibilityRequest r){
   return reply(store.recordEligibility(a(jwt),key(key),r.coverageId(),r.sourceResponseRef(),r.sourceResponseSha256(),r.decision(),r.confirmedFrom(),r.confirmedTo(),r.exclusions(),r.validUntil()));
  }

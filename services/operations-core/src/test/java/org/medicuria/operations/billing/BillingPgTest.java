@@ -601,8 +601,8 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  // 52 M19 tables since the round-2/3 billing additions (expenses, deposits, folios, prints, ...) and V1277 m19_arrival_payment_intents; every one is FORCE RLS (checked above)
-  assertEquals(52L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  // 53 M19 tables since the round-2/3 billing additions (expenses, deposits, folios, prints, ...), V1277 m19_arrival_payment_intents and V1279 m19_patient_arrivals; every one is FORCE RLS (checked above)
+  assertEquals(53L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='medicuria_operations_runtime'",Boolean.class));

@@ -356,6 +356,45 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(3L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='REFUSED' AND detail_code='downtime_entry_unavailable'",p));
  }
 
+ @Test void whatTheNurseTypesIsStoredReturnedAndNeverMixedBetweenGivenAndNotGiven()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);UUID command=UUID.randomUUID();
+  var typed=new EntryDetails("LOT-7","2027-06","100 mL/hour",4,"0.5 mL","Synthetic comment");
+  for(var bad:List.of(new EntryDetails(" ",null,null,null,null,null),new EntryDetails(null,"06/2027",null,null,null,null),new EntryDetails(null,null,null,11,null,null),new EntryDetails(null,null,null,null,null,"x".repeat(501))))
+   refused("invalid_administration",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),bad,fx.now));
+  m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now);
+  assertTrue(m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now).replayed());
+  refused("command_id_reused",()->m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now));
+  var rec=(Map<?,?>)m.svc(a).history(seeing(a,p),o.doseId(),fx.now).get("record");
+  assertEquals("LOT-7",rec.get("batchNumber"));assertEquals("2027-06",rec.get("productExpiry"));assertEquals("100 mL/hour",rec.get("rate"));assertEquals(4L,rec.get("painScore"));
+  assertEquals("0.5 mL",rec.get("wastedAmount"));assertEquals("Synthetic comment",rec.get("comment"));assertNull(rec.get("details"));
+  var held=m.dose(p,Set.of());m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(held.doseId(),p,1,"HELD","SYNTHETIC_HOLD",null,null,fx.now),"Synthetic details",fx.now);
+  assertEquals("Synthetic details",((Map<?,?>)m.svc(a).history(seeing(a,p),held.doseId(),fx.now).get("record")).get("details"));
+  // the round shows when this medicine was last given, and dashes (null) for what no other module has
+  var next=m.dose(p,Set.of());var mar=m.svc(a).administrationRecord(seeing(a,p),p,fx.now);
+  assertNull(mar.get("ward"));assertNotNull(mar.get("recordNumber"));
+  var row=((List<?>)mar.get("doses")).stream().map(x->(Map<?,?>)x).filter(x->next.doseId().toString().equals(x.get("doseId"))).findFirst().orElseThrow();
+  assertNotNull(row.get("lastGivenAt"));assertNull(row.get("pharmacyState"));assertEquals(false,row.get("witnessRequired"));
+ }
+
+ @Test void theBedsideWitnessNeedsAProofOfTheirOwnPinForThisCheck()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var w=m.nurse();var o=m.dose(p,Set.of(FLAG));var ck=checked(a,o);
+  byte[] key=new byte[32];Arrays.fill(key,(byte)7);
+  var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,new DoseAdministrationPorts(m.orderPort,m.ports.bedside(),m.ports.formulary(),new WitnessPinProof(key)));
+  String hash=WitnessPinProof.requestHash(ck.checkId(),o.doseId(),p,a.actorId());long exp=fx.now.getEpochSecond()+60;
+  var good=new BedsideWitnessInput(o.doseId(),p,ck.checkId(),w.actorId(),DoseAdministrationContractTest.proof(key,w.actorId(),"MEDICATION_WITNESS",hash,exp));
+  refused("witness_pin_unavailable",()->m.svc(a).witnessAtBedside(a,UUID.randomUUID(),good,fx.now));
+  refused("witness_same_as_actor",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),a.actorId(),good.pinProof()),fx.now));
+  refused("witness_pin_refused",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),m.nurse().actorId(),good.pinProof()),fx.now));
+  var stranger=UUID.randomUUID();   // a real PIN, but no professional privilege at this facility
+  refused("no_active_privilege",()->svc.witnessAtBedside(a,UUID.randomUUID(),new BedsideWitnessInput(o.doseId(),p,ck.checkId(),stranger,DoseAdministrationContractTest.proof(key,stranger,"MEDICATION_WITNESS",hash,exp)),fx.now));
+  UUID command=UUID.randomUUID();var r=svc.witnessAtBedside(a,command,good,fx.now);
+  assertEquals(r.attestationId(),svc.witnessAtBedside(a,command,good,fx.now).attestationId());
+  refused("conflict",()->svc.witnessAtBedside(a,UUID.randomUUID(),good,fx.now));   // one proof, one attestation
+  assertEquals("ADMINISTERED",svc.administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),r.attestationId(),fx.now),fx.now).outcome());
+  assertEquals(w.actorId().toString(),str("SELECT witness_id::text FROM medication_dose_records WHERE dose_id=?",o.doseId()));
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE attestation_id=? AND verification_mode='BEDSIDE_PIN' AND recorded_by=?",r.attestationId(),a.actorId()));
+ }
+
  @Test void anOrderWithNoAssessedRevisionIsReviewRequiredAtTheBedside()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();UUID id=UUID.randomUUID();
   var never=new DoseOrder(id,p,UUID.randomUUID(),1,"ACTIVE",MED,null,"Synthetic M1",DOSE,UNIT,ROUTE,fx.now,Set.of(),null,null);m.doses.put(id,never);

@@ -12,7 +12,7 @@
 import {useMemo,useState} from "react";
 import {AlertTriangle,BarChart3,Clock,FlaskConical,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck,Dot,IdCard} from "lucide-react";
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
-import {SOURCES,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -92,7 +92,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  // Imaging requests (M12 worklists/requests): the request, its procedure and lifecycle state; read only when the tab is open.
  type ImgReq={id:string;patientId:string;study:string;at:string;state:string};
  const imgReq=useJsonRead<ImgReq[]>(tab==="imgRequests"?"/api/imaging/proxy/worklists/requests":null,b=>{const l=Array.isArray(b)?b:b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)?(b as {items:unknown[]}).items:null;
-  return l?(l as Record<string,unknown>[]).filter(x=>x&&WUUID.test(String(x.request_id))&&WUUID.test(String(x.patient_id))).map(x=>({id:String(x.request_id),patientId:String(x.patient_id).toLowerCase(),study:String(x.procedure_display??x.procedure_code??"—"),at:String(x.created_at??""),state:String(x.lifecycle_state??"")})):null;});
+  return l?(l as Record<string,unknown>[]).map(x=>camelKeys(x) as Record<string,unknown>).filter(x=>x&&WUUID.test(String(x.requestId))&&WUUID.test(String(x.patientId))).map(x=>({id:String(x.requestId),patientId:String(x.patientId).toLowerCase(),study:String(x.procedureDisplay??x.procedureCode??"—"),at:String(x.createdAt??""),state:String(x.lifecycleState??"")})):null;});
  const waiting=useJsonRead<Waiting[]>(tab==="waiting"?"/api/lab/proxy/expected-results":null,parseWaiting);
  const who=usePatientIdentities([...(imgReq.data??[]).map(x=>x.patientId),...all.map(r=>r.patientId),...(blood.data??[]).map(b=>b.patientId),...done.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");

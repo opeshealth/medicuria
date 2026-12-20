@@ -19,7 +19,7 @@ import {useW} from "./cx/words";
 import "./price-list-print.css";
 import {printWithRelease} from "../print/print-release";
 
-const PAPERS=["A4","A4 landscape","A5","80mm"] as const;
+const PAPERS=["A4","A5","80mm"] as const;
 type Paper=(typeof PAPERS)[number];
 
 export type PriceLine={key:string;cells:string[]};
@@ -84,7 +84,7 @@ export function PriceListPrint({lang,label,title,head,lines}:{lang:"en"|"fr";lab
     </div>
     {view==="screen"
      ?<div className="mcv"><h1>{title}</h1>{table}</div>
-     :sheet(cx("pv-paper",paper==="A4 landscape"?"pv-A4":"pv-"+paper,"cx-receipt","billing-print-sheet"))}
+     :sheet(cx("pv-paper","pv-"+paper,"cx-receipt","billing-print-sheet"))}
    </div>
   </div></Dw1>,document.body)}
   {pr.node}

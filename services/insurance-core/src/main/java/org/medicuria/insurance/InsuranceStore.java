@@ -170,6 +170,11 @@ public class InsuranceStore{
   return scoped(a,()->rows("SELECT * FROM medicuria_insurance.eligibility_checks WHERE cell_id=? AND facility_id=? AND coverage_id=? ORDER BY decided_at DESC LIMIT ?",
    a.cell(),a.facility(),id(coverage),limit(lim)));
  }
+ /** The facility's eligibility answers of every cover, newest first (drawn "Eligibility history"). */
+ public List<Map<String,Object>> eligibilityAll(Actor a,int lim){
+  a.require("m20:read");
+  return scoped(a,()->rows("SELECT * FROM medicuria_insurance.eligibility_checks WHERE cell_id=? AND facility_id=? ORDER BY decided_at DESC LIMIT ?",a.cell(),a.facility(),limit(lim)));
+ }
  public List<Map<String,Object>> authorizations(Actor a,String status,int lim){
   a.require("m20:read");
   var items=list(a,"authorizations","status",status,lim,"COALESCE(response_due_at,'infinity'::timestamptz),created_at DESC");

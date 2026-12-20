@@ -36,6 +36,12 @@ public final class FacilitySettings {
    SettingSpec.codes("currency_display_names","Name shown for each currency code on screens and printouts",
     "Nom affiché pour chaque code de devise à l'écran et sur les impressions",3,Set.of(),
     "XAF","FCFA","FCFA","XOF","FCFA","FCFA"),
+   // Paper of each billing document (BillingPrintService.paperOf). Defaults follow drawing 1; documents in neither list print on A4.
+   SettingSpec.codes("print_receipt_paper_documents","Billing documents printed on the 80 mm receipt roll","Documents de facturation imprimés sur le rouleau de reçus 80 mm",16,Set.of(),
+    "P11","Payment receipt","Reçu de paiement","DOC_M19_05","Advance payment acknowledgment","Accusé de réception d'avance","DOC_M19_10","Deposit receipt","Reçu de dépôt"),
+   SettingSpec.codes("print_a5_documents","Billing documents printed on A5","Documents de facturation imprimés en A5",16,Set.of(),
+    "DOC_M19_06","Refund and credit note","Remboursement et note de crédit","DOC_M19_08","Cash payment authorization","Autorisation de paiement en espèces","DOC_M19_15","Exit pass","Bon de sortie (quitus)",
+    "DOC_M19_21","Deposit slip","Bordereau de versement","DOC_M19_22","Petty cash voucher","Bon de petite caisse","DOC_M20_01","Eligibility slip","Fiche de vérification des droits"),
    // Charge capture (ChargeCaptureWorker): each run re-reads this many minutes of already-read clinical and pharmacy activity, so a service
    // recorded late is still billed. Capture is idempotent, so a longer window only re-reads; the floor is the value fixed in code before,
    // so a hospital can widen it but never make capture miss more.
@@ -65,6 +71,23 @@ public final class FacilitySettings {
    SettingSpec.number("director_account_second_person","An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
     "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",0,0,1),
    SettingSpec.number("director_info_request_days","Days the requester has to answer the director's request for more information","Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",3,1,60),
+   // Drawing 1 (cashier, billing officer, finance manager): what the drawn pages show or ask. Read by the web pages only; defaults follow the drawing.
+   SettingSpec.number("reports_show_print_shortcuts","Reports shows a button for every document that is printed from a record (1 = yes, 0 = no)",
+    "Les rapports affichent un bouton pour chaque document imprimé à partir d'un dossier (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("tariff_basis_reference_required","A new price list item asks for the approved tariff reference (1 = yes, 0 = no)",
+    "Un nouvel article du tarif demande la référence du tarif approuvé (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("insurance_not_connected_note","The insurance pages say that the system is not connected to insurers (1 = yes, 0 = no)",
+    "Les pages d'assurance indiquent que le système n'est pas relié aux assureurs (1 = oui, 0 = non)",1,0,1),
+   // The English label is what an insurer's rule stores as its code system (a setting code cannot hold a dash).
+   SettingSpec.codes("insurance_code_systems","Code systems offered for an insurer's rule","Systèmes de codes proposés pour une règle d'assureur",40,Set.of(),
+    "ICD_10","ICD-10","CIM-10","TARIFF","Tariff","Tarif","NONE","None","Aucun"),
+   // Drawn "Cancel" acts at once; 1 replaces it by a request that a second person decides on Approvals.
+   SettingSpec.number("invoice_cancellation_needs_request","Cancelling an invoice is a request that a second person decides (1 = yes, 0 = no)",
+    "L'annulation d'une facture est une demande qu'une seconde personne décide (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("ledger_show_official_layout","Ledger statements also show the official SYSCOHADA lines and the VAT position (1 = yes, 0 = no)",
+    "Les états du grand livre affichent aussi les lignes officielles SYSCOHADA et la situation de TVA (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.choice("stock_requests_menu","Stock requests in the cashier, billing and finance menu","Demandes de stock dans le menu de la caisse, de la facturation et des finances",
+    "HIDDEN","HIDDEN","SHOWN"),
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
@@ -85,6 +108,15 @@ public final class FacilitySettings {
    // payable SYSCOHADA 4011); paying then settles the payable. 0 keeps the legacy single posting at payment.
    SettingSpec.number("expense_accrual_on_approve","Recognise a supplier bill in the books when it is approved, not only when paid (1 = yes, 0 = no)",
     "Constater une facture fournisseur dans les livres dès son approbation, et pas seulement au paiement (1 = oui, 0 = non)",1,0,1),
+   // Supplier bills (ExpenseService, V1280): VAT rate, own VAT on a bill, and which bills a cashier sees. Reconciliations (LedgerReportService, V1281).
+   SettingSpec.number("expense_vat_rate_bp","VAT rate of supplier bills, in hundredths of a percent (1925 = 19.25%)",
+    "Taux de TVA des factures fournisseurs, en centièmes de pour cent (1925 = 19,25 %)",1925,0,10000),
+   SettingSpec.number("expense_allow_custom_vat","Allow a supplier bill to carry its own VAT (1 = yes, 0 = no)",
+    "Autoriser une TVA propre à la facture fournisseur (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.choice("expense_cashier_can_list","Supplier bills a cashier can see: all, only their own, or none",
+    "Factures fournisseurs visibles par un caissier : toutes, seulement les siennes, ou aucune","ALL","ALL","OWN","NONE"),
+   SettingSpec.number("reconciliation_statement_at_start","Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed)",
+    "Demander le solde du relevé au début du rapprochement (1 = oui, 0 = à la clôture)",0,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
@@ -97,6 +129,13 @@ public final class FacilitySettings {
    // Drawn cashier "Discount": the coded reason chosen with what supports it (Social case, Hospital staff, Billing error, Other, as drawn).
    SettingSpec.codes("discount_reasons","Reasons offered for a discount","Motifs proposés pour une remise",24,Set.of("OTHER"),
     "SOCIAL_CASE","Social case","Cas social","HOSPITAL_STAFF","Hospital staff","Personnel de l'hôpital","BILLING_ERROR","Billing error","Erreur de facturation","OTHER","Other","Autre"),
+   // Drawn "Credit or exemption": no limit and no end date are asked; the balance and the default number of days are sent. 1 asks both.
+   SettingSpec.number("coverage_ask_limit_and_end_date","Ask for a limit and an end date when credit or exemption is requested at the cashier desk (1 = yes, 0 = no)",
+    "Demander un plafond et une date de fin pour un crédit ou une exonération à la caisse (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("coverage_default_days","Days a credit or exemption asked at the cashier desk stays valid when no end date is asked",
+    "Jours de validité d'un crédit ou d'une exonération demandé à la caisse sans date de fin",30,1,366),
+   SettingSpec.number("shift_show_move_money","Show Move money on My shift as well as in the ledger (1 = yes, 0 = no)",
+    "Afficher Virement interne sur Mon poste en plus du grand livre (1 = oui, 0 = non)",0,0,1),
    // Drawn "Move money" fee: the ledger account (SYSCOHADA 631 "Frais bancaires" ships) that takes a bank or mobile-money fee charged on a transfer.
    SettingSpec.number("bank_charges_account","Ledger account number that takes bank and mobile-money fees on a transfer",
     "Numéro du compte qui reçoit les frais bancaires et de mobile money d'un transfert",631,1,99_999_999),

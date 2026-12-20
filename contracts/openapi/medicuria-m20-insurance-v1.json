@@ -1799,6 +1799,43 @@
    }
   },
   "/api/v1/insurance/eligibility": {
+   "get": {
+    "operationId": "InsuranceApi_get_eligibility",
+    "tags": [
+     "InsuranceApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "InsuranceApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field names; response bodies are JSON documented by the Java service",
+    "x-java-service-method": "store.eligibilityAll",
+    "x-required-permission": "m20:read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The facility's eligibility answers of every cover, newest first (JSON array)."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     }
+    }
+   },
    "post": {
     "operationId": "InsuranceApi_post_eligibility",
     "tags": [

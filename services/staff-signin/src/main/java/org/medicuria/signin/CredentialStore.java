@@ -323,6 +323,17 @@ public final class CredentialStore {
     return pinCheck(cell, userRef, pin, now, "PIN_STEP_UP_GRANTED", "PIN_STEP_UP_DENIED", purpose);
   }
 
+  /** The account of a typed staff ID, for a PIN step-up of somebody other than the session's person (the witness of a dose). Empty when unknown or not well formed. */
+  public java.util.Optional<UUID> userRefOf(UUID cell, String typedStaffId) throws Exception {
+    var id = StaffId.normalise(typedStaffId);
+    if (id.isEmpty()) return java.util.Optional.empty();
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT user_ref FROM medicuria_signin.credentials WHERE cell_id=? AND staff_id=?")) {
+      q.setObject(1, cell);
+      q.setString(2, id.get());
+      try (var r = q.executeQuery()) { return r.next() ? java.util.Optional.ofNullable(r.getObject(1, UUID.class)) : java.util.Optional.empty(); }
+    }
+  }
+
   /** V432 hospital setting emergency_access_pin_recheck (default on). */
   public boolean emergencyAccessPinRecheck(UUID cell) throws Exception {
     try (Connection c = db.open(); var q = c.prepareStatement("SELECT emergency_access_pin_recheck FROM medicuria_signin.settings WHERE cell_id=?")) {

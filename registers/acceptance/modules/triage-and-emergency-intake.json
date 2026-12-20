@@ -587,6 +587,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): V1160 (no R1160: the R484 table grants and policies cover the column) keeps the booking reason of an appointment arrival in consultation_arrivals.booking_reason when the check-in point has no written question; it is returned as bookingReason within the caller's care scope and shown on the reception and gate arrival lists. An appointment arrival now shows the patient's registered phone, read live through org.medicuria.registration.api.PatientPhoneReads for a caller with patient:attribute-read and the patient in scope, never copied to the arrival. Contract medicuria-m03-arrival-identify-v1 1.5.0. Unit tests added for the phone rules; no PostgreSQL integration test covers V1160."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): every row of GET /api/v1/triage/facility-queue carries signedAt, the time the triage assessment was signed (the audited attestedAt, null while unsigned); contract medicuria-triage-to-consultation-v1.json 1.5.0, additive. The web BFF accepts and validates it (an older service without the field is still accepted). The nurse's Triaged today list shows that time and no longer the arrival time; without it, a dash. No migration."
     }
   ]
 }

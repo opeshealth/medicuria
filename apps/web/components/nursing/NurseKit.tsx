@@ -8,14 +8,14 @@
  * the plain tags around them. Only layout lives here: each screen passes its own real rows, words and actions.
  * Deviations from the drawing (AGENTS.md section 6) are in nurse-dw3.module.css.
  */
-import type {ReactNode} from "react";
-import {ArrowLeft,ArrowUpDown,Search,type LucideIcon} from "lucide-react";
+import {useEffect,useState,type ReactNode} from "react";
+import {ArrowLeft,ArrowUpDown,ChevronLeft,ChevronRight,Search,type LucideIcon} from "lucide-react";
 import headStyles from "./nurse-head.module.css";
 
 export type DrawnLang="en"|"fr";
 export const DRAWN_TEXT={
- en:{search:"Search this list",of:"{n} of {t}",all:"All",notYet:"Not available yet",printLater:"Printing this sheet is not available yet."},
- fr:{search:"Rechercher dans cette liste",of:"{n} sur {t}",all:"Tous",notYet:"Pas encore disponible",printLater:"L’impression de cette feuille n’est pas encore disponible."},
+ en:{search:"Search this list",of:"{n} of {t}",all:"All",previous:"Previous",next:"Next",page:"Page {p} / {n}",pages:"Pages of this list",notYet:"Not available yet",printLater:"Printing this sheet is not available yet."},
+ fr:{search:"Rechercher dans cette liste",of:"{n} sur {t}",all:"Tous",previous:"Précédent",next:"Suivant",page:"Page {p} / {n}",pages:"Pages de cette liste",notYet:"Pas encore disponible",printLater:"L’impression de cette feuille n’est pas encore disponible."},
 } as const;
 
 export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).join(" ");
@@ -87,8 +87,28 @@ export function SortHead({label,on,dir,onSort}:{label:string;on:boolean;dir:"asc
  return <th scope="col" aria-sort={on?(dir==="asc"?"ascending":"descending"):"none"}><button type="button" onClick={onSort}>{label}<ArrowUpDown aria-hidden="true"/></button></th>;
 }
 
-/** Drawn .cx-pages: the strip under every list (empty while the list fits one page). */
-export function ListFoot({children}:{children?:ReactNode}){return <div className="cx-pages">{children}</div>;}
+/** The drawn page length of every list. */
+const PAGE_ROWS=8;
+export type ListPaging={page:number;pages:number;onPage:(page:number)=>void};
+/** The rows of the page shown and what ListFoot needs to turn it. view: whatever chooses the rows (search, chip, tab); a new one starts at page 1.
+ *  A list that got shorter shows its last page, never an empty one. */
+export function usePages<R>(rows:readonly R[],view=""):{part:R[];foot:ListPaging}{
+ const [page,setPage]=useState(0);
+ useEffect(()=>{setPage(0);},[view]);
+ const pages=Math.max(1,Math.ceil(rows.length/PAGE_ROWS)),at=Math.min(page,pages-1);
+ return {part:rows.slice(at*PAGE_ROWS,at*PAGE_ROWS+PAGE_ROWS),foot:{page:at,pages,onPage:setPage}};
+}
+/** Drawn .cx-pages: the strip under every list: Previous, "Page 1 / 3" and Next (empty while the list fits one page). */
+export function ListFoot({children,lang="en",paging}:{children?:ReactNode;lang?:DrawnLang;paging?:ListPaging}){
+ const t=DRAWN_TEXT[lang];
+ if(!paging||paging.pages<2)return <div className="cx-pages">{children}</div>;
+ const {page,pages,onPage}=paging;
+ return <nav className="cx-pages" aria-label={t.pages}>{children}
+  <button type="button" className="button-secondary" disabled={page===0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/><span>{t.previous}</span></button>
+  <span role="status">{t.page.replace("{p}",String(page+1)).replace("{n}",String(pages))}</span>
+  <button type="button" className="button-secondary" disabled={page>=pages-1} onClick={()=>onPage(page+1)}><span>{t.next}</span><ChevronRight aria-hidden="true"/></button>
+ </nav>;
+}
 
 /** Drawn .cx-row.end: documents to print come before the charts. */
 export function PrintRow({children,start}:{children:ReactNode;start?:boolean}){return <div className={cx("cx-row",!start&&"end")}>{children}</div>;}

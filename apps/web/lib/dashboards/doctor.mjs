@@ -15,6 +15,7 @@ const isId=v=>typeof v==="string"&&UUID.test(v);
 const isTime=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
 const str=v=>typeof v==="string"&&v.length>0&&v.length<=200?v:null;
 const time=v=>isTime(v)?v:null;
+export const camelKeys=r=>r&&typeof r==="object"?Object.fromEntries(Object.entries(r).map(([k,v])=>[k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()),v])):r;
 const arr=(body,key)=>Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray(body[key])?body[key]:null;
 const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
 
@@ -47,8 +48,10 @@ const P={
   return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
  },
  imagingResults(body){
-  const items=arr(body,"items");if(!items)return null;
-  return items.filter(r=>r&&isId(r.request_id)&&isId(r.patient_id)).map(r=>({id:r.version_id??r.request_id,patientId:r.patient_id.toLowerCase(),procedure:str(r.procedure_display),modality:str(r.modality_code),at:time(r.verified_at),critical:r.critical_finding===true}));
+  // The imaging service (M12) answers in camelCase (requestId); earlier code read request_id, which dropped every result, critical ones too.
+  // Both spellings are read, so a result is never lost to its field names.
+  const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
+  return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
  },
  notes(body){
   const items=arr(body,"items");if(!items)return null;

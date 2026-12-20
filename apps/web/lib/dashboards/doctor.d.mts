@@ -62,3 +62,5 @@ export function shortRef(id:string|null|undefined):string;
 export function codeLabel(code:string|null|undefined,lang?:"en"|"fr"):string;
 type Text=Record<string,string>;
 export const DOCTOR_TEXT:{en:Text;fr:Text};
+/** Reads a service row whether its field names are snake_case or camelCase. */
+export declare const camelKeys:(row:unknown)=>unknown;

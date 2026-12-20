@@ -111,6 +111,23 @@ public class CashierService {
    return Map.of("shiftId",shiftId.toString(),"status","CLOSED","expectedCashMinor",expected,"countedCashMinor",counted,"varianceMinor",variance);
   });
  }
+ /**
+  * What a shift not closed yet has received, per way of paying, with the number of receipts: confirmed payments and folio deposits. Cash names its
+  * drawer; other money names none, so it is the shift owner's own takings in the drawer's currency between opening and hand-over.
+  */
+ private Map<UUID,List<Map<String,Object>>> taken(OperationWorkflow.Actor a,List<String> shifts){
+  Map<UUID,List<Map<String,Object>>> out=new HashMap<>();
+  if(shifts.isEmpty())return out;
+  for(Map<String,Object> r:core.jdbc.queryForList("SELECT s.shift_id,x.tender_code,sum(x.amount_minor) AS amount,count(*) AS receipts FROM medicuria_operations.m19_shifts s JOIN LATERAL ("+
+    "SELECT p.tender_code,p.amount_minor FROM medicuria_operations.m19_payments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.status='CONFIRMED' AND p.currency=s.currency "+
+    "AND (p.shift_id=s.shift_id OR (p.shift_id IS NULL AND p.created_by=s.cashier_id AND p.created_at>=s.opened_at AND (s.submitted_at IS NULL OR p.created_at<s.submitted_at))) "+
+    "UNION ALL SELECT d.tender_code,d.amount_minor FROM medicuria_operations.m19_folio_deposits d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.currency=s.currency "+
+    "AND (d.shift_id=s.shift_id OR (d.shift_id IS NULL AND d.received_by=s.cashier_id AND d.issued_at>=s.opened_at AND (s.submitted_at IS NULL OR d.issued_at<s.submitted_at)))) x ON true "+
+    "WHERE s.cell_id=? AND s.facility_id=? AND s.shift_id=ANY(?::uuid[]) GROUP BY s.shift_id,x.tender_code ORDER BY s.shift_id,x.tender_code",
+    a.cell(),a.facility(),shifts.toArray(String[]::new)))
+   out.computeIfAbsent((UUID)r.get("shift_id"),k->new ArrayList<>()).add(r);
+  return out;
+ }
 /** m19:read reads every shift; m19:closings_read (director overview, drawing 12-director) reads closed shifts only. */
  static void requireShiftRead(OperationWorkflow.Actor a,String status){
   if(a.permissions().contains("m19:read"))return;
@@ -122,15 +139,24 @@ public class CashierService {
   return core.scoped(a,()->{
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT shift_id AS \"shiftId\",cashier_id AS \"cashierId\",currency,opening_float_minor AS \"openingFloatMinor\",status,opened_at AS \"openedAt\","+
     "counted_cash_minor AS \"countedCashMinor\",expected_cash_minor AS \"expectedCashMinor\",variance_minor AS \"varianceMinor\",variance_reason AS \"varianceReason\",closed_at AS \"closedAt\","+
-    "submitted_at AS \"submittedAt\",version,"+
+    "submitted_at AS \"submittedAt\",closed_by AS \"closedBy\",version,"+
+    // The drawn shift number (SH-0119): the shift's place in the hospital's own sequence. Shifts are never deleted and never re-opened.
+    "'SH-'||lpad(s.shift_no::text,greatest(4,length(s.shift_no::text)),'0') AS \"shiftNumber\","+
     // Cash paid out of this drawer: refunds settled on the shift (the director's "Paid out" per closing).
     "(SELECT COALESCE(sum(f.amount_minor),0) FROM medicuria_operations.m19_refunds f WHERE f.cell_id=s.cell_id AND f.facility_id=s.facility_id AND f.shift_id=s.shift_id AND f.status='SETTLED') AS \"paidOutMinor\" "+
-    "FROM medicuria_operations.m19_shifts s WHERE s.cell_id=? AND s.facility_id=? AND (?::text IS NULL OR s.status=?) ORDER BY s.opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
+    "FROM (SELECT n.*,row_number() OVER(ORDER BY n.opened_at,n.shift_id) AS shift_no FROM medicuria_operations.m19_shifts n WHERE n.cell_id=? AND n.facility_id=?) s "+
+    "WHERE (?::text IS NULL OR s.status=?) ORDER BY s.opened_at DESC LIMIT 100",a.cell(),a.facility(),status,status);
+   Map<UUID,List<Map<String,Object>>> taken=taken(a,rows.stream().filter(r->!"CLOSED".equals(r.get("status"))).map(r->r.get("shiftId").toString()).toList());
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> r:rows){
     Map<String,Object> m=new LinkedHashMap<>(r);
     String st=(String)r.get("status");
-    if(!"CLOSED".equals(st))m.put("expectedCashMinor",expectedCash(a,(UUID)r.get("shiftId"),((Number)r.get("openingFloatMinor")).longValue()));
+    if(!"CLOSED".equals(st)){
+     m.put("expectedCashMinor",expectedCash(a,(UUID)r.get("shiftId"),((Number)r.get("openingFloatMinor")).longValue()));
+     List<Map<String,Object>> by=taken.getOrDefault((UUID)r.get("shiftId"),List.of());
+     m.put("takenByTender",by.stream().map(x->Map.of("tenderCode",x.get("tender_code"),"amountMinor",((Number)x.get("amount")).longValue())).toList());
+     m.put("receiptsCount",by.stream().mapToLong(x->((Number)x.get("receipts")).longValue()).sum());
+    }
     // What this person may do with the row, so the screen offers only the step the service will accept: the owner hands the drawer over,
     // a different person with the approval grant counts it and closes it.
     boolean mine=a.actor().equals(r.get("cashierId"));
@@ -346,8 +372,17 @@ public class CashierService {
   "FROM medicuria_operations.m19_payments p LEFT JOIN medicuria_operations.m19_payment_verifications v ON v.cell_id=p.cell_id AND v.facility_id=p.facility_id AND v.payment_id=p.payment_id ";
  public List<Map<String,Object>> payments(OperationWorkflow.Actor a,UUID invoiceId,String status){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND (?::uuid IS NULL OR p.invoice_id=?) AND (?::text IS NULL OR p.status=?) ORDER BY p.created_at DESC LIMIT 200",
-   a.cell(),a.facility(),invoiceId,invoiceId,status,status));
+  return core.scoped(a,()->{
+   List<Map<String,Object>> rows=core.jdbc.queryForList(PAYMENT_SQL+"WHERE p.cell_id=? AND p.facility_id=? AND (?::uuid IS NULL OR p.invoice_id=?) AND (?::text IS NULL OR p.status=?) ORDER BY p.created_at DESC LIMIT 200",
+    a.cell(),a.facility(),invoiceId,invoiceId,status,status);
+   // What the paid bill is for (drawn Receipts list): the categories of its lines, each with the bill's own amount, not the part this payment covered.
+   Map<UUID,List<Map<String,Object>>> categories=BillCategories.of(core,a,rows.stream().map(r->(UUID)r.get("invoiceId")).toList());
+   for(Map<String,Object> r:rows){
+    List<Map<String,Object>> of=categories.getOrDefault((UUID)r.get("invoiceId"),List.of());
+    r.put("categories",of);r.put("orderCategory",BillCategories.main(of));
+   }
+   return rows;
+  });
  }
 
  // ------------------------------------------------------------------ receipts

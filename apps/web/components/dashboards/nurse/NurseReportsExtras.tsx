@@ -2,12 +2,12 @@
 /**
  * Reports extras (3-nurse.html, Reports): the "Priority given" chart from the signed triage cases and the
  * hospital's acuity labels, the Orders and Samples charts from the medication worklist and the laboratory
- * orders, and the shift report print/export. Printing uses the universal letterhead sheet (NursePrintSheet);
- * export is a CSV of the same figures the dashboard already counted — nothing is fetched for the export
+ * orders, and the shift report print/export. Printing uses the universal letterhead sheet (NurseSheetButton);
+ * export is a spreadsheet file of the same figures the dashboard already counted — nothing is fetched for the export
  * that is not already on the page, and a figure with no read behind it stays "—".
  */
 import {useEffect,useMemo,useState} from "react";
-import {FileSpreadsheet,Printer} from "lucide-react";
+import {FileSpreadsheet} from "lucide-react";
 import {medicationCall} from "../../../lib/medication/client";
 import {bff} from "../../../lib/clinical-bff";
 import {nursingCall} from "../../../lib/nursing/client";
@@ -15,7 +15,10 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {useSignedCases} from "../../triage/SignedPatients";
 import {Bars,Ring,type ChartRow} from "./NurseCharts";
 import {ChartCard} from "../../nursing/NurseKit";
-import {useNurseSheet} from "../../nursing/NursePrintSheet";
+import {NurseSheetButton} from "../../nursing/NursePrintSheet";
+import {downloadCsv,type Sheet} from "../office/ReceptionOutputs";
+import {workflowText} from "../office/ReceptionWorkflows";
+import {facilityToday} from "../../../lib/facility-profile";
 import {MORE_TEXT} from "./NurseMorePages";
 
 type Lang="en"|"fr";
@@ -76,28 +79,28 @@ export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty}:{lang:
  </>;
 }
 
-export type ShiftRow={label:string;value:string|number};
-/** Print shift report (letterhead sheet) and Export to Excel (CSV of the same rows), from figures already counted. */
+/** The figures of the drawn "Shift nursing report", in the drawn order, with their words in both languages. */
+const SHIFT_TEXT={
+ en:{title:"Shift nursing report",figure:"Figure",value:"Value",nurse:"Nurse",head:"Head of department",
+  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent"},
+ fr:{title:"Rapport de service infirmier",figure:"Indicateur",value:"Valeur",nurse:"Infirmier(ère)",head:"Chef de service",
+  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés"},
+} as const;
+export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples";
+/** figure: one of the drawn figures, named here in the language of the paper. A row without one keeps the words the page gives it. */
+export type ShiftRow={figure?:ShiftFigure;label?:string;value:string|number};
+/** Print shift report (the letterhead sheet with its two signature lines) and Export to Excel (the same rows), from figures already counted. */
 export function ShiftReportActions({lang,rows}:{lang:Lang;rows:ShiftRow[]}){
  const w=MORE_TEXT[lang];
- const sheet=useNurseSheet(lang);
  const [msg,setMsg]=useState("");
- const exported=()=>{
-  const cell=(v:string|number)=>{const s=String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
-  const csv=[["label","value"],...rows.map(r=>[r.label,String(r.value)])].map(r=>r.map(cell).join(",")).join("\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download="shift-report.csv";document.body.append(a);a.click();a.remove();
-  URL.revokeObjectURL(url);
-  setMsg(w.exportExcel);
- };
- return <span>
-  <button type="button" className="button-secondary" onClick={()=>sheet.print(w.reports)} data-nurse-shift-print="">
-   <Printer aria-hidden="true"/>{w.printShift}</button>{" "}
-  <button type="button" className="button-secondary" onClick={exported} data-nurse-shift-export="">
+ const make=(l:Lang):Sheet=>{const x=SHIFT_TEXT[l];return {title:x.title,file:"shift-report-"+facilityToday(),head:[x.figure,x.value],signs:[x.nurse,x.head],
+  rows:rows.map(r=>[r.figure?x[r.figure]:r.label??"—",String(r.value)])};};
+ return <>
+  <NurseSheetButton label={w.printShift} make={make} lang={lang} doc="nurse-shift-report" documentRef={"nurse-shift-report-"+facilityToday()} primary/>
+  <button type="button" className="button-secondary" onClick={()=>{downloadCsv(make(lang));setMsg(workflowText(lang).exported);}} data-nurse-shift-export="">
    <FileSpreadsheet aria-hidden="true"/>{w.exportExcel}</button>
   <span role="status" aria-live="polite" className="visually-hidden">{msg}</span>
-  {sheet.sheet(w.reports,<table><tbody>{rows.map(r=><tr key={r.label}><th scope="row">{r.label}</th><td>{r.value}</td></tr>)}</tbody></table>)}
- </span>;
+ </>;
 }
 
 /** 3-nurse.html Reports > Ward "Care plans": the facility's care plans counted by status (GET care-plan-counts, counts only). A failed read says so. */
@@ -192,7 +195,7 @@ export function DosesByRouteChart({lang,rows,failed,empty}:{lang:Lang;rows:Chart
 }
 
 const FLUID_TEXT={en:{title:"Fluids in, mL",none:"No fluid intake recorded on this day.",total:"Total in",out:"out",balance:"balance"},
- fr:{title:"Apports hydriques, mL",none:"Aucun apport hydrique enregistré ce jour.",total:"Total des apports",out:"sorties",balance:"bilan"}} as const;
+ fr:{title:"Entrées de liquides, mL",none:"Aucun apport hydrique enregistré ce jour.",total:"Total des apports",out:"sorties",balance:"bilan"}} as const;
 export const fluidText=(lang:Lang)=>FLUID_TEXT[lang];
 type FluidDay={inMl:number;outMl:number;rows:ChartRow[]};
 /**

@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.4.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.5.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -946,6 +946,7 @@ This operation takes no body.
 | `items[].priorityCode` | yes | text or null | The priority a clinician set; null until then. |
 | `items[].consultationPoint` | yes | text or null | The destination recorded at handover (a consultation point code or free text); null until then. |
 | `items[].arrivalChannel` | no | one of `WALK_IN`, `AMBULANCE`, `APPOINTMENT`, `REFERRAL`, `TRANSFER`, `null` | How the patient arrived (intake arrival channel); null when not recorded. |
+| `items[].signedAt` | no | text (date-time) or null | When the triage assessment was signed; null while it is not signed. |
 | `truncated` | yes | true or false | True when a limit was reached and the list is not complete. |
 
 No other member is sent.
@@ -3004,6 +3005,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.5.0
+
+Additive: every TriageQueueItem carries signedAt, the time the triage assessment was signed (null while it is not signed), so a list of signed patients shows the time of triage and not the time of arrival; no member and no problem code was removed.
 
 ### Version 1.4.0
 

@@ -25,9 +25,9 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
  const ph=(id:string)=>src[id]?.phase??"loading";
  const payments=rows(src.payments)??[],confirmed=payments.filter(p=>p.status==="CONFIRMED");
  const paidToday=confirmed.filter(p=>isToday(p.createdAt,zone,today)),toCheck=payments.filter(p=>p.status==="UNKNOWN_PENDING_LOOKUP").length;
- const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[];
- const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r}))];
- const patientName=usePatientNames(discounts.slice(0,6).map(r=>str(r.patientRef)));
+ const refunds=rows(src.refunds)??[],discounts=rows(src.discounts)??[],coverages=rows(src.coverages)??[];
+ const waiting=[...refunds.map(r=>({kind:"refund" as const,r})),...discounts.map(r=>({kind:"discount" as const,r})),...coverages.map(r=>({kind:"coverage" as const,r}))];
+ const patientName=usePatientNames([...discounts.slice(0,6),...coverages.slice(0,6)].map(r=>str(r.patientRef)));
  const debt=rows(src.debt)??[];
  const bills=rows(src.expenses)??[],overdue=bills.filter(e=>str(e.dueDate)&&str(e.dueDate)<todayDay);
  const recs=(rows(src.reconciliations)??[]).filter(r=>r.status!=="CLOSED");
@@ -63,6 +63,8 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
     {joined(src.refunds,src.discounts)==="ready"&&<Rows caption={t.decision} empty={t.allDone} cols={[{key:"r",label:t.request},{key:"p",label:t.patient},{key:"a",label:t.amount},{key:"b",label:t.askedBy}]}
      rows={waiting.slice(0,6).map(({kind,r})=>kind==="refund"?{key:"r"+str(r.refundId),cells:[<span key="r"><b>{t.refund}</b><small>{str(r.refundId).slice(0,8).toUpperCase()}</small></span>,<span key="p">—</span>,
        <b key="a">{money.one(r.amountMinor,r.currency)}</b>,<span key="b">{asker(r.requestedBy)}</span>]}
+      :kind==="coverage"?{key:"c"+str(r.coverageId),cells:[<span key="r"><b>{r.kind==="EXEMPTION"?t.exemption:t.credit}</b><small>{str(r.coverageId).slice(0,8).toUpperCase()}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
+       <b key="a">{r.limitMinor==null?"—":money.one(r.limitMinor,r.currency)}</b>,<span key="b">—</span>]}
       :{key:"d"+str(r.chargeId),cells:[<span key="r"><b>{t.discount}</b><small>{str(r.chargeCode)}</small></span>,<span key="p">{patientName(str(r.patientRef))}</span>,
        <b key="a">{money.one(r.discountRequestedMinor,r.currency)}</b>,<span key="b">—</span>]})}/>}
    </Card>

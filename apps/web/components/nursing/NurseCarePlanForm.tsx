@@ -54,7 +54,7 @@ export const CARE_PLAN_TEXT={
   chooseReason:"Choisir un motif",reason:"Motif",draftWaits:"Un brouillon attend une seconde infirmière : « Approuver et publier » est pour elle, pas pour l’auteur du plan.",
   anotherNurse:"Une autre infirmière doit approuver",saved:"Enregistré.",refused:"Non enregistré : ",loading:"Chargement…",failed:"Les plans de soins n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a aucun.",
   none:"Aucun plan de soins pour l’instant.",retry:"Réessayer",eProblem:"Écrivez le problème",saving:"Enregistrement…",
-  states:{DRAFT:"Brouillon",REVISED:"À réviser",ACTIVE:"Publié",COMPLETED:"Terminé",CANCELLED:"Annulé"}},
+  states:{DRAFT:"Brouillon",REVISED:"À relire",ACTIVE:"Publié",COMPLETED:"Terminé",CANCELLED:"Annulé"}},
 } as const;
 
 /** The M10 care-plan content from the drawn fields. One goal / one action per line. */

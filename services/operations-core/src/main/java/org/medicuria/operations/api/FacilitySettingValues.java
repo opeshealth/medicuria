@@ -18,4 +18,8 @@ public final class FacilitySettingValues {
  public static java.util.Set<String> codes(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   return FacilitySettings.codes(jdbc,cell,facility,module,key);
  }
+ /** The stored value of a setting, or null when the hospital has not stored one. Call inside the scoped transaction that uses it. */
+ public static Object stored(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  return FacilitySettings.stored(jdbc,cell,facility,module,key);
+ }
 }

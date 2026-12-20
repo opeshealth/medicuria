@@ -12,6 +12,16 @@ type VerifyResult = {
   found?: boolean;
   documentId?: string;
   docNumber?: string;
+  /** The receipt or invoice number printed on the paper. */
+  documentNumber?: string;
+  /** Where the receipt or invoice stands now: PAID, REFUND_REQUESTED, REFUND_APPROVED, REFUNDED, ISSUED, SETTLED, DISPUTED or CANCELLED. */
+  recordState?: string;
+  patientRef?: string;
+  patientName?: string;
+  amountMinor?: number;
+  currency?: string;
+  /** Other documents that carry the same number (receipts and invoices are numbered separately). */
+  alternatives?: {docCode?: string; documentNumber?: string; lookup?: string}[];
   docCode?: string;
   generatedAt?: string;
   issuedAt?: string;
@@ -97,7 +107,8 @@ export function parseQrPayload(raw: string): {doc: string; sig: string} {
   try {
     const u = txt.startsWith("http") ? new URL(txt) : new URL(txt, "https://medicuria.local");
     const doc = (u.searchParams.get("doc") || "").trim();
-    const sig = (u.searchParams.get("sig") || "").trim();
+    // Copies printed before 20 December 2026 carry the verification code as "code"; later ones as "sig".
+    const sig = (u.searchParams.get("sig") || u.searchParams.get("code") || "").trim();
     if (doc) return {doc: doc.toUpperCase(), sig: sig.toUpperCase()};
   } catch {
     /* fallback below */
@@ -109,15 +120,23 @@ export function parseQrPayload(raw: string): {doc: string; sig: string} {
   return {doc: txt.toUpperCase(), sig: ""};
 }
 
-/** The service's answer in the shape this panel shows: document number = stored copy id, verification code = first 16 digest characters. */
+/** The service's answer in the shape this panel shows: document number = the printed receipt or invoice number (the stored copy id when it has none),
+ * verification code = first 16 digest characters. A stored copy listed without a status is on record, never "not found". */
 export function normalizeVerify(raw: VerifyResult | null | undefined): VerifyResult | null {
   if (!raw || typeof raw !== "object") return null;
-  const status = raw.status === "MISMATCH" ? "SIGNATURE_MISMATCH" : String(raw.status ?? "NOT_FOUND");
+  const status = raw.status === "MISMATCH" ? "SIGNATURE_MISMATCH" : String(raw.status ?? (raw.documentId ? "FOUND" : "NOT_FOUND"));
   return {
     status,
     found: status !== "NOT_FOUND",
-    docNumber: String(raw.documentId ?? raw.docNumber ?? ""),
+    documentId: raw.documentId,
+    docNumber: String(raw.documentNumber ?? raw.documentId ?? raw.docNumber ?? ""),
     docCode: raw.docCode,
+    recordState: raw.recordState,
+    patientRef: raw.patientRef,
+    patientName: raw.patientName,
+    amountMinor: raw.amountMinor,
+    currency: raw.currency,
+    alternatives: raw.alternatives,
     issuedAt: raw.generatedAt ?? raw.issuedAt,
     copyNo: raw.copyNo,
     duplicate: raw.duplicate,
@@ -492,7 +511,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
               </thead>
               <tbody>
                 {recent.map((d) => (
-                  <tr key={d.docNumber}>
+                  <tr key={d.documentId ?? d.docNumber}>
                     <td data-primary><b>{d.docNumber}</b></td>
                     <td>{docName(d.docCode)}</td>
                     <td className={styles.monoCode}><code>{d.signature}</code></td>
@@ -501,9 +520,10 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
                         type="button"
                         className={`${styles.btn} ${styles.btnSecondary}`}
                         onClick={() => {
-                          setDocInput(String(d.docNumber));
+                          const id = String(d.documentId ?? d.docNumber);
+                          setDocInput(id);
                           setSigInput(String(d.signature));
-                          void runVerify(String(d.docNumber), String(d.signature));
+                          void runVerify(id, String(d.signature));
                         }}
                       >
                         <Search aria-hidden="true" />

@@ -119,6 +119,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
    try{if(reception.read(s,()->source(s,false))>0)work=true;}
    catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",ReceptionArrivalCharges.CURSOR,e.getClass().getSimpleName());}
   }
+  // The emergency mark of each arrival, for the cashier's list (V1279). Read at both charge points; it never charges anything.
+  try{if(reception.marks(s,()->source(s,false))>0)work=true;}
+  catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",ReceptionArrivalCharges.MARKS,e.getClass().getSimpleName());}
   // The source not in force keeps its cursor at now, so switching the setting later never charges the visits the other point already charged.
   try{skipTo(s,atReception?ConsultationFeeService.KIND:ReceptionArrivalCharges.CURSOR);}
   catch(RuntimeException e){LOG.error("m19 capture cursor of the unused charge point not moved: {}",e.getClass().getSimpleName());}

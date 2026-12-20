@@ -4,19 +4,22 @@
  * for the chosen one, the receipt itself, then its steps: Ask for a refund (amount, why) -> a supervisor decides on Approvals (never the
  * person who asked: the service refuses it) -> Pay back (reference) -> Print credit note / cash pay-out slip. Receipts are never edited.
  */
-import {useState} from "react";
+import {useMemo,useState} from "react";
+import qrcode from "qrcode-generator";
 import {Banknote,Checks,FileMinus,FileText,Printer,Receipt,Send,Undo2} from "./icons";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {journalItems,journalLines} from "../../../lib/billing-and-cashier/journal";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useBilling,useBillingFlow} from "../ui";
-import type {PrintedDoc} from "../PrintPreview";
 import {Actions,Btn,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isToday,listOf,numv,str,useFmt,useGet,useTenders} from "./data";
-import type {Row as R} from "./data";
+import {CAT_ICON,CATS,isToday,listOf,numv,shareByCategory,str,useFmt,useGet,useTenders} from "./data";
+import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
-import {Preview} from "./Preview";
+import {Brand,Items} from "./Paper";
+import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
 import {useW} from "./words";
 
@@ -28,6 +31,9 @@ export function receiptState(p:R,refunds:R[]){
  return str(r.status)==="REQUESTED"?"Refund requested":str(r.status)==="APPROVED"?"Refund approved":str(r.status)==="SETTLED"?"Refunded":"Paid";
 }
 
+/** What a receipt paid for, by drawn category: its amount shared over the categories of the bill it paid; empty when the read gives none. */
+const catsOf=(p:R):[Cat,number][]=>shareByCategory(p.categories,numv(p.amountMinor));
+
 export function ReceiptsRefunds(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const tenders=useTenders();const toast=useToast();
  const [tick,setTick]=useState(0);
@@ -35,40 +41,54 @@ export function ReceiptsRefunds(){
  const refunds=useGet<R[]>("refunds",undefined,[tick]);
  const [sel,setSel]=useState<string|null>(flow.carry.paymentId??null);const [open,setOpen]=useState<string|null>(null);
  const rows=listOf(pays.data);const rf=listOf(refunds.data);
+ const names=usePatientNames(rows.map(p=>str(p.patientRef)));
+ const nameOf=(p:R)=>str(p.patientName)||(p.patientRef?names(p.patientRef):"");
  const cols:Col<R>[]=[
-  {t:w("Receipt"),f:p=><><b>{str(p.receiptNumber)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>str(p.receiptNumber)},
-  {t:w("Patient"),f:p=>str(p.patientName)?<Who n={str(p.patientName)}/>:"—",sort:p=>str(p.patientName)},
-  {t:w("Category"),f:p=>"—"},
+  {t:w("Receipt"),f:p=><><b>{str(p.receiptNumber)||"—"}</b><small>{f.day(p.createdAt)} {f.time(p.createdAt)}</small></>,sort:p=>numv(p.receiptNumber)},
+  {t:w("Patient"),f:p=>nameOf(p)?<Who n={nameOf(p)}/>:"—",sort:nameOf},
+  {t:w("Category"),f:p=>{const k=catsOf(p);return k.length?<>{k.map(([c])=><span key={c} className="cx-cat">{CAT_ICON[c]}{w(c)}</span>)}</>:"—";}},
   {t:w("How"),f:p=><>{tenders.name(p.tenderCode)}{p.verified===false&&<small>{w("Not yet checked")}</small>}</>,sort:p=>str(p.tenderCode)},
   {t:w("Amount"),num:true,f:p=><b>{f.money(p.amountMinor,p.currency)}</b>,sort:p=>numv(p.amountMinor)},
   {t:w("State"),f:p=><Badge s={receiptState(p,rf)}/>}];
  return <Page>
   <Head icon={<Receipt/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
   {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
-  <List label={w("Receipts & refunds")} rows={rows} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+str(p.patientName)}
-   chips={[{key:"Consultation",label:w("Consultation")},{key:"Laboratory",label:w("Laboratory")},{key:"Imaging",label:w("Imaging")},{key:"Pharmacy",label:w("Pharmacy")},{key:"Procedures",label:w("Procedures")},{key:"Ward",label:w("Ward")},{key:"Theatre",label:w("Theatre")},{key:"Maternity",label:w("Maternity")}]}
-   chipOf={()=>[]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
-   panel={p=><ReceiptPanel key={str(p.paymentId)} p={p} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
+  <List label={w("Receipts & refunds")} rows={rows} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+str(p.externalRef)+" "+nameOf(p)}
+   chips={CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)}))} chipIcons={CAT_ICON}
+   chipOf={p=>catsOf(p).map(c=>c[0])} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} empty={w("No receipts")}
+   panel={p=><ReceiptPanel key={str(p.paymentId)} p={p} name={nameOf(p)} refund={rf.find(x=>str(x.paymentId)===str(p.paymentId)&&str(x.status)!=="REJECTED")} state={receiptState(p,rf)} open={open} setOpen={setOpen}
     done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <ReceiptCharts rows={rows}/>
   {toast.node}
  </Page>;
 }
-/** INSIGHT["Receipts & refunds"]: today's receipts by way of paying; by category waits for the service category on a payment. */
+/** INSIGHT["Receipts & refunds"]: today's receipts by way of paying, and by category when the payment read gives what was paid for. */
 function ReceiptCharts({rows}:{rows:R[]}){
  const w=useW();const f=useFmt();const tenders=useTenders();
  const today=rows.filter(p=>isToday(p.createdAt));const cur=str(today[0]?.currency);
  const ways=Object.entries(today.filter(p=>str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{const k=tenders.name(p.tenderCode);m[k]=(m[k]??0)+numv(p.amountMinor);return m;},{}));
+ const cats=Object.entries(rows.filter(p=>!cur||str(p.currency)===cur).reduce<Record<string,number>>((m,p)=>{for(const [c,v] of catsOf(p))m[w(c)]=(m[w(c)]??0)+v;return m;},{})).sort((a,b)=>b[1]-a[1]);
+ const catCur=cur||str(rows[0]?.currency);
  return <Grid2 insight><Chart title={w("By way of paying")} sub={w("Today")}><Donut rows={ways} label={w("Receipts by way of paying")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
-  <Chart title={w("By category")} sub={w("What was paid for")}><HBars rows={[]} fmt={String} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>;
+  <Chart title={w("By category")} sub={w("What was paid for")}><HBars rows={cats} fmt={n=>f.money(n,catCur)} none={w("Not available yet: payments do not carry the service they paid for.")}/></Chart></Grid2>;
 }
 
-function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,lang,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
- const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};
- const [doc,setDoc]=useState<{d:PrintedDoc;title:string}|null>(null);const [err,setErr]=useState("");
+/** The drawn QR code of the receipt: the address of the document check with this receipt's number ("RC-" says it is a receipt, not an invoice). */
+function ReceiptQr({no}:{no:string}){
+ const src=useMemo(()=>{try{const q=qrcode(0,"M");q.addData(window.location.origin+"/verify?doc=RC-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no]);
+ return src?<img src={src} width={84} height={84} alt={"QR RC-"+no}/>:null;
+}
+
+function ReceiptPanel({p,name,refund,state,open,setOpen,done}:{p:R;name:string;refund?:R;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
+ const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
+ const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();
+ // The items are those of the bill this receipt paid; the entry is the payment's own journal in the ledger.
+ const inv=useGet<R>(p.invoiceId?"invoices/"+str(p.invoiceId):null);const lines=listOf(inv.data?.lines);
+ const jr=useGet<unknown>("ledger/journals",{kind:"PAYMENT",sourceId:str(p.paymentId)});const entry=journalItems(jr.data).flatMap(j=>journalLines(j.lines));
+ const coa=listOf(useGet<R[]>("config/ledger-accounts").data);const acct=(code:string)=>[code,str(coa.find(a=>str(a.code)===code)?.name)].filter(Boolean).join(" ");
+ const pr=usePrint();const [err,setErr]=useState("");
  const cur=str(p.currency);const dec=decimalsFor(digits,cur);
- const print=async(path:string,title:string)=>{setErr("");const res=await call<PrintedDoc>("POST",path,{body:{locale:lang}});if(!res.ok){setErr(refusal(w,res.code));return;}setDoc({d:res.data,title});};
+ const print=async(path:string,title:string)=>{setErr("");const e=await pr.print(path,title);if(e)setErr(refusal(w,e));};
  const ask:Act={id:"refund",label:w("Ask for a refund"),icon:<Undo2 aria-hidden="true"/>,disabled:flow.can("m19:refund_request")?undefined:w("Your job does not ask for refunds."),
   form:{title:w("Ask for a refund"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
    fields:[{k:"amt",label:w("Amount to give back"),type:"money"},{k:"why",label:w("Why"),type:"select",options:["Service cancelled","Charged too much","Medicine returned","Other"].map(x=>({v:x,l:w(x)}))}],
@@ -80,16 +100,22 @@ function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:st
     {k:"ref",label:w("Reference or signed slip number"),type:"text"}],
    run:async v=>{if(!refund)return w("The billing service is not answering");const res=await call("POST","refunds/"+str(refund.refundId)+"/settle",{body:{settlementRef:v.ref.trim()}});if(!res.ok)return refusal(w,res.code);done(w("Saved"));return "";}}};
  const words=dec===null?"":frenchWords(Math.round(numv(r.amountMinor??p.amountMinor)/Math.pow(10,dec)));
- const fp=useFacilityProfile();const hospital=fp.values.hospitalName??"";
+ const no=str(r.receiptNumber??p.receiptNumber);
+ // The amount in words names the franc in full, as drawn; any other currency keeps the hospital's own name for it.
+ const inWords=cur==="XAF"||cur==="XOF"?"francs CFA":currencyName(cur)||cur;
+ const taxed=lines.some(l=>numv(l.taxMinor)>0);
  return <>
   <div className="rsheet cx-receipt">
-   <header className="cx-brand">{fp.values.sealBase64&&fp.values.sealMediaType?<img src={`data:${fp.values.sealMediaType};base64,${fp.values.sealBase64}`} width={56} height={56} alt=""/>:null}
-    <div><b>{hospital.toUpperCase()}</b>{fp.values.address&&<span>{fp.values.address}</span>}{fp.values.phone&&<span>Tél. {fp.values.phone}</span>}</div></header>
-   <div className="cx-doc"><b>REÇU DE CAISSE · RECEIPT</b><span>N° {str(r.receiptNumber??p.receiptNumber)}<br/>{f.day(r.issuedAt??p.createdAt)} {f.time(r.issuedAt??p.createdAt)}</span></div>
-   <div className="cx-meta"><span>Patient</span><b>{str(p.patientName)||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Facture · Invoice</span><b>{str(r.invoiceNumber)||"—"}</b></div>
+   <Brand title="REÇU DE CAISSE · RECEIPT" no={no} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
+   <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
+   {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
-   {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {currencyName(cur)||cur}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}</p>}
+   {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}{lines.length>0&&!taxed?"TVA : exonérée (soins médicaux).":""}</p>}
    {r.balanceAfterMinor!==undefined&&<p className="cx-words">Solde restant · Balance after payment: <b>{f.money(r.balanceAfterMinor,cur)}</b></p>}
+   {entry.length>0&&<table className="cx-items acc"><thead><tr><th>Écriture SYSCOHADA</th><th className="n">Débit</th><th className="n">Crédit</th></tr></thead>
+    <tbody>{entry.map((l,k)=><tr key={k}><td>{acct(l.accountCode)}</td><td className="n">{l.debitMinor?f.bare(l.debitMinor,cur):""}</td><td className="n">{l.creditMinor?f.bare(l.creditMinor,cur):""}</td></tr>)}
+     <tr className="g"><th>Total</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.debitMinor,0),cur)}</th><th className="n">{f.bare(entry.reduce((s,l)=>s+l.creditMinor,0),cur)}</th></tr></tbody></table>}
+   <div className="cx-foot">{no&&<ReceiptQr no={no}/>}<div><small>Scannez pour vérifier · Scan to verify</small><div className="sign">Cachet et signature</div></div></div>
    <p className="c"><small>Conservez ce reçu · Keep this receipt. Merci.</small></p>
    {state!=="Paid"&&<div className="stamp">{w(state)}</div>}
   </div>
@@ -102,6 +128,6 @@ function ReceiptPanel({p,refund,state,open,setOpen,done}:{p:R;refund?:R;state:st
    {p.verified===false&&flow.can("m19:shift_approve")&&<Btn label={w("Supervisor: payment checked")} icon={<Checks aria-hidden="true"/>} onClick={()=>void call("POST","payments/"+str(p.paymentId)+"/verification",{body:{evidenceRef:str(p.externalRef)}}).then(x=>x.ok?done(w("Saved")):setErr(refusal(w,x.code)))}/>}
   </Row>
   {err&&<div role="alert" className="cx-note urg">{err}</div>}
-  <Preview doc={doc?.d??null} title={doc?.title??""} onClose={()=>setDoc(null)}/>
+  {pr.node}
  </>;
 }

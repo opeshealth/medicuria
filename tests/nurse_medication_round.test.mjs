@@ -1,4 +1,4 @@
-// Nurse Medication round as drawn (3-nurse.html, <DOSE>). Screen only: the bedside witness PIN backend is not built yet.
+// Nurse Medication round as drawn (3-nurse.html, <DOSE>): every drawn field is sent, and the witness PIN goes once to the web server.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -9,13 +9,18 @@ const CSS=read("apps/web/components/nursing/nurse-medication-round.module.css");
 const I18N=read("apps/web/components/nursing/nurse-medication-round-i18n.ts");
 const PAGE=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
 
-test("screen: drawn round in English and French; the witness PIN is not connected and never sent",()=>{
+test("screen: drawn round in English and French; every field is sent; the witness PIN is read once and never kept",()=>{
  assert.match(SRC,/id="mr-wpin" ref=\{pinRef\} type="password"[^>]*autoComplete="off"/);
  assert.doesNotMatch(SRC,/useState[^;]*[Pp]in/,"no PIN in React state");
  assert.doesNotMatch(SRC,/localStorage|sessionStorage|indexedDB|offline-queue|enqueue/);
- assert.doesNotMatch(SRC,/witnessBedside|pinRef\.current\?\.value/,"the PIN is never read or sent (no backend yet)");
- assert.match(SRC,/clearPin\(\);\r?\n  toast\(t\("pinNot"\)\);\r?\n  return null;/,"no attestation from the witness's own list: nothing is recorded");
- assert.match(SRC,/"checkWitness\/"\+c\.checkId/,"Give uses only the existing real witness path");
+ assert.equal(SRC.split("pinRef.current?.value").length,2,"the PIN is read in one place");
+ assert.match(SRC,/const pin=pinRef\.current\?\.value\?\?"";clearPin\(\);/,"the field is cleared as soon as the PIN is read");
+ assert.match(SRC,/"witnessPin",d\.doseId,\{[^}]*staffId\},\{secret:\{pin\},quiet:true\}/,"the PIN travels as a secret, outside the command key");
+ assert.match(SRC,/if\(!pick\.data\?\.bedsideWitnessPin\)\{clearPin\(\);toast\(t\("ownList"\)\);return null;\}/,"policy without the bedside PIN: only the witness's own list");
+ assert.match(SRC,/"checkWitness\/"\+c\.checkId/,"an attestation from the witness's own list is used first");
+ for(const f of ["batchNumber:","productExpiry:","rate:","painScore:","wastedAmount:","comment:","details:","reviewAt:","lateReasonCode:"])assert.ok(SRC.slice(SRC.indexOf('send("administer"'),SRC.indexOf("const addNote=")).includes(f),f);
+ assert.match(SRC,/entryMode:isLate\(d\)\?"LATE":"REALTIME"/,"a late reason goes with a late entry");
+ assert.doesNotMatch(I18N,/\((?:not drawn|non dessinée?)\)/,"no builders' notes in the labels");
  assert.ok(MED_ROUND_TEXT.en.notConnected==="Not connected to the hospital system yet: nothing was saved.");
  assert.ok(MED_ROUND_TEXT.fr.notConnected==="Pas encore relié au système de l'hôpital : rien n'a été enregistré.");
  assert.doesNotMatch(SRC,/ disabled[ >]| disabled:true/,"every drawn control is on");

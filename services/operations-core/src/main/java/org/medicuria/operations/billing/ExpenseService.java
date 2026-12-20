@@ -12,17 +12,20 @@ import org.medicuria.operations.domain.OperationWorkflow;
  * Vendor bills and operating expenses (V506). DRAFT (recorded, m19:post) -> APPROVED (a different person, m19:refund_approve: the same money-out
  * approval as refunds) -> PAID (m19:cashier). Paying posts one balanced journal through {@link BillingCore#post}: Dr the EXPENSE account of the
  * bill for its total (net + tax), Cr the ledger account of the tender used. All reads and writes are scoped to the caller's cell and facility.
+ * The VAT of a bill (V1280) is the hospital's rate, exempt, or the bill's own where the hospital allows it; the rule used is stamped on the bill.
  */
 @Service
 public class ExpenseService {
- static final Set<String> STATUSES=Set.of("DRAFT","APPROVED","PAID");
+ static final Set<String> STATUSES=Set.of("DRAFT","APPROVED","PAID"),VAT_MODES=Set.of("STANDARD","EXEMPT","CUSTOM");
+ /** Governed M19 settings: the hospital's VAT rate in basis points, whether a bill may carry its own VAT, and which bills a cashier sees. */
+ static final String VAT_RATE="expense_vat_rate_bp",CUSTOM_VAT="expense_allow_custom_vat",CASHIER_LIST="expense_cashier_can_list";
  private final BillingCore core;
  public ExpenseService(BillingCore core){this.core=core;}
 
  static final String SELECT="SELECT e.expense_id AS \"expenseId\",e.voucher_number AS \"voucherNumber\","+
   "COALESCE(e.bill_number,'EXP-'||e.voucher_number) AS \"billNumber\",e.bill_number AS \"vendorBillNumber\",e.vendor_name AS \"vendorName\","+
   "e.category_code AS \"categoryCode\",l.name AS \"categoryName\",e.description,e.bill_date AS \"billDate\",e.due_date AS \"dueDate\","+
-  "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.currency,e.status,e.version,"+
+  "e.net_minor AS \"netMinor\",e.tax_minor AS \"taxMinor\",(e.net_minor+e.tax_minor) AS \"totalMinor\",e.vat_mode AS \"vatMode\",e.vat_rate_bp AS \"vatRateBp\",e.currency,e.status,e.version,"+
   "e.created_by AS \"createdBy\",e.created_at AS \"createdAt\",e.approved_by AS \"approvedBy\",e.approved_at AS \"approvedAt\","+
   "e.paid_by AS \"paidBy\",e.paid_at AS \"paidAt\",e.paid_tender_code AS \"paidTenderCode\",e.payment_ref AS \"paymentRef\",e.journal_id AS \"journalId\",e.accrual_journal_id AS \"accrualJournalId\",e.accrued_by AS \"accruedBy\",e.accrued_at AS \"accruedAt\","+
   "(e.created_by=?) AS \"recordedByMe\" FROM medicuria_operations.m19_expenses e "+
@@ -36,7 +39,32 @@ public class ExpenseService {
  private Map<String,Object> row(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND e.expense_id=?",a.actor(),a.cell(),a.facility(),id);
   if(r.isEmpty())throw BillingException.notFound("not_found");
-  return clean(r.getFirst());
+  return view(a,r.getFirst());
+ }
+ /**
+  * One bill as the caller sees it, with the step the service will accept from them: a person who may approve, never the one who recorded the bill,
+  * and a person who may pay once it is approved. The screen offers only that step; {@link #approve} and {@link #pay} check it again.
+  */
+ private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r){
+  Map<String,Object> m=clean(r);
+  m.put("canApprove","DRAFT".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("recordedByMe"))&&a.permissions().contains("m19:refund_approve"));
+  m.put("canPay","APPROVED".equals(m.get("status"))&&a.permissions().contains("m19:cashier"));
+  return m;
+ }
+ /**
+  * Which bills this person may read. The setting expense_cashier_can_list (ALL ships, OWN, NONE) narrows a cashier only; whoever approves bills or
+  * billing configuration reads them all. Call inside the scoped transaction.
+  */
+ private String readScope(OperationWorkflow.Actor a){return readScope(core,a);}
+ private static String readScope(BillingCore core,OperationWorkflow.Actor a){
+  Set<String> p=a.permissions();
+  if(!p.contains("m19:cashier")||p.contains("m19:refund_approve")||p.contains("m19:config_approve"))return "ALL";
+  return String.valueOf(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19",CASHIER_LIST));
+ }
+ /** Whether this person may read this bill (a row of SELECT). Call inside the scoped transaction. */
+ static boolean mayRead(BillingCore core,OperationWorkflow.Actor a,Map<String,Object> r){
+  String scope=readScope(core,a);
+  return "ALL".equals(scope)||("OWN".equals(scope)&&(Boolean.TRUE.equals(r.get("recordedByMe"))||a.actor().equals(r.get("paidBy"))));
  }
  private Map<String,Object> lock(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND expense_id=? FOR UPDATE",a.cell(),a.facility(),id);
@@ -48,7 +76,10 @@ public class ExpenseService {
   if(v!=null&&v!=((Number)r.get("version")).longValue())throw BillingException.conflict("stale_version");
  }
 
- /** GET expenses: newest first, at most 200; {@code currency} is given only when every listed bill is in one currency. */
+ /**
+  * GET expenses: newest first, at most 200; {@code currency} is given only when every listed bill is in one currency. A cashier limited to OWN gets
+  * the bills they recorded or paid; one limited to NONE is refused. {@code scope} says which of the three applied.
+  */
  public Map<String,Object> list(OperationWorkflow.Actor a,String status,int limit){
   a.require("m19:read");
   if(status!=null&&status.isBlank())status=null;
@@ -56,36 +87,74 @@ public class ExpenseService {
   if(limit<1||limit>200)throw BillingException.bad("invalid_limit");
   String st=status;
   return core.scoped(a,()->{
-   List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?::text) "+
-    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ?",a.actor(),a.cell(),a.facility(),st,st,limit).stream().map(ExpenseService::clean).toList();
+   String scope=readScope(a);
+   if("NONE".equals(scope))throw BillingException.denied("expense_list_not_allowed");
+   UUID own="OWN".equals(scope)?a.actor():null;
+   List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?::text) AND (?::uuid IS NULL OR e.created_by=?::uuid OR e.paid_by=?::uuid) "+
+    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit).stream().map(r->view(a,r)).toList();
    Set<String> cur=new TreeSet<>();for(Map<String,Object> i:items)cur.add(String.valueOf(i.get("currency")));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur.size()==1?cur.iterator().next():"");
+   out.put("scope",scope);
    out.put("items",items);
    return out;
   });
  }
- /** GET expenses/{id}. */
+ /** GET expenses/{id}: the same limit as the list, so a bill outside it answers as not found. */
  public Map<String,Object> detail(OperationWorkflow.Actor a,UUID id){
   a.require("m19:read");
-  return core.scoped(a,()->row(a,id));
+  return core.scoped(a,()->readable(a,id));
+ }
+ private Map<String,Object> readable(OperationWorkflow.Actor a,UUID id){
+  Map<String,Object> r=row(a,id);
+  if(mayRead(core,a,r))return r;
+  throw BillingException.notFound("not_found");
+ }
+
+ // ------------------------------------------------------------------ VAT of a bill (V1280)
+ /** The VAT rule stamped on a bill: mode, the rate used (null when exempt, or when the bill states an amount without a rate) and the tax. */
+ record Vat(String mode,Integer rateBp,long tax){}
+ /** Tax of a net amount at a rate in basis points, rounded half up to the smallest unit (the rule of every M19 charge). */
+ static long taxOf(long net,long rateBp){
+  try{return Math.addExact(Math.multiplyExact(net,rateBp),5000L)/10000L;}catch(ArithmeticException e){throw BillingException.bad("amount_too_large");}
  }
  /**
-  * Read for the voucher print (the caller checks m19:print). Package-level so the print helper can use it inside its own scope; it opens its own
-  * scoped transaction and fails with not_found outside the caller's cell and facility.
+  * The tax is always worked out here. STANDARD: the hospital's rate; EXEMPT: none; CUSTOM (only where the hospital allows it): the bill's own rate, or
+  * the VAT amount printed on it. An amount sent with STANDARD, EXEMPT or a rate must equal the result, so nobody saves a figure the screen did not
+  * show. Without a mode (an earlier screen) the amount says which one it is.
   */
- Map<String,Object> expenseForPrint(OperationWorkflow.Actor a,UUID id){
-  return core.scoped(a,()->row(a,id));
+ static Vat vat(String mode,Long sentTax,Integer sentRate,long net,int hospitalRate,boolean customAllowed){
+  long standard=taxOf(net,hospitalRate);
+  if(mode==null){
+   if(sentRate!=null)throw BillingException.bad("invalid_vatMode");
+   mode=sentTax==null||sentTax==0?"EXEMPT":sentTax==standard?"STANDARD":"CUSTOM";
+  }
+  if(!"CUSTOM".equals(mode)&&sentRate!=null)throw BillingException.bad("invalid_vatRateBp");
+  Vat v=switch(mode){
+   case "STANDARD"->new Vat(mode,hospitalRate,standard);
+   case "EXEMPT"->new Vat(mode,null,0);
+   default->{
+    if(!customAllowed)throw BillingException.conflict("custom_vat_not_allowed");
+    if(sentRate!=null)yield new Vat(mode,sentRate,taxOf(net,sentRate));
+    if(sentTax==null)throw BillingException.bad("invalid_taxMinor");
+    yield new Vat(mode,null,sentTax);
+   }
+  };
+  if(sentTax!=null&&sentTax!=v.tax())throw BillingException.bad("invalid_taxMinor");
+  return v;
  }
 
  /** POST expenses: records a DRAFT bill against an active EXPENSE account. */
  public Map<String,Object> record(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:post");
-  Body b=Body.of(raw,"vendorName","billNumber","categoryCode","billDate","dueDate","description","netMinor","taxMinor","currency");
+  Body b=Body.of(raw,"vendorName","billNumber","categoryCode","billDate","dueDate","description","netMinor","taxMinor","vatMode","vatRateBp","currency");
   String vendor=b.text("vendorName",160),billNo=b.optText("billNumber",60),category=b.code("categoryCode"),description=b.text("description",240),currency=b.currency("currency");
   Instant billDate=b.optInstant("billDate"),dueDate=b.optInstant("dueDate");
-  long net=b.minor("netMinor");Long tax=b.optMinor("taxMinor");long t=tax==null?0:tax;
+  long net=b.minor("netMinor");Long sentTax=b.optMinor("taxMinor");
   if(net<=0)throw BillingException.bad("invalid_netMinor");
+  String vatMode=b.optText("vatMode",8);
+  if(vatMode!=null&&!VAT_MODES.contains(vatMode))throw BillingException.bad("invalid_vatMode");
+  Integer sentRate=raw.get("vatRateBp")==null?null:b.integer("vatRateBp",0,10000);
   if(billDate!=null&&dueDate!=null&&dueDate.isBefore(billDate))throw BillingException.bad("invalid_dueDate");
   return core.command(c,BillingCore.fingerprint("expense.record","body",new TreeMap<>(raw)),()->{
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",
@@ -96,12 +165,18 @@ public class ExpenseService {
    if(!"EXPENSE".equals(type.getFirst()))throw BillingException.bad("not_an_expense_account");
    if(billNo!=null&&Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_expenses WHERE cell_id=? AND facility_id=? AND lower(vendor_name)=lower(?) AND bill_number=?)",
      Boolean.class,a.cell(),a.facility(),vendor,billNo)))throw BillingException.conflict("duplicate_vendor_bill");
+   int hospitalRate=(int)org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",VAT_RATE);
+   boolean customAllowed=org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19",CUSTOM_VAT)==1;
+   Vat v=vat(vatMode,sentTax,sentRate,net,hospitalRate,customAllowed);
    UUID id=UUID.randomUUID();
    long voucher=core.nextNumber(a,"EXPENSE");
-   core.jdbc.update("INSERT INTO medicuria_operations.m19_expenses(cell_id,facility_id,expense_id,voucher_number,vendor_name,bill_number,category_code,description,bill_date,due_date,net_minor,tax_minor,currency,created_by) "+
-    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,voucher,vendor,billNo,category,description,
-    billDate==null?null:Timestamp.from(billDate),dueDate==null?null:Timestamp.from(dueDate),net,t,currency,a.actor());
-   core.event(c,"EXPENSE",id,"RECORDED",null,"DRAFT","m19.expense.recorded",Map.of("voucherNumber",voucher,"categoryCode",category,"totalMinor",net+t,"currency",currency));
+   core.jdbc.update("INSERT INTO medicuria_operations.m19_expenses(cell_id,facility_id,expense_id,voucher_number,vendor_name,bill_number,category_code,description,bill_date,due_date,net_minor,tax_minor,vat_mode,vat_rate_bp,custom_vat_allowed,currency,created_by) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,voucher,vendor,billNo,category,description,
+    billDate==null?null:Timestamp.from(billDate),dueDate==null?null:Timestamp.from(dueDate),net,v.tax(),v.mode(),v.rateBp(),customAllowed,currency,a.actor());
+   // The VAT rule used, above all a custom one, is part of the audit record of the bill.
+   Map<String,Object> detail=new LinkedHashMap<>(Map.of("voucherNumber",voucher,"categoryCode",category,"totalMinor",net+v.tax(),"currency",currency,"taxMinor",v.tax(),"vatMode",v.mode()));
+   if(v.rateBp()!=null)detail.put("vatRateBp",v.rateBp());
+   core.event(c,"EXPENSE",id,"RECORDED",null,"DRAFT","m19.expense.recorded",detail);
    return Map.of("expense",row(a,id));
   });
  }

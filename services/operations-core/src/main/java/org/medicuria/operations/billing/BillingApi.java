@@ -153,10 +153,11 @@ public final class BillingApi {
 
  // ---- ledger reads
  @GetMapping("/ledger/cash-and-bank") public List<Map<String,Object>> cashAndBank(@AuthenticationPrincipal Jwt jwt){return billing.cashAndBank(actor(jwt));}
- @GetMapping("/ledger/trial-balance") public List<Map<String,Object>> trialBalance(@AuthenticationPrincipal Jwt jwt){return billing.trialBalance(actor(jwt));}
+ @GetMapping("/ledger/trial-balance") public List<Map<String,Object>> trialBalance(@RequestParam(required=false) String from,@RequestParam(required=false) String to,@AuthenticationPrincipal Jwt jwt){return billing.trialBalance(actor(jwt),from,to);}
  @GetMapping("/ledger/journals") public List<Map<String,Object>> journals(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,
-   @RequestParam(required=false) String kind,@RequestParam(required=false) String accountCode,@AuthenticationPrincipal Jwt jwt){
-  return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId),kind==null||kind.isBlank()?null:kind,accountCode==null||accountCode.isBlank()?null:accountCode);
+   @RequestParam(required=false) String kind,@RequestParam(required=false) String accountCode,@RequestParam(required=false) String from,@RequestParam(required=false) String to,
+   @RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="200") int limit,@AuthenticationPrincipal Jwt jwt){
+  return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId),kind==null||kind.isBlank()?null:kind,accountCode==null||accountCode.isBlank()?null:accountCode,from,to,offset,limit);
  }
  /** Staff check of a printed copy (document number and verification code), or the most recent copies when no number is given. */
  @GetMapping("/verify") public Map<String,Object> verify(@RequestParam(required=false) String doc,@RequestParam(required=false) String sig,@AuthenticationPrincipal Jwt jwt){return print.verify(actor(jwt),doc,sig);}

@@ -30,9 +30,9 @@ import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
 import {printLabel} from "../lab/specimen-label";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,kit,listClass,matches,printButton} from "./NurseKit";
+import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
-import {useNurseSheet} from "./NursePrintSheet";
+import {NurseSheetButton} from "./NursePrintSheet";
 import s from "./nurse-triage.module.css";
 import c from "./nurse-carry-out.module.css";
 
@@ -46,7 +46,7 @@ export const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
 
 export const SAMPLES_TEXT={
  en:{title:"Samples",sub:"Collect, label at the bedside, send to the laboratory",patient:"Patient",tests:"Tests",tube:"Tube",state:"State",action:"Action",
-  all:"All",requested:"Requested",again:"Collect again",againChip:"Haemolysed: collect again",collect:"Collect",sentTitle:"Sent to laboratory ({n})",sent:"Sent",pending:"Pending",
+  all:"All",requested:"Requested",again:"Collect again",sheetTitle:"Sample dispatch list",sentTo:"Sent to laboratory at",againChip:"Haemolysed: collect again",collect:"Collect",sentTitle:"Sent to laboratory ({n})",sent:"Sent",pending:"Pending",
   printDispatch:"Print dispatch list",dispatchNot:"No dispatch list can be printed yet: the laboratory service has no dispatch sheet.",
   chartSamples:"Samples",today:"Today",samplesWord:"samples",toCollect:"To collect",tubesNeeded:"Tubes needed",
   none:"No sample is waiting.",loading:"Loading…",failed:"The samples to collect could not be loaded. This does not mean there are none.",retry:"Try again",
@@ -61,7 +61,7 @@ export const SAMPLES_TEXT={
   sentOk:"Sent to laboratory",refused:"Not sent: ",lost:"The answer did not arrive. Press Send to laboratory again: nothing is recorded twice.",
   mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
  fr:{title:"Prélèvements",sub:"Prélever, étiqueter au lit, envoyer au laboratoire",patient:"Patient",tests:"Examens",tube:"Tube",state:"État",action:"Action",
-  all:"Tous",requested:"Demandé",again:"À reprélever",againChip:"Hémolysé : à reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
+  all:"Tous",requested:"Demandé",again:"Reprélever",sheetTitle:"Bordereau d’envoi au laboratoire",sentTo:"Envoyé au laboratoire à",againChip:"Hémolysé : reprélever",collect:"Prélever",sentTitle:"Envoyés au laboratoire ({n})",sent:"Envoyé",pending:"En attente",
   printDispatch:"Imprimer le bordereau",dispatchNot:"Aucun bordereau ne peut encore être imprimé : le service du laboratoire n’en a pas.",
   chartSamples:"Prélèvements",today:"Aujourd’hui",samplesWord:"prélèvements",toCollect:"À prélever",tubesNeeded:"Tubes nécessaires",
   none:"Aucun prélèvement n’attend.",loading:"Chargement…",failed:"Les prélèvements à faire n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a pas.",retry:"Réessayer",
@@ -104,7 +104,6 @@ export function NurseSamples(){
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<{col:number;dir:1|-1}>({col:0,dir:1});
  const [sel,setSel]=useState(""),[toast,setToast]=useState(""),[busy,setBusy]=useState(false),[bad,setBad]=useState("");
  const [f,setF]=useState({idc:false,lbl:false,readback:"",container:"",at:"",com:""});
- const dispatchSheet=useNurseSheet(L);
  const commands=useRef<Record<string,string>>({});
  useEffect(()=>{let live=true;
   void bff<{orders?:unknown}>("lab","GET","orders").then(r=>{if(!live)return;
@@ -116,7 +115,7 @@ export function NurseSamples(){
  const waiting=(orders.rows??[]).filter(o=>["ACCEPTED","RECOLLECT_REQUIRED"].includes(str(o.status)));
  const sentRows=(orders.rows??[]).filter(o=>str(o.status)==="COLLECTED");
  // Each listed order's specimens (the tube to use, the time sent), read once per order.
- const wanted=[...waiting,...sentRows].slice(0,40).map(o=>str(o.orderId)).filter(id=>!(id in details)).join(",");
+ const wanted=[...waiting,...sentRows].map(o=>str(o.orderId)).filter(id=>!(id in details)).slice(0,40).join(",");
  useEffect(()=>{if(!wanted)return;let live=true;void (async()=>{for(const id of wanted.split(",")){const r=await bff<Json>("lab","GET","orders/"+id);if(!live)return;
   setDetails(d=>({...d,[id]:r.ok&&str(r.data.orderId)===id?r.data:{}}));}})();return()=>{live=false;};},[wanted]);
  const who=usePatientIdentities([...waiting,...sentRows].map(o=>str(o.patientId)).filter(id=>UUID.test(id)));
@@ -130,6 +129,10 @@ export function NurseSamples(){
  const shown=useMemo(()=>waiting.filter(o=>chip==="all"||(chip==="requested"?str(o.status)==="ACCEPTED":str(o.status)==="RECOLLECT_REQUIRED"))
   .filter(o=>matches(query,...cols(o))).sort((a,b)=>cols(a)[sort.col].localeCompare(cols(b)[sort.col],L)*sort.dir),
   [waiting,chip,query,sort,who,details,names,L]);// eslint-disable-line react-hooks/exhaustive-deps
+ const paged=usePages(shown,chip+"|"+query),sentPaged=usePages(sentRows);
+ /** The sheet to print, in the language asked for (the letterhead sheet can carry French and English together). */
+ const dispatchSheet=(l:Lang)=>{const w=SAMPLES_TEXT[l];return {title:w.sheetTitle,file:"sample-dispatch-list",head:[w.patient,w.tests,w.tube,w.sentTo,"LAB"],signs:["Envoyé par · Sent by","Reçu par le laboratoire · Received by laboratory"],
+  rows:sentRows.map(o=>{const sp=specimensOf(o).find(x=>str(x.status)==="COLLECTED");return [pname(str(o.patientId)),tests(o),sp?plainCode(str(sp.specimenTypeCode),l)||"—":"—",sp&&str(sp.collectedAt)?showTime(str(sp.collectedAt)):"—",sp?str(sp.accessionNo)||"—":"—"];})};};
  const order=waiting.find(o=>str(o.orderId)===sel)??null;
  const specimen=order?toTake(order):null;
  const allergy=usePatientAllergyStatus(order?str(order.patientId):null,L);
@@ -209,28 +212,29 @@ export function NurseSamples(){
    :orders.rows===null?<p className={s.g} role="status">{t.loading}</p>:!shown.length?<p className={s.g} role="status">{t.none}</p>
    :<table className={listClass}><thead><tr>{heads.map((h,i)=><SortHead key={h} label={h} on={sort.col===i} dir={sort.dir===1?"asc":"desc"} onSort={()=>setSort(p=>({col:i,dir:p.col===i?(-p.dir as 1|-1):1}))}/>)}
      <th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>
-    <tbody>{shown.map(o=>{const again=str(o.status)==="RECOLLECT_REQUIRED";return <tr key={str(o.orderId)} data-order-id={str(o.orderId)}>
+    <tbody>{paged.part.map(o=>{const again=str(o.status)==="RECOLLECT_REQUIRED";return <tr key={str(o.orderId)} data-order-id={str(o.orderId)}>
      <td data-label={t.patient}><b className={s.n}>{pname(str(o.patientId))}</b><small className={s.small}>{patientRef(str(o.patientId))}</small></td>
      <td data-label={t.tests}>{tests(o)}</td>
      <td data-label={t.tube}>{tubeOf(o)}</td>
      <td data-label={t.state}><span className={s.pill} data-tone={again?"urg":"warn"}>{again?againWhy(o):t.requested}</span></td>
      <td data-label={t.action}><button type="button" className={"button-primary "+s.btn} onClick={()=>open(o)} data-nurse-samples-collect=""><TestTube aria-hidden="true"/>{again?t.again:t.collect}</button></td>
     </tr>;})}</tbody></table>}
-   <ListFoot/>
+   <ListFoot lang={L} paging={paged.foot}/>
   </section>
   {sentRows.length?<>
    <h2 className={c.h2}><Send aria-hidden="true"/>{t.sentTitle.replace("{n}",String(sentRows.length))}</h2>
    <section className={kit.listCard} aria-label={t.sentTitle.replace("{n}",String(sentRows.length))} data-nurse-samples-sent="">
     <table className={listClass}><thead><tr>{[t.patient,t.tests,t.sent,t.state].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
-     <tbody>{sentRows.map(o=>{const at=str(specimensOf(o).find(x=>str(x.status)==="COLLECTED")?.collectedAt);return <tr key={str(o.orderId)}>
+     <tbody>{sentPaged.part.map(o=>{const at=str(specimensOf(o).find(x=>str(x.status)==="COLLECTED")?.collectedAt);return <tr key={str(o.orderId)}>
       <td data-label={t.patient}><b className={s.n}>{pname(str(o.patientId))}</b><small className={s.small}>{patientRef(str(o.patientId))}</small></td>
       <td data-label={t.tests}>{tests(o)}</td>
       <td data-label={t.sent}>{at?<time dateTime={at}>{showTime(at)}</time>:"—"}</td>
-      <td data-label={t.state}><span className={s.pill} data-tone="rou">{t.pending}</span></td>
+      <td data-label={t.state}><span className={s.pill} data-tone="warn">{t.pending}</span></td>
      </tr>;})}</tbody></table>
+    <ListFoot lang={L} paging={sentPaged.foot}/>
    </section></>:null}
-  <PrintRow><button type="button" className={printButton} onClick={()=>dispatchSheet.print(t.printDispatch)} data-nurse-samples-dispatch=""><Printer aria-hidden="true"/>{t.printDispatch}</button></PrintRow>
-  {dispatchSheet.sheet(t.printDispatch,<table><thead><tr><th>{t.patient}</th><th>{t.tests}</th><th>{t.tube}</th><th>{t.sent}</th><th>LAB</th></tr></thead><tbody>{sentRows.map(o=>{const sp=specimensOf(o).find(x=>str(x.status)==="COLLECTED");return <tr key={str(o.orderId)}><td>{pname(str(o.patientId))}</td><td>{tests(o)}</td><td>{sp?plainCode(str(sp.specimenTypeCode),L):"—"}</td><td>{sp&&str(sp.collectedAt)?showTime(str(sp.collectedAt)):"—"}</td><td>{sp?str(sp.accessionNo):"—"}</td></tr>;})}</tbody></table>)}
+  {/* Drawn document "Sample dispatch list" with its two signature lines, on the shared letterhead sheet. */}
+  <PrintRow><NurseSheetButton doc="manifest" label={t.printDispatch} lang={L} documentRef={"samples-"+facilityToday()} make={dispatchSheet}/></PrintRow>
   <ChartGrid data-nurse-samples-charts="">
    <ChartCard title={t.chartSamples} sub={t.today}><Ring label={t.samplesWord} empty={t.none} rows={[[t.toCollect,waiting.length],[t.sent,sentRows.length]]}/></ChartCard>
    <ChartCard title={t.tubesNeeded}><Bars rows={tubes} empty={t.none}/></ChartCard>
