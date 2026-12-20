@@ -1,0 +1,114 @@
+{
+ "summary": {
+  "drawing": "0-letterhead",
+  "total": 7,
+  "counts": {
+   "BUILT_UNWIRED": 5,
+   "MISSING": 2
+  },
+  "byKind": {
+   "field": {
+    "BUILT_UNWIRED": 3
+   },
+   "button": {
+    "BUILT_UNWIRED": 1
+   },
+   "print-preview": {
+    "BUILT_UNWIRED": 1,
+    "MISSING": 1
+   },
+   "workflow": {
+    "MISSING": 1
+   }
+  },
+  "areaPaths": [
+   "apps/web/components/print",
+   "apps/web/components/print-bound",
+   "apps/web/lib/print-bound",
+   "apps/web/app/ui/printables",
+   "apps/web/app/hospital-documents",
+   "apps/web/components/drawn-support"
+  ],
+  "method": "Items from docs/drawings/<d>.INTEGRATION.md (menus, screens, buttons, inline fields, tabs, tables, forms and their fields, documents/dialogs, 17/12 gap items); 22 and 0-letterhead from the HTML. Each label searched as a string literal/JSX text in the drawing's area (then all of apps/web). BUILT_WIRED = file, its local imports or importers reference an /api/ route; BUILT_UNWIRED = label rendered but no /api reference (static or sample); MISSING = label not found. Automated string evidence: a match proves the label exists in code, not that the flow works end to end.",
+  "generated": "2026-12-20"
+ },
+ "items": [
+  {
+   "id": "0-letterhead-0001",
+   "drawing": "0-letterhead",
+   "screen": "Toolbar",
+   "kind": "field",
+   "label": "Paper",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/components/drawn-support/register/text.ts",
+   "endpoint": null,
+   "note": "no /api call in file or its imports/importers"
+  },
+  {
+   "id": "0-letterhead-0002",
+   "drawing": "0-letterhead",
+   "screen": "Toolbar",
+   "kind": "field",
+   "label": "Language",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/app/ui/printables/catalog-con.json",
+   "endpoint": null,
+   "note": "no /api call in file or its imports/importers"
+  },
+  {
+   "id": "0-letterhead-0003",
+   "drawing": "0-letterhead",
+   "screen": "Toolbar",
+   "kind": "field",
+   "label": "Duplicate",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/workforce-mobile/src/allergy/text.ts",
+   "endpoint": null,
+   "note": "label found outside the drawing's area only; no /api call in file or its imports/importers"
+  },
+  {
+   "id": "0-letterhead-0004",
+   "drawing": "0-letterhead",
+   "screen": "Toolbar",
+   "kind": "button",
+   "label": "Print",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/components/drawn-support/support-text.ts",
+   "endpoint": null,
+   "note": "no /api call in file or its imports/importers"
+  },
+  {
+   "id": "0-letterhead-0005",
+   "drawing": "0-letterhead",
+   "screen": "Letterhead",
+   "kind": "print-preview",
+   "label": "HÔPITAL PADRE PIO",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/lib/identity-and-access/admin-it/text.ts",
+   "endpoint": null,
+   "note": "label found outside the drawing's area only; no /api call in file or its imports/importers"
+  },
+  {
+   "id": "0-letterhead-0006",
+   "drawing": "0-letterhead",
+   "screen": "Letterhead",
+   "kind": "print-preview",
+   "label": "Padre Pio Hospital",
+   "status": "MISSING",
+   "webFile": null,
+   "endpoint": null,
+   "note": ""
+  },
+  {
+   "id": "0-letterhead-0007",
+   "drawing": "0-letterhead",
+   "screen": "Letterhead",
+   "kind": "workflow",
+   "label": "Letterhead from facility settings (name, seal, address)",
+   "status": "MISSING",
+   "webFile": null,
+   "endpoint": null,
+   "note": ""
+  }
+ ]
+}
