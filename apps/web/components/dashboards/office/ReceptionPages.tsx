@@ -1232,6 +1232,8 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const sevWord=(code:string,tt:T)=>code==="MODERATE"?tt.sevMedium:code==="SEVERE"||code==="DEATH"?tt.sevHigh:tt.sevLow;
  const stateOf=(r:IncidentRow)=>r.status==="UNDER_REVIEW"?"underReview":r.status==="REPORTED"||r.status===""?"sent":"closed";
  const stateWord=(r:IncidentRow,tt:T)=>tt[stateOf(r)];
+ // Row whose panel is open; shared by the row click and the Open button.
+ const [picked,setPicked]=useState<string|null>(null);
  async function submit(){
   const drawnKind=INC_KINDS.find(([k])=>k===kind);
   if(!drawnKind||!sev||what.trim().length<10){setError(t.incNeed);return;}
@@ -1251,7 +1253,8 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {t:t.kind,f:r=><>{kindWord(r.category,t)}<small>{r.description}</small></>,sort:r=>r.category},
   {t:t.severity,f:r=><Pill tone={r.severity==="SEVERE"||r.severity==="DEATH"?"urg":r.severity==="MODERATE"?"warn":"ok"}>{sevWord(r.severity,t)}</Pill>},
   {t:t.state,f:r=><Pill tone={stateOf(r)==="sent"?"warn":stateOf(r)==="underReview"?"info":"off"}>{stateWord(r,t)}</Pill>},
-  {t:t.action,f:()=><button type="button" className="button-secondary"><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
+  // Open shows the chosen report in the side panel (was a button with no action).
+  {t:t.action,f:r=><button type="button" className="button-secondary" onClick={()=>setPicked(r.id)} data-reception-incident-open><Eye aria-hidden="true"/><span>{t.open}</span></button>}];
  return <>
   <Head icon={AlertOctagon} title={t.incidents} sub={t.incidentsSub} acts={<button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSentMsg("");setError("");}} data-reception-report-incident><AlertOctagon aria-hidden="true"/><span>{t.report}</span></button>}/>
   {sentMsg&&<Note icon={Check} tone="ok" role="status">{sentMsg}</Note>}
@@ -1265,7 +1268,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {read.failed?<Card><Problem text={t.incFailed} retry={()=>setTick(n=>n+1)} t={t}/></Card>
    :read.rows===null?<Card><p className="g" role="status">{t.loading}</p></Card>
-   :<List rows={rows} cols={cols} rowKey={r=>r.id} lang={lang} empty={t.incNone} data="incidents" search={r=>[kindWord(r.category,t),r.description].join(" ")}
+   :<List rows={rows} cols={cols} rowKey={r=>r.id} lang={lang} empty={t.incNone} data="incidents" sel={picked} onSel={setPicked} search={r=>[kindWord(r.category,t),r.description].join(" ")}
      chips={[["sent",t.sent],["underReview",t.underReview],["closed",t.closed]]} chipOf={stateOf}
      panel={r=><><h2>{r.id.slice(0,8).toUpperCase()} · {kindWord(r.category,t)}</h2><Pill tone="warn">{stateWord(r,t)}</Pill>
       <Kv rows={[[t.when,time(r.createdAt)],[t.severity,sevWord(r.severity,t)],[t.state,stateWord(r,t)]]}/>
