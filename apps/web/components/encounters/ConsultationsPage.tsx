@@ -108,7 +108,7 @@ export const CONSULTATION_GROUPS=Object.freeze([
  {en:"Diagnoses, vital signs and allergies",fr:"Diagnostics, constantes et allergies",ids:["M05-S03","M06-S01","M06-S02","M06-S03","M06-S04","M07-S01","M07-S02","M07-S03"]},
 ]);
 
-export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date.now()}:{lang:Lang;own:OwnConsultation[]|null;ownPhase:OwnPhase;onResume:(e:OwnConsultation)=>void;queueHref:string;now?:number}){
+export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHref,now=Date.now()}:{lang:Lang;own:OwnConsultation[]|null;ownPhase:OwnPhase;onResume:(e:OwnConsultation)=>void;onRetryOwn?:()=>void;queueHref:string;now?:number}){
  useFacilityProfile();
  const t=TEXT[lang];
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
@@ -151,7 +151,7 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,queueHref,now=Date
   ]}/>
   <div id={"cons-panel-"+tab} role="tabpanel" aria-labelledby={"cons-tab-"+tab}>
    {tab==="progress"&&<DrawnCard icon={Stethoscope} title={t.open} titleId="cons-open-h">
-    {ownPhase==="reading"?<StateMessage kind="loading" message={t.reading}/>:ownPhase==="failed"?<StateMessage kind="unavailable" message={t.failedOwn}/>
+    {ownPhase==="reading"?<StateMessage kind="loading" message={t.reading}/>:ownPhase==="failed"?<StateMessage kind="unavailable" message={t.failedOwn} onRetry={onRetryOwn} lang={lang}/>
     :!mine.length?<p className={drawnMore.none}>{t.noneProgress}</p>:<>
      <div className="list-rows-wrap" data-own-consultations=""><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.open}</caption>

@@ -26,7 +26,9 @@ const validTime=s=>typeof s==="string"&&utc.test(s)&&Number.isFinite(Date.parse(
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647;
 const validSections=s=>s!==null&&typeof s==="object"&&!Array.isArray(s)&&Object.keys(s).length<=16&&
  Object.entries(s).every(([k,v])=>validText(k,80,false)&&validText(v,4096,false));
-const validNote=n=>keys(n,["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"])&&validSections(n.sections)&&
+const NOTE_KEYS=["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"];
+/** clinical-core now also sends secondReviewRequired (boolean); a note from an older cell without it stays valid. */
+const validNote=n=>(keys(n,NOTE_KEYS)||keys(n,[...NOTE_KEYS,"secondReviewRequired"])&&typeof n.secondReviewRequired==="boolean")&&validSections(n.sections)&&
  (n.signer===null||validUuid(n.signer))&&(n.signedAt===null||validTime(n.signedAt))&&typeof n.cosignPending==="boolean"&&
  validUuid(n.id)&&validUuid(n.author)&&noteStatuses.has(n.status)&&
  validText(n.title,160)&&validText(n.body,8192)&&typeof n.confidential==="boolean";
