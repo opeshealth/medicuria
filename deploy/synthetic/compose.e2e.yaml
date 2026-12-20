@@ -316,7 +316,10 @@ services:
     image: medicuria-synthetic/web
     restart: "unless-stopped"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
+    cpu_shares: ${MEDICURIA_CPU_SHARES_EDGE:-2048}
     environment:
+      MEDICURIA_EDGE_HTTP2: ${MEDICURIA_EDGE_HTTP2:-1}
+      MEDICURIA_EDGE_UPSTREAM_SOCKETS: ${MEDICURIA_EDGE_UPSTREAM_SOCKETS:-64}
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
@@ -335,7 +338,9 @@ services:
       - "${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_HTTP_PORT:-13080}:8080"
     healthcheck:
       test: ["CMD", "node", "-e", "require('net').connect(8443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
-      interval: 5s
+      interval: ${MEDICURIA_HEALTHCHECK_INTERVAL:-15s}
+      start_period: 120s
+      start_interval: 3s
       timeout: 5s
       retries: 12
     volumes:

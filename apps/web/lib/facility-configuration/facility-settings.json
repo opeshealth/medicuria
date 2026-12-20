@@ -4914,6 +4914,81 @@
   "allowed": "1 to 40 ward round types (PHYSICIAN_ROUND, MULTIDISCIPLINARY, SHIFT_SAFETY, NURSING_HOURLY) with an English and a French name"
  },
  {
+  "key": "charge_capture_interval_seconds",
+  "module": "M19",
+  "labelEn": "Seconds between charge capture runs while new services are being recorded",
+  "labelFr": "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",
+  "type": "INTEGER",
+  "default": 10,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Industry practice for near-real-time charge capture: poll at a short fixed interval while activity flows. Default 10 s is the interval previously fixed in code. Capture reads by keyset after a per-source high-water mark, so a longer interval only delays billing, never skips a service.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=charge_capture_interval_seconds.value"
+  },
+  "min": 5,
+  "max": 600,
+  "allowed": "Whole number of seconds, 5 to 600"
+ },
+ {
+  "key": "charge_capture_idle_max_seconds",
+  "module": "M19",
+  "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
+  "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
+  "type": "INTEGER",
+  "default": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Exponential back-off while idle (doubling from the interval) to cut database load on a quiet system (live incident 2026-12-20: capture polling kept PostgreSQL near 130% CPU). Default 60 s keeps a new arrival's consultation fee ready within about a minute; any new work resets to the interval.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=charge_capture_idle_max_seconds.value"
+  },
+  "min": 5,
+  "max": 3600,
+  "allowed": "Whole number of seconds, 5 to 3600"
+ },
+ {
+  "key": "charge_capture_unpriced_retry_minutes",
+  "module": "M19",
+  "labelEn": "Minutes before a service that could not be priced is tried again",
+  "labelFr": "Minutes avant une nouvelle tentative de tarification d'une prestation non tarifée",
+  "type": "INTEGER",
+  "default": 5,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "An unpriced service stays UNPRICED with its reason on the cashier's list (never dropped, never priced by guess); retrying every run re-ran the full pricing lookups for the same items. Default 5 minutes; 0 retries on every run as before.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=charge_capture_unpriced_retry_minutes.value"
+  },
+  "min": 0,
+  "max": 1440,
+  "allowed": "Whole number of minutes, 0 to 1440"
+ },
+ {
   "key": "director_fee_general_consultation",
   "module": "M19",
   "labelEn": "Price-list charge code shown as the general consultation fee",
@@ -10248,6 +10323,50 @@
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "speed_alarm_p95_ms",
+  "module": "M40",
+  "labelEn": "Speed alarm: 95% of requests within (ms) over 5 minutes",
+  "labelFr": "Alarme de lenteur : 95 % des requêtes en moins de (ms) sur 5 minutes",
+  "type": "INTEGER",
+  "default": 1000,
+  "min": 100,
+  "max": 60000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Industry default: one second at the 95th percentile is where users notice delay (RAIL/Nielsen). Read by the web speed alarm; see docs/operations/PERFORMANCE-TUNING.md.",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "speed_alarm_repeat_minutes",
+  "module": "M40",
+  "labelEn": "Speed alarm: minutes before the same alarm is sent again",
+  "labelFr": "Alarme de lenteur : minutes avant de renvoyer la même alarme",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Rate limit so a slow spell sends one M37 message, not one per request. 30 minutes matches common on-call alert repeat intervals.",
   "state": "working",
   "web": {
    "read": "/api/reliability/proxy/facility-settings"

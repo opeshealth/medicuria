@@ -10,11 +10,14 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.medicuria.events.ClinicalOutboxDispatcher;
 import org.medicuria.events.ClinicalOutboxRunner;
+import org.medicuria.events.OutboxPollPolicy;
 import org.medicuria.security.TrustedAccessContext;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The bed projection state staff and monitoring see while the dispatcher is absent, paused, unreachable and resumed, on a REAL PostgreSQL 18.6 as the restricted roles. Synthetic data only. */
 final class BedProjectionStatusPgIntegrationTest {
+ /** The loop runs, but every round in these tests is driven by runOnce: no timer round within the test and no NOTIFY wake-up racing the dead-letter set-up. */
+ private static final OutboxPollPolicy MANUAL=OutboxPollPolicy.fixed(Duration.ofHours(1));
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
  private static String env(String k){return System.getenv(k);}
  private static String envOr(String k,String d){String v=System.getenv(k);return v==null?d:v;}
@@ -65,7 +68,7 @@ final class BedProjectionStatusPgIntegrationTest {
 
   // A running dispatcher applies the admission. The loop period is long, so the test steps the rounds.
   var worker=runner(BedProjectionStatusPgIntegrationTest::dispatcher);status.worker(worker);
-  var loop=worker.start(Duration.ofHours(1));
+  var loop=worker.start(MANUAL,false);
   assertTrue(status.readinessJson().contains("\"state\":\"UNKNOWN\""),"no figures before the first round: "+status.readinessJson());
   s.assign(a,UUID.randomUUID(),b1,enc,p,now);
   assertEquals("CATCHING_UP",status.facility(a,s).get("state"));
@@ -88,7 +91,7 @@ final class BedProjectionStatusPgIntegrationTest {
   assertEquals(2L,s.occupancy(a).get(0).get("occupied"),"the occupancy view itself reads the live ledger");
 
   // Resume: stale until the first round, then current and equal to the ledger.
-  loop=worker.start(Duration.ofHours(1));
+  loop=worker.start(MANUAL,false);
   assertEquals("STALE",status.facility(a,s).get("state"));
   worker.runOnce();
   assertEquals("CURRENT",status.facility(a,s).get("state"));
@@ -107,7 +110,7 @@ final class BedProjectionStatusPgIntegrationTest {
   ready();fixtures();var a=who(fac);var s=svc(a);var status=new BedProjectionStatus(clock);
   var down=new AtomicBoolean(true);
   var worker=runner(()->{if(down.get())throw new SQLException("dispatcher down");return dispatcher();});status.worker(worker);
-  try(var loop=worker.start(Duration.ofHours(1))){
+  try(var loop=worker.start(MANUAL,false)){
    assertThrows(IllegalStateException.class,worker::runOnce);
    UUID ward=s.createWard(a,"BP2","Projection Ward",now),bed=s.addBed(a,ward,"B1",now);
    clock.offset=Duration.ofSeconds(61);
@@ -123,7 +126,7 @@ final class BedProjectionStatusPgIntegrationTest {
  @Test void aDeadLetteredChangeStaysStaleUntilALaterChangeOfTheSameBedIsApplied()throws Exception{
   ready();fixtures();var a=who(fac);var s=svc(a);var status=new BedProjectionStatus(clock);
   var worker=runner(BedProjectionStatusPgIntegrationTest::dispatcher);status.worker(worker);
-  try(var loop=worker.start(Duration.ofHours(1))){
+  try(var loop=worker.start(MANUAL,false)){
    UUID ward=s.createWard(a,"BP3","Projection Ward",now),bed=s.addBed(a,ward,"B1",now);
    long revision=s.setBedService(a,bed,1,false);
    try(Connection c=admin()){exec(c,"UPDATE clinical_outbox SET dead_lettered_at=clock_timestamp() WHERE aggregate_id=?",bed);}

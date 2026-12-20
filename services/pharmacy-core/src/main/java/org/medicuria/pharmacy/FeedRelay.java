@@ -59,6 +59,13 @@ public final class FeedRelay {
  private <T> T source(Scope s,Work<T> w)throws SQLException{return scoped(sourceDb,"app.tenant_id",s.tenant().toString(),"app.facility_id",s.facility().toString(),w);}
  private static void report(Scope s,String code){System.err.println("{\"level\":\"ERROR\",\"event\":\"m13_feed_relay\",\"code\":\""+code+"\",\"cell\":\""+s.cell()+"\",\"facility\":\""+s.facility()+"\"}");}
 
+ /** Wait before the next pass: back to base after a pass that captured or delivered an order, otherwise doubled up to idleMax. */
+ static Duration nextPollDelay(Summary pass,Duration current,Duration base,Duration idleMax){
+  if(pass.captured()>0||pass.delivered()>0||pass.skipped()>0)return base;
+  Duration doubled=current.multipliedBy(2);
+  return doubled.compareTo(idleMax)>0?idleMax:doubled;
+ }
+
  /** One pass over every scope. Checks the gate first. The gate reads the process environment, so revoking it takes effect when the process restarts. */
  public Summary runOnce(){
   if(gate.authorizationRef().isEmpty())return new Summary(true,0,0,0,0,0);

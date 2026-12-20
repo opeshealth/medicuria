@@ -8,6 +8,7 @@
  <properties><java.version>25</java.version></properties>
  <dependencies>
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>
+  <dependency><groupId>com.zaxxer</groupId><artifactId>HikariCP</artifactId></dependency>
   <dependency><groupId>tools.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
   <!-- Test scope only: the real audit-core is compiled from source and started over real HTTP. -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId><scope>test</scope></dependency>

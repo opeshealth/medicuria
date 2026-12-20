@@ -244,7 +244,7 @@ public final class ProductionCompositionRoot {
   final PatientAttributeKeys patientKeys=attributeKeys;
   PatientAttributeHttpHandler.IndexRunners indexRunners=null;
   if(cfg.lookupIndexerDb()!=null&&PatientAttributeKeys.usable(patientKeys)){
-   DataSource indexerDb=driverManager(cfg,cfg.lookupIndexerDb());verifyRestrictedRole(indexerDb,"lookup_indexer_database");
+   DataSource indexerDb=driverManager(cfg,cfg.lookupIndexerDb(),"MEDICURIA_DB_POOL_SIZE_LOOKUP_INDEXER",2);verifyRestrictedRole(indexerDb,"lookup_indexer_database");
    indexRunners=actor->new PatientLookupIndexRunner(()->{Connection c=indexerDb.getConnection();try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}},patientKeys.hmacKey());
   }
   var autoIndex=indexRunners==null?null:new org.medicuria.registration.PatientLookupAutoIndex(indexRunners);
@@ -446,7 +446,7 @@ public final class ProductionCompositionRoot {
     route("imaging",u->!org.medicuria.imaging.ImagingViewerGate.handles(u.getRawPath())&&startsWith(u,"/api/v1/imaging/"),imaging));
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,criticalObservations=null,identityProofs=null,laboratoryProgrammes=null,ohnMerges=null;
   if(cfg.outboxDb()!=null){
-   DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
+   DataSource outboxDb=driverManager(cfg,cfg.outboxDb(),"MEDICURIA_DB_POOL_SIZE_OUTBOX",4);verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(clinical,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),clock);
    // Re-checks patients held back from a consultation queue until vital signs and payment allow them in.
    eligibility.runner(org.medicuria.facility.BedProjectionOutbox.connections(outboxDb)).start(Duration.ofSeconds(5));
@@ -549,6 +549,9 @@ public final class ProductionCompositionRoot {
   * Run once per process, whichever web server then serves the router (docs/engineering/clinical-core-spring-boot-migration.md, stage 1).
   */
  public static Assembly assembleAndStartWorkers(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource roster,PinnedJwksVerifier.JwksFetcher jwks,Clock clock){
+  // Before any worker ticks: whether this copy runs the background work, or only the one holding the advisory lock does (several copies behind the edge).
+  try{org.medicuria.events.BackgroundWorkGate.configure(System::getenv,clinical::getConnection);}
+  catch(IllegalArgumentException e){throw no("background_workers_setting_invalid");}
   Assembly a=assemble(cfg,ports,clinical,roster,jwks,clock);
   for(String w:a.warnings()){System.getLogger("org.medicuria.production").log(System.Logger.Level.WARNING,w);}
   var refresher=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"jwks-refresh");t.setDaemon(true);return t;});
@@ -582,6 +585,14 @@ public final class ProductionCompositionRoot {
   // Pooled: the epoch options above are fixed per process, so every pooled connection still carries them.
   return org.medicuria.persistence.PooledDataSource.create("clinical-"+db.user(),db.url(),connect,System.getenv());
  }
+ /** A secondary login (roster, outbox, lookup indexer): a small pool of its own, sized by sizeSetting (install setting) or defaultSize. */
+ static DataSource driverManager(ProductionConfig cfg,ProductionConfig.Database db,String sizeSetting,int defaultSize){
+  DriverManager.setLoginTimeout(10);
+  Properties connect=new Properties();
+  connect.setProperty("user",db.user());connect.setProperty("password",db.password());
+  if(cfg.cellPlacements()!=null)connect.setProperty("options","-c app.m39_cell_id="+cfg.cell()+" -c app.m39_cell_placements="+cfg.cellPlacements());
+  return org.medicuria.persistence.PooledDataSource.secondary("clinical-"+db.user(),db.url(),connect,System.getenv(),sizeSetting,defaultSize);
+ }
 
  /**
   * Process entry point. Exits 78 with a stable refusal code unless every gate passes. The web server is Spring Boot; MEDICURIA_CLINICAL_RUNTIME may be
@@ -597,7 +608,7 @@ public final class ProductionCompositionRoot {
   try{
    if(!org.medicuria.boot.ClinicalCoreApplication.runtimeAccepted(runtime))throw no("clinical_runtime_invalid");
    cfg=ProductionConfig.fromEnvironment(System.getenv());
-   a=assembleAndStartWorkers(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.rosterDb()),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
+   a=assembleAndStartWorkers(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.rosterDb(),"MEDICURIA_DB_POOL_SIZE_ROSTER",4),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
   }catch(ProductionStartupRefused r){System.err.println("clinical-core refused to start: "+r.code());System.exit(78);return;}
   var host=serve(cfg,a);
   System.err.println("clinical-core listening on "+cfg.bindHost()+":"+host.port()+" (Spring Boot runtime)");

@@ -25,16 +25,32 @@ public final class PooledDataSource {
   if(System.getProperty("logback.configurationFile")==null)System.setProperty("logback.configurationFile",LOGGING_RESOURCE);
  }
  private PooledDataSource(){}
- /** MEDICURIA_DB_POOL_SIZE (default 16) bounds the connections this process holds. */
+ /**
+  * MEDICURIA_DB_POOL_SIZE (install setting, default 10, range 2..200) bounds the connections of the main request pool. The default suits a
+  * 4-vCPU host where about twenty services share one PostgreSQL; raise it with max_connections, never beyond it.
+  */
  public static DataSource create(String name,String url,Properties connect,Map<String,String> env){
+  return create(name,url,connect,size(env,"MEDICURIA_DB_POOL_SIZE",10),2);
+ }
+ /**
+  * A secondary pool (roster, outbox, indexer, relays): its own size, so it does not take a full request pool's worth of connections.
+  * The setting named by sizeSetting overrides defaultSize (range 1..200).
+  */
+ public static DataSource secondary(String name,String url,Properties connect,Map<String,String> env,String sizeSetting,int defaultSize){
+  return create(name,url,connect,size(env,sizeSetting,defaultSize),0);
+ }
+ static int size(Map<String,String> env,String setting,int defaultSize){
+  String raw=env.get(setting);
+  if(raw==null||raw.isBlank())return defaultSize;
+  try{return Math.max(1,Math.min(200,Integer.parseInt(raw.trim())));}catch(NumberFormatException e){return defaultSize;}
+ }
+ private static DataSource create(String name,String url,Properties connect,int size,int minIdle){
   HikariConfig c=new HikariConfig();
   c.setPoolName(name);
   c.setJdbcUrl(url);
   c.setDataSourceProperties(connect);
-  int size=16;
-  try{String raw=env.get("MEDICURIA_DB_POOL_SIZE");if(raw!=null&&!raw.isBlank())size=Math.max(2,Math.min(200,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){}
   c.setMaximumPoolSize(size);
-  c.setMinimumIdle(Math.min(4,size));
+  c.setMinimumIdle(Math.min(minIdle,size));
   c.setConnectionTimeout(10_000);   // same bound as the former DriverManager login timeout
   c.setValidationTimeout(3_000);
   c.setIdleTimeout(120_000);

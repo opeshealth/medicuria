@@ -82,9 +82,19 @@ const marker = id => MARKER[id] || `#app-content section[data-real-screen-id="${
 // The drawn page: the screen's own root, exactly one active drawn item (Consultations), the drawn consultation bar on S02..S05.
 // drawnMenu false: the CI charting clinician (chartclinician, MEDICURIA_M05_TEST_CHARTER) is not mapped to R01 in role-nav.json "personas" and
 // holds none of the R01 rules' permissions, so its session has no drawn doctor menu and no consultation bar; only the screen itself is checked.
+// Polls a predicate with page.evaluate. page.waitForFunction evaluates its predicate as a string inside the page, which the
+// product's Content Security Policy (no 'unsafe-eval') rightly refuses; the policy stays as it is.
+async function waitUntil(page, fn, arg, timeout = 15000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(fn, arg).catch(() => false)) return;
+    if (Date.now() > end) throw new Error("waitUntil: timed out after " + timeout + "ms");
+    await new Promise(r => setTimeout(r, 100));
+  }
+}
 async function assertActive(page, screen, lang, drawnMenu = true) {
   const s = M05.screens.find(x => x.id === screen);
-  await page.waitForFunction(r => location.pathname === r, s.route, { timeout: 15000 });
+  await waitUntil(page, r => location.pathname === r, s.route, 15000);
   await page.locator(marker(screen)).first().waitFor({ timeout: 15000 });
   if (UUID.test(page.url())) throw new Error("identifier in URL");
   if (!drawnMenu) return;
@@ -315,9 +325,9 @@ async function keyboardMobile(browser, lang) {
     const menu = await shellControls.openPhoneMenu(page);
     if ((await menu.getAttribute("aria-expanded")) === "true") await menu.click();
     await menu.focus(); await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.activeElement?.closest("#app-sidebar"), null, { timeout: 5000 });
+    await waitUntil(page, () => Boolean(document.activeElement?.closest("#app-sidebar")), null, 5000);
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, { timeout: 5000 });
+    await waitUntil(page, () => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, 5000);
     await shellControls.openPhoneMenu(page);
     await sidebarItem(page, lang).click();
     await assertActive(page, "M05-S01", lang);

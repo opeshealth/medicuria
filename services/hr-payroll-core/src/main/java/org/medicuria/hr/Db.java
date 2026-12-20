@@ -69,15 +69,12 @@ public class Db {
  }
  private <T> T inScope(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
-   Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
-    "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
-   String principal=jdbc.queryForObject("SELECT current_user",String.class);
-   if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
-   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
+   // One round trip: the role check and the transaction-local scope together (they were 6 separate queries per transaction).
    // authenticated actor for the database-level maker-checker triggers (V002); transaction-local like the scope
-   jdbc.queryForObject("SELECT set_config('medicuria.actor',?,true)",String.class,actor.id().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.hr_conf',?,true)",String.class,confidentialAllowed(actor)?"on":"off");
+   java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+
+    "set_config('medicuria.cell',?,true),set_config('medicuria.facility',?,true),set_config('medicuria.actor',?,true),set_config('medicuria.hr_conf',?,true)",actor.cell().toString(),actor.facility().toString(),actor.id().toString(),confidentialAllowed(actor)?"on":"off");
+   Boolean safe=(Boolean)gate.get("safe");String principal=(String)gate.get("principal");
+   if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    return op.get();
   }));
  }

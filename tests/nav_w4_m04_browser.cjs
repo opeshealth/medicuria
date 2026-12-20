@@ -43,7 +43,7 @@ drawnNav.run({
         await signIn(page, DENIED_PERSONA);
         const seen = [];
         page.on("response", r => { const p = new URL(r.url()).pathname; if (p.startsWith("/api/beds/proxy/")) seen.push(`${p} ${r.status()}`); });
-        for (const route of [WORKLIST, "/workforce/admissions/bed-board"]) { await page.goto(WEB + route, { waitUntil: "networkidle" }); await shot(page, OUT, `M04-denied-${path.basename(route)}`); }
+        for (const route of [WORKLIST, "/workforce/admissions/bed-board"]) { await page.goto(WEB + route, { waitUntil: "load" }); await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {}); await shot(page, OUT, `M04-denied-${path.basename(route)}`); }
         const direct = await page.evaluate(async () => (await fetch("/api/beds/proxy/encounter-worklist", { cache: "no-store" })).status);
         if (![401, 403].includes(direct)) throw new Broken(`BFF answered ${direct} to the denied persona`);
         const leaked = seen.filter(s => / 2\d\d$/.test(s));
@@ -56,7 +56,7 @@ drawnNav.run({
       const page = await ctx.newPage();
       try {
         await signIn(page, NAV_PERSONA);
-        await page.goto(WEB + WORKLIST, { waitUntil: "networkidle" });
+        await page.goto(WEB + WORKLIST, { waitUntil: "load" }); await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         await ctx.clearCookies();
         const read = page.waitForResponse(r => new URL(r.url()).pathname.startsWith("/api/beds/proxy/encounter-worklist"), { timeout: 20000 });
         await page.reload({ waitUntil: "domcontentloaded" });
@@ -72,8 +72,9 @@ drawnNav.run({
       const page = await ctx.newPage();
       try {
         await signIn(page, NAV_PERSONA);
-        await page.goto(WEB + WORKLIST, { waitUntil: "networkidle" });
+        await page.goto(WEB + WORKLIST, { waitUntil: "load" }); await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         const row = page.locator("[data-worklist-encounter]").first();
+        await row.waitFor({ timeout: 15000 }).catch(() => {});
         if (!(await row.count())) throw new Blocked("no encounter on the M04-S01 worklist in this synthetic run");
         const encounter = await row.getAttribute("data-worklist-encounter");
         await Promise.all([page.waitForURL(u => u.pathname === OVERVIEW, { timeout: 15000 }), row.locator(`a[href="${OVERVIEW}"]`).first().click()]);

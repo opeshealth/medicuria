@@ -14,8 +14,12 @@ const CASES = "/api/operations/proxy/M27/cases?limit=100";
 require("./helpers/drawn-module-nav.cjs").run({
   module: "M27", out: "nav-m27-results",
   api: CASES, deniedPersona: "driver", // operations persona with no m27 grant
-  roles: [{ role: "R36", persona: PERSONA, screens: true,
-    items: ["Mortuary register", "Mortuary intake", "Storage and custody transfer", "Release review", "Handover record"] }],
+  // The shell hides a drawn item whose pages the session may not open, so each item is walked by a persona holding its grant
+  // (all map to R36 in role-nav.json): the attendant has no m27:intake, m27:review or m27:handover.
+  roles: [{ role: "R36", persona: PERSONA, screens: true, items: ["Mortuary register", "Storage and custody transfer"] },
+    { role: "R36", persona: "mortuaryintake", items: ["Mortuary intake"] },
+    { role: "R36", persona: "mortuaryreviewer", items: ["Release review"] },
+    { role: "R36", persona: "mortuaryhandover", items: ["Handover record"] }],
   async extra({ browser, check, Blocked, WEB, signIn }) {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA" });
     const page = await ctx.newPage();

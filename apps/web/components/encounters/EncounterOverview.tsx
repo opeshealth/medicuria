@@ -254,7 +254,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    </section>}
    <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
-  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={openOwn} queueHref={QUEUE_HOME}/>}
+  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={openOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
   {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}

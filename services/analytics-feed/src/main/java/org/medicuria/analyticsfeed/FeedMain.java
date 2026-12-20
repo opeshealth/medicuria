@@ -23,7 +23,14 @@ public final class FeedMain {
   CellPlacements placements=CellPlacements.from(System::getenv);
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
   DriverManager.setLoginTimeout(10);
-  return ()->DriverManager.getConnection(url,placements.connect(user,pw));
+  // Pooled (install setting MEDICURIA_ANALYTICS_FEED_DB_POOL_SIZE, default 2): every poll used to open a new connection. The relay sets its scope with
+  // set_config(...,true), which ends with the transaction, and the pool rolls back and resets auto-commit on return.
+  com.zaxxer.hikari.HikariConfig h=new com.zaxxer.hikari.HikariConfig();
+  h.setPoolName("analytics-feed");h.setJdbcUrl(url);h.setDataSourceProperties(placements.connect(user,pw));
+  int size=2;try{String raw=System.getenv("MEDICURIA_ANALYTICS_FEED_DB_POOL_SIZE");if(raw!=null&&!raw.isBlank())size=Math.max(1,Math.min(10,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){/* default */}
+  h.setMaximumPoolSize(size);h.setMinimumIdle(0);h.setConnectionTimeout(10_000);h.setIdleTimeout(300_000);h.setMaxLifetime(600_000);h.setKeepaliveTime(120_000);h.setInitializationFailTimeout(-1);
+  com.zaxxer.hikari.HikariDataSource pool=new com.zaxxer.hikari.HikariDataSource(h);
+  return pool::getConnection;
  }
  public static void main(String[] args)throws Exception{
   try{System.exit(execute(args));}

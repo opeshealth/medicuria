@@ -35,6 +35,8 @@ public final class ClinicalOutboxDispatcher {
   if(maxAttempts<1||maxAttempts>100||baseBackoff.isNegative()||baseBackoff.isZero()||maxBackoff.compareTo(baseBackoff)<0)throw new IllegalArgumentException("dispatcher policy");
   this.connections=Objects.requireNonNull(connections);this.maxAttempts=maxAttempts;this.baseBackoff=baseBackoff;this.maxBackoff=maxBackoff;
  }
+ /** The connection source, so the runner's wake-up listener uses the same dispatcher role. */
+ Connections connections(){return connections;}
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> w){
   try(Connection c=connections.open()){

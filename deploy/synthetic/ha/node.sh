@@ -33,6 +33,7 @@ bootstrap:
         wal_level: replica
         hot_standby: "on"
         wal_log_hints: "on"
+        max_connections: ${MEDICURIA_PG_MAX_CONNECTIONS:-200}
   initdb:
     - encoding: UTF8
     - data-checksums
@@ -41,6 +42,20 @@ postgresql:
   connect_address: $NODE:5432
   data_dir: /var/lib/postgresql/node
   bin_dir: /usr/lib/postgresql/18/bin
+  # Local parameters apply at every start (bootstrap.dcs values only at first bootstrap). Install values; see REQUIRED_INPUTS.md.
+  parameters:
+    shared_buffers: "${MEDICURIA_PG_SHARED_BUFFERS:-1GB}"
+    effective_cache_size: "${MEDICURIA_PG_EFFECTIVE_CACHE_SIZE:-3GB}"
+    work_mem: "${MEDICURIA_PG_WORK_MEM:-8MB}"
+    maintenance_work_mem: "${MEDICURIA_PG_MAINTENANCE_WORK_MEM:-256MB}"
+    random_page_cost: "${MEDICURIA_PG_RANDOM_PAGE_COST:-1.1}"
+    effective_io_concurrency: "${MEDICURIA_PG_EFFECTIVE_IO_CONCURRENCY:-200}"
+    wal_buffers: "${MEDICURIA_PG_WAL_BUFFERS:-16MB}"
+    checkpoint_completion_target: "0.9"
+    shared_preload_libraries: pg_stat_statements
+    pg_stat_statements.track: top
+    track_io_timing: "on"
+    log_min_duration_statement: "${MEDICURIA_PG_LOG_MIN_DURATION_MS:-500}"
   authentication:
     superuser: { username: postgres, password: "$PW" }
     replication: { username: replicator, password: "$REPL" }

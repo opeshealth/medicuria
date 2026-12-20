@@ -133,7 +133,19 @@ async function deepLinkHistory(page, lang) {
   await page.goForward(); await assertActive(page, "M08-S05", lang);
   return "deep link + refresh on 7/7; Back/Forward S01<->S05";
 }
+// With the gate closed the drawn doctor menu hides the medication screens, so no screen mounts to make the read: the BFF is asked directly.
+async function darkReads(page, paths) {
+  await page.goto(WEB + "/workforce", {waitUntil: "domcontentloaded"});
+  const open = [];
+  for (const p of paths) { const r = await pageGet(page, p); if (r.status !== 503 || r.body?.code !== "module_not_authorized") open.push(p.split("/").slice(4).join("/") + " " + r.status + " " + r.body?.code); }
+  if (open.length) throw new Error("medication reads not refused by the gate: " + open.join(", "));
+  await assertNoOrders(page);
+}
 async function readWorklist(page, lang) {
+  if (profile === "dark") {
+    await darkReads(page, ["/api/medication/proxy/worklist", "/api/medication/proxy/queue"]);
+    return "the drawn menu hides the medication screens; worklist and reassessment queue reads refused with 503 module_not_authorized and no order rows";
+  }
   for (const [id, resource] of [["M08-S01", "worklist"], ["M08-S07", "queue"]]) {
     // M08-S01 from the menu: the drawn order list makes the worklist read itself.
     const list = awaitResponse(page, r => new URL(r.url()).pathname === "/api/medication/proxy/" + resource);
@@ -160,6 +172,10 @@ async function readWorklist(page, lang) {
 // Exercise the receiver with a random, nonexistent order. A producing worklist order cannot be supplied without a real order.
 async function handOff(page, lang) {
   const order = crypto.randomUUID();
+  if (profile === "dark") {
+    await darkReads(page, [`/api/medication/proxy/detail/${order}`]);
+    return "the drawn menu hides the medication screens; an order detail read is refused with 503 module_not_authorized before any order is looked up";
+  }
   // Mounting any M08 task consumes a hand-off. Wait for S01's mount-triggered read
   // before preparing the synthetic receiver input, as a real worklist selection would.
   const worklist = awaitResponse(page, r => new URL(r.url()).pathname === "/api/medication/proxy/worklist");

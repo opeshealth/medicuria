@@ -1,6 +1,5 @@
 package org.medicuria.signin;
 
-import java.sql.DriverManager;
 import java.time.Clock;
 import java.util.UUID;
 
@@ -19,7 +18,7 @@ public final class SignInMain {
   public static void main(String[] args) throws Exception {
     String url = need("MEDICURIA_SIGNIN_JDBC_URL"), user = need("MEDICURIA_SIGNIN_DB_USER"), pw = need("MEDICURIA_SIGNIN_DB_PASSWORD");
     UUID cell = UUID.fromString(need("MEDICURIA_SIGNIN_CELL"));
-    var store = new CredentialStore(CredentialStore.scoped(() -> DriverManager.getConnection(url, user, pw), cell), new SecretHasher());
+    var store = new CredentialStore(CredentialStore.scoped(() -> JdbcSource.open(url, user, pw, 0), cell), new SecretHasher());
     // A SUSPENDED or CLOSED workforce account cannot sign in or unlock (identity database; unreadable = sign-in as before).
     var accountStatus = AccountStatusReader.fromEnvironment();
     if (accountStatus != null) store.withAccountStatus(accountStatus);

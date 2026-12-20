@@ -32,6 +32,53 @@ minutes, and every site runs exactly the same tested images.
 The demo (https://medicuria.hospital:13443) and live (app.medicuria.com) use the same steps; only their
 settings files differ (see AGENTS.md section 7).
 
+## Live without outages: `deploy/live/deploy-release.sh` (20 December 2026)
+
+Until now live was updated by building every image on the Contabo server (4 vCPU, 8 GB), which held the CPU at
+100% for minutes and slowed every screen, then recreating services, which made each one disappear for one to two
+minutes. Both stop with this path.
+
+1. **GitHub builds, the server only downloads.** `publish-images.yml` runs on every push to `main` (and by hand,
+   with `services` = a list, `all`, or empty to detect changes). It builds only the services whose files changed,
+   pushes `ghcr.io/opeshealth/medicuria-<service>:<sha>` and `:main` with the workflow's own `GITHUB_TOKEN`, and
+   points `<sha>` at the existing `:main` image for every unchanged service, so every commit has a full set.
+2. **On the server**, from the release folder of that commit:
+   ```sh
+   cd /opt/medicuria/releases/<sha>          # git archive of exactly <sha>, hashes checked as in AGENTS.md section 7
+   echo <sha> > .release-sha                 # lets the script confirm the folder matches
+   bash deploy/live/deploy-release.sh <sha>
+   ```
+   It logs in to GHCR from a token file, tags every running image as `:pre-<sha>`, then runs
+   `deploy/release/deploy.sh --target live`: `pg_dumpall` and secrets backup first, pull, migrations, then the swap,
+   then the sign-in and readiness checks. On success it points `/opt/medicuria/current` at the release and keeps the
+   newest three `:pre-*` sets (`MEDICURIA_KEEP_PRE_RELEASES`).
+3. **Overlap swap.** For each changed service the new container starts *next to* the old one
+   (`--scale <svc>=2 --no-recreate`). The old one keeps answering until the new one is healthy; then the old one is
+   taken off the network (out of DNS), given `MEDICURIA_SWAP_DRAIN_SECONDS` (default 15) to finish requests, and stopped.
+   If the new one never becomes healthy it is removed and the old one never stopped serving. Services where two copies
+   would be unsafe are recreated the classic way (short gap): `oidc-issuer` and `staff-signin` (sign-in codes and
+   sessions live in one process), `tls-edge` (owns the public port), the workers `m13-feed-relay`,
+   `m07-nutrition-delivery`, `analytics-feed`, `audit-relay`, any service without a healthcheck, and any listed in
+   `MEDICURIA_SWAP_NO_OVERLAP`. `MEDICURIA_SWAP_MODE=recreate` turns overlap off entirely. Only changed services are
+   swapped, so a web-only change touches only `web`.
+4. **Rollback.** A failure during the swaps puts every swapped service back on the image recorded before the deploy
+   (`deploy/release/rollback.sh`, automatic). To undo a release that finished, run
+   `bash deploy/live/rollback-release.sh <sha>`: it restarts each service on its `:pre-<sha>` image without pulling.
+   Neither restores the database; restore the `pre-release-*.sql.gz` dump only on purpose.
+
+**Owner setup, once (nothing secret goes in git):**
+- GHCR packages: either make each `medicuria-*` package public (GitHub → opeshealth → Packages → package settings →
+  visibility), or keep them private and give the server a token.
+- Token: a fine-grained or classic token of the opeshealthsystems account with **read:packages only**, saved on the
+  server as `/opt/medicuria/ghcr.token` (`chmod 600`), and the account name in `/opt/medicuria/ghcr.user`. The
+  script refuses a token file with looser permissions and logs out of the registry when it ends.
+- Package access for the workflow: each package's "Manage Actions access" must give `opeshealth/medicuria` write
+  access (automatic when the workflow created the package). Run `publish-images` once by hand with `services=all`
+  so every `:main` image exists.
+- First image-based deploy on live: the databases were migrated by hand with psql, so run once with
+  `--baseline-ledger` (see `deploy/release/README.md`).
+- Retire the old `/opt/medicuria/live-<sha>.sh` build scripts; do not build images on the server again.
+
 ## Release cadence for hospitals
 
 - **Scheduled release once a month.** Hospitals receive one tested release per month, announced in advance with

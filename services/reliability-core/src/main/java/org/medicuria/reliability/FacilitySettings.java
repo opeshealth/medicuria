@@ -30,7 +30,10 @@ public class FacilitySettings {
   SettingSpec.number("backup_auto_verify","Automatic checking of each backup (1 = on, 0 = off)","Vérification automatique de chaque sauvegarde (1 = activée, 0 = désactivée)",1,0,1),
   SettingSpec.number("failover_takeover_seconds","Seconds without contact before the standby database takes over","Secondes sans contact avant que la base de secours prenne le relais",30,20,300),
   SettingSpec.number("failover_max_lag_kb","Most data (KB) the standby may be behind and still take over","Retard maximal (Ko) de la base de secours pour pouvoir prendre le relais",1024,0,1048576),
-  SettingSpec.number("failover_synchronous","Confirm every save on both database servers (1 = on, 0 = off)","Confirmer chaque enregistrement sur les deux serveurs de base de données (1 = activé, 0 = désactivé)",1,0,1));
+  SettingSpec.number("failover_synchronous","Confirm every save on both database servers (1 = on, 0 = off)","Confirmer chaque enregistrement sur les deux serveurs de base de données (1 = activé, 0 = désactivé)",1,0,1),
+  // Read by the web speed alarm (apps/web/lib/speed-alarm.mjs), which times staff requests; see docs/operations/PERFORMANCE-TUNING.md.
+  SettingSpec.number("speed_alarm_p95_ms","Speed alarm: 95% of requests within (ms) over 5 minutes","Alarme de lenteur : 95 % des requêtes en moins de (ms) sur 5 minutes",1000,100,60000),
+  SettingSpec.number("speed_alarm_repeat_minutes","Speed alarm: minutes before the same alarm is sent again","Alarme de lenteur : minutes avant de renvoyer la même alarme",30,5,1440));
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

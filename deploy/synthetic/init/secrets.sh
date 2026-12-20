@@ -6,7 +6,36 @@ umask 077
 OUT=/secrets
 # The M40 backup archive volume belongs to reliability-core (uid 10001) alone, also on a stack whose secrets already exist.
 if [ -d /backup-archive ]; then chown 10001:10001 /backup-archive; chmod 700 /backup-archive; fi
-[ -f "$OUT/.done" ] && { echo "secrets already generated for this volume"; exit 0; }
+# JVM sizing is an install setting (docs/operations/PERFORMANCE-TUNING.md), applied on every start, also to a volume whose secrets exist:
+# a managed line appended to each service.env that sets JAVA_OPTS. HotSpot keeps the last -Xmx/-XX value it reads, so it overrides the
+# generated defaults. Patient-facing services (MEDICURIA_JVM_PRIORITY_SERVICES) get a larger heap and the full JIT (C2), so their steady
+# speed is not capped by the quick C1-only compiler that suits small background workers.
+tune_jvm() {
+  # Hot tier: the services staff use all day (clinical-core: consultation, triage, vital signs, wards, laboratory, imaging;
+  # pharmacy-core; operations-core: billing, cashier, gates). Bigger heap and G1, which keeps pauses short at this size.
+  hot=" ${MEDICURIA_JVM_HOT_SERVICES:-clinical-core operations-core pharmacy-core} "
+  prio=" ${MEDICURIA_JVM_PRIORITY_SERVICES:-portal-core staff-signin scheduling-core} "
+  for f in "$OUT"/*/service.env; do
+    [ -f "$f" ] || continue
+    grep -q 'JAVA_OPTS=' "$f" || continue
+    svc=$(basename "$(dirname "$f")")
+    case "$hot" in
+      *" $svc "*) opts="-Xms${MEDICURIA_JVM_HEAP_HOT_MIN:-256m} -Xmx${MEDICURIA_JVM_HEAP_HOT:-768m} -XX:MaxMetaspaceSize=256m -XX:TieredStopAtLevel=4 -XX:ReservedCodeCacheSize=${MEDICURIA_JVM_CODE_CACHE_HOT:-96m} -XX:-UseSerialGC -XX:+UseG1GC -XX:MaxGCPauseMillis=${MEDICURIA_JVM_GC_PAUSE_HOT_MS:-100}" ;;
+      *)
+        case "$prio" in
+          *" $svc "*) opts="-Xmx${MEDICURIA_JVM_HEAP_PRIORITY:-320m} -XX:TieredStopAtLevel=${MEDICURIA_JVM_JIT_LEVEL_PRIORITY:-4} -XX:ReservedCodeCacheSize=${MEDICURIA_JVM_CODE_CACHE_PRIORITY:-64m} -XX:+UseSerialGC" ;;
+          *) opts="-Xmx${MEDICURIA_JVM_HEAP_WORKER:-128m} -XX:TieredStopAtLevel=${MEDICURIA_JVM_JIT_LEVEL_WORKER:-1} -XX:ReservedCodeCacheSize=${MEDICURIA_JVM_CODE_CACHE_WORKER:-24m} -XX:+UseSerialGC" ;;
+        esac ;;
+    esac
+    opts="$opts -XX:+ExitOnOutOfMemoryError ${MEDICURIA_JVM_EXTRA_OPTS:-}"
+    # Values are flags only: refuse anything that could break out of the single-quoted line.
+    case "$opts" in *"'"*|*'$'*|*'`'*|*';'*) echo "MEDICURIA_JVM_* settings may hold JVM flags only" >&2; exit 1 ;; esac
+    grep -v '# medicuria-jvm-tuning$' "$f" > "$f.tmp"
+    printf "export JAVA_OPTS=\"\$JAVA_OPTS %s\" # medicuria-jvm-tuning\n" "$opts" >> "$f.tmp"
+    cat "$f.tmp" > "$f"; rm -f "$f.tmp"
+  done
+}
+[ -f "$OUT/.done" ] && { tune_jvm; echo "secrets already generated for this volume"; exit 0; }
 
 hex() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 uuid() { cat /proc/sys/kernel/random/uuid; }
@@ -771,5 +800,6 @@ if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.s
 sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
 # Round 2 and 3 service links (portal consent and scheduling clients, HR card key, public identity, M20/M16 reminder relays and their M37 routes).
 sh /init/round3-links.sh "$OUT"
+tune_jvm
 touch "$OUT/.done"
 echo "throwaway secrets generated"

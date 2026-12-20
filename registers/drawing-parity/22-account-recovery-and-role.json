@@ -1,0 +1,308 @@
+{
+ "summary": {
+  "drawing": "22-account-recovery-and-role",
+  "total": 24,
+  "counts": {
+   "MISSING": 2,
+   "BUILT_WIRED": 16,
+   "BUILT_UNWIRED": 6
+  },
+  "byKind": {
+   "tab": {
+    "MISSING": 1,
+    "BUILT_WIRED": 1
+   },
+   "button": {
+    "BUILT_WIRED": 7,
+    "BUILT_UNWIRED": 1
+   },
+   "screen": {
+    "BUILT_WIRED": 3,
+    "BUILT_UNWIRED": 2
+   },
+   "field": {
+    "BUILT_UNWIRED": 2,
+    "BUILT_WIRED": 5,
+    "MISSING": 1
+   },
+   "workflow": {
+    "BUILT_UNWIRED": 1
+   }
+  },
+  "areaPaths": [
+   "apps/web/app/login",
+   "apps/web/components/hr/pay/RoleChoice.tsx",
+   "apps/web/lib/login",
+   "apps/web/app/workforce/my-profile",
+   "apps/web/../workforce-mobile/app"
+  ],
+  "method": "Items from docs/drawings/<d>.INTEGRATION.md (menus, screens, buttons, inline fields, tabs, tables, forms and their fields, documents/dialogs, 17/12 gap items); 22 and 0-letterhead from the HTML. Each label searched as a string literal/JSX text in the drawing's area (then all of apps/web). BUILT_WIRED = file, its local imports or importers reference an /api/ route; BUILT_UNWIRED = label rendered but no /api reference (static or sample); MISSING = label not found. Automated string evidence: a match proves the label exists in code, not that the flow works end to end.",
+  "generated": "2026-12-20"
+ },
+ "items": [
+  {
+   "id": "22-account-recovery-and-role-0001",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Top",
+   "kind": "tab",
+   "label": "Account recovery",
+   "status": "MISSING",
+   "webFile": null,
+   "endpoint": null,
+   "note": ""
+  },
+  {
+   "id": "22-account-recovery-and-role-0002",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Top",
+   "kind": "tab",
+   "label": "Facility, job and shift",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "file-level evidence only (handler not traced to this control)"
+  },
+  {
+   "id": "22-account-recovery-and-role-0003",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Top",
+   "kind": "button",
+   "label": "Français",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/app/login/login-text.ts",
+   "endpoint": "/api/operations/auth/start -> apps/web/app/api/operations/auth/start/route.ts | /api/operations/auth/demo-start -> apps/web/app/api/operations/auth/demo-start/route.ts",
+   "note": "file-level evidence only (handler not traced to this control); file also holds sample data"
+  },
+  {
+   "id": "22-account-recovery-and-role-0004",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery",
+   "kind": "screen",
+   "label": "Recover your account",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/app/workforce/clinical/SharedOps001Workspace.tsx",
+   "endpoint": "/api/auth/status -> apps/web/app/api/auth/status/route.ts | /api/auth/oidc/start -> apps/web/app/api/auth/oidc/start/route.ts | /api/ops001/facility -> apps/web/app/api/ops001/facility/route.ts",
+   "note": "label found outside the drawing's area only; call evidence within 40 lines of the label"
+  },
+  {
+   "id": "22-account-recovery-and-role-0005",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 1",
+   "kind": "field",
+   "label": "Staff ID",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/workforce-mobile/app/(staff)/admin-staff.tsx",
+   "endpoint": null,
+   "note": "no /api call in file or its imports/importers"
+  },
+  {
+   "id": "22-account-recovery-and-role-0006",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 1",
+   "kind": "field",
+   "label": "How to confirm it is you",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/billing-and-cashier/cx/Approvals.tsx",
+   "endpoint": "/api/billing-and-cashier/proxy/ -> apps/web/app/api/billing-and-cashier/proxy/[...segments]/route.ts | /api/registry/proxy/read/ -> apps/web/app/api/registry/proxy/[...segments]/route.ts [MEDICURIA_CLINICAL_API_ORIGIN] | /api/billing-and-cashier/proxy/settings -> apps/web/app/api/billing-and-cashier/proxy/[...segments]/route.ts",
+   "note": "label found outside the drawing's area only; call evidence within 40 lines of the label; matched on 'How'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0007",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 1",
+   "kind": "button",
+   "label": "Continue",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/dashboards/office/ReceptionWorkflows.tsx",
+   "endpoint": "/api/scheduling/proxy/ -> apps/web/app/api/scheduling/proxy/[...segments]/route.ts [MEDICURIA_SCHEDULING_API_ORIGIN] | /api/clinical/triage/consultation -> apps/web/app/api/clinical/triage/consultation/[...segments]/route.ts | /api/clinical/triage/consultation/points/staff-candidates -> apps/web/app/api/clinical/triage/consultation/[...segments]/route.ts",
+   "note": "label found outside the drawing's area only; file-level evidence only (handler not traced to this control); file also holds sample data"
+  },
+  {
+   "id": "22-account-recovery-and-role-0008",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 1",
+   "kind": "button",
+   "label": "Back to sign in",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/workforce-mobile/app/(staff)/lab/[id].tsx",
+   "endpoint": null,
+   "note": "sample/static data; matched on 'Back'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0009",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 2",
+   "kind": "screen",
+   "label": "Enter the code",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/workforce-mobile/src/patient/i18n.ts",
+   "endpoint": null,
+   "note": "label found outside the drawing's area only; sample/static data"
+  },
+  {
+   "id": "22-account-recovery-and-role-0010",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 2",
+   "kind": "field",
+   "label": "Recovery code",
+   "status": "MISSING",
+   "webFile": null,
+   "endpoint": null,
+   "note": ""
+  },
+  {
+   "id": "22-account-recovery-and-role-0011",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 2",
+   "kind": "field",
+   "label": "New PIN or password",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/billing-and-cashier/ExpensesReconciliationScreen.tsx",
+   "endpoint": "/api/billing-and-cashier/proxy/ -> apps/web/app/api/billing-and-cashier/proxy/[...segments]/route.ts",
+   "note": "label found outside the drawing's area only; file-level evidence only (handler not traced to this control); matched on 'New'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0012",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 2",
+   "kind": "field",
+   "label": "Type it again",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/workforce-mobile/app/(staff)/admin-questionnaires.tsx",
+   "endpoint": null,
+   "note": "no /api call in file or its imports/importers; matched on 'Type'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0013",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery step 2",
+   "kind": "button",
+   "label": "Verify and save",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/billing-and-cashier/PrintPreview.tsx",
+   "endpoint": "/api/operations/billing-and-cashier/print-documents/ -> (no BFF route file found) | /api/v1/operations/M19/billing/print/documents/ -> (no BFF route file found)",
+   "note": "label found outside the drawing's area only; file-level evidence only (handler not traced to this control); matched on 'Verify'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0014",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery done",
+   "kind": "screen",
+   "label": "PIN or password changed",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/components/patient-portal/PortalProfile.tsx",
+   "endpoint": null,
+   "note": "label found outside the drawing's area only; no /api call in file or its imports/importers; matched on 'PIN'"
+  },
+  {
+   "id": "22-account-recovery-and-role-0015",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery done",
+   "kind": "button",
+   "label": "Sign in",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/app/login/login-text.ts",
+   "endpoint": "/api/operations/auth/start -> apps/web/app/api/operations/auth/start/route.ts | /api/operations/auth/demo-start -> apps/web/app/api/operations/auth/demo-start/route.ts",
+   "note": "file-level evidence only (handler not traced to this control); file also holds sample data"
+  },
+  {
+   "id": "22-account-recovery-and-role-0016",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "screen",
+   "label": "Choose where you are working",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "call evidence within 40 lines of the label"
+  },
+  {
+   "id": "22-account-recovery-and-role-0017",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "field",
+   "label": "Facility",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "file-level evidence only (handler not traced to this control)"
+  },
+  {
+   "id": "22-account-recovery-and-role-0018",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "field",
+   "label": "Job",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "call evidence within 40 lines of the label"
+  },
+  {
+   "id": "22-account-recovery-and-role-0019",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "field",
+   "label": "Shift",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "call evidence within 40 lines of the label"
+  },
+  {
+   "id": "22-account-recovery-and-role-0020",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "button",
+   "label": "Enter workspace",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "file-level evidence only (handler not traced to this control)"
+  },
+  {
+   "id": "22-account-recovery-and-role-0021",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Facility, job and shift",
+   "kind": "button",
+   "label": "Sign out",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "call evidence within 40 lines of the label"
+  },
+  {
+   "id": "22-account-recovery-and-role-0022",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Workspace opened",
+   "kind": "screen",
+   "label": "Workspace opened",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "file-level evidence only (handler not traced to this control)"
+  },
+  {
+   "id": "22-account-recovery-and-role-0023",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Workspace opened",
+   "kind": "button",
+   "label": "Change job or shift",
+   "status": "BUILT_WIRED",
+   "webFile": "apps/web/components/hr/pay/RoleChoice.tsx",
+   "endpoint": "/api/auth/logout -> apps/web/app/api/auth/logout/route.ts | /api/hr/proxy/ -> apps/web/app/api/hr/proxy/[...segments]/route.ts [MEDICURIA_HR_API_ORIGIN, /api/v1/hr/]",
+   "note": "file-level evidence only (handler not traced to this control)"
+  },
+  {
+   "id": "22-account-recovery-and-role-0024",
+   "drawing": "22-account-recovery-and-role",
+   "screen": "Account recovery",
+   "kind": "workflow",
+   "label": "Recovery code single use, expiry, other sessions end, audited (G-S02)",
+   "status": "BUILT_UNWIRED",
+   "webFile": "apps/web/app/ui/catalog/identity-contracts.ts",
+   "endpoint": null,
+   "note": "label found outside the drawing's area only; no /api call in file or its imports/importers; matched on 'Recovery'"
+  }
+ ]
+}

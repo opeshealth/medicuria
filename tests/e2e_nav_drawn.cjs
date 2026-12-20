@@ -136,6 +136,7 @@ async function run(cfg) {
         const res = await pageGet(page, cfg.api);
         if (res.status !== 200) throw new Blocked("worklist unavailable: HTTP " + res.status);
         await assertDrawn(page, lang);
+        if (!cfg.rowAction) throw new Blocked("no worklist row action configured for this module");
         const open = page.locator(cfg.marker).getByRole("button", { name: cfg.rowAction[lang] }).first();
         await open.waitFor({ timeout: 8000 }).catch(() => { throw new Blocked("the worklist is empty: no synthetic order is fed"); });
         await open.click();
@@ -181,7 +182,7 @@ async function run(cfg) {
       await page.waitForTimeout(1500);
       const api = await pageGet(page, cfg.api);
       if (![401, 403].includes(api.status)) throw new Error("Unexpected status for the other role: " + api.status);
-      if (await page.locator(cfg.marker).getByRole("button", { name: cfg.rowAction.en }).count()) throw new Error("the other role sees worklist actions");
+      if (cfg.rowAction && await page.locator(cfg.marker).getByRole("button", { name: cfg.rowAction.en }).count()) throw new Error("the other role sees worklist actions");
     });
     await ctx.close();
   }

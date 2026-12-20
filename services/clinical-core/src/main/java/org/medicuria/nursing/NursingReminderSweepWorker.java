@@ -54,7 +54,7 @@ public final class NursingReminderSweepWorker {
  public AutoCloseable start(Duration period){
   long ms=Objects.requireNonNull(period,"period").toMillis();
   var pool=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m10-reminder-sweep");t.setDaemon(true);return t;});
-  pool.scheduleWithFixedDelay(this::runOnce,ms,ms,TimeUnit.MILLISECONDS);
+  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();},ms,ms,TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }
  List<TrustedAccessContext> identities(){return identities;}

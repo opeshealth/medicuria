@@ -126,7 +126,9 @@ const SELECTORS = {
   doctorQueue: { owner: F.doctorQueue, css: "section[data-consultation-queue]" },
   doctorRow: { owner: F.doctorQueue, css: "section[data-consultation-queue] tr[data-state]" },
   doctorCall: { owner: F.doctorQueue, role: "button", name: /^(Call|Appeler)$/ },
-  doctorStart: { owner: F.doctorQueue, role: "button", name: /^(Start consultation|Commencer la consultation)$/ },
+  // Drawn row (2026-12-13): one main button, Consult (the queue's START); Call sits in the row's "More" menu (the three dots).
+  doctorMore: { owner: F.doctorQueue, css: "button[data-more]" },
+  doctorStart: { owner: F.doctorQueue, role: "button", name: /^(Consult|Consulter)$/ },
   doctorPriorityNotSet: { owner: F.doctorQueue, text: /^(Priority not set|Priorité non définie)$/ },
   // Doctor: the visit
   visit: { owner: F.visit, css: '[data-real-screen-id="M05-S01"]' },
@@ -886,7 +888,8 @@ async function ensureDirective(patientId) {
       await page.reload({ waitUntil: "domcontentloaded" });
       const row = el(page, "doctorRow").filter({ hasText: new RegExp(escapeRe(A.name)) }).first();
       await row.waitFor({ state: "visible", timeout: 30000 });
-      const [called] = await Promise.all([page.waitForResponse(r => isPost(r, actions) && actionOf(r).action === "CALL", { timeout: 30000 }), el(row, "doctorCall").click()]);
+      await el(row, "doctorMore").first().click();
+      const [called] = await Promise.all([page.waitForResponse(r => isPost(r, actions) && actionOf(r).action === "CALL", { timeout: 30000 }), el(row, "doctorCall").first().click()]);
       must(called.status() === 200 && (await called.json()).state === "CALLED", `Call answered ${called.status()}`);
       await page.locator('section[data-consultation-queue] tr[data-state="CALLED"]').filter({ hasText: new RegExp(escapeRe(A.name)) }).first().waitFor({ state: "visible", timeout: 20000 });
       await shot(page, "07-called");
@@ -1012,9 +1015,9 @@ async function ensureDirective(patientId) {
             await page.goto(WEB + ROUTES.doctor, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
             await el(page, "doctorQueue").waitFor({ state: "visible", timeout: 30000 });
-            const button = el(el(page, "doctorQueue"), "doctorCall").first();
-            await reachable(button, `doctor ${tag}: Call`);
-            must((await button.innerText()).trim() === (lang === "fr" ? "Appeler" : "Call"), `doctor ${tag}: the main action is not in ${lang}`);
+            const button = el(el(page, "doctorQueue"), "doctorStart").first();
+            await reachable(button, `doctor ${tag}: Consult`);
+            must((await button.innerText()).trim() === (lang === "fr" ? "Consulter" : "Consult"), `doctor ${tag}: the main action is not in ${lang}`);
           }
           must(await fitsWidth(page), `${session.persona} ${tag}: the page scrolls sideways`);
           await shot(page, `10-${session.persona}-${tag}`);

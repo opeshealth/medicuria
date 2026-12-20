@@ -50,7 +50,7 @@ export async function GET(request:NextRequest){
  try{
   const who=await claimsOf(request.cookies.get(OPS_COOKIE.token)?.value??request.cookies.get(HELD)?.value,config);
   if(!who)return json({error:"identity_denied"},401);
-  const res=await fetch(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error"});
+  const res=await fetch(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
   if(!res.ok)return json({error:"screen_lock_unavailable"},503);
   const body=await res.json() as {unlockTries?:unknown;idleMinutes?:unknown};
   if(!Number.isInteger(body.unlockTries)||!Number.isInteger(body.idleMinutes))return json({error:"screen_lock_unavailable"},503);
@@ -87,7 +87,7 @@ export async function POST(request:NextRequest){
    }
    const pin=typeof body.pin==="string"?body.pin:"";
    if(!pin||pin.length>256)return json({result:"refused",signOut:false},403);
-   const res=await fetch(channel!.url+"/internal/unlock",{method:"POST",cache:"no-store",redirect:"error",
+   const res=await fetch(channel!.url+"/internal/unlock",{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{Authorization:"Bearer "+channel!.secret,"Content-Type":"application/x-www-form-urlencoded"},
     body:new URLSearchParams({user_ref:who.sub,pin}).toString()});
    if(res.status===200){
