@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {facilityDay,showDateTime,showLongDate,yearsOld} from "../apps/web/lib/facility-format.ts";
+import {facilityClockIn,facilityDay,showDateTime,showLongDate,yearsOld} from "../apps/web/lib/facility-format.ts";
 
 // The server sends instants in UTC. What a screen shows is the hospital's clock: its time zone (M02) and its date and time format (M29).
 // The zones here are test data: the hospital sets its own.
@@ -78,4 +78,12 @@ test("the shared profile reader gives every screen the hospital's zone, and name
  assert.ok(shared.includes("export function facilityToday():string{return facilityDay(Date.now(),current.timeZone);}"));
  assert.ok(shared.includes("export function showDate(value:string|number|Date,lang:\"en\"|\"fr\"):string{return showLongDate(value,lang,current.timeZone);}"));
  for(const text of [shared,pure])assert.doesNotMatch(text,/(?:Africa|America|Asia|Europe|Australia|Pacific|Atlantic|Indian)\/[A-Z]/,"no time zone is written in the code");
+});
+
+test("the 24-hour clock of a moment is on the same zone as its day (booking matches a slot by both)",()=>{
+ assert.equal(facilityClockIn("2026-12-22T08:00:00Z",WEST_AFRICA),"09:00");
+ assert.equal(facilityDay(NIGHT,WEST_AFRICA)+" "+facilityClockIn(NIGHT,WEST_AFRICA),"2026-12-12 00:30");
+ const local=new Date(2026,11,22,9,5);
+ for(const zone of [null,undefined,"Not/AZone"])assert.equal(facilityClockIn(local,zone),"09:05","an unknown zone falls back to this machine, never to an empty time");
+ assert.equal(facilityClockIn("nonsense",WEST_AFRICA),"");
 });

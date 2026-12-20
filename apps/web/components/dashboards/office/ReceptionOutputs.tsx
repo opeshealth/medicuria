@@ -3,7 +3,7 @@ import {useRef,useState} from "react";
 import {Printer} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
-import {printSheet} from "../../nursing/NursePrintSheet";
+import {stampFooter,type PrintRelease} from "../../print/print-release";
 import {PrintPreview,workflowText,type PrintLang} from "./ReceptionWorkflows";
 
 /**
@@ -26,6 +26,27 @@ export function downloadCsv(sheet:Sheet){
 }
 
 /**
+ * Prints the sheet alone in its own window, with the copy number and QR of the release PrintPreview records for this print. It records
+ * nothing itself: the nursing printSheet also records a NURSING_SHEET release, which counted every reception print twice.
+ * When the release service does not answer, the paper still prints and its footer keeps "Not connected".
+ */
+async function printSheetOnly(node:HTMLElement|null,title:string,release:Promise<PrintRelease|null>){
+ if(!node)return;
+ const w=window.open("","_blank","width=820,height=900");
+ if(!w)return;
+ const d=w.document;
+ d.title=title;
+ const style=d.createElement("style");
+ style.textContent="body{margin:0;color:#000;font-family:Inter,system-ui,sans-serif;font-size:10.5pt;line-height:1.45}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.25em .45em;text-align:left;vertical-align:top}button{display:none}";
+ d.head.appendChild(style);
+ const copy=d.importNode(node,true) as HTMLElement;
+ copy.hidden=false;
+ d.body.appendChild(copy);
+ const rel=await release;
+ if(rel)stampFooter(d,rel);
+ w.focus();w.print();
+}
+/**
  * The preview of one sheet. Language FR + EN prints the French sheet then the English one on the same paper run (one letterhead each).
  * Every print is recorded as a RECEPTION_SHEET with the sheet's file name as its subject.
  */
@@ -35,7 +56,7 @@ export function SheetDialog({make,lang:first,paper,onClose}:{make:(lang:Lang)=>S
  const sheets=langs.map(l=>({l,sheet:make(l)}));
  const title=sheets.map(x=>x.sheet.title).join(" / ");
  return <PrintPreview title={title} paper={paper} t={workflowText(first)} onClose={onClose} language={{value:lang,set:setLang}}
-  onPrint={()=>printSheet(ref.current,title)} onExport={()=>downloadCsv(sheets[0].sheet)} record={{documentType:"RECEPTION_SHEET",}}>
+  onPrint={release=>void printSheetOnly(ref.current,title,release)} onExport={()=>downloadCsv(sheets[0].sheet)} record={{documentType:"RECEPTION_SHEET",}}>
   <div ref={ref} data-reception-sheet="">{sheets.map(x=><OneSheet key={x.l} sheet={x.sheet} lang={x.l}/>)}</div>
  </PrintPreview>;
 }

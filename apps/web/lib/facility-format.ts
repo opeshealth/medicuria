@@ -30,6 +30,12 @@ export function facilityDay(value:string|number|Date,zone?:string|null):string{
  if(Number.isNaN(d.getTime()))return "";
  return ((zone?clockIn(zone,d):null)??new Date(d.getTime()-d.getTimezoneOffset()*60000)).toISOString().slice(0,10);
 }
+/** "HH:MM" (24 h) of a moment on the clock of `zone`, or of this browser while the zone is not known: the same zone as facilityDay, so a date and a time always describe one instant. */
+export function facilityClockIn(value:string|number|Date,zone?:string|null):string{
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ return ((zone?clockIn(zone,d):null)??new Date(d.getTime()-d.getTimezoneOffset()*60000)).toISOString().slice(11,16);
+}
 /** The hospital's day of a moment written in words, in the reader's language: 3 August 2026, 3 août 2026. */
 export function showLongDate(value:string|number|Date,lang:"en"|"fr",zone?:string|null):string{
  const day=facilityDay(value,zone);

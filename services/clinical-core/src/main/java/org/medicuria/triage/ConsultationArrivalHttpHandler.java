@@ -94,11 +94,22 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  // ---- helpers
  private static boolean any(TrustedAccessContext a,String... caps){for(String c:caps)if(a.capabilities().contains(c))return true;return false;}
  private static void need(TrustedAccessContext a,String... caps){if(!any(a,caps))throw new ConsultationJdbc.Refused("permission_denied");}
- private boolean covered(TrustedAccessContext a,UUID patient,Instant now){
-  if(!a.permittedPatientIds().contains(patient))return false;
-  var proof=evidence.resolve(a,patient,"triage:read",now);
+ /**
+  * The permission the patient-access proof is asked for: triage:read for clinical staff, else the front-desk permission the caller is using
+  * (triage:intake, then patient:register), as emergency intake does. A receptionist links a patient without clinical read access.
+  */
+ static String accessCapability(TrustedAccessContext a){
+  for(String c:List.of("triage:read","triage:intake","patient:register"))if(a.capabilities().contains(c))return c;
+  return null;
+ }
+ /** Care scope and a current consent or legal-basis proof are both still required; only the permission named in the proof follows the caller's job. */
+ static boolean covered(LongitudinalHttpHandler.ClinicalEvidenceSource evidence,TrustedAccessContext a,UUID patient,Instant now){
+  String capability=accessCapability(a);
+  if(capability==null||!a.permittedPatientIds().contains(patient))return false;
+  var proof=evidence.resolve(a,patient,capability,now);
   return proof!=null&&proof.isPresent();
  }
+ private boolean covered(TrustedAccessContext a,UUID patient,Instant now){return covered(evidence,a,patient,now);}
  static String text(Map<String,Object> b,String k,int min,int max){
   if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);
   String v=s.strip();

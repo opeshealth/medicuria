@@ -331,6 +331,9 @@ async function editPoint(page, lang, s) {
   await name.fill(`SYN edited ${s.label}`.slice(0, 60));
   // Walk to the review step; a step the wizard refuses (door already used, no doctor) is reported with its own words.
   for (let k = 0; k < 4; k++) {
+    // The saved block, floor and door arrive after the wizard opens: typing before that would replace the point's own door.
+    if (k === 1) await page.waitForFunction(() => { const i = document.querySelector('[data-point-wizard-step="1"] input'); return !!i && !!i.value; }, null, { timeout: 10000 })
+      .catch(() => { throw new Error("the edit wizard did not show the point's saved door"); });
     await fillStep(card, `edit ${k}`);
     await card.locator("[data-point-wizard-next]").click();
     const err = page.locator("[data-reception-point-wizard] [role=alert]").first();
@@ -407,15 +410,15 @@ async function identifyArrival(page, lang, s) {
   await pg.locator("[data-reception-send-queue]").click();
   const r = await sent;
   if (r && r.status() === 404) {
-    // ConsultationArrivalHttpHandler.identify answers not_found when the patient is outside the caller's clinical patient scope
-    // (covered()). The CI stack defaults MEDICURIA_SYNTHETIC_PATIENT_SCOPE=listed (compose.e2e.yaml), so a patient registered during the
-    // run is not covered; the demo runs facility-registered. That is the stack's scope, not a reception defect.
-    let code = ""; try { code = (await r.json())?.error || (await r.json())?.code || ""; } catch {}
-    if (code === "not_found") throw new Blocked("identify 404 not_found: the registrar's clinical patient scope does not cover the patient registered in this run (MEDICURIA_SYNTHETIC_PATIENT_SCOPE=listed); run with facility-registered as the demo does");
+    // covered() (ConsultationArrivalHttpHandler.java) asks for "triage:read" evidence, which the receptionist deliberately does not hold
+    // (pilot-roles.catalog): the drawn Identify step then answers not_found. An application defect, so it is BROKEN, not BLOCKED.
+    const code = (await r.json().catch(() => null))?.error || "";
+    throw new Error(`identify 404 ${code}: covered() needs triage:read evidence, which reception does not hold (patient scope ${process.env.MEDICURIA_SYNTHETIC_PATIENT_SCOPE || "listed"})`);
   }
   if (!r || ![200, 201].includes(r.status())) throw new Error(`identify ${r?.status()}`);
   if (sql(CLIN, `SELECT count(*) FROM consultation_arrivals WHERE arrival_id='${s.arrivalId}' AND state='REGISTERED' AND patient_id='${s.patient}'`) !== "1")
     throw new Error("arrival not REGISTERED for the patient in the database");
+  s.identified = true;
 }
 
 // ---- Today's queue and waiting room screen ---------------------------------------------------------------------------------------
@@ -433,12 +436,13 @@ async function callNext(page, lang, s) {
   if (!(await row.count()) && s.queueNumber) row = page.locator("main table.list-rows tbody tr").filter({ hasText: new RegExp(`\\b${s.queueNumber}\\b`) });
   let call = row.locator('[data-reception-queue="CALL"]').first();
   if (!(await call.count()) && s.arrivalId) {
+    if (!s.identified) throw new Blocked("the arrival was not identified in identify-self-arrival, so the queue gate cannot release it");
     // Option B: the queue gate holds the arrival; release it through the triage/cashier fixtures (tests/helpers/release-arrival.cjs).
     const release = () => releaseArrival({ arrivalId: s.arrivalId, patientId: s.patient, pointId: s.pointId, browser: s.browser, signIn, web: WEB });
     let res = await release();
     for (const x of res.steps || []) record(lang, "reception-queue-release", x.step, x.status, x.detail);
-    if (!res.released && /consultation_fee_not_configured|NOT_CONFIGURED/.test(String(res.blockedReason))) {
-      // A fresh stack has no consultation tariff (the fee is the governed TRIAGE_ARRIVAL mapping and price, consultation-fee.json). The
+    if (!res.released && /not_configured/i.test(String(res.blockedReason))) {
+      // A fresh stack has no currency and no consultation tariff (the fee is the governed TRIAGE_ARRIVAL mapping and price, consultation-fee.json). The
       // hospital's own switch for that is workflowRules.triage.payment_before_consultation: the administrator turns it off for this call
       // only and it is restored at once. What this proves is the Call path, not payment; the payment gate has its own tests.
       const rule = await settingsKit.withWorkflowRule({ browser: s.browser, signIn, key: "triage.payment_before_consultation", enabled: false, Blocked });
@@ -449,7 +453,7 @@ async function callNext(page, lang, s) {
         const warn = await rule.restore();
         if (warn) record(lang, "reception-settings", "restore-payment-before-consultation", "BROKEN", warn);
       }
-      record(lang, "reception-queue-release", "payment-rule-off-for-call", "NOT_VERIFIED", "no consultation tariff on this stack: released with payment_before_consultation off (restored); payment clearance not proven here");
+      record(lang, "reception-queue-release", "payment-rule-off-for-call", "NOT_VERIFIED", "no currency or consultation tariff on this stack: released with payment_before_consultation off (restored); payment clearance not proven here");
     }
     if (!res.released) throw new Blocked(`arrival not released: ${res.blockedReason}`);
     await signIn(page, "registrar");
@@ -569,7 +573,10 @@ async function documents(page, lang, s) {
   // The document buttons sit on each found patient's row: search the run's own patient first (the list is empty until a search).
   const list = page.locator('[data-reception-list="documents"]');
   await list.waitFor({ timeout: 15000 });
-  await list.locator("[data-reception-search], .cx-search input").first().fill(s.legalName);
+  // Search by the printed record reference (first 8 hex of the patient id): the name search refuses words with digits
+  // (lib/registry/patient-search.ts classifyQuery), and the run's SYNTHETIC-E2E name carries some.
+  if (!s.patient) throw new Blocked("no synthetic patient id from setup-future-appointment to search for");
+  await list.locator("[data-reception-search], .cx-search input").first().fill(String(s.patient).slice(0, 8));
   // The documents list has no row panel, so its rows carry no data-row: the row is the one showing the run's unique name.
   const row = list.locator("tbody tr").filter({ hasText: s.legalName }).first();
   await row.waitFor({ timeout: 15000 }).catch(() => { throw new Error(`the documents search did not find ${s.legalName}`); });

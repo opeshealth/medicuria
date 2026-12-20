@@ -13,7 +13,6 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
-const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
 
@@ -29,6 +28,7 @@ const PERSONA = "registrar", STORES = process.env.E2E_STORES_PERSONA || "storeke
 const STORES_APPROVER = process.env.E2E_STORES_APPROVER_PERSONA || "storessupervisor";
 const settingsKit = require("./helpers/reception-settings.cjs");
 const fx = require("./helpers/reception-staff-fixtures.cjs");
+const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
 const DENIED = "dietitian";
 const uniq = Date.now().toString(36);
 
@@ -70,13 +70,8 @@ const awaitResponse = (page, match) => { const p = page.waitForResponse(match, {
 const isPost = (r, re) => r.request().method() === "POST" && re.test(new URL(r.url()).pathname);
 
 async function signIn(page, persona) {
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${persona}"]`);
-  if (!(await button.count())) throw new Blocked(`persona ${persona} not offered on the synthetic sign-in page`);
-  await revealAccount(page, button);
-  await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname.startsWith("/workforce"), { timeout: 30000 }), button.click()]);
-  await page.waitForLoadState("domcontentloaded");
-  if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
+  // Persona button, or login_hint when compose.staff-signin.yaml sends /authorize to the staff ID form (screen lock needs that overlay).
+  await personaSignIn(page, WEB, persona, Blocked);
 }
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);

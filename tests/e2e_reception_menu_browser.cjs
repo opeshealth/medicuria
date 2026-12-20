@@ -26,7 +26,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-cor
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
-const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
+const { personaSignIn } = require("./helpers/persona-sign-in.cjs");
+const fx = require("./helpers/reception-staff-fixtures.cjs");
 const { Blocked, NotVerified } = require("./helpers/drawn-module-nav.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
@@ -64,15 +65,7 @@ const record = (screen, lang, check, status, detail) => {
 const statusOf = e => e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN";
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, screenEvidenceName(name + ".png").replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 
-async function signIn(page) {
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${PERSONA}"]`);
-  if (!(await button.count())) throw new Blocked(`persona ${PERSONA} not offered on the synthetic sign-in page`);
-  await revealAccount(page, button);
-  await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname.startsWith("/workforce"), { timeout: 30000 }), button.click()]);
-  await page.waitForLoadState("domcontentloaded");
-  if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
-}
+const signIn = (page, persona = PERSONA) => personaSignIn(page, WEB, persona, Blocked);
 async function setLang(page, lang) {
   await setShellLanguage(page, lang);
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 }).catch(() => {});
@@ -198,6 +191,40 @@ async function printOptions(page, lang) {
   if (await close.count()) await close.click(); else await page.keyboard.press("Escape");
 }
 
+async function bff(page, method, url, body, key) {
+  return page.evaluate(async ([m, u, b, k]) => {
+    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=").slice(1).join("=");
+    const headers = { accept: "application/json", "x-synq-ops-csrf": csrf };
+    if (b !== null) headers["Content-Type"] = "application/json";
+    if (k) headers["Idempotency-Key"] = k;
+    const r = await fetch(u, { method: m, cache: "no-store", headers, body: b === null ? undefined : JSON.stringify(b) });
+    let json = null; try { json = await r.json(); } catch { json = null; }
+    return { status: r.status, json };
+  }, [method, url, body ?? null, key || null]);
+}
+// My workday and Team & roster read the signed-in person's own HR record; a fresh stack has none for the registrar (403 / 400
+// staff_record_not_linked). HR links one SYNTHETIC record through the app's own routes. A failure is only logged: the walk then
+// reports those two pages BROKEN as before.
+async function linkStaffRecord(browser) {
+  const as = async (persona, fn) => {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+    try { const p = await ctx.newPage(); await signIn(p, persona); return await fn(p); } finally { await ctx.close(); }
+  };
+  try {
+    fx.guardOrigin(WEB);
+    // The registrar's account id: the writer of a print release it records itself (it holds m31:print).
+    const me = await as(PERSONA, async p => {
+      const id = e2eEnv.newUuid();
+      const r = await bff(p, "POST", "/api/operations/proxy/M31/print-releases", { commandId: id, documentKind: "RECEPTION_SHEET",
+        documentRef: "SYNTHETIC-E2E-menu", documentVersion: 1, documentTitle: "SYNTHETIC-E2E menu fixture", purpose: null }, id);
+      if (!/^[0-9a-f-]{36}$/.test(String(r.json?.releaseId))) throw new Error(`print release answered ${r.status}`);
+      return sql(OPS, `SELECT actor_id FROM medicuria_operations.m31_print_releases WHERE release_id='${r.json.releaseId}'`);
+    });
+    const res = await as(process.env.E2E_HR_PERSONA || "hrofficer", p => fx.ensureRegistrarStaffRecord({ page: p, bff, me }));
+    console.log(`fixture registrar staff record: ${res.status}`);
+  } catch (e) { console.log(`fixture registrar staff record: failed: ${String(e.message).slice(0, 200)}`); }
+}
+
 async function walk(browser, lang, vpName) {
   const phone = vpName === "phone";
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: VIEWPORTS[vpName], ...(phone ? { isMobile: true, hasTouch: true } : {}) });
@@ -220,6 +247,22 @@ async function walk(browser, lang, vpName) {
           if (phone) await page.keyboard.press("Escape").catch(() => {});
           if (n) throw new Error(`setting ${entry.setting.key}=${v} should hide "${entry[lang]}" but it is in the sidebar`);
           record(id, lang, check, "PASS", `hidden by ${entry.setting.key}=${v}`);
+          continue;
+        }
+      }
+      if (entry.area) {
+        // AppShell lists an item with an area only when this session may open that area (canOpen). Absent from the sidebar:
+        // open its address; a page that refuses the role proves the hiding was right, but the entry itself stays unproven.
+        if (phone) await shellControls.openPhoneMenu(page);
+        const n = await sidebar(page).getByRole("link", { name: entry[lang], exact: true }).count();
+        if (phone) await page.keyboard.press("Escape").catch(() => {});
+        if (!n) {
+          await page.goto(new URL(entry.href, WEB).toString(), { waitUntil: "domcontentloaded" });
+          await page.locator('[data-stock-off="hidden"], [data-stock-off="denied"], main h1, main h2').first().waitFor({ timeout: 15000 }).catch(() => {});
+          const refused = (await page.locator('[data-stock-off="denied"]').count()) || (await page.locator("main").innerText().catch(() => "").then(txt => DENIED_TEXT[lang].some(w => txt.includes(w))));
+          if (!refused) throw new Error(`"${entry[lang]}" is not in the sidebar, yet its page (${entry.href}) opens for this session`);
+          record(id, lang, check, "NOT_VERIFIED", `hidden: this ${PERSONA} session may not open area ${entry.area} in this stack (page refuses the role)`);
+          await shot(page, `${lang}-${vpName}-${entry.en}`);
           continue;
         }
       }
@@ -247,7 +290,8 @@ async function walk(browser, lang, vpName) {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ headless: true, executablePath: CHROME,
     args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
-  try { for (const lang of LANGS) for (const vp of Object.keys(VIEWPORTS)) await walk(browser, lang, vp); }
+  try { await linkStaffRecord(browser);
+    for (const lang of LANGS) for (const vp of Object.keys(VIEWPORTS)) await walk(browser, lang, vp); }
   finally { await browser.close(); }
   const count = s => results.filter(r => r.status === s).length;
   const ids = [...new Set(results.map(r => r.screen))];

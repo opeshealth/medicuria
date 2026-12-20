@@ -30,7 +30,7 @@ import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {GateAttendance} from "../../hr/GateAttendance";
-import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,PrintPreview,SlotForm,VerifyForm,WaitForm,useDetail,useSlotBlock,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
+import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,PrintPreview,SlotForm,VerifyForm,WaitForm,useDetail,useResources,useSlotBlock,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
 
@@ -710,7 +710,10 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   (v):v is {viewerMayPublish:boolean}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
  const mayPublish=pub.state.phase==="ready"&&pub.state.data.viewerMayPublish;
  const cur=tab==="cal"?cal:tab==="wait"?wait:slots;
- const rows=cur.state.phase==="ready"?cur.state.data.items:[];
+ // Slot and waiting-list rows carry only resource_id (scheduling-core slots/page); the service code comes from the resources list.
+ const resources=useResources();
+ const codeOf=(id?:string)=>id?resources?.find(x=>x.id===id)?.resource_code:undefined;
+ const rows=(cur.state.phase==="ready"?cur.state.data.items:[]).map(r=>r.resource_code||!r.resource_id?r:{...r,resource_code:codeOf(r.resource_id)});
  const names=useNames(rows.map(r=>r.patient_ref).filter((x):x is string=>!!x));
  // Slot doctor names: the slot's practitionerId (a staff reference) looked up in the staff directory; unknown stays "—".
  const staffDir=useStaffDirectory();
@@ -1496,8 +1499,9 @@ type TeamDay={date:string;timeZone:string|null;unit:{code:string;name:string|nul
 type Roster={id:string;status:string;departmentCode:string;periodStart:string;periodEnd:string};
 type RosterShift={id:string;startsAt:string;endsAt:string;staffId?:string|null};
 const isRosters=(v:unknown):v is {items:Roster[]}=>!!v&&Array.isArray((v as {items?:unknown}).items);
-function useVacancies(date:string,timeZone?:string|null){
- const {state}=useRead<{items:Roster[]}>("/api/hr/proxy/rosters?page=0&size=25",0,isRosters);
+/** on: this session holds an M24 grant beyond its own self-service ones; without it the roster list is refused, so it is not asked for. */
+function useVacancies(date:string,timeZone:string|null|undefined,on:boolean){
+ const {state}=useRead<{items:Roster[]}>(on?"/api/hr/proxy/rosters?page=0&size=25":null,0,isRosters);
  const [rows,setRows]=useState<null|(RosterShift&{dept:string})[]>(null);
  const ids=state.phase==="ready"?state.data.items.filter(r=>r.status!=="DRAFT"&&r.status!=="CANCELLED"&&r.periodStart.slice(0,10)<=date&&date<=r.periodEnd.slice(0,10)).slice(0,4):[];
  const key=ids.map(r=>r.id).join(",");
@@ -1533,7 +1537,7 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
    return ref?<button type="button" className="button-secondary" aria-expanded={msgTo===ref} onClick={()=>{setMsgTo(msgTo===ref?null:ref);setMsgNote("");}} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.noAccount} data-reception-team-message><Send aria-hidden="true"/><span>{t.sendMessage}</span><span className="visually-hidden"> ({t.noAccount})</span></button>;}}];
  const unit=state.phase==="ready"?state.data.unit:null;
- const vacant=useVacancies(date,ctx.timeZone);
+ const vacant=useVacancies(date,ctx.timeZone,ctx.can?.("M24")??false);
  return <>
   <Head icon={UsersRound} title={t.team} sub={unit?(unit.name||unit.code):t.teamSub}/>
   <Row><Field label={t.date}><input className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>

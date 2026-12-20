@@ -11,6 +11,7 @@ on:
       - 'tests/e2e_reception_menu_browser.cjs'
       - 'tests/helpers/drawn-module-nav.cjs'
       - '.github/workflows/reception-menu-browser.yml'
+      - 'deploy/synthetic/compose.staff-signin.yaml'
 permissions:
   contents: read
 concurrency:
@@ -22,6 +23,11 @@ jobs:
     timeout-minutes: 75
     # The drawn job menus need the pilot role grants (as on the demo, AGENTS.md section 7): without them the receptionist (R08) drawn items stay hidden.
     env:
+      # Screen lock (shell Lock, every viewport): the web's /api/operations/auth/screen-lock calls staff-signin's back channel
+      # (MEDICURIA_STAFF_SIGNIN_INTERNAL_URL + unlock secret), which only compose.staff-signin.yaml provides; without it the route
+      # answers 503 and the lock never shows. Same overlay and sign-in address as m03-triage-to-consultation.yml. Persona buttons stay.
+      MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml
+      MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
       MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
     steps:
@@ -33,6 +39,12 @@ jobs:
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Build and start the staff sign-in service (screen-lock back channel)
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml)
+          "${dc[@]}" build staff-signin > /tmp/e2e-build-staff-signin.log 2>&1 || { echo "build failed: staff-signin"; tail -30 /tmp/e2e-build-staff-signin.log | cut -c1-200; exit 1; }
+          "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
       - name: Open every drawn Reception menu entry (EN and FR, desktop and 375px)
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -46,7 +58,7 @@ jobs:
           path: e2e-reception-menu-results
       - name: Tear down
         if: always()
-        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml --profile tools --profile needs-governed-config --profile handout down -v --remove-orphans
       - name: Explicit denial
         if: always()
         run: echo "Synthetic data and throw-away secrets only. Navigation evidence; no production, clinical or security acceptance is implied."

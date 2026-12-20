@@ -176,12 +176,17 @@ async function addWalkIn(page, lang, s, name) {
   await pref(form.locator('[data-reception-field="name"]'), form.getByLabel(t.fullName, { exact: true })).fill(name);
   await pref(form.locator('[data-reception-field="phone"]'), form.getByLabel(t.phoneOpt, { exact: true })).fill("+237 6 99 00 00 00");
   const svc = pref(form.locator('[data-reception-field="point"]'), form.getByLabel(t.service, { exact: true }));
+  // The Service list is filled after the points are read: give it time before judging it empty.
+  await svc.locator("option:not([value=''])").first().waitFor({ state: "attached", timeout: 10000 }).catch(() => {});
   let opts = await svc.locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
   if (!opts.length && await ensureActivePoint(page.context().browser())) {
     // A fresh CI stack has no consultation point: one SYNTHETIC point was created, so the form is reopened to read it.
     return addWalkIn(page, lang, s, name);
   }
-  if (!opts.length) throw new Blocked("no active consultation point to choose as Service");
+  if (!opts.length) {
+    const active = Number(sql(CLIN, "SELECT count(*) FROM consultation_points WHERE active"));
+    throw new Blocked(`no consultation point offered as Service (${active} active in the database${active ? "; the form does not list them" : ""})`);
+  }
   await svc.selectOption(opts[0]);
   s.pointId = opts[0];
   await pref(form.locator('[data-reception-field="reason"]'), form.getByLabel(t.visitReason, { exact: true })).fill("SYNTHETIC-E2E walk-in");

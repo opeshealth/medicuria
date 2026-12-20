@@ -12,11 +12,11 @@ import {proofBody} from "../../registry/IdentityProofIssue";
 import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSettings";
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientPicker} from "../../shared-pickers/pickers";
-import {showTime,facilityClock} from "../../../lib/facility-profile";
+import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
-import {facilityDay} from "../../../lib/facility-format";
+import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
-import {recordPrintRelease,releaseRef} from "../../print/print-release";
+import {recordPrintRelease,releaseRef,type PrintRelease} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
 
 /**
@@ -108,7 +108,9 @@ async function slotAt(resourceId:string,date:string,time:string,timeZone?:string
  const base=Date.parse(date+"T00:00:00Z");if(!Number.isFinite(base))return null;
  const r=await scheduling<{slots:{slotId:string;startsAt:string}[]}>("GET","resources/"+resourceId+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
  if(!r.ok||!Array.isArray(r.data?.slots))return null;
- return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),timeZone)===date&&facilityClock(s.startsAt)===time)?.slotId??null;
+ // Day and time on one clock: the zone the page was given, else the M29 profile zone, else this browser (never two different clocks).
+ const zone=timeZone||facilityZone();
+ return r.data.slots.find(s=>facilityDay(new Date(s.startsAt),zone)===date&&facilityClockIn(s.startsAt,zone)===time)?.slotId??null;
 }
 type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
 /** One M02 command with one key per intent, kept while the same intent is retried. */
@@ -201,7 +203,7 @@ export type SRow={id:string;status:string;version:number;starts_at?:string;ends_
 /** Move, as drawn: New date, New time, Reason for moving; Save. The appointment moves to the open slot of its service at that time. */
 export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
  const cmd=useCommand(t);
- const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone)??"":"",at:r.starts_at?facilityClock(r.starts_at):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone||facilityZone())??"":"",at:r.starts_at?facilityClockIn(r.starts_at,timeZone||facilityZone()):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
   if(!f.ad||!f.at){setError(t.need+(!f.ad?t.newDate:t.newTime));return;}
@@ -531,7 +533,7 @@ export type PrintLang=Lang|"both";
  * about (documentRef patient:<subjectRef>, or the kind and day for a list), the paper and the language. One command id per opened preview and print, so a retry is not counted twice.
  */
 export type PrintRecord={documentType:string;subjectRef?:string};
-export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:()=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord}){
+export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:(release:Promise<PrintRelease|null>)=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord}){
  const [paper,setPaper]=useState(paper0);
  const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null),paperEl=useRef<HTMLElement>(null);
  /* Two views of the same document (drawing mc-inapp): Print preview first (the paper), then On screen (the same copy, read in the app). */
@@ -554,8 +556,8 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   addEventListener("keydown",k);return()=>{removeEventListener("keydown",k);if(opener&&document.contains(opener))opener.focus();};},[onClose]);
  const [recorded,setRecorded]=useState<""|"ok"|"failed">(""),printKey=useRef<{k:string;id:string}|null>(null);
  /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
- async function recordPrint(){
-  if(!record)return;
+ async function recordPrint():Promise<PrintRelease|null>{
+  if(!record)return null;
   // Bilingual (FR + EN) is recorded as "both" (V1274), so the print log shows one bilingual sheet, not just its first language.
   const lg=language?.value;
   const req={documentKind:record.documentType,documentRef:record.subjectRef?"patient:"+record.subjectRef:"",documentTitle:title,
@@ -564,8 +566,10 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   const r=await recordPrintRelease({...req,documentRef:releaseRef(req.documentRef,req.documentKind)},printKey.current.id);
   if(r)printKey.current=null;
   setRecorded(r?"ok":"failed");
+  return r;
  }
- const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
+ // One release per print: onPrint is handed that release, so its paper can carry the copy number without recording a second one.
+ const print=()=>{if(onPrint){onPrint(recordPrint());return;}if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
  return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview data-reception-print-preview>
   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
    <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
