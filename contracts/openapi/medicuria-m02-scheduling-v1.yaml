@@ -101,7 +101,7 @@ components:
       type: object
       required: [mode, reasonCode]
       properties:
-        mode: {type: string, enum: ['OFF', 'ON'], description: 'Hospital setting m02.reception.mayPublishSlots. OFF (default) keeps separation of duty.'}
+        mode: {type: string, enum: ['OFF', 'ON'], description: 'Hospital setting m02.reception.mayPublishSlots. ON is the default; OFF leaves publishing to the scheduler only.'}
         reasonCode: {type: string, enum: [HOSPITAL_POLICY, STAFFING, SAFETY_REVIEW, CORRECTION]}
         expectedVersion: {type: integer, minimum: 0, description: '0 or absent creates the setting; required once configured.'}
     ReceptionPublishSettingsView:
@@ -382,7 +382,7 @@ paths:
   /api/v1/scheduling/slots:
     post:
       operationId: publishAvailableSlot
-      description: 'Allowed with m02:slot_publish; or, only while the hospital setting m02.reception.mayPublishSlots is ON (default OFF), with the reception booking capability m02:book. A reception publish is stamped published_by_reception with the setting version and re-checked by the database (V564). Same rule for /recurrence-rules.'
+      description: 'Allowed with m02:slot_publish; or, only while the hospital setting m02.reception.mayPublishSlots is ON (default ON), with the reception booking capability m02:book. A reception publish is stamped published_by_reception with the setting version (0 = never configured, installation default) and re-checked by the database (V564). Same rule for /recurrence-rules.'
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:
@@ -713,7 +713,7 @@ paths:
   /api/v1/scheduling/reception-publish-settings:
     get:
       operationId: getReceptionPublishSettings
-      description: 'Hospital setting m02.reception.mayPublishSlots (OFF when never set) and whether the caller may publish slots now. Requires m02:read.'
+      description: 'Hospital setting m02.reception.mayPublishSlots (ON when never set) and whether the caller may publish slots now. Requires m02:read.'
       responses:
         '200':
           description: Current setting

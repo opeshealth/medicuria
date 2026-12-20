@@ -14,8 +14,8 @@ import static org.medicuria.scheduling.SchedulingApplication.*;
 import static org.medicuria.scheduling.SchedulingStore.*;
 
 /**
- * Hospital setting m02.reception.mayPublishSlots (V564, owner decision 20 Dec 2026). Default OFF: a reception user holding only
- * m02:book cannot publish a clinic slot. ON: the same user may, and the slot is stamped published_by_reception with the setting
+ * Hospital setting m02.reception.mayPublishSlots (V564/V566, owner decision 20 Dec 2026). Default ON, stamped version 0. OFF: a reception user
+ * holding only m02:book cannot publish a clinic slot. ON: the same user may, and the slot is stamped published_by_reception with the setting
  * version; the database trigger refuses a reception stamp whose version is not ON, so the rule cannot be bypassed from SQL.
  * Another facility is unaffected. Real disposable PostgreSQL as the restricted runtime role; synthetic data only.
  */
@@ -57,12 +57,15 @@ class SchedulingReceptionPublishSettingIntegrationTest{
  }
  private Slot slotIn(UUID res,long hours){return new Slot(res,Instant.now().plusSeconds(hours*3600),Instant.now().plusSeconds(hours*3600+1800));}
 
- @Test void offByDefaultThenOnAllowsAndStampsThenOffRefusesAgainAndOtherFacilityIsUnaffected(){
+ @Test void onByDefaultThenOnAllowsAndStampsThenOffRefusesAndOtherFacilityIsUnaffected(){
   UUID res=resource(FAC),otherRes=resource(OTHER_FAC);
-  // Never configured = OFF: separation of duty, the registrar cannot publish and the button is hidden.
-  assertEquals("OFF",store.receptionPublish(registrar).get("mode"));
-  assertEquals(false,store.receptionPublish(registrar).get("viewerMayPublish"));
-  code("permission_denied",()->store.slot(registrar,key(),slotIn(res,2)));
+  // Never configured = ON as drawn: the registrar publishes and the slot is stamped with version 0 (installation default).
+  assertEquals("ON",store.receptionPublish(registrar).get("mode"));
+  assertEquals(true,store.receptionPublish(registrar).get("viewerMayPublish"));
+  UUID first=id(store.slot(registrar,key(),slotIn(res,2)));
+  assertEquals(0L,admin.queryForObject("SELECT reception_setting_version FROM medicuria_schedule.slots WHERE id=?",Long.class,first));
+  // Someone holding neither the publish nor the booking permission is still refused.
+  code("permission_denied",()->store.slot(new Actor(REGISTRAR,CELL,FAC,Set.of("m02:read")),key(),slotIn(res,2)));
   // Only m02:facility_settings may change it, with a reason from the list and the right version.
   code("permission_denied",()->store.setReceptionPublish(registrar,key(),new ReceptionPublishSettings("ON","HOSPITAL_POLICY",0L)));
   code("invalid_setting",()->store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("MAYBE","HOSPITAL_POLICY",0L)));
@@ -75,12 +78,12 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   UUID slot=id(store.slot(registrar,key(),slotIn(res,3)));
   var row=admin.queryForMap("SELECT published_by_reception,reception_setting_version FROM medicuria_schedule.slots WHERE id=?",slot);
   assertEquals(true,row.get("published_by_reception"));assertEquals(1L,((Number)row.get("reception_setting_version")).longValue());
-  // Another facility keeps its own (default OFF) setting.
-  code("permission_denied",()->store.slot(otherRegistrar,key(),slotIn(otherRes,2)));
-  assertEquals("OFF",store.receptionPublish(otherRegistrar).get("mode"));
   // OFF again (version 2): refused; history keeps both versions; audit records each change.
   assertEquals(200,store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("OFF","SAFETY_REVIEW",1L)).status());
   code("permission_denied",()->store.slot(registrar,key(),slotIn(res,4)));
+  // Another facility keeps its own (default ON) setting while this one is OFF.
+  assertEquals("ON",store.receptionPublish(otherRegistrar).get("mode"));
+  assertEquals(201,store.slot(otherRegistrar,key(),slotIn(otherRes,2)).status());
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.reception_publish_setting_versions WHERE facility_id=?",Long.class,FAC));
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE facility_id=? AND action LIKE 'RECEPTION_PUBLISH_%'",Long.class,FAC));
   // A scheduler with m02:slot_publish is never stamped and never affected by the setting.
@@ -94,6 +97,9 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   // Straight SQL as the runtime role, bypassing Java: the V564 trigger refuses a reception stamp on an OFF version.
   Instant at=Instant.now().plusSeconds(7200);
   assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,published_by_reception,reception_setting_version) VALUES(?,?,?,?,?,?,?,true,1)",
+   key(),CELL,FAC,res,Timestamp.from(at),Timestamp.from(at.plusSeconds(600)),REGISTRAR));
+  // The installation-default stamp (0) is refused too once the hospital has configured the setting (V566).
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,published_by_reception,reception_setting_version) VALUES(?,?,?,?,?,?,?,true,0)",
    key(),CELL,FAC,res,Timestamp.from(at),Timestamp.from(at.plusSeconds(600)),REGISTRAR));
   assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,published_by_reception) VALUES(?,?,?,?,?,?,?,true)",
    key(),CELL,FAC,res,Timestamp.from(at),Timestamp.from(at.plusSeconds(600)),REGISTRAR),"a reception stamp needs a version");

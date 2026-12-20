@@ -883,6 +883,8 @@ public class SchedulingStore {
  }
  /** Reception booking capability that the setting m02.reception.mayPublishSlots may extend to slot publishing. */
  static final String RECEPTION_BOOK="m02:book";
+ /** Stamp for a reception publish while the hospital has never set m02.reception.mayPublishSlots (default ON, V566). */
+ private static final Long RECEPTION_DEFAULT_VERSION=0L;
  /** Cheap pre-check outside the transaction: only a scheduler or a reception booker can ever publish; the setting is checked in publishStamp. */
  private static void requirePublisher(Actor a){
   if(!a.grants().contains("m02:slot_publish")&&!a.grants().contains(RECEPTION_BOOK))throw new Denied("permission_denied");
@@ -890,22 +892,24 @@ public class SchedulingStore {
  /**
   * Who may publish (owner decision 20 Dec 2026): a scheduler with m02:slot_publish always (returns null, no stamp);
   * otherwise a reception user with m02:book only while this hospital's setting is ON (returns the setting version to stamp
-  * on the slot; the V564 trigger re-checks that stamped version, so the database refuses a bypass). Default OFF.
+  * on the slot; the V564/V566 trigger re-checks that stamped version, so the database refuses a bypass). Default ON as drawn:
+  * a hospital with no settings row stamps version 0, "installation default".
   * Must run inside the command transaction; FOR SHARE keeps the setting from flipping between the check and the insert.
   */
  private Long publishStamp(Actor a){
   if(a.grants().contains("m02:slot_publish"))return null;
   a.require(RECEPTION_BOOK);
   var rows=jdbc.queryForList("SELECT mode,version FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=? FOR SHARE",a.cell(),a.facility());
-  if(rows.isEmpty()||!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("permission_denied");
+  if(rows.isEmpty())return RECEPTION_DEFAULT_VERSION;
+  if(!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("permission_denied");
   return ((Number)rows.get(0).get("version")).longValue();
  }
- /** Reads m02.reception.mayPublishSlots (OFF when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
+ /** Reads m02.reception.mayPublishSlots (ON when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
  public Map<String,Object> receptionPublish(Actor a){
   a.require("m02:read");
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT mode,version,reason_code,updated_at FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
-   String mode=rows.isEmpty()?"OFF":str(rows.get(0).get("mode"));
+   String mode=rows.isEmpty()?"ON":str(rows.get(0).get("mode"));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("configured",!rows.isEmpty());out.put("mode",mode);
    out.put("version",rows.isEmpty()?0L:((Number)rows.get(0).get("version")).longValue());

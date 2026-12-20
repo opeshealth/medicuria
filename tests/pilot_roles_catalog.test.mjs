@@ -36,7 +36,7 @@ test("nobody who enters something also holds the permission that checks it",()=>
 });
 
 // Owner decision 20 Dec 2026: "reception may also publish clinic slots" is the hospital setting m02.reception.mayPublishSlots
-// (default OFF). It never hands the registrar m02:slot_publish or m02:facility_settings (the test above still holds): when ON,
+// (default ON, as drawn). It never hands the registrar m02:slot_publish or m02:facility_settings (the test above still holds): when ON,
 // scheduling-core accepts a publish from a holder of the booking capability m02:book and stamps the slot, and V564 re-checks it.
 test("reception publishing is a hospital setting on the booking capability, never a granted m02:slot_publish",()=>{
   assert.ok(held("registrar").has("m02:book"),"the registrar books");
@@ -44,7 +44,7 @@ test("reception publishing is a hospital setting on the booking capability, neve
   const settings=JSON.parse(readFileSync(new URL("../registers/facility-settings.d/m02-reception-publish.json",import.meta.url),"utf8"));
   const s=settings.find(x=>x.key==="m02.reception.mayPublishSlots");
   assert.ok(s,"the setting is registered");
-  assert.equal(s.default,"OFF","separation of duty by default");
+  assert.equal(s.default,"ON","the default follows the approved drawing");
   assert.equal(s.permission,"m02:facility_settings","only the settings administrator changes it");
   const store=readFileSync(new URL("../services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",import.meta.url),"utf8");
   assert.match(store,/RECEPTION_BOOK="m02:book"/,"the setting extends the booking capability");

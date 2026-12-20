@@ -533,6 +533,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified in browser): booking and moving compare a slot's day and time on one clock (facilityClockIn), and clinic slot and waiting-list rows show their service from the resources list."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (compiled, tests not run by owner order): m02.reception.mayPublishSlots now defaults to ON as drawn (V566). A hospital with no settings row stamps version 0; the trigger accepts 0 only while no row exists. Permission rule unchanged: m02:book, or m02:slot_publish."
     }
   ]
 }
