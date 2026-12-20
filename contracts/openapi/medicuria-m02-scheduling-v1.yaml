@@ -97,6 +97,22 @@ components:
       properties:
         timeZone: {type: string, description: 'IANA region id, for example America/Toronto. Instants stay UTC.'}
         expectedVersion: {type: integer, minimum: 0, description: 'Required once configured.'}
+    ReceptionPublishSettings:
+      type: object
+      required: [mode, reasonCode]
+      properties:
+        mode: {type: string, enum: ['OFF', 'ON'], description: 'Hospital setting m02.reception.mayPublishSlots. OFF (default) keeps separation of duty.'}
+        reasonCode: {type: string, enum: [HOSPITAL_POLICY, STAFFING, SAFETY_REVIEW, CORRECTION]}
+        expectedVersion: {type: integer, minimum: 0, description: '0 or absent creates the setting; required once configured.'}
+    ReceptionPublishSettingsView:
+      type: object
+      required: [configured, mode, version, viewerMayPublish]
+      properties:
+        configured: {type: boolean}
+        mode: {type: string, enum: ['OFF', 'ON']}
+        version: {type: integer, minimum: 0}
+        reasonCode: {type: string}
+        viewerMayPublish: {type: boolean, description: 'True when the caller holds m02:slot_publish, or the setting is ON and the caller holds m02:book.'}
     Recurrence:
       type: object
       required: [resourceId, localStart, durationMinutes, daysOfWeek, validFrom, validUntil]
@@ -366,6 +382,7 @@ paths:
   /api/v1/scheduling/slots:
     post:
       operationId: publishAvailableSlot
+      description: 'Allowed with m02:slot_publish; or, only while the hospital setting m02.reception.mayPublishSlots is ON (default OFF), with the reception booking capability m02:book. A reception publish is stamped published_by_reception with the setting version and re-checked by the database (V564). Same rule for /recurrence-rules.'
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:
@@ -693,6 +710,35 @@ paths:
         '403': {description: Access denied}
         '409': {description: Stale version}
         '422': {description: Invalid time zone}
+  /api/v1/scheduling/reception-publish-settings:
+    get:
+      operationId: getReceptionPublishSettings
+      description: 'Hospital setting m02.reception.mayPublishSlots (OFF when never set) and whether the caller may publish slots now. Requires m02:read.'
+      responses:
+        '200':
+          description: Current setting
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReceptionPublishSettingsView'}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+    post:
+      operationId: setReceptionPublishSettings
+      description: 'Changes m02.reception.mayPublishSlots. Requires m02:facility_settings. Each change is a new version, audited and sent through the outbox in the same transaction.'
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReceptionPublishSettings'}
+      responses:
+        '200': {description: Setting changed}
+        '201': {description: Setting configured}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Stale version}
+        '422': {description: Invalid setting}
   /api/v1/scheduling/recurrence-rules:
     post:
       operationId: expandRecurrenceRule

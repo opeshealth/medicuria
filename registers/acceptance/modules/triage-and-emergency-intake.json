@@ -559,6 +559,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): reception's Today's queue (drawing 4) gets its own front-desk read and act behind consultation:arrival: GET /api/v1/triage/reception-queue and POST /api/v1/triage/reception-queue/{entryId} (CALL, CALL_AGAIN, NO_ANSWER, SENT_IN, REMOVE with reasonCode). Rows carry ticket number, point, state, call count/time, gone-in and payment state only; no complaint, priority, emergency flag, observations or triage case. Actions go through ConsultationJdbc.act (same state rules, audit row, call record and outbox event in one transaction), idempotent by commandId, stale revision 409, another facility 404. Contract medicuria-triage-to-consultation-v1.json 1.4.0; PG test ReceptionQueueHttpPgIntegrationTest (m03-triage lane, not run locally); web BFF /api/clinical/triage/arrivals/queue and Reception Today's queue + desk home switched to it, with the drawn No answer button."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "ReceptionQueueHttpHandler no longer imports M01/M04 classes: parses with org.medicuria.http.StrictJson and takes the facility day as a function from the composition roots (module boundaries 246/246, 0 new)."
     }
   ]
 }

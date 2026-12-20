@@ -31,7 +31,8 @@ const { Blocked, NotVerified } = require("./helpers/drawn-module-nav.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-reception-menu-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
@@ -124,9 +125,7 @@ async function assertPage(page, entry, lang, phone, consoleErrors, serverErrors)
 // The stack's own postgres, read as admin for evidence only (as tests/e2e_reception_arrivals_browser.cjs); the app uses restricted roles.
 const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
 function sql(db, query) {
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
 const OPS = "operations_synthetic_test";
 // Reception pages with a print button (drawing 4-reception print previews). Matched by drawn href, so labels stay in role-nav.json.
@@ -233,6 +232,10 @@ async function walk(browser, lang, vpName) {
       try { await printOptions(page, lang); record(id, lang, "reception-menu-print-preview-options", "PASS"); }
       catch (e) { record(id, lang, "reception-menu-print-preview-options", statusOf(e), String(e.message).slice(0, 300)); }
       await shot(page, `${lang}-${vpName}-${entry.en}-print-options`);
+      // A failed step can leave the modal preview open, which would block every later sidebar click: close it (Escape) and check.
+      const dlg = page.locator("[data-reception-print-preview]");
+      if (await dlg.count()) { await page.keyboard.press("Escape").catch(() => {}); await dlg.first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {}); }
+      if (await dlg.count()) await page.goto(new URL(entry.href, WEB).toString(), { waitUntil: "domcontentloaded" }).catch(() => {});
     }
   }
   await ctx.close();

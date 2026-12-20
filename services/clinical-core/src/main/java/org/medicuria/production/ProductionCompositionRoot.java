@@ -310,7 +310,7 @@ public final class ProductionCompositionRoot {
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(payment);
   // Reception's "Today's queue" (drawing 4): numbers, call facts and payment stage only, behind consultation:arrival; acts through the same queue store.
-  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,facilityZone,clock);
+  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->new org.medicuria.triage.ConsultationArrivals(()->scoped.open(a)),a->new org.medicuria.triage.QueueCalls(()->scoped.open(a)),eligibility::store,facilityZone::today,clock);
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);

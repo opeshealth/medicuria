@@ -28,6 +28,8 @@ const GET_ROUTES = [
   "staff-resources",
   "roster/shifts",
   "facility/settings",
+  // Hospital setting m02.reception.mayPublishSlots (default OFF) plus whether this viewer may publish slots now.
+  "reception-publish-settings",
   // Doctor follow-ups (V100): own list, or the facility's with m02:read.
   "follow-ups",
 ].map(re);
@@ -45,6 +47,7 @@ const POST_ROUTES = [
   "resources",
   "recurrence-rules",
   "facility/settings",
+  "reception-publish-settings",
   // PA-08: link, move or switch off one staff member's roster link (m02:facility_settings, optimistic version). Shift ingest/revoke stay machine to machine.
   "staff-resources",
   "follow-ups",
@@ -103,7 +106,7 @@ function kindOf(route: string): string | null {
   if (route==="appointments/day") return "day";
   if (history.test(route)) return "history";
   if (route === "follow-ups") return "followUps";
-  if (single.test(route) || links.test(route) || route === "facility/settings") return "none";
+  if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings") return "none";
   return null;
 }
 

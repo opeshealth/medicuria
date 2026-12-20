@@ -18,7 +18,8 @@ const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
 const settingsKit = require("./helpers/reception-settings.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
@@ -29,11 +30,9 @@ const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, 
 
 function sql(db, query) {
   // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
-const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
+const newUuid = () => e2eEnv.newUuid();
 
 // Visible words of the drawn Reception Appointments page (ReceptionPages.tsx P.en/P.fr and ReceptionWorkflows.tsx workflowText).
 const T = {
@@ -147,6 +146,62 @@ async function publishSlots(page, lang, s) {
   await row.locator("button").last().click();
   const br = await blocked; if (![200, 201].includes(br?.status())) throw new Error(`slot block ${br?.status()}`);
   if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND status='BLOCKED'`) !== "1") throw new Error("blocked slot not read back in database");
+}
+
+// Hospital setting m02.reception.mayPublishSlots (default OFF; owner decision 20 Dec 2026). Changed by the persona holding
+// m02:facility_settings (synthetic "scheduler", deploy/synthetic/init/secrets.sh) in its own browser context; restore() puts the value
+// read before back and never throws. GET answers {configured, mode, version, viewerMayPublish}; POST {mode, reasonCode, expectedVersion}.
+const PUBLISH_SETTING_URL = "/api/scheduling/proxy/reception-publish-settings";
+const PUBLISH_ADMIN = process.env.E2E_SCHEDULING_ADMIN_PERSONA || "scheduler";
+async function withReceptionPublish(page, mode) {
+  const ctx = await page.context().browser().newContext({ ignoreHTTPSErrors: true });
+  const admin = await ctx.newPage();
+  const read = async () => admin.evaluate(async u => { const r = await fetch(u, { cache: "no-store", headers: { accept: "application/json" } }); return { status: r.status, json: await r.json().catch(() => null) }; }, PUBLISH_SETTING_URL);
+  const write = async m => { const cur = await read(); if (cur.status !== 200) return cur;
+    return bffPost(admin, PUBLISH_SETTING_URL, { mode: m, reasonCode: "HOSPITAL_POLICY", expectedVersion: Number(cur.json?.version ?? 0) }, newUuid()); };
+  try {
+    await signIn(admin, PUBLISH_ADMIN);
+    const before = await read();
+    if (before.status !== 200) throw new Blocked(`${PUBLISH_ADMIN} cannot read m02.reception.mayPublishSlots (${before.status})`);
+    const original = before.json?.mode || "OFF";
+    const w = await write(mode);
+    if (![200, 201].includes(w.status)) throw new Blocked(`${PUBLISH_ADMIN} could not set m02.reception.mayPublishSlots=${mode} (${w.status})`);
+    return { async restore() {
+      try { const b = await write(original); return [200, 201].includes(b.status) ? null : `WARNING: m02.reception.mayPublishSlots not restored to ${original} (${b.status})`; }
+      catch (e) { return `WARNING: m02.reception.mayPublishSlots not restored: ${e.message}`; }
+      finally { await ctx.close().catch(() => {}); } } };
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
+}
+// Both ways: ON -> the registrar sees Publish slot and publishes (row stamped published_by_reception); OFF -> button hidden and the
+// server refuses a direct publish (403). Setting restored in finally.
+async function receptionMayPublishBothWays(page, lang, s) {
+  const t = T[lang];
+  let h = await withReceptionPublish(page, "ON");
+  try {
+    await signIn(page, "registrar");
+    await openDesk(page, lang); await tab(page, t.slots);
+    await page.locator('[data-reception-form-open="slotadd"]').click();
+    const form = page.locator('[data-reception-form="slotadd"]');
+    await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+    await form.getByLabel(t.date, { exact: true }).fill(s.day);
+    await form.locator('input[type="time"]').nth(0).fill("15:00");
+    await form.locator('input[type="time"]').nth(1).fill("15:30");
+    const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
+    await form.locator("[data-reception-run]").click();
+    const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`reception publish with setting ON: ${pr?.status()}`);
+    if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND published_by_reception AND reception_setting_version IS NOT NULL`) === "0")
+      throw new Error("reception publish not stamped in database");
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+  h = await withReceptionPublish(page, "OFF");
+  try {
+    await signIn(page, "registrar");
+    await openDesk(page, lang); await tab(page, t.slots);
+    await page.waitForTimeout(1500);
+    if (await page.locator('[data-reception-form-open="slotadd"]').count()) throw new Error("Publish slot shown while the setting is OFF");
+    const at = new Date(Date.now() + 3 * 86400e3).toISOString();
+    const r = await bffPost(page, "/api/scheduling/proxy/slots", { resourceId: s.resourceId, startsAt: at, endsAt: new Date(Date.parse(at) + 1800e3).toISOString() }, newUuid());
+    if (r.status !== 403) throw new Error(`registrar publish with setting OFF answered ${r.status}, expected 403`);
+  } finally { const w = await h.restore(); if (w) console.log(w); }
 }
 
 // Calendar tab: book through the drawn BookForm (patient preselected by the patient row's Book appointment link, ?book=<id>), reload, retry.
@@ -317,7 +372,11 @@ async function journey(page, lang, vp) {
   try { Object.assign(s, await registerPatient(page, label)); s.resourceId = await makeResource(page, s.code); }
   catch (e) { record(lang, screen, "setup", e instanceof Blocked ? "BLOCKED" : "BROKEN", String(e.message).slice(0, 300)); return; }
   await signIn(page, "registrar");
-  await step(page, lang, screen, "clinic-slots-publish-block", () => publishSlots(page, lang, s));
+  // The registrar publishes only under m02.reception.mayPublishSlots=ON (default OFF): switched ON for this step, restored after.
+  await step(page, lang, screen, "clinic-slots-publish-block", async () => { const h = await withReceptionPublish(page, "ON");
+    try { await signIn(page, "registrar"); await publishSlots(page, lang, s); } finally { const w = await h.restore(); if (w) console.log(w); } });
+  await step(page, lang, screen, "setting-reception-may-publish-both-ways", () => receptionMayPublishBothWays(page, lang, s));
+  await signIn(page, "registrar");
   await step(page, lang, screen, "book-save-readback", () => book(page, lang, s));
   if (!s.appointmentId) return;
   await step(page, lang, screen, "reload-sees-booking", () => reloadSeesIt(page, lang, s));

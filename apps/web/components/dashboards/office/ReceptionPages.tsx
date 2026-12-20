@@ -704,6 +704,11 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const cal=useRead<{items:SRow[]}>(tab==="cal"?"/api/scheduling/proxy/appointments/page?limit=100":null,60000,isPage);
  const wait=useRead<{items:SRow[]}>(tab==="wait"?"/api/scheduling/proxy/waitlist/page?limit=100":null,60000,isPage);
  const slots=useRead<{items:SRow[]}>(tab==="slots"?"/api/scheduling/proxy/slots/page?limit=100":null,60000,isPage);
+ // Publish slot is offered only when the server says this viewer may publish: m02:slot_publish, or the hospital setting
+ // m02.reception.mayPublishSlots is ON and the viewer books (default OFF keeps separation of duty). The server re-checks on save.
+ const pub=useRead<{viewerMayPublish:boolean}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
+  (v):v is {viewerMayPublish:boolean}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
+ const mayPublish=pub.state.phase==="ready"&&pub.state.data.viewerMayPublish;
  const cur=tab==="cal"?cal:tab==="wait"?wait:slots;
  const rows=cur.state.phase==="ready"?cur.state.data.items:[];
  const names=useNames(rows.map(r=>r.patient_ref).filter((x):x is string=>!!x));
@@ -778,13 +783,13 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
     {t:t.doctor,f:r=>doctorOf(r),sort:r=>doctorOf(r)},{t:t.state,f:r=>badge(r.status)},
     {t:t.action,f:r=>r.status==="BLOCKED"?btn("slots/"+r.id+"/unblock",t.unblock,LockOpen,false,{expectedVersion:r.version})
      :r.status==="OPEN"?<button type="button" className="button-secondary" data-reception-slot-block disabled={busy!==""} onClick={()=>{setBusy("block");setError("");void block(r as WRow).then(x=>{setBusy("");if(!x.ok)setError(x.message);void cur.read();});}}><Lock aria-hidden="true"/><span>{t.block}</span></button>:"—"}]}/>;
- const lead=tab==="cal"?toggle("book",t.newAppt,Plus,true):tab==="wait"?toggle("waitadd",t.addWait,Plus,true):toggle("slotadd",t.publishSlot,Plus,true);
+ const lead=tab==="cal"?toggle("book",t.newAppt,Plus,true):tab==="wait"?toggle("waitadd",t.addWait,Plus,true):mayPublish?toggle("slotadd",t.publishSlot,Plus,true):null;
  return <>
   <Head icon={Calendar} title={t.appointments} sub={t.apptsSub} acts={<>{lead}{tab==="cal"&&<SheetButton label={t.printApptList} lang={lang} disabled={cur.state.phase!=="ready"} make={l=>{const x=PL(l);return {title:x.apptsToday,file:slug("appointments"),head:[x.time,x.patient,x.service,x.state],
    rows:rows.filter(isToday).sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??"")).map(r=>[time(r.starts_at),nameOf(r),r.resource_code||"—",W[r.status]??r.status])};}}/>}</>}/>
   {form==="book"&&tab==="cal"&&<BookForm lang={lang} t={w} timeZone={ctx.timeZone} patient={bookFor??undefined} onDone={done}/>}
   {form==="waitadd"&&tab==="wait"&&<WaitForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
-  {form==="slotadd"&&tab==="slots"&&<SlotForm t={w} timeZone={ctx.timeZone} onDone={done}/>}
+  {form==="slotadd"&&tab==="slots"&&mayPublish&&<SlotForm t={w} timeZone={ctx.timeZone} onDone={done}/>}
   <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");}}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
   {body}

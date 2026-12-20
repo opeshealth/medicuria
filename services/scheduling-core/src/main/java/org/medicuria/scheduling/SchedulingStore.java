@@ -46,6 +46,8 @@ public class SchedulingStore {
   "(SELECT m.staff_ref FROM medicuria_schedule.staff_resource_map m WHERE m.cell_id=p.cell_id AND m.facility_id=p.facility_id AND m.resource_id=p.resource_id "+
   "AND m.active ORDER BY m.staff_ref LIMIT 1)) AS \"practitionerId\"";
  public record FacilitySettings(String timeZone,Long expectedVersion){}
+ /** Setting m02.reception.mayPublishSlots: mode OFF|ON, reasonCode from the fixed list, expectedVersion 0 (or null) creates it. */
+ public record ReceptionPublishSettings(String mode,String reasonCode,Long expectedVersion){}
  public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
  /** M01 changed who a patient is (merge or merge reversal): every proof of that identity stops counting. sourceEventId is the M01 outbox event. */
  public record ProofRevocation(UUID patientRef,String reason,UUID sourceEventId){}
@@ -547,7 +549,7 @@ public class SchedulingStore {
   });
  }
  public Reply slot(Actor a,UUID key,Slot req){
-  a.require("m02:slot_publish");
+  requirePublisher(a);
   if(req==null||req.resourceId()==null||req.startsAt()==null||req.endsAt()==null)
    throw new Denied("invalid_slot");
   return command(a,key,"SLOT",req,()->{
@@ -557,11 +559,12 @@ public class SchedulingStore {
     throw new Denied("invalid_slot");
    if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
     throw new Denied("resource_not_active");
+   Long stamp=publishStamp(a);   // null = scheduler publish; a version = reception publish under the ON setting
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,"+
-    "starts_at,ends_at,created_by) VALUES(?,?,?,?,?,?,?)",
+    "starts_at,ends_at,created_by,published_by_reception,reception_setting_version) VALUES(?,?,?,?,?,?,?,?,?)",
     uuid,a.cell(),a.facility(),req.resourceId(),Timestamp.from(req.startsAt()),
-    Timestamp.from(req.endsAt()),a.id());
+    Timestamp.from(req.endsAt()),a.id(),stamp!=null,stamp);
    audit(a,key,"slot",uuid,"PUBLISH",1);
    return result(201,uuid,"OPEN",1);
   });
@@ -878,9 +881,64 @@ public class SchedulingStore {
    return result(200,a.facility(),"CONFIGURED",version+1);
   });
  }
+ /** Reception booking capability that the setting m02.reception.mayPublishSlots may extend to slot publishing. */
+ static final String RECEPTION_BOOK="m02:book";
+ /** Cheap pre-check outside the transaction: only a scheduler or a reception booker can ever publish; the setting is checked in publishStamp. */
+ private static void requirePublisher(Actor a){
+  if(!a.grants().contains("m02:slot_publish")&&!a.grants().contains(RECEPTION_BOOK))throw new Denied("permission_denied");
+ }
+ /**
+  * Who may publish (owner decision 20 Dec 2026): a scheduler with m02:slot_publish always (returns null, no stamp);
+  * otherwise a reception user with m02:book only while this hospital's setting is ON (returns the setting version to stamp
+  * on the slot; the V564 trigger re-checks that stamped version, so the database refuses a bypass). Default OFF.
+  * Must run inside the command transaction; FOR SHARE keeps the setting from flipping between the check and the insert.
+  */
+ private Long publishStamp(Actor a){
+  if(a.grants().contains("m02:slot_publish"))return null;
+  a.require(RECEPTION_BOOK);
+  var rows=jdbc.queryForList("SELECT mode,version FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=? FOR SHARE",a.cell(),a.facility());
+  if(rows.isEmpty()||!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("permission_denied");
+  return ((Number)rows.get(0).get("version")).longValue();
+ }
+ /** Reads m02.reception.mayPublishSlots (OFF when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
+ public Map<String,Object> receptionPublish(Actor a){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT mode,version,reason_code,updated_at FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   String mode=rows.isEmpty()?"OFF":str(rows.get(0).get("mode"));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("configured",!rows.isEmpty());out.put("mode",mode);
+   out.put("version",rows.isEmpty()?0L:((Number)rows.get(0).get("version")).longValue());
+   if(!rows.isEmpty())out.put("reasonCode",str(rows.get(0).get("reason_code")));
+   out.put("viewerMayPublish",a.grants().contains("m02:slot_publish")||("ON".equals(mode)&&a.grants().contains(RECEPTION_BOOK)));
+   return out;
+  });
+ }
+ private static final Set<String> SETTING_REASONS=Set.of("HOSPITAL_POLICY","STAFFING","SAFETY_REVIEW","CORRECTION");
+ /** Changes m02.reception.mayPublishSlots. Optimistic (expectedVersion), audited and sent through the outbox in the same transaction; V564 keeps the version history. */
+ public Reply setReceptionPublish(Actor a,UUID key,ReceptionPublishSettings req){
+  a.require("m02:facility_settings");
+  if(req==null||!Set.of("OFF","ON").contains(req.mode())||!SETTING_REASONS.contains(req.reasonCode()))throw new Denied("invalid_setting");
+  return command(a,key,"RECEPTION_PUBLISH_SETTINGS",req,()->{
+   var rows=jdbc.queryForList("SELECT version FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=? FOR UPDATE",a.cell(),a.facility());
+   if(rows.isEmpty()){
+    if(req.expectedVersion()!=null&&req.expectedVersion()!=0)throw new Denied("stale_version");
+    if(jdbc.update("INSERT INTO medicuria_schedule.reception_publish_settings(cell_id,facility_id,mode,reason_code,updated_by) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),req.mode(),req.reasonCode(),a.id())!=1)throw new Denied("stale_version");
+    audit(a,key,"facility",a.facility(),"RECEPTION_PUBLISH_"+req.mode(),1);
+    return result(201,a.facility(),req.mode(),1);
+   }
+   long version=((Number)rows.get(0).get("version")).longValue();
+   if(req.expectedVersion()==null||req.expectedVersion()!=version)throw new Denied("stale_version");
+   jdbc.update("UPDATE medicuria_schedule.reception_publish_settings SET mode=?,reason_code=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",
+    req.mode(),req.reasonCode(),a.id(),a.cell(),a.facility());
+   audit(a,key,"facility",a.facility(),"RECEPTION_PUBLISH_"+req.mode(),version+1);
+   return result(200,a.facility(),req.mode(),version+1);
+  });
+ }
  /** Expands a weekly rule (local wall-clock time in the facility zone, DST-correct) into UTC slots. Slots in the past or overlapping existing ones are skipped and counted. */
  public Reply recurrence(Actor a,UUID key,Recurrence req){
-  a.require("m02:slot_publish");
+  requirePublisher(a);
   if(req==null||req.resourceId()==null||req.validFrom()==null||req.validUntil()==null||req.daysOfWeek()==null||req.localStart()==null)
    throw new Denied("invalid_recurrence");
   return command(a,key,"RECURRENCE",req,()->{
@@ -902,6 +960,7 @@ public class SchedulingStore {
     windows.add(new Instant[]{startsAt,startsAt.plus(Duration.ofMinutes(req.durationMinutes()))});
    }
    if(windows.size()>200)throw new Denied("invalid_recurrence");
+   Long stamp=publishStamp(a);   // same rule as a single slot: every expanded slot carries the stamp
    UUID rule=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_schedule.recurrence_rules(id,cell_id,facility_id,resource_id,time_zone,local_start,duration_minutes,days_of_week,valid_from,valid_until,created_by) "+
     "VALUES(?,?,?,?,?,?::time,?,?::smallint[],?::date,?::date,?)",rule,a.cell(),a.facility(),req.resourceId(),zoneId.getId(),start.toString(),
@@ -910,8 +969,8 @@ public class SchedulingStore {
    for(Instant[] w:windows){
     if(!w[0].isAfter(clock.instant())){skipped++;continue;}
     UUID slot=UUID.randomUUID();
-    int n=jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,recurrence_rule_id) "+
-     "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",slot,a.cell(),a.facility(),req.resourceId(),Timestamp.from(w[0]),Timestamp.from(w[1]),a.id(),rule);
+    int n=jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,recurrence_rule_id,published_by_reception,reception_setting_version) "+
+     "VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",slot,a.cell(),a.facility(),req.resourceId(),Timestamp.from(w[0]),Timestamp.from(w[1]),a.id(),rule,stamp!=null,stamp);
     if(n==0){skipped++;continue;}
     created++;audit(a,key,"slot",slot,"PUBLISH",1);
    }

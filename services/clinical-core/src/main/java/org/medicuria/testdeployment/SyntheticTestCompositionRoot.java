@@ -222,7 +222,7 @@ public final class SyntheticTestCompositionRoot {
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(clearance);
   // Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival, through the same queue store.
-  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,facilityZone,clock);
+  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->new org.medicuria.triage.ConsultationArrivals(()->scoped.forActor(a).open()),a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),eligibility::store,facilityZone::today,clock);
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);

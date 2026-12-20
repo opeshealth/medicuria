@@ -19,7 +19,8 @@ const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-reception-arrivals-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
@@ -32,11 +33,9 @@ const CLIN = "clinical_synthetic_test", PRIV = "privacy_synthetic_test", OPS = "
 
 function sql(db, query) {
   // Evidence reads through the stack's own postgres container as admin; the app itself uses restricted roles.
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
-const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
+const newUuid = () => e2eEnv.newUuid();
 // Prefer the proposed stable data-* selector; the label/role/class fallback stays until the screen carries it.
 const pref = (a, b) => a.or(b).first();
 const uuidOk = v => /^[0-9a-f-]{36}$/i.test(String(v || ""));
@@ -143,6 +142,31 @@ async function myWork(page, lang) {
 }
 
 /* ---------------- Add walk-in ---------------- */
+// A fresh CI stack starts with no consultation point, so the walk-in form has no Service to choose. Once per run, create one
+// SYNTHETIC point through the web app's own BFF (POINTS_BASE /points, apps/web/lib/consultation/admin.ts) as a persona holding
+// consultation:manage (default "orgeditor", E2E_POINT_ADMIN_PERSONA). Returns true only when a new active point now exists.
+let pointEnsured = false;
+async function ensureActivePoint(browser) {
+  if (pointEnsured) return false;
+  pointEnsured = true;
+  if (Number(sql(CLIN, "SELECT count(*) FROM consultation_points WHERE active")) > 0) return false;
+  const persona = process.env.E2E_POINT_ADMIN_PERSONA || "orgeditor";
+  const { ctx, page } = await adminPage(browser, persona);
+  try {
+    const base = "/api/clinical/triage/consultation/points";
+    const code = "E2E" + String(uniq).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase();
+    const commandId = newUuid();
+    const r = await bff(page, "POST", base, { commandId, code, nameEn: "SYNTHETIC-E2E point", nameFr: "Point SYNTHETIC-E2E", department: "OPD" }, { "Idempotency-Key": commandId });
+    if (![200, 201].includes(r.status)) throw new Blocked(`no active consultation point and ${persona} could not create one (${r.status})`);
+    const id = r.json?.pointId;
+    if (id && sql(CLIN, `SELECT active FROM consultation_points WHERE point_id='${id}'`) !== "t") {
+      const cur = ((await bff(page, "GET", base)).json?.points || []).find(p => p.pointId === id);
+      const a = await bff(page, "POST", base + "/" + id, { expectedRevision: cur?.revision ?? 0, nameEn: cur?.nameEn, nameFr: cur?.nameFr, department: cur?.department, active: true }, { "Idempotency-Key": newUuid() });
+      if (![200, 201].includes(a.status)) throw new Blocked(`created point ${id} but could not activate it (${a.status})`);
+    }
+    return Number(sql(CLIN, "SELECT count(*) FROM consultation_points WHERE active")) > 0;
+  } finally { await ctx.close().catch(() => {}); }
+}
 async function addWalkIn(page, lang, s, name) {
   const t = T[lang];
   await openArrivals(page, lang);
@@ -152,7 +176,11 @@ async function addWalkIn(page, lang, s, name) {
   await pref(form.locator('[data-reception-field="name"]'), form.getByLabel(t.fullName, { exact: true })).fill(name);
   await pref(form.locator('[data-reception-field="phone"]'), form.getByLabel(t.phoneOpt, { exact: true })).fill("+237 6 99 00 00 00");
   const svc = pref(form.locator('[data-reception-field="point"]'), form.getByLabel(t.service, { exact: true }));
-  const opts = await svc.locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
+  let opts = await svc.locator("option").evaluateAll(o => o.map(x => x.value).filter(Boolean));
+  if (!opts.length && await ensureActivePoint(page.context().browser())) {
+    // A fresh CI stack has no consultation point: one SYNTHETIC point was created, so the form is reopened to read it.
+    return addWalkIn(page, lang, s, name);
+  }
   if (!opts.length) throw new Blocked("no active consultation point to choose as Service");
   await svc.selectOption(opts[0]);
   s.pointId = opts[0];

@@ -581,7 +581,9 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
     <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.preview}</button></div>
    {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<InertHtml className="mcv" html={copy.html}/>)}
-   <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}>
+   {/* An inline sheet in one chosen language says so (WCAG 3.1.2); FR + EN keeps the page language. A framed sheet carries its own. */}
+   <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}
+    lang={!src&&language&&language.value!=="both"?language.value:undefined}>
     {src?<iframe ref={frame} className="pv-frame" src={src} title={title}/>:children}</article></div>
  </div>;
 }

@@ -7,13 +7,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-import org.medicuria.facility.BedOccupancyJdbc;
-import org.medicuria.facility.FacilityZone;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
-import org.medicuria.registration.PatientRegistryHttpHandler;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -47,11 +45,12 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
  private final Function<TrustedAccessContext,ConsultationArrivals> arrivals;
  private final Function<TrustedAccessContext,QueueCalls> calls;
  private final Function<TrustedAccessContext,ConsultationJdbc> queue;
- private final FacilityZone zone;
+ /** Which calendar day an instant is for the caller's facility (the hospital's time zone, FacilityZone::today in the composition roots). */
+ private final BiFunction<TrustedAccessContext,Instant,LocalDate> zone;
  private final Clock clock;
- public ReceptionQueueHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,Function<TrustedAccessContext,ConsultationJdbc> queue,FacilityZone zone,Clock clock){
-  this.bearer=Objects.requireNonNull(bearer);Objects.requireNonNull(connections);
-  this.arrivals=a->new ConsultationArrivals(connections.apply(a));this.calls=a->new QueueCalls(connections.apply(a));
+ /** Stores and the day rule come from the composition roots, so this M03 handler never imports M04 (facility) or M01 (registration) classes. */
+ public ReceptionQueueHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,ConsultationArrivals> arrivals,Function<TrustedAccessContext,QueueCalls> calls,Function<TrustedAccessContext,ConsultationJdbc> queue,BiFunction<TrustedAccessContext,Instant,LocalDate> zone,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.arrivals=Objects.requireNonNull(arrivals);this.calls=Objects.requireNonNull(calls);
   this.queue=Objects.requireNonNull(queue);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
 
@@ -99,7 +98,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
     byte[] raw=x.getRequestBody().readNBytes(4097);
     if(raw.length>4096){refuse(x,413,"invalid_request",rid);return;}
     Map<String,Object> b;
-    try{b=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
+    try{b=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
     act(x,a,UUID.fromString(entry),b,now,rid);
    }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
    catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
@@ -109,7 +108,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
 
  /** Today's arrivals (hospital day) that reached the queue, joined to their live ticket. Only front-desk fields are copied out. */
  private void list(HttpExchange x,TrustedAccessContext a,UUID point,Instant now,UUID rid)throws IOException{
-  LocalDate day=zone.today(a,now);
+  LocalDate day=zone.apply(a,now);
   var today=arrivals.apply(a).day(day,point,MAX_ROWS+1);
   boolean truncated=today.size()>MAX_ROWS;
   Map<UUID,ConsultationArrivals.Arrival> byEntry=new LinkedHashMap<>();
@@ -159,7 +158,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
   if(repeat.isPresent()){send(x,200,answer(repeat.get()),rid);return;}
   // RLS: a ticket of another facility is not found. The desk may only act on tickets that came through one of today's arrivals.
   var current=db.find(entryId);
-  LocalDate day=zone.today(a,now);
+  LocalDate day=zone.apply(a,now);
   if(arrivals.apply(a).day(day,current.pointId(),MAX_ROWS+1).stream().noneMatch(r->entryId.equals(r.entryId())))throw new ConsultationJdbc.Refused("not_found");
   // Call next only on a waiting ticket, Call again only on one already called; the store checks the rest (revision, state) under the row lock.
   if(current.revision()==expected){

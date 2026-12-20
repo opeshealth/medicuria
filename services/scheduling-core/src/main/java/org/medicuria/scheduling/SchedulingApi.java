@@ -72,6 +72,16 @@ public class SchedulingApi {
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody FacilitySettings request){
   return reply(store.setFacility(a(jwt),key(key),request));
  }
+ /** Hospital setting m02.reception.mayPublishSlots (default OFF) and whether the viewer may publish slots now. */
+ @GetMapping("/reception-publish-settings")
+ public ResponseEntity<Map<String,Object>> receptionPublish(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.receptionPublish(a(jwt)));
+ }
+ @PostMapping("/reception-publish-settings")
+ public ResponseEntity<Object> setReceptionPublish(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ReceptionPublishSettings request){
+  return reply(store.setReceptionPublish(a(jwt),key(key),request));
+ }
  @PostMapping("/recurrence-rules")
  public ResponseEntity<Object> recurrence(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody Recurrence request){

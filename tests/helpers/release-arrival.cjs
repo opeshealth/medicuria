@@ -15,7 +15,11 @@
 //   // or: { browser, signIn: (page, persona) => ..., web: WEB } and the helper opens and signs in its own contexts (closed at the end).
 //   res = { released, steps: [{step, status, detail}], blockedReason, caseId, arrival }
 
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHash } = require("node:crypto");
+// M19 takes only a UUID as Idempotency-Key (BillingApi.java: UUID.fromString, else 422 idempotency_key_required): a stable name-based
+// UUID (v5 layout from SHA-1) keeps a retry of the same step on the same key.
+const keyFor = name => { const h = createHash("sha1").update("medicuria-e2e:" + name).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 
 const PERSONAS = { nurse: "wardnurse", cashier: "cashier" };
 // Screen of each triage command: tests/m03_triage_to_consultation.browser.cjs:572.
@@ -128,7 +132,7 @@ async function releaseArrival(opts) {
       const BASE = "/api/billing-and-cashier/proxy/";
       const shifts = await get(cashier, BASE + "shifts?status=OPEN", "cashier open shift");
       if (!Array.isArray(shifts) || !shifts.length) {
-        const r = await api(cashier, "POST", BASE + "shifts", { currency: "XAF", openingFloatMinor: 0 }, { "Idempotency-Key": "release-shift-" + caseId });
+        const r = await api(cashier, "POST", BASE + "shifts", { currency: "XAF", openingFloatMinor: 0 }, { "Idempotency-Key": keyFor("release-shift-" + caseId) });
         must(r.status >= 200 && r.status < 300, `open shift answered ${r.status} ${codeOf(r)}`);
         note("cashier-open-shift", "PASS");
       }
@@ -145,7 +149,7 @@ async function releaseArrival(opts) {
       const visitRef = fee.visitRef;   // pay the fee that was found: the case's or the arrival's
       const paid = await api(cashier, "POST", `${BASE}consultation-fees/${visitRef}/collect`,
         { tenderCode: "CASH", amountMinor: fee.amountDueMinor, receivedMinor: fee.amountDueMinor, businessKey: "RELEASE-" + visitRef },
-        { "Idempotency-Key": "release-collect-" + visitRef });
+        { "Idempotency-Key": keyFor("release-collect-" + visitRef) });
       note("cashier-collect", paid.status >= 200 && paid.status < 300 ? "PASS" : "REFUSED", `${paid.status} ${codeOf(paid)} ${fee.amountDueMinor}`);
       must(paid.status >= 200 && paid.status < 300, `collect answered ${paid.status} ${codeOf(paid)}`);
       await triage("PAYMENT_CHECK", {}, tolerant);

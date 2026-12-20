@@ -521,6 +521,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): Bookings by service returns all services (bookedByServiceLimited=false)."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): hospital setting m02.reception.mayPublishSlots (OFF|ON, default OFF; owner decision 20 Dec). ON lets a holder of m02:book publish slots and recurrence rules; V564 stamps slots.published_by_reception + reception_setting_version and a trigger refuses a reception stamp whose version is not ON; GET/POST /api/v1/scheduling/reception-publish-settings (m02:read / m02:facility_settings, versioned, audited, outbox); Reception Clinic slots shows Publish slot only when viewerMayPublish. PG test SchedulingReceptionPublishSettingIntegrationTest and browser step setting-reception-may-publish-both-ways written, not yet run."
     }
   ]
 }

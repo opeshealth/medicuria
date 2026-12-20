@@ -47,7 +47,7 @@ final class ReceptionQueueHttpPgIntegrationTest {
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,f.tenant,a.equals(otherDesk)?f.fac2:f.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
    id->Optional.of(new TrustedSessionAdmission.Privileges(caps.get(id.actor()),Set.of(),true,true)),"synthetic-issuer","medicuria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",new ReceptionQueueHttpHandler(new BearerAdmission(session),f::scoped,a->new ConsultationJdbc(f.scoped(a)),FacilityZone.fixed(ZoneOffset.UTC),Clock.systemUTC()));
+  server.createContext("/",new ReceptionQueueHttpHandler(new BearerAdmission(session),a->new ConsultationArrivals(f.scoped(a)),a->new QueueCalls(f.scoped(a)),a->new ConsultationJdbc(f.scoped(a)),FacilityZone.fixed(ZoneOffset.UTC)::today,Clock.systemUTC()));
   server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
