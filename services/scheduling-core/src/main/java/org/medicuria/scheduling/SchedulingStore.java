@@ -462,13 +462,15 @@ public class SchedulingStore {
    out.put("from",from.toString());out.put("to",to.toString());out.put("items",items);out.put("hasMore",rows.size()>limit);out.put("truncated",rows.size()>limit);
    out.put("total",total);out.put("statusCounts",counts);
    // Bookings by service, all dates from the window start on: open appointments (REQUESTED, CONFIRMED) per resource code. Counts only.
+   // Every service with an open booking is returned (no top-N cut, so a report total equals the sum); bookedByServiceLimited says so.
    Map<String,Object> byService=new TreeMap<>();
    for(var c:jdbc.queryForList("SELECT r.resource_code,count(*) AS n FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
      "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
-     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND p.status IN ('REQUESTED','CONFIRMED') GROUP BY r.resource_code ORDER BY count(*) DESC,r.resource_code LIMIT 12",
+     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND p.status IN ('REQUESTED','CONFIRMED') GROUP BY r.resource_code ORDER BY r.resource_code",
      a.cell(),a.facility(),Timestamp.from(from)))
     byService.put(str(c.get("resource_code")),((Number)c.get("n")).longValue());
    out.put("bookedByService",byService);
+   out.put("bookedByServiceLimited",false);
    return out;
   });
  }

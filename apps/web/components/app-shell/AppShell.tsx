@@ -68,7 +68,10 @@ const MENU_SECTIONS=roleNav.sections as Record<string,MenuSection[]|undefined>;
  * Only the drawn sections, items and order. An item opens its address (href, when its work area is open) or the first of its pages this session may
  * open, and is not shown when there is none; ids also mark the item current. A job menu uses the drawing of the designed menu it behaves as.
  * gap: the extra pixels the drawing leaves above an item or a section. Labels and destinations only: they grant nothing, and every page re-authorises. */
-type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical"|"pharmacyQueue";match?:"exact";gap?:number};
+/* setting: a drawn item a hospital setting can hide (for example m01.reception.stockRequestsScreen): read from "read" ({settings:[{key,value}]}),
+ * hidden while its value equals hideWhen; shown when the setting cannot be read, which is the registered default. Hides only, grants nothing. */
+type DrawnItemSetting={key:string;hideWhen:string;read:string};
+type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical"|"pharmacyQueue";match?:"exact";gap?:number;setting?:DrawnItemSetting};
 /** after: items the drawing places below Help (the 13 December drawings end with "Stock requests"); the same rules as section items. */
 /** brand: the drawing's wordmark beside MEDICURIA (laboratory drawing: a round icon and "LAB"); words and an icon only. */
 /** place: the line the drawing puts under the hospital in the top bar (cashier, billing and finance drawing: Cashier, Billing and insurance, Finance).
@@ -384,11 +387,26 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   try{if(window.sessionStorage.getItem("medicuria.startPage.done"))return;window.sessionStorage.setItem("medicuria.startPage.done","1");
    if(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).startPage==="queue")router.replace(screenPath("M03-S01"));}catch{/* storage unavailable: stay home */}
  },[state.signedIn,pathname,router]);
+ // Hospital settings that hide drawn items (DrawnItem.setting), read once per settings address for this sign-in's drawn menu.
+ const [menuSettings,setMenuSettings]=useState<Record<string,string>>({});
+ const settingReads=drawn?[...new Set([...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].flatMap(item=>item.setting?[item.setting.read]:[]))].sort().join("\n"):"";
+ useEffect(()=>{
+  if(!settingReads)return;
+  let live=true;
+  for(const url of settingReads.split("\n"))void fetch(url,{credentials:"same-origin",headers:{accept:"application/json"}}).then(r=>r.ok?r.json():null).then((body:{settings?:{key?:unknown;value?:unknown}[]}|null)=>{
+   if(!live||!Array.isArray(body?.settings))return;
+   const found:Record<string,string>={};for(const e of body.settings)if(typeof e?.key==="string"&&typeof e.value==="string")found[e.key]=e.value;
+   setMenuSettings(old=>({...old,...found}));
+  }).catch(()=>{/* unreadable: the registered default (shown) applies */});
+  return()=>{live=false;};
+ },[settingReads]);
+ const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&menuSettings[item.setting.key]===item.setting.hideWhen;
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.
  const drawnExact=drawn?[...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].find(item=>(item.match==="exact"||/[?#]/.test(item.href??""))&&!!item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)&&linkActive(item.href))?.en??null:null;
  const drawnItem=(item:DrawnItem)=>{
+  if(hiddenBySetting(item))return [];
   const ids=item.ids??[];
   const direct=item.href&&(!item.area||canOpen(item.area))&&usable(item.href,item.href)?item.href:null;
   const page=ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).find((x):x is {id:string;screen:MenuScreen}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module))&&usable(x.id,x.screen.route));

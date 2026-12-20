@@ -18,6 +18,24 @@
   "state": "working",
   "clinical": false,
   "basis": "Industry practice: consent deferred in an emergency is collected as soon as the patient or a representative can give it, typically within one day. Install default via MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS; each change is a new audited version; the value in force is stamped on each follow-up.",
-  "table": "medicuria_privacy.consent_followup_settings"
+  "table": "medicuria_privacy.consent_followup_settings",
+  "web": {
+   "read": "/api/privacy/proxy/consent-followups/settings",
+   "valuePath": "dueHours",
+   "write": {
+    "path": "/api/privacy/proxy/consent-followups/settings",
+    "fields": [
+     {
+      "name": "dueHours",
+      "labelEn": "Hours before a pending consent is due (1 to 720)",
+      "labelFr": "Heures avant qu'un consentement en attente soit dû (1 à 720)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     }
+    ]
+   }
+  }
  }
 ]

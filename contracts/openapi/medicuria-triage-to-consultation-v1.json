@@ -3847,7 +3847,7 @@
       "PaymentState": {
         "type": "string",
         "pattern": "^[A-Z_]{2,40}$",
-        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
+        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
       },
       "TriageQueueItem": {
         "type": "object",

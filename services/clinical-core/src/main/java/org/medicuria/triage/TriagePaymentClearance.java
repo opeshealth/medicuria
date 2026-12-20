@@ -14,14 +14,20 @@ import org.medicuria.security.TrustedAccessContext;
   /** The M19 clearance vocabulary. Which of these states let a routine call go ahead is a facility setting (see {@link Policy}), not code. */
   static final Set<String> M19_STATES=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC",
    // the visit arrived but the hospital has not set up its consultation fee (M19 V486): never a clearance, the administrator must act
-   "FEE_NOT_CONFIGURED");
+   "FEE_NOT_CONFIGURED",
+   // M19's emergency pay-later decision at reception (charge point RECEPTION): it clears only when M19 itself says cleared=true.
+   "PAY_LATER");
   /** Local states that are never a clearance. */
   static final Set<String> NEVER_CLEARED=Set.of("UNAVAILABLE","POLICY_NOT_CONFIGURED");
   public static final Answer UNAVAILABLE=new Answer("UNAVAILABLE",false,null);
   /** The facility has not set which payment states clear a routine call: routine calls are refused, emergencies still bypass. */
   public static final Answer POLICY_NOT_CONFIGURED=new Answer("POLICY_NOT_CONFIGURED",false,null);
+  /** Local M03 state (V1152): reception deferred an emergency visit's payment under the stamped facility rule. Cleared without an M19 reference;
+   *  the arrival row and its audit are the reference. Never an M19 answer. */
+  static final String EMERGENCY_DEFERRED="EMERGENCY_PAYMENT_DEFERRED";
   public Answer{
-   if(state==null||!(M19_STATES.contains(state)||NEVER_CLEARED.contains(state))||cleared&&(NEVER_CLEARED.contains(state)||reference==null)||reference!=null&&!TriageCase.safe(reference,120))throw new IllegalArgumentException("payment clearance answer");
+   if(state==null||!(M19_STATES.contains(state)||NEVER_CLEARED.contains(state)||EMERGENCY_DEFERRED.equals(state))
+    ||cleared&&(NEVER_CLEARED.contains(state)||reference==null&&!EMERGENCY_DEFERRED.equals(state))||reference!=null&&!TriageCase.safe(reference,120))throw new IllegalArgumentException("payment clearance answer");
   }
  }
  /**
@@ -45,6 +51,8 @@ import org.medicuria.security.TrustedAccessContext;
  String POLICY_SETTING="MEDICURIA_M03_PAYMENT_CLEARED_STATES";
  /** M19 answers it when the arrival was captured but the hospital has not set up the consultation fee. A facility cannot list it as clearing. */
  String FEE_NOT_CONFIGURED="FEE_NOT_CONFIGURED";
+ /** M19's emergency pay-later decision (V1277, charge point RECEPTION). Cleared only when M19 answers cleared=true. */
+ String PAY_LATER="PAY_LATER";
  Answer current(TrustedAccessContext actor,UUID patient,UUID caseId);
 
  TriagePaymentClearance UNCONFIGURED=(a,p,c)->Answer.UNAVAILABLE;
@@ -70,7 +78,8 @@ import org.medicuria.security.TrustedAccessContext;
        ||!caseId.toString().equals(m.get("visitRef"))||!(m.get("state") instanceof String state)||!Answer.M19_STATES.contains(state)||!(m.get("cleared") instanceof Boolean cleared))return Answer.UNAVAILABLE;
     String ref=m.get("decisionRef") instanceof String r?r:null;
     if(cleared&&ref==null)return Answer.UNAVAILABLE;
-    return new Answer(state,cleared&&policy.clearedStates().contains(state),ref);
+    // M19's cleared flag is authoritative for its own pay-later decision; every other state must also be listed in the facility policy.
+    return new Answer(state,cleared&&(policy.clearedStates().contains(state)||PAY_LATER.equals(state)),ref);
    }catch(RuntimeException refused){System.getLogger("m03.clearance").log(System.Logger.Level.WARNING,"payment clearance read refused: "+refused.getClass().getSimpleName()+" "+String.valueOf(refused.getMessage()));return Answer.UNAVAILABLE;}
   };
  }

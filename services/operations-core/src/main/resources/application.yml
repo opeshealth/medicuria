@@ -35,6 +35,9 @@ medicuria:
     issuer: ${MEDICURIA_OPS_OIDC_ISSUER}
     audience: ${MEDICURIA_OPS_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_OPS_DB_RUNTIME_ROLE:medicuria_operations_runtime}
+    # Install default of the facility time zone (AGENTS.md section 4, registers/facility-settings.d/time-zones.json). M02's facility setting
+    # (MEDICURIA_OPERATIONS_SCHEDULING_*) wins whenever it is connected and set; this value applies only while it is not.
+    facility-zone: ${MEDICURIA_OPERATIONS_FACILITY_ZONE:Africa/Douala}
     # Document store (V1140): the mounted backup drive or network backup share chosen at installation. No default path: empty means
     # uploads and downloads answer 503 document_store_not_configured.
     document-store:

@@ -1,0 +1,66 @@
+[
+ {
+  "key": "m10.taskReopen.allowedBy",
+  "module": "M10",
+  "labelEn": "Who may reopen a nursing task already marked done",
+  "labelFr": "Qui peut rouvrir une tâche infirmière déjà marquée comme faite",
+  "type": "enum",
+  "values": [
+   "OUTCOME_AUTHOR_OR_SUPERVISOR",
+   "OUTCOME_AUTHOR_ONLY",
+   "SUPERVISOR_ONLY",
+   "DISABLED"
+  ],
+  "default": "OUTCOME_AUTHOR_OR_SUPERVISOR",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reopen-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reopen-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: the nurse who ticked a task by mistake corrects it, and the ward supervisor can too; the earlier outcome stays on the append-only ledger and the reopen needs a reason. A verified task is never reopened. Hospitals may narrow this to the author only, supervisors only, or switch reopening off.",
+  "table": "nursing_task_reopen_settings (V1153); stamped on nursing_tasks.reopen_rule and re-checked by the V1153 guard",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next reopen at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine réouverture.",
+  "web": {
+   "read": "/api/nursing/proxy/task-reopen-settings",
+   "valuePath": "allowedBy",
+   "write": {
+    "path": "/api/nursing/proxy/task-reopen-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "allowedBy",
+      "labelEn": "Who may reopen",
+      "labelFr": "Qui peut rouvrir",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OUTCOME_AUTHOR_OR_SUPERVISOR",
+       "OUTCOME_AUTHOR_ONLY",
+       "SUPERVISOR_ONLY",
+       "DISABLED"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

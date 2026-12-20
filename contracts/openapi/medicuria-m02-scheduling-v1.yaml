@@ -305,7 +305,7 @@ paths:
         - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
       responses:
-        '200': {description: "{from,to,items:[{appointmentId,status,version,patientRef?,startsAt,endsAt,resourceCode,resourceType}],hasMore,truncated,total,statusCounts:{STATUS:n},bookedByService:{resourceCode:n}}. bookedByService counts open (REQUESTED, CONFIRMED) appointments per resource code on every date from `from` on (top 12); counts only, no patient data."}
+        '200': {description: "{from,to,items:[{appointmentId,status,version,patientRef?,startsAt,endsAt,resourceCode,resourceType}],hasMore,truncated,total,statusCounts:{STATUS:n},bookedByService:{resourceCode:n},bookedByServiceLimited}. bookedByService counts open (REQUESTED, CONFIRMED) appointments per resource code on every date from `from` on, for every service (no top-N cut); bookedByServiceLimited is false to say the map is complete. Counts only, no patient data."}
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}

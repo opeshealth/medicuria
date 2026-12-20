@@ -20,14 +20,20 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class ProcurementOfficeService {
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
+ /** The facility time zone: M02's setting, else medicuria.ops.facility-zone (install default in application.yml). */
+ private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_OPERATIONS_FACILITY_ZONE when set. */
  public ProcurementOfficeService(OperationsStore store, JdbcTemplate jdbc) {
+  this(store, jdbc, System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE", ""));
+ }
+ /** Spring: the install default of the facility time zone comes from application.yml, never from a Java constant. */
+ @org.springframework.beans.factory.annotation.Autowired
+ public ProcurementOfficeService(OperationsStore store, JdbcTemplate jdbc,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone) {
+  this.zones = FacilityZones.operations(facilityZone);
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc);
  }
  static void bounded(int limit) { if (limit < 1 || limit > 200) throw new WorkflowViolation("invalid_limit"); }
- /** Product default of the facility time zone (AGENTS.md section 4) when neither M02 nor the deployment names one. */
- private static final java.time.ZoneId DEFAULT_ZONE = java.time.ZoneId.of("Africa/Douala");
- private final FacilityZones zones = FacilityZones.from(System.getenv(), "MEDICURIA_OPERATIONS_",
-   System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE", ""), java.time.Clock.systemUTC());
 
  private List<Map<String, Object>> q(OperationWorkflow.Actor a, String sql, Object... args) {
   return store.scoped(a, () -> jdbc.queryForList(sql, args));
@@ -139,7 +145,7 @@ public final class ProcurementOfficeService {
   * hospital's grace days (M21 delivery_on_time_grace_days). Orders without a due date are counted apart, never guessed. */
  public Map<String, Object> deliveryPerformance(OperationWorkflow.Actor a) {
   a.require("m21:read");
-  String zone = zones.read(a.cell(), a.facility()).orElse(DEFAULT_ZONE).getId(); // read before the transaction: it may ask M02
+  String zone = zones.read(a.cell(), a.facility()).orElseThrow(() -> new WorkflowViolation("facility_zone_not_configured")).getId(); // read before the transaction: it may ask M02
   return store.scoped(a, () -> {
    long grace = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "delivery_on_time_grace_days");
    var rows = jdbc.queryForList("SELECT o.supplier_ref AS \"supplierRef\",s.fields->>'title' AS \"supplierTitle\","

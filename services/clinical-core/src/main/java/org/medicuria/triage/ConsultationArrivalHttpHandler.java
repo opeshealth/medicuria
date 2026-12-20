@@ -296,12 +296,16 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     "queueNumber",r.queueNumber(),"channel",r.channel(),"identified",r.patient()!=null,"patientId",visible?r.patient():null,
     "declaredName",r.declaredName(),"declaredPhone",r.declaredPhone(),"language",r.language(),"answers",r.answers(),
     "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
-     "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null);
+     "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null,
+     // V1152: AWAITING_PAYMENT = "At cashier"; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
+     "paymentState",r.paymentState(),"paymentDeferred",r.paymentDeferred());
   }).toList();
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
    .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
   send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,"lastSevenDays",store.week(day,point),
+   // Uncapped day totals (codes and counts only) so reports stay right when the item list is truncated.
+   "counts",store.dayCounts(day,point,zone.of(a)),
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){

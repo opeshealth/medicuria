@@ -129,4 +129,68 @@ final class FacilityDayBoundaryPgIntegrationTest {
   assertEquals(0,lastNumber(f.fac,LocalDate.of(2026,12,11)));
   assertEquals(1,lastNumber(f.fac2,LocalDate.of(2026,12,11)));
  }
+
+ /** Reception reports: the uncapped day counts match the items on small data, leave the cancelled arrival out of the totals and bucket by local hour. */
+ @Test void theDayCountsMatchTheListAndLeaveCancelledOut() throws Exception {
+  clock.now=AFTER_LOCAL_MIDNIGHT; // 00:30 at the hospital (Africa/Douala), 23:30 UTC
+  register(CLERK,point,"Synthetic Count One");register(CLERK,point,"Synthetic Count Two");register(CLERK,point,"Synthetic Count Three");
+  String cancelId=SafetyPgFixture.str("SELECT arrival_id::text FROM consultation_arrivals WHERE facility_id=? AND declared_name='Synthetic Count Three'",f.fac);
+  var cancel=client.send(HttpRequest.newBuilder(URI.create(url+"/"+cancelId+"/cancel")).header("Authorization","Bearer "+CLERK).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString("{\"expectedRevision\":1,\"reason\":\"synthetic left\"}")).build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,cancel.statusCode(),cancel.body());
+  String list=today(CLERK);
+  assertEquals(3,list.split("\"arrivalId\"",-1).length-1,"the items still list every arrival, cancelled included");
+  assertTrue(list.contains("\"truncated\":false"),list);
+  // Unidentified gate arrivals are TO_CONFIRM; the cancelled one is REMOVED and left out of total, hour, channel and point.
+  assertTrue(list.contains("\"total\":2"),list);
+  assertTrue(list.contains("\"TO_CONFIRM\":2"),list);
+  assertTrue(list.contains("\"REMOVED\":1"),list);
+  assertTrue(list.contains("\"WAITING\":0"),list);
+  assertTrue(list.contains("\"00\":2"),"the hour is the hospital's local hour, not UTC 23: "+list);
+  assertTrue(list.contains("\"23\":0"),list);
+  assertTrue(list.contains("\"byChannel\":{\"GATE\":2}"),list);
+  assertTrue(list.contains("\"arrivals\":2,\"queued\":0,\"seen\":0"),list);
+  // The other hospital's counts do not see these arrivals.
+  assertTrue(today(OTHER_CLERK).contains("\"total\":0"));
+ }
+
+ /** Reception certification: the arrivals queue, a check-in at another hospital's point and a cancel of its arrival are refused or empty. */
+ @Test void anotherHospitalSeesNoArrivalAndCannotCheckInAtOrCancelOne() throws Exception {
+  String body="{\"commandId\":\""+UUID.randomUUID()+"\",\"pointId\":\""+point+"\",\"name\":\"Synthetic Douala Arrival\"}";
+  var made=client.send(HttpRequest.newBuilder(url).header("Authorization","Bearer "+CLERK).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(201,made.statusCode(),made.body());
+  var id=java.util.regex.Pattern.compile("\"arrivalId\":\"([0-9a-f-]{36})\"").matcher(made.body());
+  assertTrue(id.find(),made.body());
+  assertTrue(today(CLERK).contains("Synthetic Douala Arrival"));
+  assertFalse(today(OTHER_CLERK).contains("Synthetic Douala Arrival"),"another hospital's queue does not show the arrival");
+  // A check-in at the first hospital's point by the second hospital's clerk is refused and writes nothing.
+  String foreign="{\"commandId\":\""+UUID.randomUUID()+"\",\"pointId\":\""+point+"\",\"name\":\"Synthetic Foreign Arrival\"}";
+  var refused=client.send(HttpRequest.newBuilder(url).header("Authorization","Bearer "+OTHER_CLERK).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(foreign)).build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(404,refused.statusCode(),refused.body());
+  assertTrue(refused.body().contains("not_found"),refused.body());
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_arrivals WHERE point_id=? AND facility_id=?",point,f.fac2));
+  // Cancelling the first hospital's arrival from the second hospital answers not found and leaves it as it was.
+  var cancel=client.send(HttpRequest.newBuilder(URI.create(url+"/"+id.group(1)+"/cancel")).header("Authorization","Bearer "+OTHER_CLERK).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString("{\"expectedRevision\":1,\"reason\":\"synthetic wrong hospital\"}")).build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(404,cancel.statusCode(),cancel.body());
+  assertEquals(0,SafetyPgFixture.count("SELECT count(*) FROM consultation_arrivals WHERE arrival_id=?::uuid AND state='CANCELLED'",id.group(1)));
+ }
+
+ /** Reception certification: another hospital's point list does not show this hospital's point, and it cannot edit, rotate or staff it. */
+ @Test void anotherHospitalNeitherListsNorChangesThisHospitalsPoint() throws Exception {
+  var otherManager=f.who(f.tenant,f.fac2,Set.of("consultation:manage"));
+  var theirs=new ConsultationJdbc(f.scoped(otherManager));
+  assertTrue(theirs.points().stream().noneMatch(p->p.pointId().equals(point)),"another hospital's point list does not show it");
+  assertTrue(theirs.points().stream().anyMatch(p->p.pointId().equals(otherPoint)),"it lists its own");
+  assertTrue(theirs.point(point).isEmpty());
+  for(Runnable r:List.<Runnable>of(
+    ()->theirs.update(otherManager,point,1,"Taken","Pris","",false,clock.instant()),
+    ()->theirs.rotate(otherManager,point,1,clock.instant()),
+    ()->theirs.assign(otherManager,point,new ConsultationJdbc.Staff(otherManager.actorId(),"DOCTOR","Synthetic Doctor"),clock.instant())))
+   assertEquals("not_found",assertThrows(ConsultationJdbc.Refused.class,r::run).code());
+  var home=new ConsultationJdbc(f.scoped(f.who(Set.of("consultation:manage")))).point(point).orElseThrow();
+  assertTrue(home.active());assertEquals(1,home.revision());assertEquals("Consultation",home.nameEn());
+ }
 }

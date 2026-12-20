@@ -56,6 +56,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"),
   // V613 task reminders (lead time setting, sweep) and V614 the signed-in person's own activity
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
+  // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
+  r("GET","/task-reopen-settings","reopen.settings"),r("POST","/task-reopen-settings","reopen.changeSettings"),
   r("GET","/my-activity","activity.mine"),
   // 19 Dec: the signed-in clinician's own work totals for a period (MyWorkTotalsJdbc), My reports
   r("GET","/my-work-totals","totals.mine"));
@@ -85,7 +87,7 @@ public final class NursingHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden"->403;
+   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -341,6 +343,11 @@ public final class NursingHttpHandler implements HttpHandler {
      case "remind.changeSettings"->{
       allow(body,Set.of("commandId","expectedVersion","leadMinutes","reasonCode"),Set.of());
       var res=new NursingTaskReminders(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"leadMinutes"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+     case "reopen.settings"->send(x,200,ok(new NursingTaskReopenSettings(conn::open,ref).settings(a)),rid);
+     case "reopen.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","allowedBy","reasonCode"),Set.of());
+      var res=new NursingTaskReopenSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"allowedBy"),text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "remind.sweep"->{
       allow(body,Set.of("limit"),Set.of());

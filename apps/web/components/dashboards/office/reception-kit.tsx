@@ -6,6 +6,7 @@ import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {Dw4} from "../../drawn/Dw4";
 import "./reception-overrides.css";
+import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 
 /**
  * The reception drawing's kit (4-reception.html, 13 December 2026): page head, list with search, chips, sortable columns, pages and the
@@ -55,10 +56,23 @@ export type Answer={questionId:string;value:string;valueEn?:string;valueFr?:stri
 export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNameFr?:string;queueNumber:number;channel:"SELF"|"GATE"|"TRIAGE";identified:boolean;patientId:string|null;
  declaredName:string|null;declaredPhone?:string|null;answers:Answer[];state:string;admission:string|null;queueState:string|null;revision:number;recordedAt:string;
  /** The drawn step 2 of Confirm identity (V521): recorded with the ticket when staff confirm who the person is. */
- visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null};
+ visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null;
+ /** The payment hold on the arrival itself, when the arrivals read carries it (AWAITING_PAYMENT | CLEARED | DEFERRED). */
+ paymentState?:string|null;
+ /** True when an emergency arrival goes on and pays later. */
+ paymentDeferred?:boolean|null};
 /** The active points the arrivals read names (registration needs no point administration rights). */
 export type ActivePoint={pointId:string;nameEn:string;nameFr:string;department?:string|null};
-export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[]};
+/** Server-side day counts (uncapped; total/byHour/byChannel/byPoint exclude CANCELLED). Absent on older servers. */
+export type DayCounts={total:number;byStage:Partial<Record<"TO_CONFIRM"|"AT_CASHIER"|"WAITING"|"CALLED"|"SEEN"|"REMOVED",number>>;byHour:Record<string,number>;
+ byChannel:Partial<Record<"SELF"|"GATE"|"TRIAGE",number>>;byPoint:{pointId:string;nameEn:string;nameFr:string;arrivals:number;queued:number;seen:number}[]};
+export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[];
+ /** True when the list was cut at the server's limit (500). */
+ truncated?:boolean;counts?:DayCounts};
+/** A count shown on a tile or sheet: the server count when present, else the list count, as "N+" when the list was cut. */
+export function shownCount(day:Day,server:number|undefined,listCount:number):number|string{
+ return typeof server==="number"?server:day.truncated?listCount+"+":listCount;
+}
 export type DayState={kind:"off"|"loading"|"denied"|"failed"}|{kind:"ready";day:Day};
 type Reply<V>={ok:true;status:number;data:V}|{ok:false;status:number;error:string};
 const ARRIVALS="/api/clinical/triage/arrivals";
@@ -111,7 +125,7 @@ export function Row({children,end}:{children:ReactNode;end?:boolean}){
 }
 /** The drawing's form(): a navy-bordered card, a title, an optional note, a grid of fields and Cancel / the main action at the end. */
 export function FormCard({title,info,children,actions,data}:{title:string;info?:string;children:ReactNode;actions:ReactNode;data?:string}){
- return <div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div>;
+ return <UnsavedScope><div className="cx-form" data-reception-form={data}><h3>{title}</h3>{info&&<Note>{info}</Note>}<div className="cx-fields">{children}</div><Row end>{actions}</Row></div></UnsavedScope>;
 }
 /** One drawn field: the label above the control. `wide` spans the whole grid (textareas, check boxes). */
 export function Field({label,children,wide,check}:{label:ReactNode;children:ReactNode;wide?:boolean;check?:boolean}){
@@ -124,8 +138,9 @@ export function Pill({tone,children}:{tone:"ok"|"warn"|"urg"|"crit"|"info"|"off"
  return <span className={"pill "+tone} data-tone={tone}>{children}</span>;
 }
 /** The drawing's tabs(): one line of tabs, the chosen one underlined. */
-export function Tabs<K extends string>({tabs,value,onChange}:{tabs:[K,string][];value:K;onChange:(k:K)=>void}){
- return <div className="cx-tabs" role="tablist">{tabs.map(([k,label])=><button key={k} type="button" role="tab" aria-selected={value===k} onClick={()=>onChange(k)}>{label}</button>)}</div>;
+/** hooks: optional stable test hooks, one data-reception-tab value per tab key. */
+export function Tabs<K extends string>({tabs,value,onChange,hooks}:{tabs:[K,string][];value:K;onChange:(k:K)=>void;hooks?:Partial<Record<K,string>>}){
+ return <div className="cx-tabs" role="tablist">{tabs.map(([k,label])=><button key={k} type="button" role="tab" aria-selected={value===k} onClick={()=>onChange(k)} data-reception-tab={hooks?.[k]}>{label}</button>)}</div>;
 }
 export function Columns({rows,label}:{rows:[string,number][];label:string}){
  const m=Math.max(1,...rows.map(x=>x[1]));
@@ -150,8 +165,8 @@ export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
  const m=new Map<string,number>();for(const r of rows){const k=key(r);m.set(k,(m.get(k)??0)+1);}return [...m];
 }
 
-const LT={en:{search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
- fr:{search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
+const LT={en:{openRow:"Open details",search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
+ fr:{openRow:"Ouvrir le détail",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
 /** One column: its heading, its cell and, when the drawing sorts by it, the sort key. */
 export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
 /**
@@ -159,7 +174,8 @@ export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
  * when `panel` is given, the chosen row's panel beside the list (Close puts it away). `onSearch` hands the search words to a server search
  * instead of filtering the rows on screen. The chosen row can be held by the page (`sel`/`onSel`) so a row button can open it.
  */
-export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,per=8,data,panel,sel,onSel,onSearch,total}:{rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
+/** rowIds: put data-row=<key> on every row even without a side panel (stable test hook). */
+export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,per=8,data,panel,sel,onSel,onSearch,total,rowIds}:{rowIds?:boolean;rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
  search:(r:R)=>string;empty:string;lang:Lang;per?:number;data?:string;panel?:(r:R)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;onSearch?:(q:string)=>void;total?:number}){
  const t=LT[lang];
  const [q,setQ]=useState(""),[chip,setChip]=useState("all"),[page,setPage]=useState(0),[sort,setSort]=useState(0),[own,setOwn]=useState<string|null>(null);
@@ -178,9 +194,9 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,
     <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
    {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{label}<em>{n(c)}</em></button>)}</div>}
    {part.length===0?<div className="cx-empty"><Frown aria-hidden="true"/><b>{rows.length?t.noMatch:empty}</b>{rows.length>0&&<span>{t.changeSearch}</span>}</div>
-    :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
+    :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
-     <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel?rowKey(r):undefined} tabIndex={panel?0:undefined}
+     <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel||rowIds?rowKey(r):undefined} tabIndex={panel?0:undefined} aria-label={panel?t.openRow+": "+search(r).replace(/\s+/g," ").trim():undefined}
       onClick={panel?e=>{if(!(e.target as HTMLElement).closest("a,button,input,select,label"))open(r);}:undefined} onKeyDown={panel?e=>key(e,r):undefined}>
       {cols.map(c=><td key={c.t} data-label={c.t}>{c.f(r)}</td>)}</tr>)}</tbody></table></div>}
    {pages>1&&<div className="cx-pages"><button type="button" className="button-secondary" disabled={at===0} onClick={()=>setPage(at-1)}><ChevronLeft aria-hidden="true"/><span>{t.prev}</span></button>
@@ -195,7 +211,14 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,
 /* ---------------- Reception hospital settings (registers/facility-settings.d/reception.json) ---------------- */
 /** One pick-list entry: the stored code and its English and French words. */
 export type ReceptionOption={code:string;en:string;fr:string};
-export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[];departments:ReceptionOption[];registrationLanguage:"en"|"fr"};
+/** stockRequestsScreen (m01.reception.stockRequestsScreen): show the real M22 stock request page, or hide the menu item.
+ *  frenchWording (m01.reception.frenchWording): the corrected French, or the reception drawing's literal French where they differ. */
+export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[];departments:ReceptionOption[];registrationLanguage:"en"|"fr";
+ stockRequestsScreen:"STOCK_REQUESTS"|"HIDDEN";frenchWording:"CORRECTED"|"DRAWING";
+ /** m01.reception.unsavedChangesWarning: ask before leaving a reception form with edits (default OFF). */
+ unsavedChangesWarning:boolean;
+ /** Display locales for dates and times (hospital setting; defaults fr-CM / en-CM). */
+ displayLocaleFr:string;displayLocaleEn:string};
 const opt=(code:string,en:string,fr:string):ReceptionOption=>({code,en,fr});
 /** The registered defaults, used until the registry serves reception-settings (and whenever it cannot be read). */
 export const RECEPTION_DEFAULTS:ReceptionSettings={
@@ -203,7 +226,7 @@ export const RECEPTION_DEFAULTS:ReceptionSettings={
  floors:[opt("Ground floor","Ground floor","Rez-de-chaussée"),opt("1st floor","1st floor","1er étage"),opt("2nd floor","2nd floor","2e étage"),opt("3rd floor","3rd floor","3e étage")],
  departments:[opt("Outpatients","Outpatients","Consultations externes"),opt("Maternal and child health","Maternal and child health","Santé maternelle et infantile"),opt("Surgery","Surgery","Chirurgie"),
   opt("Emergency","Emergency","Urgences"),opt("Laboratory","Laboratory","Laboratoire"),opt("Pharmacy","Pharmacy","Pharmacie")],
- registrationLanguage:"fr"};
+ registrationLanguage:"fr",stockRequestsScreen:"STOCK_REQUESTS",frenchWording:"CORRECTED",unsavedChangesWarning:false,displayLocaleFr:"fr-CM",displayLocaleEn:"en-CM"};
 /** A list value as the settings service sends it: "code|en|fr" lines, or {code,en,fr} objects. Anything else: null (keep the default). */
 function optionsOf(v:unknown):ReceptionOption[]|null{
  if(!Array.isArray(v)||!v.length)return null;
@@ -211,16 +234,97 @@ function optionsOf(v:unknown):ReceptionOption[]|null{
   const o=x as {code?:unknown;en?:unknown;fr?:unknown};return typeof o?.code==="string"?opt(o.code,String(o.en??o.code),String(o.fr??o.en??o.code)):null;});
  return out.every(Boolean)?out as ReceptionOption[]:null;
 }
+/** A BCP 47 tag the browser can format with; anything else keeps the default. */
+const localeOk=(v:unknown,d:string)=>{if(typeof v!=="string"||!v)return d;try{return Intl.DateTimeFormat.supportedLocalesOf([v]).length?v:d;}catch{return d;}};
+/** One read per page load, shared by every reception screen and helper (the settings change rarely; a reload picks up changes). */
+let settingsRead:Promise<ReceptionSettings>|null=null;
+function readReceptionSettings():Promise<ReceptionSettings>{
+ settingsRead??=getJson<{settings?:{key:string;value:unknown}[]}>("/api/registry/proxy/reception-settings").then(r=>{
+  if(!r.ok||!Array.isArray(r.data.settings)){settingsRead=null;return RECEPTION_DEFAULTS;}
+  const list=r.data.settings,val=(k:string)=>list.find(x=>x.key===k)?.value;
+  const lg=val("m01.reception.defaultRegistrationLanguage"),ss=val("m01.reception.stockRequestsScreen"),fw=val("m01.reception.frenchWording"),uw=val("m01.reception.unsavedChangesWarning");
+  return {blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
+   departments:optionsOf(val("m01.reception.pointDepartments"))??RECEPTION_DEFAULTS.departments,registrationLanguage:lg==="en"||lg==="fr"?lg:RECEPTION_DEFAULTS.registrationLanguage,
+   stockRequestsScreen:ss==="HIDDEN"||ss==="STOCK_REQUESTS"?ss:RECEPTION_DEFAULTS.stockRequestsScreen,frenchWording:fw==="DRAWING"||fw==="CORRECTED"?fw:RECEPTION_DEFAULTS.frenchWording,
+   unsavedChangesWarning:uw===true||uw==="ON",
+   displayLocaleFr:localeOk(val("m01.facility.displayLocaleFr")??val("m01.reception.displayLocaleFr"),RECEPTION_DEFAULTS.displayLocaleFr),
+   displayLocaleEn:localeOk(val("m01.facility.displayLocaleEn")??val("m01.reception.displayLocaleEn"),RECEPTION_DEFAULTS.displayLocaleEn)};});
+ return settingsRead;
+}
 /** The hospital's reception settings (GET registry reception-settings), falling back to the registered defaults. */
 export function useReceptionSettings():ReceptionSettings{
  const [s,setS]=useState<ReceptionSettings>(RECEPTION_DEFAULTS);
- useEffect(()=>{let live=true;
-  void getJson<{settings?:{key:string;value:unknown}[]}>("/api/registry/proxy/reception-settings").then(r=>{
-   if(!live||!r.ok||!Array.isArray(r.data.settings))return;
-   const list=r.data.settings,val=(k:string)=>list.find(x=>x.key===k)?.value;
-   const lg=val("m01.reception.defaultRegistrationLanguage");
-   setS({blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
-    departments:optionsOf(val("m01.reception.pointDepartments"))??RECEPTION_DEFAULTS.departments,registrationLanguage:lg==="en"||lg==="fr"?lg:RECEPTION_DEFAULTS.registrationLanguage});});
-  return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void readReceptionSettings().then(v=>{if(live)setS(v);});return()=>{live=false;};},[]);
  return s;
+}
+/** The locale every reception date, time and number is formatted with (hospital setting; fr-CM / en-CM by default). Speech keeps fr-FR. */
+export function useDisplayLocale(lang:"en"|"fr"):string{
+ const s=useReceptionSettings();
+ return lang==="fr"?s.displayLocaleFr:s.displayLocaleEn;
+}
+
+/** EN/FR question asked before leaving a reception form with edits. */
+export const UNSAVED_WORDS={en:"You have unsaved changes. Leave anyway?",fr:"Des modifications ne sont pas enregistrées. Quitter quand même ?"} as const;
+/**
+ * Leave-with-unsaved-changes warning (m01.reception.unsavedChangesWarning, default OFF). When ON and `dirty`, the browser asks on
+ * reload/close (beforeunload), and an in-app link click (shell links included) asks with the browser confirm first. OFF: nothing changes.
+ */
+export function useUnsavedWarning(dirty:boolean,lang?:"en"|"fr"){
+ const {unsavedChangesWarning:on}=useReceptionSettings();
+ useEffect(()=>{
+  if(!on||!dirty)return;
+  const unload=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+  const click=(e:MouseEvent)=>{
+   const a=(e.target as HTMLElement|null)?.closest?.("a[href]") as HTMLAnchorElement|null;
+   if(!a||a.target==="_blank"||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey)return;
+   document.documentElement.dataset.receptionUnsavedDialog="open";   // data-reception-unsaved-dialog hook while the question is shown
+   const leave=window.confirm(UNSAVED_WORDS[lang??(document.documentElement.lang.startsWith("fr")?"fr":"en")]);
+   delete document.documentElement.dataset.receptionUnsavedDialog;
+   if(!leave){e.preventDefault();e.stopPropagation();}
+  };
+  addEventListener("beforeunload",unload);document.addEventListener("click",click,true);
+  return()=>{removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};
+ },[on,dirty,lang]);
+}
+
+/**
+ * The reception drawing's literal French (docs/drawings/4-reception.html dictionary) for the few labels where the screens use corrected French.
+ * Keys are the ReceptionPages dictionary keys. Applied only when the language is French and m01.reception.frenchWording is DRAWING.
+ */
+export const DRAWING_FRENCH:Readonly<Record<string,string>>={
+ sevLow:"Bas",sevMedium:"Moyen",sevHigh:"Élevé",     // severity: the drawing keeps the masculine form
+ known:"Connu",unknownB:"Inconnu",                   // date of birth is Known / Unknown
+ arrived:"Arrivé",arrivedS:"Arrivé",born:"Né",       // queue column, appointment state, patients column
+ openS:"Ouvrir",read:"Lire",done:"Terminé",          // slot Open, message Read and Done states
+ to:"Au",block:"Bloquer",goneIn:"Parti dans",        // message To, slot Block, queue Gone in
+};
+/** A French dictionary with the drawing's words laid over it when the hospital chose DRAWING; any other case returns it unchanged. */
+export function withFrenchWording<T extends Record<string,unknown>>(dict:T,lang:"en"|"fr",wording:ReceptionSettings["frenchWording"]):T{
+ if(lang!=="fr"||wording!=="DRAWING")return dict;
+ const out:Record<string,unknown>={...dict};
+ for(const [k,v] of Object.entries(DRAWING_FRENCH))if(typeof out[k]==="string")out[k]=v;
+ return out as T;
+}
+
+/**
+ * The arrival's stage for reception: the shared arrivalStage, except that an arrival whose own payment hold says AWAITING_PAYMENT
+ * is at the cashier even before its queue entry shows it. Without paymentState on the arrival this is arrivalStage unchanged.
+ */
+export function receptionStage(a:Arrival):string{
+ const base=String(arrivalStage(a));
+ // The arrival's own hold (paymentState, or admission AWAITING_PAYMENT) puts it at the cashier; older data falls back to the queue entry.
+ const held=a.paymentState==="AWAITING_PAYMENT"||(a as {admission?:string|null}).admission==="AWAITING_PAYMENT";
+ return held&&!["IDENTITY","CANCELLED","REMOVED","COMPLETED","IN_CONSULTATION"].includes(base)?"AWAITING_PAYMENT":base;
+}
+
+/**
+ * Wraps a reception form: any typing or choice marks it edited; its Save/Cancel buttons (data-reception-run, data-reception-form-cancel,
+ * type=submit) clear the mark. With m01.reception.unsavedChangesWarning ON, leaving while edited asks first (useUnsavedWarning).
+ * display:contents keeps the drawn layout unchanged.
+ */
+export function UnsavedScope({lang,children}:{lang?:"en"|"fr";children:ReactNode}){
+ const [dirty,setDirty]=useState(false);
+ useUnsavedWarning(dirty,lang);
+ return <div style={{display:"contents"}} data-reception-unsaved={dirty||undefined} onInput={()=>setDirty(true)} onChange={()=>setDirty(true)}
+  onClickCapture={e=>{if((e.target as HTMLElement).closest("[data-reception-run],[data-reception-form-cancel],button[type=submit]"))setDirty(false);}}>{children}</div>;
 }

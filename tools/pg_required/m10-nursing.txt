@@ -3,4 +3,5 @@
 NursingCarePlanPgIntegrationTest
 NursingTaskPgIntegrationTest
 NursingHandoverPgIntegrationTest
+IncidentFacilityPgIntegrationTest
 NursingHttpPgIntegrationTest

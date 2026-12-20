@@ -29,19 +29,25 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public final class StockOfficeCommandsService {
  private static final JsonMapper JSON = JsonMapper.builder().build();
- /** Product default of the facility time zone (AGENTS.md section 4) when neither M02 nor the deployment names one. */
- private static final java.time.ZoneId DEFAULT_ZONE = java.time.ZoneId.of("Africa/Douala");
- private final FacilityZones zones = FacilityZones.from(System.getenv(), "MEDICURIA_OPERATIONS_",
-   System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE", ""), java.time.Clock.systemUTC());
+ /** The facility time zone: M02's setting, else medicuria.ops.facility-zone (install default in application.yml). */
+ private final FacilityZones zones;
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final StockRequestService requests;
  private final ProcurementService procurement;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_OPERATIONS_FACILITY_ZONE when set. */
  public StockOfficeCommandsService(OperationsStore store, JdbcTemplate jdbc, StockRequestService requests, ProcurementService procurement) {
+  this(store, jdbc, requests, procurement, System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE", ""));
+ }
+ /** Spring: the install default of the facility time zone comes from application.yml, never from a Java constant. */
+ @org.springframework.beans.factory.annotation.Autowired
+ public StockOfficeCommandsService(OperationsStore store, JdbcTemplate jdbc, StockRequestService requests, ProcurementService procurement,
+   @org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone) {
+  this.zones = FacilityZones.operations(facilityZone);
   this.store = Objects.requireNonNull(store); this.jdbc = Objects.requireNonNull(jdbc); this.requests = Objects.requireNonNull(requests);
   this.procurement = Objects.requireNonNull(procurement);
  }
- private String zone(OperationWorkflow.Actor a) { return zones.read(a.cell(), a.facility()).orElse(DEFAULT_ZONE).getId(); }
+ private String zone(OperationWorkflow.Actor a) { return zones.read(a.cell(), a.facility()).orElseThrow(() -> new WorkflowViolation("facility_zone_not_configured")).getId(); }
  private static LocalDate month(String v) {
   if (v == null || v.isBlank()) throw new WorkflowViolation("invalid_period");
   String s = v.strip();

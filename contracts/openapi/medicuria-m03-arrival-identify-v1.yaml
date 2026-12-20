@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: M03 reception arrival identification (Confirm identity, steps 1 and 2)
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Drawing 4-reception.html "Confirm identity". Links an arrival waiting for identity to the M01 patient and records this visit's type and
     payment intent. V842 adds the optional service point: the receptionist may send the arrival to another active consultation point of the
     facility; the arrival keeps its day queue number and point_changed_from keeps the declared point. Audit (arrival.identified) and outbox
-    (consultation.arrival.identified, payload pointId = the point in force) are written in the same transaction. Retries use expectedRevision.
+    (consultation.arrival.identified, payload pointId = the point in force; V1152 adds visitType, paymentIntent, payLaterReasonRecorded and paymentDeferred, codes only - the reason text stays on the arrival) are written in the same transaction. Retries use expectedRevision.
 servers:
   - url: /api/v1/triage
 paths:
@@ -38,9 +38,43 @@ paths:
                 - truncated
                 - points
                 - lastSevenDays
+                - counts
                 - canRegister
                 - canIdentify
                 properties:
+                  counts:
+                    type: object
+                    description: Uncapped totals for the facility service day (the arrivals list stays bounded; truncated says so). Codes and
+                      counts only, no name, phone or answer. total, byHour, byChannel and byPoint leave out CANCELLED arrivals. byStage counts
+                      every arrival of the day with the reception step rule (TO_CONFIRM unidentified; AT_CASHIER held for payment; CALLED;
+                      SEEN = IN_CONSULTATION or COMPLETED; REMOVED = REMOVED or CANCELLED; WAITING otherwise, including AWAITING_TRIAGE and
+                      AWAITING_VITALS). byHour keys are the hour of recordedAt in the facility time zone, "00" to "23", all present.
+                    required: [total, byStage, byHour, byChannel, byPoint]
+                    properties:
+                      total: {type: integer, minimum: 0}
+                      byStage:
+                        type: object
+                        required: [TO_CONFIRM, AT_CASHIER, WAITING, CALLED, SEEN, REMOVED]
+                        additionalProperties: {type: integer, minimum: 0}
+                      byHour:
+                        type: object
+                        additionalProperties: {type: integer, minimum: 0}
+                      byChannel:
+                        type: object
+                        description: Keyed by channel (SELF, GATE, TRIAGE); a channel with none is absent.
+                        additionalProperties: {type: integer, minimum: 0}
+                      byPoint:
+                        type: array
+                        items:
+                          type: object
+                          required: [pointId, nameEn, nameFr, arrivals, queued, seen]
+                          properties:
+                            pointId: {type: string, format: uuid}
+                            nameEn: {type: string}
+                            nameFr: {type: string}
+                            arrivals: {type: integer, minimum: 0}
+                            queued: {type: integer, minimum: 0, description: WAITING or CALLED step, so AWAITING_TRIAGE and AWAITING_VITALS count}
+                            seen: {type: integer, minimum: 0}
                   serviceDay:
                     type: string
                     format: date
@@ -101,6 +135,8 @@ paths:
                           type:
                           - string
                           - 'null'
+                          description: V1152. The arrival's stage, read through the live queue and hold - QUEUED once a ticket exists, else the open
+                            hold's waiting reason (AWAITING_TRIAGE, AWAITING_VITALS, AWAITING_PAYMENT), else what the gate answered at identification.
                         queueState:
                           type:
                           - string
@@ -122,6 +158,18 @@ paths:
                           type:
                           - string
                           - 'null'
+                        paymentState:
+                          type:
+                          - string
+                          - 'null'
+                          description: V1152. Follows the consultation gate. AWAITING_PAYMENT while the patient's request is held for the cashier
+                            (Reception shows "At cashier"); once queued, the ticket's payment state (a cleared state = "Cashier confirmed";
+                            EMERGENCY_BYPASS, PAYMENT_NOT_REQUIRED or EMERGENCY_PAYMENT_DEFERRED as recorded); EMERGENCY_PAYMENT_DEFERRED before
+                            queueing when reception deferred payment; null otherwise.
+                        paymentDeferred:
+                          type: boolean
+                          description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default off,
+                            stamped by the database at identification). Triage is never bypassed.
                   truncated:
                     type: boolean
                   points:

@@ -31,6 +31,12 @@ public final class FacilityZones {
  private final Map<Scope,Token> tokens=new ConcurrentHashMap<>();
 
  private FacilityZones(Map<String,String> connection,ZoneId deployment,Clock clock){this.connection=connection;this.deployment=deployment;this.clock=clock;}
+ /**
+  * The operations-core reader: M02 through MEDICURIA_OPERATIONS_SCHEDULING_* when connected, else the deployment zone. {@code installDefault} is
+  * medicuria.ops.facility-zone (MEDICURIA_OPERATIONS_FACILITY_ZONE, whose install default is the registered facility time zone, application.yml);
+  * it is used while M02 is not connected or has no zone. No zone is written in Java.
+  */
+ public static FacilityZones operations(String installDefault){return from(System.getenv(),"MEDICURIA_OPERATIONS_",installDefault,Clock.systemUTC());}
  /** The zone of the deployment only, or no zone at all when it is blank. */
  public static FacilityZones fixed(String zone){return new FacilityZones(Map.of(),zone==null||zone.isBlank()?null:ZoneId.of(zone),Clock.systemUTC());}
  public static FacilityZones from(Map<String,String> env,String prefix,String zone,Clock clock){

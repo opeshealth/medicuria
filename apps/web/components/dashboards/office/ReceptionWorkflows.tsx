@@ -15,7 +15,7 @@ import {PatientPicker} from "../../shared-pickers/pickers";
 import {showTime} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
-import {Field,FormCard,Kv,Note,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
+import {Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {recordPrintRelease,releaseRef} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
 
@@ -81,15 +81,16 @@ const fill=(s:string,v:Record<string,string>)=>s.replace(/\{(\w)\}/g,(_,k:string
 
 /* ---------------- drawn form pieces ---------------- */
 function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:LucideIcon;busy:boolean;onCancel:()=>void;onRun:()=>void}){
- return <><button type="button" className="button-secondary" onClick={onCancel}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+ return <><button type="button" className="button-secondary" onClick={onCancel} data-reception-form-cancel><X aria-hidden="true"/><span>{t.cancel}</span></button>
   <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={onRun} data-reception-run><I aria-hidden="true"/><span>{ok}</span></button></>;
 }
-function Sel({t,label,value,onChange,options,off,offWhy}:{t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
- return <Field label={label}><select className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+/* id: optional stable field id (test hook and label target). */
+function Sel({t,label,value,onChange,options,off,offWhy,id}:{id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
+ return <Field label={label}><select id={id} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
-function Text({label,value,onChange,type="text",off,offWhy}:{label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
- return <Field label={label}><input className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+function Text({label,value,onChange,type="text",off,offWhy,id,field}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
+ return <Field label={label}><input id={id} data-point-field={field} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
 }
 function Error({text}:{text:string}){return text?<p className="cx-note urg" role="alert">{text}</p>:null;}
 
@@ -116,7 +117,7 @@ function useCommand(t:WT){
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
   if(r.ok||(r.status>=400&&r.status<500))delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
-  return {ok:false,message:r.status===409||r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown+" ("+r.error+")"};
+  return {ok:false,message:r.status===409||r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
  };
 }
 /** The drawn "Identity checked with": a signed M01 identity proof for this patient and purpose, presented to M02. The four drawn choices are the
@@ -138,9 +139,9 @@ async function proofFor(patientId:string,purpose:"BOOK"|"WAITLIST",input:ProofIn
  const intent=requestIntent("POST","registry/identity-proof/"+patientId,body),commandId=clientIntents.id(intent);
  const p=await bff<{token:string}>("registry","POST","identity-proof/"+patientId,{body:{...body,commandId},idempotencyKey:commandId});
  clientIntents.settle(intent,p.status);
- if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:p.error)};
+ if(!p.ok)return {ok:false,message:t.noProof+(p.status===403?t.forbidden:t.unknown)};
  const r=await scheduling<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});
- if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+(r.ok?t.unknown:r.error)};
+ if(!r.ok||r.data.patientRef!==patientId)return {ok:false,message:t.noProof+t.unknown};
  return {ok:true,proofId:r.data.proofId};
 }
 function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;onChange:(v:ProofInput)=>void}){
@@ -188,10 +189,10 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientPicker id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
-  <Text label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
-  <Text label={t.time} type="time" value={f.at} onChange={set("at")}/>
-  <Text label={t.reason} value={f.aw} onChange={set("aw")}/>
+  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
+  <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
+  <Text id="rx-book-time" label={t.time} type="time" value={f.at} onChange={set("at")}/>
+  <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
  </FormCard><Error text={error}/></>;
 }
 export type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:string;patient_ref?:string;resource_id?:string;resource_code?:string};
@@ -247,9 +248,9 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientPicker id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
-  <Sel t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
-  <Text label={t.from} type="date" value={f.from} onChange={set("from")}/><Text label={t.until} type="date" value={f.to} onChange={set("to")}/>
+  <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
+  <Sel id="rx-wait-priority" t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
+  <Text id="rx-wait-from" label={t.from} type="date" value={f.from} onChange={set("from")}/><Text id="rx-wait-until" label={t.until} type="date" value={f.to} onChange={set("to")}/>
  </FormCard><Error text={error}/></>;
 }
 /** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */
@@ -338,7 +339,7 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
      birthInformation:dob?"KNOWN":detail.birthInformation??"UNKNOWN",language:f.cl,administrativeSex:f.cs};
     const k=JSON.stringify(body);if(key.current?.k!==k)key.current={k,id:uuidV4()};
     const r=await bff("registry","POST","demographics/"+patientId,{body:{commandId:key.current.id,...body},idempotencyKey:key.current.id});
-    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.error+")");return;}
+    if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
     key.current=null;
    }
    if(f.cp.trim()&&f.cp.trim()!==phone){
@@ -373,7 +374,7 @@ export function VerifyForm({patientId,detail,t,onDone}:{patientId:string;detail:
   const r=await bff("registry","POST","verify/"+patientId,{body:{commandId,expectedRevision:detail.revision,evidenceRef:ref},idempotencyKey:commandId});
   clientIntents.settle(requestIntent("POST","registry/verify/"+patientId,{intent}),r.status);
   setBusy(false);
-  if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.error+")");return;}
+  if(!r.ok){setError(r.status===409||r.status===412?t.stale:r.status===403?t.forbidden:t.unknown);return;}
   onDone(true);
  }
  return <><FormCard title={t.verifyTitle} data="verify" actions={<Actions t={t} ok={t.verify} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
@@ -399,7 +400,7 @@ export function Duplicates({patientId,t,who}:{patientId:string;t:WT;who:(id:stri
   const r=await bff("registry","POST","merge-request",{body:{...body,commandId},idempotencyKey:commandId});
   clientIntents.settle(intent,r.status);
   setBusy(false);
-  if(!r.ok){setError(r.status===403?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown+" ("+r.error+")");return;}
+  if(!r.ok){setError(r.status===403?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown);return;}
   setAsked(true);
  }
  return <>{c.map(x=><div key={x.patientId} className="cx-line"><span>{who(x.patientId)}</span><b>
@@ -471,17 +472,17 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
   try{
    const names={nameEn:d.n.trim(),nameFr:d.fr.trim(),department:d.dept};
    const r=point?await send("/points/"+point.pointId,{expectedRevision:point.revision,...names,active:point.active}):await send("/points",{code:pointCode(d.n),...names});
-   if(!r.ok){setError(r.status===409?t.stale:r.status===403?t.forbidden:t.unknown+" ("+r.code+")");return;}
+   if(!r.ok){setError(r.status===409?t.stale:r.status===403?t.forbidden:t.unknown);return;}
    const id=point?.pointId??r.data.pointId;
    if(!id||!uuid.test(id)){setError(t.unknown);return;}
    const fresh=await request<{points:Point[]}>(POINTS_BASE+"/points");
    const rev=fresh.ok?fresh.data.points.find(p=>p.pointId===id)?.revision??0:0;
    const door=await send("/points/"+id+"/door",{expectedRevision:rev,door:d.dn.trim(),block:d.block,floor:d.floor});
-   if(!door.ok){setError(t.unknown+" ("+door.code+")");return;}
+   if(!door.ok){setError(t.unknown);return;}
    for(const [role,want,had] of [["DOCTOR",d.doc,doc0?.staffId??""],["NURSE",d.nurse,nurse0?.staffId??""]] as const){
     if(want===had)continue;
-    if(had){const x=await send("/points/"+id+"/staff-removal",{staffId:had,role});if(!x.ok){setError(t.unknown+" ("+x.code+")");return;}}
-    if(want){const x=await send("/points/"+id+"/staff",{staffId:want,role,displayName:nameOf(want)});if(!x.ok){setError(t.unknown+" ("+x.code+")");return;}}
+    if(had){const x=await send("/points/"+id+"/staff-removal",{staffId:had,role});if(!x.ok){setError(t.unknown);return;}}
+    if(want){const x=await send("/points/"+id+"/staff",{staffId:want,role,displayName:nameOf(want)});if(!x.ok){setError(t.unknown);return;}}
    }
    if(preg!==!!asked?.active){
     const x=asked?await call("/questions/"+asked.questionId,{expectedRevision:asked.revision,position:asked.position,promptEn:asked.promptEn,promptFr:asked.promptFr,answerKind:"YES_NO",required:asked.required,active:preg})
@@ -492,27 +493,27 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
    onDone(fill(point?t.savedMsg:t.createdMsg,{n:names.nameEn}));
   }finally{setBusy(false);}
  }
- const sel=(k:keyof Draft,label:string,opts:[string,string][],noneLabel?:string)=><Field label={label}><select className="in" value={d[k]} onChange={e=>set(k)(e.target.value)}>
+ const sel=(k:keyof Draft,label:string,opts:[string,string][],noneLabel?:string)=><Field label={label}><select className="in" value={d[k]} onChange={e=>set(k)(e.target.value)} data-point-field={({dept:"department",block:"block",floor:"floor",doc:"staff"} as Record<string,string>)[k]}>
   <option value="">{noneLabel??t.choose}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>;
  const body=[
-  ()=><div className="cx-fields"><Text label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
+  ()=><div className="cx-fields"><Text field="nameEn" label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text field="nameFr" label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
    {sel("dept",t.dept+" *",places.departments.map(o=>[o.code,word(o)] as [string,string]))}</div>,
-  ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
+  ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text field="door" label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
   ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]))}{sel("nurse",t.nurse,(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]),t.noneOpt)}</div><p className="g">{t.onDuty}</p></>,
   ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),[t.pregnantQ,(preg?t.yes:t.no)+(changed.includes("preg")?" "+t.changed:"")]]}/>
    {point&&<Note tone="warn">{!changed.length?t.nothingChanged:changed.some(k=>k!=="doc"&&k!=="nurse"&&k!=="preg")?t.qrSame:t.qrCard}</Note>}</>];
- return <div data-reception-point-wizard>
+ return <UnsavedScope lang={lang}><div data-reception-point-wizard>
   <ol className="cx-steps">{t.steps.map((s,k)=><li key={s} data-now={k===step||undefined} data-done={k<step||undefined}>
    {point||k<step?<button type="button" className={k===step?"button-primary":"button-secondary"} onClick={()=>{setStep(k);setError("");}}>{k<step?<Check aria-hidden="true"/>:<Pencil aria-hidden="true"/>}<span>{k+1}. {s}</span></button>:<>{k+1}. {s}</>}</li>)}</ol>
-  <section className="cx-card"><h2>{t.steps[step]}</h2>{body[step]()}
+  <section className="cx-card" data-point-wizard-step={step}><h2>{t.steps[step]}</h2>{body[step]()}
    <div className="cx-row end">
     {step>0&&<button type="button" className="button-secondary" onClick={()=>{setStep(step-1);setError("");}}><ArrowLeft aria-hidden="true"/><span>{t.back}</span></button>}
-    {step<4?<button type="button" className="button-primary" onClick={()=>{const m=check(step);if(m)setError(m);else setStep(step+1);}}><ArrowRight aria-hidden="true"/><span>{t.continue}</span></button>
-     :<button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-point><Check aria-hidden="true"/><span>{point?t.saveChanges:t.create}</span></button>}
+    {step<4?<button type="button" className="button-primary" data-point-wizard-next onClick={()=>{const m=check(step);if(m)setError(m);else setStep(step+1);}}><ArrowRight aria-hidden="true"/><span>{t.continue}</span></button>
+     :<button type="button" className="button-primary" disabled={busy} onClick={()=>void save()} data-reception-save-point data-reception-run><Check aria-hidden="true"/><span>{point?t.saveChanges:t.create}</span></button>}
    </div></section>
   <Error text={error}/>
- </div>;
+ </div></UnsavedScope>;
 }
 
 /* ---------------- Print preview (the drawn #cx-preview) ---------------- */
@@ -539,7 +540,15 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
    const html=onScreenHtml(raw);if(live)setCopy({html:html||null,failed:!html});
   }catch{if(live)setCopy({html:null,failed:true});}})();
   return()=>{live=false;};},[view,src,language?.value]);
- useEffect(()=>{first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};addEventListener("keydown",k);return()=>removeEventListener("keydown",k);},[onClose]);
+ // Modal focus: remember the opener, move focus in, keep Tab inside #cx-preview, Escape closes, and focus returns to the opener on close.
+ useEffect(()=>{const opener=document.activeElement as HTMLElement|null;first.current?.focus();
+  const k=(e:KeyboardEvent)=>{if(e.key==="Escape"){onClose();return;}
+   if(e.key!=="Tab")return;const box=document.getElementById("cx-preview");if(!box)return;
+   const f=[...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),select:not([disabled]),input:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];
+   if(!f.length)return;const a=f[0],z=f[f.length-1];
+   if(!box.contains(document.activeElement)){e.preventDefault();a.focus();}
+   else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}};
+  addEventListener("keydown",k);return()=>{removeEventListener("keydown",k);if(opener&&document.contains(opener))opener.focus();};},[onClose]);
  const [recorded,setRecorded]=useState<""|"ok"|"failed">(""),printKey=useRef<{k:string;id:string}|null>(null);
  /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
  async function recordPrint(){
@@ -554,12 +563,12 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   setRecorded(r?"ok":"failed");
  }
  const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
- return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
+ return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview data-reception-print-preview>
   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
    <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
    <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as PrintLang)}><option value="fr">Français</option><option value="en">English</option><option value="both">{t.both}</option></select>
     :<select disabled title={t.langOff} aria-description={t.langOff}><option>{t.both}</option></select>}</label>
-   <button ref={first} type="button" className="button-primary" onClick={print}><Printer aria-hidden="true"/><span>{t.print}</span></button>
+   <button ref={first} type="button" className="button-primary" onClick={print} data-reception-print-confirm><Printer aria-hidden="true"/><span>{t.print}</span></button>
    {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
    <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button>

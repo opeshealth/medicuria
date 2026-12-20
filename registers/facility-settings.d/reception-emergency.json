@@ -1,0 +1,55 @@
+[
+ {
+  "key": "m03.reception.emergencyVisitBypassesPayment",
+  "module": "M03",
+  "labelEn": "Emergency visit at reception does not wait for the cashier",
+  "labelFr": "Une visite d'urgence à l'accueil n'attend pas la caisse",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/reception.emergency_visit_bypasses_payment",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting; shortest real path) and AGENTS.md section 4. Industry default off: payment before consultation stays as configured. On: when reception confirms identity with visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER, payment is deferred (the reason and the author are recorded in the arrival audit) and the patient reaches the doctor's queue after triage without the cashier. Triage and the signed assessment are never bypassed. The database stamps the rule on the arrival at identification (V1152), so a later change never rewrites a visit.",
+  "table": "consultation_arrivals (stamp) / clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: an emergency visit confirmed at reception goes to triage and then the doctor without waiting for the cashier; payment is collected later. Triage is never skipped. Off: the hospital's payment rule applies.",
+  "helpFr": "Activé : une visite d'urgence confirmée à l'accueil passe au triage puis au médecin sans attendre la caisse ; le paiement est perçu plus tard. Le triage n'est jamais sauté. Désactivé : la règle de paiement de l'hôpital s'applique.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "reception_emergency_visit_bypasses_payment",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "reception.emergency_visit_bypasses_payment"
+    }
+   }
+  }
+ }
+]

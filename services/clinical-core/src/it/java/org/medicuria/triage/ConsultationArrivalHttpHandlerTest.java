@@ -17,6 +17,22 @@ class ConsultationArrivalHttpHandlerTest {
   new ConsultationArrivals.Question(Q3,null,3,"Insurance","Assurance","CHOICE",List.of(new ConsultationArrivals.Choice("None","Aucune"),new ConsultationArrivals.Choice("Private","Privée")),false,true,1));
  private static Map<String,Object> answer(UUID q,String v){var m=new LinkedHashMap<String,Object>();m.put("questionId",q.toString());m.put("value",v);return m;}
 
+ /** The server step rule for the day counts mirrors the web stepOf (ReceptionPages.tsx) case by case. */
+ @Test void dayCountStepsFollowTheReceptionStepRule(){
+  assertEquals("TO_CONFIRM",ConsultationArrivals.stepOf("AWAITING_IDENTITY",null,null,null));
+  assertEquals("TO_CONFIRM",ConsultationArrivals.stepOf("AWAITING_IDENTITY","AWAITING_PAYMENT",null,"AWAITING_PAYMENT"),"not identified yet wins over the hold");
+  assertEquals("REMOVED",ConsultationArrivals.stepOf("CANCELLED",null,"WAITING",null));
+  assertEquals("REMOVED",ConsultationArrivals.stepOf("REGISTERED","QUEUED","REMOVED",null));
+  assertEquals("AT_CASHIER",ConsultationArrivals.stepOf("REGISTERED","AWAITING_PAYMENT",null,"AWAITING_PAYMENT"));
+  assertEquals("AT_CASHIER",ConsultationArrivals.stepOf("REGISTERED","QUEUED","WAITING","AWAITING_PAYMENT"));
+  assertEquals("CALLED",ConsultationArrivals.stepOf("REGISTERED","QUEUED","CALLED",null));
+  assertEquals("SEEN",ConsultationArrivals.stepOf("REGISTERED","QUEUED","IN_CONSULTATION","AWAITING_PAYMENT"));
+  assertEquals("SEEN",ConsultationArrivals.stepOf("REGISTERED","QUEUED","COMPLETED",null));
+  assertEquals("WAITING",ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,null));
+  assertEquals("WAITING",ConsultationArrivals.stepOf("REGISTERED","AWAITING_VITALS",null,null));
+  assertEquals("WAITING",ConsultationArrivals.stepOf("REGISTERED",null,null,null));
+ }
+
  @Test void routesCoverPublicAndStaffPathsOnly(){
   assertTrue(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals"));
   assertTrue(ConsultationArrivalHttpHandler.handles("/api/v1/triage/consultation-arrivals/self"));

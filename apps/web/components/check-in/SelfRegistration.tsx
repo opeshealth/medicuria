@@ -134,7 +134,8 @@ function SelfForm({lang,token,point,onDone}:{lang:Lang;token:string;point:PointI
    })}
   </FormSection>}
   <FormError message={error}/>
-  <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Ticket className="icon-sm" aria-hidden="true"/>}/>
+  {/* Test hook: the shared FormActions takes no data attribute, so the wrapper marks the submit ([data-self-check-in-submit] button). */}
+  <div data-self-check-in-submit><FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Ticket className="icon-sm" aria-hidden="true"/>}/></div>
  </form>;
 }
 
@@ -154,7 +155,7 @@ function TicketView({lang,receipt,onAgain}:{lang:Lang;receipt:string;onAgain:()=
  return <>
   {ticket&&<section className={styles.card} role="status" aria-live="polite">
    <h2>{ticket.queueState==="CALLED"?<Bell className="icon-md" aria-hidden="true"/>:<CircleCheck className="icon-md" aria-hidden="true"/>}{t.ticket}</h2>
-   <p className={styles.number} aria-label={t.ticket+" "+ticket.queueNumber}>{ticket.queueNumber}</p>
+   <p className={styles.number} data-self-ticket-number aria-label={t.ticket+" "+ticket.queueNumber}>{ticket.queueNumber}</p>
    <dl>
     <dt>{t.point}</dt><dd>{lang==="fr"?ticket.pointNameFr:ticket.pointNameEn}</dd>
     <dt>{t.status}</dt><dd>{live??t[ticket.state]}</dd>

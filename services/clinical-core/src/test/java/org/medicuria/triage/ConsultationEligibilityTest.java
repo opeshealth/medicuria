@@ -65,6 +65,14 @@ public final class ConsultationEligibilityTest {
    try{ConsultationEligibility.holdPeriod(refused);}catch(IllegalArgumentException named){thrown=named.getMessage().contains("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS");}
    ok(thrown,"hold period refused, naming the setting: "+refused);
   }
+  // V1152: an emergency visit whose payment reception deferred (setting on, stamped on the arrival) answers payment as cleared, labelled
+  // EMERGENCY_PAYMENT_DEFERRED - but triage is never bypassed: without a signed assessment the patient still waits, and payment is not asked.
+  d=ConsultationEligibility.decide(false,measured,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(d.waiting()==null&&!d.emergency()&&"EMERGENCY_PAYMENT_DEFERRED".equals(d.paymentState()),"deferred emergency payment: queued after signed triage, not marked emergency");
+  d=ConsultationEligibility.decide(false,measuring,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(ConsultationEligibility.AWAITING_VITALS.equals(d.waiting()),"deferred payment never skips the signed triage assessment");
+  d=ConsultationEligibility.decide(false,null,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(ConsultationEligibility.AWAITING_TRIAGE.equals(d.waiting()),"deferred payment never skips triage");
   System.out.println("ConsultationEligibilityTest PASS: "+assertions+" assertions");
  }
  static TriageCase withVitals(TriageCase c,boolean signed){

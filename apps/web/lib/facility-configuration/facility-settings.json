@@ -282,6 +282,125 @@
   }
  },
  {
+  "key": "m01.reception.stockRequestsScreen",
+  "module": "M01",
+  "type": "choice",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "Stock requests item of the reception menu",
+  "labelFr": "Élément Demandes de stock du menu de l’accueil",
+  "options": [
+   "STOCK_REQUESTS",
+   "HIDDEN"
+  ],
+  "default": "STOCK_REQUESTS",
+  "basis": "Owner decision 20 December 2026, made configurable: by default the reception menu opens the real M22 stock request page; a hospital whose front desk never orders stock hides the item.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m01.reception.frenchWording",
+  "module": "M01",
+  "type": "choice",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "labelEn": "French wording of the reception screens",
+  "labelFr": "Formulation française des écrans de l’accueil",
+  "options": [
+   "CORRECTED",
+   "DRAWING"
+  ],
+  "default": "CORRECTED",
+  "basis": "Owner decision 20 December 2026, made configurable: the corrected French (agreement and idiom, e.g. Élevée, Arrivé(e), Entré) by default; DRAWING uses the reception drawing's literal words where they differ.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.reception.unsavedChangesWarning",
+  "type": "choice",
+  "options": [
+   "ON",
+   "OFF"
+  ],
+  "default": "OFF",
+  "labelEn": "Warn before leaving a reception form with unsaved changes",
+  "labelFr": "Avertir avant de quitter un formulaire de l’accueil non enregistré",
+  "basis": "Common EMR practice is to warn before discarding typed data; the owner has not yet asked for it at reception, so the install default is OFF (today's behaviour). Stored with the reception settings (V1151), versioned and audited.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.facility.displayLocaleFr",
+  "type": "text",
+  "default": "fr-CM",
+  "allowed": "BCP 47 fr-XX",
+  "labelEn": "Date and number format for screens shown in French",
+  "labelFr": "Format des dates et des nombres pour les écrans en français",
+  "basis": "CLDR locale of the hospital's country; Cameroon (fr-CM) by default. A hospital in another French-speaking country chooses its own at installation (V1151).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "module": "M01",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/patients/reception-settings",
+  "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+  "screenId": "M01-S01",
+  "permission": "m01:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "key": "m01.facility.displayLocaleEn",
+  "type": "text",
+  "default": "en-CM",
+  "allowed": "BCP 47 en-XX",
+  "labelEn": "Date and number format for screens shown in English",
+  "labelFr": "Format des dates et des nombres pour les écrans en anglais",
+  "basis": "CLDR locale of the hospital's country; Cameroon (en-CM) by default. A hospital in another English-speaking country chooses its own at installation (V1151).",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "workflowRules.registration.sex_required",
   "module": "M01",
   "labelEn": "Patient's sex (male or female) required at registration",
@@ -354,8 +473,26 @@
   "clinical": false,
   "allowed": "IANA",
   "web": {
-   "read": "/api/scheduling/proxy/facility/settings"
-  }
+   "read": "/api/scheduling/proxy/facility/settings",
+   "valuePath": "timeZone",
+   "write": {
+    "path": "/api/scheduling/proxy/facility/settings",
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "timeZone",
+      "labelEn": "IANA time zone, for example Africa/Douala",
+      "labelFr": "Fuseau horaire IANA, par exemple Africa/Douala",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     }
+    ]
+   }
+  },
+  "helpEn": "One time zone for the whole hospital (M02). Pharmacy, HR, the patient portal and the other modules read it from here. Each change is a new version.",
+  "helpFr": "Un seul fuseau horaire pour tout l'hôpital (M02). La pharmacie, les RH, le portail patient et les autres modules le lisent ici. Chaque modification est une nouvelle version."
  },
  {
   "key": "m02.staffResourceMap",
@@ -592,6 +729,59 @@
       ]
      }
     ]
+   }
+  }
+ },
+ {
+  "key": "m03.reception.emergencyVisitBypassesPayment",
+  "module": "M03",
+  "labelEn": "Emergency visit at reception does not wait for the cashier",
+  "labelFr": "Une visite d'urgence à l'accueil n'attend pas la caisse",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/reception.emergency_visit_bypasses_payment",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Owner decision 2026-12-12 (every blocker is a hospital setting; shortest real path) and AGENTS.md section 4. Industry default off: payment before consultation stays as configured. On: when reception confirms identity with visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER, payment is deferred (the reason and the author are recorded in the arrival audit) and the patient reaches the doctor's queue after triage without the cashier. Triage and the signed assessment are never bypassed. The database stamps the rule on the arrival at identification (V1152), so a later change never rewrites a visit.",
+  "table": "consultation_arrivals (stamp) / clinical_workflow_rules",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On: an emergency visit confirmed at reception goes to triage and then the doctor without waiting for the cashier; payment is collected later. Triage is never skipped. Off: the hospital's payment rule applies.",
+  "helpFr": "Activé : une visite d'urgence confirmée à l'accueil passe au triage puis au médecin sans attendre la caisse ; le paiement est perçu plus tard. Le triage n'est jamais sauté. Désactivé : la règle de paiement de l'hôpital s'applique.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "reception_emergency_visit_bypasses_payment",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "key": "reception.emergency_visit_bypasses_payment"
+    }
    }
   }
  },
@@ -1967,6 +2157,70 @@
   },
   "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
   "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
+ },
+ {
+  "key": "m10.taskReopen.allowedBy",
+  "module": "M10",
+  "labelEn": "Who may reopen a nursing task already marked done",
+  "labelFr": "Qui peut rouvrir une tâche infirmière déjà marquée comme faite",
+  "type": "enum",
+  "values": [
+   "OUTCOME_AUTHOR_OR_SUPERVISOR",
+   "OUTCOME_AUTHOR_ONLY",
+   "SUPERVISOR_ONLY",
+   "DISABLED"
+  ],
+  "default": "OUTCOME_AUTHOR_OR_SUPERVISOR",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/task-reopen-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/task-reopen-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Common ward practice: the nurse who ticked a task by mistake corrects it, and the ward supervisor can too; the earlier outcome stays on the append-only ledger and the reopen needs a reason. A verified task is never reopened. Hospitals may narrow this to the author only, supervisors only, or switch reopening off.",
+  "table": "nursing_task_reopen_settings (V1153); stamped on nursing_tasks.reopen_rule and re-checked by the V1153 guard",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next reopen at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine réouverture.",
+  "web": {
+   "read": "/api/nursing/proxy/task-reopen-settings",
+   "valuePath": "allowedBy",
+   "write": {
+    "path": "/api/nursing/proxy/task-reopen-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "allowedBy",
+      "labelEn": "Who may reopen",
+      "labelFr": "Qui peut rouvrir",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OUTCOME_AUTHOR_OR_SUPERVISOR",
+       "OUTCOME_AUTHOR_ONLY",
+       "SUPERVISOR_ONLY",
+       "DISABLED"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  },
  {
   "key": "nursingWardRound.diagnosisChecks",
@@ -4716,6 +4970,61 @@
   }
  },
  {
+  "key": "consultation_fee_charge_point",
+  "module": "M19",
+  "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
+  "labelFr": "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil",
+  "type": "CHOICE",
+  "default": "TRIAGE",
+  "allowed": [
+   "TRIAGE",
+   "RECEPTION"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 2026-12-20 (make the charge point configurable). Default TRIAGE keeps the V486 behaviour: one fee per triage case at its ARRIVAL event. RECEPTION charges one fee per arrival when reception confirms identity (M03 consultation.arrival.identified) and keeps reception's payment choice append-only (V1277). Only the chosen point is read, so a visit is never charged twice; PostgreSQL refuses any other value.",
+  "helpEn": "TRIAGE: the fee is created when the patient arrives at triage. RECEPTION: the fee is created when reception confirms identity; Send to cashier, Insurance checked (noted on the fee) and Emergency pay later (deferred with reason and author, queue not held) are kept with the fee. Changing it applies to arrivals after the change.",
+  "helpFr": "TRIAGE : les frais sont créés à l'arrivée du patient au triage. RECEPTION : les frais sont créés quand l'accueil confirme l'identité ; Envoyer à la caisse, Assurance vérifiée (notée sur les frais) et Urgence, payer plus tard (différé avec motif et auteur, file non bloquée) sont conservés avec les frais. Le changement s'applique aux arrivées suivantes.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=consultation_fee_charge_point.value",
+   "write": {
+    "path": "/api/billing-and-cashier/proxy/settings/consultation_fee_charge_point",
+    "command": true,
+    "versionFrom": "settings.key=consultation_fee_charge_point.version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Charge point",
+      "labelFr": "Lieu de facturation",
+      "type": "select",
+      "required": true,
+      "options": [
+       "TRIAGE",
+       "RECEPTION"
+      ]
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  }
+ },
+ {
   "key": "consultation_fee_worklist_hours",
   "module": "M19",
   "labelEn": "Hours of patient arrivals shown on the cashier's consultation fee list",
@@ -6199,7 +6508,31 @@
   "state": "working",
   "basis": "M22 seeds the drawn department RECEPTION (V522); a hospital whose front desk unit has another code chooses it at installation (V1276 checks it is an active request unit). Reception reads it through GET /api/v1/operations/M22/stores/reception-unit.",
   "web": {
-   "read": "/api/operations/proxy/M22/facility-settings"
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=reception_stock_unit.value",
+   "write": {
+    "path": "/api/operations/proxy/M22/facility-settings/reception_stock_unit",
+    "command": true,
+    "versionFrom": "settings.key=reception_stock_unit.version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Request unit (one line: code|English|French)",
+      "labelFr": "Service demandeur (une ligne : code|anglais|français)",
+      "type": "codes",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
   }
  },
  {
@@ -9376,7 +9709,22 @@
   "basis": "Industry practice: consent deferred in an emergency is collected as soon as the patient or a representative can give it, typically within one day. Install default via MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS; each change is a new audited version; the value in force is stamped on each follow-up.",
   "table": "medicuria_privacy.consent_followup_settings",
   "web": {
-   "read": "/api/privacy/proxy/consent-followups/settings"
+   "read": "/api/privacy/proxy/consent-followups/settings",
+   "valuePath": "dueHours",
+   "write": {
+    "path": "/api/privacy/proxy/consent-followups/settings",
+    "fields": [
+     {
+      "name": "dueHours",
+      "labelEn": "Hours before a pending consent is due (1 to 720)",
+      "labelFr": "Heures avant qu'un consentement en attente soit dû (1 à 720)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     }
+    ]
+   }
   }
  },
  {

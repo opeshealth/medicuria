@@ -290,7 +290,28 @@
    "table": "medicuria_schedule.facility_settings",
    "state": "working",
    "clinical": false,
-   "allowed": "IANA"
+   "allowed": "IANA",
+   "web": {
+    "read": "/api/scheduling/proxy/facility/settings",
+    "valuePath": "timeZone",
+    "write": {
+     "path": "/api/scheduling/proxy/facility/settings",
+     "versionFrom": "version",
+     "fields": [
+      {
+       "name": "timeZone",
+       "labelEn": "IANA time zone, for example Africa/Douala",
+       "labelFr": "Fuseau horaire IANA, par exemple Africa/Douala",
+       "type": "text",
+       "required": true,
+       "min": 3,
+       "max": 64
+      }
+     ]
+    }
+   },
+   "helpEn": "One time zone for the whole hospital (M02). Pharmacy, HR, the patient portal and the other modules read it from here. Each change is a new version.",
+   "helpFr": "Un seul fuseau horaire pour tout l'hôpital (M02). La pharmacie, les RH, le portail patient et les autres modules le lisent ici. Chaque modification est une nouvelle version."
   },
   {
    "key": "m03.acuityPolicy",
@@ -1828,7 +1849,18 @@
    "labelEn": "Name shown for each currency code on screens and printouts",
    "labelFr": "Nom affiché pour chaque code de devise à l'écran et sur les impressions",
    "type": "CODES",
-   "default": [{"code": "XAF", "en": "FCFA", "fr": "FCFA"}, {"code": "XOF", "en": "FCFA", "fr": "FCFA"}],
+   "default": [
+    {
+     "code": "XAF",
+     "en": "FCFA",
+     "fr": "FCFA"
+    },
+    {
+     "code": "XOF",
+     "en": "FCFA",
+     "fr": "FCFA"
+    }
+   ],
    "allowed": "1 to 40 entries of ISO 4217 currency code (3 capital letters) with an English and a French name",
    "scope": "facility",
    "ownerService": "operations-core",

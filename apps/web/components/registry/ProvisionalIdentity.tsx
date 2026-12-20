@@ -7,7 +7,7 @@ import {bff,evidence,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
 import act from "../shared-pickers/actions.module.css";
-import {RefreshCw,Save} from "lucide-react";
+import {ChevronDown,RefreshCw,Save} from "lucide-react";
 import ps from "./patient-search.module.css";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -22,23 +22,36 @@ const dict={
  en:{title:"Why is this identity provisional?",note:"Use this for a newborn, an unidentified emergency patient or a patient without documents. Care does not wait for it.",reason:"Reason",choose:"Choose",
   reasons:{NEWBORN:"Newborn",UNIDENTIFIED:"Unidentified emergency patient",UNDOCUMENTED:"No identity document"},mother:"Mother (if registered)",ref:"Note reference (optional, 8 to 200 characters)",save:"Record reason",pick:"Register the patient first; the reason is recorded on the new record.",loading:"Loading the list…",record:"Record no.",
   invalid:"Choose a reason and check the note reference.",saved:"Reason recorded.",refused:"Refused: ",list:"Provisional identities to reconcile",empty:"No provisional identity is waiting.",fail:"The list of provisional identities could not be read.",denied:"Your role cannot view provisional identities.",
-  patient:"Patient",since:"Since",refresh:"Try again",how:"Verify the identity, or propose a merge with the known record, in Duplicate identity review."},
+  patient:"Patient",since:"Since",refresh:"Try again",more:"Show more",total:(n:number)=>`${n} waiting in total`,how:"Verify the identity, or propose a merge with the known record, in Duplicate identity review."},
  fr:{title:"Pourquoi cette identité est-elle provisoire ?",note:"Pour un nouveau-né, un patient d'urgence non identifié ou un patient sans papiers. Les soins n'attendent pas cette étape.",reason:"Motif",choose:"Choisir",
   reasons:{NEWBORN:"Nouveau-né",UNIDENTIFIED:"Patient d'urgence non identifié",UNDOCUMENTED:"Sans pièce d'identité"},mother:"Mère (si enregistrée)",ref:"Référence de note (facultative, 8 à 200 caractères)",save:"Enregistrer le motif",pick:"Enregistrez d'abord le patient ; le motif est noté sur le nouveau dossier.",loading:"Chargement de la liste…",record:"N° de dossier",
   invalid:"Choisissez un motif et vérifiez la référence de note.",saved:"Motif enregistré.",refused:"Refusé : ",list:"Identités provisoires à rapprocher",empty:"Aucune identité provisoire en attente.",fail:"La liste des identités provisoires n'a pas pu être lue.",denied:"Votre rôle ne permet pas de voir les identités provisoires.",
-  patient:"Patient",since:"Depuis",refresh:"Réessayer",how:"Vérifiez l'identité ou proposez une fusion avec le dossier connu dans Examen des doublons d'identité."}
+  patient:"Patient",since:"Depuis",refresh:"Réessayer",more:"Afficher plus",total:(n:number)=>`${n} en attente au total`,how:"Vérifiez l'identité ou proposez une fusion avec le dossier connu dans Examen des doublons d'identité."}
 } as const;
 export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:string}){
  useFacilityProfile();
  const t=dict[lang];
  const [why,setWhy]=useState(""),[mother,setMother]=useState(""),[ref,setRef]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
  const [rows,setRows]=useState<Row[]|null>(null),[listNote,setListNote]=useState("");
+ // Keyset paging (server: oldest first, 200 per page): total counts every waiting identity; next is the cursor of the following page, if any.
+ const [total,setTotal]=useState<number|null>(null),[next,setNext]=useState<string|null>(null),[paging,setPaging]=useState(false);
  const names=usePatientNames((rows??[]).flatMap(r=>[r.patientId,r.motherPatientId]));
  const load=useCallback(async()=>{
-  const r=await bff<{items:Row[]}>("registry","GET","provisional-worklist");
-  // A refresh that fails keeps the rows already on screen.
-  if(r.ok){setRows(r.data.items);setListNote("");}else setListNote(r.status===403?t.denied:t.fail);
+  const r=await bff<{items:Row[];total:number;nextCursor?:string}>("registry","GET","provisional-worklist");
+  // A refresh that fails keeps the rows already on screen. A refresh reloads the first page (rows shown by Show more are read again on demand).
+  if(r.ok){setRows(r.data.items);setTotal(r.data.total);setNext(r.data.nextCursor??null);setListNote("");}else setListNote(r.status===403?t.denied:t.fail);
  },[t]);
+ /** Show more: the page after the last row shown, appended; a row already on screen (refresh race) is not repeated. */
+ const more=async()=>{
+  if(!next||paging)return;
+  setPaging(true);
+  try{
+   const r=await bff<{items:Row[];total:number;nextCursor?:string}>("registry","GET","provisional-worklist",{query:{after:next}});
+   if(r.ok){setRows(prev=>{const have=new Set((prev??[]).map(x=>x.patientId));return [...(prev??[]),...r.data.items.filter(x=>!have.has(x.patientId))];});
+    setTotal(r.data.total);setNext(r.data.nextCursor??null);setListNote("");}
+   else setListNote(r.status===403?t.denied:t.fail);
+  }finally{setPaging(false);}
+ };
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,!busy);
  useEffect(()=>{setWhy("");setMother("");setRef("");setNote("");},[patientId]);
@@ -65,7 +78,8 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
   <h3>{t.list}</h3>
   {listNote&&<StateMessage kind={listNote===t.denied?"denied":"error"} message={listNote} action={listNote===t.denied?undefined:<button className={act.secondary} type="button" onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{t.refresh}</button>}/>}
   {!rows&&!listNote&&<StateMessage kind="loading" message={t.loading}/>}
-  {rows&&(!rows.length?<StateMessage kind="empty" message={t.empty}/>:<><p className={styles.muted}>{t.how}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.record}</th><th scope="col">{t.reason}</th><th scope="col">{t.mother}</th><th scope="col">{t.since}</th></tr></thead>
-   <tbody>{rows.map(r=><tr key={r.patientId}><td>{names(r.patientId)}</td><td className={ps.mono}>{recordNumber(r.patientId)}</td><td>{t.reasons[r.reason]}</td><td>{r.motherPatientId?names(r.motherPatientId):"—"}</td><td>{showTime(r.recordedAt)}</td></tr>)}</tbody></table></div></>)}
+  {rows&&(!rows.length?<StateMessage kind="empty" message={t.empty}/>:<><p className={styles.muted}>{t.how}</p>{total!==null&&<p className={styles.muted} aria-live="polite">{t.total(total)}</p>}<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.record}</th><th scope="col">{t.reason}</th><th scope="col">{t.mother}</th><th scope="col">{t.since}</th></tr></thead>
+   <tbody>{rows.map(r=><tr key={r.patientId}><td>{names(r.patientId)}</td><td className={ps.mono}>{recordNumber(r.patientId)}</td><td>{t.reasons[r.reason]}</td><td>{r.motherPatientId?names(r.motherPatientId):"—"}</td><td>{showTime(r.recordedAt)}</td></tr>)}</tbody></table></div>
+   {next&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={paging} onClick={()=>void more()}><ChevronDown className={ps.icon} size={20} aria-hidden="true"/>{t.more}</button></div>}</>)}
  </section>;
 }

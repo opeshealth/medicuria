@@ -290,10 +290,20 @@ public final class NursingTaskJdbc {
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("REOPENED")))return now(c,taskId,true);
    if(!"PERFORMED".equals(t.status()))throw new Refused("task_state");
-   // without the supervisor capability only the nurse who recorded the outcome may take it back
-   if(!has(a,"nursing_task:cancel")&&!a.actorId().equals(t.outcomeBy()))throw new Refused("permission_denied");
+   // V1153: facility setting m10.taskReopen.allowedBy decides who may take a recorded outcome back
+   String rule=NursingTaskReopenSettings.rule(c,a);
+   boolean author=a.actorId().equals(t.outcomeBy()),supervisor=has(a,"nursing_task:cancel");
+   boolean allowed=switch(rule){
+    case "OUTCOME_AUTHOR_ONLY"->author;
+    case "SUPERVISOR_ONLY"->supervisor;
+    case "DISABLED"->false;
+    default->author||supervisor; // OUTCOME_AUTHOR_OR_SUPERVISOR (install default, the V1147 behaviour)
+   };
+   if("DISABLED".equals(rule))throw new Refused("reopen_disabled");
+   if(!allowed)throw new Refused("permission_denied");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
-   bump(c,"status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL",expectedVersion,taskId);
+   // the rule applied is stamped on the row; the V1153 database guard refuses a stamp that is not the rule in force
+   bump(c,"status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL,reopen_rule=?",expectedVersion,taskId,rule);
    eventNote(c,a,taskId,command,"REOPENED",now,null,null,null,why);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.reopened",command,authRef,null);
    return new Result(taskId,"ASSIGNED",expectedVersion+1,false);

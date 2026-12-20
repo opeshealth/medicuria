@@ -79,3 +79,4 @@ TransportFleetPgTest
 TransportRegisterPgTest
 DocumentStorePgTest
 StockRequestDraftReceiptPgTest
+ReceptionArrivalChargesPgTest

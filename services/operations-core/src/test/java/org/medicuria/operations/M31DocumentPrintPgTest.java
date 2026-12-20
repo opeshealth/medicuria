@@ -253,4 +253,17 @@ final class M31DocumentPrintPgTest {
   assertEquals("document_print_release_required",code(()->api.transition("M31",UUID.randomUUID(),
    new OperationsApi.TransitionItem("PRINT",1,Map.of(),UUID.randomUUID()),null)));
  }
+
+ /** Reception certification: the "prints from this desk" summary counts only the caller's facility, even for the same person elsewhere. */
+ @Test void thePrintSummaryOfAnotherFacilityCountsNothingFromThisOne(){
+  ready();var d=signed("en");
+  java.time.Instant from=java.time.Instant.now().minusSeconds(3600);
+  service.release(checker,d.id(),req(d,d.version(),"ORIGINAL"));
+  java.time.Instant to=java.time.Instant.now().plusSeconds(3600);
+  var home=service.printSummary(checker,from,to);
+  assertTrue(((Number)home.get("mineTotal")).longValue()>=1,"the home facility counts the print");
+  var elsewhere=service.printSummary(actor(UUID.randomUUID(),B,"m31:read"),from,to);
+  assertEquals(0L,((Number)elsewhere.get("mineTotal")).longValue(),"the same person at another facility counts none of it");
+  assertEquals(0L,((Number)elsewhere.get("facilityTotal")).longValue(),"another facility's total excludes this facility's prints");
+ }
 }

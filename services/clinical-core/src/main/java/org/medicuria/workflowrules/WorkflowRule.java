@@ -22,7 +22,11 @@ public enum WorkflowRule {
  /** A clinician's note needs a second person's review before it can be signed (V513). Off by default (owner, 13 Dec 2026): the
   *  author signs alone, but only when the author holds the separate "note.single_sign" capability; trainees and students, who
   *  do not hold it, still need a senior. The decision is stamped on the note at creation, so a later change never rewrites a note. */
- NOTE_SECOND_REVIEW_REQUIRED("note.second_review_required",false);
+ NOTE_SECOND_REVIEW_REQUIRED("note.second_review_required",false),
+ /** An emergency visit confirmed at reception (visit type EMERGENCY or payment intent EMERGENCY_PAY_LATER) does not wait for the cashier (V1152).
+  *  Off by default. Triage is never bypassed by this rule. The database stamps the rule on the arrival when identity is confirmed, so a later
+  *  change never rewrites a visit; the gate reads the stamp, not this enum. */
+ RECEPTION_EMERGENCY_VISIT_BYPASSES_PAYMENT("reception.emergency_visit_bypasses_payment",false);
 
  private final String key;private final boolean defaultOn;
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}

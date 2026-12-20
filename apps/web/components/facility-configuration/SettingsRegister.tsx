@@ -114,13 +114,13 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
    {s.web.write&&<button type="button" className="button-secondary" aria-haspopup="dialog" aria-expanded={editing} onClick={()=>{setDone("");setEditing(true);}}><Pencil aria-hidden="true"/>{t.propose}</button>}
   </div>
   {s.web.write&&<InFrontDialog open={editing} onClose={()=>setEditing(false)} title={t.propose} description={name} icon={Pencil} lang={locale}>
-   <ProposalForm s={s} locale={locale} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
+   <ProposalForm s={s} locale={locale} read={read?.state==="ready"?read.data:undefined} onClose={()=>setEditing(false)} onSent={()=>{setEditing(false);setDone(t.sent);reload();}}/>
   </InFrontDialog>}
   <p className={styles.status} role="status" aria-live="polite">{done}</p>
  </article>;
 }
 
-function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:()=>void;onClose:()=>void}){
+function ProposalForm({s,locale,read,onSent,onClose}:{s:Setting;locale:Locale;read?:unknown;onSent:()=>void;onClose:()=>void}){
  const t=AREA[locale],words=TEXT[locale],write=s.web.write!;
  const [input,setInput]=useState<Record<string,string|boolean>>({});
  const [error,setError]=useState("");
@@ -135,7 +135,7 @@ function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:
   e.preventDefault();
   const content=JSON.stringify(input);
   if(command.current.content!==content)command.current={content,id:uuidV4()};
-  const made=proposal(write,input,command.current.id);
+  const made=proposal(write,input,command.current.id,read);
   if("bad" in made){setBad(made.bad);setError(fill(t.badField,{name:label(made.bad)}));return;}
   setBad("");setError("");
   // Inside the in-front proposal dialog the question is its own bar, so no second modal stacks on the form.
@@ -156,10 +156,10 @@ function ProposalForm({s,locale,onSent,onClose}:{s:Setting;locale:Locale;onSent:
    {write.fields.some(f=>f.required)&&<RequiredNote lang={locale}/>}
    <FormSection legend={fill(t.proposeFor,{name})} columns={2}>
     {write.fields.map(f=>f.type==="boolean"?<CheckField key={f.name} lang={locale} label={label(f.name)} checked={input[f.name]===true} onChange={checked=>change(f.name,checked)}/>:
-     <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
-      hint={f.type==="integer"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:undefined}>
+     <Field key={f.name} lang={locale} label={label(f.name)} required={f.required} wide={f.type==="json"||f.type==="codes"} error={bad===f.name?fill(t.badField,{name:label(f.name)}):null}
+      hint={f.type==="integer"?(limits(f)?t.allowed+": "+limits(f):undefined):f.type==="list"?t.listHint:f.type==="codes"?(locale==="fr"?"Un par ligne : code|anglais|français":"One per line: code|English|French"):undefined}>
       {f.type==="select"?<select value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}><option value="">{words.choose}</option>{f.options!.map(o=><option key={o} value={o}>{o==="en"?"English":o==="fr"?"Français":o}</option>)}</select>:
-       f.type==="json"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
+       f.type==="json"||f.type==="codes"?<textarea rows={5} value={String(input[f.name]??"")} onChange={e=>change(f.name,e.target.value)}/>:
        <input type="text" inputMode={f.type==="integer"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>change(f.name,e.target.value)}/>}
      </Field>)}
    </FormSection>

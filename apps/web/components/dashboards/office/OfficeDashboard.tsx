@@ -9,7 +9,7 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
-import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {showTime as hospitalTime,useFacilityProfile,facilityZone} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficeVisual,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
@@ -69,14 +69,15 @@ export function useOfficeSources(board:Board|null,state:ShellState){
   return onQueueChanged(()=>setTick(n=>n+1)); // this tab and other tabs (BroadcastChannel)
  },[board?.id]);
  useEffect(()=>{
+  // Sources read the hospital day in the facility time zone (setting m02.facilityTimeZone), not the browser day.
   const controller=new AbortController(),now=new Date();
   if(shown.current!==key){shown.current=key;setLoaded(Object.fromEntries(sources.map(s=>[s.id,{phase:"loading"}])));}
   const done=(id:string,r:SourceState)=>{if(!controller.signal.aborted){setLoaded(prev=>({...prev,[id]:r}));setAt(new Date());}};
   const reads=new Map<string,Promise<SourceState>>();
-  for(const s of sources.filter(s=>!s.parent))reads.set(s.id,readSource(s,undefined,fetch,controller.signal,now));
+  for(const s of sources.filter(s=>!s.parent))reads.set(s.id,readSource(s,undefined,fetch,controller.signal,now,facilityZone()??undefined));
   for(const s of sources.filter(s=>s.parent)){
    const parent=reads.get(s.parent!);
-   reads.set(s.id,(parent??Promise.resolve<SourceState>({phase:"denied"})).then(p=>readSource(s,p,fetch,controller.signal,now)));
+   reads.set(s.id,(parent??Promise.resolve<SourceState>({phase:"denied"})).then(p=>readSource(s,p,fetch,controller.signal,now,facilityZone()??undefined)));
   }
   reads.forEach((p,id)=>void p.then(r=>done(id,r)));
   return ()=>controller.abort();

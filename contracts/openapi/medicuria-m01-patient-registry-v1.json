@@ -1453,11 +1453,30 @@
         "summary": "Provisional identities with a recorded reason that are not verified or merged yet.",
         "responses": {
           "200": {
-            "description": "See the handler contract",
+            "description": "{items:[{patientId,reason,motherPatientId,recordedAt,revision}] (oldest first, one page), total (every unreconciled provisional identity of the caller's facility, uncapped), nextCursor (only when more rows follow)}. Explicit facility predicate and FORCE RLS.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
                   "additionalProperties": true
                 }
               }
@@ -1477,11 +1496,38 @@
           },
           "503": {
             "description": "unavailable"
+          },
+          "422": {
+            "description": "invalid_limit or invalid_cursor"
           }
         },
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Page size 1..200, default 200 (the size before paging); outside the range is 422 invalid_limit.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Opaque base64url cursor: the previous page's nextCursor (keyset on recorded_at, patient_id, oldest first). A malformed cursor is 422 invalid_cursor.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,120}$"
+            }
           }
         ]
       }
@@ -1699,7 +1745,7 @@
     "/api/v1/clinical/patients/reception-settings": {
       "get": {
         "operationId": "readReceptionSettings",
-        "summary": "Reception desk settings for the caller's facility (M01-S01): check-in point blocks, floors, departments and the registration form's first language. Version 0 means the registered defaults. Any signed-in staff member of the facility may read.",
+        "summary": "Reception desk settings for the caller's facility (M01-S01): check-in point blocks, floors, departments and the registration form's first language, whether the Stock requests menu item is shown (stockRequestsScreen) and which French wording the reception screens use (frenchWording). Version 0 means the registered defaults. Any signed-in staff member of the facility may read. V1151 adds unsavedChangesWarning (ON|OFF, default OFF) and the date/number display locales m01.facility.displayLocaleFr / displayLocaleEn (BCP 47, defaults fr-CM / en-CM).",
         "responses": {
           "200": {
             "description": "Settings in force",
@@ -1741,7 +1787,12 @@
                               "m01.reception.pointBlocks",
                               "m01.reception.pointFloors",
                               "m01.reception.pointDepartments",
-                              "m01.reception.defaultRegistrationLanguage"
+                              "m01.reception.defaultRegistrationLanguage",
+                              "m01.reception.stockRequestsScreen",
+                              "m01.reception.frenchWording",
+                              "m01.reception.unsavedChangesWarning",
+                              "m01.facility.displayLocaleFr",
+                              "m01.facility.displayLocaleEn"
                             ]
                           },
                           "value": {
@@ -1776,7 +1827,11 @@
                                 "type": "string",
                                 "enum": [
                                   "fr",
-                                  "en"
+                                  "en",
+                                  "STOCK_REQUESTS",
+                                  "HIDDEN",
+                                  "CORRECTED",
+                                  "DRAWING"
                                 ]
                               }
                             ]
@@ -1861,6 +1916,40 @@
                   "reasonCode": {
                     "type": "string",
                     "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                  },
+                  "stockRequestsScreen": {
+                    "type": "string",
+                    "enum": [
+                      "STOCK_REQUESTS",
+                      "HIDDEN"
+                    ],
+                    "description": "STOCK_REQUESTS (default) shows the real M22 stock request page in the reception menu; HIDDEN takes the item away. Left out: the value in force is kept."
+                  },
+                  "frenchWording": {
+                    "type": "string",
+                    "enum": [
+                      "CORRECTED",
+                      "DRAWING"
+                    ],
+                    "description": "CORRECTED (default) keeps the corrected French labels; DRAWING uses the reception drawing's literal French where the two differ. Left out: the value in force is kept."
+                  },
+                  "unsavedChangesWarning": {
+                    "type": "string",
+                    "enum": [
+                      "ON",
+                      "OFF"
+                    ],
+                    "description": "V1151. ON warns before leaving a reception form with unsaved changes; OFF (default) does not. Left out: the value in force is kept."
+                  },
+                  "displayLocaleFr": {
+                    "type": "string",
+                    "pattern": "^fr-[A-Z]{2}$",
+                    "description": "V1151. BCP 47 tag for dates and numbers on screens shown in French (default fr-CM). Left out: the value in force is kept."
+                  },
+                  "displayLocaleEn": {
+                    "type": "string",
+                    "pattern": "^en-[A-Z]{2}$",
+                    "description": "V1151. BCP 47 tag for dates and numbers on screens shown in English (default en-CM). Left out: the value in force is kept."
                   }
                 }
               }

@@ -68,6 +68,12 @@ public final class FacilitySettings {
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
+   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE (shipped, the behaviour before): one fee per
+   // triage case at its ARRIVAL event. RECEPTION: one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
+   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). Only the chosen point is read, so a visit
+   // is never charged twice.
+   SettingSpec.choice("consultation_fee_charge_point","Where the consultation fee is charged: at triage arrival or when reception confirms identity",
+    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","TRIAGE","TRIAGE","RECEPTION"),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",

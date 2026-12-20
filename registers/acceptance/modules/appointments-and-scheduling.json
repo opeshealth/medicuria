@@ -517,6 +517,10 @@
     "2026-12-13 engineering only, no requirement status changed (unverified): reception's drawn Appointments page books, moves, cancels, blocks slots, adds to and offers from the waiting list and publishes slots through the scheduling service's existing commands. Evidence: web typecheck and node tests; no signed-in browser run.",
     "2026-12-19 feat/overnight-wiring (engineering evidence only, statuses remain unverified, Issue #71 unchanged): appointment page and range reads join slot and resource and return starts_at, ends_at, resource_id and resource_code (same permission and patient-link rules); new SchedulingConcurrencyIsolationIntegrationTest case. Java not compiled locally (no JDK 25).",
     "2026-12-19 engineering only (unverified): GET /api/v1/scheduling/appointments/day adds bookedByService (open REQUESTED/CONFIRMED appointments per resource code from the window start on, top 12, counts only) for the reception 'Bookings by service' chart. Not compiled or run here.",
-    "2026-12-19 round 3 parity (drawing 2-doctor): the doctor's drawn Appointment detail form now moves (reschedule to a free slot of the same resource) and cancels (governed closure code) through the existing scheduling commands, one idempotency key per intent. Web only; no backend or migration change. Not yet seen in a signed-in browser."
+    "2026-12-19 round 3 parity (drawing 2-doctor): the doctor's drawn Appointment detail form now moves (reschedule to a free slot of the same resource) and cancels (governed closure code) through the existing scheduling commands, one idempotency key per intent. Web only; no backend or migration change. Not yet seen in a signed-in browser.",
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Bookings by service returns all services (bookedByServiceLimited=false)."
+    }
   ]
 }

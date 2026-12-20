@@ -24,7 +24,9 @@ const GET_ROUTES=[
  // V613 the task reminder lead-time setting; V614 the caller's own recent actions
  "task-reminder-settings","my-activity",
  // 19 Dec: the caller's own work totals for a period (My reports)
- "my-work-totals"
+ "my-work-totals",
+ // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
+ "task-reopen-settings"
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
@@ -42,7 +44,9 @@ const POST_ROUTES=[
  // V610-V612: add/tick a handover to-do, ask/answer a handover question, record the patient's stability for the shift
  "handovers/"+U+"/(?:todos|questions|stability)","handovers/"+U+"/todos/"+U+"/done","handovers/"+U+"/questions/"+U+"/answer",
  // V613: change the reminder lead time (administrator), run the reminder sweep (service identity)
- "task-reminder-settings","tasks/reminder-sweep"
+ "task-reminder-settings","tasks/reminder-sweep",
+ // V1153: change who may reopen a task marked done (hospital settings screen)
+ "task-reopen-settings"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);

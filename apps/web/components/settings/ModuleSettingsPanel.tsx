@@ -6,6 +6,8 @@ import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNu
  type Code,type PayerCategory,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
 import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import styles from "./settings.module.css";
+/** Plain EN/FR words for CHOICE option codes; an unknown code is shown as itself. M19 consultation_fee_charge_point: TRIAGE | RECEPTION. */
+const CHOICE_WORDS:Record<string,{en:string;fr:string}>={TRIAGE:{en:"At triage",fr:"Au triage"},RECEPTION:{en:"At reception",fr:"À l’accueil"}};
 
 type Lang="en"|"fr";
 const TEXT={
@@ -137,7 +139,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
    {s.type==="TEXT"&&<Field label={label} lang={lang} hint={textRule} error={tried&&!valueOk?t.badText.replace("{max}",String(s.max)):null}>
     <input type="text" autoComplete="off" spellCheck={false} maxLength={s.max} value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
    {s.type==="CHOICE"&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
-    <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!(s.options??[]).includes(number)&&<option value="">{t.choose}</option>}{(s.options??[]).map(o=><option key={o} value={o}>{o}</option>)}</select></Field>}
+    <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!(s.options??[]).includes(number)&&<option value="">{t.choose}</option>}{(s.options??[]).map(o=><option key={o} value={o}>{CHOICE_WORDS[o]?.[lang==="fr"?"fr":"en"]??o}</option>)}</select></Field>}
    {list&&entries.map((x,i)=><div key={i} className={styles.entry} role="group" aria-label={t.entry+" "+(i+1)}>
     <Field label={t.code} lang={lang} required error={tried?codeError(x,i):null}>
      <input value={x.code} maxLength={s.max} disabled={off} readOnly={s.locked.includes(x.code)&&(s.value as Code[]).some(y=>y.code===x.code)} autoComplete="off" spellCheck={false} onChange={e=>change(i,{code:own?e.target.value:e.target.value.toUpperCase()})}/></Field>

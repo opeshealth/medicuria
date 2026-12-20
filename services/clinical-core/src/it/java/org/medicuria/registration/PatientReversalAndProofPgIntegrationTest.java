@@ -200,6 +200,25 @@ final class PatientReversalAndProofPgIntegrationTest {
   try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_identity_proof_revocations WHERE proof_id=?",before.proofId())).getSQLState());}
  }
 
+ /** Keyset paging of the provisional worklist: three rows read with limit 1 come back each exactly once, oldest first, with the full total. */
+ @Test @SuppressWarnings("unchecked") void theProvisionalWorklistPagesThroughEveryRowOnce()throws Exception{
+  start();var svc=proofs(maker);
+  List<UUID> made=new ArrayList<>();
+  for(int i=0;i<3;i++){UUID p=register(maker,null,null);made.add(p);svc.recordReason(maker,UUID.randomUUID(),p,"UNIDENTIFIED",null,null,t0.plusSeconds(i));}
+  List<String> seen=new ArrayList<>();String cursor=null;int pages=0;
+  do{
+   var page=svc.unreconciled(maker,1,cursor);pages++;
+   assertEquals(3L,page.get("total"),"total counts every row, not the page");
+   var items=(List<Map<String,Object>>)page.get("items");assertEquals(1,items.size());seen.add((String)items.get(0).get("patientId"));
+   cursor=(String)page.get("nextCursor");
+  }while(cursor!=null&&pages<5);
+  assertEquals(made.stream().map(UUID::toString).toList(),seen,"each row once, oldest first; no cursor after the last");
+  assertEquals("invalid_limit",refused(()->svc.unreconciled(maker,0,null)));
+  assertEquals("invalid_limit",refused(()->svc.unreconciled(maker,201,null)));
+  assertEquals("invalid_cursor",refused(()->svc.unreconciled(maker,1,"not-a-cursor")));
+  assertEquals("invalid_cursor",refused(()->svc.unreconciled(maker,1,java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("recent|2026-01-01T00:00:00Z|x".getBytes()))));
+ }
+
  @Test void aProvisionalPatientIsRecordedProvedByASecondPersonAndReconciled()throws Exception{
   start();Instant now=Instant.now();UUID baby=register(maker,"Baby of Synthetic",null),mother=register("Synthetic Mother"),unknown=register(maker,null,null);
   var svc=proofs(maker);var record=ev("PROVISIONAL_RECORD",null,null,null,null);
@@ -209,11 +228,14 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertEquals("conflict",refused(()->svc.recordReason(maker,UUID.randomUUID(),baby,"UNDOCUMENTED",null,null,t0)));
   svc.recordReason(maker,UUID.randomUUID(),unknown,"UNIDENTIFIED",null,null,t0);
   assertEquals(2,((List<?>)svc.unreconciled(maker).get("items")).size());
+  // total counts the same facility rows uncapped; with fewer than the bound it equals the list and nothing is truncated.
+  assertEquals(2L,svc.unreconciled(maker).get("total"));assertFalse(svc.unreconciled(maker).containsKey("nextCursor"),"one page holds both");
   assertEquals("second_person_required",refused(()->svc.issue(maker,UUID.randomUUID(),unknown,"BOOK",record,now)),"the registrar cannot prove their own provisional registration");
   var i=proofs(clerk).issue(clerk,UUID.randomUUID(),baby,"BOOK",ev("GUARDIAN","mother-wristband-1",null,null,"MOTHER"),now);
   assertEquals("PROVISIONAL",i.assurance());assertTrue(i.validUntil().isBefore(now.plus(8,ChronoUnit.DAYS)));
   svc(checker).verifyIdentity(checker,UUID.randomUUID(),baby,1,"birth-notification",t0);merge(unknown,mother,t0.plusSeconds(60));
   assertEquals(0,((List<?>)svc.unreconciled(maker).get("items")).size(),"verification or a reviewed merge reconciles it");
+  assertEquals(0L,svc.unreconciled(maker).get("total"),"the total follows the list once reconciled");
   assertEquals(2,count("SELECT count(*) FROM patient_provisional_reasons WHERE tenant_id=?",tenant),"the reason stays on record");
  }
  @Test void anAdministratorChangesTheProofSettingsAndTheNextProofFollowsThem()throws Exception{
@@ -250,14 +272,18 @@ final class PatientReversalAndProofPgIntegrationTest {
   var first=ReceptionSettings.read(scoped(clerk),clerk);
   assertEquals(0L,first.get("version"));
   var settings=(List<Map<String,Object>>)first.get("settings");
-  assertEquals(List.of(ReceptionSettings.BLOCKS,ReceptionSettings.FLOORS,ReceptionSettings.DEPARTMENTS,ReceptionSettings.LANGUAGE),settings.stream().map(e->e.get("key")).toList());
+  assertEquals(List.of(ReceptionSettings.BLOCKS,ReceptionSettings.FLOORS,ReceptionSettings.DEPARTMENTS,ReceptionSettings.LANGUAGE,ReceptionSettings.STOCK_SCREEN,ReceptionSettings.FRENCH_WORDING,
+   ReceptionSettings.UNSAVED_WARNING,ReceptionSettings.LOCALE_FR,ReceptionSettings.LOCALE_EN),settings.stream().map(e->e.get("key")).toList());
   assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
   assertEquals("fr",settings.get(3).get("value"));
+  // V1150 defaults: the real stock request page is shown and the corrected French is used.
+  assertEquals("STOCK_REQUESTS",settings.get(4).get("value"));assertEquals("CORRECTED",settings.get(5).get("value"));
   var wanted=new ReceptionSettings(0,"N|North wing|Aile nord","G|Ground|Rez-de-chaussée\n1|First|Premier","OPD|Outpatients|Consultations externes","en");
   // A clerk reads but may not change.
   assertEquals("permission_denied",refused(()->ReceptionSettings.change(scoped(clerk),clerk,UUID.randomUUID(),wanted,"HOSPITAL_POLICY",now)));
   for(var bad:List.of(new ReceptionSettings(0,"","G|Ground|RDC","OPD|Out|Ext","en"),new ReceptionSettings(0,"N|North","G|Ground|RDC","OPD|Out|Ext","en"),
-    new ReceptionSettings(0,"N|North|Nord\nN|Again|Encore","G|Ground|RDC","OPD|Out|Ext","en"),new ReceptionSettings(0,"N|North|Nord","G|Ground|RDC","OPD|Out|Ext","de")))
+    new ReceptionSettings(0,"N|North|Nord\nN|Again|Encore","G|Ground|RDC","OPD|Out|Ext","en"),new ReceptionSettings(0,"N|North|Nord","G|Ground|RDC","OPD|Out|Ext","de"),
+    new ReceptionSettings(0,"N|North|Nord","G|Ground|RDC","OPD|Out|Ext","en","SOMETIMES","CORRECTED"),new ReceptionSettings(0,"N|North|Nord","G|Ground|RDC","OPD|Out|Ext","en","HIDDEN","LITERAL")))
    assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),bad,"HOSPITAL_POLICY",now)));
   assertEquals("invalid_reason",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),wanted,"bad reason",now)));
   UUID cmd=UUID.randomUUID();
@@ -275,6 +301,70 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertEquals(List.of(Map.of("code","N","en","North wing","fr","Aile nord")),s2.get(0).get("value"));
   assertEquals(2,((List<?>)s2.get(1).get("value")).size());assertEquals("en",s2.get(3).get("value"));
   assertEquals(0L,ReceptionSettings.read(scoped(other),other).get("version"),"another facility keeps its own settings");
+  assertEquals("STOCK_REQUESTS",s2.get(4).get("value"));
+  // The owner's two choices: hide the stock requests item and use the drawing's French; saved, audited (outbox) and read back.
+  var hidden=new ReceptionSettings(1,"N|North wing|Aile nord","G|Ground|Rez-de-chaussée\n1|First|Premier","OPD|Outpatients|Consultations externes","en","HIDDEN","DRAWING");
+  assertEquals(2,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),hidden,"HOSPITAL_POLICY",now).revision());
+  var s3=(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings");
+  assertEquals("HIDDEN",s3.get(4).get("value"));assertEquals("DRAWING",s3.get(5).get("value"));
+  // An older admin screen that leaves the two choices out (null) keeps the values in force.
+  var older=new ReceptionSettings(2,"N|North wing|Aile nord","G|Ground|Rez-de-chaussée","OPD|Outpatients|Consultations externes","en",null,null);
+  assertEquals(3,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),older,"HOSPITAL_POLICY",now).revision());
+  var s4=(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings");
+  assertEquals("HIDDEN",s4.get(4).get("value"));assertEquals("DRAWING",s4.get(5).get("value"));
+  assertEquals(3,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='facility.reception_settings.changed'",fac));
+  // The database refuses a value the Java code would refuse.
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO patient_reception_settings(tenant_id,facility_id,version,command_id,point_blocks,point_floors,point_departments,default_registration_language,stock_requests_screen,french_wording,reason_code,changed_by,changed_at) SELECT tenant_id,facility_id,99,gen_random_uuid(),point_blocks,point_floors,point_departments,default_registration_language,'SOMETIMES',french_wording,reason_code,changed_by,changed_at FROM patient_reception_settings WHERE facility_id=? AND version=1",fac)).getSQLState());}
   try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reception_settings WHERE facility_id=?",fac)).getSQLState());}
+ }
+
+ /** V1151: the unsaved-changes warning (default OFF) and the date/number display locales (fr-CM, en-CM) are versioned, validated, kept when left out and refused by PostgreSQL too. */
+ @SuppressWarnings("unchecked")
+ @Test void anAdministratorSetsTheUnsavedChangesWarningAndTheDisplayLocales()throws Exception{
+  start();Instant now=Instant.now();
+  var admin=who(fac,Set.of(ReceptionSettings.CHANGE));
+  var d=(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings");
+  assertEquals("OFF",d.get(6).get("value"));assertEquals("fr-CM",d.get(7).get("value"));assertEquals("en-CM",d.get(8).get("value"));
+  String b="N|North|Nord",f="G|Ground|RDC",p="OPD|Out|Ext";
+  for(var bad:List.of(new ReceptionSettings(0,b,f,p,"fr","STOCK_REQUESTS","CORRECTED","MAYBE","fr-CM","en-CM"),
+    new ReceptionSettings(0,b,f,p,"fr","STOCK_REQUESTS","CORRECTED","ON","en-CM","en-CM"),new ReceptionSettings(0,b,f,p,"fr","STOCK_REQUESTS","CORRECTED","ON","fr-CM","en_cm")))
+   assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),bad,"HOSPITAL_POLICY",now)));
+  // A clerk may not switch the warning on.
+  var on=new ReceptionSettings(0,b,f,p,"fr","STOCK_REQUESTS","CORRECTED","ON","fr-FR","en-GB");
+  assertEquals("permission_denied",refused(()->ReceptionSettings.change(scoped(clerk),clerk,UUID.randomUUID(),on,"HOSPITAL_POLICY",now)));
+  assertEquals(1,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),on,"HOSPITAL_POLICY",now).revision());
+  var s=(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings");
+  assertEquals("ON",s.get(6).get("value"));assertEquals("fr-FR",s.get(7).get("value"));assertEquals("en-GB",s.get(8).get("value"));
+  // An older screen (V1150 shape) leaves them out: the values in force are kept.
+  assertEquals(2,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),new ReceptionSettings(1,b,f,p,"fr","HIDDEN","CORRECTED"),"HOSPITAL_POLICY",now).revision());
+  var s2=(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings");
+  assertEquals("ON",s2.get(6).get("value"));assertEquals("fr-FR",s2.get(7).get("value"));
+  assertEquals(2,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='facility.reception_settings.changed'",fac));
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"UPDATE patient_reception_settings SET unsaved_changes_warning='MAYBE' WHERE facility_id=?",fac)).getSQLState());}
+ }
+
+ /** Reception certification: another facility reads its own defaults, cannot see this facility's version, and its writes never change this facility. */
+ @SuppressWarnings("unchecked")
+ @Test void receptionSettingsOfAnotherFacilityAreItsOwnAndNeverOverwriteThisOne()throws Exception{
+  start();Instant now=Instant.now();
+  var adminA=who(fac,Set.of(ReceptionSettings.CHANGE));var adminB=who(fac2,Set.of(ReceptionSettings.CHANGE));var clerkB=who(fac2,Set.of("patient:identity-proof"));
+  var mine=new ReceptionSettings(0,"N|North wing|Aile nord","G|Ground|Rez-de-chaussée","OPD|Outpatients|Consultations externes","en");
+  assertEquals(1,ReceptionSettings.change(scoped(adminA),adminA,UUID.randomUUID(),mine,"HOSPITAL_POLICY",now).revision());
+  // Facility B still reads version 0 and the shipped defaults, not A's lists.
+  var b=ReceptionSettings.read(scoped(clerkB),clerkB);
+  assertEquals(0L,b.get("version"),"another facility does not see this facility's version");
+  var bs=(List<Map<String,Object>>)b.get("settings");
+  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)bs.get(0).get("value")).get(0));
+  assertFalse(String.valueOf(b).contains("North wing"));
+  // B cannot overwrite A's version 1: from B, version 1 is stale (B has no version).
+  assertEquals("stale_revision",refused(()->ReceptionSettings.change(scoped(adminB),adminB,UUID.randomUUID(),
+   new ReceptionSettings(1,"X|Overwrite|Ecraser","G|Ground|RDC","OPD|Out|Ext","fr"),"HOSPITAL_POLICY",now)));
+  // A write from B starts B's own version 1 and leaves A unchanged.
+  assertEquals(1,ReceptionSettings.change(scoped(adminB),adminB,UUID.randomUUID(),new ReceptionSettings(0,"S|South|Sud","G|Ground|RDC","OPD|Out|Ext","fr"),"HOSPITAL_POLICY",now).revision());
+  var a=ReceptionSettings.read(scoped(clerk),clerk);
+  assertEquals(1L,a.get("version"));
+  assertEquals(List.of(Map.of("code","N","en","North wing","fr","Aile nord")),((List<Map<String,Object>>)a.get("settings")).get(0).get("value"));
+  assertEquals(1,count("SELECT count(*) FROM patient_reception_settings WHERE facility_id=?",fac),"A has exactly its one version");
+  assertEquals(1,count("SELECT count(*) FROM patient_reception_settings WHERE facility_id=?",fac2));
  }
 }

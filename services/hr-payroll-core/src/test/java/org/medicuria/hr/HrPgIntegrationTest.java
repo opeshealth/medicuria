@@ -2326,4 +2326,21 @@ class HrPgIntegrationTest {
   ok(time.decideLeave(manager,k(),id(lr),new TimeService.Decision(ver(lr),true,null)));
   assertTrue(api.items(manager).stream().noneMatch(m->String.valueOf(id(lr)).equals(m.get("id"))),"a decided request leaves the list");
  }
+
+ /** Reception certification: rosters, unit shifts and the own workday of another facility are refused or empty, even for the same person. */
+ @Test void rostersUnitShiftsAndWorkdayOfAnotherFacilityAreRefused(){
+  UUID person=k();
+  UUID staffId=activeStaff("R401","1000");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",person,staffId);
+  LocalDate day=LocalDate.parse("2026-11-10");
+  UUID template=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("REC4","07:00",480)))));
+  UUID roster=id(body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,day,day)))));
+  ok(time.addShift(rosterMgr,k(),roster,new ShiftRequest(template,staffId,day,false)));
+  assertEquals("NO_ERROR",code(()->time.getRoster(rosterMgr,roster)),"the home facility reads its roster");
+  Actor elsewhere=new Actor(person,cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ,Perm.SELF_WORKDAY_READ,Perm.SELF_PROFILE));
+  assertEquals("not_found",code(()->time.getRoster(elsewhere,roster)),"another facility cannot open the roster");
+  assertEquals(0L,((Number)time.listRosters(elsewhere,null,null,0,10).get("total")).longValue(),"another facility lists no rosters");
+  assertEquals("not_found",code(()->time.unitShifts(elsewhere,day.toString(),"WARD1")),"another facility cannot read the unit's shifts");
+  assertEquals("permission_denied",code(()->time.myWorkday(elsewhere,day)),"the same person signed in at another facility has no workday here");
+ }
 }

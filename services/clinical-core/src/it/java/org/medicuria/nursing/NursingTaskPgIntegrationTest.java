@@ -101,6 +101,54 @@ final class NursingTaskPgIntegrationTest {
   var vp=tn.perform(nurse,UUID.randomUUID(),v.taskId(),va.version(),null,f.now);var vv=f.tasks(checker).verify(checker,UUID.randomUUID(),v.taskId(),vp.version(),f.now);
   refused("task_state",()->tn.reopen(nurse,UUID.randomUUID(),v.taskId(),vv.version(),"too late",f.now));
  }
+ /** V1153 setting m10.taskReopen.allowedBy: default author-or-supervisor; each value enforced in Java; versioned, audited, outboxed; the DB guard checks the stamp. */
+ @Test void whoMayReopenIsAFacilitySettingEnforcedInJavaAndTheDatabase()throws Exception{
+  var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var supervisor=f.who();
+  var admin=f.who(Set.of("clinical:workflow_rules"));var noRole=f.who(Set.of("nursing_task:read"));
+  f.activate("T-RULE",60,false,false,null);f.shifts.put(nurse.actorId());
+  var tl=f.tasks(lead);var tn=f.tasks(nurse);var ts=f.tasks(supervisor);
+  var settings=new NursingTaskReopenSettings(f.scoped(admin)::open,NursingFixture.AUTH);
+  assertEquals("OUTCOME_AUTHOR_OR_SUPERVISOR",settings.settings(admin).get("allowedBy"),"install default is today's behaviour");
+  refused("permission_denied",()->new NursingTaskReopenSettings(f.scoped(noRole)::open,NursingFixture.AUTH).change(noRole,UUID.randomUUID(),0L,"DISABLED","OWNER_DECISION",f.now));
+  refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,"ANYONE","OWNER_DECISION",f.now));
+  // a performed task, ready to reopen
+  java.util.function.Supplier<NursingTaskJdbc.Result> performed=()->{
+   var t=tl.create(lead,UUID.randomUUID(),make(f,st,"T-RULE",3600),f.now);
+   var as=tl.assign(lead,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now);
+   return tn.perform(nurse,UUID.randomUUID(),t.taskId(),as.version(),null,f.now);
+  };
+  // OUTCOME_AUTHOR_ONLY: a supervisor is refused, the author may
+  UUID cmd=UUID.randomUUID();
+  assertEquals(1L,settings.change(admin,cmd,0L,"OUTCOME_AUTHOR_ONLY","OWNER_DECISION",f.now).version());
+  assertTrue(settings.change(admin,cmd,0L,"OUTCOME_AUTHOR_ONLY","OWNER_DECISION",f.now).replayed(),"a retried change makes no duplicate");
+  refused("command_id_reused",()->settings.change(admin,cmd,0L,"DISABLED","OWNER_DECISION",f.now));
+  refused("version_conflict",()->settings.change(admin,UUID.randomUUID(),0L,"DISABLED","OWNER_DECISION",f.now));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE event_type='nursing_task.reopen_settings_changed' AND correlation_id=?",cmd));
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE command_id=? AND operation='nursing_task.reopen_settings_changed'",cmd));
+  var p1=performed.get();
+  refused("permission_denied",()->ts.reopen(supervisor,UUID.randomUUID(),p1.taskId(),p1.version(),"wrong patient",f.now));
+  assertEquals("ASSIGNED",tn.reopen(nurse,UUID.randomUUID(),p1.taskId(),p1.version(),"ticked by mistake",f.now).status());
+  assertEquals("OUTCOME_AUTHOR_ONLY",f.str("SELECT reopen_rule FROM nursing_tasks WHERE task_id=?",p1.taskId()),"the rule applied is stamped on the row");
+  // SUPERVISOR_ONLY: the author without the supervisor capability is refused
+  settings.change(admin,UUID.randomUUID(),1L,"SUPERVISOR_ONLY","OWNER_DECISION",f.now);
+  var p2=performed.get();
+  // the same nurse (the outcome author) without the supervisor capability nursing_task:cancel
+  var plainNurse=new org.medicuria.security.TrustedAccessContext(nurse.tenantId(),nurse.facilityId(),nurse.actorId(),Set.of("nursing_task:read","nursing_task:perform"),Set.of());
+  refused("permission_denied",()->new NursingTaskJdbc(f.scoped(nurse),f.ctx(nurse),f.shifts,new org.medicuria.facility.BedOccupancyJdbc(f.scoped(nurse)),NursingFixture.AUTH)
+   .reopen(plainNurse,UUID.randomUUID(),p2.taskId(),p2.version(),"ticked by mistake",f.now));
+  assertEquals("ASSIGNED",ts.reopen(supervisor,UUID.randomUUID(),p2.taskId(),p2.version(),"wrong patient",f.now).status());
+  // DISABLED: nobody, and the database refuses a forged reopen too
+  settings.change(admin,UUID.randomUUID(),2L,"DISABLED","OWNER_DECISION",f.now);
+  var p3=performed.get();
+  refused("reopen_disabled",()->tn.reopen(nurse,UUID.randomUUID(),p3.taskId(),p3.version(),"ticked by mistake",f.now));
+  try(Connection c=NursingFixture.runtime()){
+   c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,nurse);
+   assertThrows(SQLException.class,()->{try(PreparedStatement s=c.prepareStatement("UPDATE nursing_tasks SET status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL,reopen_rule='OUTCOME_AUTHOR_ONLY',version=version+1 WHERE task_id=?")){s.setObject(1,p3.taskId());s.executeUpdate();}});
+   c.rollback();
+  }
+  assertEquals("PERFORMED",f.str("SELECT status FROM nursing_tasks WHERE task_id=?",p3.taskId()));
+  assertEquals(3L,(Long)settings.settings(admin).get("version"));
+ }
  @Test void taskLifecycleAssignmentShiftAndOutcomeByTheAssigneeOnly()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var other=f.who();var checker=f.who();
   f.activate("T-VERIFY",60,false,true,null);f.activate("T-PLAIN",60,false,false,null);

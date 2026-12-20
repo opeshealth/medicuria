@@ -74,6 +74,33 @@
   "permission": "m22:configure",
   "effect": "immediate",
   "state": "working",
-  "basis": "M22 seeds the drawn department RECEPTION (V522); a hospital whose front desk unit has another code chooses it at installation (V1276 checks it is an active request unit). Reception reads it through GET /api/v1/operations/M22/stores/reception-unit."
+  "basis": "M22 seeds the drawn department RECEPTION (V522); a hospital whose front desk unit has another code chooses it at installation (V1276 checks it is an active request unit). Reception reads it through GET /api/v1/operations/M22/stores/reception-unit.",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=reception_stock_unit.value",
+   "write": {
+    "path": "/api/operations/proxy/M22/facility-settings/reception_stock_unit",
+    "command": true,
+    "versionFrom": "settings.key=reception_stock_unit.version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Request unit (one line: code|English|French)",
+      "labelFr": "Service demandeur (une ligne : code|anglais|français)",
+      "type": "codes",
+      "required": true
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 500
+     }
+    ]
+   }
+  }
  }
 ]

@@ -41,13 +41,14 @@ export function upstreamRoute(route:string){
   default:return base+"/merge-requests/"+id+"/decision";
  }
 }
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false){
+/** maxLimit: the route's own page bound (provisional-worklist pages up to 200; the patient page up to 100). Only limit and after pass. */
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false,maxLimit=100){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(candidates)return search.size===0?new URLSearchParams():null;
  const out=new URLSearchParams();
  for(const [k,v] of search){
   if(out.has(k))return null;
-  if(k==="limit"){if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;}
+  if(k==="limit"){if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>maxLimit)return null;}
   else if(k==="after"){if(!/^[A-Za-z0-9_-]{1,120}$/.test(v))return null;}
   else return null;
   out.set(k,v);

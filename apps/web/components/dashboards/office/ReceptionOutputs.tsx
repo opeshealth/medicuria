@@ -44,13 +44,14 @@ function OneSheet({sheet,lang}:{sheet:Sheet;lang:Lang}){
  const model=usePrintLetterhead(lang);
  return <><LetterheadStyles/><div className="mc-lh-paper">
    <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={sheet.title} lang={lang}/>
-   <table><thead><tr>{sheet.head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{sheet.rows.map((r,i)=><tr key={i}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>)}</tbody></table>
+   <table className="list-rows"><caption className="visually-hidden">{sheet.title}</caption><thead><tr>{sheet.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{sheet.rows.map((r,i)=><tr key={i}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>)}</tbody></table>
    <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
   </div></>;
 }
 /** A drawn print button and the preview it opens. */
-export function SheetButton({label,make,lang,paper="A4",icon:I=Printer,primary,disabled}:{label:string;make:(lang:Lang)=>Sheet;lang:Lang;paper?:Paper;icon?:LucideIcon;primary?:boolean;disabled?:boolean}){
+/** doc: the document kind for the data-reception-print test hook (queue-list, registration-form ...); bare when not given. */
+export function SheetButton({label,make,lang,paper="A4",icon:I=Printer,primary,disabled,doc}:{doc?:string;label:string;make:(lang:Lang)=>Sheet;lang:Lang;paper?:Paper;icon?:LucideIcon;primary?:boolean;disabled?:boolean}){
  const [open,setOpen]=useState(false);
- return <><button type="button" className={primary?"button-primary":"button-secondary"} disabled={disabled} onClick={()=>setOpen(true)} data-reception-print><I aria-hidden="true"/><span>{label}</span></button>
+ return <><button type="button" className={primary?"button-primary":"button-secondary"} disabled={disabled} onClick={()=>setOpen(true)} data-reception-print={doc??""}><I aria-hidden="true"/><span>{label}</span></button>
   {open&&<div className="rc-sheet-host"><SheetDialog make={make} lang={lang} paper={paper} onClose={()=>setOpen(false)}/></div>}</>;
 }

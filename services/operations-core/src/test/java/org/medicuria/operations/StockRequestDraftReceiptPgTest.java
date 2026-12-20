@@ -146,4 +146,30 @@ final class StockRequestDraftReceiptPgTest {
   assertEquals("REFUSED", sqlRefused(() -> admin().update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb WHERE cell_id=? AND facility_id=?"
     + " AND module_id='M22' AND setting_key='reception_stock_unit'", "[{\"code\":\"NO_SUCH_UNIT\",\"en\":\"x\",\"fr\":\"x\"}]", cell, facility)));
  }
+
+ /** Reception certification: another facility neither sees nor changes this facility's stock requests, and does not read its reception unit. */
+ @Test void anotherFacilityCannotSeeOrChangeStockRequestsOrReadTheReceptionUnit() {
+  ready(); var s = service();
+  var configure = actor(officer, "m22:configure");
+  s.assignMember(configure, "RECEPTION", new StockRequestService.MemberRequest(author, "REQUESTER", UUID.randomUUID()));
+  UUID gloves = stockItem("XFAC-1");
+  var me = actor(author, "m22:request");
+  String needed = LocalDate.now().plusDays(3).toString();
+  var draft = s.createRequest(me, new StockRequestService.CreateRequest("RECEPTION", needed, "ROUTINE", "front desk supplies",
+    List.of(new StockRequestService.LineInput(gloves, 1)), false, UUID.randomUUID()));
+  String no = (String) draft.get("requestNo");
+  var st = new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  new FacilitySettings(st, new JdbcTemplate(ds), JsonMapper.builder().build(), 15).change(configure, "M22", "reception_stock_unit", new FacilitySettings.Change(
+    List.of(Map.of("code", "CASHIER", "en", "Cashier", "fr", "Caisse")), 0L, "front desk shares the cashier unit", UUID.randomUUID()));
+  // The same person signed in at another facility of the same cell.
+  var elsewhere = new OperationWorkflow.Actor(author, cell, UUID.randomUUID(), Set.of("m22:request", "m22:read", "m22:approve"));
+  assertTrue(s.listRequests(elsewhere, "mine", null, null, null, 100).stream().noneMatch(r -> no.equals(r.get("requestNo"))), "no request in another facility's list");
+  assertEquals("not_found", denied(() -> s.getRequest(elsewhere, no)));
+  assertNotEquals("NO_ERROR", denied(() -> s.saveDraft(elsewhere, no, new StockRequestService.DraftRequest(needed, "URGENT", "changed elsewhere",
+    List.of(new StockRequestService.LineInput(gloves, 9)), version(draft), UUID.randomUUID()))));
+  assertEquals(0L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_requests WHERE request_no=? AND reason='changed elsewhere'", Long.class, no));
+  String unit;
+  try { unit = String.valueOf(s.receptionUnit(elsewhere).get("unitCode")); } catch (RuntimeException e) { unit = "REFUSED"; }
+  assertNotEquals("CASHIER", unit, "another facility does not read this facility's reception unit setting");
+ }
 }

@@ -9,12 +9,13 @@ import styles from "./queue-display.module.css";
 type Lang="en"|"fr";
 type Called={callId:string;queueNumber:number;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION";calledAt:string};
 type Board={point:{pointId:string;nameEn:string;nameFr:string;door:string|null;active:boolean};called:Called[];waiting:number[];waitingWithoutNumber:number};
+// Section words as drawn (docs/drawings/4-reception.html, Waiting room screen): "Now calling · Appel en cours", "Next · Suivants".
 const TEXT={
- en:{title:"Waiting room",now:"Now calling",none:"Nobody is being called right now.",waiting:"Waiting",noWaiting:"Nobody is waiting.",number:"Number",door:"Door",
+ en:{title:"Waiting room",now:"Now calling",none:"Nobody is being called right now.",waiting:"Next",noWaiting:"Nobody is waiting.",number:"Number",door:"Door",
   noDoor:"Door not set",unnumbered:"waiting without a number",loading:"Loading the queue…",failed:"The queue could not be read. This screen may be out of date.",
   signIn:"Sign in with the display account to show this queue.",denied:"This account cannot show this consultation point.",missing:"Open this screen from the waiting-room display link of a consultation point.",
   retry:"Try again",voiceOn:"Turn voice on",voiceOff:"Turn voice off",voiceNone:"This browser cannot speak; numbers are shown only.",inactive:"This point is closed.",updated:"Updated"},
- fr:{title:"Salle d’attente",now:"Appel en cours",none:"Personne n’est appelé pour le moment.",waiting:"En attente",noWaiting:"Personne n’attend.",number:"Numéro",door:"Porte",
+ fr:{title:"Salle d’attente",now:"Appel en cours",none:"Personne n’est appelé pour le moment.",waiting:"Suivants",noWaiting:"Personne n’attend.",number:"Numéro",door:"Porte",
   noDoor:"Porte non définie",unnumbered:"en attente sans numéro",loading:"Chargement de la file…",failed:"La file n’a pas pu être lue. Cet écran peut être périmé.",
   signIn:"Connectez-vous avec le compte d’affichage pour montrer cette file.",denied:"Ce compte ne peut pas afficher ce point de consultation.",missing:"Ouvrez cet écran depuis le lien d’affichage de la salle d’attente d’un point de consultation.",
   retry:"Réessayer",voiceOn:"Activer la voix",voiceOff:"Couper la voix",voiceNone:"Ce navigateur ne peut pas parler ; les numéros sont seulement affichés.",inactive:"Ce point est fermé.",updated:"Mis à jour à"}

@@ -24,7 +24,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST "/merge-requests/{id}/decision" a DIFFERENT person decides     GET "/{id}/unmerge-preview"  impact of a reversal
  *   POST "/unmerge-requests"             propose a reversal             POST "/unmerge-requests/{id}/decision"  a DIFFERENT person decides
  *   GET  "/reversal-items"               records to attribute           POST "/reversal-items/{id}/proposal|decision"
- *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist"
+ *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist?limit=&after="
  *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
  *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language)
  */
@@ -185,6 +185,14 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    try{
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
     var reversal=new PatientMergeReversal(connections.forActor(a));var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
+    if(isRead&&"provisional-worklist".equals(m.group(9))){
+     // Keyset paging: limit 1..200 (default 200, as before paging), after = the previous page's nextCursor. Any other key is refused; a bad value is 422.
+     int limit=PatientIdentityProofService.DEFAULT_PROVISIONAL;String after=null;String q=uri.getRawQuery();
+     if(q!=null)for(String kv:q.split("&",-1)){int e=kv.indexOf('=');if(e<1)throw new IllegalArgumentException("query");String k=kv.substring(0,e),v=kv.substring(e+1);
+      if(k.equals("limit")){if(!v.matches("[0-9]{1,4}"))throw new PatientIdentityJdbc.Refused("invalid_limit");limit=Integer.parseInt(v);}
+      else if(k.equals("after"))after=v;else throw new IllegalArgumentException("query");}
+     send(x,200,render(proofs.unreconciled(a,limit,after)),rid);return;
+    }
     if(isRead&&(listing||preview)){
      if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
      if(settings){send(x,200,render(reception?ReceptionSettings.read(connections.forActor(a),a):IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
@@ -193,9 +201,14 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      send(x,200,render(preview?reversal.preview(a,patient):"reversal-items".equals(m.group(9))?reversal.worklist(a):proofs.unreconciled(a)),rid);return;
     }
     if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
-     allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","reasonCode");
+     allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode");
      var o=ReceptionSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new ReceptionSettings(whole(body,"expectedVersion"),text(body,"pointBlocks",true),text(body,"pointFloors",true),
-      text(body,"pointDepartments",true),text(body,"defaultRegistrationLanguage",true)),text(body,"reasonCode",true),now);
+      text(body,"pointDepartments",true),text(body,"defaultRegistrationLanguage",true),
+      // V1150: optional in the body so older admin screens keep working; absent (null) keeps the value in force.
+      body.containsKey("stockRequestsScreen")?text(body,"stockRequestsScreen",true):null,body.containsKey("frenchWording")?text(body,"frenchWording",true):null,
+      // V1151: same rule, absent keeps the value in force.
+      body.containsKey("unsavedChangesWarning")?text(body,"unsavedChangesWarning",true):null,body.containsKey("displayLocaleFr")?text(body,"displayLocaleFr",true):null,
+      body.containsKey("displayLocaleEn")?text(body,"displayLocaleEn",true):null),text(body,"reasonCode",true),now);
      send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(settings){

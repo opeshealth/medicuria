@@ -273,6 +273,9 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   assertEquals(List.of(early.toString(),late.toString()),items.stream().map(m->m.get("appointmentId")).toList(),"earliest slot first, the next-day booking excluded");
   assertFalse(items.get(0).containsKey("patientRef"));
   assertEquals(2L,day.get("total"));assertEquals(Map.of("CONFIRMED",1L,"REQUESTED",1L),day.get("statusCounts"));assertEquals(false,day.get("hasMore"));
+  // Bookings by service: every service, no top-N cut; open bookings from the window start on, the next-day one included.
+  assertEquals(false,day.get("bookedByServiceLimited"));
+  assertTrue(((Map<String,Object>)day.get("bookedByService")).values().stream().mapToLong(v->(Long)v).sum()>=3,String.valueOf(day.get("bookedByService")));
   var withPatient=(List<Map<String,Object>>)store.day(actor("m02:read","m02:read_patient"),from,to,1).get("items");
   assertEquals(1,withPatient.size());assertEquals(PATIENT.toString(),withPatient.get(0).get("patientRef"));
   assertEquals(true,store.day(actor("m02:read"),from,to,1).get("hasMore"));

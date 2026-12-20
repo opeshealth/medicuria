@@ -1293,7 +1293,11 @@ public final class ImagingJdbc {
   var zone=one(c,"SELECT content->>'worklistZone' AS zone FROM imaging_config_items WHERE config_kind='PACS_CONNECTION' AND status='ACTIVE' ORDER BY version DESC LIMIT 1");
   String z=zone==null?null:str(zone.get("zone"));
   if(z!=null)try{return java.time.ZoneId.of(z);}catch(RuntimeException ignored){}
-  return java.time.ZoneId.of("Africa/Douala"); // the platform default time zone (AGENTS section 4) when no scanner zone is configured
+  // No scanner zone: the deployment's facility time zone (MEDICURIA_FACILITY_TIME_ZONE, the setting FacilityZone uses) when it is set;
+  // otherwise the platform default time zone (AGENTS section 4), exactly as before (owner rule 2026-12-20: live behaviour unchanged).
+  String deployment=System.getenv(org.medicuria.facility.FacilityZone.SETTING);
+  if(deployment!=null&&!deployment.isBlank())return org.medicuria.facility.FacilityZone.deployment(System::getenv,new java.util.ArrayList<>());
+  return java.time.ZoneId.of("Africa/Douala");
  }
  /** One column per scheduling resource for a day: its active bookings, plus the requests still waiting to be scheduled. */
  public Map<String,Object> scheduleGrid(TrustedAccessContext a,java.time.LocalDate day){

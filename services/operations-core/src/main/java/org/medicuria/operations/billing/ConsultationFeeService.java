@@ -71,12 +71,15 @@ public class ConsultationFeeService {
   */
  private static final String ROWS="SELECT b.source_ref AS visit_ref,b.patient_ref,l.display_name,b.occurred_at,b.status AS item_status,b.reason,"+
   "c.charge_id,c.status AS charge_status,c.net_minor+c.tax_minor AS charge_minor,c.currency AS charge_currency,c.account_id,"+
+  // reception's payment choice for the arrival (charge point RECEPTION, V1277); null for triage arrivals
+  "pi.payment_intent,pi.pay_later_reason,"+
   "i.invoice_id,i.status AS invoice_status,i.version AS invoice_version,i.total_minor,(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) AS due_minor,i.currency AS invoice_currency,"+
   "CASE WHEN b.status='UNPRICED' AND b.tried_at IS NOT NULL THEN 'NOT_CONFIGURED' WHEN b.status='UNPRICED' THEN 'PREPARING' WHEN c.status='REVERSED' OR i.status='CANCELLED' THEN 'CANCELLED' "+
   "WHEN i.status='SETTLED' OR (i.status='ISSUED' AND i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor<=0) THEN 'PAID' "+
   "WHEN i.status IN('DRAFT','ISSUED') THEN 'AWAITING_PAYMENT' ELSE 'PREPARING' END AS fee_state "+
   "FROM "+T+"m19_billable_items b LEFT JOIN "+T+"m19_charges c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.charge_id=b.charge_id "+
   "LEFT JOIN "+T+"m19_invoices i ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.invoice_id=c.invoice_id "+
+  "LEFT JOIN "+T+"m19_arrival_payment_intents pi ON pi.cell_id=b.cell_id AND pi.facility_id=b.facility_id AND pi.arrival_ref=b.source_ref "+
   "LEFT JOIN "+T+"m19_patient_labels l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.patient_ref=b.patient_ref "+
   "WHERE b.cell_id=? AND b.facility_id=? AND b.source_kind='"+KIND+"'";
 
@@ -94,6 +97,9 @@ public class ConsultationFeeService {
   m.put("invoiceId",invoiced?r.get("invoice_id").toString():null);
   m.put("invoiceStatus",r.get("invoice_status"));
   m.put("collectable",state.equals("AWAITING_PAYMENT"));
+  // INSURANCE_CHECKED is the insurance-check note on the fee; EMERGENCY_PAY_LATER carries the deferral reason (still collectable later)
+  m.put("paymentIntent",r.get("payment_intent"));
+  m.put("payLaterReason",r.get("pay_later_reason"));
   return m;
  }
 

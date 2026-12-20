@@ -31,7 +31,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
- const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/")||route.startsWith("attributes/")||route.startsWith("unmerge-preview/")||["attribute-codes","reversal-items","provisional-worklist","identity-proof-settings"].includes(route));
+ const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/")||route.startsWith("attributes/")||route.startsWith("unmerge-preview/")||["attribute-codes","reversal-items","identity-proof-settings"].includes(route),route==="provisional-worklist"?200:100); // provisional-worklist: keyset limit/after
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(path,source);
  search.forEach((value,key)=>endpoint.searchParams.set(key,value));

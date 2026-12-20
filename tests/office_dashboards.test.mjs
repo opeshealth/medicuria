@@ -425,7 +425,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
   const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
   assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
-  assert.match(css,/@media \(max-width:700px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
+  assert.match(css,/@media \(max-width:767px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
  assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);
@@ -464,4 +464,16 @@ test("reception reaches no old page: every catalogued page of the receptionist o
  for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
  assert.match(shell,/router\.replace\(drawnReplacement\)/);assert.match(shell,/drawn\.allAreas!==false&&canListAreas/);
+});
+
+// The reception appointments-day read uses the hospital's day (facility zone), not the browser's.
+test("reception day source builds its window in the facility time zone",async()=>{
+ const day=office.OFFICE_DASHBOARDS.reception.sources.find(s=>s.id==="day");
+ assert.ok(day,"reception has a day source");
+ const now=new Date("2026-12-04T23:30:00Z");   // already 5 December in Douala (UTC+1)
+ let seen="";
+ await office.readSource(day,undefined,async url=>{seen=url;return new Response("{}",{status:200});},undefined,now,"Africa/Douala");
+ const q=new URL(seen,"https://x.invalid").searchParams;
+ assert.equal(q.get("from"),"2026-12-04T23:00:00Z");
+ assert.equal(q.get("to"),"2026-12-05T23:00:00Z");
 });

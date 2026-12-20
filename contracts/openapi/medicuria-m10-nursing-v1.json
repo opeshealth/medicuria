@@ -2618,7 +2618,7 @@
       "description": "Authentication required"
      },
      "403": {
-      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation; reopen_disabled when the facility switched reopening off"
      },
      "404": {
       "description": "Not found in the scope of the verified caller"
@@ -2633,7 +2633,7 @@
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
      }
     },
-    "description": "V1147. Moves a PERFORMED task back to ASSIGNED for the same nurse and clears the recorded outcome; the PERFORMED event stays on the append-only ledger and a REOPENED event carrying the reason is added, with an outbox row (nursing_task.reopened), in the same transaction. Allowed to the nurse who recorded the outcome (nursing_task:perform) or a holder of nursing_task:cancel. Any other state, including REVIEWED (verified), is refused with 409 task_state. Idempotent on commandId."
+    "description": "V1147. Moves a PERFORMED task back to ASSIGNED for the same nurse and clears the recorded outcome; the PERFORMED event stays on the append-only ledger and a REOPENED event carrying the reason is added, with an outbox row (nursing_task.reopened), in the same transaction. Who may reopen is the facility setting m10.taskReopen.allowedBy (V1153, GET/POST /task-reopen-settings): OUTCOME_AUTHOR_OR_SUPERVISOR (default: the nurse who recorded the outcome, or a holder of nursing_task:cancel), OUTCOME_AUTHOR_ONLY, SUPERVISOR_ONLY, or DISABLED (403 reopen_disabled). The rule applied is stamped on the task row and re-checked by the database guard. Any other state, including REVIEWED (verified), is refused with 409 task_state. Idempotent on commandId."
    }
   },
   "/api/v1/clinical/nursing/encounters/{encounterId}/handovers": {
@@ -5862,6 +5862,202 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 240
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "New version stored",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "integer"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/task-reopen-settings": {
+   "get": {
+    "operationId": "getTaskReopenSettings",
+    "summary": "Facility setting m10.taskReopen.allowedBy: who may reopen a PERFORMED task (install default OUTCOME_AUTHOR_OR_SUPERVISOR). Needs nursing_task:read, nursing_task:perform, nursing_task:cancel or clinical:workflow_rules.",
+    "x-kind": "reopen.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The value in force, its default and last change",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "allowedBy": {
+           "type": "string",
+           "enum": [
+            "OUTCOME_AUTHOR_OR_SUPERVISOR",
+            "OUTCOME_AUTHOR_ONLY",
+            "SUPERVISOR_ONLY",
+            "DISABLED"
+           ]
+          },
+          "defaultAllowedBy": {
+           "type": "string",
+           "enum": [
+            "OUTCOME_AUTHOR_OR_SUPERVISOR",
+            "OUTCOME_AUTHOR_ONLY",
+            "SUPERVISOR_ONLY",
+            "DISABLED"
+           ]
+          },
+          "allowedValues": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "OUTCOME_AUTHOR_OR_SUPERVISOR",
+             "OUTCOME_AUTHOR_ONLY",
+             "SUPERVISOR_ONLY",
+             "DISABLED"
+            ]
+           }
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "reasonCode": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeTaskReopenSettings",
+    "summary": "Change who may reopen a PERFORMED task (clinical:workflow_rules). Append-only version with author, time and reason; audit row and outbox event nursing_task.reopen_settings_changed in the same transaction; same command id replays.",
+    "x-kind": "reopen.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "allowedBy",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "allowedBy": {
+          "type": "string",
+          "enum": [
+           "OUTCOME_AUTHOR_OR_SUPERVISOR",
+           "OUTCOME_AUTHOR_ONLY",
+           "SUPERVISOR_ONLY",
+           "DISABLED"
+          ],
+          "description": "OUTCOME_AUTHOR_OR_SUPERVISOR (default), OUTCOME_AUTHOR_ONLY, SUPERVISOR_ONLY or DISABLED."
          },
          "reasonCode": {
           "type": "string",

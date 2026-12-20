@@ -2,7 +2,7 @@
 import {useRef,useState} from "react";
 import {CheckCheck,Eye,Package,Pencil,Plus,Printer,Redo2,Save,Send,X} from "lucide-react";
 import {uuidV4} from "../../../lib/uuid";
-import {Card,Field,Head,Kv,List,Pill,Problem,Row,postJson,useRead,type Col} from "./reception-kit";
+import {Card,Field,Head,Kv,List,Pill,Problem,Row,UnsavedScope,postJson,useRead,type Col} from "./reception-kit";
 import {SheetButton,type Sheet} from "./ReceptionOutputs";
 
 /**
@@ -81,7 +81,7 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
   setBusy(false);
   if(r.ok||(r.status>=400&&r.status<500))delete intents.current[intent];
   if(!r.ok){
-   setError(t.errors[r.error]??(r.status===403||r.status===404?t.denied:r.status>=400&&r.status<500?t.refused+r.error:t.unknown));
+   setError(t.errors[r.error]??(r.status===403||r.status===404?t.denied:r.status>=400&&r.status<500?t.refused+t.unknown:t.unknown));
    if(r.status===409)await list.read();
    return null;
   }
@@ -111,14 +111,14 @@ export function StockPage({lang,on}:{lang:Lang;on:boolean}){
  const alert=<>{error?<p className="cx-note urg" role="alert">{error}</p>:null}{info?<p className="cx-note ok" role="status">{info}</p>:null}</>;
  if(list.state.phase!=="ready")return <>{head}<Card><Problem text={list.state.phase==="off"&&on&&!unitKnown?t.loading:list.state.phase==="denied"||list.state.phase==="off"?t.denied:list.state.phase==="loading"?t.loading:t.failed} retry={list.state.phase==="failed"?()=>void list.read():undefined} t={t}/></Card></>;
  if(form){const set=(k:keyof Form)=>(v:string|number)=>{setForm({...form,[k]:v});setError("");setInfo("");};
-  return <>{head}<Card data="stock-form">{form.no?<p className="cx-note"><b>{t.number} {form.no}</b> · {word("DRAFT")}</p>:null}<div className="cx-fields">
+  return <>{head}<UnsavedScope lang={lang}><Card data="stock-form">{form.no?<p className="cx-note"><b>{t.number} {form.no}</b> · {word("DRAFT")}</p>:null}<div className="cx-fields">
    <Field label={t.item}><select className="in" value={form.item} onChange={e=>set("item")(e.target.value)}><option value="">{t.choose}</option>{stock.map(i=><option key={i.stockItemId} value={i.stockItemId}>{i.title??i.sku} ({i.sku}) · {i.available} {i.unit??""}</option>)}</select></Field>
    <Field label={t.quantity}><input className="in" type="number" min={1} step={1} value={form.qty} onChange={e=>set("qty")(e.target.value)}/></Field>
    <Field label={t.needed}><input className="in" type="date" value={form.needed} onChange={e=>set("needed")(e.target.value)}/></Field>
    <Field label={t.priority}><select className="in" value={form.priority} onChange={e=>set("priority")(Number(e.target.value))}>{t.priorities.map((p,k)=><option key={p} value={k}>{p}</option>)}</select></Field>
    <Field label={t.reason} wide><textarea className="in" rows={3} value={form.reason} onChange={e=>set("reason")(e.target.value)}/></Field>
   </div>{alert}<Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void saveDraft()} data-stock-draft><Save aria-hidden="true"/><span>{t.draft}</span></button>
-   <button type="button" className="button-primary" disabled={busy} onClick={()=>void submit()} data-stock-submit><Send aria-hidden="true"/><span>{t.submit}</span></button></Row></Card></>;
+   <button type="button" className="button-primary" disabled={busy} onClick={()=>void submit()} data-stock-submit data-reception-run><Send aria-hidden="true"/><span>{t.submit}</span></button></Row></Card></UnsavedScope></>;
  }
  const cols:Col<Req>[]=[{t:t.number,f:i=><><b className="tabular">{i.requestNo}</b><small>{i.lineCount} · {t.lines}</small></>,sort:i=>i.requestNo},
   {t:t.needed,f:i=>i.neededBy||"—",sort:i=>i.neededBy},{t:t.priority,f:i=>t.priorities[PRIO.indexOf(i.priority)]??i.priority},
