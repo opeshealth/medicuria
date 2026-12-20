@@ -60,7 +60,8 @@ final class PatientAttributePgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM pg_class WHERE relname=? AND relrowsecurity AND relforcerowsecurity AND pg_get_userbyid(relowner)<>?",t,env("MEDICURIA_CC_TEST_DB_USER")),t);
   assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname=? AND (rolsuper OR rolbypassrls)",env("MEDICURIA_CC_TEST_DB_USER")));
   fixtures();var a=who(fac,ALL);
-  assertEquals(List.of(),svc(a).codes(a),"nothing is pre-configured");
+  assertEquals(8,svc(a).codes(a).size(),"the standard list is usable from installation");
+  assertEquals(List.of(),svc(a).codes(a).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList(),"nothing else is pre-configured");
   try(Connection c=runtime()){c.setAutoCommit(false);try(ResultSet r=c.createStatement().executeQuery("SELECT count(*) FROM patient_identity_attributes")){r.next();assertEquals(0,r.getLong(1),"no scope, no rows");}}
  }
 
@@ -98,20 +99,20 @@ final class PatientAttributePgIntegrationTest {
   assertFalse(svc(a).add(a,UUID.randomUUID(),other,"IDENTIFIER","SYN.SYSTEM","SYN ISSUER",v,now).replayed(),"a retired identifier may be recorded again");
  }
 
- /** Setting m01.registration.defaultAttributeCodes: proposed on request, active only after a different person approves, never twice. */
- @Test void installationDefaultCodesAreProposedOnceAndNeedAnotherPerson()throws Exception{
+ /** Setting m01.registration.defaultAttributeCodes: usable from installation; removed only when a different person rejects the proposal, never proposed twice. */
+ @Test void standardCodesWorkFromInstallationAndRemovingOneNeedsAnotherPerson()throws Exception{
   ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Default Codes");UUID command=UUID.randomUUID();
   var none=who(fac,Set.of(PatientAttributeService.READ));
   assertEquals("permission_denied",refused(()->svc(none).proposeDefaults(none,UUID.randomUUID(),"HOSPITAL_SETUP",now)));
-  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(6,made.size());
+  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(8,made.size());
   assertEquals(made,svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now),"a retry after a lost reply answers the same proposals");
   assertEquals(List.of(),svc(a).proposeDefaults(a,UUID.randomUUID(),"HOSPITAL_SETUP",now),"a second press proposes nothing twice");
-  assertEquals(6L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
-  assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now)));
+  assertEquals(8L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
+  assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed(),"usable before anyone decides");
   UUID phone=UUID.fromString((String)made.stream().filter(m->"PHONE".equals(m.get("code"))).findFirst().orElseThrow().get("codeId"));
-  assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,true,"TEST_APPROVED",now)));
-  assertEquals("ACTIVE",svc(b).decide(b,UUID.randomUUID(),phone,true,"TEST_APPROVED",now).status());
-  assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed());
+  assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,false,"TEST_REJECTED",now)));
+  assertEquals("REJECTED",svc(b).decide(b,UUID.randomUUID(),phone,false,"TEST_REJECTED",now).status());
+  assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000002"),now)),"the hospital removed it");
  }
 
  @Test void nameAloneAndBirthDateAloneFindTheFacilitysPatients()throws Exception{
@@ -166,8 +167,8 @@ final class PatientAttributePgIntegrationTest {
   assertEquals("not_found",refused(()->svc(far).list(far,p,now)));
   assertEquals("not_found",refused(()->svc(far).add(far,UUID.randomUUID(),p,"ALIAS",null,null,Map.of("value","x"),now)));
   assertEquals("not_found",refused(()->svc(far).retire(far,UUID.randomUUID(),added.attributeId(),"ENTERED_IN_ERROR",now)));
-  assertEquals(List.of(),svc(far).codes(far),"configuration is per facility");
-  var codes=svc(a).codes(a);UUID cid=UUID.fromString((String)codes.get(0).get("codeId"));
+  assertEquals(List.of(),svc(far).codes(far).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList(),"configuration is per facility");
+  var codes=svc(a).codes(a).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList();UUID cid=UUID.fromString((String)codes.get(0).get("codeId"));
   assertEquals("maker_checker_same_person",refused(()->svc(b).retireCode(b,UUID.randomUUID(),cid,"NO_LONGER_USED",now)),"the approver cannot also retire");
   assertEquals("RETIRED",svc(a).retireCode(a,UUID.randomUUID(),cid,"NO_LONGER_USED",now).status());
   assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","syn.use",null,Map.of("value","y"),now)));

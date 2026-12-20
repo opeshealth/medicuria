@@ -207,6 +207,7 @@ public final class IncidentJdbc {
   final Instant at=occurred;
   return NursingDb.tx(connections.forActor(a),c->{
    // idempotent replay: the same command with the same content returns the same report
+   // Without a typed time of the event, "now" was used the first time: a retry has a later "now" and is still the same report.
    Map<String,Object> prior=null;
    try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM incident_reports WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
@@ -217,7 +218,7 @@ public final class IncidentJdbc {
      &&Objects.equals(immediate,prior.get("immediateAction"))&&Objects.equals(place,prior.get("place"))&&Objects.equals(witness,prior.get("witness"))
      &&Objects.equals(in.unitId()==null?null:in.unitId().toString(),prior.get("unitId"))&&Objects.equals(in.encounterId()==null?null:in.encounterId().toString(),prior.get("encounterId"))
      &&Objects.equals(in.patientId()==null?null:in.patientId().toString(),prior.get("patientId"))&&Objects.equals(patientRef,prior.get("patientRef"))
-     &&Objects.equals(at.toString(),prior.get("occurredAt"))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"))&&Objects.equals(why,prior.get("whyItHappened"));
+     &&(in.occurredAt()==null||Objects.equals(at.toString(),prior.get("occurredAt")))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"))&&Objects.equals(why,prior.get("whyItHappened"));
     for(int k=0;k<extra.length&&same;k++)same=Objects.equals(extra[k],prior.get(Details.KEYS[k]));
     if(!same)throw new Refused("command_id_reused");
     return new Result(prior,true);
