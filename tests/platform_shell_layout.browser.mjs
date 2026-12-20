@@ -61,8 +61,8 @@ try{
     assert.doesNotMatch(renderedText,/\bG-S\d{2}\b/,"no screen codes on screen");
     const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
     assert.ok(overflow<=2,`document overflow ${overflow}px ${id}/${language}/${width}`);
-    const icons=await page.locator(".ops001-page svg").evaluateAll(elements=>elements.map(element=>getComputedStyle(element).fill));
-    assert.ok(icons.every(fill=>fill==="none"),"outline iconography");
+    const filled=await page.locator(".ops001-page svg").evaluateAll(elements=>elements.filter(element=>getComputedStyle(element).fill!=="none").map(element=>`${getComputedStyle(element).fill} ${element.outerHTML.slice(0,200)}`));
+    assert.deepEqual(filled,[],`outline iconography ${id}/${language}/${width}`);
     if(id==="G-S04"&&(width===320||width===1440))await page.screenshot({path:path.join(artifactDirectory,`shared-hub-${language}-${width}.png`),fullPage:true});
     scenarios.push({id,language,width,overflow,passed:true});
    }

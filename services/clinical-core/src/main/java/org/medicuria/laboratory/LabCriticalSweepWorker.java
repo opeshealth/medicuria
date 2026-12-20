@@ -98,7 +98,7 @@ public final class LabCriticalSweepWorker {
  public AutoCloseable start(Duration period) {
   long ms = Objects.requireNonNull(period, "period").toMillis();
   var pool = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "m11-critical-sweep"); t.setDaemon(true); return t; });
-  pool.scheduleWithFixedDelay(this::runOnce, ms, ms, TimeUnit.MILLISECONDS);
+  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();}, ms, ms, TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }
 

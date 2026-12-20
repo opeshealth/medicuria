@@ -1,0 +1,24 @@
+# OPTIONAL scale overlay: two copies of clinical-core and two of web, for speed and so one copy can fail without staff noticing.
+# Add it LAST to the usual file list (demo or live), e.g. ... -f compose.identity.yaml -f compose.scale.yaml
+# See docs/operations/PERFORMANCE-TUNING.md, "Two copies of clinical-core and web".
+#
+# How traffic reaches the copies: neither service has a fixed container name, so Docker's embedded DNS answers "clinical-core" and "web" with
+# every running copy's address in rotating order. The TLS edge (tls-edge.mjs) and the web app's fetch resolve the name each time they open a new
+# upstream connection, so new keep-alive connections spread across the copies, and a stopped copy drops out of DNS at once.
+#
+# Background work (outbox relays, M10/M11 sweeps, M12 worklist retry) must not run twice: with "leader" only the copy holding the PostgreSQL
+# advisory lock runs it, and the other takes over within MEDICURIA_CLINICAL_BACKGROUND_LEADER_CHECK_SECONDS if that copy dies.
+services:
+  clinical-core:
+    deploy:
+      replicas: ${MEDICURIA_CLINICAL_REPLICAS:-2}
+    environment:
+      MEDICURIA_CLINICAL_BACKGROUND_WORKERS: ${MEDICURIA_CLINICAL_BACKGROUND_WORKERS:-leader}
+      MEDICURIA_CLINICAL_BACKGROUND_LEADER_CHECK_SECONDS: ${MEDICURIA_CLINICAL_BACKGROUND_LEADER_CHECK_SECONDS:-5}
+
+  web:
+    deploy:
+      replicas: ${MEDICURIA_WEB_REPLICAS:-2}
+    # Two copies cannot share one host port. Browsers reach web only through tls-edge (backend network, name "web"); the loopback debug port
+    # 127.0.0.1:13000 is dropped while this overlay is in use.
+    ports: !reset []

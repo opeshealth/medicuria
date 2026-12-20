@@ -48,7 +48,7 @@ public final class ImagingWorklistWorker {
  public AutoCloseable start(Duration period){
   long ms=Math.clamp(period.toMillis(),15_000L,900_000L);
   var pool=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m12-worklist-retry");t.setDaemon(true);return t;});
-  pool.scheduleWithFixedDelay(this::runOnce,ms,ms,TimeUnit.MILLISECONDS);
+  pool.scheduleWithFixedDelay(()->{if(org.medicuria.events.BackgroundWorkGate.active())runOnce();},ms,ms,TimeUnit.MILLISECONDS);
   return pool::shutdownNow;
  }
 }

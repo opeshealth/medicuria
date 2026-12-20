@@ -10329,6 +10329,50 @@
   }
  },
  {
+  "key": "speed_alarm_p95_ms",
+  "module": "M40",
+  "labelEn": "Speed alarm: 95% of requests within (ms) over 5 minutes",
+  "labelFr": "Alarme de lenteur : 95 % des requêtes en moins de (ms) sur 5 minutes",
+  "type": "INTEGER",
+  "default": 1000,
+  "min": 100,
+  "max": 60000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Industry default: one second at the 95th percentile is where users notice delay (RAIL/Nielsen). Read by the web speed alarm; see docs/operations/PERFORMANCE-TUNING.md.",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "speed_alarm_repeat_minutes",
+  "module": "M40",
+  "labelEn": "Speed alarm: minutes before the same alarm is sent again",
+  "labelFr": "Alarme de lenteur : minutes avant de renvoyer la même alarme",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Rate limit so a slow spell sends one M37 message, not one per request. 30 minutes matches common on-call alert repeat intervals.",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
   "key": "programmes.send_interval_seconds",
   "module": "PROGRAMMES",
   "labelEn": "Seconds between automatic send passes",

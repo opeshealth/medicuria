@@ -25,6 +25,9 @@ jobs:
       - name: Syntax check
         run: node --check tests/e2e_nav_m09.cjs && node --check tests/helpers/drawn-module-nav.cjs
       - name: Build and boot synthetic stack with the e2e overlay
+        env:
+          # SYNTHETIC-DEMO placeholder M09 dose policy (init/seed-dose-policy.sh); without an ACTIVE policy the worklist answers 503 policy_unconfigured.
+          MEDICURIA_SYNTHETIC_DEMO_DOSE_POLICY: '1'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

@@ -549,6 +549,9 @@ public final class ProductionCompositionRoot {
   * Run once per process, whichever web server then serves the router (docs/engineering/clinical-core-spring-boot-migration.md, stage 1).
   */
  public static Assembly assembleAndStartWorkers(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource roster,PinnedJwksVerifier.JwksFetcher jwks,Clock clock){
+  // Before any worker ticks: whether this copy runs the background work, or only the one holding the advisory lock does (several copies behind the edge).
+  try{org.medicuria.events.BackgroundWorkGate.configure(System::getenv,clinical::getConnection);}
+  catch(IllegalArgumentException e){throw no("background_workers_setting_invalid");}
   Assembly a=assemble(cfg,ports,clinical,roster,jwks,clock);
   for(String w:a.warnings()){System.getLogger("org.medicuria.production").log(System.Logger.Level.WARNING,w);}
   var refresher=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"jwks-refresh");t.setDaemon(true);return t;});

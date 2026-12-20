@@ -8,6 +8,9 @@ export async function register():Promise<void>{
  if(process.env.NEXT_RUNTIME!=="nodejs")return;
  const {installSyntheticPreviewFetch}=await import("./lib/synthetic-preview/install.mjs");
  installSyntheticPreviewFetch();
+ // Speed alarm (M40): times every BFF call to a backend API by route template; see docs/operations/PERFORMANCE-TUNING.md.
+ const {installSpeedAlarm}=await import("./lib/speed-alarm.mjs");
+ installSpeedAlarm();
  const {initializeProductionStaffIdentity}=await import("./lib/staff-identity-production-startup.mjs");
  await initializeProductionStaffIdentity();
 }

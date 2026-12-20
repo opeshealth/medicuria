@@ -4709,6 +4709,22 @@
    "count": 1,
    "category": "example_text",
    "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
+  },
+  {
+   "file": "apps/web/lib/speed-alarm.mjs",
+   "kind": "duration",
+   "text": "KEEP_MINUTES=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Memory bound of the in-process speed window: the report covers 5 and 60 minutes, so older samples are dropped. Not a hospital choice; the alarm threshold and repeat time are the facility settings speed_alarm_p95_ms and speed_alarm_repeat_minutes."
+  },
+  {
+   "file": "apps/web/lib/speed-alarm.mjs",
+   "kind": "duration",
+   "text": "repeatMinutes:30",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Fallback used only until the facility setting speed_alarm_repeat_minutes (registered default 30) has been read from reliability-core."
   }
  ]
 }

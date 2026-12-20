@@ -367,6 +367,8 @@ public final class SyntheticTestCompositionRoot {
    if(factory==null)throw new SyntheticDeploymentRefused("m32_provider_unavailable");
    try{consent=factory.create(System.getenv());}catch(RuntimeException e){throw new SyntheticDeploymentRefused("m32_provider_unavailable");}
   }
+  try{org.medicuria.events.BackgroundWorkGate.configure(env,ds::getConnection);}
+  catch(IllegalArgumentException e){throw new SyntheticDeploymentRefused("background_workers_setting_invalid");}
   Assembly a=assemble(cfg,ds,clock,consent,env);
   for(String line:a.banner()){System.err.println(line);System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,line);}
   if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));

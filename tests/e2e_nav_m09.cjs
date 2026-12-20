@@ -21,7 +21,7 @@ require("./helpers/drawn-module-nav.cjs").run({
         await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
         const r = await page.evaluate(async u => { const x = await fetch(u, { headers: { Accept: "application/json" }, cache: "no-store" }); return { status: x.status, text: (await x.text()).slice(0, 400) }; }, WORKLIST);
         if (r.status === 503 && r.text.includes("module_not_authorized")) throw new Blocked("the dose-administration BFF answers 503 module_not_authorized: the Issue #71 gate is closed in this stack");
-        if (r.status !== 200) throw new Error("the medication worklist read returned HTTP " + r.status);
+        if (r.status !== 200) { const code = (/"code"\s*:\s*"([a-z_]{1,60})"/.exec(r.text) || [])[1] || "no code"; throw new Error("the medication worklist read returned HTTP " + r.status + " (" + code + ")"); }
         throw new NotVerified("the worklist reads (HTTP 200); recording a dose needs a seeded synthetic prescription, a witness and the screen's record controls, which this runner does not drive");
       });
       await ctx.close();

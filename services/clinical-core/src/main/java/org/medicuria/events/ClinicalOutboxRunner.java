@@ -101,6 +101,8 @@ public final class ClinicalOutboxRunner {
     try{woken=wake.tryAcquire(wait.toMillis(),TimeUnit.MILLISECONDS);wake.drainPermits();}
     catch(InterruptedException e){return;}
     if(!running.get())return;
+    // A copy that does not run background work (BackgroundWorkGate) stays healthy and idle: another copy claims the events.
+    if(!BackgroundWorkGate.active()){lastRoundAt=clock.instant();wait=policy.idleMin();continue;}
     boolean worked=false;
     try{var r=round(woken?null:policy.backlogRefresh());worked=r.delivered()+r.failed()+r.deadLettered()>0;}
     catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"Clinical outbox round failed; it is retried on the next tick");}

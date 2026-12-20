@@ -76,3 +76,31 @@ Consultation, triage, vital signs, wards, laboratory and imaging run in clinical
 The priority tier (`MEDICURIA_JVM_PRIORITY_SERVICES`, default `portal-core staff-signin scheduling-core`) keeps 320m; every other service keeps 128m.
 
 Memory budget at these defaults, worst case: 3 × 768m + 3 × 320m + about 14 × 128m ≈ 5.1 GB of heap, plus PostgreSQL shared buffers (1 GB) and roughly 100 MB of non-heap memory per JVM. That is the limit of an 8 GB host. On a 16 GB host, set `MEDICURIA_JVM_HEAP_HOT=1536m` and `MEDICURIA_PG_SHARED_BUFFERS=2GB`.
+
+## Two copies of clinical-core and web (optional, `compose.scale.yaml`)
+
+Add `-f compose.scale.yaml` last to the demo or live file list. It runs `clinical-core` and `web` twice each (`MEDICURIA_CLINICAL_REPLICAS`, `MEDICURIA_WEB_REPLICAS`, default 2).
+
+**Routing.** No container name is fixed, so Docker DNS answers `clinical-core` and `web` with every running copy in rotating order. The TLS edge (`tls-edge.mjs`, Node `http.Agent` with keep-alive) and the web app's `fetch` resolve the name each time they open a connection, so new connections spread over the copies and a stopped copy drops out at once. This is connection-level spreading, not per-request balancing: a long-lived keep-alive socket stays on one copy. The loopback debug port `127.0.0.1:13000` of `web` is removed under this overlay (two copies cannot share it); browsers always come through the edge.
+
+**Background work runs once.** `MEDICURIA_CLINICAL_BACKGROUND_WORKERS` (`org.medicuria.events.BackgroundWorkGate`):
+
+| Value | Effect |
+|---|---|
+| `on` (default) | This copy always runs the outbox relays, the M10 reminder and M11 critical-result sweeps and the M12 worklist retry. Unchanged behaviour for a single copy. |
+| `off` | API only. Another copy must run the work. |
+| `leader` (set by the overlay) | Only the copy holding the PostgreSQL session advisory lock `medicuria.clinical-core.background` (`pg_try_advisory_lock`, one dedicated connection) runs it. Rechecked every `MEDICURIA_CLINICAL_BACKGROUND_LEADER_CHECK_SECONDS` (2–60, default 5). If the leader dies, PostgreSQL frees the lock with its session and the other copy takes over at its next check. Released on shutdown. |
+
+An invalid value refuses start-up (`background_workers_setting_invalid`). A standby's outbox loops stay healthy (they record an idle round), so readiness does not fail on the copy that is waiting.
+
+The gate is a second line of defence: outbox claims already use `FOR UPDATE SKIP LOCKED` with a lease and fence (`ClinicalOutboxDispatcher`), and the M10/M11/M12 sweeps claim with `SKIP LOCKED`, so a short overlap during takeover does not hand one row to two workers.
+
+**Memory.** Each extra clinical-core copy costs one more hot-tier heap (`MEDICURIA_JVM_HEAP_HOT`, 768m) and its pool connections; check the budget above before using the overlay on an 8 GB host.
+
+## Speed alarm (catch slowness before staff complain)
+
+- **What is measured.** `apps/web/lib/speed-alarm.mjs`, installed from `apps/web/instrumentation.ts`, wraps the server-side `fetch` of the web BFF. Every call to a backend `/api/...` route is timed (until the response headers arrive) and kept in an in-process rolling window of one-minute buckets for 60 minutes (at most 300 routes and 2,000 samples per route per minute). Labels are route templates only: method plus path, with every segment that is not a lower-case word, a version (`v1`) or a module code (`M37`) replaced by `:id`, and no query string. No patient identifier is kept. Set `MEDICURIA_SPEED_ALARM_ENABLED=false` to switch it off.
+- **How an administrator sees it.** `GET /api/reliability/speed` (signed-in staff session). The server exchanges the session for a reliability token and reads reliability-core's facility settings; that read requires the M40 health-read permission, so anyone without it gets 403. The answer holds `last5` and `last60` (overall and per route: count, p50, p95, p99, max, slowest first), the threshold in force, `alarm` (true while p95 over 5 minutes is above the limit) and `lastAlert`.
+- **Alarm.** When p95 over the last 5 minutes is above `speed_alarm_p95_ms` (facility setting, default 1000 ms, M40-S01 settings screen) with at least 20 samples, one line `medicuria.speed_alarm {...}` is logged with the three slowest routes, and an M37 message (`templateRef` `M40_SPEED_ALARM`, severity critical) is sent. It is not sent again for `speed_alarm_repeat_minutes` (default 30). The M37 command id is derived from the facility and minute, so a retry never duplicates the message. The settings are picked up each time an administrator opens the report; until then the defaults apply.
+- **M37 delivery** is configured like reliability-core's backup notices: `MEDICURIA_SPEED_ALARM_NOTIFY_ORIGIN`, `_TOKEN_ENDPOINT`, `_CLIENT_ID`, `_CLIENT_SECRET_FILE`, `_AUDIENCE`, `_RECIPIENT` (staff id or `role:KEY`) and `_FACILITY_ID`. Without them the alarm stays in the log and in the report only.
+- **Java services.** No service includes `spring-boot-starter-actuator` today, so `http.server.requests` percentiles are not exposed. If actuator is added, expose it only on an internal management port: `management.server.port` bound to the internal network, `management.endpoints.web.exposure.include=health,metrics`, `management.metrics.distribution.percentiles.http.server.requests=0.5,0.95,0.99`. No external monitoring stack is needed.
