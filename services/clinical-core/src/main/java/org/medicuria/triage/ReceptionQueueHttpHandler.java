@@ -1,7 +1,11 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,7 +32,15 @@ import org.medicuria.security.TrustedAccessContext;
  * Tenant and facility come only from the verified bearer; row level security limits every read and write to them, so a ticket of another
  * facility is answered as not_found.
  */
-public final class ReceptionQueueHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/triage/reception-queue","/api/v1/triage/reception-queue/{entryId}"})
+public final class ReceptionQueueHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
  public static final String ARRIVAL=ConsultationArrivalHttpHandler.ARRIVAL,MANAGE=ConsultationHttpHandler.MANAGE;
  /** The front-desk actions and the queue action each one carries out. CALL_AGAIN is a CALL on a ticket already called (a recall). */
  static final Map<String,String> ACTIONS=Map.of("CALL","CALL","CALL_AGAIN","CALL","NO_ANSWER","NO_ANSWER","SENT_IN","SENT_IN","REMOVE","REMOVE");
@@ -56,8 +68,8 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
 
  private static boolean any(TrustedAccessContext a,String... caps){for(String c:caps)if(a.capabilities().contains(c))return true;return false;}
  private static Map<String,Object> map(Object... kv){var m=new LinkedHashMap<String,Object>();for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);return m;}
- private static void send(HttpExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,ConsultationHttpHandler.json(body),rid);}
- private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static void send(ClinicalExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,ConsultationHttpHandler.json(body),rid);}
+ private static void refuse(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  private static int status(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
@@ -67,7 +79,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
   };
  }
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();
@@ -107,7 +119,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
  }
 
  /** Today's arrivals (hospital day) that reached the queue, joined to their live ticket. Only front-desk fields are copied out. */
- private void list(HttpExchange x,TrustedAccessContext a,UUID point,Instant now,UUID rid)throws IOException{
+ private void list(ClinicalExchange x,TrustedAccessContext a,UUID point,Instant now,UUID rid)throws IOException{
   LocalDate day=zone.apply(a,now);
   var today=arrivals.apply(a).day(day,point,MAX_ROWS+1);
   boolean truncated=today.size()>MAX_ROWS;
@@ -138,7 +150,7 @@ public final class ReceptionQueueHttpHandler implements HttpHandler {
   send(x,200,map("serviceDay",day.toString(),"entries",rows,"truncated",truncated),rid);
  }
 
- private void act(HttpExchange x,TrustedAccessContext a,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
+ private void act(ClinicalExchange x,TrustedAccessContext a,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   var allowed=Set.of("commandId","action","expectedRevision","reasonCode");
   if(!b.keySet().containsAll(Set.of("commandId","action","expectedRevision"))||!allowed.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
   if(!(b.get("commandId") instanceof String c)||!c.matches(U))throw new IllegalArgumentException("commandId");

@@ -1,6 +1,7 @@
 package org.medicuria.triage;
 
-import com.sun.net.httpserver.HttpServer;
+import org.medicuria.boot.ClinicalCoreApplication;
+import org.medicuria.boot.ClinicalMvc;
 import java.net.*;
 import java.net.http.*;
 import java.time.*;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class ReceptionQueueHttpPgIntegrationTest {
  private final SafetyPgFixture f=new SafetyPgFixture();
  private final UUID desk=UUID.randomUUID(),otherDesk=UUID.randomUUID(),noArrival=UUID.randomUUID();
- private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
+ private ClinicalCoreApplication.Listening server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private UUID patient,point,entry,arrival;
  private static final String COMPLAINT="Synthetic complaint text",PRIORITY="SYNTH_P1",Q="/api/v1/triage/reception-queue";
  private static String tok(String n){return "MEDICURIA_RQ_TEST_TOKEN_"+n+"_0123456789";}
@@ -46,12 +47,13 @@ final class ReceptionQueueHttpPgIntegrationTest {
   Map<UUID,Set<String>> caps=Map.of(desk,Set.of("consultation:arrival"),otherDesk,Set.of("consultation:arrival"),noArrival,Set.of("triage:intake"));
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,f.tenant,a.equals(otherDesk)?f.fac2:f.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
    id->Optional.of(new TrustedSessionAdmission.Privileges(caps.get(id.actor()),Set.of(),true,true)),"synthetic-issuer","medicuria-tests");
-  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",new ReceptionQueueHttpHandler(new BearerAdmission(session),a->new ConsultationArrivals(f.scoped(a)),a->new QueueCalls(f.scoped(a)),a->new ConsultationJdbc(f.scoped(a)),FacilityZone.fixed(ZoneOffset.UTC)::today,Clock.systemUTC()));
-  server.start();
-  base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+  // Served as production serves it: Spring Boot, the legacy servlet handing the path to Spring MVC, and the ported controller.
+  var handler=new ReceptionQueueHttpHandler(new BearerAdmission(session),a->new ConsultationArrivals(f.scoped(a)),a->new QueueCalls(f.scoped(a)),a->new ConsultationJdbc(f.scoped(a)),FacilityZone.fixed(ZoneOffset.UTC)::today,Clock.systemUTC());
+  server=ClinicalCoreApplication.serve(ClinicalCoreApplication.class,x->{throw new AssertionError("legacy router reached for "+x.getRequestURI());},
+   new ClinicalMvc.Ported(ReceptionQueueHttpHandler::owns,List.of(handler),Map.of()),"127.0.0.1",0,4,0);
+  base=URI.create("http://127.0.0.1:"+server.port());
  }
- @AfterEach void stop(){if(server!=null)server.stop(0);}
+ @AfterEach void stop(){if(server!=null)server.close();}
 
  private HttpResponse<String> call(String method,String path,String token,String body)throws Exception{
   var b=HttpRequest.newBuilder(base.resolve(path)).header("Authorization","Bearer "+token);

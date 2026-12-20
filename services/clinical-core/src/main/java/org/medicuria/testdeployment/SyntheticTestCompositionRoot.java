@@ -252,7 +252,6 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(p))consultationPatients.handle(x);
    else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
    else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
-   else if(org.medicuria.triage.ReceptionQueueHttpHandler.handles(p))receptionQueue.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
    else if(org.medicuria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);
@@ -322,8 +321,9 @@ public final class SyntheticTestCompositionRoot {
     ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
     ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
-    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path),
-   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity),
+    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
+    ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue),
    MARKING);
   return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
  }

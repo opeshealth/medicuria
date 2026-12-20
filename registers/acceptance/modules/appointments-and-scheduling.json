@@ -525,6 +525,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): hospital setting m02.reception.mayPublishSlots (OFF|ON, default OFF; owner decision 20 Dec). ON lets a holder of m02:book publish slots and recurrence rules; V564 stamps slots.published_by_reception + reception_setting_version and a trigger refuses a reception stamp whose version is not ON; GET/POST /api/v1/scheduling/reception-publish-settings (m02:read / m02:facility_settings, versioned, audited, outbox); Reception Clinic slots shows Publish slot only when viewerMayPublish. PG test SchedulingReceptionPublishSettingIntegrationTest and browser step setting-reception-may-publish-both-ways written, not yet run."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): CI fixes. scheduling-core V565 attaches the M39 cell write fence to V564's reception_publish_settings and reception_publish_setting_versions (fence coverage 20/20); SchedulingPgIntegrationTest now expects 20 FORCE-RLS tables; SchedulingReceptionPublishSettingIntegrationTest added to the m02-scheduling-pg18 test list. Compiled locally (JDK 25); PG tests not run locally."
     }
   ]
 }

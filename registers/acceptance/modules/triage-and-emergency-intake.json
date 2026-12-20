@@ -563,6 +563,10 @@
     {
       "date": "2026-12-20",
       "note": "ReceptionQueueHttpHandler no longer imports M01/M04 classes: parses with org.medicuria.http.StrictJson and takes the facility day as a function from the composition roots (module boundaries 246/246, 0 new)."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): ReceptionQueueHttpHandler moved from com.sun.net.httpserver to Spring MVC (ClinicalExchange, ClinicalMvc.Ported in both composition roots) so the backend-runtimes baseline does not grow; behaviour, paths and checks unchanged. ReceptionQueueHttpPgIntegrationTest now serves through ClinicalCoreApplication. Compiled locally (JDK 25, incl. synthetic profile); PG test not run locally."
     }
   ]
 }
