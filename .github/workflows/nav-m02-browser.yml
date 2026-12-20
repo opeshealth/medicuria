@@ -6,6 +6,7 @@ on:
       - 'apps/web/components/scheduling/**'
       - 'apps/web/lib/scheduling/**'
       - 'tests/e2e_nav_m02_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
       - '.github/workflows/nav-m02-browser.yml'
 permissions:
   contents: read

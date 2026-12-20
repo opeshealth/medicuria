@@ -36,7 +36,25 @@ public class DispenseService {
 
   private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
  /** The drawn give-less reasons (5-pharmacy.html: low stock, patient asked for part, doctor changed it, allergy doctor asked), as codes. */
- private static final Set<String> PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
+ static final Set<String> DEFAULT_PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
+ /** Governed configuration kind DISPENSING (V562), maker-checker like every pharmacy setting. Key PARTIAL_REASON_REQUIRED, body {"required":true|false};
+  *  key PARTIAL_REASONS, body {"codes":[...]}. Until the hospital approves a version, the defaults apply: a reason is required, from {@link #DEFAULT_PARTIAL_REASONS}. */
+ public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS";
+ private Map<String,Object> dispensingSetting(String key){
+  var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DISPENSING_KIND,key);
+  return found.size()==1?db.map(found.getFirst().get("body")):null;
+ }
+ private boolean partialReasonRequired(){
+  Map<String,Object> body=dispensingSetting(PARTIAL_REASON_REQUIRED);
+  return body==null||!(body.get("required") instanceof Boolean r)||r;
+ }
+ private Set<String> partialReasons(){
+  Map<String,Object> body=dispensingSetting(PARTIAL_REASONS_KEY);
+  if(body==null||!(body.get("codes") instanceof List<?> l)||l.isEmpty())return DEFAULT_PARTIAL_REASONS;
+  Set<String> codes=new java.util.HashSet<>();
+  for(Object c:l)if(c instanceof String s)codes.add(s);
+  return codes.isEmpty()?DEFAULT_PARTIAL_REASONS:codes;
+ }
  private static final Set<String> REVIEW_DECISIONS=Set.of("AUTHORIZE","HOLD","CANCEL","ASK");
  // The shapes M08 accepts for a Quantity (contract section 3). The code is capped at the width of the M13 unit column.
  private static final java.util.regex.Pattern UNIT_SYSTEM=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),UNIT_CODE=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-/%{}\\[\\]]{0,19}$");
@@ -154,7 +172,7 @@ public class DispenseService {
    if(used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))>0)throw new Violation("order_quantity_exceeded");
    boolean partial=used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))<0;
    String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
-   if(partial){if(partialReason==null)throw new Violation("partial_reason_required");if(!PARTIAL_REASONS.contains(partialReason))throw new Violation("invalid_code");}
+   if(partial){if(partialReason==null){if(partialReasonRequired())throw new Violation("partial_reason_required");}else if(!partialReasons().contains(partialReason))throw new Violation("invalid_code");}
    var fefo=db.rows("SELECT s.batch_id,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
     "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
    if(fefo.isEmpty())throw new Violation("no_eligible_stock");

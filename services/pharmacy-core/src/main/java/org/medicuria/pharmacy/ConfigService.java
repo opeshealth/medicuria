@@ -16,7 +16,7 @@ import org.medicuria.pharmacy.Domain.*;
 public class ConfigService {
  public record Propose(String key,Map<String,Object> body,String sourceCitation){}
  public record Review(boolean approve,String note){}
- private static final Set<String> KINDS=Set.of("PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","COUNT_REASONS",StatisticsService.LISTS_KIND);
+ private static final Set<String> KINDS=Set.of("PRODUCT_CONTROL","MOVEMENT_REASONS","RECIPIENT_CHECKS","PREPARATION_CHECKS","RELEASE_TIMING","COUNT_REASONS",StatisticsService.LISTS_KIND,DispenseService.DISPENSING_KIND);
  /** The only lists of kind STATISTICS (V008), read by {@link StatisticsService}: product codes of tracer medicines, and adjustment reason codes that are losses. */
  static final Set<String> STATISTICS_KEYS=Set.of(StatisticsService.TRACER_MEDICINES,StatisticsService.LOSS_REASONS,StatisticsService.RELEASE_WAIT_HOURS,StatisticsService.MOVEMENT_WAIT_HOURS);
  private static final int MAX_STATISTICS_CODES=200;
@@ -39,6 +39,12 @@ public class ConfigService {
     Set<String> seen=new HashSet<>();
     for(Object c:l)if(!(c instanceof String s)||!seen.add(Domain.code(s,"invalid_configuration")))throw new Violation("invalid_configuration");
    }
+   case "DISPENSING"->{
+    // PARTIAL_REASON_REQUIRED takes {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
+    if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
+    if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
+    for(Object c:l)if(!(c instanceof String s)||s.length()>40)throw new Violation("invalid_configuration");else Domain.code(s,"invalid_configuration");
+   }
    case "RELEASE_TIMING"->{
     if(!body.keySet().equals(Set.of("unconfirmedExceptionSeconds","escalationSeconds"))
       ||!(body.get("unconfirmedExceptionSeconds") instanceof Integer a)||a<1||!(body.get("escalationSeconds") instanceof Integer b)||b<1)throw new Violation("invalid_configuration");
@@ -56,6 +62,7 @@ public class ConfigService {
   String ck=Domain.code(b.key(),"invalid_code");
   if(StatisticsService.LISTS_KIND.equals(kind)&&!STATISTICS_KEYS.contains(ck))throw new Violation("invalid_code");
   // The wait time and the lists are different shapes under one kind: each key takes only its own shape.
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&!(DispenseService.PARTIAL_REASON_REQUIRED.equals(ck)?b.body().containsKey("required"):DispenseService.PARTIAL_REASONS_KEY.equals(ck)&&b.body().containsKey("codes")))throw new Violation("invalid_code");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
   return db.command(a,key,"config.propose."+kind,b,()->{

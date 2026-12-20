@@ -607,6 +607,7 @@
     "operationId": "configList",
     "parameters": [
      {
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,
@@ -640,6 +641,7 @@
     "operationId": "configPropose",
     "parameters": [
      {
+      "description": "Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).",
       "in": "path",
       "name": "kind",
       "required": true,

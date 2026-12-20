@@ -249,13 +249,13 @@ class PharmacyPgIntegrationTest {
   active("PRODUCT_CONTROL",alt,Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","4","unit",UNIT));
   batch(alt,"ALT",days(30),"5");
   UUID o2=order("2");
-  assertEquals("substitution_required",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,null))));
+  assertEquals("substitution_required",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,null,"LOW_STOCK"))));
   UUID s=id(dispense.proposeSubstitution(pharm,k(),o2,new DispenseService.NewSubstitution(alt,"synthetic reason")),"substitutionId");
-  assertEquals("substitution_not_approved",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s))));
+  assertEquals("substitution_not_approved",refused(()->dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s,"LOW_STOCK"))));
   assertEquals("approver_must_be_independent",refused(()->dispense.decideSubstitution(pharm,k(),s,new DispenseService.Decide(true))));
   assertEquals("23514",attempt(pharm,"UPDATE medicuria_pharmacy.substitution_approvals SET status='APPROVED',decided_by=requested_by,decided_at=now() WHERE substitution_id=?",s));
   dispense.decideSubstitution(second,k(),s,new DispenseService.Decide(true));
-  assertNotNull(dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s)));
+  assertNotNull(dispense.reserve(pharm,k(),new DispenseService.Reserve(o2,alt,"1",UNIT,LOC,s,"LOW_STOCK")));
  }
 
  @Test void makerCheckerAndImmutabilityHoldInTheDatabase(){

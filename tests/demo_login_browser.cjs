@@ -19,7 +19,9 @@ fs.mkdirSync(OUT, { recursive: true });
 let ROLES = {}, HOME = {};
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/medicuria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));
-const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
+// The shell shows a plain job title: the SYNTHETIC marker and a leading module code are dropped and the first letter capitalised (apps/web/lib/app-shell/load-shell-state.ts plainName).
+const plainName = v => { const n = v.replace(/^SYNTHETIC\s+/i, "").replace(/^M\d{2}\s+/, "").trim() || v; return n.charAt(0).toUpperCase() + n.slice(1); };
+const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], plainName(f[1])]; }));
 const claims = jwt => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
 
 let failed = 0;

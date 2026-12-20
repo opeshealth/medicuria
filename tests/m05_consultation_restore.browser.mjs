@@ -82,6 +82,12 @@ try{
    const [, , , , patientId,encounterId]=new URL(r.request().url()).pathname.split("/");summaries.push(patientId+"/"+encounterId);
    return r.fulfill({json:{resource:"summary",patientId,encounterId,data:{encounterId,revision:3,stage:"ACTIVE",onLeave:false,notes:0,observations:0}}});
   });
+  // The "Before you finish" gate (EncounterOverview) reads the visit's lab orders and the open critical results: one test ordered for the
+  // visit and no critical result waiting, so Continue is allowed. `critical` lets a step leave one unacknowledged.
+  let critical=[];
+  await page.route(url=>/^\/api\/lab\/proxy\/patients\/[^/]+\/orders$/.test(url.pathname),r=>{const patientId=new URL(r.request().url()).pathname.split("/")[5];
+   return r.fulfill({json:{orders:[{orderId:"55555555-5555-4555-8555-555555555555",patientId,encounterId:patientId===P1?V1:V2}]}});});
+  await page.route(url=>url.pathname==="/api/lab/proxy/critical/open",r=>r.fulfill({json:{notifications:critical}}));
   await page.route(url=>url.pathname===api,r=>{
    const search=new URL(r.request().url()).search;
    if(search==="?scope=mine-in-consultation"){ownReads.push(ownStatus);return ownStatus===200?r.fulfill({json:page200(own)}):r.fulfill({status:ownStatus,json:{status:ownStatus,code:"consultation_unavailable"}});}
@@ -108,6 +114,11 @@ try{
   const finish=page.getByRole("button",{name:word("Finish consultation","Terminer la consultation"),exact:true});
   const choose=page.getByRole("heading",{name:word("Choose a patient","Choisir un patient"),exact:true});
   const inProgress=page.getByRole("heading",{name:word("Open consultations","Consultations ouvertes"),exact:true});
+  const gate=page.locator("[data-finish-gates]");
+  const gateContinue=gate.getByRole("button",{name:word("Continue","Continuer"),exact:true});
+  // Finish opens the gate first; its Continue opens the question. The gate is a patient-safety check and must say its counts before Continue.
+  const openFinish=async()=>{await finish.click();await gate.getByText(word("Tests ordered for this visit: 1","Examens demandés pour cette consultation : 1")).waitFor();
+   assert.equal(await gateContinue.isEnabled(),true,lang+": Continue is allowed with a test ordered and no critical result open");await gateContinue.click();};
   const resumes=page.getByRole("button",{name:word(/^Continue: /,/^Continuer : |^Continuer: /)});
   const noSidewaysScroll=async step=>{
    const m=await page.evaluate(()=>{const list=document.querySelector("[data-own-consultations]");return {page:document.documentElement.scrollWidth-window.innerWidth,list:list?list.scrollWidth-list.clientWidth:0};});
@@ -156,8 +167,15 @@ try{
   //    Finish is outlined (the chart's filled action is the next step of the consultation); its question names the patient.
   assert.equal(await finish.getAttribute("class"),"cvw-secondary","Finish is outlined, at the end of the action row");
   const confirm=page.getByRole("button",{name:word("Finish and return to the queue","Terminer et revenir à la file"),exact:true});
-  lose=2;
+  // The gate refuses while a critical result for this patient waits for acknowledgement, then allows once none is open.
+  critical=[{patientId:P1,status:"OPEN"}];
   await finish.click();
+  await gate.getByRole("alert").filter({hasText:word("A critical result for this patient has not been acknowledged yet","Un résultat critique de ce patient n’a pas encore été acquitté")}).waitFor();
+  assert.equal(await gateContinue.isDisabled(),true,lang+": Continue is refused while a critical result is unacknowledged");
+  await gate.getByRole("button",{name:word("Cancel","Annuler"),exact:true}).click();
+  critical=[];
+  lose=2;
+  await openFinish();
   assert.match(await page.getByRole("dialog").innerText(),phone?/Terminer cette consultation\s\?[\s\S]*Synthetic patient one/:/Finish this consultation\?[\s\S]*Synthetic patient one/);
   await confirm.click();
   const noReply=page.getByRole("alert").filter({hasText:word("The answer did not arrive","La réponse n’est pas arrivée")});
@@ -211,7 +229,7 @@ try{
   //    An ended session offers the sign-in page. A ticket that has left the queue is said, and Finish goes with it.
   const sentBefore=sent.length;
   queueStatus=503;
-  await finish.click();await confirm.click();
+  await openFinish();await confirm.click();
   const unreadQueue=page.getByRole("alert").filter({hasText:word("The consultation queue could not be read, so nothing was sent","La file de consultation n’a pas pu être lue")});
   await unreadQueue.waitFor();
   assert.equal(await page.getByRole("dialog").count(),0);assert.equal(await finish.count(),1);
@@ -222,7 +240,7 @@ try{
   assert.match(await ended.innerText(),phone?/Votre session a expiré\. Reconnectez-vous\./:/Your session has ended\. Sign in again\./);
   assert.equal(await ended.getByRole("link",{name:word("Sign in","Se connecter"),exact:true}).getAttribute("href"),"/login");
   queueStatus=200;own=[];
-  await finish.click();await confirm.click();
+  await openFinish();await confirm.click();
   await page.locator('[data-finish-status="gone"]').getByText(word("This patient is no longer in your consultation queue","Ce patient n’est plus dans votre file de consultation")).waitFor();
   assert.equal(await finish.count(),0,"a ticket that left the queue cannot be finished again");
   assert.equal(sent.length,sentBefore,"nothing was sent while the queue could not confirm the ticket");

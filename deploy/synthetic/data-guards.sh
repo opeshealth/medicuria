@@ -21,9 +21,12 @@ medicuria_stack_has_data() {
 #   started with the live overlay (Docker remembers the compose files of every container, so this still works when a setting is forgotten).
 medicuria_stack_is_live() {
   if [ "${MEDICURIA_LIVE:-}" = 1 ]; then echo "MEDICURIA_LIVE=1 is set"; return 0; fi
-  case "$(basename -- "${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-}")" in
-    *live*) echo "the live overlay ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE} is in use"; return 0 ;;
-  esac
+  local overlay
+  for overlay in ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE//,/ }; do
+    case "$(basename -- "$overlay")" in
+      *live*) echo "the live overlay ${overlay} is in use"; return 0 ;;
+    esac
+  done
   if docker ps -a --filter "label=com.docker.compose.project=$MEDICURIA_GUARD_PROJECT" \
        --format '{{.Label "com.docker.compose.project.config_files"}}' 2>/dev/null | grep -q 'compose\.live'; then
     echo "its containers were started with compose.live.yaml"; return 0

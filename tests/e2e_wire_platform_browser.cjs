@@ -34,10 +34,20 @@ async function followWorkspaceLink(page, scope, route) {
     link.click(),
   ]);
 }
-async function fromWorkspace(page, entry, task, platform = false) {
-  if (platform) await followWorkspaceLink(page, page.locator("header nav"), "/platform");
-  await followWorkspaceLink(page, page.locator("#app-content"), entry);
-  if (task !== entry) await followWorkspaceLink(page, page.locator("#app-content nav"), task);
+// The drawn shell (owner 2026-12-19) no longer lists these entry screens as links inside #app-content, so the journey opens the entry screen by its
+// staff URL, then follows the task link from the page or the drawn sidebar when one is shown, else opens the task URL directly. Server permissions still apply.
+async function openDirect(page, route) {
+  const res = await page.goto(WEB + route, { waitUntil: "domcontentloaded" });
+  if (new URL(page.url()).pathname !== route) throw new Error(`opening ${route} landed on ${new URL(page.url()).pathname}`);
+  if (res && res.status() >= 400) throw new Error(`opening ${route} answered ${res.status()}`);
+}
+async function fromWorkspace(page, entry, task) {
+  await openDirect(page, entry);
+  if (task === entry) return;
+  const link = page.locator(`a[href="${task}"]:visible`).first();
+  if (await link.count()) {
+    await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname === task, { timeout: 30000 }), link.click()]);
+  } else await openDirect(page, task);
 }
 async function savedAfterReload(page, text) {
   await page.reload({ waitUntil: "domcontentloaded" });

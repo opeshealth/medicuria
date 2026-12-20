@@ -35,6 +35,8 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync, spawnSync } = require("node:child_process");
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const shellControls = require("./helpers/shell-controls.cjs");
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
@@ -57,7 +59,11 @@ const ROUTES = { triageQueue: "/workforce/triage/triage-queue", assessment: "/wo
 // Consultation points and who works where: deploy/synthetic/e2e/seed-demo-consultation-points.mjs.
 const POINTS = { general: "GENERAL_CONSULT_1", emergency: "EMERGENCY_CONSULT", other: "GENERAL_CONSULT_2" };
 // The five roles of the journey, then the supporting roles that only prepare data (billing officer, consent directive maker/checker/activator).
-const CORE_PERSONAS = ["triagenurse", "clinician", "prescriber", "registrar", "cashier"];
+// The nurse of the journey is the drawn nurse (R06, 3-nurse.html): the triage queue and card on /workforce/triage/... are NurseTriage for
+// R06 only. The triage nurse persona (R05) now opens the drawn emergency workspace (10-emergency.html) instead, so it cannot drive this card.
+// wardnurse holds the triage capabilities through deploy/synthetic/init/pilot-roles.catalog (MEDICURIA_SYNTHETIC_PILOT_ROLES=1 in CI).
+const NURSE = process.env.MEDICURIA_T2C_NURSE || "wardnurse";
+const CORE_PERSONAS = [NURSE, "clinician", "prescriber", "registrar", "cashier"];
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // THE ONE SELECTOR TABLE. Each entry names the source file that owns the element. Role and accessible name with anchored patterns
@@ -94,9 +100,7 @@ const SELECTORS = {
   firstUseNewPin2: { owner: F.signin, css: "#new_pin2" },
   firstUseSubmit: { owner: F.signin, role: "button", name: /^(Save and continue|Enregistrer et continuer)$/ },
   // App shell
-  shellSignOut: { owner: F.shell, css: "[data-shell-signout]" },
-  shellLangEn: { owner: F.shell, css: "header", role: "button", name: /^EN,/ },
-  shellLangFr: { owner: F.shell, css: "header", role: "button", name: /^FR,/ },
+  // Sign-out and EN/FR live in the profile menu (header details[data-shell-profile]); tests/helpers/shell-controls.cjs and shell-lang.cjs drive them.
   // Nurse: the drawn triage (3-nurse.html, 13 Dec 2026): the queue and the triage card on one page, for M03-S01 and M03-S03
   triageQueue: { owner: F.nurseTriage, css: '[data-real-screen-id="M03-S01"]' },
   triageStart: { owner: F.nurseTriage, role: "button", name: /^(Triage|Trier)$/ },
@@ -535,10 +539,9 @@ async function as(persona) {
   await signInInto(ctx, page, persona);
   return session;
 }
+// The drawn bars have no EN/FR buttons in the header: the language is chosen in the bar's language menu or the profile menu.
 async function ensureLang(page, lang) {
-  if (await page.evaluate(() => document.documentElement.lang) === lang) return;
-  await el(page, lang === "fr" ? "shellLangFr" : "shellLangEn").click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
+  await setShellLanguage(page, lang);
 }
 const fitsWidth = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 /** The control is shown inside the window once scrolled to: not clipped at either side, not covered. */
@@ -630,16 +633,16 @@ async function ensureDirective(patientId) {
       args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
 
     // ---- Sign-in proof, part 1: a wrong password is refused and no session exists; the right one then works ------------------------
-    await step("00-sign-in", "Staff sign-in form: wrong password refused, no session; first use sets password and PIN", () => sessions.get("triagenurse")?.page, async () => {
-      if (PERSONA_FALLBACK) { nurse = await as("triagenurse"); observations.signInProof = { value: false, note: "MEDICURIA_T2C_SIGNIN=persona: the staff sign-in form was not used; sign-in proof NOT DONE" }; return "persona fallback: sign-in proof NOT DONE"; }
+    await step("00-sign-in", "Staff sign-in form: wrong password refused, no session; first use sets password and PIN", () => sessions.get(NURSE)?.page, async () => {
+      if (PERSONA_FALLBACK) { nurse = await as(NURSE); observations.signInProof = { value: false, note: "MEDICURIA_T2C_SIGNIN=persona: the staff sign-in form was not used; sign-in proof NOT DONE" }; return "persona fallback: sign-in proof NOT DONE"; }
       const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA", viewport: { width: 1280, height: 900 } });
-      attachRecorder(ctx, "triagenurse");
+      attachRecorder(ctx, NURSE);
       const page = await ctx.newPage();
-      watch(page, "triagenurse");
-      sessions.set("triagenurse", nurse = { persona: "triagenurse", ctx, page });
+      watch(page, NURSE);
+      sessions.set(NURSE, nurse = { persona: NURSE, ctx, page });
       await until("the staff sign-in form behind the web host", async () => { await openSignInForm(page); return true; }, { timeout: 180000, interval: 3000 });
-      const info = { persona: "triagenurse", wrongPassword: true };
-      const refused = await submitSignIn(page, account("triagenurse").staffId, "wrong-" + crypto.randomBytes(9).toString("base64url"), info);
+      const info = { persona: NURSE, wrongPassword: true };
+      const refused = await submitSignIn(page, account(NURSE).staffId, "wrong-" + crypto.randomBytes(9).toString("base64url"), info);
       must(refused.status === 401, `a wrong password answered ${refused.status}, expected 401`);
       await el(page, "signinRefused").first().waitFor({ state: "visible", timeout: 15000 });
       await el(page, "signinStaffId").waitFor({ state: "visible", timeout: 15000 });
@@ -649,7 +652,7 @@ async function ensureDirective(patientId) {
       must(new URL(page.url()).pathname === "/login", `without a session the triage queue page opened ${new URL(page.url()).pathname} instead of the login page`);
       const unauth = await api(page, "GET", "/api/clinical/triage/facility-queue?view=FACILITY_QUEUE");
       must(unauth.status === 401, `without a session the triage queue API answered ${unauth.status}, expected 401`);
-      const first = await signInInto(ctx, page, "triagenurse");
+      const first = await signInInto(ctx, page, NURSE);
       if (FRESH) must(first.firstUse, "fresh stack: the nurse's account was not in first use");
       return `wrong password 401 with the refusal shown, no session, queue page -> /login, API 401; then ${first.firstUse ? "first use: own password and PIN set, session only after" : "returning account: one-time password refused, own password accepted"}`;
     });
@@ -856,7 +859,7 @@ async function ensureDirective(patientId) {
     await step("06-wrong-role-refused", "Wrong role: nurse, cashier and the other doctor cannot start the consultation", () => doctor?.page, async () => {
       const e = ui.entryA;
       // The clinical service answers 403. The web route (apps/web/lib/clinical-cell.mjs safeFetch) shows a 403 from the service as 404, and a person with no clinical access at all as 401.
-      const allowed = { triagenurse: [403, 404], prescriber: [403, 404], cashier: [401, 403, 404] };
+      const allowed = { [NURSE]: [403, 404], prescriber: [403, 404], cashier: [401, 403, 404] };
       for (const [persona, statuses] of Object.entries(allowed)) {
         const r = await act((await as(persona)).page, e, "START");
         denials[persona + "Start"] = `${r.status} ${codeOf(r)}`;
@@ -980,7 +983,7 @@ async function ensureDirective(patientId) {
         attachRecorder(ctx, session.persona);
         const page = await ctx.newPage(), tag = `${lang}-${width}`;
         try {
-          if (session.persona === "triagenurse") {
+          if (session.persona === NURSE) {
             await page.goto(`${WEB}${ROUTES.assessment}?patient=${D.id}&case=${D.caseId}`, { waitUntil: "domcontentloaded" });
             await ensureLang(page, lang);
             // The drawn triage card of the patient the address names (3-nurse.html: one card, Cancel and Sign triage at its end).
@@ -1050,9 +1053,10 @@ async function ensureDirective(patientId) {
       // (runs 48947240688 and 48949636235: page requests open for 13 s and more), the sign-out request waits behind them past the timeout. A person
       // presses sign-out on a settled page; so does this step. Bounded: a page that never settles still gets the press after 30 s.
       await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
+      await shellControls.openProfile(page);
       const [out] = await Promise.all([
         page.waitForResponse(r => isPost(r, "/api/operations/auth/logout"), { timeout: 30000 }),
-        el(page, "shellSignOut").first().click()]);
+        page.locator("header details[data-shell-profile] [data-shell-signout-menu]").first().click()]);
       must(out.status() === 200, `sign-out answered ${out.status()}`);
       await page.waitForURL(u => !u.pathname.startsWith("/workforce"), { timeout: 30000 });
       must(!(await hasSession(ctx)), "a session cookie is left after sign-out");

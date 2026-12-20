@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_nav_m06.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
       - '.github/workflows/nav-m06-browser.yml'
       - 'apps/web/components/observations/**'
       - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
@@ -23,7 +24,7 @@ jobs:
         with:
           node-version: '24'
       - name: Syntax check
-        run: node --check tests/e2e_nav_m06.cjs
+        run: node --check tests/e2e_nav_m06.cjs && node --check tests/helpers/drawn-module-nav.cjs
       - name: Build and boot synthetic stack with the e2e overlay
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver

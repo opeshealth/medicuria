@@ -45,6 +45,8 @@ jobs:
         env:
           MEDICURIA_E2E_BFF_BACKENDS: '1'
           MEDICURIA_SYNTHETIC_TIMEOUT: '900'
+          # The access administration screens (M33) need the identity database (compose.identity.yaml) and staff sign-in overlay, as on the demo.
+          MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml,compose.identity.yaml
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

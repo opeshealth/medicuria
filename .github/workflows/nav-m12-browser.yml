@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - name: Syntax check
-        run: node --check tests/e2e_nav_m12.cjs
+        run: node --check tests/e2e_nav_m12.cjs && node --check tests/e2e_nav_drawn.cjs
       - name: Build and boot synthetic stack with the e2e overlay
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
