@@ -398,7 +398,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  },[state.signedIn,pathname,router]);
  // Hospital settings that hide drawn items (DrawnItem.setting), read once per settings address for this sign-in's drawn menu.
  const [menuSettings,setMenuSettings]=useState<Record<string,string>>({});
- const settingReads=drawn?[...new Set([...(drawnShell?["/api/registry/proxy/reception-settings"]:[]),...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].flatMap(item=>item.setting?[item.setting.read]:[]))].sort().join("\n"):"";
+ const settingReads=drawn?[...new Set([...(drawnShell?["/api/registry/proxy/reception-settings"]:[]),...[...drawn.sections.flatMap(section=>section.items),...(drawn.after??[])].flatMap(item=>item.setting?[item.setting.read]:[])])].sort().join("\n"):"";
  useEffect(()=>{
   if(!settingReads)return;
   let live=true;
