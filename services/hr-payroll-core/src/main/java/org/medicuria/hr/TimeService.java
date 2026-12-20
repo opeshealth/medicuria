@@ -630,6 +630,48 @@ public class TimeService {
   });
  }
  /**
+  * Unit roster for one day (Reception "Team & roster", drawing 4-reception.html): who is rostered on a PUBLISHED roster of one
+  * department (unit = department code) on a hospital-local date. The date is read in the facility time zone (db.zone()).
+  * Permission: m24:roster_read may read any unit of the facility; any other linked staff member (staff:self_profile) may read
+  * ONLY their own department, and may leave unit empty to mean "my unit". Facility isolation and CONFIDENTIAL staff are enforced
+  * by row-level security (hr_confidential_staff), so a hidden person simply does not appear. Read only: no state change, no audit row.
+  * state, worked out at read time on the server clock: ON_LEAVE (approved leave covers the date), CLOCKED_IN (an open, uncorrected
+  * clock-in overlapping the shift), FINISHED (shift ended), UPCOMING (not started), DUE (started, no clock-in yet).
+  */
+ public Map<String,Object> unitShifts(Actor a,String date,String unit){
+  if(!a.has(Perm.ROSTER_READ))a.require(Perm.SELF_PROFILE);
+  final LocalDate day;
+  try{day=date==null||date.isBlank()?LocalDate.now(db.clock.withZone(db.zone(a))):LocalDate.parse(date);}
+  catch(java.time.format.DateTimeParseException bad){throw new Violation("invalid_field",List.of("date"));}
+  if(unit!=null&&!unit.isBlank()&&!unit.matches("^[A-Z0-9_-]{1,32}$"))throw new Violation("invalid_field",List.of("unit"));
+  return db.scoped(a,()->{
+   // resolve the department: an explicit code, or the caller's own department
+   List<Map<String,Object>> self=db.rows("SELECT * FROM medicuria_hr.self_staff()");
+   UUID ownDept=self.size()==1?(UUID)self.getFirst().get("departmentId"):null;
+   List<Map<String,Object>> dept=unit==null||unit.isBlank()
+    ?(ownDept==null?List.of():db.rows("SELECT id,code,name FROM medicuria_hr.departments WHERE id=?",ownDept))
+    :db.rows("SELECT id,code,name FROM medicuria_hr.departments WHERE code=?",unit);
+   if(dept.isEmpty())throw new Violation(unit==null||unit.isBlank()?"staff_record_not_linked":"not_found");
+   UUID deptId=(UUID)dept.getFirst().get("id");
+   // without roster_read a person sees only their own unit
+   if(!a.has(Perm.ROSTER_READ)&&!deptId.equals(ownDept))throw new Violation("permission_denied");
+   Timestamp lo=Timestamp.from(day.atStartOfDay(db.zone()).toInstant()),hi=Timestamp.from(day.plusDays(1).atStartOfDay(db.zone()).toInstant());
+   Timestamp now=Timestamp.from(db.clock.instant());
+   List<Map<String,Object>> rows=db.rows(
+    "SELECT st.id AS staff_id,st.staff_number,st.given_name||' '||st.family_name AS display_name,p.title AS role,s.id AS shift_id,t.code AS shift_code,s.starts_at,s.ends_at,"+
+    "CASE WHEN EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' AND l.from_date<=? AND l.to_date>=?) THEN 'ON_LEAVE' "+
+    " WHEN EXISTS(SELECT 1 FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=st.id AND ar.clock_out IS NULL AND ar.clock_in<s.ends_at AND ar.clock_in>s.starts_at-interval '12 hours' "+
+    "  AND NOT EXISTS(SELECT 1 FROM medicuria_hr.attendance_records c WHERE c.corrects_id=ar.id)) THEN 'CLOCKED_IN' "+
+    " WHEN s.ends_at<=? THEN 'FINISHED' WHEN s.starts_at>? THEN 'UPCOMING' ELSE 'DUE' END AS state "+
+    "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id JOIN medicuria_hr.staff st ON st.id=s.staff_id "+
+    "JOIN medicuria_hr.positions p ON p.id=st.position_id JOIN medicuria_hr.shift_templates t ON t.id=s.template_id "+
+    "WHERE r.status='PUBLISHED' AND r.department_id=? AND s.starts_at<? AND s.ends_at>? AND st.status<>'TERMINATED' "+
+    "ORDER BY s.starts_at,st.family_name,st.id",
+    Date.valueOf(day),Date.valueOf(day),now,now,deptId,hi,lo);
+   return m("date",day.toString(),"timeZone",db.zone().getId(),"unit",m("code",dept.getFirst().get("code"),"name",dept.getFirst().get("name")),"items",rows);
+  });
+ }
+ /**
   * Staff figures for the director overview (drawing 12): active staff by department, verified credentials expiring within withinDays
   * (1 to 365; the drawn card asks 90), and approved leave overlapping the current month. Counts only, no names; m24:on_duty_read.
   * The read itself is audited (STAFF_FIGURES / READ) in the same transaction.

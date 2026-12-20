@@ -107,3 +107,4 @@ OrderSearchPgIntegrationTest
 PatientCallsPgIntegrationTest
 TransferDetailsPgIntegrationTest
 PortalCareTeamChoicesPgIntegrationTest
+PatientRecentPagePgIntegrationTest

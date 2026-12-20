@@ -256,7 +256,9 @@ public final class ProductionCompositionRoot {
   if(proofSigner==null)warnings.add("MEDICURIA_IDENTITY_PROOF_KEY_FILE is not configured: patient identity proofs for booking are refused.");
   var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded(),proofSigner,
    org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())),
-   (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).identityDocuments(a,p,t)).autoIndexing(autoIndex);
+   (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).identityDocuments(a,p,t)).autoIndexing(autoIndex)
+   // Reception Patients list phone column: decrypted in the attribute service, shown only with patient:attribute-read.
+   .recentPhones((a,ids,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).primaryPhones(a,ids,t));
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);

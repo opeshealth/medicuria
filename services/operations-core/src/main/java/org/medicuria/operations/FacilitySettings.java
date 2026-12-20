@@ -193,6 +193,10 @@ public final class FacilitySettings {
      "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
      "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+    // The stores request unit the Reception "Stock requests" page asks from (2026-12-20, AGENTS §4: never hardcoded). One code, the
+    // first entry; the drawn department RECEPTION ships as the default. V1276 checks in PostgreSQL that the code is a request unit.
+    SettingSpec.codes("reception_stock_unit","Stock request unit used by the Reception page (one code)","Service demandeur de stock utilisé par la page Accueil (un code)",32,Set.of(),
+     "RECEPTION","Reception","Accueil"),
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
      "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in

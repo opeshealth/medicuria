@@ -151,7 +151,7 @@ export function countBy<R>(rows:R[],key:(r:R)=>string):[string,number][]{
 }
 
 const LT={en:{search:"Search",searchLabel:"Search this list",of:"of",all:"All",noMatch:"Nothing matches",changeSearch:"Change the search or the filter.",prev:"Previous",next:"Next",page:"Page",close:"Close",sortBy:"Sort by"},
- fr:{search:"Rechercher",searchLabel:"Rechercher dans cette liste",of:"sur",all:"Tous",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
+ fr:{search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",all:"Tout",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",prev:"Précédent",next:"Suivant",page:"Page",close:"Fermer",sortBy:"Trier par"}} as const;
 /** One column: its heading, its cell and, when the drawing sorts by it, the sort key. */
 export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
 /**

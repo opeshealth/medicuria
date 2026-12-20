@@ -360,3 +360,12 @@ Fill each cell with PASS, FAIL (with note) or N/A after browser testing, with th
 |---|---|---|---|
 | Tester | | | |
 | Owner | | | |
+
+## Owner decisions still open (not decided by agents)
+
+| # | Question | Built for now (changeable) |
+|---|---|---|
+| 1 | Who may reopen a performed nursing task? | The nurse who recorded the outcome, or a supervisor holding `nursing_task:cancel`. Awaiting the owner. |
+| 2 | What should the drawing's "Stock requests" screen in Reception be? The drawn screen is a copy of Arrivals. | The real M22 department stock request page is shown, with draft and receipt being added. Awaiting the owner. |
+| 3 | Time zone on live: confirm the hospital time zone setting for app.medicuria.com. | Default Africa/Douala. Awaiting the owner. |
+| 4 | French wording: where the drawing's French is wrong (gender/grammar, e.g. severity levels, "Parti dans"), use the drawing's words or the corrected French? | Corrected French kept for those few labels. Awaiting the owner. |

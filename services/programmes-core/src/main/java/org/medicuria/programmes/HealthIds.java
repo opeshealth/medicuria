@@ -89,6 +89,26 @@ public class HealthIds {
    List.of("ohn-resolve:"+found.get("ohnPatientRef")),q.reason()));
  }
 
+ // ---- issued Health IDs for a list of patients (reception list badge). Only ISSUED rows, newest per patient, inside the caller's cell and facility
+ // (row-level security through db.scoped). Read-only like requests(): no audit. Refs arrive as one comma list of 1..100 UUIDs.
+ static final int MAX_REFS=100;
+ public Map<String,Object> issuedLinks(Actor a,String refs){
+  a.require(Perm.IDENTITY_READ);
+  var ids=refs(refs);
+  return db.scoped(a,()->m("items",db.rows("SELECT DISTINCT ON (patient_ref) patient_ref AS \"patientRef\",health_id AS \"healthId\",updated_at AS \"linkedAt\" FROM "+S+"health_id_requests"
+   +" WHERE status='ISSUED' AND health_id IS NOT NULL AND patient_ref=ANY(?::uuid[]) ORDER BY patient_ref,updated_at DESC",(Object)ids.stream().map(UUID::toString).toArray(String[]::new))));
+ }
+ /** Parses the comma list; a blank, malformed or over-long list is refused (422 invalid_patient_ref). Duplicates collapse. */
+ static List<UUID> refs(String csv){
+  if(csv==null||csv.isBlank())throw new Violation("invalid_patient_ref");
+  var out=new LinkedHashSet<UUID>();
+  for(String p:csv.split(",",-1)){
+   try{out.add(UUID.fromString(p.trim()));}catch(IllegalArgumentException e){throw new Violation("invalid_patient_ref");}
+  }
+  if(out.size()>MAX_REFS)throw new Violation("invalid_patient_ref");
+  return List.copyOf(out);
+ }
+
  // ---- request a new Health ID from OHN when the patient has none. It waits while OHN is unreachable.
  public record IssueRequest(UUID patientRef,UUID ohnIdentityRef,UUID proofingCaseRef,String language,String reason){}
  public Map<String,Object> requests(Actor a,UUID patient){

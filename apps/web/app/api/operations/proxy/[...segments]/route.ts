@@ -174,7 +174,7 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 }});
 // M22 department stock requests (contract medicuria-operations-m22-stock-requests-v1). The service checks m22:request and unit membership, or m22:read/approve/reserve/issue/configure.
 const stockReqNo="REQ-[0-9]{4,9}",stockReqUnit="[A-Z0-9_]{2,32}";
-extraGet.push(new RegExp("^M22/stores/(?:request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
+extraGet.push(new RegExp("^M22/stores/(?:request-units(?:/"+stockReqUnit+"/(?:members|helpers))?|reception-unit|request-catalogue|requests|requests/"+stockReqNo+"(?:/pick-suggestion)?)$"));
 extraPost.push(new RegExp("^M22/stores/(?:requests|requests/"+stockReqNo+"/(?:draft|submit|cancel|receipt|head-decision|approve|reject|pick|undo-pick|issue)|request-units/"+stockReqUnit+"/members)$"));
 extraLimited.push(/^M22\/stores\/(?:request-catalogue|requests)$/);
 extraQuery.push({test:p=>p==="M22/stores/requests",keys:["scope","unit","status","q"],validate:(sp,url)=>{

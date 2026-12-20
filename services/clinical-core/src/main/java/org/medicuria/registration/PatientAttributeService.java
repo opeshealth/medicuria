@@ -361,6 +361,35 @@ public final class PatientAttributeService {
   });
  }
  /**
+  * Phone shown on the reception Patients list: for each given patient, the value of the newest ACTIVE
+  * CONTACT attribute in the caller's facility (RLS also limits rows to tenant and facility). Needs READ.
+  * Bounded to 100 patients (one list page). Patients without a contact, or whose value cannot be opened,
+  * have no entry. Without usable keys the map is empty, so the list still renders with phone null.
+  * This is a display read, not a search: nothing is written and no search rate limit applies.
+  */
+ public Map<UUID,String> primaryPhones(TrustedAccessContext a,Collection<UUID> patients,Instant now){
+  need(a,READ);
+  Map<UUID,String> out=new LinkedHashMap<>();
+  if(patients==null||patients.isEmpty()||!PatientAttributeKeys.usable(keys))return out;
+  if(patients.size()>100)throw no("invalid_limit");
+  return tx(c->{
+   // DISTINCT ON keeps the newest active contact per patient; the patient index V031 covers the lookup.
+   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT ON (t.patient_id) t.patient_id,t.attribute_id,t.envelope_key_id,t.envelope "+
+    "FROM patient_identity_attributes t WHERE t.tenant_id=? AND t.facility_id=? AND t.status='ACTIVE' AND t.attribute_kind='CONTACT' AND t.patient_id=ANY(?) "+
+    "ORDER BY t.patient_id,t.created_at DESC,t.attribute_id DESC")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+    s.setArray(3,c.createArrayOf("uuid",patients.toArray()));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     UUID patient=r.getObject(1,UUID.class);UUID id=r.getObject(2,UUID.class);String keyId=r.getString(3);
+     try{byte[] clear=LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(4)),keys.envelope().resolve(keyId));
+      Object v=PatientRegistryHttpHandler.parse(clear).get("value");if(v instanceof String str&&!str.isBlank())out.put(patient,str);}
+     catch(RuntimeException undecryptable){/* a value that cannot be opened is shown as no phone */}
+    }}
+   }
+   return out;
+  });
+ }
+ /**
   * Search by the short record reference printed at reception (the first block of the patient
   * reference, upper case on paper). The prefix is matched against the reference inside the actor's
   * tenant and home facility; at most MAX_SEARCH_RESULTS rows, audited like every other search.

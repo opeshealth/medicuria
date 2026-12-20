@@ -52,5 +52,28 @@
   "permission": "m22:configure",
   "effect": "immediate",
   "basis": "Segregation of duties on the drawn issue note: the department confirms what arrived, a different person from the issuer where the hospital keeps the check; stamped on the request at submit and enforced by a database CHECK"
+ },
+ {
+  "key": "reception_stock_unit",
+  "module": "M22",
+  "labelEn": "Stock request unit used by the Reception page (one code)",
+  "labelFr": "Service demandeur de stock utilisé par la page Accueil (un code)",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "RECEPTION",
+    "en": "Reception",
+    "fr": "Accueil"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "M22 seeds the drawn department RECEPTION (V522); a hospital whose front desk unit has another code chooses it at installation (V1276 checks it is an active request unit). Reception reads it through GET /api/v1/operations/M22/stores/reception-unit."
  }
 ]

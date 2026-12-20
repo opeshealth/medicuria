@@ -45,6 +45,27 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  /** The patient's identity documents for the read ({@link PatientAttributeService#identityDocuments}); null when the attribute store is not wired. */
  public interface IdentityDocuments { List<Map<String,Object>> read(TrustedAccessContext a,UUID patient,Instant now); }
  private final IdentityDocuments documents;
+ /** Phones for the recent list ({@link PatientAttributeService#primaryPhones}); null when the attribute store is not wired. */
+ public interface RecentPhones { Map<UUID,String> read(TrustedAccessContext a,Collection<UUID> patients,Instant now); }
+ private volatile RecentPhones phones;
+ /** Wires the phone column of the reception Patients list; without it every item carries phone null. */
+ public PatientRegistryHttpHandler recentPhones(RecentPhones p){this.phones=p;return this;}
+ /**
+  * Adds "phone" to every item of a recent-list page. The value is shown only to callers holding
+  * patient:attribute-read; for anyone else, or when the store is not wired or refuses, phone is null
+  * and the list itself still answers (the phone is a convenience, never a reason to fail the page).
+  */
+ @SuppressWarnings("unchecked")
+ private Map<String,Object> attachPhones(Map<String,Object> page,TrustedAccessContext a,Instant now){
+  List<Map<String,Object>> items=(List<Map<String,Object>>)page.get("items");
+  Map<UUID,String> found=Map.of();
+  if(phones!=null&&a.capabilities().contains(PatientAttributeService.READ)&&!items.isEmpty()){
+   List<UUID> ids=new ArrayList<>();for(var m:items)ids.add(UUID.fromString((String)m.get("patientId")));
+   try{found=phones.read(a,ids,now);}catch(RuntimeException refusedOrUnavailable){found=Map.of();}
+  }
+  for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
+  return page;
+ }
  private volatile PatientLookupAutoIndex autoIndex;
  /** Keeps name search current: told of every admitted request, after it has been answered. Null leaves indexing to the manual route. */
  public PatientRegistryHttpHandler autoIndexing(PatientLookupAutoIndex index){this.autoIndex=index;return this;}
@@ -221,10 +242,13 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      send(x,200,"{\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(isRead&&patient==null){
-     int limit=25;String after=null;String q=uri.getRawQuery();
+     // order=recent: reception Patients list, newest registration first, optional status=PROVISIONAL|VERIFIED|MERGED. No names in the URL.
+     int limit=25;String after=null,order=null,status=null;String q=uri.getRawQuery();
      if(q!=null)for(String kv:q.split("&",-1)){int e=kv.indexOf('=');if(e<1)throw new IllegalArgumentException("query");String k=kv.substring(0,e),v=kv.substring(e+1);
-      if(k.equals("limit")&&v.matches("[0-9]{1,3}"))limit=Integer.parseInt(v);else if(k.equals("after")&&v.matches("[A-Za-z0-9_-]{1,120}"))after=v;else throw new IllegalArgumentException("query");}
-     send(x,200,render(svc.page(a,limit,after)),rid);return;
+      if(k.equals("limit")&&v.matches("[0-9]{1,3}"))limit=Integer.parseInt(v);else if(k.equals("after")&&v.matches("[A-Za-z0-9_-]{1,120}"))after=v;
+      else if(k.equals("order")&&v.equals("recent"))order=v;else if(k.equals("status")&&v.matches("PROVISIONAL|VERIFIED|MERGED"))status=v;else throw new IllegalArgumentException("query");}
+     if(status!=null&&order==null)throw new IllegalArgumentException("query"); // the status filter is only defined on the recent list
+     send(x,200,render(order==null?svc.page(a,limit,after):attachPhones(svc.recentPage(a,limit,after,status),a,now)),rid);return;
     }
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
     if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}

@@ -101,6 +101,65 @@ components:
         subjectRef: {type: string, format: uuid}
         category: {type: string, enum: [ACCESS, CORRECTION, COMPLAINT, INCIDENT]}
         reason: {type: string}
+    ConsentFollowupOpen:
+      type: object
+      description: Reception answered the consent question "Not possible now". Requires m32:directive_create.
+      required: [subjectRef, reason]
+      properties:
+        subjectRef: {type: string, format: uuid, description: Patient reference (M01 patient id).}
+        reason: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'EMERGENCY, PATIENT_UNABLE, GUARDIAN_ABSENT, ...'}
+        source: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', default: RECEPTION}
+    ConsentFollowupClose:
+      type: object
+      description: Close by hand. CONSENT_RECORDED is reserved for the automatic close when a directive is created.
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        reason: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'PATIENT_DECLINED, PATIENT_DISCHARGED, DUPLICATE, ...'}
+    ConsentFollowup:
+      type: object
+      required: [id, subjectRef, reason, source, status, createdAt, createdBy, dueAt, dueHours, overdue, version]
+      properties:
+        id: {type: string, format: uuid}
+        subjectRef: {type: string, format: uuid}
+        reason: {type: string}
+        source: {type: string}
+        status: {type: string, enum: [OPEN, CLOSED]}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: string, format: uuid}
+        dueAt: {type: string, format: date-time}
+        dueHours: {type: integer, description: Facility setting m32.consentFollowup.dueHours in force when raised.}
+        overdue: {type: boolean}
+        minutesUntilDue: {type: integer, description: Negative when overdue.}
+        closedAt: {type: [string, 'null'], format: date-time}
+        closedBy: {type: [string, 'null'], format: uuid}
+        closeReason: {type: [string, 'null']}
+        directiveId: {type: [string, 'null'], format: uuid, description: The directive that recorded consent, when closed automatically.}
+        version: {type: integer, minimum: 1}
+    ConsentFollowupWorklist:
+      type: object
+      required: [items, openCount, overdueCount, limit, offset]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ConsentFollowup'}}
+        openCount: {type: integer}
+        overdueCount: {type: integer}
+        limit: {type: integer}
+        offset: {type: integer}
+    ConsentFollowupSetting:
+      type: object
+      required: [key, dueHours, version, source]
+      properties:
+        key: {type: string, const: m32.consentFollowup.dueHours}
+        dueHours: {type: integer, minimum: 1, maximum: 720}
+        version: {type: integer, minimum: 0, description: 0 means the install default is in force.}
+        source: {type: string, enum: [INSTALL_DEFAULT, FACILITY]}
+        changedBy: {type: [string, 'null'], format: uuid}
+        changedAt: {type: [string, 'null'], format: date-time}
+    ConsentFollowupSettingChange:
+      type: object
+      required: [dueHours]
+      properties:
+        dueHours: {type: integer, minimum: 1, maximum: 720}
 paths:
   /api/v1/privacy/directives:
     get:
@@ -199,6 +258,60 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}
       responses: {'200': {description: Independently closed privacy case}}
+  /api/v1/privacy/consent-followups:
+    get:
+      operationId: listConsentFollowups
+      description: >
+        Facility worklist of consents still to be collected. Requires m32:read. OPEN (default) is ordered
+        soonest-due first; CLOSED most recently closed first.
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [OPEN, CLOSED], default: OPEN}}
+        - {name: overdueOnly, in: query, required: false, schema: {type: boolean, default: false}}
+        - {name: subjectRef, in: query, required: false, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Worklist page, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupWorklist'}}}}
+    post:
+      operationId: openConsentFollowup
+      description: >
+        Record "consent pending" for a patient. One open follow-up per patient and facility: when one is
+        already open it is returned with 200. dueAt = now + facility setting m32.consentFollowup.dueHours
+        (default 24). Closed automatically when a directive is created for the same subjectRef.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupOpen'}}}
+      responses:
+        '201': {description: Follow-up opened, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowup'}}}}
+        '200': {description: Already open for this patient, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowup'}}}}
+        '403': {description: m32:directive_create missing}
+  /api/v1/privacy/consent-followups/{id}/close:
+    post:
+      operationId: closeConsentFollowup
+      description: Close by hand with a reason code. Requires m32:directive_create.
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupClose'}}}
+      responses:
+        '200': {description: Closed, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowup'}}}}
+        '409': {description: stale_version or invalid_transition (already closed)}
+  /api/v1/privacy/consent-followups/settings:
+    get:
+      operationId: consentFollowupSetting
+      description: Facility setting m32.consentFollowup.dueHours. Requires m32:read.
+      responses:
+        '200': {description: Current value, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSetting'}}}}
+    post:
+      operationId: changeConsentFollowupSetting
+      description: Save a new due-hours value (append-only, audited). Requires m32:case_review.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSettingChange'}}}
+      responses:
+        '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSetting'}}}}
   /api/v1/privacy/disclosure-accounting:
     get:
       operationId: disclosureAccounting

@@ -1,0 +1,23 @@
+[
+ {
+  "key": "m32.consentFollowup.dueHours",
+  "module": "M32",
+  "labelEn": "Hours after registration before a pending consent (\"Not possible now\") is due",
+  "labelFr": "Heures après l'enregistrement avant qu'un consentement en attente (« Impossible pour l'instant ») soit dû",
+  "type": "integer",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "writeApi": "POST /api/v1/privacy/consent-followups/settings",
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/consent-followups/settings",
+  "screenId": "M32-S01",
+  "permission": "m32:case_review",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Industry practice: consent deferred in an emergency is collected as soon as the patient or a representative can give it, typically within one day. Install default via MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS; each change is a new audited version; the value in force is stamped on each follow-up.",
+  "table": "medicuria_privacy.consent_followup_settings"
+ }
+]

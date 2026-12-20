@@ -28,7 +28,7 @@ import {InertHtml} from "../../print/InertHtml";
  */
 type Lang="en"|"fr";
 const W={
- en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",busy:"Saving…",saved:"Saved",
+ en:{cancel:"Cancel",save:"Save",choose:"Choose",notRecorded:"Not recorded by the service yet",need:"Fill in: ",reasonLen:"The reason must be 2 to 500 characters",busy:"Saving…",saved:"Saved",
   stale:"Someone changed this record. The list has been read again.",forbidden:"Your role cannot do this.",unknown:"Not confirmed. Try again: nothing is recorded twice.",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
   patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",proofRef:"Document or note reference (8 to 200 characters, no document number)",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
@@ -51,7 +51,7 @@ const W={
   needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doorUsed:"Another point already uses that door",
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
   paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
- fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",busy:"Enregistrement…",saved:"Enregistré",
+ fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
   patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",proofRef:"Référence du document ou de la note (8 à 200 caractères, sans numéro de pièce)",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
@@ -60,7 +60,7 @@ const W={
   cancelTitle:"Annuler {n} à {t}",cancelReasons:["Demande du patient","Médecin indisponible","Réservé deux fois"],cancelAppt:"Annuler le rendez-vous",
   waitTitle:"Ajouter à la liste d’attente",priority:"Priorité (1 passe en premier)",from:"Souhaité à partir du",until:"Souhaité jusqu’au",
   offerTitle:"Proposer un horaire",answerBy:"Le patient doit répondre avant le",offer:"Proposer",answer30:"La date de réponse doit être dans les 30 jours",
-  slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétition",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
+  slotTitle:"Publier un créneau de consultation",slotFrom:"De",slotTo:"À",repeats:"Répétitions",repeatList:["Une fois","Chaque semaine","Chaque jour ouvré"],repeatUntil:"Répéter jusqu’au",repeatSpan:"Choisissez une date de fin dans les 92 jours",noneMade:"Aucun créneau créé : chaque horaire est passé ou déjà pris",publish:"Publier",
   noProof:"Le contrôle d’identité a été refusé : ",
   correctTitle:"Corriger les informations",keptNote:"L’ancienne valeur est gardée dans l’historique des modifications.",fullName:"Nom complet",dob:"Date de naissance",sex:"Sexe",female:"Féminin",male:"Masculin",language:"Langue",phone:"Téléphone",
   correctReasons:["Faute d’orthographe","Pièce présentée","Demande du patient","Erreur de saisie"],checked:"J’ai vérifié avec le patient",tick:"Cochez que vous avez vérifié avec le patient",badDob:"Écrivez la date sous la forme jour/mois/année",
@@ -174,11 +174,13 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
   const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time]].find(([k])=>!f[k as keyof typeof f]);
   if(miss){setError(t.need+miss[1]);return;}
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
+  // Reason is optional; when given the scheduling contract (Booking.reason) takes 2 to 500 characters.
+  const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
   setBusy(true);setError("");
   try{
    const slot=await slotAt(f.as,f.ad,f.at,timeZone);if(!slot){setError(t.taken);return;}
    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
-   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot});
+   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot,...(why?{reason:why}:{})});
    if(!r.ok){setError(r.message);return;}
    onDone(true);
   }finally{setBusy(false);}
@@ -189,7 +191,7 @@ export function BookForm({lang,t,timeZone,patient,onDone}:{lang:Lang;t:WT;timeZo
   <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res)}/>
   <Text label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
   <Text label={t.time} type="time" value={f.at} onChange={set("at")}/>
-  <Text label={t.reason} value={f.aw} onChange={set("aw")} off offWhy={t.notRecorded}/>
+  <Text label={t.reason} value={f.aw} onChange={set("aw")}/>
  </FormCard><Error text={error}/></>;
 }
 export type SRow={id:string;status:string;version:number;starts_at?:string;ends_at?:string;patient_ref?:string;resource_id?:string;resource_code?:string};

@@ -97,6 +97,8 @@ public class Api {
  @PostMapping("/health-ids/lookup") public ResponseEntity<Map<String,Object>> hidLookup(@RequestBody HealthIds.Lookup b,@AuthenticationPrincipal Jwt j){return ok(hid.lookup(actor(j),req(b)));}
  @PostMapping("/health-ids/match") public ResponseEntity<Map<String,Object>> hidMatch(@RequestBody HealthIds.Demographics b,@AuthenticationPrincipal Jwt j){return ok(hid.match(actor(j),req(b)));}
  @PostMapping("/health-ids/links") public ResponseEntity<Object> hidLink(@RequestHeader(value=K,required=false)String k,@RequestBody HealthIds.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(hid.link(actor(j),key(k),req(b)));}
+ // Issued OHN Health IDs for up to 100 patients (comma list); read-only, RLS-scoped.
+ @GetMapping("/identity/health-id-links") public ResponseEntity<Map<String,Object>> hidIssued(@RequestParam String patientRef,@AuthenticationPrincipal Jwt j){return ok(hid.issuedLinks(actor(j),patientRef));}
  @GetMapping("/health-ids/requests") public ResponseEntity<Map<String,Object>> hidRequests(@RequestParam(required=false)UUID patient,@AuthenticationPrincipal Jwt j){return ok(hid.requests(actor(j),patient));}
  @PostMapping("/health-ids/requests") public ResponseEntity<Object> hidRequest(@RequestHeader(value=K,required=false)String k,@RequestBody HealthIds.IssueRequest b,@AuthenticationPrincipal Jwt j){return out(hid.request(actor(j),key(k),req(b)));}
  // ---- approved programme code lists (MAL-F-P03, P04, P10, P12, P13; FIN-F-P13)

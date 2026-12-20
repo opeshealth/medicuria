@@ -24,7 +24,11 @@ export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length<=5&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
+// Consent follow-ups (M32): list/raise, read/propose the due-hours setting, and close one by hand.
+const followupClose=new RegExp("^consent-followups/"+id+"/close$");
 export function isAllowed(method:"GET"|"POST",path:string){
+ if(path==="consent-followups"||path==="consent-followups/settings")return true;
+ if(method==="POST"&&followupClose.test(path))return true;
  if(path==="evidence/requests")return true;
  if(method==="GET"&&path==="evidence/settings")return true;
  if(method==="POST"&&(evidenceAction.test(path)||evidenceSettingWrite.test(path)))return true;
@@ -61,6 +65,14 @@ export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|nu
   const subject=search.get("subject");
   if(!subject||!UUID.test(subject))return null;
   copy.set("subject",subject);
+  if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
+  if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
+ }else if(path==="consent-followups"){
+  // GET filters only; POST carries no query.
+  if(keys.some(k=>!["status","overdueOnly","subjectRef","limit","offset"].includes(k)))return null;
+  if(search.has("status")){const status=search.get("status")!;if(!CODE.test(status))return null;copy.set("status",status);}
+  if(search.has("overdueOnly")){const o=search.get("overdueOnly")!;if(o!=="true"&&o!=="false")return null;copy.set("overdueOnly",o);}
+  if(search.has("subjectRef")){const ref=search.get("subjectRef")!;if(!UUID.test(ref))return null;copy.set("subjectRef",ref);}
   if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
   if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
  }else if((COLLECTIONS as readonly string[]).includes(path)){

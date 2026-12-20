@@ -602,6 +602,14 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): reception settings GET/POST /api/v1/clinical/patients/reception-settings (V1148, R1148), pick lists and default registration language per facility, audited and outboxed; PG test anAdministratorChangesTheReceptionSettingsAndEachFacilityKeepsItsOwn."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): reception Patients list GET /api/v1/clinical/patients?order=recent[&status=PROVISIONAL|VERIFIED|MERGED]&limit&after, newest registration first with keyset paging, name, birth and sex per row, patient:read, facility by RLS (V1149 index); PG test PatientRecentPagePgIntegrationTest. Not compiled locally (no JDK 25), not run on PostgreSQL, not browser-verified."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): the recent list items carry phone (newest active CONTACT attribute, decrypted by PatientAttributeService.primaryPhones, null without patient:attribute-read or keys); handler RecentPhones wired in ProductionCompositionRoot. OHN Health ID is not added here (programmes-core owns it). PG test phonesForTheRecentList in PatientRecentPagePgIntegrationTest."
     }
   ]
 }

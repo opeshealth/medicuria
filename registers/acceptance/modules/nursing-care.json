@@ -469,21 +469,17 @@
   {
    "id": "M10-TASK-REOPEN",
    "type": "invariant",
-   "description": "A PERFORMED task can be reopened to ASSIGNED with a required reason (POST /api/v1/clinical/nursing/tasks/{taskId}/reopen, V1147); verified and other states refused; REOPENED ledger event and outbox row in the same transaction; idempotent on commandId",
+   "description": "A PERFORMED task can be reopened to ASSIGNED with a required reason (POST /api/v1/clinical/nursing/tasks/{taskId}/reopen, V1147); verified and other states refused; REOPENED ledger event and outbox row in the same transaction; idempotent on commandId. Test written: NursingTaskPgIntegrationTest#performedTaskReopensWithReasonAndOnlyFromPerformed (not yet run).",
    "status": "unverified",
-   "evidence": [
-    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java#performedTaskReopensWithReasonAndOnlyFromPerformed"
-   ],
+   "evidence": [],
    "source": "Reception dashboard fixes 2026-12-20"
   },
   {
    "id": "M10-INCIDENT-PRIVACY",
    "type": "invariant",
-   "description": "Incident category PRIVACY_BREACH accepted by the Java vocabulary, the contract and the incident_reports check constraint (V1147)",
+   "description": "Incident category PRIVACY_BREACH accepted by the Java vocabulary, the contract and the incident_reports check constraint (V1147). Test written: IncidentCategoryTest (not yet run).",
    "status": "unverified",
-   "evidence": [
-    "services/clinical-core/src/test/java/org/medicuria/incidents/IncidentCategoryTest.java"
-   ],
+   "evidence": [],
    "source": "Reception dashboard fixes 2026-12-20"
   }
  ],

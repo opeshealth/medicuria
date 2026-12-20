@@ -319,6 +319,43 @@ class HrPgIntegrationTest {
  long settingVersion(String key){return count("SELECT COALESCE(max(version),0) FROM medicuria_hr.facility_settings WHERE cell_id=? AND facility_id=? AND setting_key=?",cell,facility,key);}
 
  // ---------------------------------------------------------------- workforce, lifecycle, security of records
+ /** Reception "Team & roster": the published unit roster for a day; own unit for any linked staff, other units only with roster_read, facility-scoped. */
+ @Test void unitShiftsShowThePublishedRosterOfOwnUnitOnly(){
+  UUID nurse=k();
+  UUID staffId=activeStaff("R401","1000"),colleague=activeStaff("R402","1000");
+  admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",nurse,staffId);
+  Actor self=a(nurse,Perm.SELF_PROFILE);
+  LocalDate day=LocalDate.parse("2026-11-12");
+  UUID template=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("RDAY","08:00",480)))));
+  UUID roster=id(body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,day,day)))));
+  for(UUID id:List.of(staffId,colleague))ok(time.addShift(rosterMgr,k(),roster,new ShiftRequest(template,id,day,false)));
+  // not yet published: nothing shows
+  assertEquals(List.of(),time.unitShifts(self,day.toString(),null).get("items"));
+  var submitted=body(ok(time.submit(rosterMgr,k(),roster,new TimeService.Transition(1))));
+  ok(time.review(rosterRev,k(),roster,new TimeService.Decision(ver(submitted),true,null)));
+  // empty unit = my own unit; the explicit code gives the same answer
+  var mine=time.unitShifts(self,day.toString(),null);
+  assertEquals("WARD1",((Map<?,?>)mine.get("unit")).get("code"));
+  var items=(List<?>)mine.get("items");
+  assertEquals(2,items.size());
+  var first=(Map<?,?>)items.getFirst();
+  assertTrue(first.keySet().containsAll(Set.of("staffId","staffNumber","displayName","role","shiftId","shiftCode","startsAt","endsAt","state")));
+  assertTrue(Set.of("ON_LEAVE","CLOCKED_IN","FINISHED","UPCOMING","DUE").contains(first.get("state")));
+  assertEquals(2,((List<?>)time.unitShifts(self,day.toString(),"WARD1").get("items")).size());
+  assertEquals(List.of(),time.unitShifts(self,day.plusDays(2).toString(),null).get("items"));
+  // another unit: refused to plain staff, allowed with roster_read
+  ok(staff.createDepartment(officer,k(),new DeptRequest("RECEPT","Reception")));
+  assertEquals("permission_denied",code(()->time.unitShifts(self,day.toString(),"RECEPT")));
+  assertEquals(List.of(),time.unitShifts(a(k(),Perm.ROSTER_READ),day.toString(),"RECEPT").get("items"));
+  assertEquals(2,((List<?>)time.unitShifts(a(k(),Perm.ROSTER_READ),day.toString(),"WARD1").get("items")).size());
+  // bad input, no permission, unlinked person, other facility
+  assertEquals("invalid_field",code(()->time.unitShifts(self,"12/11/2026",null)));
+  assertEquals("invalid_field",code(()->time.unitShifts(self,day.toString(),"ward 1")));
+  assertEquals("permission_denied",code(()->time.unitShifts(a(nurse),day.toString(),null)));
+  assertEquals("staff_record_not_linked",code(()->time.unitShifts(a(k(),Perm.SELF_PROFILE),day.toString(),null)));
+  assertNotEquals("NO_ERROR",code(()->time.unitShifts(new Actor(k(),cell,k(),Set.of(Perm.ROSTER_READ)),day.toString(),"WARD1")),"another facility never sees this unit");
+ }
+
  @Test void lifecycleIsDatedMakerCheckerAndEndsContractsOnTermination(){
   UUID s=activeStaff("S1","400000");
   Map<String,Object> cur=staff.get(manager,s);

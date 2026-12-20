@@ -156,6 +156,29 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,120}$"
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recent"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only with order=recent",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROVISIONAL",
+                "VERIFIED",
+                "MERGED"
+              ]
+            }
           }
         ],
         "responses": {
@@ -175,12 +198,110 @@
             "description": "Unavailable (fail closed)"
           },
           "200": {
-            "description": "Keyset page with optional nextCursor"
+            "description": "Keyset page with optional nextCursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "patientId",
+                          "identityStatus",
+                          "revision"
+                        ],
+                        "properties": {
+                          "patientId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "identityStatus": {
+                            "type": "string",
+                            "enum": [
+                              "PROVISIONAL",
+                              "VERIFIED",
+                              "MERGED"
+                            ]
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "registeredAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "order=recent only"
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "order=recent only. Newest active CONTACT attribute recorded in this facility, as entered. Null when none is recorded, when the attribute keys are not configured, or when the caller lacks patient:attribute-read. The OHN Health ID is not part of this response (programmes-core owns that link)."
+                          },
+                          "legalName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "dateOfBirth": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "estimatedAgeYears": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "birthInformationStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "KNOWN",
+                              "ESTIMATED_AGE",
+                              "UNKNOWN",
+                              null
+                            ]
+                          },
+                          "administrativeSex": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "male",
+                              "female",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "422": {
             "description": "Invalid limit or cursor"
           }
-        }
+        },
+        "description": "Without order: keyset page by patient id (items: patientId, identityStatus, revision). With order=recent: the reception Patients list, this facility's registrations newest first by registration time, keyset on (registeredAt, patientId); optional status filter. Needs patient:read; facility from the verified bearer and row-level security; the cursor is opaque and carries no name."
       }
     },
     "/api/v1/clinical/patients/{patientId}": {
@@ -1671,6 +1792,12 @@
           "401": {
             "description": "authentication_required"
           },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
           "503": {
             "description": "unavailable"
           }
@@ -1770,6 +1897,9 @@
           },
           "403": {
             "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
           },
           "409": {
             "description": "conflict (stale_revision, command_id_reused)"

@@ -86,7 +86,10 @@ public class PrivacyStore {
   return Map.of("id",id.toString(),"status",String.valueOf(row.get("status")),
    "version",((Number)row.get("version")).longValue());
  }
- private void event(Actor actor,UUID key,String type,UUID id,String action,long version){
+ /** The JDBC handle, for sibling M32 components (ConsentFollowups) that run inside {@link #command}/{@link #scoped}. */
+ JdbcTemplate jdbc(){return jdbc;}
+ /** Audit record and outbox row for one state change, written in the caller's transaction. */
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version){
   UUID eventId=UUID.randomUUID();
   String payload=encode(Map.of("aggregateId",id.toString(),"action",action,"version",version));
   String digest=sha(type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
@@ -144,6 +147,9 @@ public class PrivacyStore {
      request.operation(),java.sql.Timestamp.from(request.effectiveAt()),
      java.sql.Timestamp.from(request.expiresAt()),actor.id(),request.evidenceRef(),request.interpreterRef(),request.withdrawalRef());
    event(actor,key,"directive",id,"CREATE",1);
+   // Consent is now being recorded for this patient: close any open "consent pending" follow-up
+   // (raised at Reception when consent was "Not possible now") in this same transaction.
+   ConsentFollowups.closeOnConsentRecorded(this,actor,key,request.subjectRef(),id);
    return new Reply(201,result("directives",actor,id));
   });
  }
