@@ -1,6 +1,62 @@
 # Hand-written parts of contracts/openapi/medicuria-programmes-v1.yaml that the controller cannot express (descriptions, enums, bounds, response
 # shapes). tools/gen_programmes_openapi.py lays each operation and schema named here over the generated one, so regenerating keeps them.
 paths:
+  # Round 2: patientRef is a bare @RequestParam the generator does not read; the hand-written operation keeps it.
+  /identity/health-id-links:
+    get:
+      operationId: hidIssuedLinks
+      summary: Issued Health IDs for a list of patients
+      description: Requires programmes:identity:read. Returns only requests OHN has ISSUED, in the caller's cell and facility (row-level security); the newest issue
+        per patient. Pending, failed or other facilities' rows are never returned. Read-only, no audit. Medicuria never makes up a Health ID.
+      x-permission:
+      - programmes:identity:read
+      parameters:
+      - name: patientRef
+        in: query
+        required: true
+        description: 1 to 100 patient references (M01 UUIDs), comma separated.
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F-]{36}(,[0-9a-fA-F-]{36}){0,99}$
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: &hidl001
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied
+          content: *hidl001
+        '422':
+          description: patientRef missing, malformed or more than 100
+          content: *hidl001
+        '200':
+          description: Issued links
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - patientRef
+                      - healthId
+                      - linkedAt
+                      properties:
+                        patientRef:
+                          type: string
+                          format: uuid
+                        healthId:
+                          type: string
+                        linkedAt:
+                          type: string
+                          format: date-time
   /fin/receivables:
     get:
       operationId: finReceivables

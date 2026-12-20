@@ -132,7 +132,8 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.audit_events SET action='REWRITE'"));
-  assertEquals(10,admin.queryForObject(
+  // 10 core tables plus V008 consent_followup_settings and consent_followups, all FORCE RLS.
+  assertEquals(12,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));

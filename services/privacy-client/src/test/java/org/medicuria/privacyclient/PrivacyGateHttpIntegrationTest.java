@@ -56,7 +56,9 @@ class PrivacyGateHttpIntegrationTest {
   var root=new DriverManagerDataSource(env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),env("MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_USER"),env("MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_PASSWORD"));
   admin=new JdbcTemplate(root);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_privacy_runtime') THEN CREATE ROLE medicuria_privacy_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD '"+PW+"';END IF;END $$");
-  app=new SpringApplicationBuilder(PrivacyPlatform.class,LocalVerification.class).properties(Map.of("server.port","0","spring.datasource.url",env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"spring.datasource.username","medicuria_privacy_runtime","spring.datasource.password",PW,"spring.sql.init.mode","never","medicuria.privacy.db-runtime-role","medicuria_privacy_runtime")).run();
+  app=new SpringApplicationBuilder(PrivacyPlatform.class,LocalVerification.class).properties(Map.of("server.port","0","spring.datasource.url",env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"spring.datasource.username","medicuria_privacy_runtime","spring.datasource.password",PW,"spring.sql.init.mode","never","medicuria.privacy.db-runtime-role","medicuria_privacy_runtime",
+   // Install default of facility setting m32.consentFollowup.dueHours (privacy-core application.yml is not on this classpath).
+   "medicuria.privacy.consent-followup.default-due-hours","24")).run();
   base="http://127.0.0.1:"+((ServletWebServerApplicationContext)app).getWebServer().getPort();
   var runtime=new DriverManagerDataSource(env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"medicuria_privacy_runtime",PW);
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_privacy_runtime");

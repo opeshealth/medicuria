@@ -135,7 +135,7 @@ final class StockRequestDraftReceiptPgTest {
   s.assignMember(configure, "RECEPTION", new StockRequestService.MemberRequest(author, "REQUESTER", UUID.randomUUID())); // seeds the units
   var me = actor(author, "m22:request");
   assertEquals("RECEPTION", s.receptionUnit(me).get("unitCode"));
-  assertEquals("permission_denied", denied(() -> s.receptionUnit(actor(colleague, "m22:read")))); // reception read needs m22:request
+  assertEquals("capability_denied", denied(() -> s.receptionUnit(actor(colleague, "m22:read")))); // reception read needs m22:request (Actor.require refuses with capability_denied)
   var st = new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
   var settings = new FacilitySettings(st, new JdbcTemplate(ds), JsonMapper.builder().build(), 15);
   settings.change(configure, "M22", "reception_stock_unit", new FacilitySettings.Change(
