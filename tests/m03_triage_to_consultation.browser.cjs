@@ -601,7 +601,11 @@ async function payRegistration(cashier, billing, patient) {
   // mapping and drafts its invoice; the cashier takes it from the consultation-fee list in one intent (issue + payment), as at the desk.
   let fee = null;
   for (let i = 0; i < 60 && !fee; i++) {
-    const list = await get(cashier.page, BASE + "worklists/consultation-fees?view=PENDING&limit=200", "consultation fee list");
+    // A gateway answer (502/503/504) while the fresh stack is still busy is retried inside the same bounded wait; any other status still fails.
+    const raw = await api(cashier.page, "GET", BASE + "worklists/consultation-fees?view=PENDING&limit=200");
+    if ([502, 503, 504].includes(raw.status)) { await new Promise(r => setTimeout(r, 1000)); continue; }
+    must(raw.status === 200, `consultation fee list: GET ${BASE}worklists/consultation-fees answered ${raw.status} ${codeOf(raw)}`);
+    const list = raw.json;
     const row = (list.items || []).find(x => x.visitRef === patient.caseId);
     must(!row || row.state !== "NOT_CONFIGURED", `the consultation fee of ${patient.label} is NOT_CONFIGURED (${row?.reason}): the seed did not map TRIAGE_ARRIVAL/ARRIVAL`);
     if (row?.state === "AWAITING_PAYMENT" && row.collectable) fee = row;

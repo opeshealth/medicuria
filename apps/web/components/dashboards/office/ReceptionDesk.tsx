@@ -21,7 +21,7 @@ import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
-import {QUEUE_API} from "../../../lib/consultation/queue-client";
+import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
 
@@ -185,7 +185,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const {state:day,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
  /* The queue tickets' payment states (the billing answer the gate holds): the drawn Cashier confirmed is this read, never a reception write. */
- const queueRead=useRead<{entries:QEntry[]}>(arrivals?QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
+ const queueRead=useRead<{entries:QEntry[]}>(arrivals?RECEPTION_QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
  /* AGENTS §6: nothing is fetched that the viewer has no permission for. `can` reads the shell's module statuses (built on the server from
     the session's grants; no grant reaches the browser) and gates every read below; a missing permission hides the tile, never shows "denied". */
  const can=useCallback((module:string)=>navigable(statuses?.[module]),[statuses]);
@@ -339,7 +339,8 @@ function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:Rea
   {children}
  </section>;
 }
-type QEntry={patientId:string;pointId:string;paymentState:string|null};
+/** A desk queue row (consultation:arrival): the arrival it came through and its payment state; no triage data. */
+type QEntry={arrivalId:string;pointId:string;paymentState:string|null};
 const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
 const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
@@ -349,7 +350,7 @@ const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," "
  * the gate re-checks payment itself once billing clears.
  */
 function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
- const e=a.patientId?entries?.find(x=>x.patientId===a.patientId&&x.pointId===a.pointId)??null:null;
+ const e=entries?.find(x=>x.arrivalId===a.arrivalId)??null;
  const state=e?.paymentState??null;
  if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
  const words=state?payWords(state):t.cashierPending;
@@ -540,8 +541,11 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
  const list=day.kind==="ready"?day.day.arrivals:[];
  const stage=(a:Arrival)=>receptionStage(a);
  const order=(l:Arrival[])=>[...l].sort((a,b)=>a.queueNumber-b.queueNumber);
- const called=order(list.filter(a=>stage(a)==="CALLED")),next=order(list.filter(a=>stage(a)==="WAITING")),earlier=order(list.filter(a=>stage(a)==="COMPLETED"));
+ const called=order(list.filter(a=>stage(a)==="CALLED")),next=order(list.filter(a=>stage(a)==="WAITING"));
  const byId=new Map(points.kind==="ready"?points.points.map(p=>[p.pointId,p] as [string,Point]):[]);
+ // "Earlier" comes from the same read as the public waiting-room screen (/queue-display): the display endpoint of each open point,
+ // whose `earlier` list the server already caps at m03.queueDisplay.earlierCount. Both screens therefore show the same numbers.
+ const earlier=useEarlierNumbers(points);
  const [doors,setDoors]=useState<Record<string,string>>({});
  const speakable=typeof window!=="undefined"&&"speechSynthesis" in window;
  function play(){
@@ -560,9 +564,30 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
     <div className="rc-screen-head">{t.nowCalling}</div>
     {called.length?called.map(a=><CalledLine key={a.arrivalId} arrival={a} point={byId.get(a.pointId)} t={t} onDoor={d=>setDoors(x=>x[a.arrivalId]===d?x:{...x,[a.arrivalId]:d})}/>):<p>—</p>}
     <div className="rc-screen-next">{t.nextUp}: {next.map(a=>a.queueNumber).join("  ·  ")||"—"}</div>
-    <div className="rc-screen-earlier">{t.earlier}: {earlier.map(a=>a.queueNumber).join(" · ")||"—"}</div>
+    <div className="rc-screen-earlier">{t.earlier}: {earlier.join(" · ")||"—"}</div>
    </section>}
  </>;
+}
+/** The numbers already called today at the open points, from GET /api/clinical/triage/queue-calls/display/{pointId} (the public screen's read).
+ * Each point's list is capped by the server (m03.queueDisplay.earlierCount); the lists are joined in point order without repeats.
+ * A point whose display cannot be read adds nothing; the line then shows a dash like an empty list. Refreshed every 15 s like the page. */
+function useEarlierNumbers(points:PointsState):number[]{
+ const ids=points.kind==="ready"?points.points.filter(p=>p.active).map(p=>p.pointId).join(","):"";
+ const [numbers,setNumbers]=useState<number[]>([]);
+ const read=useCallback(async()=>{
+  if(!ids){setNumbers([]);return;}
+  const lists=await Promise.all(ids.split(",").map(async id=>{
+   try{
+    const r=await fetch("/api/clinical/triage/queue-calls/display/"+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    const b=r.ok?await r.json() as {earlier?:unknown}:null;
+    return Array.isArray(b?.earlier)?(b.earlier as unknown[]).filter((n):n is number=>typeof n==="number"):[];
+   }catch{return [];}
+  }));
+  setNumbers([...new Set(lists.flat())]);
+ },[ids]);
+ useEffect(()=>{void read();},[read]);
+ useAutoRefresh(()=>void read(),!!ids,15000);
+ return numbers;
 }
 function CalledLine({arrival:a,point,t,onDoor}:{arrival:Arrival;point?:Point;t:T;onDoor:(door:string)=>void}){
  const place=usePointPlace(a.pointId,point?.revision??0);

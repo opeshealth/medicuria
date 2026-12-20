@@ -132,7 +132,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
  /**
   * The M19 clearance for this visit. When the hospital charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
   * RECEPTION, owned by operations), M19 keys the visit by the identified arrival's id; M03 cannot read that setting across the module boundary,
-  * so it asks for the arrival first and falls back to the triage case (charge point TRIAGE) when M19 knows no such visit (UNAVAILABLE).
+  * so it asks for the arrival first and falls back to the triage case (charge point TRIAGE) when M19 knows no such visit (UNAVAILABLE or NO_ACCOUNT).
   */
  private TriagePaymentClearance.Answer clearance(TrustedAccessContext a,UUID patient,UUID point,UUID caseId){
   UUID arrival=null;
@@ -143,7 +143,9 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   }catch(RuntimeException unreadable){arrival=null;}
   if(arrival!=null){
    var byArrival=payment.current(a,patient,arrival);
-   if(byArrival!=null&&!TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state()))return byArrival;
+   // NO_ACCOUNT by arrival id means M19 holds no reception-charged visit for it (charge point TRIAGE, the default), so the triage case decides.
+   // Treating it as final would hold every default-hospital patient at the cashier even after paying at triage.
+   if(byArrival!=null&&!TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())&&!"NO_ACCOUNT".equals(byArrival.state()))return byArrival;
   }
   return payment.current(a,patient,caseId);
  }

@@ -52,6 +52,10 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private final TriageCommandCoordinator.PatientGate patients;
  private final TrustedAccessContext selfIdentity;
  private final FacilityZone zone;
+ /** M19 clearance read by arrival id (charge point RECEPTION shows "At cashier" until paid); null = not wired, the shipped TRIAGE stage. */
+ private volatile TriagePaymentClearance receptionClearance;
+ /** Wires the same M19 clearance reader the queue gate uses, so an arrival charged at reception shows AT_CASHIER until its fee clears. */
+ public ConsultationArrivalHttpHandler withPaymentClearance(TriagePaymentClearance clearance){this.receptionClearance=clearance;return this;}
  private final Clock clock;
  private final Map<String,int[]> buckets=new ConcurrentHashMap<>();
 
@@ -289,7 +293,12 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   var rows=store.day(day,point,MAX_LIST+1);
   boolean truncated=rows.size()>MAX_LIST;
   var allowed=new HashMap<UUID,Boolean>();
-  var out=rows.stream().limit(MAX_LIST).map(r->{
+  // One fee reader for the whole response; it answers once per identified arrival still before the queue (cached for the counts below).
+  var owed=new HashMap<UUID,Boolean>();
+  var reader=ConsultationArrivals.ReceptionFee.over(receptionClearance,a);
+  ConsultationArrivals.ReceptionFee fee=(arrival,patient)->owed.computeIfAbsent(arrival,k->reader.owed(arrival,patient));
+  var out=rows.stream().limit(MAX_LIST).map(r0->{
+   var r=ConsultationArrivals.withReceptionFee(r0,fee);
    // An identified patient is named only to a caller whose care scope covers them; the others see the number and the state.
    boolean visible=r.patient()!=null&&allowed.computeIfAbsent(r.patient(),p->a.permittedPatientIds().contains(p));
    return map("arrivalId",r.arrivalId(),"pointId",r.pointId(),"pointCode",r.pointCode(),"pointNameEn",r.pointNameEn(),"pointNameFr",r.pointNameFr(),
@@ -305,7 +314,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
    .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
   send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,"lastSevenDays",store.week(day,point),
    // Uncapped day totals (codes and counts only) so reports stay right when the item list is truncated.
-   "counts",store.dayCounts(day,point,zone.of(a)),
+   "counts",store.dayCounts(day,point,zone.of(a),fee),
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){

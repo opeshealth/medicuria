@@ -12,8 +12,8 @@ import {classifyQuery,recordNumber,sexShort} from "../../../lib/registry/patient
 import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type GovernedCode} from "../../../lib/registry/attributes";
 import {identityCardPrintPath,appointmentSlipPrintPath} from "../../../lib/print-bound/source-links";
 import {api as scheduling} from "../../../lib/scheduling/client";
-import {QUEUE_API,postQueueAction} from "../../../lib/consultation/queue-client";
-import {queueCommand,sameCommand,sendQueueCommand,type QueueAction,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
+import {RECEPTION_QUEUE_API,REMOVE_CODES,postDeskAction,type DeskAction,type DeskBody,type DeskEntry} from "../../../lib/consultation/reception-queue-client";
+import {sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {PatientPicker,WardPicker} from "../../shared-pickers/pickers";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {usePointPlace} from "../../consultation/PointDoor";
@@ -58,7 +58,7 @@ const P={
   number:"Number",person:"Person",cameBy:"Came by",arrived:"Arrived",state:"State",action:"Action",service:"Service",payment:"Payment",patient:"Patient",born:"Born",phone:"Phone",
   SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",toConfirm:"To confirm",atCashier:"At cashier",waiting:"Waiting",called:"Called",seen:"Seen",removed:"Removed",
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
-  cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Write the reason for payment later",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
+  cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Write the reason for payment later",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",add:"Add",walkNeed:"Enter the name, service and reason",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],chooseReason:"Choose a reason",
@@ -119,7 +119,7 @@ const P={
   number:"Numéro",person:"Personne",cameBy:"Venu par",arrived:"Arrivée",state:"État",action:"Action",service:"Service",payment:"Paiement",patient:"Patient",born:"Né(e) le",phone:"Téléphone",
   SELF:"Code QR",GATE:"Guichet",TRIAGE:"Triage",toConfirm:"À confirmer",atCashier:"À la caisse",waiting:"En attente",called:"Appelé",seen:"Vu",removed:"Retiré",
   arrivals:"Arrivées",arrivalsSub:"à traiter · par code QR, à l’accueil et sur rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
-  cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Écrivez le motif du paiement différé",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
+  cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Écrivez le motif du paiement différé",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],chooseReason:"Choisissez un motif",
@@ -253,21 +253,29 @@ function PlaceText({pointId,points,lang}:{pointId:string;points:PointsState;lang
 }
 
 /* ---------------- the consultation queue behind the drawn Call, Call again and Remove (M03) ---------------- */
-type Entry={entryId:string;patientId:string;pointId:string;state:string;revision:number;paymentState:string|null;sentInAt?:string|null};
+/* The desk reads and acts through the front-desk queue (consultation:arrival): number, state, call facts and payment state only, never triage data. */
+type Entry=DeskEntry;
+type DeskCommand={entryId:string;body:DeskBody};
 const isQueue=(v:unknown):v is {entries:Entry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries);
-/** The queue ticket of one arrival: same patient at the same point. Only identified arrivals the session may see carry a patient. */
-const entryOf=(a:Arrival,entries:Entry[]|null)=>a.patientId&&entries?entries.find(e=>e.patientId===a.patientId&&e.pointId===a.pointId)??null:null;
+/** The queue ticket of one arrival: the desk queue names the arrival each ticket came through. */
+const entryOf=(a:Arrival,entries:Entry[]|null)=>entries?entries.find(e=>e.arrivalId===a.arrivalId)??null:null;
+/** The same press again (ticket, action, revision and reason): its command id is reused so a retry after a lost reply is replayed, not repeated. */
+const samePress=(c:DeskCommand|null,e:Entry,action:DeskAction,code?:string)=>!!c&&c.entryId===e.entryId&&c.body.action===action&&c.body.expectedRevision===e.revision&&(c.body.reasonCode??"")===(code??"");
 function useQueueDesk(ctx:DeskCtx,t:T){
- const {state,read}=useRead<{entries:Entry[]}>(QUEUE_API,15000,isQueue);
+ const {state,read}=useRead<{entries:Entry[]}>(RECEPTION_QUEUE_API,15000,isQueue);
  const entries=state.phase==="ready"?state.data.entries:null;
  const [busy,setBusy]=useState(""),[error,setError]=useState("");
- const kept=useRef<QueueCommand|null>(null);
- async function act(a:Arrival,action:QueueAction,why?:string){
+ const kept=useRef<DeskCommand|null>(null);
+ /** `why` is one of the drawn reasons (t.reasons); REMOVE sends its code. */
+ async function act(a:Arrival,action:DeskAction,why?:string){
   const e=entryOf(a,entries);
   if(!e){setError(state.phase==="ready"?t.queueNotFound:t.noQueue);return false;}
-  const command=sameCommand(kept.current,e,action,why)&&kept.current?kept.current:queueCommand(e,action,newIntentKey(),why);
+  const code=action==="REMOVE"?REMOVE_CODES[Math.max(0,t.reasons.indexOf(why??""))]:undefined;
+  const command:DeskCommand=samePress(kept.current,e,action,code)&&kept.current?kept.current
+   :{entryId:e.entryId,body:{commandId:newIntentKey().toLowerCase(),action,expectedRevision:e.revision,...(code?{reasonCode:code}:{})}};
   kept.current=command;setBusy(a.arrivalId+action);setError("");
-  const out=await sendQueueCommand(command,body=>postQueueAction(e.entryId,body));
+  // The shared sender: one automatic retry of the identical request, receipts checked against the next revision.
+  const out=await sendQueueCommand(command as unknown as QueueCommand,body=>postDeskAction(e.entryId,body as unknown as DeskBody));
   setBusy("");
   if(out.kind==="done"){kept.current=null;await Promise.all([read(),ctx.read()]);return true;}
   if(out.kind==="stale"){kept.current=null;setError(t.stale);await Promise.all([read(),ctx.read()]);return false;}
@@ -315,15 +323,18 @@ function CashierState({paymentState,deferred,t,lang}:{paymentState:string|null|u
 function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onRemove:(a:Arrival)=>void}){
  const s=stepOf(a),canIdentify=ctx.day.kind==="ready"&&ctx.day.day.canIdentify,e=entryOf(a,q.entries);
  const off=!e?(q.phase==="ready"?t.queueNotFound:t.noQueue):undefined;
- const qb=(action:QueueAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
+ const qb=(action:DeskAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
   return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-busy={q.busy===a.arrivalId+action||undefined}
    onClick={()=>void q.act(a,action)} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
+ // Emergency pay-later shows on the row in every stage (at the cashier step CashierState already says it), so the desk sees the debt stays.
+ const payLater=s!=="atCashier"&&(a.paymentDeferred===true||(!!a.paymentState&&DEFERRED_PAY.has(a.paymentState)));
  return <div className="rc-row-acts">
+  {payLater?<Pill tone="warn">{payWords("PAY_LATER",ctx.lang)}</Pill>:null}
   {s==="toConfirm"?(canIdentify?<Go href={deskHref("identify","arrival="+encodeURIComponent(a.arrivalId))} icon={IdCard} primary data="identify">{t.confirm}</Go>
     :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
    :s==="atCashier"?<CashierState paymentState={a.paymentState??e?.paymentState} deferred={a.paymentDeferred===true} t={t} lang={ctx.lang}/>
    :s==="waiting"?<>{qb("CALL",t.call,Bell,true)}<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button></>
-   :s==="called"?<>{qb("CALL",t.callAgain,Bell)}{e?.sentInAt?<Pill tone="ok">{t.goneIn}</Pill>:qb("SENT_IN",t.goneIn,Check,true)}</>
+   :s==="called"?<>{qb("CALL_AGAIN",t.callAgain,Bell)}{e?.sentInAt?<Pill tone="ok">{t.goneIn}</Pill>:<>{qb("NO_ANSWER",t.noAnswer,UserX)}{qb("SENT_IN",t.goneIn,Check,true)}</>}</>
    :<SheetButton label={t.ticket} make={ticketSheet(a)} lang={ctx.lang} paper="80mm"/>}
  </div>;
 }

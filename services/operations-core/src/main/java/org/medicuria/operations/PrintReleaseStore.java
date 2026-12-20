@@ -33,7 +33,7 @@ public final class PrintReleaseStore {
  private static final char[] B32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".toCharArray();
  private static final SecureRandom RANDOM=new SecureRandom();
  /**
-  * language (en|fr) and paper (A4, A5, A6, LETTER, THERMAL_80, THERMAL_58, LABEL) are optional (V1274): the reception desk sends them so
+  * language (en, fr, or both for one bilingual FR + EN sheet) and paper (A4, A5, A6, LETTER, THERMAL_80, THERMAL_58, LABEL) are optional (V1274): the reception desk sends them so
   * the print log shows in which language and on which paper a receipt, card or label was printed. Older callers leave them out.
   */
  public record NewRelease(UUID commandId,String documentKind,String documentRef,Long documentVersion,String documentTitle,String purpose,
@@ -101,8 +101,9 @@ public final class PrintReleaseStore {
   String title=optional(r.documentTitle(),160),purpose=optional(r.purpose(),300);
   String digest=optional(r.contentDigest(),64);
   if(digest!=null&&!digest.matches("[a-f0-9]{64}"))throw new WorkflowViolation("invalid_print_release");
-  String language=optional(r.language(),2),paper=optional(r.paper(),16);
-  if(language!=null&&!language.equals("en")&&!language.equals("fr"))throw new WorkflowViolation("invalid_print_release");
+  // "both" = one bilingual sheet (FR + EN); V1274 allows en, fr and both.
+  String language=optional(r.language(),4),paper=optional(r.paper(),16);
+  if(language!=null&&!language.equals("en")&&!language.equals("fr")&&!language.equals("both"))throw new WorkflowViolation("invalid_print_release");
   if(paper!=null&&!PAPERS.contains(paper))throw new WorkflowViolation("invalid_print_release");
   // Language and paper join the fingerprint only when sent, so a V960 retry keeps the hash it had before V1274.
   String base=String.join("\u001f",kind,ref,Long.toString(version),Objects.toString(title,""),Objects.toString(purpose,""),Objects.toString(digest,""));

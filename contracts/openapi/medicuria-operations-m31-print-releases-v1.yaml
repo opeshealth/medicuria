@@ -55,7 +55,7 @@ components:
         documentTitle: {type: [string, 'null'], maxLength: 160}
         purpose: {type: [string, 'null'], maxLength: 300}
         contentDigest: {type: [string, 'null'], pattern: '^[a-f0-9]{64}$'}
-        language: {type: [string, 'null'], enum: [en, fr, null], description: 'Language the paper was printed in (V1274, optional).'}
+        language: {type: [string, 'null'], enum: [en, fr, both, null], description: 'Language the paper was printed in (V1274, optional); both = one bilingual FR + EN sheet.'}
         paper: {type: [string, 'null'], enum: [A4, A5, A6, LETTER, THERMAL_80, THERMAL_58, LABEL, null], description: 'Paper the print used (V1274, optional).'}
     Release:
       type: object
@@ -73,7 +73,7 @@ components:
         printedBy: {type: string, format: uuid}
         printedAt: {type: string, format: date-time}
         replayed: {type: boolean}
-        language: {type: [string, 'null'], enum: [en, fr, null]}
+        language: {type: [string, 'null'], enum: [en, fr, both, null]}
         paper: {type: [string, 'null']}
     Verification:
       type: object

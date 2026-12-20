@@ -165,7 +165,11 @@ paths:
                           description: V1152. Follows the consultation gate. AWAITING_PAYMENT while the patient's request is held for the cashier
                             (Reception shows "At cashier"); once queued, the ticket's payment state (a cleared state = "Cashier confirmed";
                             EMERGENCY_BYPASS, PAYMENT_NOT_REQUIRED or EMERGENCY_PAYMENT_DEFERRED as recorded); EMERGENCY_PAYMENT_DEFERRED before
-                            queueing when reception deferred payment; null otherwise.
+                            queueing when reception deferred payment. Also AWAITING_PAYMENT right after identification, before any queue
+                            ticket or hold, when M19 charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
+                            RECEPTION, fee keyed by this arrivalId) and M19's clearance by arrivalId is not cleared; once paid it is null and
+                            the arrival moves on to triage. NO_ACCOUNT by arrivalId (charge point TRIAGE) or an M19 outage leaves it null.
+                            counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean
                           description: V1152. Payment was deferred as an emergency (setting reception.emergency_visit_bypasses_payment, default off,

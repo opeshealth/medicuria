@@ -21,7 +21,8 @@ import type {PrintedDoc} from "../../billing-and-cashier/PrintPreview";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
-import {ReceptionDesk,type ReceptionWho} from "./ReceptionDesk";
+import {ReceptionDesk,RECEPTION_VIEWS,type ReceptionWho} from "./ReceptionDesk";
+import {useSearchParams} from "next/navigation";
 import {FinanceHome,financeJobFor} from "../cashier/FinanceHome";
 import type {Job as FinanceJob} from "../cashier/finance-home";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -609,6 +610,9 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh,who,job,staffId}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void;who?:ReceptionWho;job?:FinanceJob|null;staffId?:string|null}){
  useFacilityProfile();
+ // A reception desk page (?desk=queue, points, ...) carries its own visible title (Head h1): the hidden "My work" title is the home's only.
+ const deskParams=useSearchParams();
+ const deskPage=(RECEPTION_VIEWS as readonly string[]).includes(deskParams?.get("desk")??"");
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
@@ -701,8 +705,8 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  // Reception: the owner's approved drawing ("My work", 4-reception.html), and nothing else. The day's lists live on the drawn pages where the
  // work is done: the check-in queue and arrivals on Arrivals and Today's queue, the day's appointments and the waiting list on Appointments
  // (Calendar, Waiting list), provisional identities on Tasks ("Resolve provisional identities", to duplicate review).
- if(board.id==="reception")return <section className={styles.rxPage} aria-labelledby="my-work" lang={lang} data-role-home data-office-dashboard={board.id}>
-  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
+ if(board.id==="reception")return <section className={styles.rxPage} aria-labelledby={deskPage?undefined:"my-work"} lang={lang} data-role-home data-office-dashboard={board.id}>
+  {!deskPage&&<h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>}
   <ReceptionDesk lang={lang} arrivals={navigable(statuses?.M03)} statuses={statuses} loaded={loaded} now={ctx.now} who={who} resolvePatientName={resolvePatientName}/>
   {!connected&&<StateMessage kind="denied" message={t.notConnected}/>}
  </section>;

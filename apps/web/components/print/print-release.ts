@@ -10,8 +10,8 @@ import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
 export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
- /** Optional: the printed language (a bilingual sheet sends its primary one) and paper (A4, A5, THERMAL_80). Sent only when given. */
- language?:"en"|"fr";paper?:"A4"|"A5"|"THERMAL_80"};
+ /** Optional: the printed language ("both" = one bilingual FR + EN sheet, V1274) and paper (A4, A5, THERMAL_80). Sent only when given. */
+ language?:"en"|"fr"|"both";paper?:"A4"|"A5"|"THERMAL_80"};
 
 const CSRF="__Host-synq_ops_csrf=";
 function csrf():string{

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {selfAnswers,questionDraft,arrivalStage} from "../apps/web/lib/consultation/arrivals.mjs";
-import {staffUpstream,selfUpstream,selfBody,selfCheckIn} from "../apps/web/lib/consultation/arrivals-bff.mjs";
+import {staffUpstream,selfUpstream,selfBody,selfCheckIn,deskActionBody} from "../apps/web/lib/consultation/arrivals-bff.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const ID="3f2a6c1e-8b4d-4e2f-9a1b-0c2d3e4f5a6b",TOKEN="A".repeat(41)+"_-";
@@ -21,6 +21,21 @@ test("staff route table reaches only the arrival paths",()=>{
  assert.equal(staffUpstream("POST",["questions",ID],""),"/api/v1/triage/consultation-arrivals/questions/"+ID);
  assert.equal(staffUpstream("GET",["self"],""),null);
  assert.equal(staffUpstream("POST",["..","x"],""),null);
+});
+
+test("reception desk queue: today's queue read and one action per ticket, nothing else",()=>{
+ assert.equal(staffUpstream("GET",["queue"],""),"/api/v1/triage/reception-queue");
+ assert.equal(staffUpstream("GET",["queue"],"pointId="+ID),"/api/v1/triage/reception-queue?pointId="+ID);
+ assert.equal(staffUpstream("GET",["queue"],"scope=mine-in-consultation"),null);
+ assert.equal(staffUpstream("GET",["queue",ID],""),null);
+ assert.equal(staffUpstream("POST",["queue",ID],""),"/api/v1/triage/reception-queue/"+ID);
+ assert.equal(staffUpstream("POST",["queue",ID.toUpperCase()],""),null);
+ assert.equal(staffUpstream("POST",["queue"],""),null);
+ assert.equal(deskActionBody({commandId:ID,action:"CALL_AGAIN",expectedRevision:2}),true);
+ assert.equal(deskActionBody({commandId:ID,action:"REMOVE",expectedRevision:2,reasonCode:"PATIENT_LEFT"}),true);
+ assert.equal(deskActionBody({commandId:ID,action:"START",expectedRevision:2}),false);
+ assert.equal(deskActionBody({commandId:ID,action:"CALL",expectedRevision:2,reason:"free text"}),false);
+ assert.equal(deskActionBody({action:"CALL",expectedRevision:2}),false);
 });
 
 test("public route table reaches only the self-registration paths",()=>{

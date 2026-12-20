@@ -10,6 +10,8 @@ import {csrfMatches} from "../clinical-csrf.mjs";
 import {webOrigin} from "../consultation-bff.mjs";
 
 const BASE="/api/v1/triage/consultation-arrivals";
+/** Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival (clinical-core ReceptionQueueHttpHandler). */
+const DESK_QUEUE="/api/v1/triage/reception-queue";
 const REFUSALS=["command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","already_arrived","invalid_request","constraint_violation","answer_required","self_check_in_not_configured"];
 const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const lower=id=>validUuid(id)&&id===id.toLowerCase();
@@ -22,12 +24,24 @@ export function staffUpstream(method,segments,query){
   if(method==="GET")return !query?BASE:/^pointId=[0-9a-f-]{36}$/.test(query)&&lower(query.slice(8))?BASE+"?"+query:null;
   return query?null:BASE;
  }
+ // queue: GET today's desk queue (optionally one point); POST /queue/{entryId} one desk action (Call, Call again, No answer, Gone in, Remove).
+ if(a==="queue"){
+  if(method==="GET")return b!==undefined?null:!query?DESK_QUEUE:/^pointId=[0-9a-f-]{36}$/.test(query)&&lower(query.slice(8))?DESK_QUEUE+"?"+query:null;
+  return !query&&lower(b)?DESK_QUEUE+"/"+b:null;
+ }
  if(query)return null;
  if(a==="questions"){
   if(b===undefined)return BASE+"/questions";
   return method==="POST"&&lower(b)?BASE+"/questions/"+b:null;
  }
  return method==="POST"&&lower(a)&&(b==="identify"||b==="cancel")?BASE+"/"+a+"/"+b:null;
+}
+
+const DESK_FIELDS=new Set(["commandId","action","expectedRevision","reasonCode"]);
+/** A desk queue action carries only its own members; clinical-core checks the values again. */
+export function deskActionBody(value){
+ return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).every(k=>DESK_FIELDS.has(k))&&lower(value.commandId)
+  &&["CALL","CALL_AGAIN","NO_ANSWER","SENT_IN","REMOVE"].includes(value.action)&&Number.isInteger(value.expectedRevision);
 }
 
 /** Public route table: the point's questions, the self-registration and the ticket status. */
@@ -81,6 +95,7 @@ export async function arrivals(request,segments,options={}){
   if(!csrfMatches(request))return reject(403,"csrf_denied");
   body=await jsonBody(request,8192);
   if(!body)return reject(400,"invalid_request");
+  if(path.startsWith(DESK_QUEUE+"/")&&!deskActionBody(body))return reject(400,"invalid_request");
  }
  const scope=await admission(request,{...options,capability:"facility:view"});
  if(scope.error)return scope.error;

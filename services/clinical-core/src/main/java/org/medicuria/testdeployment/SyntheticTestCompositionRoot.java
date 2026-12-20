@@ -218,7 +218,11 @@ public final class SyntheticTestCompositionRoot {
   try{facilityZone=org.medicuria.facility.FacilityZone.configured(env,peerCell,peerTenant,clock,arrivalWarnings);}
   catch(IllegalArgumentException invalid){System.err.println(invalid.getMessage());throw new SyntheticDeploymentRefused("facility_time_zone");}
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
-    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock);
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
+    // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
+    .withPaymentClearance(clearance);
+  // Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival, through the same queue store.
+  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,facilityZone,clock);
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
@@ -248,6 +252,7 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(p))consultationPatients.handle(x);
    else if(org.medicuria.triage.QueueCallHttpHandler.handles(p))queueCalls.handle(x);
    else if(org.medicuria.triage.ConsultationArrivalHttpHandler.handles(p))arrivalsHandler.handle(x);
+   else if(org.medicuria.triage.ReceptionQueueHttpHandler.handles(p))receptionQueue.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
    else if(org.medicuria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);

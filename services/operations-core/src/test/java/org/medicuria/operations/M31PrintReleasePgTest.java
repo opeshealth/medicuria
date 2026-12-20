@@ -79,6 +79,11 @@ final class M31PrintReleasePgTest {
   assertEquals("idempotency_collision",code(()->s.release(a,new PrintReleaseStore.NewRelease(cmd,"VISIT_RECEIPT",ref,1L,null,null,null,"en","THERMAL_80"))));
   assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,"de",null))));
   assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,null,"ROLL"))));
+  // A bilingual FR + EN sheet is stored as 'both' (V1274 varchar(4)), not as its first language; the database check refuses anything else.
+  var both=s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,"both","A4"));
+  assertEquals("both",both.language());
+  assertEquals("both",admin().queryForObject("SELECT language FROM medicuria_operations.m31_print_releases WHERE release_id=?",String.class,both.releaseId()));
+  assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,"bothx",null))));
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m31_print_releases SET paper='A4' WHERE release_id=?",r.releaseId()),"append-only");
   var old=s.release(a,req(UUID.randomUUID(),"RX-"+UUID.randomUUID(),"v960"));
   assertNull(old.language());assertNull(old.paper());

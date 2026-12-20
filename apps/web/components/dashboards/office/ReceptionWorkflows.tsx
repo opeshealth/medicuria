@@ -84,9 +84,11 @@ function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:L
  return <><button type="button" className="button-secondary" onClick={onCancel} data-reception-form-cancel><X aria-hidden="true"/><span>{t.cancel}</span></button>
   <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={onRun} data-reception-run><I aria-hidden="true"/><span>{ok}</span></button></>;
 }
-/* id: optional stable field id (test hook and label target). */
+/* id: optional stable field id (test hook and label target).
+   aria-label: the wrapping <label> would otherwise name the list "<label> <chosen option>" (e.g. "Service Choose"); screen readers
+   and getByLabel(label,{exact:true}) need the field name alone. */
 function Sel({t,label,value,onChange,options,off,offWhy,id}:{id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
- return <Field label={label}><select id={id} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+ return <Field label={label}><select id={id} aria-label={label} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
 function Text({label,value,onChange,type="text",off,offWhy,id,field}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
@@ -554,8 +556,8 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
  /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
  async function recordPrint(){
   if(!record)return;
-  // Bilingual (FR + EN) sends the primary language: French first on the sheet, so "fr".
-  const lg=language?.value==="both"?"fr":language?.value;
+  // Bilingual (FR + EN) is recorded as "both" (V1274), so the print log shows one bilingual sheet, not just its first language.
+  const lg=language?.value;
   const req={documentKind:record.documentType,documentRef:record.subjectRef?"patient:"+record.subjectRef:"",documentTitle:title,
    ...(lg?{language:lg}:{}),paper:paper==="80mm"?"THERMAL_80" as const:paper};
   const k=JSON.stringify(req);if(!printKey.current||printKey.current.k!==k)printKey.current={k,id:uuidV4()};

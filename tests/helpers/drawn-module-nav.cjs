@@ -37,7 +37,7 @@ const pathAndQuery = u => { const url = new URL(u, WEB); return url.pathname + u
 /**
  * cfg: {
  *   module: "M06", out: "e2e-nav-m06-results", api: BFF read path (GET) a signed-out visitor must get 401 for,
- *   deniedPersona: a persona whose role has no right to the module's records (BFF must answer 401/403),
+ *   deniedPersona: a persona whose role has no right to the module's records (BFF must answer 401/403, or cfg.deniedStatuses),
  *   roles: [{role:"R06", persona:"wardnurse", items:["Vital signs"], screens:true}],
  *     items: drawn item English labels to walk; screens: also deep-link every catalogue screen of the module as this persona.
  *   extra: optional async ({browser, check, record, Blocked, NotVerified, WEB, OUT, signIn}) => void, for module journeys,
@@ -67,7 +67,8 @@ async function run(cfg) {
 
   // The page a drawn item opens: a named title, never the unintegrated placeholder or the old "All work areas" catalogue.
   async function assertDrawnPage(page, lang) {
-    const title = page.locator("main h1, #app-content h1").first();
+    // A drawn page may keep a hidden home heading before its own (reception: display:none on a desk page); the title is the first visible h1.
+    const title = page.locator("main h1:visible, #app-content h1:visible").first();
     await title.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the page has no title (h1)"); });
     if (!((await title.textContent()) || "").trim()) throw new Error("the page title is empty");
     if (await page.locator('[data-domain-state="unintegrated"]').count()) throw new Error("the unintegrated placeholder is rendered");
@@ -209,7 +210,8 @@ async function run(cfg) {
       if (await sidebar(page).locator(`a[href="${href}"]`).count()) throw new Error("the other role's drawn menu offers this page");
       if (!cfg.api) throw new NotVerified("no module read endpoint configured to check the refusal");
       const s = await apiStatus(page, cfg.api);
-      if (![401, 403].includes(s)) throw new Error("unexpected status for the other role: " + s);
+      // A BFF that hides a refused module as not_found (clinical-cell admission) lists 404 in cfg.deniedStatuses.
+      if (!(cfg.deniedStatuses || [401, 403]).includes(s)) throw new Error("unexpected status for the other role: " + s);
     });
     await ctx.close();
   }

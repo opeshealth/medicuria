@@ -211,27 +211,73 @@ public final class ConsultationArrivals {
  }
  public static final List<String> STEPS=List.of("TO_CONFIRM","AT_CASHIER","WAITING","CALLED","SEEN","REMOVED");
  /**
+  * Reception charge point (M19 setting consultation_fee_charge_point = RECEPTION, owned by operations): M19 opens the consultation fee on the
+  * arrival id at identification, so the arrival is "At cashier" until that fee clears, before any triage hold exists. M03 cannot read the
+  * setting across the module boundary; it reads M19's clearance by arrival id instead. Only an identified, live arrival with no queue ticket,
+  * no payment answer yet and no emergency deferral is asked about (see {@link #needsReceptionClearance}).
+  */
+ static boolean needsReceptionClearance(String state,UUID patient,String queueState,String paymentState,boolean deferred){
+  return "REGISTERED".equals(state)&&patient!=null&&queueState==null&&paymentState==null&&!deferred;
+ }
+ /**
+  * True when M19's answer for the arrival id says the fee charged at reception is still owed. NO_ACCOUNT is not "owed": it is what M19 answers
+  * for an arrival id when the facility charges at TRIAGE (no account is ever opened on the arrival), so the shipped TRIAGE behaviour is
+  * unchanged; it is also the short moment before the pricing worker opens the reception account. UNAVAILABLE and POLICY_NOT_CONFIGURED are
+  * never read as owed either: an outage must not move every arrival to the cashier. FEE_NOT_CONFIGURED is owed (the arrival was charged at
+  * reception but the hospital has no fee set up; the cashier and administrator must act).
+  */
+ static boolean owedAtReception(TriagePaymentClearance.Answer answer){
+  if(answer==null||answer.cleared())return false;
+  return TriagePaymentClearance.Answer.M19_STATES.contains(answer.state())&&!"NO_ACCOUNT".equals(answer.state());
+ }
+ /** Asks whether an identified arrival (arrival id, patient) still owes the fee charged at reception; never throws. */
+ @FunctionalInterface public interface ReceptionFee{boolean owed(UUID arrival,UUID patient);
+  ReceptionFee NONE=(arrival,patient)->false;
+  /** Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed" (the shipped TRIAGE stage). */
+  static ReceptionFee over(TriagePaymentClearance clearance,TrustedAccessContext actor){
+   if(clearance==null)return NONE;
+   return (arrival,patient)->{try{return owedAtReception(clearance.current(actor,patient,arrival));}catch(RuntimeException unreadable){return false;}};
+  }
+ }
+ /** The payment state to show: the stored/gate one, or AWAITING_PAYMENT when the fee charged at reception on this arrival is still owed. */
+ static String paymentState(String state,UUID arrival,UUID patient,String queueState,String paymentState,boolean deferred,ReceptionFee fee){
+  if(fee!=null&&needsReceptionClearance(state,patient,queueState,paymentState,deferred)&&fee.owed(arrival,patient))return "AWAITING_PAYMENT";
+  return paymentState;
+ }
+ /** The arrival with its payment state completed by the reception charge point (see {@link #paymentState}). */
+ static Arrival withReceptionFee(Arrival r,ReceptionFee fee){
+  String ps=paymentState(r.state(),r.arrivalId(),r.patient(),r.queueState(),r.paymentState(),r.paymentDeferred(),fee);
+  if(Objects.equals(ps,r.paymentState()))return r;
+  return new Arrival(r.arrivalId(),r.pointId(),r.pointCode(),r.pointNameEn(),r.pointNameFr(),r.pointActive(),r.serviceDay(),r.queueNumber(),r.channel(),r.patient(),
+   r.declaredName(),r.declaredPhone(),r.language(),r.answers(),r.state(),r.admission(),r.entryId(),r.queueState(),r.revision(),r.recordedAt(),r.visitType(),
+   r.paymentIntent(),r.payLaterReason(),ps,r.paymentDeferred());
+ }
+ /**
   * Uncapped day totals for the reception reports (the item list stays bounded). Reads codes, points and times only: no name, phone or answer.
   * total, byHour, byChannel and byPoint leave out CANCELLED arrivals; byStage counts every arrival of the day, cancelled ones under REMOVED,
   * exactly as the web donut over the item list does. byHour is the hour of recordedAt in the facility's zone ("00".."23", every hour present).
   * byPoint: arrivals per point, with queued = WAITING or CALLED (so AWAITING_TRIAGE and AWAITING_VITALS count as queued) and seen = SEEN.
   */
- public Map<String,Object> dayCounts(LocalDate serviceDay,UUID point,java.time.ZoneId zone){
+ public Map<String,Object> dayCounts(LocalDate serviceDay,UUID point,java.time.ZoneId zone){return dayCounts(serviceDay,point,zone,ReceptionFee.NONE);}
+ /** As above; {@code fee} completes the stage of arrivals charged at reception (AT_CASHIER until paid), exactly as the item list does. */
+ public Map<String,Object> dayCounts(LocalDate serviceDay,UUID point,java.time.ZoneId zone,ReceptionFee fee){
   // Same joins as ARRIVAL (stage via the live queue and open hold), reduced to the columns the counts need.
-  record Row(String state,String admission,String queueState,String paymentState,String channel,UUID pointId,String nameEn,String nameFr,Instant at){}
+  record Row(String state,String admission,String queueState,String paymentState,String channel,UUID pointId,String nameEn,String nameFr,Instant at,UUID arrival,UUID patient,boolean deferred){}
   String sql="SELECT a.state,CASE WHEN q.state IS NOT NULL THEN 'QUEUED' WHEN h.waiting_reason IS NOT NULL THEN h.waiting_reason ELSE a.admission END,q.state,"
-   +"CASE WHEN q.state IS NOT NULL THEN q.payment_state WHEN h.waiting_reason='AWAITING_PAYMENT' THEN 'AWAITING_PAYMENT' END,a.channel,a.point_id,p.name_en,p.name_fr,a.recorded_at "
+   +"CASE WHEN q.state IS NOT NULL THEN q.payment_state WHEN h.waiting_reason='AWAITING_PAYMENT' THEN 'AWAITING_PAYMENT' END,a.channel,a.point_id,p.name_en,p.name_fr,a.recorded_at,"
+   +"a.arrival_id,a.patient_id,a.payment_deferred "
    +ARRIVAL.substring(ARRIVAL.indexOf("FROM consultation_arrivals a"))
    +"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid)";
   var rows=tx(c->SafetySql.query(c,sql,r->new Row(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getObject(6,UUID.class),
-   r.getString(7),r.getString(8),r.getTimestamp(9).toInstant()),serviceDay,point==null?null:point.toString(),point==null?null:point.toString()));
+   r.getString(7),r.getString(8),r.getTimestamp(9).toInstant(),r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getBoolean(12)),serviceDay,point==null?null:point.toString(),point==null?null:point.toString()));
   var byStage=new LinkedHashMap<String,Long>();for(String s:STEPS)byStage.put(s,0L);
   var byHour=new LinkedHashMap<String,Long>();for(int h=0;h<24;h++)byHour.put(String.format("%02d",h),0L);
   var byChannel=new TreeMap<String,Long>();
   var byPoint=new LinkedHashMap<UUID,Map<String,Object>>();
   long total=0;
   for(Row r:rows){
-   String step=stepOf(r.state(),r.admission(),r.queueState(),r.paymentState());
+   // The reception-charge answer is asked outside the transaction above (an HTTPS read of M19), only for rows that could need it.
+   String step=stepOf(r.state(),r.admission(),r.queueState(),paymentState(r.state(),r.arrival(),r.patient(),r.queueState(),r.paymentState(),r.deferred(),fee));
    byStage.merge(step,1L,Long::sum);
    if("CANCELLED".equals(r.state()))continue;
    total++;

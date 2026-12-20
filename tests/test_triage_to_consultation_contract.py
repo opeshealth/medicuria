@@ -84,6 +84,15 @@ HANDLERS = {
         "also": [],
         "not_in_contract": {"forbidden": "this handler rewrites the store's forbidden to permission_denied before answering"},
     },
+    # Reception's "Today's queue" (1.4.0): front-desk fields only, behind consultation:arrival, through the same queue store.
+    "reception-queue": {
+        "source": "triage/ReceptionQueueHttpHandler.java",
+        "wired": 'route("triage-reception-queue",u->org.medicuria.triage.ReceptionQueueHttpHandler.handles(u.getRawPath()),',
+        "paths": ["/triage/reception-queue", "/triage/reception-queue/{entryId}"],
+        # status(code) answers the store's database refusals mapped by SafetySql (forbidden, lock_timeout, unavailable, ...)
+        "also": [("safety/SafetySql.java", r'->\s*"([a-z_]+)";')],
+        "not_in_contract": {},
+    },
     "provisioning": {
         "source": "longitudinal/EncounterProvisioningHttpHandler.java",
         "wired": 'route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),',
@@ -118,6 +127,8 @@ OPERATION_IDS = {
     ("post", "/triage/consultation-queue/{entryId}"): "actOnConsultationTicket",
     ("get", "/triage/consultation-queue/{entryId}/triage"): "readTriageForTicket",
     ("get", "/triage/consultation-patients/{entryId}"): "readPatientForTicket",
+    ("get", "/triage/reception-queue"): "listReceptionQueue",
+    ("post", "/triage/reception-queue/{entryId}"): "actOnReceptionQueueTicket",
     ("post", "/clinical/patients/{patientId}/encounters/{encounterId}/provision"): "provisionEncounter",
     ("post", "/clinical/patients/{patientId}/encounters/{encounterId}/commands"): "sendEncounterNoteCommand",
     ("get", "/clinical/patients/{patientId}/encounters/{encounterId}/summary"): "readEncounterSummary",
@@ -308,9 +319,9 @@ class Shape(unittest.TestCase):
         self.assertIn(RAW.count(b"\r\n"), (0, RAW.count(b"\n")), "mixed line endings")
         self.assertTrue(text.endswith(b"}\n"))
 
-    def test_it_is_openapi_3_1_0_version_1_3_0_under_api_v1(self):
+    def test_it_is_openapi_3_1_0_version_1_4_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.3.0")
+        self.assertEqual(SPEC["info"]["version"], "1.4.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -318,19 +329,20 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.3.0", "1.2.0", "1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
         self.assertIn("no member and no problem code was removed", log[1]["summary"])
         self.assertIn("no member and no problem code was removed", log[2]["summary"])
-        changes = " ".join(log[2]["Behaviour changes"])
+        self.assertIn("no member and no problem code was removed", log[3]["summary"])
+        changes = " ".join(log[3]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
-    def test_the_operations_are_exactly_the_sixteen_of_the_workflow(self):
+    def test_the_operations_are_exactly_the_eighteen_of_the_workflow(self):
         self.assertEqual({(m, p): o.get("operationId") for p, m, o in ops()}, OPERATION_IDS)
-        self.assertEqual(len(set(OPERATION_IDS.values())), 16)
+        self.assertEqual(len(set(OPERATION_IDS.values())), 18)
         self.assertEqual({p for e in HANDLERS.values() for p in e["paths"]}, set(SPEC["paths"]))
 
     def test_every_reference_resolves_with_and_without_the_planned_elements(self):
@@ -510,6 +522,7 @@ class Routes(unittest.TestCase):
             "facility-queue": ('if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
             "consultation": ('if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "consultation-patients": ('if(!"GET".equals(x.getRequestMethod())){refuse(x,405,"method_not_allowed",rid);return;}', {"get"}, "method_not_allowed"),
+            "reception-queue": ('if(read?entry!=null:!"POST".equals(method)||entry==null){refuse(x,405,"method_not_allowed",rid);return;}', None, "method_not_allowed"),
             "provisioning": ('if(!x.getRequestMethod().equals("POST")){reply(x,405,"method_not_allowed",rid);return;}', {"post"}, "method_not_allowed"),
             "encounter": ('if(!exchange.getRequestMethod().equals(write?"POST":"GET"))return 405;', None, "invalid_request"),
         }
@@ -518,6 +531,8 @@ class Routes(unittest.TestCase):
             "/triage/consultation-queue": {"get", "post"},
             "/triage/consultation-queue/{entryId}": {"post"},
             "/triage/consultation-queue/{entryId}/triage": {"get"},
+            "/triage/reception-queue": {"get"},
+            "/triage/reception-queue/{entryId}": {"post"},
             "/clinical/patients/{patientId}/encounters/{encounterId}/commands": {"post"},
             "/clinical/patients/{patientId}/encounters/{encounterId}/summary": {"get"},
             "/clinical/patients/{patientId}/encounters/{encounterId}/note-index": {"get"},
@@ -684,7 +699,7 @@ class ProblemCodes(unittest.TestCase):
         self.assertIn('action.equals("REMOVE"),action.equals("REMOVE")?reason:null', store)
         # no other operation of the queue answers these codes
         for path, method, op in ops():
-            if op["operationId"] not in ("sendToConsultationPoint", "actOnConsultationTicket"):
+            if op["operationId"] not in ("sendToConsultationPoint", "actOnConsultationTicket", "actOnReceptionQueueTicket"):
                 for response in op["responses"].values():
                     typed = problem(response)
                     self.assertFalse(typed and {"in_consultation", "already_consulted", "command_id_reused"} & set(typed[1]), op["operationId"])
@@ -1045,7 +1060,7 @@ class Permissions(unittest.TestCase):
 
     def test_every_named_permission_is_checked_somewhere_in_its_handler_group(self):
         sources = {
-            "intake": ["triage"], "commands": ["triage"], "triage-read": ["triage"], "facility-queue": ["triage"], "consultation": ["triage"], "consultation-patients": ["triage"],
+            "intake": ["triage"], "commands": ["triage"], "triage-read": ["triage"], "facility-queue": ["triage"], "consultation": ["triage"], "consultation-patients": ["triage"], "reception-queue": ["triage"],
             "provisioning": ["longitudinal"], "encounter": ["longitudinal"],
         }
         text = {folder: "".join(p.read_text(encoding="utf-8") for p in sorted((JAVA / folder).glob("*.java"))) for folder in ("triage", "longitudinal")}
@@ -1116,6 +1131,7 @@ class Permissions(unittest.TestCase):
             "sendTriageCommand": "replay-by-command-id",
             "sendToConsultationPoint": "idempotent-by-natural-key",
             "actOnConsultationTicket": "replay-by-command-id",
+            "actOnReceptionQueueTicket": "replay-by-command-id",
             "provisionEncounter": "re-read-then-retry",
             "sendEncounterNoteCommand": "replay-by-command-id",
         })
@@ -1170,6 +1186,38 @@ class Planned(unittest.TestCase):
                            "code": {"enum": ["kept", "later"], "x-planned-values": {"x-status": PLANNED, "values": ["later"]}}}
         self.assertEqual(strip_planned(sample_contract), {"properties": {"old": {"type": "string"}}, "parameters": [{"name": "a"}], "code": {"enum": ["kept"]}})
         self.assertEqual(sorted(planned_pointers(sample_contract)), ["/code/x-planned-values", "/parameters/1", "/properties/new"])
+
+
+
+# ---- 4. the front desk's queue (1.4.0): no clinical member, the same queue store
+
+class ReceptionQueue(unittest.TestCase):
+    handler = java("triage/ReceptionQueueHttpHandler.java")
+    schemas = SPEC["components"]["schemas"]
+    CLINICAL = {"reasonForVisit", "priorityCode", "priorityRank", "priorityLabelEn", "priorityLabelFr", "emergency", "triageCaseId", "encounterId", "triagedAt", "observations", "vitals"}
+
+    def test_rows_carry_no_clinical_member_and_are_what_the_handler_writes(self):
+        row = self.schemas["ReceptionQueueEntry"]
+        self.assertEqual(set(row["properties"]) & self.CLINICAL, set())
+        written = re.search(r"rows\.add\(map\((.*?)\)\);", self.handler, re.S).group(1)
+        self.assertEqual(set(re.findall(r'"([A-Za-z]+)",', written)), set(row["properties"]))
+        self.assertEqual(set(row["required"]), set(row["properties"]))
+        for member in self.CLINICAL:
+            self.assertNotIn('"%s"' % member, self.handler, member)
+        self.assertEqual(set(self.schemas["ReceptionQueueActionResult"]["properties"]), {"entryId", "state", "revision", "replay"})
+
+    def test_the_desk_acts_through_the_one_queue_store_with_its_own_permission(self):
+        self.assertIn("if(!any(a,ARRIVAL,MANAGE))throw new ConsultationJdbc.Refused(\"permission_denied\");", self.handler)
+        self.assertIn("var done=db.act(a,entryId,action,expected,reason,command,null,now);", self.handler)
+        self.assertLess(self.handler.index("var repeat=db.replayed(a,entryId,action,expected,reason,command);"), self.handler.index("var current=db.find(entryId);"))
+        for capability in ('"triage:read"', '"triage:queue"', '"triage:receive"'):
+            self.assertNotIn(capability, self.handler)
+        request = self.schemas["ReceptionQueueActionRequest"]
+        self.assertEqual(request["properties"]["action"]["enum"], ["CALL", "CALL_AGAIN", "NO_ANSWER", "SENT_IN", "REMOVE"])
+        for action in request["properties"]["action"]["enum"]:
+            self.assertIn('"%s"' % action, self.handler)
+        for code in request["properties"]["reasonCode"]["enum"]:
+            self.assertIn('"%s"' % code, self.handler)
 
 
 if __name__ == "__main__":

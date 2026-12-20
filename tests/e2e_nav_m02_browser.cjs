@@ -37,10 +37,10 @@ const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgre
 
 // Visible words of the drawn Reception Appointments page (ReceptionPages.tsx P.en/P.fr and ReceptionWorkflows.tsx workflowText).
 const T = {
-  en: { calendar: "Calendar", waitList: "Waiting list", slots: "Clinic slots", proof: "Identity checked with", proofDob: "Date of birth told by the patient",
+  en: { printToday: "Print today's list", calendar: "Calendar", waitList: "Waiting list", slots: "Clinic slots", proof: "Identity checked with", proofDob: "Date of birth told by the patient",
     service: "Service", date: "Date", time: "Time", reason: "Reason", priority: "Priority (1 is first)", from: "Wanted from", until: "Wanted until",
     slotFrom: "From", slotTo: "To", apConfirm: "Confirm", confirmed: "Confirmed", taken: "No open clinic slot of this service starts at that time" },
-  fr: { calendar: "Calendrier", waitList: "Liste d’attente", slots: "Créneaux de consultation", proof: "Identité contrôlée avec", proofDob: "Date de naissance dite par le patient",
+  fr: { printToday: "Imprimer la liste du jour", calendar: "Calendrier", waitList: "Liste d’attente", slots: "Créneaux de consultation", proof: "Identité contrôlée avec", proofDob: "Date de naissance dite par le patient",
     service: "Service", date: "Date", time: "Heure", reason: "Motif", priority: "Priorité (1 passe en premier)", from: "Souhaité à partir du", until: "Souhaité jusqu’au",
     slotFrom: "De", slotTo: "À", apConfirm: "Confirmer", confirmed: "Confirmé", taken: "Aucun créneau ouvert de ce service ne commence à cette heure" },
 };
@@ -285,6 +285,32 @@ async function expired(page, lang) {
   if (net !== 401) throw new Error(`BFF answered ${net} after the session cookie was cleared`);
 }
 
+// Print today's list (Calendar tab head, SheetButton): the drawn preview renders, its Print button writes exactly one M31 print release
+// (operations m31_print_releases +1); replaying that POST with the same Idempotency-Key adds no row.
+const printReleases = () => Number(sql("operations_synthetic_test", "SELECT count(*) FROM medicuria_operations.m31_print_releases"));
+async function printTodayList(page, lang) {
+  const t = T[lang];
+  await openDesk(page, lang);
+  await tab(page, t.calendar);
+  await page.locator("main [data-reception-print]", { hasText: t.printToday }).first().click();
+  const sheet = page.locator("[role=dialog] [data-reception-sheet], [data-reception-sheet]").first();
+  await sheet.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the print preview did not render"); });
+  await page.evaluate(() => { window.print = () => {}; });
+  const before = printReleases();
+  const pr = awaitResponse(page, r => isPost(r, /print-releases/));
+  await page.locator("[role=dialog] button.button-primary").last().click();
+  const r = await pr;
+  if (!r || ![200, 201].includes(r.status())) throw new Error(`print release answered ${r?.status()}`);
+  const after = printReleases();
+  if (after !== before + 1) throw new Error(`print-release rows ${before} -> ${after}, expected +1`);
+  const key = (await r.request().allHeaders())["idempotency-key"];
+  if (!key) throw new NotVerified("the print release carried no idempotency key to replay");
+  const again = await bffPost(page, new URL(r.url()).pathname, r.request().postDataJSON(), key);
+  if (![200, 201].includes(again.status)) throw new Error(`replayed print release answered ${again.status}`);
+  if (printReleases() !== after) throw new Error("replaying the print release added a row");
+  await page.keyboard.press("Escape").catch(() => {});
+}
+
 async function journey(page, lang, vp) {
   const label = `${lang}-${vp}`, screen = `reception-appointments-${vp}`;
   const s = { day: facilityDate(1), code: `SYN_APPT_${lang}_${vp}_${uniq}`.toUpperCase() };
@@ -297,6 +323,7 @@ async function journey(page, lang, vp) {
   await step(page, lang, screen, "reload-sees-booking", () => reloadSeesIt(page, lang, s));
   await step(page, lang, screen, "retry-no-duplicate", () => retryNoDuplicate(page, lang, s));
   await step(page, lang, screen, "panel-confirm-cancel", () => panelConfirmCancel(page, lang, s));
+  await step(page, lang, screen, "appointments-print-today-list", () => printTodayList(page, lang));
   await step(page, lang, screen, "waitlist-add", () => waitlistAdd(page, lang, s));
   for (const v of ["ON", "OFF"]) await step(page, lang, screen, "setting-unsaved-warning-" + v.toLowerCase(), () => unsavedGuard(page, lang, v));
   await step(page, lang, screen, "offline-connection-chip", () => offlineChip(page, lang));

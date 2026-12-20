@@ -135,14 +135,17 @@ async function releaseArrival(opts) {
       let fee = null;
       for (let i = 0; i < 60 && !fee; i++) {
         const list = await get(cashier, BASE + "worklists/consultation-fees?view=PENDING&limit=200", "consultation fee list");
-        const row = (list.items || []).find(x => x.visitRef === caseId);
+        // The fee is keyed by the triage case (charge point TRIAGE) or by the arrival id (M19 consultation_fee_charge_point = RECEPTION).
+        const items = list.items || [];
+        const row = items.find(x => x.visitRef === caseId) || items.find(x => x.visitRef === arrivalId);
         must(!row || row.state !== "NOT_CONFIGURED", `consultation fee NOT_CONFIGURED (${row?.reason})`);
         if (row?.state === "AWAITING_PAYMENT" && row.collectable) fee = row; else await sleep(1000);
       }
       must(fee, "the consultation fee never reached AWAITING_PAYMENT in the cashier worklist");
-      const paid = await api(cashier, "POST", `${BASE}consultation-fees/${caseId}/collect`,
-        { tenderCode: "CASH", amountMinor: fee.amountDueMinor, receivedMinor: fee.amountDueMinor, businessKey: "RELEASE-" + caseId },
-        { "Idempotency-Key": "release-collect-" + caseId });
+      const visitRef = fee.visitRef;   // pay the fee that was found: the case's or the arrival's
+      const paid = await api(cashier, "POST", `${BASE}consultation-fees/${visitRef}/collect`,
+        { tenderCode: "CASH", amountMinor: fee.amountDueMinor, receivedMinor: fee.amountDueMinor, businessKey: "RELEASE-" + visitRef },
+        { "Idempotency-Key": "release-collect-" + visitRef });
       note("cashier-collect", paid.status >= 200 && paid.status < 300 ? "PASS" : "REFUSED", `${paid.status} ${codeOf(paid)} ${fee.amountDueMinor}`);
       must(paid.status >= 200 && paid.status < 300, `collect answered ${paid.status} ${codeOf(paid)}`);
       await triage("PAYMENT_CHECK", {}, tolerant);

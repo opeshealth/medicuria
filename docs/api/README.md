@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.3.0, OpenAPI 3.1.0, 16 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.4.0, OpenAPI 3.1.0, 18 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -245,6 +245,8 @@ A reply can be lost after the service has recorded the request. The contract say
 | [POST /triage/consultation-queue/{entryId}](triage-to-consultation.md#op-actonconsultationticket) | `replay-by-command-id` | If the request carried a commandId, send the identical request again and the first answer comes back with replay true; if it did not, read the queue again and send the action again only when the ticket does not already show its result. |
 | [GET /triage/consultation-queue/{entryId}/triage](triage-to-consultation.md#op-readtriageforticket) | `safe` | Send the request again; each read adds one audit entry and changes nothing else. |
 | [GET /triage/consultation-patients/{entryId}](triage-to-consultation.md#op-readpatientforticket) | `safe` | Send the request again; each read adds audit entries and changes nothing else. |
+| [GET /triage/reception-queue](triage-to-consultation.md#op-listreceptionqueue) | `safe` | Read the list again; reading changes nothing. |
+| [POST /triage/reception-queue/{entryId}](triage-to-consultation.md#op-actonreceptionqueueticket) | `replay-by-command-id` | Send the identical request again with the same commandId; the first answer comes back with replay true. |
 | [POST /clinical/patients/{patientId}/encounters/{encounterId}/provision](triage-to-consultation.md#op-provisionencounter) | `re-read-then-retry` | Read the visit summary: if it answers 200 the visit exists and the first request succeeded; if it answers 404, send the request again with the same encounter identifier. |
 | [POST /clinical/patients/{patientId}/encounters/{encounterId}/commands](triage-to-consultation.md#op-sendencounternotecommand) | `replay-by-command-id` | Send the identical request again (same command identifier, same expectedRevision, same content); the first answer comes back with replay true. The same command identifier with different content is answered 404. |
 | [GET /clinical/patients/{patientId}/encounters/{encounterId}/summary](triage-to-consultation.md#op-readencountersummary) | `safe` | Send the request again. |
@@ -298,6 +300,11 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
 | [actOnConsultationTicket](triage-to-consultation.md#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
+| [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL` | WAITING | CALLED | Records the call and shows the number and door on the waiting room screen. |
+| [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `CALL_AGAIN` | CALLED | CALLED | Records another call of the same ticket. |
+| [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `NO_ANSWER` | CALLED | WAITING | The ticket keeps its place and its last call time. |
+| [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `SENT_IN` | CALLED | CALLED | Stamps who marked the patient gone in, once per call. |
+| [actOnReceptionQueueTicket](triage-to-consultation.md#op-actonreceptionqueueticket) | `REMOVE` | WAITING, CALLED | REMOVED | The reason code is kept as the end reason. |
 
 Changes to: **held request**
 
@@ -352,6 +359,8 @@ The service takes the caller, the hospital, the facility and the permissions fro
 | [POST /triage/consultation-queue/{entryId}](triage-to-consultation.md#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-queue/{entryId}/triage](triage-to-consultation.md#op-readtriageforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-patients/{entryId}](triage-to-consultation.md#op-readpatientforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
+| [GET /triage/reception-queue](triage-to-consultation.md#op-listreceptionqueue) | `consultation:arrival` or `consultation:manage`. A caller without either permission is answered 403 permission_denied. | None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them. |
+| [POST /triage/reception-queue/{entryId}](triage-to-consultation.md#op-actonreceptionqueueticket) | `consultation:arrival` or `consultation:manage`. A caller without either permission is answered 403 permission_denied. | None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them. |
 | [POST /clinical/patients/{patientId}/encounters/{encounterId}/provision](triage-to-consultation.md#op-provisionencounter) | `encounter.provision`. | The caller needs current access to this patient for encounter.provision, and the patient's registration must be active in this facility; otherwise the answer is 404. |
 | [POST /clinical/patients/{patientId}/encounters/{encounterId}/commands](triage-to-consultation.md#op-sendencounternotecommand) | `note.write`. | The caller needs current access to this patient for note.write; otherwise the answer is 404. |
 | [GET /clinical/patients/{patientId}/encounters/{encounterId}/summary](triage-to-consultation.md#op-readencountersummary) | `encounter.read`. | The caller needs current access to this patient for encounter.read; otherwise the answer is 404. |

@@ -618,6 +618,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified): Reception unsaved-changes mark is cleared only by markSaved() after a 2xx save (register, identify, check-in point wizard, FormCard saves, stock draft/submit); a failed save keeps it; Cancel still clears."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Reception desk lists (ReceptionWorkflows.tsx Sel: identity proof, service, priority and other selects) carry aria-label equal to their field label, so the accessible name is the label alone and not \"<label> <chosen option>\"; fixes M02 browser lane getByLabel(exact) timeouts on booking and clinic slots."
     }
   ]
 }

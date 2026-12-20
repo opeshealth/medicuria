@@ -419,7 +419,9 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  assert.match(src,/arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked/);
  assert.match(src,/visitType\?\{\s*visitType\s*\}/);
  // Calling and removing a ticket are the consultation queue's own commands (one command key kept across a retry); removal needs a reason.
- assert.match(src,/sendQueueCommand\(command,body=>postQueueAction\(e\.entryId,body\)\)/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
+ assert.match(src,/sendQueueCommand\(command as unknown as QueueCommand,body=>postDeskAction\(e\.entryId,body as unknown as DeskBody\)\)/);
+ // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.
+ assert.match(src,/useRead<\{entries:Entry\[\]\}>\(RECEPTION_QUEUE_API,/);assert.doesNotMatch(src,/\bQUEUE_API\b|postQueueAction/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
  assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.

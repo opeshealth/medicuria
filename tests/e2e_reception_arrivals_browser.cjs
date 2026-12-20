@@ -13,6 +13,7 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 
 const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
@@ -322,13 +323,14 @@ async function queueActions(page, lang, s) {
   }
   if (await call.isDisabled()) throw new NotVerified(`Call is switched off: ${await call.getAttribute("title")}`);
   const act = async (re, btn) => { const p = awaitResponse(page, r => isPost(r, re)); await btn.click(); const r = await p; if (!okStatus(r?.status())) throw new Error(`${re} ${r?.status()}`); return r; };
-  const first = await act(/\/consultation\/queue\/[^/]+$/, call);
+  const first = await act(/\/arrivals\/queue\/[^/]+$/, call);
   const callCap = await capture(first);
   row = arrivalRow(page, s.arrivalId);
   await row.getByRole("button", { name: t.callAgain, exact: true }).waitFor({ timeout: 15000 });
-  await act(/\/consultation\/queue\/[^/]+$/, row.locator('[data-reception-queue="CALL"]'));
+  // Call again is its own desk action (CALL_AGAIN) on the front-desk queue (/api/clinical/triage/arrivals/queue/{entryId}).
+  await act(/\/arrivals\/queue\/[^/]+$/, row.locator('[data-reception-queue="CALL_AGAIN"]'));
   const sent = row.locator('[data-reception-queue="SENT_IN"]');
-  await act(/\/consultation\/queue\/[^/]+$/, sent);
+  await act(/\/arrivals\/queue\/[^/]+$/, sent);
   await pref(row.locator('[data-reception-stage-gone-in]'), row.locator(".pill", { hasText: t.goneIn })).waitFor({ timeout: 15000 });
   const again = await replay(page, callCap);
   if (again.status >= 500) throw new Error(`replayed call answered ${again.status}`);
@@ -479,6 +481,175 @@ async function offlineChip(page, lang) {
   if (!back.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${back.trim()}`);
 }
 
+/* ---------------- Both-ways settings that need a fresh identified arrival (CI and demo synthetic data only) ---------------- */
+// Each run makes a new walk-in, registers a new SYNTHETIC patient and confirms identity with the given visit type and payment choice,
+// through the same screens as above. Settings are changed through the web app's own BFF routes by a persona holding the right, and the
+// value read before the change is written back in finally.
+const { api: bff } = require("./helpers/release-arrival.cjs");
+const BILL = "/api/billing-and-cashier/proxy/";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function adminPage(browser, persona) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await ctx.newPage();
+  try { await signIn(page, persona); } catch (e) { await ctx.close().catch(() => {}); throw e; }
+  return { ctx, page };
+}
+// M19 facility setting (FacilitySettings.change: {value, expectedVersion, reason, commandId}; m19:config, held by persona "cashier",
+// deploy/synthetic/init/secrets.sh:275,363). A two-person M19 would answer a proposal: reported as Blocked, never approved here.
+async function withM19Setting(browser, key, value) {
+  const persona = process.env.E2E_M19_CONFIG_PERSONA || "cashier";
+  const { ctx, page } = await adminPage(browser, persona);
+  const read = async () => {
+    const r = await bff(page, "GET", BILL + "settings");
+    const row = (r.json?.settings || []).find(x => x.key === key);
+    return { status: r.status, row, twoPerson: !!r.json?.twoPerson };
+  };
+  const put = async v => {
+    const cur = await read();
+    if (cur.status !== 200 || !cur.row) return { status: cur.status, json: null };
+    const commandId = randomUUID();
+    return bff(page, "POST", BILL + "settings/" + key, { value: v, expectedVersion: Number(cur.row.version ?? 0), reason: "E2E synthetic both-ways check", commandId }, { "Idempotency-Key": commandId });
+  };
+  try {
+    const before = await read();
+    if (before.status !== 200 || !before.row) throw new Blocked(`${persona} cannot read M19 setting ${key} (${before.status})`);
+    if (before.twoPerson) throw new Blocked(`M19 settings need a second person here; ${key} not changed by the test`);
+    const original = before.row.value ?? "TRIAGE";
+    const r = await put(value);
+    if (![200, 201].includes(r.status)) throw new Blocked(`${persona} could not set ${key}=${value}: ${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+    const after = await read();
+    if (after.row?.value !== value) throw new Error(`${key} reads ${after.row?.value} after setting ${value}`);
+    return { cashierPage: page, async restore() {
+      try { const b = await put(original); return [200, 201].includes(b.status) ? null : `WARNING: M19 ${key} not restored (${b.status}); restore to ${original}`; }
+      catch (e) { return `WARNING: M19 ${key} not restored: ${e.message}`; }
+      finally { await ctx.close().catch(() => {}); } } };
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
+}
+// Clinical workflow rule (WorkflowRulesHttpHandler: POST {key, commandId, enabled, reasonCode, version}; clinical:workflow_rules, persona
+// "hospitaldirector" with MEDICURIA_SYNTHETIC_PILOT_ROLES=1).
+async function withWorkflowRule(browser, key, enabled) {
+  const persona = settingsKit.REOPEN_ADMIN;
+  const URL_ = "/api/hospital-settings/proxy/workflow-rules";
+  const { ctx, page } = await adminPage(browser, persona);
+  const read = async () => { const r = await bff(page, "GET", URL_); return { status: r.status, rule: (r.json?.rules || []).find(x => x.key === key) }; };
+  const put = async v => {
+    const cur = await read();
+    if (cur.status !== 200 || !cur.rule) return { status: cur.status, json: null };
+    const commandId = randomUUID();
+    return bff(page, "POST", URL_, { key, commandId, enabled: v, reasonCode: settingsKit.REASON, version: Number(cur.rule.version ?? 0) }, { "Idempotency-Key": commandId });
+  };
+  try {
+    const before = await read();
+    if (before.status !== 200 || !before.rule) throw new Blocked(`${persona} cannot read workflow rule ${key} (${before.status})`);
+    const original = before.rule.enabled === true;
+    const r = await put(enabled);
+    if (![200, 201].includes(r.status)) throw new Blocked(`${persona} could not set ${key}=${enabled}: ${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+    return { async restore() {
+      try { const b = await put(original); return [200, 201].includes(b.status) ? null : `WARNING: workflow rule ${key} not restored (${b.status}); restore to ${original}`; }
+      catch (e) { return `WARNING: workflow rule ${key} not restored: ${e.message}`; }
+      finally { await ctx.close().catch(() => {}); } } };
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
+}
+/** New walk-in, new SYNTHETIC patient, Confirm identity with visitType / paymentIntent (and a pay-later reason). Returns the run's state. */
+async function freshIdentified(page, lang, vp, tag, { visitType, paymentIntent, payLater }) {
+  const s = { vp, name: `SYNTHETIC-E2E ${tag} ${lang} ${vp} ${uniq}` };
+  const w = await addWalkIn(page, lang, s, s.name);
+  s.arrivalId = w.id;
+  await register(page, lang, s);
+  const pg = page.locator("[data-reception-identify-page]");
+  await pg.waitFor({ timeout: 15000 });
+  await pg.locator("[data-reception-service-point]").selectOption(s.pointId);
+  await pg.locator("[data-reception-visit-type]").selectOption(visitType);
+  await pg.locator("[data-reception-payment-intent]").selectOption(paymentIntent);
+  if (payLater) await pg.locator("[data-reception-pay-later]").fill(payLater);
+  const sent = awaitResponse(page, r => isPost(r, new RegExp(`/arrivals/${s.arrivalId}/identify$`)));
+  await pg.locator("[data-reception-send-queue]").click();
+  const r = await sent; if (!okStatus(r?.status())) throw new Error(`identify ${r?.status()}`);
+  return s;
+}
+const readArrivalApi = async (page, s) =>
+  ((await bff(page, "GET", "/api/clinical/triage/arrivals?pointId=" + s.pointId)).json?.arrivals || []).find(a => a.arrivalId === s.arrivalId) || null;
+/** Polls the cashier's consultation-fee worklist (BillingApi /worklists/consultation-fees, view PENDING) for a row of this visit ref. */
+async function feeRow(cashier, visitRef, seconds) {
+  for (let i = 0; i < seconds; i++) {
+    const r = await bff(cashier, "GET", BILL + "worklists/consultation-fees?view=PENDING&limit=200");
+    if (r.status === 200) { const row = (r.json?.items || []).find(x => x.visitRef === visitRef); if (row) return row; }
+    else if (![502, 503, 504].includes(r.status)) throw new Error(`consultation fee list answered ${r.status}`);
+    await sleep(1000);
+  }
+  return null;
+}
+async function stageText(page, lang, s) {
+  await openArrivals(page, lang);
+  const row = await findArrival(page, s);
+  return { row, stage: (await pref(row.locator("[data-reception-stage]"), row.locator(".pill")).innerText()).trim() };
+}
+// Drives the arrival through triage up to the payment check with a persona that cannot take money, so it stops where the gate holds it for
+// the cashier (or goes on when no payment is due). Nothing is bypassed: the refusal is the cashier route answering a non-cashier.
+const triageUntilCashier = (browser, s, personas = { cashier: "labtech" }) =>
+  releaseArrival({ browser, signIn, web: WEB, arrivalId: s.arrivalId, patientId: s.patientId, pointId: s.pointId, personas, timeoutMs: 60000 });
+
+// consultation_fee_charge_point (M19, registers/facility-settings.d/consultation-charge-point.json; ReceptionArrivalCharges.java).
+// RECEPTION: confirming identity creates the consultation fee keyed on the arrival id (visitRef = arrivalId) and the held visit shows
+// At cashier. TRIAGE (shipped): no fee at identify; the fee appears for the triage case once triage asks for payment.
+async function chargePoint(page, lang, vp, value) {
+  const t = T[lang];
+  const browser = page.context().browser();
+  const h = await withM19Setting(browser, "consultation_fee_charge_point", value);
+  try {
+    const s = await freshIdentified(page, lang, vp, "charge " + value.toLowerCase(), { visitType: "NEW_PROBLEM", paymentIntent: "SEND_TO_CASHIER" });
+    if (value === "RECEPTION") {
+      const fee = await feeRow(h.cashierPage, s.arrivalId, 60);
+      if (!fee) throw new Error("RECEPTION: no consultation fee with visitRef = arrival id in the cashier worklist after identify");
+      if (fee.state === "NOT_CONFIGURED") throw new Blocked(`RECEPTION: fee NOT_CONFIGURED (${fee.reason}): no price mapped for the reception source`);
+      const rel = await triageUntilCashier(browser, s);
+      const { stage } = await stageText(page, lang, s);
+      if (stage !== t.chips[2]) throw new Error(`RECEPTION: stage "${stage}", expected ${t.chips[2]} (release: ${rel.blockedReason || "released"})`);
+    } else {
+      if (await feeRow(h.cashierPage, s.arrivalId, 20)) throw new Error("TRIAGE: a consultation fee was created at identify (visitRef = arrival id)");
+      const rel = await releaseArrival({ browser, signIn, web: WEB, arrivalId: s.arrivalId, patientId: s.patientId, pointId: s.pointId, timeoutMs: 90000 });
+      if (!rel.caseId) throw new Error(`TRIAGE: no triage case opened: ${rel.blockedReason}`);
+      const collected = rel.steps.some(x => x.step === "cashier-collect" && x.status === "PASS");
+      if (!collected) {
+        if (rel.released) throw new NotVerified("TRIAGE: visit queued without a payment step (triage.payment_before_consultation off?); fee after triage not observed");
+        throw new Error(`TRIAGE: fee for triage case ${rel.caseId} not taken after triage: ${rel.blockedReason}`);
+      }
+    }
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+}
+
+// reception.emergency_visit_bypasses_payment (registers/facility-settings.d/reception-emergency.json; V1152 stamp on the arrival).
+// ON: EMERGENCY + Emergency pay later + reason -> paymentDeferred, triage still required, reaches the queue without the cashier and shows
+// "Pay later (emergency)". OFF: the same visit is held At cashier after triage.
+async function emergencyPayLater(page, lang, vp, on) {
+  const t = T[lang];
+  const words = lang === "fr" ? "Payer plus tard (urgence)" : "Pay later (emergency)";
+  const browser = page.context().browser();
+  const h = await withWorkflowRule(browser, "reception.emergency_visit_bypasses_payment", on);
+  try {
+    const s = await freshIdentified(page, lang, vp, "emergency " + (on ? "on" : "off"),
+      { visitType: "EMERGENCY", paymentIntent: "EMERGENCY_PAY_LATER", payLater: "SYNTHETIC no money on arrival" });
+    const first = await readArrivalApi(page, s);
+    if (!first) throw new Error("identified arrival not in the arrivals read");
+    if (first.paymentDeferred !== on) throw new Error(`paymentDeferred=${first.paymentDeferred} with the rule ${on ? "ON" : "OFF"}`);
+    if (first.admission === "QUEUED" || first.queueState) throw new Error(`queued before triage (admission=${first.admission}, queueState=${first.queueState})`);
+    const rel = await triageUntilCashier(browser, s);
+    const { row, stage } = await stageText(page, lang, s);
+    if (on) {
+      if (!rel.released) throw new Error(`ON: emergency pay-later did not reach the queue: ${rel.blockedReason}`);
+      if (rel.steps.some(x => x.step.startsWith("cashier"))) throw new Error("ON: the visit went to the cashier");
+      if (stage === t.chips[2]) throw new Error("ON: row shows At cashier");
+      await row.click().catch(() => {});
+      await page.waitForTimeout(800);
+      const text = await page.locator("main").innerText();
+      if (!text.includes(words)) throw new NotVerified(`ON: queued and paymentDeferred=true, but "${words}" is not shown (stage "${stage}")`);
+    } else {
+      if (rel.released) throw new Error("OFF: emergency pay-later reached the queue without the cashier");
+      if (stage !== t.chips[2]) throw new Error(`OFF: stage "${stage}", expected ${t.chips[2]} (release: ${rel.blockedReason})`);
+    }
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+}
+
 async function journey(page, lang, vp) {
   const screen = `reception-arrivals-${vp}`;
   const s = { vp, name: `SYNTHETIC-E2E walkin ${lang} ${vp} ${uniq}` };
@@ -503,6 +674,11 @@ async function journey(page, lang, vp) {
   await step(page, lang, screen, "print-arrivals-register-release", () => printRegister(page, lang));
   for (const v of ["ON", "OFF"]) await step(page, lang, screen, "setting-unsaved-warning-" + v.toLowerCase(), () => unsavedGuard(page, lang, v));
   for (const v of ["en", "fr"]) await step(page, lang, screen, "setting-registration-language-" + v, () => registrationLanguage(page, lang, v));
+  // Two both-ways settings that each need fresh identified arrivals: run once per language, at desktop width.
+  if (vp === "desktop") {
+    for (const v of ["RECEPTION", "TRIAGE"]) await step(page, lang, screen, "setting-charge-point-both-ways-" + v.toLowerCase(), () => chargePoint(page, lang, vp, v));
+    for (const v of [true, false]) await step(page, lang, screen, "setting-emergency-pay-later-both-ways-" + (v ? "on" : "off"), () => emergencyPayLater(page, lang, vp, v));
+  }
   await step(page, lang, screen, "offline-connection-chip", () => offlineChip(page, lang));
   await step(page, lang, screen, "no-horizontal-overflow", () => noOverflow(page));
   await step(page, lang, screen, "wrong-role-refused", () => wrongRole(page, lang, s));
@@ -511,6 +687,8 @@ async function journey(page, lang, vp) {
 drawnNav.run({
   module: "RECEPTION", out: "e2e-reception-arrivals-results", failOnBlocked: true,
   api: "/api/clinical/triage/arrivals", deniedPersona: "labtech",
+  // The arrivals BFF answers a session without facility:view as 404 not_found (lib/clinical-cell.mjs admission), never 403.
+  deniedStatuses: [401, 403, 404],
   roles: [{ role: "R08", persona: "registrar", items: ["Arrivals", "Register patient", "Patients"] /* "My work" is the menu home, not a drawn item; its tiles are walked above */ }],
   async extra({ browser, record: rec, OUT: out }) {
     report = rec; OUT = out;

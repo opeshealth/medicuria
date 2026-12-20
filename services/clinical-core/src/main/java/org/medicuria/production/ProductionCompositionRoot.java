@@ -306,7 +306,11 @@ public final class ProductionCompositionRoot {
   // The waiting-room display counts its "Earlier · Déjà appelés" numbers (V1154) from midnight in the hospital's zone.
   queueCalls.inZone(facilityZone::of);
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,evidence,triageGate,
-    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock);
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
+    // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
+    .withPaymentClearance(payment);
+  // Reception's "Today's queue" (drawing 4): numbers, call facts and payment stage only, behind consultation:arrival; acts through the same queue store.
+  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->()->scoped.open(a),eligibility::store,facilityZone,clock);
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
@@ -435,6 +439,7 @@ public final class ProductionCompositionRoot {
     route("triage-consultation-patients",u->org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(u.getRawPath()),consultationPatients),
     route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
     route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
+    route("triage-reception-queue",u->org.medicuria.triage.ReceptionQueueHttpHandler.handles(u.getRawPath()),receptionQueue),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
     route("triage-commands",u->TriageCommandHttpHandler.route(u)!=null,triageCommands),

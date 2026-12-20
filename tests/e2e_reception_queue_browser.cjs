@@ -148,8 +148,8 @@ async function ensurePlaces(page) {
   if (![200, 201].includes(w.status)) throw new Blocked(`could not set reception places as facilityadmin (${w.status})`);
   return "set";
 }
-// A synthetic patient with a booked appointment tomorrow: registrar registers, scheduler makes a resource, registrar publishes a
-// slot and books it through the drawn forms (the booking needs the desk's identity proof, which only the form makes).
+// A synthetic patient with a booked appointment tomorrow: registrar registers, scheduler makes a resource, scheduler publishes a
+// slot (API), registrar books it through the drawn form (the booking needs the desk's identity proof, which only the form makes).
 async function ensureAppointment(page, lang, s) {
   const t = AP[lang];
   await signIn(page, "registrar");
@@ -164,19 +164,12 @@ async function ensureAppointment(page, lang, s) {
   const res = await bffPost(page, "/api/scheduling/proxy/resources", { resourceCode: code, resourceType: "CLINIC" }, newUuid());
   if (![200, 201].includes(res.status) || !res.json?.id) throw new Blocked(`resource ${res.status}`);
   const day = facilityDate(2);
+  // The scheduler publishes the slot, not the registrar: publishing needs m02:slot_publish, which the receptionist persona does not hold
+  // (secrets.sh, pilot-roles.catalog), so the Reception "Publish slot" form is not this setup's path. 09:00 at the hospital is 08:00 UTC
+  // (Africa/Douala is UTC+1 all year, no daylight saving), the time the booking form below asks for.
+  const slot = await bffPost(page, "/api/scheduling/proxy/slots", { resourceId: res.json.id, startsAt: `${day}T08:00:00.000Z`, endsAt: `${day}T08:30:00.000Z` }, newUuid());
+  if (![200, 201].includes(slot.status)) throw new Blocked(`slot publish ${slot.status}`);
   await signIn(page, "registrar");
-  await page.goto(WEB + desk("appointments"), { waitUntil: "domcontentloaded" });
-  await setLang(page, lang);
-  await page.locator("main [role=tablist] [role=tab]", { hasText: t.slots }).first().click();
-  await page.locator('[data-reception-form-open="slotadd"]').click();
-  const sf = page.locator('[data-reception-form="slotadd"]');
-  await sf.getByLabel(t.service, { exact: true }).selectOption(res.json.id);
-  await sf.getByLabel(t.date, { exact: true }).fill(day);
-  await sf.locator('input[type="time"]').nth(0).fill("09:00");
-  await sf.locator('input[type="time"]').nth(1).fill("09:30");
-  const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
-  await sf.locator("[data-reception-run]").click();
-  const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Blocked(`slot publish ${pr?.status()}`);
   await page.goto(WEB + desk("appointments") + "&book=" + encodeURIComponent(s.patient), { waitUntil: "domcontentloaded" });
   await setLang(page, lang);
   const f = page.locator('[data-reception-form="book"]');
@@ -429,7 +422,8 @@ async function callNext(page, lang, s) {
   s.calledNumber = ((await call.locator("xpath=ancestor::tr[1]").locator("td").first().textContent()) || "").trim().match(/\d+/)?.[0];
   if (s.queueNumber) s.calledNumber = String(s.queueNumber);
   const before = sql(CLIN, `SELECT count(*) FROM consultation_arrivals a WHERE a.point_id='${s.pointId}'`);
-  const resp = awaitResponse(page, r => r.request().method() === "POST" && /queue|call/i.test(new URL(r.url()).pathname));
+  // The desk calls through the front-desk queue (consultation:arrival), never the clinical queue route.
+  const resp = awaitResponse(page, r => r.request().method() === "POST" && /\/api\/clinical\/triage\/arrivals\/queue\/[^/]+$/.test(new URL(r.url()).pathname));
   await call.click();
   const r = await resp; if (!r || r.status() >= 300) throw new Error(`Call answered ${r?.status()}`);
   // Retry of the same Call is answered without a second arrival.
@@ -455,6 +449,47 @@ async function waitingScreen(page, lang, s) {
   const b = (await voice.textContent()).trim();
   if (a === b) throw new Error("voice toggle did not switch EN/FR");
   await voice.click();
+}
+
+// Waiting-room "Earlier · Déjà appelés" count (facility setting m03.queueDisplay.earlierCount, V1154): set as a persona with
+// consultation:manage (orgeditor, clinical roster grant 90 in init/secrets.sh) through the BFF; the point's waiting-room screen
+// (/queue-display?point=) then lists at most that many numbers, and a dash when it is 0. The original value is restored in finally.
+async function earlierCountSetting(page, lang) {
+  const URL_ = "/api/clinical/triage/queue-calls/display-settings";
+  const pointId = sql(CLIN, "SELECT point_id FROM consultation_points WHERE active ORDER BY created_at LIMIT 1");
+  if (!pointId) throw new Blocked("no active consultation point to show a waiting-room screen for");
+  await signIn(page, "orgeditor");
+  const cur = await bffGet(page, URL_);
+  if (cur.status !== 200 || !Number.isInteger(cur.json?.earlierCount)) throw new Blocked(`display settings unreadable as orgeditor (${cur.status})`);
+  const original = cur.json.earlierCount;
+  let version = cur.json.version;
+  const put = async n => {
+    const id = newUuid();
+    const w = await bffPost(page, URL_, { commandId: id, expectedVersion: version, earlierCount: n, reasonCode: "CORRECTION" }, id);
+    if (w.status !== 200 || w.json?.earlierCount !== n) throw new Error(`display setting ${n} answered ${w.status}`);
+    version = w.json.version;
+    const back = await bffGet(page, URL_);
+    if (back.json?.earlierCount !== n) throw new Error(`display setting read back ${back.json?.earlierCount}, expected ${n}`);
+  };
+  const shown = async () => {
+    await page.goto(WEB + "/queue-display?point=" + pointId + "&lang=" + lang, { waitUntil: "domcontentloaded" });
+    const line = page.locator("#qd-earlier").locator("xpath=..");
+    await line.waitFor({ timeout: 15000 }).catch(() => { throw new Error('the waiting-room screen has no "Earlier" line (#qd-earlier)'); });
+    const want = lang === "fr" ? "Déjà appelés" : "Earlier";
+    if (!((await line.textContent()) || "").includes(want)) throw new Error(`"Earlier" line is not worded "${want}"`);
+    return { numbers: await line.locator("ul li").count(), dash: (await line.locator("p").count()) > 0 && ((await line.locator("p").textContent()) || "").includes("—") };
+  };
+  try {
+    await put(2);
+    const a = await shown();
+    if (a.numbers > 2) throw new Error(`earlierCount 2 but the screen lists ${a.numbers} earlier numbers`);
+    await put(0);
+    const b = await shown();
+    if (b.numbers !== 0 || !b.dash) throw new Error(`earlierCount 0 but the screen lists ${b.numbers} numbers${b.dash ? "" : " and no dash"}`);
+  } finally {
+    await put(original).catch(e => record(lang, "reception-settings", "restore-earlier-count", "BROKEN", String(e.message).slice(0, 300)));
+    await signIn(page, "registrar").catch(() => {});
+  }
 }
 
 // ---- Patients and documents ------------------------------------------------------------------------------------------------------
@@ -528,6 +563,7 @@ async function journey(browser, page, lang, vp) {
   await step(page, lang, screen, "queue-call-next", () => callNext(page, lang, s));
   await step(page, lang, screen, "queue-print-release", () => printQueue(page, lang));
   await step(page, lang, screen, "waiting-room-screen", () => waitingScreen(page, lang, s));
+  await step(page, lang, screen, "setting-earlier-count-both-ways", () => earlierCountSetting(page, lang));
   await step(page, lang, screen, "patients-list", () => patientsList(page, lang));
   await step(page, lang, screen, "documents-print-release", () => documents(page, lang, s));
   await step(page, lang, screen, "no-horizontal-overflow", async () => {
@@ -540,6 +576,8 @@ async function journey(browser, page, lang, vp) {
 drawnNav.run({
   module: "M03-reception-queue", out: "e2e-reception-queue-results", failOnBlocked: true,
   api: "/api/clinical/triage/consultation/points", deniedPersona: "dietitian",
+  // The clinical-cell BFF answers a session without facility:view as 404 not_found (lib/clinical-cell.mjs admission), never 403.
+  deniedStatuses: [401, 403, 404],
   roles: [{ role: "R08", persona: "registrar", items: ["Today's queue", "Waiting room screen", "Check-in points", "Patients", "Patient documents"], screens: true }],
   async extra({ browser, record: rec, OUT: out }) {
     report = rec; OUT = out;
