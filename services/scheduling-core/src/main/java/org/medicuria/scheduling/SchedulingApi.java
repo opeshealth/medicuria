@@ -124,8 +124,10 @@ public class SchedulingApi {
  @GetMapping("/{collection}/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,@PathVariable String collection,
    @RequestParam(defaultValue="25") int limit,@RequestParam(required=false) String after,
-   @RequestParam(required=false) java.time.Instant from,@RequestParam(required=false) java.time.Instant to){
-  var body=from==null&&to==null?store.page(a(jwt),collection,limit,after):store.appointmentRange(a(jwt),collection,from,to,limit,after);
+   @RequestParam(required=false) java.time.Instant from,@RequestParam(required=false) java.time.Instant to,
+   @RequestParam(required=false) UUID patient){
+  // patient (appointments only, m02:read_patient): one patient's appointments, past and future; combines with from/to.
+  var body=from==null&&to==null?store.page(a(jwt),collection,limit,after,patient):store.appointmentRange(a(jwt),collection,from,to,limit,after,patient);
   return ResponseEntity.ok().header("Cache-Control","no-store").body(body);
  }
  @PostMapping("/resources")

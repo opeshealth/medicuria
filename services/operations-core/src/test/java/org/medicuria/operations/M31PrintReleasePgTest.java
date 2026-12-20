@@ -68,4 +68,19 @@ final class M31PrintReleasePgTest {
   assertTrue(s.history(as(clerk,UUID.randomUUID()),"LAB_REPORT",ref).isEmpty(),"row-level security");
   assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"lab report","x y",1L,null,null,null))));
  }
+ /** V1274: the desk records language and paper; they are kept, read back, part of the retry fingerprint and limited to the known lists. */
+ @Test void languageAndPaperAreRecordedAndChecked(){
+  pgOnly();var s=store();var a=as(clerk,fac);String ref="patient:"+UUID.randomUUID();UUID cmd=UUID.randomUUID();
+  var r=s.release(a,new PrintReleaseStore.NewRelease(cmd,"VISIT_RECEIPT",ref,1L,null,null,null,"fr","THERMAL_80"));
+  assertEquals("fr",r.language());assertEquals("THERMAL_80",r.paper());
+  assertEquals("fr",s.history(a,"VISIT_RECEIPT",ref).getFirst().language());
+  var again=s.release(a,new PrintReleaseStore.NewRelease(cmd,"VISIT_RECEIPT",ref,1L,null,null,null,"fr","THERMAL_80"));
+  assertTrue(again.replayed());assertEquals(r.releaseId(),again.releaseId());
+  assertEquals("idempotency_collision",code(()->s.release(a,new PrintReleaseStore.NewRelease(cmd,"VISIT_RECEIPT",ref,1L,null,null,null,"en","THERMAL_80"))));
+  assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,"de",null))));
+  assertEquals("invalid_print_release",code(()->s.release(a,new PrintReleaseStore.NewRelease(UUID.randomUUID(),"VISIT_RECEIPT",ref,1L,null,null,null,null,"ROLL"))));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m31_print_releases SET paper='A4' WHERE release_id=?",r.releaseId()),"append-only");
+  var old=s.release(a,req(UUID.randomUUID(),"RX-"+UUID.randomUUID(),"v960"));
+  assertNull(old.language());assertNull(old.paper());
+ }
 }

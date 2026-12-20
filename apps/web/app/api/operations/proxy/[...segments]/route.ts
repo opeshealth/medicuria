@@ -524,6 +524,18 @@ extraQuery.push({test:p=>m22Forms.test(p),keys:["kind","page","state"],validate:
 extraPost.push(/^connectors\/M37\/role-routes\/(?:reject|retire)$/,new RegExp("^connectors/M37/"+uuid+"/told-another-way$"));
 extraGet.push(/^connectors\/M37\/told-another-way$/);
 // ===== proxy slot M37 drawing 15 route decisions end =====
+// ===== proxy slot reception print record and M37 sent begin =====
+// Reception: read the messages this user sent (M37 sent; limit, beforeAt, beforeId).
+extraGet.push(/^connectors\/M37\/sent$/);
+extraLimited.push(/^connectors\/M37\/sent$/);
+// Paging of the sent list: beforeAt (an instant) and beforeId (a uuid), both checked before they are passed on.
+extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],validate:(sp,url)=>{
+ for(const [k,re] of [["beforeAt",/^\d{4}-\d{2}-\d{2}T[0-9:.]{5,18}(?:Z|[+-]\d{2}:\d{2})$/],["beforeId",/^[0-9a-fA-F-]{36}$/]] as const){
+  const v=sp.get(k);if(v!==null){if(!re.test(v))return "invalid_filter";url.searchParams.set(k,v);}
+ }
+ return null;
+}});
+// ===== proxy slot reception print record and M37 sent end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

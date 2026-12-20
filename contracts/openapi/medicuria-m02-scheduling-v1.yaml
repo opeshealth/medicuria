@@ -35,6 +35,7 @@ components:
         resourceType: {type: string, enum: [CLINIC, ROOM, PROVIDER, EQUIPMENT, IMAGING]}
         rosterRequired: {type: boolean, description: 'When true the resource is bookable only under an unrevoked roster shift (fail closed).'}
         requiredQualification: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'Implies rosterRequired; the covering shift must list this qualification.'}
+        location: {type: string, minLength: 1, maxLength: 120, description: 'Optional place shown to reception and patients (building, floor, room). Returned as location on appointment reads.'}
     Slot:
       type: object
       required: [resourceId, startsAt, endsAt]
@@ -55,6 +56,7 @@ components:
           items: {type: string, format: uuid}
           description: Co-booked slots on other resources (room, ward, equipment); each must cover the primary slot window. All are held atomically.
         proxyRef: {type: string, format: uuid, description: 'Booking on behalf of a patient requires proxy consent from M18; refused (503 proxy_consent_unavailable) until connected.'}
+        reason: {type: string, minLength: 2, maxLength: 500, description: 'Optional free-text reason for the visit, as told to reception. Not a diagnosis. Returned as reason only with m02:read_patient.'}
     Wait:
       type: object
       required: [patientRef, proofId, resourceId]
@@ -245,9 +247,14 @@ paths:
           required: false
           description: Appointments only. Exclusive end of the slot-start window; required with from.
           schema: {type: string, format: date-time}
+        - name: patient
+          in: query
+          required: false
+          description: Appointments only. Restricts the page (or the from/to window) to one patient reference; past and future appointments are both returned. Needs m02:read_patient.
+          schema: {type: string, format: uuid}
       responses:
         '200':
-          description: Authorized scoped page with optional nextCursor; a from/to appointment window also returns total (all rows in the window). Appointment rows also carry their slot's starts_at and ends_at and the booked resource's resource_id and resource_code; patient_ref only with m02:read_patient.
+          description: Authorized scoped page with optional nextCursor; a from/to appointment window also returns total (all rows in the window). Appointment rows also carry their slot's starts_at and ends_at, the booked resource's resource_id, resource_code and location (resource place, may be null), reason (only with m02:read_patient, may be null) and reminderState (NONE or REQUESTED); patient_ref only with m02:read_patient. Slot rows also carry practitionerId (staff reference of the covering roster shift, else of the active staff-resource mapping; may be null).
           content:
             application/json:
               schema:
@@ -643,7 +650,7 @@ paths:
           schema: {type: string, format: uuid}
       responses:
         '200':
-          description: appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode, resourceType, closureReasonCode when cancelled or no-show; patientRef only with m02:read_patient
+          description: appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode, resourceType, location (may be null), reminderState (NONE or REQUESTED), closureReasonCode when cancelled or no-show; patientRef and reason (may be null) only with m02:read_patient
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '404': {description: Not found in this cell and facility}

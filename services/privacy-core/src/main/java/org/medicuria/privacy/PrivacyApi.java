@@ -27,8 +27,10 @@ public class PrivacyApi {
  @GetMapping("/directives")
  public ResponseEntity<List<Map<String,Object>>> directives(@AuthenticationPrincipal Jwt jwt,
        @RequestParam(defaultValue="25")int limit,
-       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
-  return ok(store.listing(actor(jwt),"directives",limit,offset,status));
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status,
+       // Optional patient filter: only this subject's directives, filtered in SQL (no browser-side filtering).
+       @RequestParam(required=false)java.util.UUID subjectRef){
+  return ok(store.directivesForSubject(actor(jwt),subjectRef,limit,offset,status));
  }
  @PostMapping("/directives")
  public ResponseEntity<Object> newDirective(@AuthenticationPrincipal Jwt jwt,

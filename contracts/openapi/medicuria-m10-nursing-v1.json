@@ -2550,6 +2550,92 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/tasks/{taskId}/reopen": {
+   "post": {
+    "operationId": "reopenNursingTask",
+    "summary": "Reopen a PERFORMED task (back to ASSIGNED) with a required reason",
+    "x-kind": "task.reopen",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S",
+          "description": "Why the task is reopened (required, not blank)."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or task_state (the task is not PERFORMED)"
+     },
+     "422": {
+      "description": "Validation refused (invalid_reason: missing, blank or over 500 characters)"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    },
+    "description": "V1147. Moves a PERFORMED task back to ASSIGNED for the same nurse and clears the recorded outcome; the PERFORMED event stays on the append-only ledger and a REOPENED event carrying the reason is added, with an outbox row (nursing_task.reopened), in the same transaction. Allowed to the nurse who recorded the outcome (nursing_task:perform) or a holder of nursing_task:cancel. Any other state, including REVIEWED (verified), is refused with 409 task_state. Idempotent on commandId."
+   }
+  },
   "/api/v1/clinical/nursing/encounters/{encounterId}/handovers": {
    "get": {
     "operationId": "listEncounterHandovers",

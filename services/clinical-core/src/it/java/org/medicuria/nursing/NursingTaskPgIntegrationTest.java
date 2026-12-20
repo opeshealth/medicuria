@@ -71,6 +71,36 @@ final class NursingTaskPgIntegrationTest {
   assertEquals(second.shiftId().toString(),f.str("SELECT shift_id FROM nursing_task_events WHERE command_id=?",command));
   assertEquals(1,f.count("SELECT count(*) FROM nursing_task_events WHERE command_id=?",command));
  }
+ /** V1147 reopen: PERFORMED -> ASSIGNED with a required reason, idempotent, ledgered and outboxed; other states and verified tasks refused. */
+ @Test void performedTaskReopensWithReasonAndOnlyFromPerformed()throws Exception{
+  var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var checker=f.who();
+  f.activate("T-PLAIN",60,false,false,null);f.activate("T-VERIFY",60,false,true,null);
+  f.shifts.put(nurse.actorId());f.shifts.put(checker.actorId());
+  var tl=f.tasks(lead);var tn=f.tasks(nurse);
+  var t=tl.create(lead,UUID.randomUUID(),make(f,st,"T-PLAIN",3600),f.now);
+  var as=tl.assign(lead,UUID.randomUUID(),t.taskId(),nurse.actorId(),t.version(),f.now);
+  // an open task cannot be reopened
+  refused("task_state",()->tn.reopen(nurse,UUID.randomUUID(),t.taskId(),as.version(),"ticked by mistake",f.now));
+  var pf=tn.perform(nurse,UUID.randomUUID(),t.taskId(),as.version(),"synthetic outcome",f.now);
+  // the reason is required and not blank
+  refused("invalid_reason",()->tn.reopen(nurse,UUID.randomUUID(),t.taskId(),pf.version(),"   ",f.now));
+  refused("invalid_reason",()->tn.reopen(nurse,UUID.randomUUID(),t.taskId(),pf.version(),null,f.now));
+  refused("version_conflict",()->tn.reopen(nurse,UUID.randomUUID(),t.taskId(),pf.version()+5,"ticked by mistake",f.now));
+  UUID rc=UUID.randomUUID();
+  var ro=tn.reopen(nurse,rc,t.taskId(),pf.version(),"ticked by mistake",f.now);
+  assertEquals("ASSIGNED",ro.status());assertEquals(pf.version()+1,ro.version());
+  assertTrue(tn.reopen(nurse,rc,t.taskId(),pf.version(),"ticked by mistake",f.now).replayed(),"a retried reopen makes no duplicate");
+  assertEquals(1,f.count("SELECT count(*) FROM nursing_task_events WHERE command_id=? AND event_type='REOPENED' AND note='ticked by mistake'",rc));
+  assertEquals(1,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='PERFORMED'",t.taskId()),"the earlier outcome stays on the ledger");
+  assertEquals("ASSIGNED",f.str("SELECT status FROM nursing_tasks WHERE task_id=?",t.taskId()));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.reopened'",t.taskId()));
+  // the reopened task can be performed again
+  assertEquals("PERFORMED",tn.perform(nurse,UUID.randomUUID(),t.taskId(),ro.version(),null,f.now).status());
+  // a verified (REVIEWED) task is final
+  var v=tl.create(lead,UUID.randomUUID(),make(f,st,"T-VERIFY",3600),f.now);var va=tl.assign(lead,UUID.randomUUID(),v.taskId(),nurse.actorId(),v.version(),f.now);
+  var vp=tn.perform(nurse,UUID.randomUUID(),v.taskId(),va.version(),null,f.now);var vv=f.tasks(checker).verify(checker,UUID.randomUUID(),v.taskId(),vp.version(),f.now);
+  refused("task_state",()->tn.reopen(nurse,UUID.randomUUID(),v.taskId(),vv.version(),"too late",f.now));
+ }
  @Test void taskLifecycleAssignmentShiftAndOutcomeByTheAssigneeOnly()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var other=f.who();var checker=f.who();
   f.activate("T-VERIFY",60,false,true,null);f.activate("T-PLAIN",60,false,false,null);

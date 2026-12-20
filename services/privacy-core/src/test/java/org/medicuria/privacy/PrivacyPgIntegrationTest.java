@@ -306,6 +306,28 @@ class PrivacyPgIntegrationTest {
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
    "'medicuria_privacy_runtime','medicuria_privacy.authority_evidence','INSERT')",Boolean.class));
  }
+ /** subjectRef filter: only that patient's directives come back, filtered in SQL, still facility-scoped
+  * and still requiring m32:read. */
+ @Test void directiveListingFiltersBySubjectInsideScope(){
+  UUID otherSubject=UUID.randomUUID();
+  var start=Instant.now().minusSeconds(15);var end=Instant.now().plusSeconds(3600);
+  store.create(create,key(),new Directive(SUBJECT,"CARE","HOSPITAL","READ",start,end));
+  store.create(create,key(),new Directive(otherSubject,"CARE","HOSPITAL","READ",start,end));
+  store.create(create,key(),new Directive(otherSubject,"RESEARCH","HOSPITAL","READ",start,end));
+  assertEquals(3,store.directivesForSubject(read,null,20,0,null).size());
+  var mine=store.directivesForSubject(read,SUBJECT,20,0,null);
+  assertEquals(1,mine.size());
+  assertEquals(SUBJECT.toString(),String.valueOf(mine.get(0).get("subject_ref")));
+  assertEquals(2,store.directivesForSubject(read,otherSubject,20,0,null).size());
+  assertEquals(1,store.directivesForSubject(read,otherSubject,20,1,null).size());
+  assertTrue(store.directivesForSubject(read,otherSubject,20,0,"REVOKED").isEmpty());
+  var elsewhere=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m32:read"));
+  assertTrue(store.directivesForSubject(elsewhere,SUBJECT,20,0,null).isEmpty());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.directivesForSubject(create,SUBJECT,20,0,null)).code());
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->
+   store.directivesForSubject(read,SUBJECT,0,0,null)).code());
+ }
  @Test void disclosureAccountingIsSubjectScopedRedactedAuditedAndPaginated(){
   var granted=authorized();UUID consent=rid(granted);
   for(int i=0;i<3;i++){

@@ -9,7 +9,9 @@ import {uuidV4} from "../../lib/uuid.ts";
 import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
-export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null};
+export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
+ /** Optional: the printed language (a bilingual sheet sends its primary one) and paper (A4, A5, THERMAL_80). Sent only when given. */
+ language?:"en"|"fr";paper?:"A4"|"A5"|"THERMAL_80"};
 
 const CSRF="__Host-synq_ops_csrf=";
 function csrf():string{
@@ -23,7 +25,7 @@ export async function recordPrintRelease(req:PrintReleaseRequest,commandId:strin
   const r=await fetch("/api/operations/proxy/M31/print-releases",{method:"POST",credentials:"same-origin",cache:"no-store",
    headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":commandId,"x-synq-ops-csrf":csrf()},
    body:JSON.stringify({commandId,documentKind:req.documentKind,documentRef:req.documentRef,documentVersion:req.documentVersion??1,
-    documentTitle:req.documentTitle??null,purpose:req.purpose??null})});
+    documentTitle:req.documentTitle??null,purpose:req.purpose??null,...(req.language?{language:req.language}:{}),...(req.paper?{paper:req.paper}:{})})});
   if(!r.ok)return null;
   const d=await r.json() as Partial<PrintRelease>;
   return typeof d.copyNumber==="number"&&typeof d.verificationPath==="string"?d as PrintRelease:null;

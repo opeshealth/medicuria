@@ -32,13 +32,13 @@ public final class IncidentJdbc {
  /** Technical bound on device clock drift for occurredAt (not a hospital choice), as in the ward-round entries. */
  static final long CLOCK_DRIFT_SECONDS=120;
 
- public static final List<String> CATEGORIES=List.of("MEDICATION_ERROR","PATIENT_FALL","WRONG_PATIENT_OR_RECORD","NEEDLESTICK_INJURY","EQUIPMENT_FAILURE","MISSED_OR_DELAYED_CARE","VIOLENCE_OR_ABUSE","NEAR_MISS","OTHER");
+ public static final List<String> CATEGORIES=List.of("MEDICATION_ERROR","PATIENT_FALL","WRONG_PATIENT_OR_RECORD","NEEDLESTICK_INJURY","EQUIPMENT_FAILURE","MISSED_OR_DELAYED_CARE","VIOLENCE_OR_ABUSE","NEAR_MISS","PRIVACY_BREACH","OTHER"); // PRIVACY_BREACH: V1147
  public static final List<String> SEVERITIES=List.of("NO_HARM","MINOR","MODERATE","SEVERE","DEATH");
  private static final Map<String,String> CATEGORY_LABELS=Map.ofEntries(
   Map.entry("MEDICATION ERROR","MEDICATION_ERROR"),Map.entry("PATIENT FALL","PATIENT_FALL"),
   Map.entry("WRONG PATIENT OR RECORD","WRONG_PATIENT_OR_RECORD"),Map.entry("NEEDLESTICK INJURY","NEEDLESTICK_INJURY"),
   Map.entry("EQUIPMENT FAILURE","EQUIPMENT_FAILURE"),Map.entry("MISSED OR DELAYED CARE","MISSED_OR_DELAYED_CARE"),
-  Map.entry("VIOLENCE OR ABUSE","VIOLENCE_OR_ABUSE"),Map.entry("NEAR MISS","NEAR_MISS"),Map.entry("OTHER","OTHER"));
+  Map.entry("VIOLENCE OR ABUSE","VIOLENCE_OR_ABUSE"),Map.entry("NEAR MISS","NEAR_MISS"),Map.entry("PRIVACY BREACH","PRIVACY_BREACH"),Map.entry("PRIVACY","PRIVACY_BREACH"),Map.entry("OTHER","OTHER"));
  private static final Map<String,String> SEVERITY_LABELS=Map.ofEntries(
   Map.entry("NO HARM","NO_HARM"),Map.entry("MINOR","MINOR"),Map.entry("MODERATE","MODERATE"),
   Map.entry("SEVERE","SEVERE"),Map.entry("DEATH","DEATH"));

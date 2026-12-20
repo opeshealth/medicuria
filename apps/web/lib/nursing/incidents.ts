@@ -7,7 +7,7 @@
  * reported as failed, never as an empty list. Categories and severities are the drawn sets
  * (3-nurse.html "<INC>"); the hospital can rename them through its incident settings, the codes stay.
  */
-export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"OTHER";
+export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"PRIVACY_BREACH"|"OTHER";
 export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
 export type IncidentScope="open"|"mine"|"closed";
 export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null;
@@ -28,6 +28,8 @@ export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;
  {code:"MISSED_OR_DELAYED_CARE",en:"Missed or delayed care",fr:"Soin manqué ou retardé"},
  {code:"VIOLENCE_OR_ABUSE",en:"Violence or abuse",fr:"Violence ou mauvais traitements"},
  {code:"NEAR_MISS",en:"Near miss",fr:"Presque-accident"},
+ // Privacy breach: its own category on the server (reception incidents), no longer OTHER with a prefix.
+ {code:"PRIVACY_BREACH",en:"Privacy breach",fr:"Atteinte à la confidentialité"},
  {code:"OTHER",en:"Other",fr:"Autre"},
 ];
 export const INCIDENT_SEVERITIES:ReadonlyArray<{code:IncidentSeverity;en:string;fr:string}>=[

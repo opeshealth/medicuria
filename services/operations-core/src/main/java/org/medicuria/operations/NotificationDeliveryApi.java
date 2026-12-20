@@ -57,6 +57,11 @@ public final class NotificationDeliveryApi {
  public List<Map<String,Object>> inbox(@RequestParam(required=false)String beforeAt,@RequestParam(required=false)UUID beforeId,
   @RequestParam(defaultValue="50")int limit,@RequestParam(required=false)UUID itemId,@AuthenticationPrincipal Jwt jwt){
   return service.inbox(actor(jwt),beforeAt,beforeId,limit,itemId);}
+ /** Messages the signed-in staff member sent, newest first; same cursor and item shape as the inbox (plus recipient_ref). */
+ @GetMapping("/api/v1/operations/connectors/M37/sent")
+ public List<Map<String,Object>> sent(@RequestParam(required=false)String beforeAt,@RequestParam(required=false)UUID beforeId,
+  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.sent(actor(jwt),beforeAt,beforeId,limit);}
  @GetMapping("/api/v1/operations/connectors/M37/{itemId}/attempts")
  public List<Map<String,Object>> attempts(@PathVariable UUID itemId,@RequestParam(defaultValue="50")int limit,
   @AuthenticationPrincipal Jwt jwt){return service.attempts(actor(jwt),itemId,limit);}

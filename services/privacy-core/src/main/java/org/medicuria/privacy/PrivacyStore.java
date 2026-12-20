@@ -473,6 +473,25 @@ public class PrivacyStore {
      "AND status=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
      actor.cell(),actor.facility(),status,limit,offset));
  }
+ /** Directive listing narrowed to one patient (subjectRef), so callers such as Reception never
+  * fetch other patients' directives and filter them in the browser. The subject filter is applied
+  * in SQL, inside the same cell/facility scope (and row-level security via scoped()), and uses
+  * the existing index m32_directive_subject (cell_id,facility_id,subject_ref,status,...).
+  * A null subject falls back to the plain scoped listing. */
+ public List<Map<String,Object>> directivesForSubject(Actor actor,UUID subject,int limit,int offset,String status){
+  if(subject==null)return listing(actor,"directives",limit,offset,status);
+  actor.require("m32:read");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
+  if(status!=null)code(status);
+  return scoped(actor,()->status==null
+   ?jdbc.queryForList("SELECT * FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? "+
+     "AND subject_ref=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     actor.cell(),actor.facility(),subject,limit,offset)
+   :jdbc.queryForList("SELECT * FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? "+
+     "AND subject_ref=? AND status=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     actor.cell(),actor.facility(),subject,status,limit,offset));
+ }
  /** Subject-facing accounting of disclosures. Redacted by construction: no actor identifiers,
   * directive linkage, free-text reasons or clinical content leave this method. The read itself is
   * written to the immutable audit trail in the same transaction. */

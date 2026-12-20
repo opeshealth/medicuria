@@ -275,6 +275,31 @@ public final class NursingTaskJdbc {
   });
  }
 
+ /**
+  * V1147 reopen: moves a PERFORMED task back to ASSIGNED (same nurse) so it shows as open again, e.g. ticked by mistake.
+  * Allowed for the nurse who recorded the outcome (nursing_task:perform) or a supervisor holding nursing_task:cancel.
+  * A REVIEWED (independently verified) task, or any other state, is refused with task_state (409). The reason (1-500 chars)
+  * is required and goes on the REOPENED ledger event; the earlier PERFORMED event stays on the append-only ledger.
+  * Idempotent on commandId like the sibling commands; audit event and outbox row are written in the same transaction.
+  */
+ public Result reopen(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reason,Instant now){
+  if(!has(a,"nursing_task:perform")&&!has(a,"nursing_task:cancel"))throw new Refused("permission_denied");
+  if(reason==null||reason.isBlank()||reason.strip().length()>500)throw new Refused("invalid_reason");
+  String why=reason.strip();
+  return NursingDb.tx(connections,c->{
+   T t=lock(c,taskId);
+   if(replayed(c,command,taskId,Set.of("REOPENED")))return now(c,taskId,true);
+   if(!"PERFORMED".equals(t.status()))throw new Refused("task_state");
+   // without the supervisor capability only the nurse who recorded the outcome may take it back
+   if(!has(a,"nursing_task:cancel")&&!a.actorId().equals(t.outcomeBy()))throw new Refused("permission_denied");
+   if(t.version()!=expectedVersion)throw new Refused("version_conflict");
+   bump(c,"status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL",expectedVersion,taskId);
+   eventNote(c,a,taskId,command,"REOPENED",now,null,null,null,why);
+   NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.reopened",command,authRef,null);
+   return new Result(taskId,"ASSIGNED",expectedVersion+1,false);
+  });
+ }
+
  public Result cancel(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reasonCode,Instant now){
   NursingDb.need(a,"nursing_task:cancel");NursingDb.reason(reasonCode);
   return NursingDb.tx(connections,c->{

@@ -84,7 +84,8 @@ const instantOk = (v: string) =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
 const rules: Record<string, Record<string, (v: string) => boolean>> = {
   list: {limit: limitOk},
-  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v)},
+  // patient: one patient's appointments (reception documents page, appointment slip); a UUID only. The server ignores it on other pages' tables.
+  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v), patient: (v) => re(UUID).test(v)},
   availability: {from: instantOk, to: instantOk, limit: limitOk},
   day: {from: instantOk, to: instantOk, limit: limitOk},
   roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},

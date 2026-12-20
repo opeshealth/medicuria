@@ -105,7 +105,14 @@ paths:
   /api/v1/privacy/directives:
     get:
       operationId: listDirectives
-      parameters: [{$ref: '#/components/parameters/Limit'}]
+      description: >
+        Scoped directive listing. Pass subjectRef to receive only one patient's directives;
+        the filter is applied in the database inside the caller's cell and facility scope.
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+        - {name: subjectRef, in: query, required: false, description: Patient subject reference; returns only that subject's directives, schema: {type: string, format: uuid}}
       responses: {'200': {description: Authorized scoped directives}}
     post:
       operationId: createDirective

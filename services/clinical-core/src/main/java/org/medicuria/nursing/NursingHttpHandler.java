@@ -38,7 +38,7 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/tasks-assigned-by-me","task.assignedByMe"),r("GET","/my-completed-tasks","task.completedByMe"),r("POST","/wards/("+U+")/tasks","task.createWard"),r("POST","/tasks/("+U+")/accept","task.accept"),
   r("POST","/encounters/("+U+")/tasks","task.create"),r("GET","/tasks/("+U+")","task.get"),r("POST","/tasks/escalation-sweep","task.sweep"),
   r("POST","/tasks/("+U+")/assign","task.assign"),r("POST","/tasks/("+U+")/perform","task.perform"),r("POST","/tasks/("+U+")/not-done","task.notDone"),
-  r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),r("GET","/tasks/("+U+")/comments","task.comments"),r("POST","/tasks/("+U+")/comments","task.addComment"),r("POST","/tasks/("+U+")/stop-repeating","task.stopRepeating"),
+  r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),r("POST","/tasks/("+U+")/reopen","task.reopen"),r("GET","/tasks/("+U+")/comments","task.comments"),r("POST","/tasks/("+U+")/comments","task.addComment"),r("POST","/tasks/("+U+")/stop-repeating","task.stopRepeating"),
   // V600 rounds, V601 effect check after a dose, V602 nurse death report
   r("POST","/tasks/("+U+")/skip-round","task.skipRound"),r("GET","/tasks/("+U+")/rounds","task.rounds"),
   r("GET","/doses/("+U+")/effect-checks","effect.list"),r("POST","/doses/("+U+")/effect-checks","effect.record"),r("POST","/death-reports","death.report"),
@@ -236,6 +236,9 @@ public final class NursingHttpHandler implements HttpHandler {
      case "task.cancel"->{
       allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
       send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).cancel(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reasonCode"),now),rid);}
+     case "task.reopen"->{ // V1147: PERFORMED -> ASSIGNED with a required reason
+      allow(body,Set.of("commandId","expectedVersion","reason"),Set.of());
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).reopen(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reason"),now),rid);}
      case "task.comments"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).comments(a,id)),rid);
      case "task.addComment"->{
       allow(body,Set.of("commandId","body"),Set.of());

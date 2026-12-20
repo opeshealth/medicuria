@@ -39,9 +39,10 @@
               "MISSED_OR_DELAYED_CARE",
               "VIOLENCE_OR_ABUSE",
               "NEAR_MISS",
+              "PRIVACY_BREACH",
               "OTHER"
             ],
-            "description": "The drawing's incident kinds (Medication error, Patient fall, Wrong patient or record, Needlestick injury, Equipment failure, Missed or delayed care, Violence or abuse, Near miss, Other). The display labels are also accepted and normalised to these codes."
+            "description": "The drawing's incident kinds (Medication error, Patient fall, Wrong patient or record, Needlestick injury, Equipment failure, Missed or delayed care, Violence or abuse, Near miss, Privacy breach, Other). The display labels are also accepted and normalised to these codes."
           },
           "severity": {
             "type": "string",

@@ -64,7 +64,9 @@ export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|nu
   if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
   if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
  }else if((COLLECTIONS as readonly string[]).includes(path)){
-  if(keys.some(k=>!["limit","offset","status"].includes(k)))return null;
+  // directives also take subjectRef (one patient's own directives, for the reception Consent cell); other collections do not.
+  if(keys.some(k=>!["limit","offset","status",...(path==="directives"?["subjectRef"]:[])].includes(k)))return null;
+  if(search.has("subjectRef")){const ref=search.get("subjectRef")!;if(!UUID.test(ref))return null;copy.set("subjectRef",ref);}
   if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
   if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
   if(search.has("status")){

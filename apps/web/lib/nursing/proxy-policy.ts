@@ -29,7 +29,7 @@ const GET_ROUTES=[
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
  "encounters/"+U+"/care-plans","care-plans/"+U+"/draft-revision","care-plans/"+U+"/publish","care-plans/"+U+"/revisions","care-plans/"+U+"/revisions/[1-9][0-9]{0,5}/decision","care-plans/"+U+"/close",
- "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|not-done|verify|cancel|comments|stop-repeating|skip-round)",
+ "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|accept|perform|reopen|not-done|verify|cancel|comments|stop-repeating|skip-round)",
  // V601 effect check after a dose; V602 a nurse reports a death to the doctor
  "doses/"+U+"/effect-checks","death-reports",
  // V496: a ward-level task directed by the head of department or an administrator

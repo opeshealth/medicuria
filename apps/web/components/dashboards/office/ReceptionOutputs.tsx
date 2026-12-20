@@ -4,7 +4,7 @@ import {Printer} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import {printSheet} from "../../nursing/NursePrintSheet";
-import {PrintPreview,workflowText} from "./ReceptionWorkflows";
+import {PrintPreview,workflowText,type PrintLang} from "./ReceptionWorkflows";
 
 /**
  * The reception drawing's printed lists and forms (arrivals register, queue ticket and list, appointment list, registration form, daily report,
@@ -25,17 +25,28 @@ export function downloadCsv(sheet:Sheet){
  const a=document.createElement("a");a.href=url;a.download=sheet.file+".csv";a.click();URL.revokeObjectURL(url);
 }
 
+/**
+ * The preview of one sheet. Language FR + EN prints the French sheet then the English one on the same paper run (one letterhead each).
+ * Every print is recorded as a RECEPTION_SHEET with the sheet's file name as its subject.
+ */
 export function SheetDialog({make,lang:first,paper,onClose}:{make:(lang:Lang)=>Sheet;lang:Lang;paper:Paper;onClose:()=>void}){
- const [lang,setLang]=useState<Lang>(first),ref=useRef<HTMLDivElement>(null);
- const sheet=make(lang),model=usePrintLetterhead(lang);
- return <PrintPreview title={sheet.title} paper={paper} t={workflowText(first)} onClose={onClose} language={{value:lang,set:setLang}}
-  onPrint={()=>printSheet(ref.current,sheet.title)} onExport={()=>downloadCsv(sheet)}>
-  <div ref={ref} data-reception-sheet=""><LetterheadStyles/><div className="mc-lh-paper">
+ const [lang,setLang]=useState<PrintLang>(first),ref=useRef<HTMLDivElement>(null);
+ const langs:Lang[]=lang==="both"?["fr","en"]:[lang];
+ const sheets=langs.map(l=>({l,sheet:make(l)}));
+ const title=sheets.map(x=>x.sheet.title).join(" / ");
+ return <PrintPreview title={title} paper={paper} t={workflowText(first)} onClose={onClose} language={{value:lang,set:setLang}}
+  onPrint={()=>printSheet(ref.current,title)} onExport={()=>downloadCsv(sheets[0].sheet)} record={{documentType:"RECEPTION_SHEET",}}>
+  <div ref={ref} data-reception-sheet="">{sheets.map(x=><OneSheet key={x.l} sheet={x.sheet} lang={x.l}/>)}</div>
+ </PrintPreview>;
+}
+/** One sheet on the hospital letterhead in one language. */
+function OneSheet({sheet,lang}:{sheet:Sheet;lang:Lang}){
+ const model=usePrintLetterhead(lang);
+ return <><LetterheadStyles/><div className="mc-lh-paper">
    <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={sheet.title} lang={lang}/>
    <table><thead><tr>{sheet.head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{sheet.rows.map((r,i)=><tr key={i}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>)}</tbody></table>
    <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
-  </div></div>
- </PrintPreview>;
+  </div></>;
 }
 /** A drawn print button and the preview it opens. */
 export function SheetButton({label,make,lang,paper="A4",icon:I=Printer,primary,disabled}:{label:string;make:(lang:Lang)=>Sheet;lang:Lang;paper?:Paper;icon?:LucideIcon;primary?:boolean;disabled?:boolean}){

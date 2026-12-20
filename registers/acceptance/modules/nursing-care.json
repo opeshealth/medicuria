@@ -465,6 +465,26 @@
    "sourceVerbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |",
    "specificationId": "M10-UX10",
    "sourceDerived": true
+  },
+  {
+   "id": "M10-TASK-REOPEN",
+   "type": "invariant",
+   "description": "A PERFORMED task can be reopened to ASSIGNED with a required reason (POST /api/v1/clinical/nursing/tasks/{taskId}/reopen, V1147); verified and other states refused; REOPENED ledger event and outbox row in the same transaction; idempotent on commandId",
+   "status": "unverified",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java#performedTaskReopensWithReasonAndOnlyFromPerformed"
+   ],
+   "source": "Reception dashboard fixes 2026-12-20"
+  },
+  {
+   "id": "M10-INCIDENT-PRIVACY",
+   "type": "invariant",
+   "description": "Incident category PRIVACY_BREACH accepted by the Java vocabulary, the contract and the incident_reports check constraint (V1147)",
+   "status": "unverified",
+   "evidence": [
+    "services/clinical-core/src/test/java/org/medicuria/incidents/IncidentCategoryTest.java"
+   ],
+   "source": "Reception dashboard fixes 2026-12-20"
   }
  ],
  "missingFullSpecExtraction": true,
@@ -522,6 +542,6 @@
   "2026-12-19 engineering only: drawing 14 ward pages: Stock requests list reads M22 department requests per request unit of the user (WardStock); Ward handover Accept wired to nursing handovers/{id}/acknowledge (server refuses the author) and Print enabled. tsc clean on these files; not checked in a browser.",
   "2026-12-19 engineering only (unverified): nurse Reports > Ward 'Fluids in, mL' reads facility fluid totals for the chosen day (beds proxy fluid-totals/<fromMs>/<toMs> -> clinical-core GET /api/v1/clinical/adt/fluid-balance/totals, contract medicuria-m04-adt-workflow-v1 1.1.0), four 6-hour blocks plus in/out/balance. tsc clean; not browser-tested.",
   "2026-12-19 engineering only, no requirement status changed (unverified): doctor parity 2-X029. The doctor pages/ReportsPage charts (most common diagnoses %, work by kind, patients seen this week) now read the existing GET my-work-totals (MyWorkTotalsJdbc, the caller's own work only); no new endpoint. Not verified in a signed-in browser.",
-    "2026-12-19 engineering only, no requirement status changed (unverified, M10 gate unchanged): incident follow-up (drawing 12-director Assign and Close incident). Contract medicuria-incidents-v1.json gains POST /api/v1/clinical/incidents/{id}/assign and /close. V1120 incident_follow_up_events + R1120 runtime scope: append-only, FORCE RLS, revision = incident version + 1 (stale refused), nothing after CLOSE, a CLOSE needs a note and is never by the reporter (guard and Java). Capability incident:manage (granted with incident:read_unit to the hospital director in the synthetic pilot catalog). Audit chain and outbox in the same transaction; commandId replays. The incident list returns version, assigneeId and the derived status (REPORTED, ASSIGNED, CLOSED). Not proven: Java not compiled, no PostgreSQL test, no browser."
-  ]
+  "2026-12-19 engineering only, no requirement status changed (unverified, M10 gate unchanged): incident follow-up (drawing 12-director Assign and Close incident). Contract medicuria-incidents-v1.json gains POST /api/v1/clinical/incidents/{id}/assign and /close. V1120 incident_follow_up_events + R1120 runtime scope: append-only, FORCE RLS, revision = incident version + 1 (stale refused), nothing after CLOSE, a CLOSE needs a note and is never by the reporter (guard and Java). Capability incident:manage (granted with incident:read_unit to the hospital director in the synthetic pilot catalog). Audit chain and outbox in the same transaction; commandId replays. The incident list returns version, assigneeId and the derived status (REPORTED, ASSIGNED, CLOSED). Not proven: Java not compiled, no PostgreSQL test, no browser."
+ ]
 }

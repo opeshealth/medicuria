@@ -191,3 +191,36 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,
    {panel(picked)}</aside>}
  </div>;
 }
+
+/* ---------------- Reception hospital settings (registers/facility-settings.d/reception.json) ---------------- */
+/** One pick-list entry: the stored code and its English and French words. */
+export type ReceptionOption={code:string;en:string;fr:string};
+export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[];departments:ReceptionOption[];registrationLanguage:"en"|"fr"};
+const opt=(code:string,en:string,fr:string):ReceptionOption=>({code,en,fr});
+/** The registered defaults, used until the registry serves reception-settings (and whenever it cannot be read). */
+export const RECEPTION_DEFAULTS:ReceptionSettings={
+ blocks:["A","B","C","D"].map(b=>opt(b,"Block "+b,"Bloc "+b)),
+ floors:[opt("Ground floor","Ground floor","Rez-de-chaussée"),opt("1st floor","1st floor","1er étage"),opt("2nd floor","2nd floor","2e étage"),opt("3rd floor","3rd floor","3e étage")],
+ departments:[opt("Outpatients","Outpatients","Consultations externes"),opt("Maternal and child health","Maternal and child health","Santé maternelle et infantile"),opt("Surgery","Surgery","Chirurgie"),
+  opt("Emergency","Emergency","Urgences"),opt("Laboratory","Laboratory","Laboratoire"),opt("Pharmacy","Pharmacy","Pharmacie")],
+ registrationLanguage:"fr"};
+/** A list value as the settings service sends it: "code|en|fr" lines, or {code,en,fr} objects. Anything else: null (keep the default). */
+function optionsOf(v:unknown):ReceptionOption[]|null{
+ if(!Array.isArray(v)||!v.length)return null;
+ const out=v.map(x=>{if(typeof x==="string"){const [c,e,f]=x.split("|");return c?opt(c.trim(),(e??c).trim(),(f??e??c).trim()):null;}
+  const o=x as {code?:unknown;en?:unknown;fr?:unknown};return typeof o?.code==="string"?opt(o.code,String(o.en??o.code),String(o.fr??o.en??o.code)):null;});
+ return out.every(Boolean)?out as ReceptionOption[]:null;
+}
+/** The hospital's reception settings (GET registry reception-settings), falling back to the registered defaults. */
+export function useReceptionSettings():ReceptionSettings{
+ const [s,setS]=useState<ReceptionSettings>(RECEPTION_DEFAULTS);
+ useEffect(()=>{let live=true;
+  void getJson<{settings?:{key:string;value:unknown}[]}>("/api/registry/proxy/reception-settings").then(r=>{
+   if(!live||!r.ok||!Array.isArray(r.data.settings))return;
+   const list=r.data.settings,val=(k:string)=>list.find(x=>x.key===k)?.value;
+   const lg=val("m01.reception.defaultRegistrationLanguage");
+   setS({blocks:optionsOf(val("m01.reception.pointBlocks"))??RECEPTION_DEFAULTS.blocks,floors:optionsOf(val("m01.reception.pointFloors"))??RECEPTION_DEFAULTS.floors,
+    departments:optionsOf(val("m01.reception.pointDepartments"))??RECEPTION_DEFAULTS.departments,registrationLanguage:lg==="en"||lg==="fr"?lg:RECEPTION_DEFAULTS.registrationLanguage});});
+  return()=>{live=false;};},[]);
+ return s;
+}

@@ -15,7 +15,8 @@ import {PatientPicker} from "../../shared-pickers/pickers";
 import {showTime} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
-import {Field,FormCard,Kv,Note,call} from "./reception-kit";
+import {Field,FormCard,Kv,Note,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
+import {recordPrintRelease,releaseRef} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
 
 /**
@@ -49,7 +50,7 @@ const W={
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
   needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doorUsed:"Another point already uses that door",
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
-  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language"},
+  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
@@ -72,7 +73,7 @@ const W={
   qrSame:"Le code QR reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le code QR reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
   needNames:"Saisissez les deux noms et choisissez le service",needPlace:"Choisissez le bloc et l’étage, et saisissez la porte",needDoctor:"Choisissez le médecin",doorUsed:"Un autre point utilise déjà cette porte",
   createdMsg:"{n} créé avec son propre code QR. Imprimez l’affiche et la carte de porte.",savedMsg:"{n} enregistré. La modification est enregistrée avec votre nom et l’heure.",
-  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",onScreen:"À l’écran",onScreenFailed:"La copie à l’écran n’a pas pu être lue.",working:"Chargement…",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital"}
+  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",onScreen:"À l’écran",onScreenFailed:"La copie à l’écran n’a pas pu être lue.",working:"Chargement…",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital",both:"FR + EN",printRecorded:"Impression enregistrée.",printNotRecorded:"Imprimé, mais l’impression n’a pas pu être enregistrée."}
 } as const;
 export type WT=(typeof W)["en"];
 export const workflowText=(lang:Lang)=>W[lang] as WT;
@@ -419,8 +420,7 @@ type Question={questionId:string;pointId:string|null;position:number;promptEn:st
 const PREGNANCY={promptEn:"Are you pregnant?",promptFr:"Êtes-vous enceinte ?"};
 const isPregnancy=(q:Question)=>q.answerKind==="YES_NO"&&q.promptEn.trim().toLowerCase()===PREGNANCY.promptEn.toLowerCase();
 type Draft={n:string;fr:string;dept:string;block:string;floor:string;dn:string;doc:string;nurse:string};
-const FLOORS:[string,string][]=[["Ground floor","Rez-de-chaussée"],["1st floor","1er étage"],["2nd floor","2e étage"],["3rd floor","3e étage"]];
-const BLOCKS=["A","B","C","D"];
+/* Blocks, floors and departments of a check-in point are hospital settings (m01.reception.*), read with useReceptionSettings(). */
 const pointCode=(name:string)=>{const c=name.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^[^A-Z]+|_+$/g,"").slice(0,40);return /^[A-Z][A-Z0-9_]{1,39}$/.test(c)?c:"POINT_"+c.slice(0,30);};
 /**
  * New check-in point and Edit check-in point, as drawn (wizard()): Point, Location, Team, Questions, Review. Saves through the points' own commands:
@@ -428,6 +428,7 @@ const pointCode=(name:string)=>{const c=name.normalize("NFD").replace(/[̀-ͯ]/g
  * nothing to press: the page head switches New point and the row's Edit off.
  */
 export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Point[];lang:Lang;t:WT;onDone:(message:string|null)=>void}){
+ const places=useReceptionSettings(),word=(o:ReceptionOption)=>lang==="fr"?o.fr:o.en;
  const place=usePointPlace(point?.pointId??"",point?.revision??0);
  const doc0=point?.staff.find(s=>s.role==="DOCTOR"),nurse0=point?.staff.find(s=>s.role==="NURSE");
  const old:Draft|null=point?{n:point.nameEn,fr:point.nameFr,dept:point.department,block:place?.block??"",floor:place?.floor??"",dn:place?.door??"",doc:doc0?.staffId??"",nurse:nurse0?.staffId??""}:null;
@@ -493,8 +494,8 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
   <option value="">{noneLabel??t.choose}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>;
  const body=[
   ()=><div className="cx-fields"><Text label={t.nameEn+" *"} value={d.n} onChange={set("n")}/><Text label={t.nameFr+" *"} value={d.fr} onChange={set("fr")}/>
-   {sel("dept",t.dept+" *",W.en.depts.map((x,k)=>[x,t.depts[k]] as [string,string]))}</div>,
-  ()=><div className="cx-fields">{sel("block",t.block+" *",BLOCKS.map(b=>[b,b] as [string,string]))}{sel("floor",t.floor+" *",FLOORS.map(([en,fr])=>[en,lang==="fr"?fr:en] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
+   {sel("dept",t.dept+" *",places.departments.map(o=>[o.code,word(o)] as [string,string]))}</div>,
+  ()=><div className="cx-fields">{sel("block",t.block+" *",places.blocks.map(o=>[o.code,word(o)] as [string,string]))}{sel("floor",t.floor+" *",places.floors.map(o=>[o.code,word(o)] as [string,string]))}<Text label={t.door+" *"} value={d.dn} onChange={set("dn")}/></div>,
   ()=><><div className="cx-fields">{sel("doc",t.doctor+" *",(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]))}{sel("nurse",t.nurse,(staff??[]).map(s=>[s.practitionerId,s.displayName] as [string,string]),t.noneOpt)}</div><p className="g">{t.onDuty}</p></>,
   ()=><><p>{t.always}</p><label className="rc-tick"><input type="checkbox" checked={preg} onChange={e=>setPreg(e.target.checked)}/>{t.pregnant}</label></>,
   ()=><><Kv rows={[...LAB.map(([k,l])=>[l,<>{show(k)}{changed.includes(k)?" "+t.changed:""}</>] as [string,ReactNode]),[t.pregnantQ,(preg?t.yes:t.no)+(changed.includes("preg")?" "+t.changed:"")]]}/>
@@ -517,7 +518,14 @@ export function PointWizard({point,points,lang,t,onDone}:{point?:Point;points:Po
  * The drawn print preview: a bar with the document name, In platform / To be built, Paper, Language, Print, Export and Close, over the sheet.
  * The sheet is the platform's own printout (the print page in a frame, or the point's poster or door card); nothing is drawn from sample data.
  */
-export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:()=>void;onExport?:()=>void;language?:{value:Lang;set:(l:Lang)=>void}}){
+/** The language of a printed sheet: French, English, or both on one sheet (French first, then English: "FR + EN"). */
+export type PrintLang=Lang|"both";
+/**
+ * After a print the preview records it as an M31 print release (POST M31/print-releases): the document kind, the record it is
+ * about (documentRef patient:<subjectRef>, or the kind and day for a list), the paper and the language. One command id per opened preview and print, so a retry is not counted twice.
+ */
+export type PrintRecord={documentType:string;subjectRef?:string};
+export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:()=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord}){
  const [paper,setPaper]=useState(paper0);
  const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null),paperEl=useRef<HTMLElement>(null);
  /* Two views of the same document (drawing mc-inapp): Print preview first (the paper), then On screen (the same copy, read in the app). */
@@ -530,16 +538,30 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
   }catch{if(live)setCopy({html:null,failed:true});}})();
   return()=>{live=false;};},[view,src,language?.value]);
  useEffect(()=>{first.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==="Escape")onClose();};addEventListener("keydown",k);return()=>removeEventListener("keydown",k);},[onClose]);
- const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();};
+ const [recorded,setRecorded]=useState<""|"ok"|"failed">(""),printKey=useRef<{k:string;id:string}|null>(null);
+ /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
+ async function recordPrint(){
+  if(!record)return;
+  // Bilingual (FR + EN) sends the primary language: French first on the sheet, so "fr".
+  const lg=language?.value==="both"?"fr":language?.value;
+  const req={documentKind:record.documentType,documentRef:record.subjectRef?"patient:"+record.subjectRef:"",documentTitle:title,
+   ...(lg?{language:lg}:{}),paper:paper==="80mm"?"THERMAL_80" as const:paper};
+  const k=JSON.stringify(req);if(!printKey.current||printKey.current.k!==k)printKey.current={k,id:uuidV4()};
+  const r=await recordPrintRelease({...req,documentRef:releaseRef(req.documentRef,req.documentKind)},printKey.current.id);
+  if(r)printKey.current=null;
+  setRecorded(r?"ok":"failed");
+ }
+ const print=()=>{if(onPrint)onPrint();else if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
  return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview>
   <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
    <label>{t.paper}<select value={paper} onChange={e=>setPaper(e.target.value as typeof paper)}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
-   <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as Lang)}><option value="fr">Français</option><option value="en">English</option></select>
-    :<select disabled title={t.langOff} aria-description={t.langOff}><option>FR + EN</option></select>}</label>
+   <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as PrintLang)}><option value="fr">Français</option><option value="en">English</option><option value="both">{t.both}</option></select>
+    :<select disabled title={t.langOff} aria-description={t.langOff}><option>{t.both}</option></select>}</label>
    <button ref={first} type="button" className="button-primary" onClick={print}><Printer aria-hidden="true"/><span>{t.print}</span></button>
    {onExport?<button type="button" className="button-secondary" onClick={onExport} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
     :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
-   <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button></div>
+   <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button>
+   {recorded&&<span role="status" className={recorded==="ok"?"cx-note ok":"cx-note urg"}>{recorded==="ok"?t.printRecorded:t.printNotRecorded}</span>}</div>
   <div className="pv-stage">
    <div className="mcv-bar" role="group" aria-label={t.preview}>
     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>

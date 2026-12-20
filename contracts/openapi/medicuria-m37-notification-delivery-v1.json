@@ -1002,6 +1002,103 @@
             "minimum": 0
           }
         }
+      },
+      "SentRow": {
+        "type": "object",
+        "description": "One message addressed to the caller. The reference names a record in the owning module; it carries no clinical content.",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "template_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "internal",
+              "email",
+              "sms",
+              "push"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "ack_deadline_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "local_escalated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "urgent external message raised in the local inbox; the transport state is unchanged"
+          },
+          "type": {
+            "type": "string",
+            "description": "Notification type derived by the service from the stored template_ref (NotificationTypeRules): M11_* RESULTS, M12_* IMAGING, M06_* PATIENT_SAFETY, M03_QUEUE_CALLED PATIENTS, M14_* HANDOVER, staff-message MESSAGES, M40_*/OHN_* SYSTEM, otherwise OTHER"
+          },
+          "actionRequired": {
+            "type": "boolean",
+            "description": "True when the stored severity is CRITICAL or HIGH, or the message is escalated, and it is not yet ACKNOWLEDGED"
+          },
+          "urgent": {
+            "type": "boolean",
+            "description": "Critical or high severity, or escalated; urgent and critical messages are always shown even when their type is switched off"
+          },
+          "critical": {
+            "type": "boolean",
+            "description": "Stored severity CRITICAL (case-insensitive)"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sender_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_ref": {
+            "type": "string",
+            "description": "Who the message was addressed to (staff:<uuid> or role:<ROLE>)"
+          }
+        }
       }
     }
   },
@@ -1359,6 +1456,122 @@
           },
           "404": {
             "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/sent": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_sent",
+        "summary": "Messages the signed-in person sent, newest first (m37:create or m37:inbox); same cursor and row shape as the inbox plus recipientRef",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:create",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only; PostgreSQL FORCE RLS; sender is the verified actor, never a request value",
+        "parameters": [
+          {
+            "name": "beforeAt",
+            "in": "query",
+            "required": false,
+            "description": "cursor created_at; requires beforeId",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "description": "cursor item id; requires beforeAt",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-100",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SentRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
             "content": {
               "application/json": {
                 "schema": {
