@@ -80,10 +80,14 @@ const MARKER = {
 };
 const marker = id => MARKER[id] || `#app-content section[data-real-screen-id="${id}"]`;
 // The drawn page: the screen's own root, exactly one active drawn item (Consultations), the drawn consultation bar on S02..S05.
-async function assertActive(page, screen, lang) {
+// drawnMenu false: the CI charting clinician (chartclinician, MEDICURIA_M05_TEST_CHARTER) is not mapped to R01 in role-nav.json "personas" and
+// holds none of the R01 rules' permissions, so its session has no drawn doctor menu and no consultation bar; only the screen itself is checked.
+async function assertActive(page, screen, lang, drawnMenu = true) {
   const s = M05.screens.find(x => x.id === screen);
   await page.waitForFunction(r => location.pathname === r, s.route, { timeout: 15000 });
   await page.locator(marker(screen)).first().waitFor({ timeout: 15000 });
+  if (UUID.test(page.url())) throw new Error("identifier in URL");
+  if (!drawnMenu) return;
   const active = page.locator('#app-sidebar a[aria-current="page"]');
   if (await active.count() !== 1 || ((await active.textContent()) || "").trim() !== DRAWN[lang]) throw new Error(`active drawn item is not ${DRAWN[lang]} for ${screen}`);
   if (screen !== "M05-S01") {
@@ -213,19 +217,19 @@ async function journey(page, lang, ctx) {
   for (const id of ["M05-S04", "M05-S05", "M05-S02"]) {
     await page.goto(WEB + M05.screens.find(s => s.id === id).route, { waitUntil: "domcontentloaded" });
     await shellLang(page, lang);
-    await assertActive(page, id, lang);
+    await assertActive(page, id, lang, false);
   }
   ctx.note = noteId;
   ctx.title = body;
-  return `M04 encounter -> draft -> write -> readback; replay made no duplicate; S04/S05/S02 open on the drawn menu; note ${noteId.slice(0, 8)}`;
+  return `M04 encounter -> draft -> write -> readback; replay made no duplicate; S04/S05/S02 open; note ${noteId.slice(0, 8)}`;
 }
 // 3b. Diagnoses for the same encounter: the diagnosis read is answered by the server and the drawn S03 opens.
 async function toDiagnoses(page, lang, ctx) {
   const lineage = await page.evaluate(async u => (await fetch(u, { cache: "no-store", headers: { Accept: "application/json" } })).status, "/api/diagnoses/proxy/lineage/" + ctx.encounter);
   if (lineage !== 200) throw new Error(`diagnosis lineage answered ${lineage}`);
   await page.goto(WEB + M05.screens[2].route, { waitUntil: "domcontentloaded" });
-  await assertActive(page, "M05-S03", lang);
-  return "diagnosis lineage 200 for the journey's encounter; S03 opens on the drawn menu";
+  await assertActive(page, "M05-S03", lang, false);
+  return "diagnosis lineage 200 for the journey's encounter; S03 opens";
 }
 // 4. Refusals: another role, expired session and offline, each on a real screen with real identifiers.
 async function readRecord(page, ctx, ...segments) {
@@ -273,7 +277,7 @@ async function refusals(browser, lang, ctx) {
     const page = await authorized.newPage();
     await signIn(page, "chartclinician");
     await page.goto(route, { waitUntil: "domcontentloaded" });
-    await assertActive(page, "M05-S04", lang);
+    await assertActive(page, "M05-S04", lang, false);
     if ((await readRecord(page, ctx, "notes", ctx.note)).status !== 200) throw new Error("authorized note missing before the checks");
     await authorized.setOffline(true);
     const offline = await page.evaluate(u => fetch(u, { cache: "no-store" }).then(() => "answered", () => "failed"), base(ctx) + "/notes/" + ctx.note);

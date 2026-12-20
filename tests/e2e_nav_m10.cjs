@@ -30,9 +30,10 @@ function record(screen, lang, check, status, detail) {
 async function check(screen, lang, name, fn) {
   try { await fn(); record(screen, lang, name, "PASS"); }
   catch (e) {
-    record(screen, lang, name, "BROKEN", String(e.message).slice(0, 300));
+    record(screen, lang, name, e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN", String(e.message).slice(0, 300));
   }
 }
+class NotVerified extends Error {}
 
 const staffArea = require("./e2e_staff_work_area.cjs");
 const signIn = (page, persona = PERSONA) => staffArea.signIn(page, WEB, persona);
@@ -59,11 +60,12 @@ async function assertActive(page, screen, lang) {
   if (url.search) throw new Error("unexpected query string on a canonical route");
   if (url.hash) throw new Error("identifier or fragment left in the URL");
   const active = page.locator('#app-sidebar a[aria-current="page"]');
+  const item = drawnItemFor(screen);
+  // A screen no drawn nurse item holds (M10-S01 ward nursing worklist) lights no item, as tests/helpers/drawn-module-nav.cjs expects.
+  if (!item) { await page.waitForTimeout(500); const none = await active.count(); if (none !== 0) throw new Error(`${none} active sidebar items; no drawn item holds this screen`); return; }
   await active.first().waitFor({ state: "attached" });
   const n = await active.count();
   if (n !== 1) throw new Error(`${n} active sidebar items`);
-  const item = drawnItemFor(screen);
-  if (!item) throw new Error("no drawn nurse item holds this screen");
   const text = ((await active.textContent()) || "").trim();
   if (text !== item[lang]) throw new Error(`active drawn item is "${text}", expected "${item[lang]}"`);
   if (await page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').count()) throw new Error("a breadcrumb is shown; the drawing has none");
@@ -85,7 +87,7 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "sign-in", () => signIn(page));
     await check(screen.id, lang, "click drawn sidebar item", async () => {
       const item = drawnItemFor(screen);
-      if (!item) throw new Error("no drawn nurse item holds this screen");
+      if (!item) throw new NotVerified("no drawn nurse item holds this screen (role-nav.json drawn.R06); it is reached by address only");
       await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
       await drawnLink(page, item, lang).click();

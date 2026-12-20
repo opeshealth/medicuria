@@ -208,11 +208,12 @@ try{
   assert.deepEqual([...new Set(summaries)],[P2+"/"+V2]);
   assert.equal(await inProgress.count(),0);
 
-  // 4. None: the patient picker, as before.
+  // 4. None: the patient picker, as before. The drawn page keeps its "Open consultations" card and says there is none; no row, no Continue.
   own=[];
   await page.goto(address);
   await choose.waitFor();
-  assert.equal(await inProgress.count(),0);assert.equal(await finish.count(),0);
+  await page.getByText(word("You have no consultation in progress.","Vous n’avez aucune consultation en cours."),{exact:true}).waitFor();
+  assert.equal(await page.locator("[data-own-consultations]").count(),0);assert.equal(await resumes.count(),0);assert.equal(await finish.count(),0);
 
   // 5. The list cannot be read: that is said (never shown as "none"), the picker stays usable, and trying again restores the consultation.
   own=[first];ownStatus=503;summaries.length=0;

@@ -6,6 +6,8 @@ on:
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
       - 'tests/e2e_nav_m26_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
+      - 'apps/web/components/support-clinics/**'
       - '.github/workflows/nav-m26-browser.yml'
 permissions:
   contents: read

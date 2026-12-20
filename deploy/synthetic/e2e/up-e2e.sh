@@ -15,7 +15,7 @@ DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
 [ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && DC+=(-f compose.ha.yaml)
 # Optional site overlay, e.g. compose.live.yaml on the live server (ports bound for the reverse proxy).
 # Several overlays may be named, separated by spaces or commas (e.g. "compose.staff-signin.yaml,compose.identity.yaml"), applied in that order.
-for medicuria_extra in ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE//,/ }; do DC+=(-f "$medicuria_extra"); done
+medicuria_extras=${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-}; for medicuria_extra in ${medicuria_extras//,/ }; do DC+=(-f "$medicuria_extra"); done
 CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web tls-edge)
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.

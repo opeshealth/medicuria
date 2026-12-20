@@ -70,6 +70,12 @@ def build():
         if verb != "get":
             op["parameters"].append({"name": "Idempotency-Key", "in": "header", "required": True, "schema": {"type": "string", "format": "uuid"}})
             op["responses"]["409"] = {"description": "business refusal, stable code"}
+        if method in ("configList", "configPropose"):
+            for prm in op["parameters"]:
+                if prm["name"] == "kind":
+                    prm["description"] = ("Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, "
+                                          "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean} "
+                                          "and PARTIAL_REASONS {\"codes\":[...]}; defaults apply until a version is approved).")
         if method == "resolve":
             op["description"] = ("A different authorized worker confirms the local outcome. For a locally resolved stop, "
                                  "the same route retries peer confirmation without repeating reconciliation or dispensing.")

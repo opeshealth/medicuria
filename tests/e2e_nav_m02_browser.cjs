@@ -22,6 +22,9 @@ const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); r
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
 const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
 const SCREENS = ["M02-S01", "M02-S02", "M02-S03", "M02-S04", "M02-S05"];
+// The plain address of each screen (coded /workforce/clinical/M02-Sxx paths are redirected there by apps/web/proxy.ts).
+const ROUTE = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, "../apps/web/lib/app-shell/catalog.json"), "utf8")).groups
+  .flatMap(g => g.modules).flatMap(m => m.screens).filter(s => SCREENS.includes(s.id)).map(s => [s.id, s.route.split("#")[0]]));
 
 function sql(db, query) {
   // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
@@ -76,7 +79,7 @@ async function setLang(page, lang) {
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {
-  await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + ROUTE[screen], { waitUntil: "domcontentloaded" });
   await setLang(page, lang);
 }
 async function expectH1(page, lang, screen) {
@@ -96,7 +99,7 @@ async function legacyAddress(page, screen) {
   const { screenPath } = await import("../apps/web/lib/app-shell/workforce-routes.mjs");
   const target = screenPath(screen).split("#")[0];
   const legacy = await page.goto(WEB + `/workforce/scheduling/${screen}`, { waitUntil: "domcontentloaded" });
-  await page.waitForURL(u => u.pathname === target || u.pathname === `/workforce/clinical/${screen}`, { timeout: 15000 })
+  await page.waitForURL(u => u.pathname === target, { timeout: 15000 })
     .catch(() => { throw new Error("legacy URL did not lead to the screen's address, status " + legacy?.status()); });
 }
 async function mobile(page, lang, screen) {
@@ -160,7 +163,7 @@ async function journey(page, lang) {
   if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
   await page.getByLabel(t.resource).last().fill(resourceId);
   await page.getByRole("button", { name: t.showOpen }).click();
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S02"), { timeout: 15000 }),
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S02"], { timeout: 15000 }),
     page.getByRole("link", { name: new RegExp(t.bookSlot + " " + slotId.slice(0, 8)) }).click()]);
   await setLang(page, lang);
   if ((await page.getByLabel(t.slot).first().inputValue()) !== slotId) throw new Error("slot context was not carried from M02-S05 to M02-S02");
@@ -173,7 +176,7 @@ async function journey(page, lang) {
   const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
   const appointmentId = (await br.json()).id;
   if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S03"), { timeout: 15000 }),
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S03"], { timeout: 15000 }),
     page.getByRole("link", { name: new RegExp(t.openDetail) }).click()]);
   await setLang(page, lang);
   await page.locator(`main button[aria-pressed="true"]`, { hasText: appointmentId.slice(0, 8) }).waitFor({ timeout: 15000 });
@@ -182,7 +185,7 @@ async function journey(page, lang) {
   const cr = await conf; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
   const status = sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${appointmentId}'`);
   if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S01"), { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S01"], { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
   ctxState[lang] = { resourceId, slotId, appointmentId, proof, patient };
 }
 async function waitlistContext(page, lang) {
@@ -207,7 +210,7 @@ async function denied(page, lang, screen) {
   await open(page, screen, lang);
   // Refused in the screen (an alert) or sent away from it by the other role's drawn menu; either way no appointment rows.
   await Promise.race([page.locator("main [role=alert]").first().waitFor({ timeout: 15000 }),
-    page.waitForURL(u => !u.pathname.endsWith(screen) && !u.pathname.startsWith("/workforce/appointments/"), { timeout: 15000 })]).catch(() => {});
+    page.waitForURL(u => !u.pathname.startsWith("/workforce/appointments/"), { timeout: 15000 })]).catch(() => {});
   if (await page.locator("main table").count()) throw new Error("records rendered for a persona without m02 permissions");
   const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
   if (![401, 403].includes(net)) throw new Error(`BFF answered ${net} to a persona without m02 permissions`);
@@ -239,7 +242,7 @@ async function offlineDirty(page, lang) {
   page.once("dialog", d => { asked = true; void d.dismiss(); });
   await page.locator('main nav a[href="/workforce/appointments/appointment-calendar"]').click();
   await page.waitForTimeout(800);
-  if (!asked || !page.url().endsWith("M02-S02")) throw new Error("leaving with unsaved entries did not ask or did not stay");
+  if (!asked || new URL(page.url()).pathname !== ROUTE["M02-S02"]) throw new Error("leaving with unsaved entries did not ask or did not stay");
   await page.context().setOffline(true);
   try {
     await page.getByText(t.offline).first().waitFor({ timeout: 10000 });

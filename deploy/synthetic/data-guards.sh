@@ -22,7 +22,7 @@ medicuria_stack_has_data() {
 medicuria_stack_is_live() {
   if [ "${MEDICURIA_LIVE:-}" = 1 ]; then echo "MEDICURIA_LIVE=1 is set"; return 0; fi
   local overlay
-  for overlay in ${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE//,/ }; do
+  medicuria_overlays=${MEDICURIA_SYNTHETIC_EXTRA_COMPOSE:-}; for overlay in ${medicuria_overlays//,/ }; do
     case "$(basename -- "$overlay")" in
       *live*) echo "the live overlay ${overlay} is in use"; return 0 ;;
     esac

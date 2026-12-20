@@ -47,6 +47,11 @@ jobs:
           MEDICURIA_SYNTHETIC_TIMEOUT: '900'
           # The access administration screens (M33) need the identity database (compose.identity.yaml) and staff sign-in overlay, as on the demo.
           MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml,compose.identity.yaml
+          # The issuer is not served under /oidc here, so staff-signin-init needs the public address of the sign-in pages
+          # (otherwise its ${MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL:?} check exits 2), as in m03-triage-to-consultation.yml.
+          MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
+          # As in m03-triage-to-consultation.yml: the demo seeds reach the issuer by name on 443 with this overlay.
+          MEDICURIA_SYNTHETIC_OIDC_PORT: '443'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
@@ -102,11 +107,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - name: Build and boot synthetic stack with the e2e overlay (gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED; HR and nutrition on SYNTHETIC-DEMO values, not real policy; SYNTHETIC-DEMO seed)
-        run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         id: m02driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Build and boot synthetic stack with the e2e overlay (gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED; HR and nutrition on SYNTHETIC-DEMO values, not real policy; SYNTHETIC-DEMO seed)
+        run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Run browser flows
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -121,7 +126,7 @@ jobs:
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/m02-navigation
         run: node tests/e2e_nav_m02_browser.cjs --lang both
       - name: Run demo login role cards
-        if: always()
+        if: ${{ !cancelled() && steps.m02driver.outcome == 'success' }}
         env:
           CHROME_PATH: /usr/bin/google-chrome
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core

@@ -595,14 +595,20 @@ async function payRegistration(cashier, billing, patient) {
   };
   const open = await get(cashier.page, BASE + "shifts?status=OPEN", "cashier's open shift");
   if (!Array.isArray(open) || !open.length) await post(cashier, "shift", "shifts", { currency: "XAF", openingFloatMinor: 0 });
-  const acct = await post(cashier, "account", "accounts", { patientRef: patient.id, visitRef: patient.caseId, currency: "XAF" });
-  const charge = await post(cashier, "charge", "charges", { accountId: acct.accountId, chargeCode: "SYN-DEMO-REGISTRATION", quantity: 1, sourceKind: "SYNTHETIC_DEMO", sourceRef: patient.caseId });
-  await post(cashier, "post", `charges/${charge.chargeId}/post`, {});
-  // Drafted by the billing officer, issued by the cashier: the service refuses an issue by the person who drafted the invoice.
-  const invoice = await post(billing, "invoice", `accounts/${acct.accountId}/invoices`, {});
-  await post(cashier, "issue", `invoices/${invoice.invoiceId}/issue`, {});
-  await post(cashier, "payment", "payments", { invoiceId: invoice.invoiceId, tenderCode: "CASH", amountMinor: invoice.totalMinor, receivedMinor: invoice.totalMinor, businessKey: "T2C-" + patient.caseId });
-  return invoice.totalMinor;
+  // The arrival's consultation fee (V486): the capture worker charges it on the visit's own account through the seeded TRIAGE_ARRIVAL/ARRIVAL
+  // mapping and drafts its invoice; the cashier takes it from the consultation-fee list in one intent (issue + payment), as at the desk.
+  let fee = null;
+  for (let i = 0; i < 60 && !fee; i++) {
+    const list = await get(cashier.page, BASE + "worklists/consultation-fees?view=PENDING&limit=200", "consultation fee list");
+    const row = (list.items || []).find(x => x.visitRef === patient.caseId);
+    must(!row || row.state !== "NOT_CONFIGURED", `the consultation fee of ${patient.label} is NOT_CONFIGURED (${row?.reason}): the seed did not map TRIAGE_ARRIVAL/ARRIVAL`);
+    if (row?.state === "AWAITING_PAYMENT" && row.collectable) fee = row;
+    else await new Promise(r => setTimeout(r, 1000));
+  }
+  must(fee, `the consultation fee of ${patient.label} never reached AWAITING_PAYMENT`);
+  await post(cashier, "collect", `consultation-fees/${patient.caseId}/collect`, { tenderCode: "CASH", amountMinor: fee.amountDueMinor, receivedMinor: fee.amountDueMinor, businessKey: "T2C-" + patient.caseId });
+  void billing;
+  return fee.amountDueMinor;
 }
 
 // --- Consent: the seeded patient's care directive through the real create / verify / activate routes, three different people ------

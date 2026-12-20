@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'tests/nav_m27_mortuary_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
+      - 'apps/web/components/drawn-support/register/**'
       - '.github/workflows/nav-m27-mortuary-browser.yml'
       - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'apps/web/lib/mortuary-screen-catalog.json'
