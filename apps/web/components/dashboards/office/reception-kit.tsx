@@ -1,6 +1,6 @@
 "use client";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
-import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Frown,Info,PieChart,Search,X} from "lucide-react";
+import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../../lib/clinical-bff";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -84,6 +84,8 @@ export async function call<V>(path:string,body?:unknown):Promise<Reply<V>>{
   return res.ok?{ok:true,status:res.status,data:value as V}:{ok:false,status:res.status,error:String(value.code??"")};
  }catch{return {ok:false,status:0,error:""};}
 }
+/** A queue number as drawn on the lists, the ticket and the prints: G-012. */
+export const ticketNo=(n:number)=>"G-"+String(n).padStart(3,"0");
 /** The reason for the visit the person gave: the first written answer (a yes/no answer is not a reason). */
 export function reason(a:Arrival,lang:Lang){
  const x=a.answers?.find(v=>v.value&&v.value!=="YES"&&v.value!=="NO");
@@ -174,9 +176,11 @@ export type Col<R>={t:string;f:(r:R)=>ReactNode;sort?:(r:R)=>string};
  * when `panel` is given, the chosen row's panel beside the list (Close puts it away). `onSearch` hands the search words to a server search
  * instead of filtering the rows on screen. The chosen row can be held by the page (`sel`/`onSel`) so a row button can open it.
  */
-/** rowIds: put data-row=<key> on every row even without a side panel (stable test hook). */
-export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,per=8,data,panel,sel,onSel,onSearch,total,rowIds}:{rowIds?:boolean;rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
- search:(r:R)=>string;empty:string;lang:Lang;per?:number;data?:string;panel?:(r:R)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;onSearch?:(q:string)=>void;total?:number}){
+/** rowIds: put data-row=<key> on every row even without a side panel (stable test hook).
+ *  empty: the page's own words for an empty list; without it the list says "Nothing matches", as drawn. emptyIsState: those words say
+ *  loading, failed or not available, so the drawn second line ("Change the search or the filter.") is left out. */
+export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,emptyIsState,lang,per=8,data,panel,sel,onSel,onSearch,total,rowIds}:{rowIds?:boolean;emptyIsState?:boolean;rows:R[];cols:Col<R>[];rowKey:(r:R)=>string;chips?:[string,string][];chipOf?:(r:R)=>string;urgent?:(r:R)=>boolean;
+ search:(r:R)=>string;empty?:string;lang:Lang;per?:number;data?:string;panel?:(r:R)=>ReactNode;sel?:string|null;onSel?:(k:string|null)=>void;onSearch?:(q:string)=>void;total?:number}){
  const t=LT[lang];
  const [q,setQ]=useState(""),[chip,setChip]=useState("all"),[page,setPage]=useState(0),[sort,setSort]=useState(0),[own,setOwn]=useState<string|null>(null);
  const chosen=onSel?sel??null:own,choose=(k:string|null)=>{if(onSel)onSel(k);else setOwn(k);};
@@ -193,7 +197,7 @@ export function List<R>({rows,cols,rowKey,chips,chipOf,urgent,search,empty,lang,
    <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true"/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);onSearch?.(e.target.value);}} placeholder={t.search} aria-label={t.searchLabel} autoComplete="off"/></label>
     <span className="cx-count">{shown.length} {t.of} {total??rows.length}</span></div>
    {chips&&chipOf&&<div className="cx-chips">{[["all",t.all] as [string,string],...chips].map(([c,label])=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>{setChip(c);setPage(0);}}>{label}<em>{n(c)}</em></button>)}</div>}
-   {part.length===0?<div className="cx-empty"><Frown aria-hidden="true"/><b>{rows.length?t.noMatch:empty}</b>{rows.length>0&&<span>{t.changeSearch}</span>}</div>
+   {part.length===0?<div className="cx-empty"><Meh aria-hidden="true"/><b>{rows.length?t.noMatch:empty||t.noMatch}</b>{!emptyIsState&&<span>{t.changeSearch}</span>}</div>
     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr>{cols.map((c,k)=><th key={c.t} scope="col" aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{c.sort
      ?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)} aria-label={t.sortBy+" "+c.t}>{c.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:c.t}</th>)}</tr></thead>
      <tbody>{part.map(r=><tr key={rowKey(r)} className={(rowKey(r)===chosen?"on":"")+(urgent?.(r)?" rurg":"")||undefined} data-on={rowKey(r)===chosen||undefined} data-urgent={urgent?.(r)||undefined} data-row={panel||rowIds?rowKey(r):undefined} tabIndex={panel?0:undefined} aria-label={panel?t.openRow+": "+search(r).replace(/\s+/g," ").trim():undefined}
@@ -224,7 +228,7 @@ export type ReceptionSettings={blocks:ReceptionOption[];floors:ReceptionOption[]
 const opt=(code:string,en:string,fr:string):ReceptionOption=>({code,en,fr});
 /** The registered defaults, used until the registry serves reception-settings (and whenever it cannot be read). */
 export const RECEPTION_DEFAULTS:ReceptionSettings={
- blocks:["A","B","C","D"].map(b=>opt(b,"Block "+b,"Bloc "+b)),
+ blocks:["A","B","C","D"].map(b=>opt(b,b,b)),
  floors:[opt("Ground floor","Ground floor","Rez-de-chaussée"),opt("1st floor","1st floor","1er étage"),opt("2nd floor","2nd floor","2e étage"),opt("3rd floor","3rd floor","3e étage")],
  departments:[opt("Outpatients","Outpatients","Consultations externes"),opt("Maternal and child health","Maternal and child health","Santé maternelle et infantile"),opt("Surgery","Surgery","Chirurgie"),
   opt("Emergency","Emergency","Urgences"),opt("Laboratory","Laboratory","Laboratoire"),opt("Pharmacy","Pharmacy","Pharmacie")],

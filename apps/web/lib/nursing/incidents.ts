@@ -43,12 +43,14 @@ export const isIncidentCategory=(v:string):v is IncidentCategory=>INCIDENT_CATEG
 export const isIncidentSeverity=(v:string):v is IncidentSeverity=>INCIDENT_SEVERITIES.some(c=>c.code===v);
 
 /** The create payload, or the first problem as a field name. Pure, so the screen and its test share it. */
-export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean;details?:Partial<Record<IncidentDetailKey,string|null>>},commandId:string):
+export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean;details?:Partial<Record<IncidentDetailKey,string|null>>},commandId:string,
+ /** Shortest description this screen accepts. The service itself takes any text of 1 character or more; the drawn reception form does too. */
+ minDescription=10):
  {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
  if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
  const description=input.description.trim().slice(0,2000);
- if(description.length<10)return {ok:false,field:"description"};
+ if(description.length<minDescription)return {ok:false,field:"description"};
  // the service refuses control characters, so a multi-line answer is sent as one line
  const line=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.replace(/\s*[\r\n]+\s*/g,"; ").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):undefined;
  const opt=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.trim().slice(0,max):undefined;
@@ -79,11 +81,11 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
   return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
  }catch{return {ok:false,error:"incidents_unavailable",status:0};}
 }
-export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean}>{
+export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
  const svcScope=scope==="mine"?"mine":"unit";
  const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope);
- if(!r.ok)return {rows:null,failed:true};
+ if(!r.ok)return {rows:null,failed:true,status:r.status};
  const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
  if(!items)return {rows:null,failed:true};
  const str=(v:unknown)=>typeof v==="string"?v:"";

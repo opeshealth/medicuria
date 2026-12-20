@@ -403,7 +403,8 @@ async function printFrom(page, lang, button) {
   await button.click();
   const pv = page.locator("[data-reception-preview]");
   await pv.waitFor({ timeout: 15000 });
-  await pv.locator("[data-reception-sheet] table").first().waitFor({ timeout: 15000 });
+  // The ticket is a large number with label and value lines, not a table: wait for the sheet itself.
+  await pv.locator("[data-reception-sheet] .mc-lh-paper").first().waitFor({ timeout: 15000 });
   const before = releases();
   const p = awaitResponse(page, r => isPost(r, /\/M31\/print-releases$/));
   await pref(pv.locator("[data-reception-preview-print]"), pv.getByRole("button", { name: t.print, exact: true })).click();

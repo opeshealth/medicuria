@@ -43,9 +43,9 @@ const esc = s => String(s).replace(/'/g, "''").replace(/"/g, '\\"');
 // Visible words (ReceptionPages.tsx P.en / P.fr). Only words the steps match on are pinned; everything else is reached by data-* selectors.
 const T = {
   en: { newMessage: "New message", send: "Send", sent: "Sent", read: "Read", unread: "Unread", reply: "Reply", haveRead: "I have read it",
-    toRead: "To read", open: "Open", msgSent: "Message sent.", incSent: "Incident sent.", noteWritten: "Note", privacy: "Privacy" },
+    toRead: "To read", open: "Open", msgSent: "Saved", incSent: "Saved", noteWritten: "Note", privacy: "Privacy" },
   fr: { newMessage: "Nouveau message", send: "Envoyer", sent: "Envoyé", read: "Lu", unread: "Non lu", reply: "Répondre", haveRead: "Je l’ai lu",
-    toRead: "À lire", open: "Ouvrir", msgSent: "Message envoyé.", incSent: "Incident signalé.", noteWritten: "Note", privacy: "confidentialité" },
+    toRead: "À lire", open: "Ouvrir", msgSent: "Enregistré", incSent: "Enregistré", noteWritten: "Note", privacy: "confidentialité" },
 };
 
 const { Blocked, NotVerified } = drawnNav;

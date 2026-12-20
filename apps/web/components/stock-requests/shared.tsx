@@ -9,7 +9,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {showDay} from "../record-detail/medicine-links.mjs";
 import {CriticalAlert,CriticalAlerts,StateMessage} from "../dashboards/kit";
-import {failure,getRequest,newCommandId,retryable,type Failure,type Priority,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
+import {failure,getReceptionUnit,getRequest,newCommandId,retryable,type Failure,type Priority,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE,OFFICE_STATUS,OFFICE_TONE,PRIORITY,PRIORITY_TONE,refusalText,text,type Lang,type Text,type Tone} from "../../lib/stock-requests/labels";
 import {pillClass,requestCss as css,type PillTone} from "../drawn-work/DrawnWork";
 
@@ -100,6 +100,13 @@ export function useStockRequest(requestNo:string){
  },[requestNo]);
  useEffect(load,[load]);
  return {req,load,set:(value:StockRequest)=>setReq({state:"ok",value})};
+}
+
+/** The front desk's unit code, null until it is read or when it cannot be: then nothing special to reception is shown. */
+export function useReceptionUnit():string|null{
+ const [code,setCode]=useState<string|null>(null);
+ useEffect(()=>{let live=true;getReceptionUnit().then(v=>{if(live)setCode(v.unitCode);},()=>{});return()=>{live=false;};},[]);
+ return code;
 }
 
 /** Who moved the request into a status, as the server's history names them (the last such event). */

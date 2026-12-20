@@ -249,6 +249,7 @@ async function retryNoDuplicate(page, lang, s) {
   await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
   await form.getByLabel(t.date, { exact: true }).fill(s.day);
   await form.getByLabel(t.time, { exact: true }).fill("10:00");
+  await form.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E follow-up"); // every drawn field is needed, the reason too
   await form.locator("[data-reception-run]").click();
   await page.locator("main [role=alert]", { hasText: t.taken }).first().waitFor({ timeout: 15000 });
   if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${s.patient}'`) !== "1") throw new Error("a second appointment was written for the same booking");

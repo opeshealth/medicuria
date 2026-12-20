@@ -59,30 +59,32 @@ const TEXT={
 type Waiting="AWAITING_TRIAGE"|"AWAITING_VITALS"|"AWAITING_PAYMENT";
 type Phase={kind:"loading"|"invalid"|"signedOut"|"forbidden"|"failed"}|{kind:"staff";point:Point};
 
-export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null;patientSession:boolean}){
+/** patientView (reception's Patient phone frame): always the patient's own form. The staff lookup is skipped, because it would answer with the
+ *  receptionist's sign-in and show the staff form instead. */
+export function CheckIn({lang,token,patientSession,patientView=false}:{lang:Lang;token:string|null;patientSession:boolean;patientView?:boolean}){
  const t=TEXT[lang];
- const [phase,setPhase]=useState<Phase>({kind:token?"loading":"invalid"});
+ const [phase,setPhase]=useState<Phase>({kind:!token?"invalid":patientView?"signedOut":"loading"});
  const load=useCallback(async()=>{
-  if(!token)return;
+  if(!token||patientView)return;
   setPhase({kind:"loading"});
   const r=await call<Point>("/points/resolve?token="+encodeURIComponent(token));
   setPhase(r.ok?{kind:"staff",point:r.data}:r.status===404?{kind:"invalid"}:r.status===401?{kind:"signedOut"}:r.status===403?{kind:"forbidden"}:{kind:"failed"});
- },[token]);
+ },[token,patientView]);
  useEffect(()=>{void load();},[load]);
  const signIn=token&&<a className={styles.link} href={"/check-in/sign-in?point="+token+"&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.signIn}</a>;
  const portalLink=<a className={styles.link} href={screenPath("M18-S04")+"?lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.portalCheckIn}</a>;
  const notice=(title:string,body:string,extra?:React.ReactNode)=><section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{title}</h2><p>{body}</p>{extra}</section>;
  const retry=<button type="button" className={actions.secondary} onClick={()=>void load()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.retry}</button>;
  return <div className={styles.stack}>
-  <h1>{t.title}</h1>
+  <h1 className={patientView?"visually-hidden":undefined}>{t.title}</h1>
   {phase.kind==="loading"&&<p role="status">{t.loading}</p>}
   {phase.kind==="invalid"&&notice(t.badTitle,t.bad)}
   {phase.kind==="failed"&&notice(t.title,t.failed,retry)}
   {phase.kind==="forbidden"&&notice(t.noRole,t.noRoleBody,signIn)}
   {/* Not signed in as staff: the patient registers themselves and gets the day's queue number (V484). When self-registration is not
       available at this point, the earlier guidance (Patient Portal, reception or staff sign-in) is shown unchanged. */}
-  {phase.kind==="signedOut"&&token&&<SelfRegistration lang={lang} token={token} staffSignIn={signIn}
-   onUnavailable={invalid=>invalid?notice(t.badTitle,t.bad):patientSession?notice(t.patientTitle,t.patient,portalLink):notice(t.outTitle,t.out,signIn)}/>}
+  {phase.kind==="signedOut"&&token&&<SelfRegistration lang={lang} token={token} staffSignIn={patientView?null:signIn} patientView={patientView}
+   onUnavailable={invalid=>invalid?notice(t.badTitle,t.bad):patientView?notice(t.title,t.failed):patientSession?notice(t.patientTitle,t.patient,portalLink):notice(t.outTitle,t.out,signIn)}/>}
   {phase.kind==="staff"&&token&&<>
    <p><strong>{lang==="fr"?phase.point.nameFr:phase.point.nameEn}</strong>{phase.point.department?" · "+phase.point.department:""}</p>
    {phase.point.active?<StaffCheckIn lang={lang} token={token} pointId={phase.point.pointId} signIn={signIn}/>:notice(t.closedTitle,t.closed)}

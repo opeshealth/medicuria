@@ -12,7 +12,8 @@ import {StateMessage} from "../dashboards/kit";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {printElement} from "../consultation/print-document";
 import {getRequestUnits,type RequestUnit} from "../../lib/stock-requests/api";
-import {DEPT_STATUS,OFFICE_STATUS,PRIORITY} from "../../lib/stock-requests/labels";
+import {DEPT_STATUS,OFFICE_STATUS,PRIORITY,REQUEST_SHEET} from "../../lib/stock-requests/labels";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {LoadProblem,actorOf,css,cx,useDates,useStockRequest,useStockText} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 
@@ -36,15 +37,20 @@ export function StockRequestPrint({requestNo,doc="request",office=false,backHref
  const paper=useRef<HTMLElement>(null);
  const [units,setUnits]=useState<RequestUnit[]>([]);
  useEffect(()=>{if(!office)getRequestUnits().then(setUnits,()=>setUnits([]));},[office]);
- const title=doc==="pick"?t.pickTitlePrint:doc==="issue"?t.issueTitlePrint:t.printTitle;
+ const staff=useStaffDirectory();
+ // The department's own sheet is drawn in French and English at once; the stock office papers keep the screen's language.
+ const both=doc==="request"&&!office?REQUEST_SHEET:null;
+ const title=doc==="pick"?t.pickTitlePrint:doc==="issue"?t.issueTitlePrint:both?.title??t.printTitle;
    const bar=<div className={css.sheetBar}>
   <Link className={cx("button-secondary",css.btn)} href={backHref}><ArrowLeft aria-hidden="true"/>{t.printBack}</Link>
   {req.state==="ok"&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{if(paper.current)printElement(paper.current,title+" "+requestNo,lang);}}><Printer aria-hidden="true"/>{t.printNow}</button>}
  </div>;
  if(req.state!=="ok")return <StockShell>{bar}{req.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:<LoadProblem f={req.f} lang={lang} t={t} onRetry={load}/>}</StockShell>;
  const r=req.value;
- const f=t.printFacts;
- const requester=r.history.find(h=>h.fromStatus===null)?.actorName??"—";
+ const f=both?{...t.printFacts,...both.facts}:t.printFacts;
+ // The service sends no names: the person (and, on the department's sheet, their job) comes from the staff directory; a dash when it cannot tell.
+ const raiser=staff.find(r.requestedBy);
+ const requester=(r.history.find(h=>h.fromStatus===null)?.actorName??raiser?.displayName??"—")+(both&&raiser?.role?", "+raiser.role:"");
  const picks=r.picks.filter(p=>doc==="pick"?p.state==="PICKED":p.state==="ISSUED");
  const line=(n:number)=>r.lines.find(l=>l.lineNo===n);
  const statusWord=(office?OFFICE_STATUS:DEPT_STATUS)[lang][r.status];
@@ -66,13 +72,13 @@ export function StockRequestPrint({requestNo,doc="request",office=false,backHref
     {doc!=="request"&&<span><small>{f.issueRef}</small>{r.issueRef??"—"}</span>}
     {doc==="issue"&&<span><small>{f.carried}</small>{r.carriedBy??"—"}</span>}
    </div>
-   <p><b>{f.reason}:</b> {r.reason||"—"}</p>
-   {doc==="request"?<table className="sr-doc-table"><thead><tr>{t.printCols.map((c,i)=><th key={c} className={i>2?"n":undefined}>{c}</th>)}</tr></thead>
+   <p><b>{both?.reason??f.reason}:</b> {r.reason||"—"}</p>
+   {doc==="request"?<table className="sr-doc-table"><thead><tr>{[...(both?.cols??t.printCols)].map((c,i)=><th key={c} className={i>2?"n":undefined}>{c}</th>)}</tr></thead>
     <tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{l.sku}</td><td>{l.title}</td><td>{l.unit??"—"}</td><td className="n">{l.quantityRequested}</td><td className="n">{l.quantityIssued}</td><td className="n">{l.quantityReceived}</td></tr>)}</tbody></table>:
     picks.length?<table className="sr-doc-table"><thead><tr>{t.pickPrintCols.map((c,i)=><th key={c} className={i===5?"n":undefined}>{c}</th>)}</tr></thead>
      <tbody>{picks.map(p=><tr key={p.pickId}><td>{line(p.lineNo)?.sku??"—"}</td><td>{line(p.lineNo)?.title??"—"}</td><td>{p.lot}</td><td>{p.bin}</td><td>{p.expiryDate?day(p.expiryDate):t.noExpiry}</td><td className="n">{p.quantity}</td></tr>)}</tbody></table>:
     <p>{t.nothingToPick}</p>}
-   <div className="sr-doc-signs">{t.signs.map((s,i)=>{const who=i===0?requester:i===1?actorOf(r,"ISSUED")??actorOf(r,"PART_ISSUED"):actorOf(r,"RECEIVED");return <span key={s}>{s}{who&&who!=="—"?": "+who:""}</span>;})}</div>
+   <div className="sr-doc-signs">{[...(both?.signs??t.signs)].map((s,i)=>{const who=both?null:i===0?requester:i===1?actorOf(r,"ISSUED")??actorOf(r,"PART_ISSUED"):actorOf(r,"RECEIVED");return <span key={s}>{s}{who&&who!=="—"?": "+who:""}</span>;})}</div>
    <PrintFooter model={model} lang={lang} printedAt={when(new Date().toISOString())}/>
   </article>
   </>;

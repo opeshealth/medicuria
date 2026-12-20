@@ -13,6 +13,8 @@ test("block, floor and door print only when known, in that order, never guessed"
  assert.deepEqual(placeCells({...point,block:"A",floor:"Ground floor"},"3").map(c=>c.key),["block","floor","door"]);
  assert.deepEqual(placeCells({...point,block:7,floor:""},"3").map(c=>c.key),["door"],"a non-text block is not printed");
  const door=placeCells(point,"3")[0];assert.equal(door.en,"Door");assert.equal(door.fr,"Porte");
+ const floor=placeCells({...point,floor:"Ground floor",floorFr:"Rez-de-chaussée"},null)[0];assert.equal(floor.valueFr,"Rez-de-chaussée");
+ assert.equal(placeCells({...point,floorFr:"Rez-de-chaussée"},null).length,0,"a French name alone prints nothing");
 });
 
 test("the door card names the doctor and the assisting nurse from the point's staff",()=>{
@@ -22,18 +24,18 @@ test("the door card names the doctor and the assisting nurse from the point's st
 });
 
 test("every line is printed in both languages, the reader's first",()=>{
- assert.deepEqual(bilingual("en","scan"),["Scan to get your queue number","Scannez pour obtenir votre numéro de passage"]);
+ assert.deepEqual(bilingual("en","scan"),["Scan to get your queue number","Scannez pour obtenir votre numéro"]);
  assert.deepEqual(bilingual("fr","noPhone"),[POSTER_TEXT.noPhone.fr,POSTER_TEXT.noPhone.en]);
  for(const [k,v] of Object.entries(POSTER_TEXT))assert.ok(v.en&&v.fr&&v.en!==v.fr||k==="door"&&v.en!==v.fr,k);
 });
 
-test("the sheets are A4 and white; colours come from the tokens, plain black when a token is unusable",()=>{
+test("the poster is A4, the door card A5, both white; colours come from the tokens, plain black when a token is unusable",()=>{
  const tokens={"--text":"#172B4D","--navy":"#073656","--muted":"#526174","--border-strong":"url(x)"};
  const c=sheetColours(n=>tokens[n]??"");
  assert.deepEqual(c,{ink:"#172B4D",brand:"#073656",muted:"#526174",rule:"gray"});
  for(const kind of ["poster","card"]){
   const css=sheetCss(kind,c);
-  assert.match(css,/@page\{size:A4/);assert.match(css,/background:white/);assert.doesNotMatch(css,/shadow|gradient/);
+  assert.match(css,kind==="poster"?/@page\{size:A4/:/@page\{size:A5/);assert.match(css,/background:white/);assert.doesNotMatch(css,/shadow|gradient/);
  }
  assert.match(sheetCss("card",c),/width:120mm/,"the door card keeps its smaller size");
 });

@@ -12,6 +12,7 @@ import {cancelRequest,confirmReceipt,getRequestUnits,headDecision,submitRequest,
 import {DEPT_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,PriorityPill,StatusPill,css,cx,useCommand,useDates,useStockRequest,useStockText} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DEPT_BASE} from "./StockRequestList";
 
 type View="detail"|"cancel"|"receive"|"head";
@@ -28,6 +29,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const [shortReason,setShortReason]=useState("");
  const [units,setUnits]=useState<RequestUnit[]>([]);
  const [done,setDone]=useState<string|null>(null);
+ const staff=useStaffDirectory();
  useEffect(()=>{getRequestUnits().then(setUnits,()=>setUnits([]));},[]);
 
  const back=<Link className={cx("button-secondary",css.btn)} href={DEPT_BASE}><ArrowLeft aria-hidden="true"/>{t.backToRequests}</Link>;
@@ -38,7 +40,9 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
  const r=req.value;
  const unit=units.find(u=>u.unitCode===r.unitCode);
  const isHead=!!unit?.roles.includes("HEAD");
- const requester=r.history.find(h=>h.fromStatus===null)?.actorName??r.history[0]?.actorName??t.unknownPerson;
+ // The service sends no names: people come from the staff directory ("raised by <person> (<job>)", as drawn); a dash when it cannot tell.
+ const raiser=staff.find(r.requestedBy);
+ const requester=(r.history.find(h=>h.fromStatus===null)?.actorName??raiser?.displayName??t.unknownPerson)+(raiser?.role?` (${raiser.role})`:"");
  const canCancel=["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED"].includes(r.status);
  const canReceive=(r.status==="ISSUED"||r.status==="PART_ISSUED")&&r.lines.some(l=>due(l)>0);
  const after=(out:StockRequest|null,message:string)=>{if(out){set(out);setView("detail");setWhy("");setDone(message);}};
@@ -60,8 +64,8 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   <PageHead icon={ClipboardList} title={<>{r.requestNo} <StatusPill status={r.status} lang={lang}/></>}
    sub={(unit?.[lang]??r.unitCode)+" · "+t.raisedBy(requester,when(r.createdAt))}>{back}</PageHead>
   <div className={css.bar}>
-   {r.status==="DRAFT"&&<><Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/edit"}><Pencil aria-hidden="true"/>{t.editDraft}</Link>
-    <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void submit()}><Send aria-hidden="true"/>{t.submit}</button></>}
+   {r.status==="DRAFT"&&<><Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/"+r.requestNo+"/edit"} data-stock-edit><Pencil aria-hidden="true"/>{t.editDraft}</Link>
+    <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void submit()} data-stock-submit><Send aria-hidden="true"/>{t.submit}</button></>}
    {r.status==="HEAD_APPROVAL"&&isHead&&<button type="button" className={cx("button-primary",css.btn)} onClick={()=>{setWhy("");setView("head");}}><Check aria-hidden="true"/>{t.headTitle}</button>}
    {canReceive&&<button type="button" className={cx("button-primary",css.btn)} onClick={openReceipt}><Check aria-hidden="true"/>{t.confirmReceipt}</button>}
    <Link className={cx("button-secondary",css.btn)} href={DEPT_BASE+"/new?from="+r.requestNo}><RotateCcw aria-hidden="true"/>{t.reorder}</Link>
@@ -89,7 +93,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
    </div>)}
    <label className={css.field}>{t.shortReason}<textarea className={cx(css.input,css.textarea)} rows={2} maxLength={500} value={shortReason} onChange={e=>setShortReason(e.target.value)}/></label>
    <div className={css.bar}>
-    <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void receive()}><Check aria-hidden="true"/>{t.recordReceipt}</button>
+    <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void receive()} data-stock-receive><Check aria-hidden="true"/>{t.recordReceipt}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("detail")}><ArrowLeft aria-hidden="true"/>{t.notYetBtn}</button>
    </div>
   </section>}
@@ -114,7 +118,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
     {r.shortReason&&<span><small>{t.kv.shortReason}</small>{r.shortReason}</span>}
     {r.issueRef&&<span><small>{t.kv.issueNote}</small>{r.issueRef}</span>}
    </div>
-   <div className="list-rows-wrap"><table className="list-rows">
+   <div className="list-rows-wrap"><table className="list-rows" data-stock-lines>
     <caption className="visually-hidden">{t.linesTitle}</caption>
     <thead><tr>{t.lineCols.map((c,i)=><th key={c} scope="col" className={i>1?css.num:undefined}>{c}</th>)}</tr></thead>
     <tbody>{r.lines.map(l=><tr key={l.lineNo}>
@@ -131,7 +135,7 @@ export function StockRequestDetail({requestNo}:{requestNo:string}){
   <section className={css.card} aria-labelledby="sr-timeline">
    <h2 id="sr-timeline">{t.timeline}</h2>
    {r.history.length?<ol className={css.timeline}>{r.history.map((h,i)=><li key={i}>
-    <b>{DEPT_STATUS[lang][h.toStatus]}</b><span className={css.cellSub}>{when(h.at)} · {h.actorName??t.unknownPerson}</span>{h.note&&<p>{h.note}</p>}
+    <b>{DEPT_STATUS[lang][h.toStatus]}</b><span className={css.cellSub}>{when(h.at)} · {h.actorName??staff.find(h.actorId)?.displayName??t.unknownPerson}</span>{h.note&&<p>{h.note}</p>}
    </li>)}</ol>:<p className={css.hint}>{t.noHistory}</p>}
   </section>
  </StockShell>;

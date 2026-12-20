@@ -19,3 +19,8 @@ export const useSidebarRoutes=()=>useContext(SidebarRoutes);
  * page tab strips. False outside the shell. */
 export const DrawnSidebar=createContext(false);
 export const useDrawnSidebar=()=>useContext(DrawnSidebar);
+
+/** The signed-in receptionist (name and job as the top bar shows them) while the reception drawing's shell is in use, else null: a page several
+ * roles share follows the reception drawing only then. Words for display only; it grants nothing. */
+export const DrawnReception=createContext<{name:string;job:string|null}|null>(null);
+export const useDrawnReception=()=>useContext(DrawnReception);

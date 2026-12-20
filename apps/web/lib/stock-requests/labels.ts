@@ -13,8 +13,9 @@ export type Tone="neutral"|"info"|"warning"|"good"|"urgent";
 export const DEPT_STATUS:Record<Lang,Record<RequestStatus,string>>={
  en:{DRAFT:"Draft",HEAD_APPROVAL:"Head approval",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picking",ISSUED:"Issued",PART_ISSUED:"Part issued",
   RECEIVED:"Received",REJECTED:"Rejected",CANCELLED:"Cancelled"},
- fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Envoyée",APPROVED:"Approuvée",PICKED:"En préparation",ISSUED:"Servie",PART_ISSUED:"Servie en partie",
-  RECEIVED:"Reçue",REJECTED:"Refusée",CANCELLED:"Annulée"},
+ // The French words are the drawings' own dictionary, the same in every department drawing.
+ fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Transmis",APPROVED:"Approuvé",PICKED:"Prélèvement en stock",ISSUED:"Délivré",PART_ISSUED:"Servi en partie",
+  RECEIVED:"Reçu",REJECTED:"Rejeté",CANCELLED:"Annulé"},
 };
 /** Department tones (drawing TONE: Draft m, Submitted i, Approved i, Picking w, Issued w, Part issued w, Received ok, Rejected d, Cancelled m). */
 export const DEPT_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"info",APPROVED:"info",PICKED:"warning",ISSUED:"warning",
@@ -45,7 +46,7 @@ export const OFFICE_CHIP_LABEL:Record<Lang,Record<OfficeChip,string>>={
 
 export const PRIORITY:Record<Lang,Record<Priority,string>>={
  en:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Emergency"},
- fr:{ROUTINE:"Normale",URGENT:"Urgente",EMERGENCY:"Urgence vitale"},
+ fr:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Urgence"},
 };
 export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"neutral",URGENT:"warning",EMERGENCY:"urgent"};
 
@@ -159,12 +160,13 @@ export const TEXT={
   remove:(name:string)=>`Remove ${name}`,inStock:(n:number)=>`${n} in stock`,noItem:"No item matches.",addFromList:"Add items from the list.",
   requestCount:(n:number)=>`Request (${n})`,quantityOf:(name:string)=>`Quantity of ${name}`,
   submitToOffice:"Submit to stock office",saveDraft:"Save draft",reorderOf:(no:string)=>`Copied from ${no}. Check the quantities and the date.`,
-  needUnit:"Choose the department.",needLine:"Add an item first.",onlyDraft:"Only a draft can be edited.",
+  needUnit:"Choose the department.",needLine:"Add at least one item.",needQty:(name:string)=>`Enter a whole quantity above zero for ${name}.`,
+  needDate:"Choose a needed-by date from today.",needReason:"Give the reason for this request.",onlyDraft:"Only a draft can be edited.",
   // detail
   editDraft:"Edit draft",submit:"Submit",confirmReceipt:"Confirm receipt",reorder:"Reorder",print:"Print",cancelRequest:"Cancel request",
   cancelTitle:(no:string)=>`Cancel ${no}`,whyCancel:"Why is it cancelled?",confirmCancel:"Confirm cancellation",keep:"Keep the request",
   receiptTitle:"Confirm receipt",receiptLead:"Count what arrived. If less than issued, give the reason.",
-  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} issued`,receivedOf:(name:string)=>`Received quantity of ${name}`,
+  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} issued, not yet received`,receivedOf:(name:string)=>`Received quantity of ${name}`,
   shortReason:"Reason for short delivery",recordReceipt:"Record receipt",notYetBtn:"Not yet",
   headTitle:"Head of department decision",headLead:"Approve to send it to the stock office, or reject it with a reason.",
   headApprove:"Approve",headReject:"Reject",
@@ -202,29 +204,30 @@ export const TEXT={
  },
  fr:{
   stockRequests:"Demandes de stock",deptSub:(unit:string)=>`${unit} · demandes envoyées au magasin`,allUnits:"Toutes mes unités",unit:"Service",
-  all:"Toutes",search:"Rechercher un numéro, un article ou un motif",searchList:"Rechercher dans cette liste",of:(a:number,b:number)=>`${a} sur ${b}`,
-  request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,neededBy:"Pour le",priority:"Priorité",status:"Statut",reason:"Motif",
+  all:"Tout",search:"Chercher un numéro, article ou motif",searchList:"Rechercher dans cette liste",of:(a:number,b:number)=>`${a} sur ${b}`,
+  request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,neededBy:"Requis pour le",priority:"Priorité",status:"État",reason:"Motif",
   open:"Ouvrir",previous:"Précédent",next:"Suivant",page:(a:number,b:number)=>`Page ${a} sur ${b}`,loading:"Chargement…",reload:"Recharger",tryAgain:"Réessayer",
   notYet:"Pas encore disponible",notYetList:"Pas encore disponible : le service des demandes de stock n’est pas connecté.",
   notYetAction:"Pas encore disponible : cette étape n’est pas connectée.",
   unavailable:"Le service des stocks est injoignable.",denied:"Vous n’avez pas accès aux demandes de stock.",login:"Reconnectez-vous pour continuer.",
   noUnit:"Vous n’êtes membre d’aucune unité demandeuse. Demandez au responsable du magasin de vous ajouter.",
-  noRequests:"Aucune demande de stock. Utilisez Nouvelle demande pour demander des articles au magasin.",noMatch:"Aucune demande ne correspond à ce filtre.",
+  noRequests:"Aucune demande de stock. Utilisez Nouvelle demande pour commander au magasin.",noMatch:"Aucune demande ne correspond à ce filtre.",
   newRequest:"Nouvelle demande",backToRequests:"Retour aux demandes",raisedBy:(who:string,on:string)=>`faite par ${who} le ${on}`,unknownPerson:"—",
-  newTitle:"Nouvelle demande de stock",editTitle:(no:string)=>`Modifier le brouillon ${no}`,chooseItems:"Choisir les articles",searchItems:"Rechercher des articles",add:"Ajouter",added:"Ajouté",
+  newTitle:"Nouvelle demande de stock",editTitle:(no:string)=>`Modifier le brouillon ${no}`,chooseItems:"Choisir des articles",searchItems:"Chercher des articles",add:"Ajouter",added:"Ajouté",
   remove:(name:string)=>`Retirer ${name}`,inStock:(n:number)=>`${n} en stock`,noItem:"Aucun article ne correspond.",addFromList:"Ajoutez des articles depuis la liste.",
   requestCount:(n:number)=>`Demande (${n})`,quantityOf:(name:string)=>`Quantité de ${name}`,
   submitToOffice:"Envoyer au magasin",saveDraft:"Enregistrer le brouillon",reorderOf:(no:string)=>`Copiée de ${no}. Vérifiez les quantités et la date.`,
-  needUnit:"Choisissez le service.",needLine:"Ajoutez d’abord un article.",onlyDraft:"Seul un brouillon peut être modifié.",
-  editDraft:"Modifier le brouillon",submit:"Envoyer",confirmReceipt:"Confirmer la réception",reorder:"Commander à nouveau",print:"Imprimer",cancelRequest:"Annuler la demande",
+  needUnit:"Choisissez le service.",needLine:"Ajoutez au moins un article.",needQty:(name:string)=>`Saisissez une quantité entière supérieure à zéro pour ${name}.`,
+  needDate:"Choisissez une date à partir d’aujourd’hui.",needReason:"Indiquez le motif de cette demande.",onlyDraft:"Seul un brouillon peut être modifié.",
+  editDraft:"Modifier le brouillon",submit:"Envoyer",confirmReceipt:"Confirmer la réception",reorder:"Réapprovisionner",print:"Imprimer",cancelRequest:"Annuler la demande",
   cancelTitle:(no:string)=>`Annuler ${no}`,whyCancel:"Pourquoi est-elle annulée ?",confirmCancel:"Confirmer l’annulation",keep:"Garder la demande",
   receiptTitle:"Confirmer la réception",receiptLead:"Comptez ce qui est arrivé. S’il en manque, donnez le motif.",
-  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} servis`,receivedOf:(name:string)=>`Quantité reçue de ${name}`,
-  shortReason:"Motif de la livraison incomplète",recordReceipt:"Enregistrer la réception",notYetBtn:"Pas maintenant",
+  issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} délivrés, pas encore reçus`,receivedOf:(name:string)=>`Quantité reçue de ${name}`,
+  shortReason:"Motif de la livraison incomplète",recordReceipt:"Enregistrer la réception",notYetBtn:"Pas encore",
   headTitle:"Décision du chef de service",headLead:"Approuvez pour l’envoyer au magasin, ou refusez-la avec un motif.",
   headApprove:"Approuver",headReject:"Refuser",
-  facts:{neededBy:"Pour le",priority:"Priorité",reason:"Motif"},
-  lineCols:["Article","Unité","Demandé","Approuvé","Servi","Reçu"],timeline:"Historique",noHistory:"Rien d’enregistré pour l’instant.",
+  facts:{neededBy:"Requis pour le",priority:"Priorité",reason:"Motif"},
+  lineCols:["Article","Unité","Demandé","Approuvé","Délivré","Reçu"],timeline:"Historique",noHistory:"Rien d’enregistré pour l’instant.",
   requestQueue:"File des demandes",requestQueueSub:"Les demandes approuvées sont préparées premier périmé, premier sorti, puis servies",
   approvalQueue:"Demandes à approuver",approvalQueueSub:"Un demandeur ne peut jamais approuver sa propre demande",
   queueCols:["Demande","Service","Pour le","Lignes","Statut",""],noQueue:"Aucune demande",
@@ -254,5 +257,10 @@ export const TEXT={
   signs:["Demandeur","Magasinier","Réceptionnaire"],
  },
 };
+/** The department's printed request, as drawn: every label in French and English on the same sheet, whatever the screen's language. */
+export const REQUEST_SHEET={title:"Demande de stock / Stock request",reason:"Motif / Reason",
+ facts:{no:"N° / Number",unit:"Service / Department",by:"Demandeur / Requested by",date:"Date",needed:"Pour le / Needed by",priority:"Priorité / Priority",status:"Statut / Status"},
+ cols:["Code","Article / Item","Unité / Unit","Demandé / Asked","Servi / Issued","Reçu / Received"],
+ signs:["Demandeur / Requester","Magasinier / Storekeeper","Réceptionnaire / Received by"]} as const;
 export type Text=(typeof TEXT)["en"];
 export const text=(lang:Lang):Text=>TEXT[lang];

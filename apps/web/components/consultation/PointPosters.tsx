@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import {useEffect,useRef,useState} from "react";
-import {Printer} from "lucide-react";
+import {Fragment,useEffect,useRef,useState,type ReactNode} from "react";
+import {Building2,DoorOpen,Layers,Printer,Stethoscope,UserRound} from "lucide-react";
 import {Seal} from "../brand/Brand";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {bilingual,placeCells,pointTeam,sheetColours,sheetCss,type PosterLang,type PosterPoint} from "./point-posters";
@@ -17,10 +17,15 @@ const TEXT={
 
 /**
  * The two printouts of a check-in point, previewed as they print: the A4 wall poster (tells people without a phone to go to reception) and the
- * smaller door card (adds the doctor and the assisting nurse). Each prints alone from its own frame: A4, white, no workspace around it.
+ * smaller door card (adds the doctor and the assisting nurse). Each prints alone from its own frame: white, no workspace around it.
+ * `drawn` (reception): the reception drawing's sheets, English first whatever the screen language: navy band with the hospital, department and
+ * names, place cells with icons, grey foot. The administrator page keeps the sheet with the seal, the address and the point code.
+ * `onPrintReady` hands the page the print command, so its own Print button prints the sheet on show.
  */
-export function PointPosters({point,door,qrImage,lang}:{point:PosterPoint&{code:string};door:string|null|undefined;qrImage:string;lang:PosterLang}){
- const t=TEXT[lang];
+export function PointPosters({point,door,qrImage,lang:screen,drawn=false,onPrintReady}:{point:PosterPoint&{code:string};door:string|null|undefined;qrImage:string;lang:PosterLang;drawn?:boolean;
+ onPrintReady?:(print:((kind:"poster"|"card")=>void)|null)=>void}){
+ const lang:PosterLang=drawn?"en":screen;   // language order on the sheet; buttons and notes stay in the screen language
+ const t=TEXT[screen];
  const profile=useFacilityProfile().values;
  const poster=useRef<HTMLDivElement>(null),card=useRef<HTMLDivElement>(null),frame=useRef<HTMLIFrameElement|null>(null);
  const [failed,setFailed]=useState(false);
@@ -32,13 +37,19 @@ export function PointPosters({point,door,qrImage,lang}:{point:PosterPoint&{code:
  const [scanA,scanB]=bilingual(lang,"scan"),[shortA,shortB]=bilingual(lang,"scanShort"),[noAccA,noAccB]=bilingual(lang,"noAccount"),[phoneA,phoneB]=bilingual(lang,"noPhone");
  const [qrA]=bilingual(lang,"qr"),[docA,docB]=bilingual(lang,"doctor"),[nurA,nurB]=bilingual(lang,"nurse");
  const hospital=profile.hospitalName??"";
- const head=(big:boolean)=><div data-part="head" className={styles.sheetHead}>
+ const head=(big:boolean)=>drawn?<div data-part="band" className={styles.sheetBand}>
+  <p data-part="hospital" className={styles.sheetBandHospital}>{[hospital,point.department].filter(Boolean).join(" · ")}</p>
+  <p data-part="name" className={styles.sheetBandName}>{nameA}</p><p data-part="name-other" lang="fr">{nameB}</p>
+ </div>:<><div data-part="head" className={styles.sheetHead}>
   <Seal hospitalName={profile.hospitalName} city={profile.city} sealMediaType={profile.sealMediaType} sealBase64={profile.sealBase64} size={big?64:40} id={big?"poster-seal":"card-seal"}/>
   <div>{hospital&&<p data-part="hospital" className={styles.sheetHospital}>{hospital}</p>}{point.department&&<p data-part="department" className={styles.sheetMuted}>{point.department}</p>}</div>
- </div>;
- const place=cells.length>0&&<div data-part="place" className={styles.sheetPlace}>{cells.map(c=><div key={c.key}>
-  <span data-part="place-label" className={styles.sheetMuted}>{lang==="fr"?c.fr+" · "+c.en:c.en+" · "+c.fr}</span>
-  <span data-part="place-value" className={styles.sheetValue}>{c.value}</span></div>)}</div>;
+ </div><p data-part="name" className={styles.sheetName}>{nameA}</p><p data-part="name-other">{nameB}</p></>;
+ const cellIcon={block:Building2,floor:Layers,door:DoorOpen} as const;
+ const place=cells.length>0&&<div data-part="place" className={styles.sheetPlace}>{cells.map(c=>{const I=cellIcon[c.key];return <div key={c.key}>
+  <span data-part="place-label" className={styles.sheetMuted}>{drawn&&<><I aria-hidden="true"/> </>}{lang==="fr"?c.fr+" · "+c.en:c.en+" · "+c.fr}</span>
+  <span data-part="place-value" data-floor={c.key==="floor"||undefined} className={styles.sheetValue}>{c.value}{drawn&&c.valueFr&&<small data-part="place-value-fr" lang="fr">{c.valueFr}</small>}</span></div>;})}</div>;
+ /** The drawn sheets pad everything under the band; the other sheets keep their flat order. */
+ const body=(children:ReactNode)=>drawn?<div data-part="body" className={styles.sheetBody}>{children}</div>:<Fragment>{children}</Fragment>;
 
  function print(el:HTMLDivElement|null,kind:"poster"|"card"){
   frame.current?.remove();setFailed(false);
@@ -56,35 +67,37 @@ export function PointPosters({point,door,qrImage,lang}:{point:PosterPoint&{code:
   const images=Array.from(doc.images);
   void Promise.all(images.map(i=>i.decode().catch(()=>undefined))).then(()=>{if(f.isConnected){win.focus();win.print();}}).catch(()=>setFailed(true));
  }
+ // The page's Print button runs this component's own print of the latest sheet; the page forgets it when the sheet closes.
+ useEffect(()=>{onPrintReady?.(kind=>print(kind==="poster"?poster.current:card.current,kind));});
+ useEffect(()=>()=>onPrintReady?.(null),// eslint-disable-next-line react-hooks/exhaustive-deps
+ []);
 
  return <div className={styles.sheets}>
   {!hospital&&<p role="status">{t.noName}</p>}
   {!cells.some(c=>c.key==="door")&&<p role="status">{t.noDoor}</p>}
   <figure className={styles.sheetFigure}>
    <figcaption>{t.poster}</figcaption>
-   <div ref={poster} data-sheet="poster" className={styles.sheet} lang={lang}>
+   <div ref={poster} data-sheet="poster" data-drawn={drawn||undefined} className={styles.sheet} lang={lang}>
     {head(true)}
-    <p data-part="name" className={styles.sheetName}>{nameA}</p><p data-part="name-other">{nameB}</p>
-    {place}
+    {body(<>{place}
     <div data-part="qr-row" className={styles.sheetQrRow}><img data-part="qr" className={styles.qr} src={qrImage} alt={qrA} width="220" height="220"/>
-     <div><p data-part="scan" className={styles.sheetScan}>{scanA}</p><p data-part="scan-other">{scanB}</p><p data-part="note" className={styles.sheetMuted}>{noAccA} · {noAccB}</p></div></div>
+     <div><p data-part="scan" className={styles.sheetScan}>{scanA}</p><p data-part="scan-other">{scanB}</p><p data-part="note" className={styles.sheetMuted}>{noAccA} · {noAccB}</p></div></div></>)}
     <div data-part="foot" className={styles.sheetFoot}><p>{phoneA}</p><p>{phoneB}</p></div>
-    <p data-part="address" className={styles.sheetMuted}>{[profile.address,profile.city,profile.phone].filter(Boolean).join(" · ")}{point.code?" · "+point.code:""}</p>
+    {!drawn&&<p data-part="address" className={styles.sheetMuted}>{[profile.address,profile.city,profile.phone].filter(Boolean).join(" · ")}{point.code?" · "+point.code:""}</p>}
    </div>
    <button type="button" onClick={()=>print(poster.current,"poster")}><Printer aria-hidden="true"/>{t.printPoster}</button>
   </figure>
   <figure className={styles.sheetFigure}>
    <figcaption>{t.card}</figcaption>
-   <div ref={card} data-sheet="card" className={styles.sheet} data-small lang={lang}>
+   <div ref={card} data-sheet="card" data-drawn={drawn||undefined} className={styles.sheet} data-small lang={lang}>
     {head(false)}
-    <p data-part="name" className={styles.sheetName}>{nameA}</p><p data-part="name-other">{nameB}</p>
-    {place}
+    {body(<>{place}
     <div data-part="qr-row" className={styles.sheetQrRow} data-row><img data-part="qr" className={styles.qrSmall} src={qrImage} alt={qrA} width="120" height="120"/>
      <div><p data-part="scan" className={styles.sheetScan}>{shortA}</p><p data-part="scan-other">{shortB}</p></div></div>
     {(team.doctor||team.nurse)&&<div data-part="team" className={styles.sheetTeam}>
-     {team.doctor&&<p><span className={styles.sheetMuted}>{docA} · {docB}:</span> <strong>{team.doctor}</strong></p>}
-     {team.nurse&&<p><span className={styles.sheetMuted}>{nurA} · {nurB}:</span> <strong>{team.nurse}</strong></p>}
-    </div>}
+     {team.doctor&&<p>{drawn&&<><Stethoscope aria-hidden="true"/> </>}<span className={styles.sheetMuted}>{docA} · {docB}:</span> <strong>{team.doctor}</strong></p>}
+     {team.nurse&&<p>{drawn&&<><UserRound aria-hidden="true"/> </>}<span className={styles.sheetMuted}>{nurA} · {nurB}:</span> <strong>{team.nurse}</strong></p>}
+    </div>}</>)}
    </div>
    <button type="button" className="secondary" onClick={()=>print(card.current,"card")}><Printer aria-hidden="true"/>{t.printCard}</button>
   </figure>

@@ -192,10 +192,10 @@
   "labelEn": "Buildings or blocks offered for a check-in point (code|English|French per line)",
   "labelFr": "Bâtiments ou blocs proposés pour un point d’enregistrement (code|anglais|français par ligne)",
   "default": [
-   "A|Block A|Bloc A",
-   "B|Block B|Bloc B",
-   "C|Block C|Bloc C",
-   "D|Block D|Bloc D"
+   "A|A|A",
+   "B|B|B",
+   "C|C|C",
+   "D|D|D"
   ],
   "basis": "The reception drawing's four blocks A to D; every hospital has its own buildings, so the list is chosen at installation and changed by administrators.",
   "web": {

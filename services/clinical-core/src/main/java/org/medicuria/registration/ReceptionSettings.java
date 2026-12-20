@@ -34,7 +34,7 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
  static final java.util.regex.Pattern LOCALE_FR_TAG=java.util.regex.Pattern.compile("fr-[A-Z]{2}"),LOCALE_EN_TAG=java.util.regex.Pattern.compile("en-[A-Z]{2}");
  /** Version 0: nothing stored yet for this facility, the registered defaults apply. */
  public static final ReceptionSettings DEFAULT=new ReceptionSettings(0,
-  "A|Block A|Bloc A\nB|Block B|Bloc B\nC|Block C|Bloc C\nD|Block D|Bloc D",
+  "A|A|A\nB|B|B\nC|C|C\nD|D|D",
   "Ground floor|Ground floor|Rez-de-chaussée\n1st floor|1st floor|1er étage\n2nd floor|2nd floor|2e étage\n3rd floor|3rd floor|3e étage",
   "Outpatients|Outpatients|Consultations externes\nMaternal and child health|Maternal and child health|Santé maternelle et infantile\nSurgery|Surgery|Chirurgie\n"
   +"Emergency|Emergency|Urgences\nLaboratory|Laboratory|Laboratoire\nPharmacy|Pharmacy|Pharmacie",

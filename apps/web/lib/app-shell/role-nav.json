@@ -5589,7 +5589,16 @@
     "fr": "Mon travail",
     "icon": "House"
    },
+   "role": "reception",
    "help": false,
+   "searchText": {
+    "en": "Find a patient by name, phone or record number",
+    "fr": "Chercher un patient par nom, téléphone ou dossier"
+   },
+   "place": {
+    "en": "Reception",
+    "fr": "Accueil"
+   },
    "sections": [
     {
      "en": "Front desk",

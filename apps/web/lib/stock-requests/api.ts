@@ -60,6 +60,8 @@ export const newCommandId=()=>crypto.randomUUID();
 
 // ---------- reads ----------
 export const getRequestUnits=()=>call<RequestUnit[]>(BASE+"request-units");
+/** The unit code of the front desk (M22 setting reception_stock_unit): what the reception drawing alone asks for is shown for this unit. */
+export const getReceptionUnit=()=>call<{unitCode:string}>(BASE+"reception-unit");
 /** New request helpers of one department (round 3): cupboard per item from par levels, and active kits (stores classes only). */
 export type HelperItem={stockItemId:string;sku:string;title:string;unit:string|null;available:number};
 export type UnitHelpers={unitCode:string;cupboard:(HelperItem&{parQuantity:number;cupboardQuantity:number;belowPar:number})[];

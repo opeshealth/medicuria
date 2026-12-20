@@ -5,17 +5,19 @@ export type PosterLang="en"|"fr";
 export type PosterStaff={role:string;displayName:string};
 export type PosterPoint={nameEn:string;nameFr:string;department:string;staff:PosterStaff[];
  /** Block and floor of the point (calling service, V506); shown only when set. */
- block?:unknown;floor?:unknown};
-export type PlaceCell={key:"block"|"floor"|"door";en:string;fr:string;value:string};
+ block?:unknown;floor?:unknown;
+ /** The floor's French name (hospital list of floors), printed small under the English one on the drawn sheets. */
+ floorFr?:string|null};
+export type PlaceCell={key:"block"|"floor"|"door";en:string;fr:string;value:string;valueFr?:string};
 
 /** Both languages are printed on every sheet: a patient reads the one they know. */
 export const POSTER_TEXT={
  block:{en:"Block",fr:"Bloc"},floor:{en:"Floor",fr:"Étage"},door:{en:"Door",fr:"Porte"},
- scan:{en:"Scan to get your queue number",fr:"Scannez pour obtenir votre numéro de passage"},
+ scan:{en:"Scan to get your queue number",fr:"Scannez pour obtenir votre numéro"},
  scanShort:{en:"Scan for your number",fr:"Scannez pour votre numéro"},
  noAccount:{en:"No account needed",fr:"Sans compte"},
  noPhone:{en:"No phone? Go to reception.",fr:"Pas de téléphone ? Allez à l’accueil."},
- doctor:{en:"Doctor",fr:"Médecin"},nurse:{en:"Nurse",fr:"Infirmier ou infirmière"},
+ doctor:{en:"Doctor",fr:"Médecin"},nurse:{en:"Nurse",fr:"Infirmier(e)"},
  qr:{en:"Check-in QR code",fr:"Code QR d’enregistrement"},
 } as const;
 
@@ -26,6 +28,8 @@ export function placeCells(point:PosterPoint,door:string|null|undefined):PlaceCe
  const out:PlaceCell[]=[];
  const add=(key:PlaceCell["key"],v:unknown)=>{const s=text(v);if(s)out.push({key,...POSTER_TEXT[key],value:s});};
  add("block",point.block);add("floor",point.floor);add("door",door);
+ const floorFr=text(point.floorFr),floor=out.find(c=>c.key==="floor");
+ if(floor&&floorFr&&floorFr!==floor.value)floor.valueFr=floorFr;
  return out;
 }
 
@@ -48,10 +52,11 @@ export function sheetColours(read:(token:string)=>string):SheetColours{
  return {ink:pick("--text","black"),brand:pick("--navy","black"),muted:pick("--muted","black"),rule:pick("--border-strong","gray")};
 }
 
-/** Print rules for one sheet in its own frame: A4, white, nothing of the workspace. The door card keeps its smaller size on the page, with a cut line. */
+/** Print rules for one sheet in its own frame: white, nothing of the workspace. The poster is A4, the door card A5 with a cut line.
+ *  The [data-drawn] rules at the end are the reception drawing's sheet: a navy band with the names, icons over the place, a grey foot. */
 export function sheetCss(kind:"poster"|"card",c:SheetColours):string{
  const big=kind==="poster";
- return `@page{size:A4;margin:${big?"12mm":"15mm"}}*{box-sizing:border-box}
+ return `@page{size:${big?"A4":"A5"};margin:${big?"12mm":"10mm"}}*{box-sizing:border-box}
 html,body{margin:0;background:white;color:${c.ink};font-family:Inter,system-ui,"Segoe UI",Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 [data-sheet]{width:${big?"100%":"120mm"};${big?"min-height:270mm;":""}margin:0 auto;border:${big?"0":"0.4mm dashed "+c.rule};padding:${big?"0":"6mm"};text-align:center;display:flex;flex-direction:column;gap:${big?"7mm":"4mm"}}
 [data-part=head]{display:flex;align-items:center;justify-content:center;gap:4mm;border-bottom:0.4mm solid ${c.rule};padding-bottom:${big?"4mm":"2mm"}}
@@ -74,5 +79,16 @@ html,body{margin:0;background:white;color:${c.ink};font-family:Inter,system-ui,"
 [data-part=foot] p{margin:0}
 [data-part=team]{border-top:0.4mm solid ${c.rule};padding-top:2mm;font-size:10pt;text-align:left}
 [data-part=team] p{margin:0 0 1mm}
-[data-part=address]{font-size:9pt;color:${c.muted};margin:0}`;
+[data-part=address]{font-size:9pt;color:${c.muted};margin:0}
+svg{width:1.1em;height:1.1em;vertical-align:-.15em}
+[data-drawn]{padding:0;gap:0;border:0.3mm solid ${c.rule}}
+[data-drawn] [data-part=band]{background:${c.brand};color:white;padding:${big?"8mm 10mm":"4mm 5mm"};-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-drawn] [data-part=band] p{margin:0}
+[data-drawn] [data-part=hospital]{font-size:${big?"16pt":"10pt"};font-weight:400;color:white}
+[data-drawn] [data-part=name]{font-size:${big?"36pt":"18pt"};color:white}
+[data-drawn] [data-part=name-other]{font-size:${big?"22pt":"12pt"}}
+[data-drawn] [data-part=body]{display:flex;flex-direction:column;gap:${big?"7mm":"4mm"};padding:${big?"8mm 10mm":"5mm"}}
+[data-drawn] [data-part=place-value][data-floor]{font-size:${big?"22pt":"13pt"};line-height:1.2}
+[data-drawn] [data-part=place-value-fr]{display:block;font-size:${big?"13pt":"9pt"};font-weight:400}
+[data-drawn] [data-part=foot]{border-top:0.3mm solid ${c.rule};background:whitesmoke;padding:4mm;font-size:13pt;font-weight:400;-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
 }

@@ -77,6 +77,8 @@ export function GlobalSearchModal({
  canSearchPatients,
  lang,
  drawnFind = false,
+ patientsDesk = null,
+ onNavigate,
 }: {
  open: boolean;
  onClose: () => void;
@@ -86,6 +88,10 @@ export function GlobalSearchModal({
  lang: "en" | "fr";
  /** Drawing 8 (8-F13): titled "Find a patient or order" dialog from the drawn top-bar search. */
  drawnFind?: boolean;
+ /** Reception (drawing 4): the drawn Patients page. A patient opens there on their record (&patient=), the full search on the words (&q=). */
+ patientsDesk?: string | null;
+ /** Tells the shell where a choice goes, so its menu follows when only the query of the address changes. */
+ onNavigate?: (href: string) => void;
 }) {
  const t = T[lang];
  const router = useRouter();
@@ -202,7 +208,7 @@ export function GlobalSearchModal({
     key: `p-${p.id}`,
     title: p.name,
     subtitle: meta || p.id.slice(0, 8).toUpperCase(),
-    href: patientTarget,
+    href: patientsDesk ? `${patientsDesk}&patient=${encodeURIComponent(p.id)}` : patientTarget,
     patientId: p.id,
    });
   }
@@ -216,7 +222,7 @@ export function GlobalSearchModal({
    });
   }
   return out;
- }, [patients, matchingScreens, screens, patientSearchHref]);
+ }, [patients, matchingScreens, screens, patientSearchHref, patientsDesk]);
 
  useEffect(() => {
   setActiveIndex(0);
@@ -226,6 +232,7 @@ export function GlobalSearchModal({
   if (patientId) setPatientHandoff(patientId);
   onClose();
   setQuery("");
+  onNavigate?.(href);
   router.push(href);
  };
 
@@ -356,7 +363,7 @@ export function GlobalSearchModal({
      <button
       type="button"
       className={styles.searchFullBtn}
-      onClick={() => go(query.trim() ? `${patientSearchHref}?q=${encodeURIComponent(query.trim())}` : patientSearchHref)}
+      onClick={() => { const base = patientsDesk ?? patientSearchHref, q = query.trim(); go(q ? `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}` : base); }}
      >
       <span>{t.fullSearch}</span>
       <ArrowRight size={16} aria-hidden="true" />

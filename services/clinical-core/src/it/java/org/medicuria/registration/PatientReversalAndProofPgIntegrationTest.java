@@ -274,7 +274,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   var settings=(List<Map<String,Object>>)first.get("settings");
   assertEquals(List.of(ReceptionSettings.BLOCKS,ReceptionSettings.FLOORS,ReceptionSettings.DEPARTMENTS,ReceptionSettings.LANGUAGE,ReceptionSettings.STOCK_SCREEN,ReceptionSettings.FRENCH_WORDING,
    ReceptionSettings.UNSAVED_WARNING,ReceptionSettings.LOCALE_FR,ReceptionSettings.LOCALE_EN),settings.stream().map(e->e.get("key")).toList());
-  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
+  assertEquals(Map.of("code","A","en","A","fr","A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
   assertEquals("fr",settings.get(3).get("value"));
   // V1150 defaults: the real stock request page is shown and the corrected French is used.
   assertEquals("STOCK_REQUESTS",settings.get(4).get("value"));assertEquals("CORRECTED",settings.get(5).get("value"));
@@ -354,7 +354,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   var b=ReceptionSettings.read(scoped(clerkB),clerkB);
   assertEquals(0L,b.get("version"),"another facility does not see this facility's version");
   var bs=(List<Map<String,Object>>)b.get("settings");
-  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)bs.get(0).get("value")).get(0));
+  assertEquals(Map.of("code","A","en","A","fr","A"),((List<Map<String,Object>>)bs.get(0).get("value")).get(0));
   assertFalse(String.valueOf(b).contains("North wing"));
   // B cannot overwrite A's version 1: from B, version 1 is stale (B has no version).
   assertEquals("stale_revision",refused(()->ReceptionSettings.change(scoped(adminB),adminB,UUID.randomUUID(),

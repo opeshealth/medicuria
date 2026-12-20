@@ -217,14 +217,21 @@ public final class DocumentPrintService {
   if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toHours()>36)throw new WorkflowViolation("invalid_window");
   return store.scoped(actor,()->{
    var mine=new LinkedHashMap<String,Object>();long mineTotal=0;
-   for(var r:jdbc.queryForList("SELECT COALESCE(NULLIF(i.fields->>'title',''),'—') AS title,count(*) AS n FROM medicuria_operations.document_print_events e "+
+   var start=java.sql.Timestamp.from(from);var end=java.sql.Timestamp.from(to);
+   // Two print logs: signed M31 documents (document_print_events) and every other printed document, reception's cards, slips, tickets and
+   // lists included (m31_print_releases, V960). A print is written to one of them only, so nothing is counted twice.
+   for(var r:jdbc.queryForList("SELECT p.title,count(*) AS n FROM ("+
+     "SELECT COALESCE(NULLIF(i.fields->>'title',''),'—') AS title FROM medicuria_operations.document_print_events e "+
      "JOIN medicuria_operations.items i ON i.cell_id=e.cell_id AND i.facility_id=e.facility_id AND i.id=e.item_id "+
-     "WHERE e.cell_id=? AND e.facility_id=? AND e.actor_id=? AND e.printed_at>=? AND e.printed_at<? GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 12",
-     actor.cell(),actor.facility(),actor.actor(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to))){
+     "WHERE e.cell_id=? AND e.facility_id=? AND e.actor_id=? AND e.printed_at>=? AND e.printed_at<? "+
+     "UNION ALL SELECT COALESCE(l.document_title,l.document_kind)::text FROM medicuria_operations.m31_print_releases l "+
+     "WHERE l.cell_id=? AND l.facility_id=? AND l.actor_id=? AND l.printed_at>=? AND l.printed_at<?) p GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 12",
+     actor.cell(),actor.facility(),actor.actor(),start,end,actor.cell(),actor.facility(),actor.actor(),start,end)){
     long n=((Number)r.get("n")).longValue();mine.put((String)r.get("title"),n);mineTotal+=n;
    }
-   Long all=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_events WHERE cell_id=? AND facility_id=? AND printed_at>=? AND printed_at<?",
-    Long.class,actor.cell(),actor.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to));
+   Long all=jdbc.queryForObject("SELECT (SELECT count(*) FROM medicuria_operations.document_print_events WHERE cell_id=? AND facility_id=? AND printed_at>=? AND printed_at<?)+"+
+     "(SELECT count(*) FROM medicuria_operations.m31_print_releases WHERE cell_id=? AND facility_id=? AND printed_at>=? AND printed_at<?)",
+    Long.class,actor.cell(),actor.facility(),start,end,actor.cell(),actor.facility(),start,end);
    var out=new LinkedHashMap<String,Object>();
    out.put("from",from.toString());out.put("to",to.toString());out.put("mineByTitle",mine);out.put("mineTotal",mineTotal);out.put("facilityTotal",all==null?0:all);
    return out;

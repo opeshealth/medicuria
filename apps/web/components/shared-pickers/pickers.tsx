@@ -5,6 +5,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
+import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -18,13 +19,13 @@ export type EncounterRow={patientId:string;encounterId:string;stage:string;revis
 export type WardRow={wardId:string;ward:string;name:string;free?:number};
 export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 const text={
- en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",choose:"Choose",find:"Name, phone or record number",findHint:"Search for the patient by name, phone or record number. Add a date of birth (day/month/year) after the name to narrow the list.",
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",selected:"Selected",
   encPick:"Select a patient first.",encEmpty:"No encounter is visible for this patient in your care scope.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
- fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",selected:"Sélection",
   encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation visible pour ce patient dans votre périmètre de soins.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
@@ -33,8 +34,16 @@ const text={
 } as const;
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
-/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
-export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
+/** The words typed in the compact search box as one registry search: a record number, a phone, or a name with an optional date of birth after it. Null: too short to search. */
+function compactSearch(raw:string):Record<string,string>|null{
+ const words=raw.trim().replace(/\s+/g," ");
+ if(/^[0-9a-f]{8}$/i.test(words))return {recordPrefix:words.toLowerCase()};
+ const born=/^(.*\D) (\d{2})\/(\d{2})\/(\d{4})$/.exec(words),q=classifyQuery(born?born[1]:words);
+ return q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName,...(born?{dateOfBirth:born[4]+"-"+born[3]+"-"+born[2]}:{})}:null;
+}
+/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id.
+ *  compact (the reception drawing's forms): one "Patient" field, a type-to-search box over the pick list, whose entries read "name · record number". */
+export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,compact=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;compact?:boolean;"aria-describedby"?:string}){
  const t=text[lang];
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
  const [listNote,setListNote]=useState("");
@@ -57,6 +66,20 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
    else setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);
   }finally{setBusy(false);}
  };
+ // compact: search while typing, after a short pause; Enter searches at once. An answer to earlier words is dropped.
+ const typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
+ useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
+ const searchTyped=(words:string,wait:number)=>{
+  const p=typing.current;if(p.timer)clearTimeout(p.timer);
+  const run=++p.run,body=compactSearch(words);
+  setNote("");if(!body)return;
+  p.timer=setTimeout(()=>void (async()=>{
+   const r=await bff<Search>("registry","POST","search",{body});
+   if(run!==p.run)return;
+   if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.noResults);}
+   else setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);
+  })(),wait);
+ };
  const options=rows.filter(r=>includeMerged||r.identityStatus!=="MERGED");
  const optionKey=options.map(r=>r.patientId).join(",");
  useEffect(()=>{let live=true;void (async()=>{
@@ -69,6 +92,21 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  })();return()=>{live=false;};},[optionKey]);// eslint-disable-line react-hooks/exhaustive-deps
  const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+t.ref+" "+id.slice(0,8).toUpperCase();};
  const known=!value||options.some(r=>r.patientId===value);
+ if(compact){
+  const entry=(patient:string,legalName:string|null|undefined)=>(legalName??t.unnamed)+" · "+recordNumber(patient);
+  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
+   <label id={id+"-group"} htmlFor={id} className={css.legend}>{label??t.patient}</label>
+   <input id={id+"-name"} type="search" className="in" value={name} maxLength={200} autoComplete="off" placeholder={t.find} aria-label={t.findHint} title={t.findHint}
+    onChange={e=>{setName(e.target.value);searchTyped(e.target.value,400);}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();searchTyped(name,0);}}}/>
+   <select id={id} className="in" value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
+    <option value="">{t.choose}</option>
+    {!known&&<option value={value}>{entry(value,detail?.patient===value?detail.data.legalName:null)}</option>}
+    {options.map(r=><option key={r.patientId} value={r.patientId}>{entry(r.patientId,names[r.patientId]?.legalName)}</option>)}
+   </select>
+   {note&&<p className={css.note} role="status" aria-live="polite">{note}</p>}
+   {listNote&&<p className={css.note} role="status">{listNote}</p>}
+  </div>;
+ }
  return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
   <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
   <div className={css.search}>

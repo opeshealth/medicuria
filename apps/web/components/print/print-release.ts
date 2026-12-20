@@ -32,6 +32,16 @@ export async function recordPrintRelease(req:PrintReleaseRequest,commandId:strin
  }catch{return null;}
 }
 
+/** How many copies of one document are already recorded (GET M31/print-releases, newest first); 0 for none, null when the service does not answer. */
+export async function copiesReleased(documentKind:string,documentRef:string):Promise<number|null>{
+ try{
+  const r=await fetch("/api/operations/proxy/M31/print-releases?"+new URLSearchParams({documentKind,documentRef}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  if(!r.ok)return null;
+  const d=await r.json() as {copyNumber?:unknown}[];
+  return Array.isArray(d)?d.reduce((n,x)=>Math.max(n,Number(x?.copyNumber)||0),0):null;
+ }catch{return null;}
+}
+
 /** The full address the QR carries (the public check page of this web app). */
 export function verifyUrlOf(release:PrintRelease|null):string|null{
  if(!release||typeof window==="undefined")return null;
@@ -83,13 +93,16 @@ export async function printFrameWithRelease(win:Window|null|undefined,req:PrintR
 export function stampFooter(doc:Document,rel:PrintRelease){
  const t=LETTERHEAD_TEXT[(doc.documentElement.lang||"").startsWith("fr")?"fr":"en"];
  doc.querySelectorAll(".mc-lh-pages").forEach(b=>{b.textContent=t.copyNumber+" "+rel.copyNumber;b.setAttribute("data-copy-number",String(rel.copyNumber));b.removeAttribute("data-awaiting-setting");});
+ // The reception sheets write both values as text in one line (letterhead-model.ts deskFootNode).
+ doc.querySelectorAll("[data-release-code]").forEach(b=>{b.textContent=rel.verificationCode;});
+ doc.querySelectorAll("[data-release-copy]").forEach(b=>{b.textContent=String(rel.copyNumber);});
  const url=typeof window!=="undefined"?window.location.origin+rel.verificationPath:null;
  const src=url?qrDataUrl(url):null;
  doc.querySelectorAll(".mc-lh-qr").forEach(q=>{
   q.textContent="";q.removeAttribute("data-not-connected");q.removeAttribute("data-awaiting-setting");q.setAttribute("data-verification-code",rel.verificationCode);
   if(src){const img=doc.createElement("img");img.className="mc-lh-qr-img";img.src=src;img.alt=t.scan;img.width=58;img.height=58;q.appendChild(img);}
   else{const box=doc.createElement("span");box.className="mc-lh-qr-box";box.textContent=rel.verificationCode;q.appendChild(box);}
-  const cap=doc.createElement("span");cap.className="mc-lh-qr-cap";cap.textContent=t.scan;q.appendChild(cap);
+  const cap=doc.createElement("span");cap.className="mc-lh-qr-cap";cap.textContent=q.getAttribute("data-scan")||t.scan;q.appendChild(cap);
  });
 }
 
