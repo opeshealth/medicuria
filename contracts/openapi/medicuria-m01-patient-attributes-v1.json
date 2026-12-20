@@ -254,7 +254,7 @@
   "/api/v1/clinical/patients/attribute-codes/defaults": {
    "post": {
     "operationId": "proposeDefaultPatientAttributeCodes",
-    "description": "Setting m01.registration.defaultAttributeCodes. Proposes the installation default codes this hospital has never had: ID documents NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, INSURANCE_CARD and contacts PHONE, NEXT_OF_KIN_PHONE. Needs patient:attribute-code-propose. Nothing becomes active here: a different person approves each one with /attribute-codes/{codeId}/decision. A code the hospital already proposed, approved, refused or retired is left alone, so a repeat proposes nothing twice.",
+    "description": "Setting m01.registration.defaultAttributeCodes. Proposes the installation default codes this hospital has never had: ID documents NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, DRIVING_LICENCE, RESIDENCE_PERMIT, INSURANCE_CARD and contacts PHONE, NEXT_OF_KIN_PHONE. Needs patient:attribute-code-propose. These standard codes are usable from installation: the list of codes returns them as ACTIVE with installed true. A proposed standard code stays usable until a different person rejects it with /attribute-codes/{codeId}/decision, which removes it from the list. A code the hospital already proposed, approved, refused or retired is left alone, so a repeat proposes nothing twice.",
     "security": [
      {
       "bearerAuth": []

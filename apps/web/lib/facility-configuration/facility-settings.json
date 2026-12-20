@@ -195,11 +195,13 @@
    "IDENTIFIER_SYSTEM|NATIONAL_ID|National ID card|Carte nationale d’identité",
    "IDENTIFIER_SYSTEM|PASSPORT|Passport|Passeport",
    "IDENTIFIER_SYSTEM|BIRTH_CERTIFICATE|Birth certificate|Acte de naissance",
+   "IDENTIFIER_SYSTEM|DRIVING_LICENCE|Driving licence|Permis de conduire",
+   "IDENTIFIER_SYSTEM|RESIDENCE_PERMIT|Residence permit|Titre de séjour",
    "IDENTIFIER_SYSTEM|INSURANCE_CARD|Insurance card|Carte d’assurance",
    "CONTACT_USE|PHONE|Phone|Téléphone",
    "CONTACT_USE|NEXT_OF_KIN_PHONE|Next of kin phone|Téléphone du proche"
   ],
-  "basis": "The approved reception drawing registers a phone, a next of kin phone and one of these identity documents. Nothing is active by itself: one administrator proposes the defaults on the governed codes screen and a different person approves each; the hospital can refuse, retire or add codes.",
+  "basis": "The approved reception drawing registers a phone, a next of kin phone and an identity document; driving licence and residence permit were added by the owner on 20 December 2026. The standard list is usable from installation. A hospital removes one of its codes, or adds its own, with two people on the governed codes screen.",
   "web": {
    "read": ""
   }

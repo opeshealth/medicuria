@@ -23,6 +23,7 @@ export const EVIDENCE_KINDS:readonly Code[]=[
  {code:"NATIONAL_ID",en:"National identity card",fr:"Carte nationale d'identité"},
  {code:"PASSPORT",en:"Passport",fr:"Passeport"},
  {code:"BIRTH_CERTIFICATE",en:"Birth certificate",fr:"Acte de naissance"},
+ {code:"DRIVING_LICENCE",en:"Driving licence",fr:"Permis de conduire"},
  {code:"RESIDENCE_PERMIT",en:"Residence permit",fr:"Titre de séjour"},
  {code:"INSURANCE_CARD",en:"Health insurance card",fr:"Carte d'assurance maladie"},
  {code:"SIGNED_DECLARATION",en:"Signed identity declaration form",fr:"Formulaire de déclaration d'identité signé"},
