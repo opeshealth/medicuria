@@ -187,7 +187,7 @@
   "screenId": "M01-S01",
   "permission": "m01:configure",
   "effect": "immediate",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
   "labelEn": "Buildings or blocks offered for a check-in point (code|English|French per line)",
   "labelFr": "Bâtiments ou blocs proposés pour un point d’enregistrement (code|anglais|français par ligne)",
@@ -198,8 +198,6 @@
    "D|Block D|Bloc D"
   ],
   "basis": "The reception drawing's four blocks A to D; every hospital has its own buildings, so the list is chosen at installation and changed by administrators.",
-  "gapEn": "The registry service does not serve reception-settings yet; the reception screen uses this default until it does.",
-  "gapFr": "Le service du registre ne fournit pas encore reception-settings ; l’écran d’accueil utilise cette valeur par défaut en attendant.",
   "web": {
    "read": ""
   }
@@ -215,7 +213,7 @@
   "screenId": "M01-S01",
   "permission": "m01:configure",
   "effect": "immediate",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
   "labelEn": "Floors offered for a check-in point (code|English|French per line)",
   "labelFr": "Étages proposés pour un point d’enregistrement (code|anglais|français par ligne)",
@@ -226,8 +224,6 @@
    "3rd floor|3rd floor|3e étage"
   ],
   "basis": "Ground to third floor covers most district and regional hospitals in Cameroon; the code is the English name already stored on existing point doors.",
-  "gapEn": "The registry service does not serve reception-settings yet; the reception screen uses this default until it does.",
-  "gapFr": "Le service du registre ne fournit pas encore reception-settings ; l’écran d’accueil utilise cette valeur par défaut en attendant.",
   "web": {
    "read": ""
   }
@@ -243,7 +239,7 @@
   "screenId": "M01-S01",
   "permission": "m01:configure",
   "effect": "immediate",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
   "labelEn": "Departments a check-in point can belong to (code|English|French per line)",
   "labelFr": "Services auxquels un point d’enregistrement peut appartenir (code|anglais|français par ligne)",
@@ -256,8 +252,6 @@
    "Pharmacy|Pharmacy|Pharmacie"
   ],
   "basis": "The six front-desk departments of the reception drawing; the code is the English name already stored on existing points.",
-  "gapEn": "The registry service does not serve reception-settings yet; the reception screen uses this default until it does.",
-  "gapFr": "Le service du registre ne fournit pas encore reception-settings ; l’écran d’accueil utilise cette valeur par défaut en attendant.",
   "web": {
    "read": ""
   }
@@ -273,7 +267,7 @@
   "screenId": "M01-S01",
   "permission": "m01:configure",
   "effect": "immediate",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
   "labelEn": "Language chosen first on the registration form",
   "labelFr": "Langue choisie d’abord sur la fiche d’enregistrement",
@@ -283,8 +277,6 @@
   ],
   "default": "fr",
   "basis": "French is the majority language in Douala (Littoral); anglophone regions choose English at installation.",
-  "gapEn": "The registry service does not serve reception-settings yet; the reception screen uses this default until it does.",
-  "gapFr": "Le service du registre ne fournit pas encore reception-settings ; l’écran d’accueil utilise cette valeur par défaut en attendant.",
   "web": {
    "read": ""
   }

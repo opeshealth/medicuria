@@ -241,4 +241,40 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertTrue(new String(Base64.getUrlDecoder().decode(i.token().split("\\.")[2]),StandardCharsets.UTF_8).contains("\"intakeMinutes\":15"));
   try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_identity_proof_settings WHERE facility_id=?",fac)).getSQLState());}
  }
+ /** Reception desk settings (V1148 + R1148): defaults, administrator-only change, validation, replay, stale version, facility isolation, append-only. */
+ @SuppressWarnings("unchecked")
+ @Test void anAdministratorChangesTheReceptionSettingsAndEachFacilityKeepsItsOwn()throws Exception{
+  start();Instant now=Instant.now();
+  var admin=who(fac,Set.of(ReceptionSettings.CHANGE));var other=who(fac2,Set.of(ReceptionSettings.CHANGE));
+  // Nothing stored: version 0 and the registered defaults, lists as {code,en,fr}.
+  var first=ReceptionSettings.read(scoped(clerk),clerk);
+  assertEquals(0L,first.get("version"));
+  var settings=(List<Map<String,Object>>)first.get("settings");
+  assertEquals(List.of(ReceptionSettings.BLOCKS,ReceptionSettings.FLOORS,ReceptionSettings.DEPARTMENTS,ReceptionSettings.LANGUAGE),settings.stream().map(e->e.get("key")).toList());
+  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
+  assertEquals("fr",settings.get(3).get("value"));
+  var wanted=new ReceptionSettings(0,"N|North wing|Aile nord","G|Ground|Rez-de-chaussée\n1|First|Premier","OPD|Outpatients|Consultations externes","en");
+  // A clerk reads but may not change.
+  assertEquals("permission_denied",refused(()->ReceptionSettings.change(scoped(clerk),clerk,UUID.randomUUID(),wanted,"HOSPITAL_POLICY",now)));
+  for(var bad:List.of(new ReceptionSettings(0,"","G|Ground|RDC","OPD|Out|Ext","en"),new ReceptionSettings(0,"N|North","G|Ground|RDC","OPD|Out|Ext","en"),
+    new ReceptionSettings(0,"N|North|Nord\nN|Again|Encore","G|Ground|RDC","OPD|Out|Ext","en"),new ReceptionSettings(0,"N|North|Nord","G|Ground|RDC","OPD|Out|Ext","de")))
+   assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),bad,"HOSPITAL_POLICY",now)));
+  assertEquals("invalid_reason",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),wanted,"bad reason",now)));
+  UUID cmd=UUID.randomUUID();
+  assertEquals(1,ReceptionSettings.change(scoped(admin),admin,cmd,wanted,"HOSPITAL_POLICY",now).revision());
+  // A retry after a lost reply is a replay, not a second version.
+  assertTrue(ReceptionSettings.change(scoped(admin),admin,cmd,wanted,"HOSPITAL_POLICY",now).replayed());
+  assertEquals("command_id_reused",refused(()->ReceptionSettings.change(scoped(admin),admin,cmd,wanted,"OTHER_REASON",now)));
+  assertEquals("stale_revision",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),wanted,"HOSPITAL_POLICY",now)));
+  assertEquals(1,count("SELECT count(*) FROM patient_reception_settings WHERE facility_id=?",fac));
+  assertEquals(1,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='facility.reception_settings.changed'",fac));
+  // Saved and read back.
+  var after=ReceptionSettings.read(scoped(clerk),clerk);
+  assertEquals(1L,after.get("version"));assertNotNull(after.get("changedAt"));
+  var s2=(List<Map<String,Object>>)after.get("settings");
+  assertEquals(List.of(Map.of("code","N","en","North wing","fr","Aile nord")),s2.get(0).get("value"));
+  assertEquals(2,((List<?>)s2.get(1).get("value")).size());assertEquals("en",s2.get(3).get("value"));
+  assertEquals(0L,ReceptionSettings.read(scoped(other),other).get("version"),"another facility keeps its own settings");
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reception_settings WHERE facility_id=?",fac)).getSQLState());}
+ }
 }

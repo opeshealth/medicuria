@@ -10,7 +10,7 @@ export function validSegments(parts:unknown):parts is string[]{
 }
 export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="page"||route==="merge-queue"||route==="counts"||route==="duplicate-pairs"||LINEAGE.test(route)||PREVIEW.test(route)||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings"||route==="reception-settings"||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route):
-  route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||POST_ID.test(route)||route==="identity-proof-settings"||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
+  route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||POST_ID.test(route)||route==="identity-proof-settings"||route==="reception-settings"||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical/patients";

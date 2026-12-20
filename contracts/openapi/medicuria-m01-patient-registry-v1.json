@@ -1574,6 +1574,219 @@
           }
         ]
       }
+    },
+    "/api/v1/clinical/patients/reception-settings": {
+      "get": {
+        "operationId": "readReceptionSettings",
+        "summary": "Reception desk settings for the caller's facility (M01-S01): check-in point blocks, floors, departments and the registration form's first language. Version 0 means the registered defaults. Any signed-in staff member of the facility may read.",
+        "responses": {
+          "200": {
+            "description": "Settings in force",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "changedAt",
+                    "settings"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "changedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "settings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key",
+                          "value"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "m01.reception.pointBlocks",
+                              "m01.reception.pointFloors",
+                              "m01.reception.pointDepartments",
+                              "m01.reception.defaultRegistrationLanguage"
+                            ]
+                          },
+                          "value": {
+                            "oneOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "code",
+                                    "en",
+                                    "fr"
+                                  ],
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "maxLength": 60
+                                    },
+                                    "en": {
+                                      "type": "string",
+                                      "maxLength": 80
+                                    },
+                                    "fr": {
+                                      "type": "string",
+                                      "maxLength": 80
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "fr",
+                                  "en"
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "changeReceptionSettings",
+        "summary": "Store a new version of the reception desk settings; applies at once. Needs patient:identity-settings. The version row is the audit record and a facility.reception_settings.changed outbox event is written in the same transaction. Repeating a commandId with the same content is a replay.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "pointBlocks",
+                  "pointFloors",
+                  "pointDepartments",
+                  "defaultRegistrationLanguage",
+                  "reasonCode"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "pointBlocks": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                  },
+                  "pointFloors": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                  },
+                  "pointDepartments": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "One entry per line: code|English label|French label. 1 to 50 lines, unique codes."
+                  },
+                  "defaultRegistrationLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "fr",
+                      "en"
+                    ]
+                  },
+                  "reasonCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "replay"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "replay": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "409": {
+            "description": "conflict (stale_revision, command_id_reused)"
+          },
+          "422": {
+            "description": "invalid_settings, invalid_reason or invalid request"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
     }
   }
 }

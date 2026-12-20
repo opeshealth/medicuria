@@ -11,3 +11,4 @@ SchedulingWaitlistExpiryBlockIntegrationTest
 SchedulingM24RosterSyncIntegrationTest
 SchedulingStatisticsIntegrationTest
 FollowUpIntegrationTest
+SchedulingReceptionFieldsIntegrationTest
