@@ -52,6 +52,8 @@ public final class PatientMergeReversal {
   new Source("ward_transfer_details","encounter_id::text||':'||revision","recorded_at"),
   // The ward asked and the reason of an admission request (V1163).
   new Source("admission_request_details","encounter_id::text||':'||revision","recorded_at"),
+  // What a nurse reported to the doctor about the patient (V1165).
+  new Source("nurse_doctor_reports","report_id::text","reported_at"),
   // A fluid intake or output measured on the ward.
   new Source("adt_fluid_balance_entries","entry_id::text","recorded_at"),
   // A doctor's confirmation of death, and a nurse's report of finding a patient dead.

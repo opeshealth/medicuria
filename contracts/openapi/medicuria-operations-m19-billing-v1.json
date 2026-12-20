@@ -10209,6 +10209,12 @@
      },
      "403": {
       "description": "capability_denied"
+     },
+     "409": {
+      "description": "The stated work cannot be done in the current state."
+     },
+     "422": {
+      "description": "Invalid input."
      }
     },
     "x-java-controller": "BillingApi",

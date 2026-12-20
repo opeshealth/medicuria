@@ -3620,6 +3620,9 @@
      "403": {
       "description": "Permission denied"
      },
+     "404": {
+      "description": "No such record in this hospital."
+     },
      "503": {
       "description": "Unavailable (fail closed, including an unavailable encounter-aggregate seam)"
      }
