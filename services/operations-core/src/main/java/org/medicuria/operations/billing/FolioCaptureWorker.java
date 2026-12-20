@@ -84,7 +84,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
  }
 
  private Connection clinicalSource(ChargeCaptureWorker.Settings s)throws SQLException{
-  Connection c=SourcePools.borrow(s.clinicalUrl(),placements.connect(s.user(),s.password()));
+  Connection c=SourcePools.borrow(s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true)")){

@@ -123,7 +123,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  }
 
  private Connection source(Settings s,boolean pharmacy)throws SQLException{
-  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()));
+  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){

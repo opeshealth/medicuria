@@ -21,9 +21,10 @@ final class SourcePools {
  private static final Map<String,HikariDataSource> POOLS=new ConcurrentHashMap<>();
  private SourcePools(){}
 
- static Connection borrow(String url,Properties connect)throws SQLException{
+ /** placements: the M39 cell placement; its options are set on the pool itself, not only taken from the login properties. */
+ static Connection borrow(String url,Properties connect,org.medicuria.operations.CellPlacements placements)throws SQLException{
   String key=url+"\u0000"+connect.getProperty("user")+"\u0000"+connect.getProperty("options","");
-  return POOLS.computeIfAbsent(key,k->create(url,connect)).getConnection();
+  return POOLS.computeIfAbsent(key,k->create(url,connect,placements)).getConnection();
  }
 
  static int size(Map<String,String> env){
@@ -32,11 +33,13 @@ final class SourcePools {
   try{return Math.max(1,Math.min(10,Integer.parseInt(raw.trim())));}catch(NumberFormatException e){return 2;}
  }
 
- private static HikariDataSource create(String url,Properties connect){
+ private static HikariDataSource create(String url,Properties connect,org.medicuria.operations.CellPlacements placements){
   HikariConfig c=new HikariConfig();
   c.setPoolName("m19-source-"+POOLS.size());
   c.setJdbcUrl(url);
   c.setDataSourceProperties(connect);
+  // M39 write fence: every pooled connection carries the cell placement options.
+  if(placements.declared())c.addDataSourceProperty("options",placements.options());
   c.setMaximumPoolSize(size(System.getenv()));
   c.setMinimumIdle(0);
   c.setConnectionTimeout(10_000);      // same bound as the former DriverManager login timeout
