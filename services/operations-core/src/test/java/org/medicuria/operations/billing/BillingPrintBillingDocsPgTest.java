@@ -57,7 +57,8 @@ final class BillingPrintBillingDocsPgTest {
   code("print_template_not_configured:DOC-M19-10:en",()->s.printDepositReceipt(f.c(p),dep,"en"));
   for(String d:List.of("DOC-M19-10","DOC-M19-11","DOC-M19-12","DOC-M19-13","DOC-M19-14"))
    assertNotNull(s.createTemplate(f.c(f.maker),f.m("docCode",d,"locale","fr","issuerName","Hôpital Test")).get("templateId"));
-  code("invalid_docCode",()->s.createTemplate(f.c(f.maker),f.m("docCode","DOC-M19-15","locale","en","issuerName","X")));
+  // DOC-M19-15..30 joined the catalogue (V515 drawn documents); a code outside it is still refused
+  code("invalid_docCode",()->s.createTemplate(f.c(f.maker),f.m("docCode","DOC-M19-99","locale","en","issuerName","X")));
  }
 
  @Test void depositReceiptPrintsAStoredDepositAndRefusesOtherIdsAndOtherFacilities(){
@@ -145,7 +146,8 @@ final class BillingPrintBillingDocsPgTest {
   String html=(String)d.get("html");
   assertTrue(html.contains("Ledger trial balance")&&html.contains("A_AR")&&html.contains("Balanced"));
   assertEquals(2,s.printLedgerReport(f.c(p),"trial","en").get("copyNo"));
-  code("ledger_statements_not_available",()->s.printLedgerReport(f.c(p),"statements","en"));
+  // the old "statements" view was replaced by the served bilan and result views (DOC-M19-28/29); it is now an unknown view
+  code("invalid_view",()->s.printLedgerReport(f.c(p),"statements","en"));
   code("invalid_view",()->s.printLedgerReport(f.c(p),"other","en"));
   // another facility prints its own (empty) ledger, never these figures
   var o=fx();var os=svc(o);template(o,os,"DOC-M19-13");

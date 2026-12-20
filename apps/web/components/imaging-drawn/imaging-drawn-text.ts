@@ -129,7 +129,7 @@ export const T={
    enterBadge:"Enter a badge reading",wearer:"Wearer",badgeCode:"Badge code",periodLabel:"Period (for example 2026-09)",monthMsv:"This month, mSv",yearMsv:"This year, mSv",sendForReading:"Send for reading",
    badgeNote:"This list shows your own badges. A person who verifies reports sees every badge.",
    addStockItem:"Add a stock item",itemName:"Item",itemKind:"Kind",contrastAgentWord:"Contrast agent",consumableWord:"Consumable",lotLabel:"Lot",expiryLabel:"Expiry date",onHandLabel:"On hand",minimumLabel:"Minimum",
-   recordMovement:"Record use, wastage or a count",movementKind:"Movement",usedWord:"Used",wastedWord:"Wasted",countedWord:"Counted — sets the quantity",quantityLabel:"Quantity",referenceLabel:"Order number or reason",
+   recordMovement:"Record use, wastage or count",movementKind:"Movement",usedWord:"Used",wastedWord:"Wasted",countedWord:"Counted — sets the quantity",quantityLabel:"Quantity",referenceLabel:"Order number or reason",
    ackMinutes:"Acknowledge a critical finding within (minutes)",escalateRole:"Escalate to a role code (letters, optional)",vettingRequired:"Vetting is required before scheduling",settingsReason:"Reason for changing these rules (in your own words)",
    saveSettings:"Save the settings",walkInFact:"Walk-in imaging without an appointment (order-flow setting, read here)",workflowRules:"Workflow rules",currentVersion:"Settings version in force",changedBy:"Changed by",
    approvalsNote:"A draft waits for a second person. The person who drafted it cannot approve it.",draftNew:"Draft a new version",configContent:"Content as a JSON object, supplied by the clinical authority",draftedBy:"Drafted by",approvedBy2:"Approved by",

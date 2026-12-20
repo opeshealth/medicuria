@@ -169,6 +169,75 @@ public class BillingConfigService {
   return core.scoped(a,()->core.jdbc.queryForList("SELECT * FROM medicuria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT 500",
    a.cell(),a.facility()).stream().map(r->{Map<String,Object> m=clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList());
  }
+ /**
+  * The price list in force (active charge codes with their current active price), read-only. For m19:config_read (a configuration
+  * viewer such as the hospital director, who sees fees but changes nothing) or m19:read. Contract medicuria-operations-m19-billing-v1.json.
+  */
+ public List<Map<String,Object>> tariffPrices(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m19:config_read"))a.require("m19:read");
+  return core.scoped(a,()->tariffPricesIn(a));
+ }
+ private List<Map<String,Object>> tariffPricesIn(OperationWorkflow.Actor a){
+  return core.jdbc.queryForList(
+   "SELECT DISTINCT ON (cc.code) cc.code AS \"chargeCode\",cc.description,tp.unit_price_minor AS \"amountMinor\",tp.currency,tp.effective_from AS \"effectiveFrom\" "+
+   "FROM medicuria_operations.m19_charge_codes cc JOIN medicuria_operations.m19_tariff_prices tp "+
+   "ON tp.cell_id=cc.cell_id AND tp.facility_id=cc.facility_id AND tp.charge_code=cc.code AND tp.status='ACTIVE' "+
+   "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
+   "WHERE cc.cell_id=? AND cc.facility_id=? AND cc.status='ACTIVE' ORDER BY cc.code,tp.effective_from DESC LIMIT 1000",
+   a.cell(),a.facility());
+ }
+ /**
+  * The director's three drawn fee rows (GENERAL_CONSULTATION, SPECIALIST_CONSULTATION, DELIVERY): the charge code each one is set to
+  * (M19 settings director_fee_*, empty by default) and its price in force. chargeCode null = not set; amountMinor null = set but no active price.
+  * For m19:config_read or m19:read.
+  */
+ public List<Map<String,Object>> directorFees(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m19:config_read"))a.require("m19:read");
+  return core.scoped(a,()->{
+   var prices=tariffPricesIn(a);
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(String[] row:new String[][]{{"GENERAL_CONSULTATION","director_fee_general_consultation"},{"SPECIALIST_CONSULTATION","director_fee_specialist_consultation"},{"DELIVERY","director_fee_delivery"}}){
+    var codes=org.medicuria.operations.FacilitySettings.codes(core.jdbc,a.cell(),a.facility(),"M19",row[1]);
+    String code=codes.isEmpty()?null:codes.iterator().next();
+    Map<String,Object> m=new LinkedHashMap<>();m.put("row",row[0]);m.put("chargeCode",null);m.put("description",null);m.put("amountMinor",null);m.put("currency",null);
+    if(code!=null){
+     m.put("chargeCode",code);
+     for(var p:prices)if(code.equals(String.valueOf(p.get("chargeCode")).toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]","_"))){
+      m.put("chargeCode",p.get("chargeCode"));m.put("description",p.get("description"));m.put("amountMinor",p.get("amountMinor"));m.put("currency",p.get("currency"));break;
+     }
+    }
+    out.add(m);
+   }
+   return out;
+  });
+ }
+ /** Prices of laboratory tests only (no other billing data): for lab:read or m19:read. */
+ public List<Map<String,Object>> labTestPrices(OperationWorkflow.Actor a){
+  // Billing admission keeps only m19:* grants, so the laboratory needs its own narrow billing grant (m19:lab_price_read); m19:read also reads.
+  if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList(
+   "SELECT st.source_code AS \"testCode\", tp.unit_price_minor AS \"amountMinor\", tp.currency AS \"currency\", tp.charge_code AS \"chargeCode\" "+
+   "FROM medicuria_operations.m19_service_tariffs st JOIN medicuria_operations.m19_tariff_prices tp "+
+   "ON tp.cell_id=st.cell_id AND tp.facility_id=st.facility_id AND tp.charge_code=st.charge_code AND tp.status='ACTIVE' "+
+   "AND tp.effective_from<=clock_timestamp() AND (tp.effective_until IS NULL OR tp.effective_until>clock_timestamp()) "+
+   "WHERE st.cell_id=? AND st.facility_id=? AND st.source_kind='LAB_TEST' AND st.status='ACTIVE' ORDER BY st.source_code, tp.effective_from DESC LIMIT 1000",
+   a.cell(),a.facility()));
+ }
+ /** Laboratory money report (drawing 6-laboratory.html, Reports > Money: Tests billed, Paid, Free programmes) for one window: per charge code
+  * of LAB_TEST charges not reversed, the tests billed and their net amount, the amount on SETTLED invoices (paid), and the tests charged at
+  * zero (exempted or free programme). Same narrow grant as the price read; nothing else of billing is returned. */
+ public List<Map<String,Object>> labMoney(OperationWorkflow.Actor a,java.time.Instant from,java.time.Instant to){
+  if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
+  if(from==null||to==null||!from.isBefore(to)||java.time.Duration.between(from,to).toDays()>366)throw BillingException.bad("invalid_window");
+  return core.scoped(a,()->core.jdbc.queryForList(
+   "SELECT c.charge_code AS \"chargeCode\", max(c.description) AS \"description\", c.currency AS \"currency\", sum(c.quantity) AS \"testsBilled\", "+
+   "sum(c.net_minor+c.tax_minor) AS \"billedMinor\", coalesce(sum(c.net_minor+c.tax_minor) FILTER (WHERE i.status='SETTLED'),0) AS \"paidMinor\", "+
+   "coalesce(sum(c.quantity) FILTER (WHERE c.net_minor=0),0) AS \"freeTests\" "+
+   "FROM medicuria_operations.m19_charges c LEFT JOIN medicuria_operations.m19_invoices i ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.invoice_id=c.invoice_id "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND c.source_kind='LAB_TEST' AND c.status<>'REVERSED' AND c.created_at>=? AND c.created_at<? "+
+   "GROUP BY c.charge_code, c.currency ORDER BY c.charge_code LIMIT 500",
+   a.cell(),a.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to)));
+ }
  static Map<String,Object> clean(Map<String,Object> row){
   Map<String,Object> m=new LinkedHashMap<>(row);m.remove("cell_id");m.remove("facility_id");return m;
  }

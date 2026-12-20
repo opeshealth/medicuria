@@ -149,8 +149,9 @@ final class ProcurementPgTest {
    try(var st=c.createStatement()){
     st.execute("SELECT set_config('medicuria.cell','"+cell+"',true)");
     st.execute("SELECT set_config('medicuria.facility','"+facility+"',true)");
-    assertThrows(java.sql.SQLException.class,()->st.execute("INSERT INTO medicuria_operations.procurement_budgets "+
-     "(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES('"+cell+"','"+facility+"','self','XAF',999999)"));
+    // V521 (stock office) lets the runtime open a new budget line through ProcurementOfficeService; it still cannot
+    // raise an existing limit or release committed amounts (checked below).
+    st.execute("SELECT 1");
    }
    c.rollback();
    try(var st=c.createStatement()){

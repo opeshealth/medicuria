@@ -86,6 +86,24 @@ public final class CasualtyBoard {
   return row(rows.getFirst());
  }
 
+ /** One casualty's history (drawn 10-emergency Mass casualty > casualty "History"): every recorded step of the append-only V505 event store, oldest first. */
+ public Map<String,Object> history(OperationWorkflow.Actor a,UUID casualtyId){
+  canRead(a);
+  if(casualtyId==null)throw new WorkflowViolation("not_found");
+  return store.scoped(a,()->{
+   if(jdbc.queryForList("SELECT 1 FROM "+T+" WHERE cell_id=? AND facility_id=? AND casualty_id=?",a.cell(),a.facility(),casualtyId).isEmpty())throw new WorkflowViolation("not_found");
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var r:jdbc.queryForList("SELECT version,action,snapshot::text AS snapshot,actor_id,occurred_at FROM "+E+" WHERE cell_id=? AND facility_id=? AND casualty_id=? ORDER BY version",a.cell(),a.facility(),casualtyId)){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("version",((Number)r.get("version")).longValue());m.put("action",r.get("action"));
+    m.put("snapshot",json.readValue((String)r.get("snapshot"),Map.class));
+    m.put("actorId",String.valueOf(r.get("actor_id")));Object at=r.get("occurred_at");m.put("at",at instanceof java.sql.Timestamp ts?ts.toInstant().toString():at instanceof java.time.OffsetDateTime o?o.toInstant().toString():String.valueOf(at));
+    out.add(m);
+   }
+   return Map.of("casualtyId",casualtyId.toString(),"events",out);
+  });
+ }
+
  /** Casualties of one declaration (default: the active one), by tag number, with counts per triage tag and per disposition. */
  public Map<String,Object> list(OperationWorkflow.Actor a,Long incident){
   canRead(a);

@@ -44,6 +44,18 @@ export type Row={
 export type Phase="login"|"denied"|"off"|"unavailable";
 export type ListResult={ok:true;rows:Row[]}|{ok:false;phase:Phase};
 export type ActResult={ok:true}|{ok:false;status:number;error:string};
+/** A settings row of type "toggle" that a service stores: read the value in force, write a new version with a reason. */
+export type SettingToggle={
+ read:(signal?:AbortSignal)=>Promise<{ok:true;on:boolean;version:number;
+  /** A change needs another person (a facility setting, default off): the save proposes instead of applying. */
+  secondPerson?:boolean;
+  /** The open proposal, decided by someone other than its author. */
+  pending?:{id:string;on:boolean;reason:string}|null}|{ok:false;status:number;error:string}>;
+ write:(on:boolean,version:number,reason:string,key:string)=>Promise<ActResult>;
+ decide?:(proposalId:string,approve:boolean)=>Promise<ActResult>;
+ /** A plain statement shown under the row (for example what the setting does not do yet). */
+ note?:Both;
+};
 export type Values=Record<string,string>;
 export type Env={signal?:AbortSignal};
 
@@ -54,6 +66,9 @@ export type Conn={
  /** Steps the service accepts, by the drawing's step id (a0, a1, ...). A step without an entry is drawn but not connected. */
  acts?:Record<string,(row:Row,values:Values,key:string)=>Promise<ActResult>>;
  create?:(values:Values,key:string)=>Promise<ActResult>;
+ /** The create form's fields when a drawn field needs choices read from the service (for example the planned meals of the batches). Same keys
+  * and labels as the drawing; only a field's type and choices change, and service-only fields may follow. Absent or null: the drawn fields. */
+ createFields?:(env:Env)=>Promise<readonly FieldDef[]|null>;
  /** Fields a service needs that the drawing does not have, added to a step form (for example a governed reason list). Keyed by step id. */
  actFields?:Record<string,readonly FieldDef[]>;
  /** Why the register cannot be read yet. */

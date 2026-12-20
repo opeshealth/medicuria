@@ -293,7 +293,7 @@
   "communityagent": "R51C",
   "portalstaffphone": "R18S",
   "selfcheckin": "R18K",
-  "midwife": "R06",
+  "midwife": "R57",
   "recoverynurse": "R22R",
   "sterilisationtech": "R22S",
   "imagingreception": "R18",
@@ -505,6 +505,7 @@
   ],
   [
    "R59",
+   "m37:read",
    "m37:create"
   ],
   [
@@ -3256,10 +3257,23 @@
     {
      "en": "Maternity care",
      "fr": "Soins de maternité",
-     "ids": [
-      "M17-P01-S01",
-      "M17-P01-S02",
-      "M17-P01-S03"
+     "ids": [],
+     "links": [
+      {
+       "href": "/workforce/wards/maternity?view=anc",
+       "en": "Antenatal care",
+       "fr": "Prénatal"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=labour",
+       "en": "Labour ward",
+       "fr": "Salle de travail"
+      },
+      {
+       "href": "/workforce/wards/maternity?view=births",
+       "en": "Births and newborns",
+       "fr": "Naissances"
+      }
      ]
     },
     {
@@ -5164,7 +5178,10 @@
         "M06-S04",
         "M07-S01",
         "M07-S02",
-        "M07-S03"
+        "M07-S03",
+        "M17-S01",
+        "M17-S02",
+        "M17-S03"
        ]
       },
       {
@@ -5255,7 +5272,9 @@
         "M09-S01",
         "M11-S02",
         "M12-S02",
-        "M11-S01"
+        "M11-S01",
+        "M15-S04",
+        "M15-S06"
        ]
       },
       {
@@ -8405,7 +8424,8 @@
        "icon": "CircleHelp",
        "ids": [
         "G-S11"
-       ]
+       ],
+       "href": "/workforce/surgery/help"
       }
      ]
     }
@@ -8497,7 +8517,8 @@
        "icon": "CircleHelp",
        "ids": [
         "G-S11"
-       ]
+       ],
+       "href": "/workforce/surgery/help"
       }
      ]
     }
@@ -8571,7 +8592,8 @@
        "icon": "CircleHelp",
        "ids": [
         "G-S11"
-       ]
+       ],
+       "href": "/workforce/surgery/help"
       }
      ]
     }
@@ -8656,7 +8678,9 @@
        "ids": [
         "M04-S01",
         "M04-S02"
-       ]
+       ],
+       "href": "/workforce/wards/views/patients",
+       "area": "M04"
       },
       {
        "en": "Admissions",
@@ -8800,7 +8824,9 @@
        "ids": [
         "M04-S01",
         "M04-S02"
-       ]
+       ],
+       "href": "/workforce/wards/views/patients",
+       "area": "M04"
       },
       {
        "en": "Admissions",
@@ -8934,7 +8960,9 @@
        "ids": [
         "M04-S01",
         "M04-S02"
-       ]
+       ],
+       "href": "/workforce/wards/views/patients",
+       "area": "M04"
       },
       {
        "en": "Antenatal care",
@@ -9076,7 +9104,9 @@
        "ids": [
         "M04-S01",
         "M04-S02"
-       ]
+       ],
+       "href": "/workforce/wards/views/patients",
+       "area": "M04"
       },
       {
        "en": "Registers and reports",
@@ -9824,7 +9854,9 @@
        "ids": [
         "M37-S01",
         "M37-S02"
-       ]
+       ],
+       "href": "/workforce/blood-bank/notifications",
+       "area": "M15"
       },
       {
        "en": "Help",
@@ -13414,7 +13446,8 @@
        "icon": "CircleHelp",
        "ids": [
         "G-S11"
-       ]
+       ],
+       "href": "/workforce/surgery/help"
       }
      ]
     }
@@ -13486,7 +13519,8 @@
        "icon": "CircleHelp",
        "ids": [
         "G-S11"
-       ]
+       ],
+       "href": "/workforce/surgery/help"
       }
      ]
     }

@@ -17,14 +17,16 @@ import {showTime} from "../../../lib/facility-profile";
 import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
 import {stateLabel} from "../../../lib/clinical/server-message";
-import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
+import {StoredDocuments} from "../../document-store/StoredDocuments";
+import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {listClass} from "../../nursing/NurseKit";
 
 type Lang="en"|"fr";
 export const INCIDENTS_TEXT={
  en:{report:"Report incident",kind:"What kind",when:"When",where:"Where",harm:"Harm",what:"What happened",did:"Done at once",send:"Send report",sending:"Sending…",cancel:"Cancel",draft:"Save draft",draftKept:"Draft kept on this screen. Send it when ready.",
-   moreOff:"Not connected: the incident service does not keep these parts of the drawn report yet: who was affected, the order of events, injury and vital signs after the event, who examined it and who was told, the factors, how it could be prevented, and attached photos or documents.",
+   moreOff:"Photos or documents: send the report, then open it in the list to attach them. They are kept on the hospital backup store.",attach:"Photos or documents",
+  details:{affectedPerson:"Who was affected",sequenceOfEvents:"Order of events",injuryAfter:"Injury or effect",vitalsAfter:"Vital signs after the event",examinedBy:"Who examined them",whoWasTold:"Who was told",contributingFactors:"Contributing factors",prevention:"How could it be prevented? (optional)"},
   eWhat:"Write what happened",eKind:"Choose what kind",eHarm:"Choose the harm",
   sent:"Report sent. Thank you — reporting is for learning, not blame.",failed:"The report could not be sent. Try again: nothing is sent twice.",
   number:"Number",patient:"Patient",whereWhen:"Where and when",review:"Review",action:"Action",open:"Open report",
@@ -34,7 +36,8 @@ export const INCIDENTS_TEXT={
   none:"No report in this list.",retry:"Try again",
   places:["Outpatient room 3","Medical A","Medical B","Emergency","Pharmacy","Laboratory","Imaging","Other place"]},
  fr:{report:"Déclarer un incident",kind:"Quel type",when:"Quand",where:"Où",harm:"Dommage",what:"Ce qui s’est passé",did:"Ce qui a été fait aussitôt",send:"Envoyer la déclaration",sending:"Envoi…",cancel:"Annuler",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",
-   moreOff:"Non relié : le service des incidents ne garde pas encore ces parties de la déclaration dessinée : la personne touchée, l’ordre des événements, la blessure et les constantes après l’événement, qui l’a examinée et qui a été prévenu, les facteurs, comment l’éviter, et les photos ou documents joints.",
+   moreOff:"Photos ou documents : envoyez la déclaration, puis ouvrez-la dans la liste pour les joindre. Ils sont conservés sur le stockage de sauvegarde de l’hôpital.",attach:"Photos ou documents",
+  details:{affectedPerson:"Personne concernée",sequenceOfEvents:"Ordre des faits",injuryAfter:"Blessure ou effet",vitalsAfter:"Constantes après l’événement",examinedBy:"Qui l’a examinée",whoWasTold:"Qui a été prévenu",contributingFactors:"Facteurs contributifs",prevention:"Comment l’éviter ? (facultatif)"},
   eWhat:"Écrivez ce qui s’est passé",eKind:"Choisissez le type",eHarm:"Choisissez le dommage",
   sent:"Déclaration envoyée. Merci — on déclare pour apprendre, pas pour blâmer.",failed:"La déclaration n’a pas pu être envoyée. Réessayez : rien n’est envoyé deux fois.",
   number:"Numéro",patient:"Patient",whereWhen:"Lieu et moment",review:"Examen",action:"Action",open:"Ouvrir la déclaration",
@@ -47,7 +50,10 @@ export const INCIDENTS_TEXT={
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** The drawn "Save draft": the unfinished report is kept in this tab's memory only (never stored, never sent) and comes back when the form is
  *  opened again; sending it or Cancel drops it. */
-type IncidentDraft={kind:string;harm:string;when:string;where:string;what:string;did:string;why:string;witness:string;hideName:boolean};
+type IncidentDraft={kind:string;harm:string;when:string;where:string;what:string;did:string;why:string;witness:string;hideName:boolean;details:Record<IncidentDetailKey,string>};
+const NO_DETAILS=():Record<IncidentDetailKey,string>=>Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,""])) as Record<IncidentDetailKey,string>;
+/** Fields shown as several lines; the others are one line. */
+const LONG_DETAILS:ReadonlySet<IncidentDetailKey>=new Set(["sequenceOfEvents","injuryAfter","contributingFactors","prevention"]);
 let keptDraft:IncidentDraft|null=null;
 
 /** The drawn "Report incident" button and its form. presetCategory/presetText prefill it (a missed task reported as an incident). */
@@ -56,12 +62,13 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
  const [open,setOpen]=useState(false);
  const [kind,setKind]=useState(""),[harm,setHarm]=useState(""),[when,setWhen]=useState(""),[where,setWhere]=useState<string>(INCIDENTS_TEXT.en.places[0]);
  const [what,setWhat]=useState(""),[did,setDid]=useState(""),[why,setWhy]=useState(""),[witness,setWitness]=useState(""),[hideName,setHideName]=useState(false);
+ const [details,setDetails]=useState<Record<IncidentDetailKey,string>>(NO_DETAILS);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[bad,setBad]=useState("");
  const intent=useRef<{key:string;id:string}|null>(null);
  const enc=useRef<string|null>(null);
  const toggle=(next:boolean)=>{
   setOpen(next);setMsg("");setBad("");
-  if(next&&keptDraft){const d=keptDraft;setKind(d.kind);setHarm(d.harm);setWhen(d.when);setWhere(d.where);setWhat(d.what);setDid(d.did);setWhy(d.why);setWitness(d.witness);setHideName(d.hideName);}
+  if(next&&keptDraft){const d=keptDraft;setKind(d.kind);setHarm(d.harm);setWhen(d.when);setWhere(d.where);setWhat(d.what);setDid(d.did);setWhy(d.why);setWitness(d.witness);setHideName(d.hideName);setDetails({...NO_DETAILS(),...d.details});}
   else if(next){if(presetCategory&&!kind)setKind(presetCategory);if(presetText&&!what)setWhat(p=>p||presetText);}
   if(!next)keptDraft=null;
   if(next&&!enc.current){const a=takeActivePatient();if(a&&UUID.test(a.encounter))enc.current=a.encounter.toLowerCase();}
@@ -73,14 +80,14 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   if(what.trim().length<10){setBad("what");setMsg(t.eWhat);document.getElementById("inc-what")?.focus();return;}
   const description=what.trim();
   const occurredAt=when?facilityInputToIso(when)||null:null;
-  const key=JSON.stringify([kind,harm,enc.current,description,did,why,witness,hideName,where,occurredAt]);
+  const key=JSON.stringify([kind,harm,enc.current,description,did,why,witness,hideName,where,occurredAt,details]);
   if(!intent.current||intent.current.key!==key)intent.current={key,id:uuidV4()};
-  const built=incidentBody({encounterId:enc.current,category:kind,severity:harm,description,immediateAction:did||null,place:where||null,occurredAt,witness:witness||null,whyItHappened:why||null,hideReporter:hideName},intent.current.id);
+  const built=incidentBody({encounterId:enc.current,category:kind,severity:harm,description,immediateAction:did||null,place:where||null,occurredAt,witness:witness||null,whyItHappened:why||null,hideReporter:hideName,details},intent.current.id);
   if(!built.ok){setBad(built.field);setMsg(built.field==="category"?t.eKind:built.field==="severity"?t.eHarm:t.eWhat);return;}
   setBusy(true);setMsg("");
   try{
    const r=await incidentsCall("POST","reports",built.body);
-   if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);onReported?.();}
+   if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);setDetails(NO_DETAILS());onReported?.();}
    else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
   }finally{setBusy(false);}
  }
@@ -102,13 +109,16 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
    {field("inc-did",t.did,<textarea className="in" id="inc-did" rows={3} maxLength={1000} aria-labelledby="inc-did-l" value={did} onChange={e=>setDid(e.target.value)}/>)}
    {field("inc-why",t.why,<textarea className="in" id="inc-why" rows={3} maxLength={1000} aria-labelledby="inc-why-l" value={why} onChange={e=>setWhy(e.target.value)}/>)}
     {field("inc-witness",t.witness,<input className="in" id="inc-witness" aria-labelledby="inc-witness-l" maxLength={200} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/>)}
+    {INCIDENT_DETAIL_KEYS.map(k=>field("inc-"+k,t.details[k],LONG_DETAILS.has(k)
+     ?<textarea className="in" id={"inc-"+k} rows={3} maxLength={k==="sequenceOfEvents"?2000:1000} aria-labelledby={"inc-"+k+"-l"} value={details[k]} onChange={e=>{const v=e.target.value;setDetails(d=>({...d,[k]:v}));}} data-incident-detail-field={k}/>
+     :<input className="in" id={"inc-"+k} aria-labelledby={"inc-"+k+"-l"} maxLength={k==="vitalsAfter"?500:k==="whoWasTold"?300:200} autoComplete="off" value={details[k]} onChange={e=>{const v=e.target.value;setDetails(d=>({...d,[k]:v}));}} data-incident-detail-field={k}/>))}
    <label className="c w"><input type="checkbox" checked={hideName} onChange={e=>setHideName(e.target.checked)}/><span>{t.hideName}</span></label>
    </div>
-    <p className="cx-note" role="note" data-not-connected="incident-sections"><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
+    <p className="cx-note" role="note" data-incident-attach-after-send=""><Info aria-hidden="true"/><span>{t.moreOff}</span></p>
    <p role="status" aria-live="polite">{msg}</p>
    <div className="cx-row end">
     <button type="button" className="button-secondary" disabled={busy} onClick={()=>toggle(false)}><X aria-hidden="true"/>{t.cancel}</button>
-    <button type="button" className="button-secondary" disabled={busy} data-nurse-incident-draft="" onClick={()=>{keptDraft={kind,harm,when,where,what,did,why,witness,hideName};setBad("");setMsg(t.draftKept);}}><Save aria-hidden="true"/>{t.draft}</button>
+    <button type="button" className="button-secondary" disabled={busy} data-nurse-incident-draft="" onClick={()=>{keptDraft={kind,harm,when,where,what,did,why,witness,hideName,details};setBad("");setMsg(t.draftKept);}}><Save aria-hidden="true"/>{t.draft}</button>
     <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><CircleAlert aria-hidden="true"/>{busy?t.sending:t.send}</button>
    </div>
   </form>}
@@ -152,11 +162,16 @@ export function IncidentReportsList({lang,scope,reloadKey}:{lang:Lang;scope:Inci
   <p><b>{t.doneStraight}:</b> {sel.immediateAction||t.notRecorded}</p>
   {sel.place&&<p><b>{t.where}:</b> {sel.place}</p>}
   {sel.witness&&<p><b>{t.witness}:</b> {sel.witness}</p>}
+  {sel.affectedPerson&&<p><b>{t.details.affectedPerson}:</b> {sel.affectedPerson}</p>}
   <h3>{t.timeline}</h3>
+  {sel.sequenceOfEvents&&<p data-incident-sequence="">{sel.sequenceOfEvents}</p>}
   <ol>{timelineOf(sel).filter(([,at])=>at).map(([label,at],i)=><li key={label+i}><b>{label}:</b> <time dateTime={at as string}>{showTime(at as string)}</time></li>)}</ol>
   <h3>{t.why}</h3><p>{sel.whyItHappened||t.notRecorded}</p>
+  {(["injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"] as const).map(k=><p key={k} data-incident-detail-value={k}><b>{t.details[k]}:</b> {sel[k]||t.notRecorded}</p>)}
   <p><b>{t.harm}:</b> {word(sel.severity,INCIDENT_SEVERITIES)} · <b>{t.review}:</b> {stateLabel(sel.status,lang)}</p>
   <p><b>{t.reporter}:</b> {sel.hideReporter?t.reporterHidden:(sel.reportedById?(staff.find(sel.reportedById)?.displayName??sel.reportedById):"—")}</p>
+  <h3>{t.attach}</h3>
+  <StoredDocuments owner="incident" subject={sel.id} lang={lang} label={t.attach} accept="image/*,application/pdf"/>
  </section>}
  </>;
 }

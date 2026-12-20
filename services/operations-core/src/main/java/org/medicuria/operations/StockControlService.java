@@ -135,7 +135,7 @@ public final class StockControlService {
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,"+
+   "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","+
    "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"version\","+
    "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "+
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
@@ -156,7 +156,7 @@ public final class StockControlService {
   actor.require("m22:read");bounded(limit);
   if(withinDays<0||withinDays>3650)throw new WorkflowViolation("invalid_range");
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.lot_code AS lot,"+
+   "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.lot_code AS lot,"+
    "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
    "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
    "(l.expiry_date-current_date) AS \"daysToExpiry\",l.use_first AS \"useFirst\",p.ven_class AS \"venClass\","+
@@ -369,11 +369,11 @@ public final class StockControlService {
    UUID tid=UUID.randomUUID();
    if(twoStep)jdbc.update("INSERT INTO medicuria_operations.stock_transfers (transfer_id,cell_id,facility_id,item_id,lot_code,from_bin,to_bin,"
     +"quantity,reference_code,actor_id,command_id,request_hash,state,dispatched_by,dispatched_at) "
-    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp())",
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp())",
     tid,actor.cell(),actor.facility(),itemId,lot,from,to,req.quantity(),ref,actor.actor(),req.commandId(),hash,"IN_TRANSIT",actor.actor());
    else jdbc.update("INSERT INTO medicuria_operations.stock_transfers (transfer_id,cell_id,facility_id,item_id,lot_code,from_bin,to_bin,"
     +"quantity,reference_code,actor_id,command_id,request_hash,state,dispatched_by,dispatched_at,received_by,received_at) "
-    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp(),?,clock_timestamp())",
+    +"VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp(),?,clock_timestamp())",
     tid,actor.cell(),actor.facility(),itemId,lot,from,to,req.quantity(),ref,actor.actor(),req.commandId(),hash,"RECEIVED",actor.actor(),actor.actor());
    boolean fromOk=jdbc.update("UPDATE medicuria_operations.stock_balances SET on_hand=on_hand-?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",req.quantity(),itemId,lot,from,num(src.get("version")))==1;

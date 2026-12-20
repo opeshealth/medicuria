@@ -1,0 +1,27 @@
+[
+ {
+  "key": "two_signatures_above_minor",
+  "module": "M21",
+  "type": "INTEGER",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S05",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "labelEn": "Purchases above this amount need two signatures (smallest currency unit; 0 = off, one approval)",
+  "labelFr": "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",
+  "default": 0,
+  "min": 0,
+  "max": 1000000000000,
+  "allowed": "0 (off: one approval is enough) or an amount from 1 to 1000000000000",
+  "state": "working",
+  "clinical": false,
+  "basis": "Dual-signature authority for large purchases (public procurement practice in Cameroon and the CEMAC zone, WHO/MSH MDS-3 procurement controls): above a threshold a purchase is signed by two people. Off by default (shortest real path: one approval); a hospital switches it on with its own limit, for example 1,000,000 FCFA. The value in force is stamped on every approval and the database refuses an approval above a non-zero limit without a second, different signer (V1020).",
+  "web": {
+   "read": "/api/operations/proxy/governance/approvals-policy",
+   "valuePath": "twoSignaturesAboveMinor"
+  }
+ }
+]

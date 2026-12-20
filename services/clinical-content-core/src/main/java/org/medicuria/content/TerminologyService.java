@@ -83,6 +83,57 @@ public class TerminologyService {
   });
  }
 
+ /**
+  * Drawing 15 "Add a local term" and "Retire": one term changed through a new checked version. The latest published version is copied whole
+  * (synonyms included), the one term is added, or set DEPRECATED (never removed), and the result goes through importVersion, so every
+  * import check, the checksum and the audit record apply. The new version label is derived from the command id: a retry returns the same
+  * version and makes no second one.
+  */
+ public record TermAdd(String code,String displayEn,String displayFr,String parent,List<String> synonyms){}
+ public record TermRetire(String reason){}
+ public Reply addTerm(Actor a,UUID cmd,UUID systemId,TermAdd t){
+  if(t==null||!Domain.validCode(t.code())||t.displayEn()==null||t.displayEn().isBlank())throw new Violation("invalid_term");
+  return changeTerm(a,cmd,systemId,"add "+t.code(),list->{
+   if(list.stream().anyMatch(c->c.code().equals(t.code())))throw new Violation("duplicate_record");
+   list.add(new ConceptIn(t.code(),"ACTIVE",t.displayEn().strip(),t.displayFr()==null||t.displayFr().isBlank()?null:t.displayFr().strip(),
+    t.parent()==null||t.parent().isBlank()?null:t.parent(),t.synonyms()==null?List.of():t.synonyms()));
+  });
+ }
+ public Reply retireTerm(Actor a,UUID cmd,UUID systemId,String code,TermRetire r){
+  if(r==null||r.reason()==null||r.reason().strip().length()<5||r.reason().length()>300)throw new Violation("reason_required");
+  return changeTerm(a,cmd,systemId,"retire "+code+": "+r.reason().strip(),list->{
+   int i=-1;for(int k=0;k<list.size();k++)if(list.get(k).code().equals(code))i=k;
+   if(i<0)throw new Violation("not_found");
+   ConceptIn c=list.get(i);
+   if(!"ACTIVE".equals(c.status()))throw new Violation("invalid_transition");
+   list.set(i,new ConceptIn(c.code(),"DEPRECATED",c.displayEn(),c.displayFr(),c.parent(),c.synonyms()));
+  });
+ }
+ private Reply changeTerm(Actor a,UUID cmd,UUID systemId,String why,java.util.function.Consumer<List<ConceptIn>> change){
+  a.require(Perm.TERM_IMPORT);
+  if(cmd==null)throw new Violation("idempotency_key_required");
+  String label="local-"+cmd;
+  List<Map<String,Object>> done=db.scoped(a,()->db.rows("SELECT * FROM medicuria_content.code_system_versions WHERE code_system_id=? AND version_label=?",systemId,label));
+  if(!done.isEmpty())return new Reply(200,done.getFirst());
+  List<ConceptIn> list=db.scoped(a,()->{
+   if(db.rows("SELECT 1 FROM medicuria_content.code_systems WHERE id=?",systemId).isEmpty())throw new Violation("not_found");
+   List<Map<String,Object>> v=db.rows("SELECT id FROM medicuria_content.code_system_versions WHERE code_system_id=? AND status='PUBLISHED' "+
+    "ORDER BY effective_from DESC,created_at DESC LIMIT 1",systemId);
+   List<ConceptIn> out=new ArrayList<>();
+   if(v.isEmpty())return out;
+   Map<String,List<String>> syn=new HashMap<>();
+   for(Map<String,Object> s:db.rows("SELECT c.code,s.synonym FROM medicuria_content.concept_synonyms s JOIN medicuria_content.concepts c ON c.id=s.concept_id WHERE c.version_id=?",v.getFirst().get("id")))
+    syn.computeIfAbsent((String)s.get("code"),k->new ArrayList<>()).add((String)s.get("synonym"));
+   for(Map<String,Object> c:db.rows("SELECT code,status,display_en,display_fr,parent_code FROM medicuria_content.concepts WHERE version_id=? ORDER BY code",v.getFirst().get("id")))
+    out.add(new ConceptIn((String)c.get("code"),(String)c.get("status"),(String)c.get("displayEn"),(String)c.get("displayFr"),(String)c.get("parentCode"),
+     syn.getOrDefault((String)c.get("code"),List.of())));
+   return out;
+  });
+  change.accept(list);
+  String sum=Domain.contentChecksum(list.stream().map(c->new ImportConcept(c.code(),c.status(),c.displayEn(),c.displayFr(),c.parent(),c.synonyms())).toList());
+  return importVersion(a,cmd,systemId,new ImportRequest(label,sum,db.clock.instant(),"Drawing 15 local change: "+(why.length()>400?why.substring(0,400):why),list));
+ }
+
  // ---------------------------------------------------------------- lookup
  private static final String EFFECTIVE_VERSION=
   "(SELECT v.id FROM medicuria_content.code_system_versions v WHERE v.code_system_id=cs.id AND v.status='PUBLISHED' AND v.effective_from<=? "+

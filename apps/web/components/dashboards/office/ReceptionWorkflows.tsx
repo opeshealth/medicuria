@@ -16,6 +16,7 @@ import {showTime} from "../../../lib/facility-profile";
 import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay} from "../../../lib/facility-format";
 import {Field,FormCard,Kv,Note,call} from "./reception-kit";
+import {InertHtml} from "../../print/InertHtml";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -543,7 +544,7 @@ export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,
    <div className="mcv-bar" role="group" aria-label={t.preview}>
     <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
     <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.preview}</button></div>
-   {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<div className="mcv" dangerouslySetInnerHTML={{__html:copy.html}}/>)}
+   {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<InertHtml className="mcv" html={copy.html}/>)}
    <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}>
     {src?<iframe ref={frame} className="pv-frame" src={src} title={title}/>:children}</article></div>
  </div>;

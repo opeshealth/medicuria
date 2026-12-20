@@ -6,7 +6,7 @@ import {createElement,useEffect,useMemo,useRef,useState,type CSSProperties,type 
 import catalog from "../../lib/app-shell/catalog.json";
 import roleNav,{dashboardProfile} from "../../lib/app-shell/role-nav.mjs";
 import jobCards from "../../lib/job-cards.json";
-import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintValue} from "../../lib/app-shell/workforce-routes.mjs";
+import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintValue,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
@@ -379,6 +379,11 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
  const drawnReplacement=drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
  useEffect(()=>{if(drawnReplacement)router.replace(drawnReplacement);},[drawnReplacement,router]);
+ // Start page preference: the first time a browser tab lands on a role home, a "queue" choice opens the patient queue instead. Once per tab, so Home still works afterwards.
+ useEffect(()=>{if(!state.signedIn||!homeArea(pathname))return;
+  try{if(window.sessionStorage.getItem("medicuria.startPage.done"))return;window.sessionStorage.setItem("medicuria.startPage.done","1");
+   if(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).startPage==="queue")router.replace(screenPath("M03-S01"));}catch{/* storage unavailable: stay home */}
+ },[state.signedIn,pathname,router]);
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.

@@ -27,7 +27,7 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
 
 /** Controller-level tests with REAL signed JWTs, the production validator, the real gate filter and PostgreSQL as the restricted role. The M08 port is the production refusal. */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,PharmacyHttpPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,CountsCounsellingService.class,ReportsService.class,PharmacyHttpPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class PharmacyHttpPgIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-pharmacy";

@@ -894,6 +894,94 @@
      }
     }
    }
+  },
+  "/api/v1/operations/M25/transport/vehicles/{vehicleId}/availability": {
+   "post": {
+    "operationId": "TransportTrackingApi_post_vehicles_availability",
+    "summary": "Mark busy / Back and free (V921): a manual availability of a board vehicle, with an optional reason; audited with an outbox row, append-only; a retry with the same commandId replays. Also listed in medicuria-operations-m25-registers-v1.yaml.",
+    "tags": [
+     "TransportTrackingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportTrackingApi",
+    "x-required-permission": "m25:dispatch",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "vehicleId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "commandId",
+         "availability"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "availability": {
+          "type": "string",
+          "enum": [
+           "BUSY",
+           "FREE"
+          ]
+         },
+         "reason": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "minLength": 3,
+          "maxLength": 500
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Recorded (or replayed): eventId, availability, reason, recordedAt."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Vehicle not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "idempotency_key_required, invalid_action (availability not BUSY or FREE) or reason_required (reason outside 3-500 characters)."
+     }
+    }
+   }
   }
  }
 }

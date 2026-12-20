@@ -621,7 +621,7 @@ function PatientTests({patient,name,t,lang,onClose}:{patient:string;name:string;
 }
 
 // The owner's approved laboratory drawing, card for card. Figures come only from reads; what has no source says so.
-// Drawn words and order. "Released" stays "—": an order list row does not say whether its report was released (backend listed in the lab FILES note).
+// Drawn words and order. "Released" counts the verified orders whose report is released (releasedAt on the order list row, contract M11 orders reads).
 // "Validated" is every verified order, released or not; "In progress" is received plus entered, as drawn.
 const WORK=[{key:"validated",en:"Released",fr:"Libérés",from:[]},{key:"progress",en:"In progress",fr:"En cours",from:["RECEIVED","PROCESSED"]},
  {key:"pending",en:"Pending",fr:"En attente",from:["REQUESTED","ACCEPTED","COLLECTED"]},{key:"validate",en:"Validated",fr:"Validés",from:["VERIFIED"]},{key:"rejected",en:"Rejected",fr:"Rejetés",from:["RECOLLECT_REQUIRED"]}] as const;
@@ -717,7 +717,8 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   const c=status==="VERIFIED"?(known(verified?.phase??"loading")?ordersOf(status).length:null):v.statuses.find(x=>x.status===status)?.count??null;
   if(c===null)return null;n+=c;}return n;};
  const queuePhase=combinedPhase(reads,["orders-ACCEPTED","orders-RECOLLECT_REQUIRED","bench"]);
- const work=WORK.map(x=>{const n=x.from.length?count(x.from):null,capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status));return {...x,n,text:n===null?"—":capped?fill(t.atLeast,{n}):String(n)};});
+ const released=()=>known(verified?.phase??"loading")?ordersOf("VERIFIED").filter(r=>typeof r.releasedAt==="string"&&r.releasedAt!=="").length:null;
+ const work=WORK.map(x=>{const n=x.key==="validated"?released():x.from.length?count(x.from):null,capped=v.statuses.some(s=>s.capped&&(x.from as readonly string[]).includes(s.status));return {...x,n,text:n===null?"—":capped?fill(t.atLeast,{n}):String(n)};});
  const total=work.reduce((n,x)=>n+(x.n??0),0);
  // A target is a screen of the catalogue or one of the drawn laboratory pages (an address under /workforce/laboratory).
  const target=(screen:string)=>screen.startsWith("/")?screen:href(screen);

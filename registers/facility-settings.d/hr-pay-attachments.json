@@ -1,0 +1,21 @@
+[
+ {
+  "key": "pay_attachment_max_bytes",
+  "module": "M24",
+  "labelEn": "Largest file attached to a pay record, in bytes",
+  "labelFr": "Taille maximale d’un fichier joint à un dossier de paie, en octets",
+  "type": "INTEGER",
+  "default": 5242880,
+  "min": 1024,
+  "max": 52428800,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "5 MiB holds a scanned page or a phone photo of a receipt; same default as the administration attachments (operations V1240)."
+ }
+]

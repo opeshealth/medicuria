@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * NotificationDispatcher and never marks anything DELIVERED without a verified provider receipt.
  * Business effects are idempotent under at-least-once provider delivery (no exactly-once promise for SMS/e-mail).
  */
-public final class NotificationDeliveryService {
+public final class NotificationDeliveryService implements org.medicuria.operations.api.SystemMessages {
  private static final Logger LOG=LoggerFactory.getLogger(NotificationDeliveryService.class);
  private static final Set<String> STATES=Set.of("QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED",
   "RETRYING","ESCALATED","DEAD_LETTERED");
@@ -230,9 +230,11 @@ public final class NotificationDeliveryService {
   });
  }
  static final String LOCAL_INBOX="local-inbox";
+ static final String PORTAL_SMS_WITHDRAWN="portal_sms_withdrawn";
  /** Raises an urgent external message in the local inbox once. The caller holds the job row lock. The transport state is not changed. */
  private boolean raiseLocally(OperationWorkflow.Actor a,UUID item,String code,String trace){
-  if(!escalation(a,item)||jdbc.update("UPDATE medicuria_operations.notification_jobs SET local_escalated_at=clock_timestamp() WHERE cell_id=? "+
+  // A patient's portal SMS withdrawal never loses the message: it is always kept in the local inbox, urgent or not.
+  if(!(PORTAL_SMS_WITHDRAWN.equals(code)||escalation(a,item))||jdbc.update("UPDATE medicuria_operations.notification_jobs SET local_escalated_at=clock_timestamp() WHERE cell_id=? "+
     "AND facility_id=? AND item_id=? AND local_escalated_at IS NULL AND channel<>'internal' AND state<>'ACKNOWLEDGED'",a.cell(),a.facility(),item)!=1)return false;
   String state=jdbc.queryForObject("SELECT state FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
    String.class,a.cell(),a.facility(),item);
@@ -275,6 +277,37 @@ public final class NotificationDeliveryService {
   return new Settings((Boolean)m.get("internal_enabled"),(Boolean)m.get("email_enabled"),(Boolean)m.get("sms_enabled"),
    (Boolean)m.get("push_enabled"),((String)m.get("default_locale")).trim(),((Number)m.get("ack_window_minutes")).intValue(),
    ((Number)m.get("receipt_wait_minutes")).intValue(),((Number)m.get("revision")).longValue());
+ }
+ /** V640: the role the front desk's emergency alert reaches; EMERGENCY_NURSE until the hospital sets another. */
+ private String emergencyAlertRole(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT emergency_alert_role FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return r.isEmpty()?"EMERGENCY_NURSE":r.getFirst().trim();
+ }
+ /** V641: the role "alert:doctor-on-duty" reaches (facility setting m37.doctorOnDutyRole, default DOCTOR). */
+ private String doctorOnDutyRole(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT doctor_on_duty_role FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return r.isEmpty()?"DOCTOR":r.getFirst().trim();
+ }
+ public record EmergencyAlertRole(String roleKey,long revision){}
+ public EmergencyAlertRole getEmergencyAlertRole(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  return store.scoped(a,()->new EmergencyAlertRole(emergencyAlertRole(a),settings(a).revision()));
+ }
+ /** Changes the emergency alert role (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
+ public long putEmergencyAlertRole(OperationWorkflow.Actor a,String roleKey,long expectedRevision){
+  a.require("m37:approve");
+  if(roleKey==null||!roleKey.matches("[A-Z][A-Z0-9_]{2,63}"))throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,emergency_alert_role,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),roleKey,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET emergency_alert_role=?,revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",roleKey,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
  }
  public Settings getSettings(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->settings(a));}
  /** Optimistic revision check prevents lost updates between two administrators. */
@@ -423,6 +456,19 @@ public final class NotificationDeliveryService {
  private record Prepared(String body,String refusal,boolean escalation){
   Prepared(String body,String refusal){this(body,refusal,false);}
  }
+ /** True when the patient behind a patient:<uuid> recipient last withdrew SMS in the portal. Call inside the scoped transaction. */
+ boolean portalSmsWithdrawn(OperationWorkflow.Actor a,String recipient){
+  UUID subject=portalSubject(recipient);
+  if(subject==null)return false;
+  var r=jdbc.queryForList("SELECT given FROM medicuria_operations.portal_sms_choices WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+   "ORDER BY chosen_at DESC,event_id DESC LIMIT 1",Boolean.class,a.cell(),a.facility(),subject);
+  return !r.isEmpty()&&Boolean.FALSE.equals(r.getFirst());
+ }
+ /** The patient id of a patient:<uuid> recipient, or null for any other reference (staff, contact references that are not a patient id). */
+ static UUID portalSubject(String recipient){
+  if(recipient==null||!recipient.startsWith("patient:"))return null;
+  try{return UUID.fromString(recipient.substring(8));}catch(IllegalArgumentException e){return null;}
+ }
  private Prepared prepare(OperationWorkflow.Actor a,NotificationLease l){
   Job j=lockJob(a,l.itemId(),"AND lease_id=?",l.leaseId());
   if(j==null)return new Prepared(null,"lease_lost");
@@ -437,6 +483,9 @@ public final class NotificationDeliveryService {
     "WHERE cell_id=? AND facility_id=? AND recipient_ref=? AND channel=?",a.cell(),a.facility(),j.recipient(),j.channel());
    if(pref.isEmpty())return new Prepared(null,"no_consent");
    if(!Boolean.TRUE.equals(pref.getFirst().get("opted_in")))return new Prepared(null,"recipient_opted_out");
+   // Portal SMS choice (V1160, from the m18.consent_choice event): unset means allowed; an explicit withdrawal stops the SMS and the
+   // refusal raises the message in the local inbox instead.
+   if("sms".equals(j.channel())&&portalSmsWithdrawn(a,j.recipient()))return new Prepared(null,PORTAL_SMS_WITHDRAWN);
    if("RESTRICTED".equals(j.sensitivity())&&!Boolean.TRUE.equals(pref.getFirst().get("allow_restricted")))
     return new Prepared(null,"restricted_content_external_denied");
   }
@@ -504,6 +553,62 @@ public final class NotificationDeliveryService {
     "AND role_key=? AND version=?",a.actor(),a.cell(),a.facility(),role,version);
    return Boolean.TRUE;
   });
+ }
+ /**
+  * Drawing 15: refuse a proposed route (second person, never the proposer) or stop an active one, with a reason (5 to 300 characters).
+  * Idempotent on commandId: the same command replays without a second decision. The status change is audited by the V202/V1066 trigger
+  * in this transaction; the decision row keeps the reason.
+  */
+ public void decideRoleRoute(OperationWorkflow.Actor a,String role,int version,String decision,String reason,UUID commandId){
+  if(!"REJECT".equals(decision)&&!"RETIRE".equals(decision))throw new WorkflowViolation("invalid_decision");
+  a.require("REJECT".equals(decision)?"m37:activate":"m37:approve");
+  if(commandId==null)throw new WorkflowViolation("command_id_required");
+  if(reason==null||reason.strip().length()<5||reason.length()>300)throw new WorkflowViolation("reason_required");
+  store.scoped(a,()->{
+   Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_role_route_decisions WHERE cell_id=? AND facility_id=? AND command_id=?",
+    Integer.class,a.cell(),a.facility(),commandId);
+   if(seen!=null&&seen>0)return Boolean.TRUE;
+   jdbc.queryForObject("SELECT set_config('medicuria.actor',?,true)",String.class,a.actor().toString());
+   var rows=jdbc.queryForList("SELECT proposed_by,status FROM medicuria_operations.notification_role_routes WHERE cell_id=? AND facility_id=? AND role_key=? AND version=? FOR UPDATE",
+    a.cell(),a.facility(),role,version);
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   String st=(String)rows.getFirst().get("status");
+   if("REJECT".equals(decision)){
+    if(!"PROPOSED".equals(st))throw new WorkflowViolation("role_route_not_proposed");
+    if(a.actor().equals(rows.getFirst().get("proposed_by")))throw new WorkflowViolation("maker_checker_required");
+    jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='REJECTED',approved_by=?,approved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
+     "AND role_key=? AND version=?",a.actor(),a.cell(),a.facility(),role,version);
+   }else{
+    if(!"ACTIVE".equals(st))throw new WorkflowViolation("role_route_not_active");
+    jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='RETIRED' WHERE cell_id=? AND facility_id=? AND role_key=? AND version=?",
+     a.cell(),a.facility(),role,version);
+   }
+   jdbc.update("INSERT INTO medicuria_operations.notification_role_route_decisions(decision_id,cell_id,facility_id,role_key,version,decision,reason,actor_id,command_id) "+
+    "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),role,version,decision,reason.strip(),a.actor(),commandId);
+   return Boolean.TRUE;
+  });
+ }
+ /** Drawing 15 "Told another way": a dead letter whose content reached the person by another means. The job stays as evidence. */
+ public void toldAnotherWay(OperationWorkflow.Actor a,UUID item,String how,UUID commandId){
+  a.require("m37:redrive");
+  if(commandId==null)throw new WorkflowViolation("command_id_required");
+  if(how==null||how.strip().length()<3||how.length()>200)throw new WorkflowViolation("how_required");
+  store.scoped(a,()->{
+   Integer seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_told_another_way WHERE cell_id=? AND facility_id=? AND (command_id=? OR item_id=?)",
+    Integer.class,a.cell(),a.facility(),commandId,item);
+   if(seen!=null&&seen>0)return Boolean.TRUE;
+   Job j=lockJob(a,item,"");
+   if(j==null)throw new WorkflowViolation("not_found");
+   if(!"DEAD_LETTERED".equals(j.state()))throw new WorkflowViolation("not_dead_lettered");
+   jdbc.update("INSERT INTO medicuria_operations.notification_told_another_way(record_id,cell_id,facility_id,item_id,how,actor_id,command_id) VALUES(?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),item,how.strip(),a.actor(),commandId);
+   return Boolean.TRUE;
+  });
+ }
+ public List<Map<String,Object>> toldAnotherWayList(OperationWorkflow.Actor a){
+  a.require("m37:redrive");
+  return store.scoped(a,()->jdbc.queryForList("SELECT item_id,how,actor_id,recorded_at FROM medicuria_operations.notification_told_another_way "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT 200",a.cell(),a.facility()));
  }
  private boolean roleMember(OperationWorkflow.Actor a,UUID item){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries WHERE cell_id=? AND facility_id=? "+
@@ -644,6 +749,35 @@ public final class NotificationDeliveryService {
    return Boolean.TRUE;
   });
  }
+ /**
+  * Drawing 20 "Not my patient: forward": the addressed recipient (or an m37:acknowledge holder once escalated) hands a delivered alert to a
+  * named colleague with a reason. The alert stays DELIVERED with a fresh acknowledgement window for the new recipient; the forward row is
+  * append-only and audited with its outbox event in the same transaction. Same commandId = same forward (idempotent); never to oneself.
+  */
+ public Map<String,Object> forward(OperationWorkflow.Actor a,UUID item,UUID command,UUID toStaff,String reason){
+  boolean accountable=a.permissions().contains("m37:acknowledge");
+  if(!accountable)a.require("m37:inbox");
+  if(command==null||toStaff==null)throw new WorkflowViolation("invalid_forward");
+  if(reason==null||reason.strip().length()<3||reason.strip().length()>500)throw new WorkflowViolation("reason_required");
+  if(toStaff.equals(a.actor()))throw new WorkflowViolation("forward_to_self");
+  return store.scoped(a,()->{
+   var done=jdbc.queryForList("SELECT id,to_ref FROM medicuria_operations.notification_forwards WHERE cell_id=? AND facility_id=? AND command_id=?",
+    a.cell(),a.facility(),command);
+   if(!done.isEmpty())return Map.<String,Object>of("forwardId",done.getFirst().get("id").toString(),"to",done.getFirst().get("to_ref"),"replay",true);
+   Job j=lockJob(a,item,"");
+   boolean mine=j!=null&&(own(a,j.recipient())||roleMember(a,item));
+   if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
+   if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
+   if("DELIVERED".equals(j.state())&&!mine)throw new WorkflowViolation("notification_recipient_mismatch");
+   String to="staff:"+toStaff;UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.notification_forwards(id,cell_id,facility_id,item_id,command_id,from_ref,to_ref,reason,forwarded_by) "+
+    "VALUES(?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),item,command,j.recipient(),to,reason.strip(),a.actor());
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET recipient_ref=? WHERE cell_id=? AND facility_id=? AND item_id=?",
+    to,a.cell(),a.facility(),item);
+   audit(a,item,"M37_FORWARDED",j.state(),j.state(),"forwarded",UUID.randomUUID().toString());
+   return Map.<String,Object>of("forwardId",id.toString(),"to",to,"replay",false);
+  });
+ }
  private boolean localEscalated(OperationWorkflow.Actor a,UUID item){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT local_escalated_at IS NOT NULL FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? "+
    "AND item_id=?",Boolean.class,a.cell(),a.facility(),item));
@@ -749,9 +883,23 @@ public final class NotificationDeliveryService {
  public OperationWorkflow.Item compose(OperationWorkflow.Actor a,UUID commandId,String recipientRef,
    String title,String body,String severity,String locale){
   a.require("m37:create");
+  return message(a,null,commandId,recipientRef,title,body,severity,locale);
+ }
+ /** SystemMessages: a message another module sends through M37's api, recorded as created by onBehalfOf and sent by the module. */
+ @Override public UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale){
+  if(fromModule==null||!fromModule.matches("[A-Z0-9]{2,8}"))throw new WorkflowViolation("invalid_reference");
+  if(recipientStaff==null)throw new WorkflowViolation("invalid_recipient");
+  return message(onBehalfOf,fromModule,commandId,recipientStaff.toString(),title,body,"MEDIUM",locale).id();
+ }
+ private OperationWorkflow.Item message(OperationWorkflow.Actor a,String fromModule,UUID commandId,String recipientRef,
+   String title,String body,String severity,String locale){
   if(commandId==null)throw new WorkflowViolation("idempotency_key_required");
   String recipient=recipientRef==null?"":recipientRef.trim();
   if(recipient.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))recipient="staff:"+recipient;
+  // "alert:emergency" is the front desk's emergency alert: the role it reaches is the hospital setting (V640, default EMERGENCY_NURSE).
+  if(recipient.equals("alert:emergency"))recipient="role:"+store.scoped(a,()->emergencyAlertRole(a));
+  // "alert:doctor-on-duty" is the ward record's escalation without an open observation alert: the role is the hospital setting (V641, default DOCTOR).
+  if(recipient.equals("alert:doctor-on-duty"))recipient="role:"+store.scoped(a,()->doctorOnDutyRole(a));
   if(!STAFF.matcher(recipient).matches()&&roleKey(recipient)==null)throw new WorkflowViolation("invalid_recipient");
   if(title==null||title.isBlank()||title.length()>200)throw new WorkflowViolation("invalid_title");
   if(body==null||body.isBlank()||body.length()>2000)throw new WorkflowViolation("invalid_body");
@@ -761,6 +909,7 @@ public final class NotificationDeliveryService {
   Map<String,Object> fields=new LinkedHashMap<>();
   fields.put("title",title.trim());fields.put("recipientRef",recipient);fields.put("templateRef","staff-message");
   fields.put("channel","internal");fields.put("description",body.trim());fields.put("severity",sev);
+  if(fromModule!=null)fields.put("routingRef","module:"+fromModule);
   return store.scoped(a,()->{
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|staff-message|"+loc);
    Integer active=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_templates "+
@@ -775,7 +924,8 @@ public final class NotificationDeliveryService {
     jdbc.update("INSERT INTO medicuria_operations.notification_templates(cell_id,facility_id,template_ref,version,locale,body,active,created_by) "+
      "VALUES(?,?,?,?,?,?,true,?)",a.cell(),a.facility(),"staff-message",v,loc,neutral,a.actor());
    }
-   return store.create(a,"M37",new OperationsApi.NewItem("MESSAGE",fields,commandId));
+   var req=new OperationsApi.NewItem("MESSAGE",fields,commandId);
+   return fromModule==null?store.create(a,"M37",req):store.createForModule(a,"M37",req);
   });
  }
 

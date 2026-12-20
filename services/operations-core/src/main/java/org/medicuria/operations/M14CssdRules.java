@@ -29,7 +29,9 @@ final class M14CssdRules {
    }
    case "ISSUED"->{
     if(!"STERILE".equals(from))throw new WorkflowViolation("m14_cssd_invalid_set_transition");
-    if(sterileUntil==null||sterileUntil.isBefore(today))throw new WorkflowViolation("m14_cssd_set_not_sterile");
+    // No date: never released as sterile. A past date: its sterility has expired (V1071 splits the two codes).
+    if(sterileUntil==null)throw new WorkflowViolation("m14_cssd_set_not_sterile");
+    if(sterileUntil.isBefore(today))throw new WorkflowViolation("m14_cssd_set_expired");
     yield "ISSUED";
    }
    default->{ // DIRTY: received back from theatre, or a quarantined / expired set sent back to cleaning
@@ -88,6 +90,12 @@ final class M14CssdRules {
   for(Object x:l)if(!out.add(uuid(x,"invalid_sets")))throw new WorkflowViolation("invalid_sets");
   return List.copyOf(out);
  }
+ /** Register paging: null is the first page; 0..1 000 000. */
+ static int offset(Integer offset){
+  if(offset==null)return 0;
+  if(offset<0||offset>1_000_000)throw new WorkflowViolation("invalid_offset");
+  return offset;
+ }
  static int limit(Integer limit){
   if(limit==null)return 100;
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
@@ -98,5 +106,30 @@ final class M14CssdRules {
   if(!"IN_SERVICE".equals(state))throw new WorkflowViolation("m14_cssd_steriliser_out_of_service");
   if(maintenanceDue==null||maintenanceDue.isBefore(today))throw new WorkflowViolation("m14_cssd_maintenance_overdue");
   if(dailyTestRequired&&!(today.equals(dailyTestOn)&&"PASS".equals(dailyResult)))throw new WorkflowViolation("m14_cssd_daily_test_missing");
+ }
+ /** Step details of a set (V1075): Method and "Visibly clean and dry" when cleaned; pieces counted and "Indicator placed inside" when packed. */
+ record StepDetails(String method,Boolean cleanDry,Integer pieces,Boolean indicator,String condition){
+  static final StepDetails NONE=new StepDetails(null,null,null,null,null);
+  static final Set<String> METHODS=Set.of("MANUAL","WASHER_DISINFECTOR","ULTRASONIC");
+  static StepDetails of(Map<String,Object> b){
+   String m=b.get("method")==null?null:oneOf(b.get("method"),METHODS,"invalid_method");
+   Integer p=null;
+   if(b.get("piecesCounted")!=null){if(!(b.get("piecesCounted") instanceof Number n)||n.doubleValue()!=n.intValue()||n.intValue()<0||n.intValue()>500)throw new WorkflowViolation("invalid_pieces");p=n.intValue();}
+   String cond=b.get("condition")==null?null:oneOf(b.get("condition"),Set.of("COMPLETE","PIECE_MISSING","PIECE_DAMAGED"),"invalid_condition");
+   return new StepDetails(m,b.get("cleanDry") instanceof Boolean x?x:null,p,b.get("indicatorPlaced") instanceof Boolean y?y:null,cond);
+  }
+ }
+ /** "Say which piece." (V1077): a returned set that is not complete needs a note naming the piece. */
+ static void requireConditionNote(String condition,String note){
+  if(condition!=null&&!"COMPLETE".equals(condition)&&(note==null||note.strip().length()<3))throw new WorkflowViolation("m14_cssd_say_which_piece");
+ }
+ static void requireStepDetails(String action,StepDetails d,int setPieces){
+  if("CLEANED".equals(action)){
+   if(d.method()==null)throw new WorkflowViolation("m14_cssd_clean_method_required");
+   if(!Boolean.TRUE.equals(d.cleanDry()))throw new WorkflowViolation("m14_cssd_clean_dry_required");
+  }else if("PACKED".equals(action)){
+   if(!Boolean.TRUE.equals(d.indicator()))throw new WorkflowViolation("m14_cssd_indicator_not_placed");
+   if(d.pieces()==null||d.pieces()!=setPieces)throw new WorkflowViolation("m14_cssd_count_mismatch");
+  }
  }
 }

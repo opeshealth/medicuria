@@ -68,7 +68,7 @@ public final class ModuleCatalog {
     s("STOCK_APPROVED","FULFIL_REQUEST","STOCK_FULFILLED","m22:issue"),
     s("STOCK_REQUESTED","CANCEL_REQUEST","STOCK_CANCELLED","m22:reserve"))));
   add(all,new Module("M23","Assets & Biomedical Maintenance","REGISTERED",screens("M23",5),
-   Set.of("ASSET","WORK_ORDER","FACILITY_REQUEST"),Set.of("disposalRef","disposalMethod","requestCategory","title","serial","manufacturer","model","severity","supplierName","warrantyExpiresOn","installedOn","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt"),
+   Set.of("ASSET","WORK_ORDER","FACILITY_REQUEST"),Set.of("disposalRef","disposalMethod","requestCategory","title","serial","manufacturer","model","severity","supplierName","warrantyExpiresOn","installedOn","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt","stepReason"),
    List.of(proof("REGISTERED","COMMISSION","COMMISSIONED","m23:commission","biomed_inspection"),
     s("COMMISSIONED","ACTIVATE","ACTIVE","m23:activate"),
     s("ACTIVE","TAKE_OFFLINE","MAINTENANCE","m23:maintenance"),
@@ -79,6 +79,17 @@ public final class ModuleCatalog {
     s("WORK_OPEN","ASSIGN_WORK","WORK_ASSIGNED","m23:maintenance"),
     proof("WORK_ASSIGNED","COMPLETE_WORK","WORK_COMPLETE_PENDING_VERIFICATION","m23:maintenance","biomed_inspection"),
     checkedProof("WORK_COMPLETE_PENDING_VERIFICATION","VERIFY_WORK","WORK_VERIFIED","m23:return","calibration_safe"),
+    // drawing 18 (support services): waiting for parts, escalating an overdue order, resuming it, and refusing an asset at commissioning.
+    // Each one carries its reason (stepReason, OperationalRules); a resumed order goes back to its technician, so it needs one.
+    s("WORK_ASSIGNED","HOLD_FOR_PARTS","WORK_HELD","m23:maintenance"),
+    s("WORK_HELD","PARTS_ARRIVED","WORK_ASSIGNED","m23:maintenance"),
+    s("WORK_DRAFT","ESCALATE_WORK","WORK_ESCALATED","m23:maintenance"),
+    s("WORK_OPEN","ESCALATE_WORK","WORK_ESCALATED","m23:maintenance"),
+    s("WORK_ASSIGNED","ESCALATE_WORK","WORK_ESCALATED","m23:maintenance"),
+    s("WORK_HELD","ESCALATE_WORK","WORK_ESCALATED","m23:maintenance"),
+    s("WORK_ESCALATED","RESUME_WORK","WORK_ASSIGNED","m23:maintenance"),
+    check("REGISTERED","REJECT_COMMISSIONING","COMMISSION_REJECTED","m23:commission"),
+    check("COMMISSIONED","REJECT_COMMISSIONING","COMMISSION_REJECTED","m23:commission"),
     s("FACILITY_REQUESTED","TRIAGE_REQUEST","FACILITY_TRIAGED","m23:maintenance"),
     s("FACILITY_TRIAGED","ASSIGN_REQUEST","FACILITY_ASSIGNED","m23:maintenance"),
     s("FACILITY_ASSIGNED","RESOLVE_REQUEST","FACILITY_RESOLVED","m23:maintenance"),
@@ -113,9 +124,10 @@ public final class ModuleCatalog {
     checkedProof("SERVICE_REVIEWED","PUBLISH_SERVICE","SERVICE_PUBLISHED","m29:publish","impact_approved"),
     s("SERVICE_PUBLISHED","DEPRECATE_SERVICE","SERVICE_RETIRED","m29:supersede"))));
   add(all,new Module("M31","Documents & Templates","DRAFT",screens("M31",6),
-   Set.of("TEMPLATE","DOCUMENT","RETENTION_CODE"),Set.of("title","templateRef","schemaVersion","documentRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef","printPurpose","supersedesTemplateRef","renderVersion","fieldSchemaDigest","retentionPeriodMonths","reviewBasisRef"),
+   Set.of("TEMPLATE","DOCUMENT","RETENTION_CODE"),Set.of("title","templateRef","schemaVersion","documentRef","patientRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef","printPurpose","supersedesTemplateRef","renderVersion","fieldSchemaDigest","retentionPeriodMonths","reviewBasisRef"),
    List.of(check("DRAFT","APPROVE","APPROVED","m31:approve"),
     s("APPROVED","PUBLISH","PUBLISHED","m31:publish"),
+    check("APPROVED","REJECT","REJECTED","m31:publish"),
     check("PUBLISHED","RETIRE","RETIRED","m31:retire"),
     proof("DOCUMENT_DRAFT","SIGN","DOCUMENT_SIGNED","m31:sign","verified_signature"),
     proof("DOCUMENT_SIGNED","AMEND","DOCUMENT_AMENDED","m31:amend","document_lineage"),

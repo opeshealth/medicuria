@@ -19,6 +19,7 @@ import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {call} from "../../../lib/facility-configuration/api";
+import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
@@ -26,6 +27,7 @@ import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLo
 import {pages as css} from "../lab-classes";
 import {LabPaperPreview} from "../LabPaperPreview";
 import "../lab-print.css";
+import {printWithRelease} from "../../print/print-release";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
 const STOCK_NEW="/workforce/stock-requests/new";
@@ -171,12 +173,21 @@ export function Reports({t}:{t:LabPageText}){
   if(r&&typeof r==="object"){setData(r);setFailed(false);}else{setData(null);setFailed(true);}
  },[get,period]);
  useEffect(()=>{void load();},[load]);
+ // Money (drawn Tests billed, Paid, Free programmes): billing's own narrow read GET lab-money for the same window as the laboratory figures.
+ const [money,setMoney]=useState<Row[]|null|"refused">(null);
+ useEffect(()=>{
+  const from=s(data?.periodStart),to=s(data?.periodEnd);if(report!==9||!from||!to)return;let live=true;
+  void billingCall<Row[]>("GET","lab-money",{query:{from,to}}).then(r=>{if(live)setMoney(r.ok&&Array.isArray(r.data)?r.data:"refused");});
+  return()=>{live=false;};
+ },[report,data]);
+ const amount=(minor:unknown,cur:unknown)=>{const m=Number(minor),c=s(cur);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+  return (m/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+c;};
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
   const done=()=>{delete document.body.dataset.labPrint;setPrintedAt("");};
   window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>window.print());
+  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_STOCK_REPORT",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
  },[printedAt]);
  const totals=(data?.totals??{}) as Row;
@@ -194,8 +205,8 @@ export function Reports({t}:{t:LabPageText}){
     const list=byType.filter(r=>!section||s(r.specimenTypeCode)===section);
     return {note:t.repSectionNote,head:[t.repSpecimenType,t.repRequested,t.repReceived,t.repRejected,t.repMedian,t.repShare],
      rows:list.map(r=>[plainCode(s(r.specimenTypeCode),lang)||"—",num(r.requested),num(r.received),num(r.rejected),minutes(r.medianReceiptToReleaseMinutes,lang),total?Math.round(Number(r.requested)/total*100)+" %":"—"])};}
-   case 1:return {head:[t.cols.test,t.repOrdered,t.repEntered,t.repVerified,t.repAbnormal,lt.flags.CRITICAL],
-    rows:byTest.map(r=>[testNames(r.testCode),num(r.ordered),num(r.entered),num(r.verified),num(r.abnormal),num(r.critical)])};
+   case 1:return {head:[t.cols.test,t.repOrdered,t.repEntered,t.repVerified,t.repAbnormal,lt.flags.CRITICAL,t.repNotDone],
+    rows:byTest.map(r=>[testNames(r.testCode),num(r.ordered),num(r.entered),num(r.verified),num(r.abnormal),num(r.critical),num(r.notDone)])};
    case 2:return {head:[t.repPriority,t.repOrdered,t.repStageReqCollect,t.repStageCollectReceive,t.repStageReceiveResult,t.repStageResultVerify,t.repStageVerifyRelease,t.repStageTotal,t.repWithinTarget],
     rows:rows(data?.timeByPriority).map(r=>[plainCode(s(r.priority),lang),num(r.orders),minutes(r.requestToCollectMinutes,lang),minutes(r.collectToReceiveMinutes,lang),minutes(r.receiveToResultMinutes,lang),minutes(r.resultToVerifyMinutes,lang),minutes(r.verifyToReleaseMinutes,lang),minutes(r.totalMinutes,lang),r.withinTargetPct==null?"—":num(r.withinTargetPct)+" %"])};
    case 3:return {head:[t.repTime,lt.accession,t.repSpecimenType,t.repReason,t.repPatient,t.repRejectedBy,t.repCollectedAgain],
@@ -215,11 +226,14 @@ export function Reports({t}:{t:LabPageText}){
        t.steps[s(r.status)]??plainCode(s(r.status),lang),when(r.requestedAt)+(late?" · "+t.repLateSamples:"")];})}; }
    case 6:return {head:[t.repStaff,t.repCollected,t.repReceivedStaff,t.repEntered,t.repVerified,t.repRejected,t.repCriticalCalls],
     rows:rows(data?.staff).map(r=>[staffName(r.actorId),num(r.collected),num(r.received),num(r.entered),num(r.verified),num(r.rejected),num(r.criticalCalls)])};
-   case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed],
-    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed)]),note:list.length?"":t.repNoQc};}
+   case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed,t.repActionTaken],
+    rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
    case 8:return {note:t.repReagentNote,head:[t.repReagent,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
     rows:(stock.lots??[]).map(l=>[l.title,"—","—","—","—",num(l.onHand),l.expiryDate||"—",l.daysToExpiry==null?"—":String(l.daysToExpiry)])};
-   default:return {note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
+   default:return Array.isArray(money)
+    ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)])}
+    :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"])};
   }
  };
@@ -235,8 +249,8 @@ export function Reports({t}:{t:LabPageText}){
   <div className={css.bar} role="group" aria-label={t.repWindow}>
    {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>{setPeriod(p);}}>{t.periods[p]}</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
-   <button type="button" className={css.chip} disabled={!data} onClick={csv}><Download aria-hidden="true"/>{t.repCsv}</button>
+   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" title={t.print} onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!data} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
    {t.reportNames.map((n,i)=><button key={n} type="button" className={css.chip} aria-pressed={report===i} onClick={()=>setReport(i)}>{n}</button>)}
@@ -260,6 +274,9 @@ export function Reports({t}:{t:LabPageText}){
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}
     </DrawnTable>:<EmptyLine>{t.noRows}</EmptyLine>}
     {table.note&&<p className={css.hint}>{table.note}</p>}
+    {report===9&&rows(data?.byRequestingUnit).length>0&&<DrawnTable label={t.repWhereFrom} head={[t.repWhereFrom,t.repOrdered,t.repVerified]}>
+     {rows(data?.byRequestingUnit).map((r,i)=><tr key={i}><td><b>{s(r.requestingUnit)||t.repNotRecorded}</b></td><td>{num(r.orders)}</td><td>{num(r.verified)}</td></tr>)}
+    </DrawnTable>}
    </>}
   <p className={css.foot}>{[facility.name,t.preparedFor,t.repPreparedBy,data?`${showTime(s(data.periodStart))} – ${showTime(s(data.periodEnd))}`:t.periods[period]].filter(Boolean).join(" · ")}</p>
   {(printedAt||previewAt)&&data&&(()=>{

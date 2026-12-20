@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.2.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.3.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -71,7 +71,7 @@ The examples are written for a POSIX shell (Linux, macOS, Git Bash). The identif
 | [GET /triage/consultation-points](#op-listconsultationpoints) | `triage:read` or `consultation:manage`. |  |
 | [POST /triage/consultation-queue](#op-sendtoconsultationpoint) | When source is TRIAGE: `triage:queue` or `triage:handover`. When source is REGISTRATION: `triage:queue`. When source is SCAN: `triage:queue` or `consultation:checkin`. | Staff need current access to this patient for triage:read. A check-in identity (consultation:checkin with source SCAN) is limited to the patients in its own verified scope. Otherwise the answer is 404. The patient's registration must be active. |
 | [GET /triage/consultation-queue](#op-listconsultationqueue) | `triage:read`. When pointId names a point the caller is not assigned to: `triage:queue` or `consultation:manage`. | A ticket is shown only when its patient is in the caller's care and the caller has current access to that patient for triage:read. |
-| [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | When action is START or COMPLETE: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER or REMOVE: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
+| [POST /triage/consultation-queue/{entryId}](#op-actonconsultationticket) | When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required. | The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-queue/{entryId}/triage](#op-readtriageforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [GET /triage/consultation-patients/{entryId}](#op-readpatientforticket) | `triage:read`. When the caller is not assigned to the ticket's point: `triage:queue`. | The patient must be in the caller's care and the caller needs current access to that patient for triage:read; otherwise the answer is 404. |
 | [POST /clinical/patients/{patientId}/encounters/{encounterId}/provision](#op-provisionencounter) | `encounter.provision`. | The caller needs current access to this patient for encounter.provision, and the patient's registration must be active in this facility; otherwise the answer is 404. |
@@ -939,6 +939,7 @@ This operation takes no body.
 | `items[].paymentCleared` | yes | true or false or null | Whether payment is cleared under the hospital's rule, read at the time of the request. Null when it was not read (an emergency, a later stage, another view, billing not connected, or the limit of billing reads for one request was reached). |
 | `items[].priorityCode` | yes | text or null | The priority a clinician set; null until then. |
 | `items[].consultationPoint` | yes | text or null | The destination recorded at handover (a consultation point code or free text); null until then. |
+| `items[].arrivalChannel` | no | one of `WALK_IN`, `AMBULANCE`, `APPOINTMENT`, `REFERRAL`, `TRANSFER`, `null` | How the patient arrived (intake arrival channel); null when not recorded. |
 | `truncated` | yes | true or false | True when a limit was reached and the list is not complete. |
 
 No other member is sent.
@@ -1406,6 +1407,9 @@ This operation takes no body.
 | `entries[].administrativeSex` | no | one of `male`, `female`, `null` | male or female (owner decision 2026-12-13: two sexes); null when no sex is recorded. Never another value. |
 | `entries[].reasonForVisit` | yes | text or null, 1 to 200 characters | The reason for the visit given at triage (the case's arrival reason as one line, at most 200 characters), copied onto the ticket when triage sends the patient. Null for a ticket queued without triage, and for tickets queued before 1.3.0. |
 | `entries[].triagedAt` | yes | text (date-time) or null | When triage signed the assessment, copied onto the ticket with the reason. Null without a signed triage assessment, and for tickets queued before 1.3.0. |
+| `entries[].pausedReason` | yes | text or null | Why the consultation is paused, set by PAUSE and cleared by RESUME (V513); null while not paused. |
+| `entries[].pausedAt` | yes | text (date-time) or null | When the consultation was paused (V513); null while not paused. |
+| `entries[].sentInAt` | yes | text (date-time) or null | When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
@@ -1481,7 +1485,10 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "ageEstimated": false,
       "administrativeSex": "female",
       "reasonForVisit": "Fever and cough for three days",
-      "triagedAt": "2026-12-12T08:52:10.004211Z"
+      "triagedAt": "2026-12-12T08:52:10.004211Z",
+      "pausedReason": null,
+      "pausedAt": null,
+      "sentInAt": null
     }
   ],
   "assignedPoints": 1,
@@ -1526,7 +1533,10 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "ageEstimated": false,
       "administrativeSex": "female",
       "reasonForVisit": "Fever and cough for three days",
-      "triagedAt": "2026-12-12T08:52:10.004211Z"
+      "triagedAt": "2026-12-12T08:52:10.004211Z",
+      "pausedReason": null,
+      "pausedAt": null,
+      "sentInAt": null
     }
   ],
   "assignedPoints": 1,
@@ -1555,7 +1565,7 @@ Safe repeat. The request may carry a `commandId`. The same identifier with the i
 
 #### Who may call it
 
-Permission: When action is START or COMPLETE: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER or REMOVE: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required.
+Permission: When action is START, COMPLETE, PAUSE or RESUME: `triage:receive`; assignment to the consultation point: always. When action is CALL, NO_ANSWER, REMOVE or SENT_IN: `triage:queue` or `triage:receive`; assignment to the consultation point: only when the caller does not hold triage:queue. A missing permission or a missing assignment to the ticket's consultation point is answered 403 permission_denied. Opening the visit on START uses the caller's encounter.read, encounter.provision and encounter.write when the caller holds them; they are not required.
 
 Access to the patient: The caller needs current access to the ticket's patient for triage:read; otherwise the answer is 404.
 
@@ -1569,7 +1579,7 @@ Body (JSON, required):
 
 | Member | Required | Type and limits | Meaning |
 |---|---|---|---|
-| `action` | yes | [QueueAction](#type-queueaction) | CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. |
+| `action` | yes | [QueueAction](#type-queueaction) | CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation. |
 | `expectedRevision` | yes | whole number, 1 to 2147483647 | The ticket revision the screen last read. |
 | `reason` | no | text or null, 1 to 200 characters, pattern `^[^\u0000-\u001F\u007F-\u009F<>]*$` | Required for REMOVE. Recorded with the action. 1 to 200 characters once leading and trailing spaces are removed; no control characters and no angle brackets. |
 | `commandId` | no | [Uuid](#type-uuid) or null | Chosen by the screen, once per intended action, and sent again unchanged when the same action is retried. Makes the request safe to repeat. |
@@ -1589,6 +1599,9 @@ No other member is accepted.
 | consultation ticket | `START` | WAITING, CALLED | IN_CONSULTATION | The caller is recorded as the one who started (startedBy) and the opened visit, if any, is linked to the ticket. |
 | consultation ticket | `COMPLETE` | IN_CONSULTATION | COMPLETED | The ticket leaves the queue. The visit is not closed and no signed note is required. |
 | consultation ticket | `REMOVE` | WAITING, CALLED, IN_CONSULTATION | REMOVED | A reason is required. |
+| consultation ticket | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
+| consultation ticket | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
+| consultation ticket | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
 | visit (encounter) | `START` | the visit already on the ticket, if still open, the patient's visit that is planned or in progress and was used within the reuse period, no such visit | ACTIVE and linked to the ticket | Done before the ticket changes, with the caller's own permissions; skipped when the caller may not open visits. A new visit gets an identifier derived from the ticket, so a repeated START continues the same visit. If the ticket change is then refused, the opened visit stays. |
 
 #### Answers
@@ -2276,6 +2289,7 @@ This operation takes no body.
 | `transferAccepted` | yes | true or false |  |
 | `transferDestination` | yes | [Uuid](#type-uuid) or null |  |
 | `recordedTransferWard` | yes | [Uuid](#type-uuid) or null |  |
+| `openedAgainstPortalChoice` | no | true or false or null | V1140: true when the patient withdrew CARE_TEAM_READ in the portal; this opening of the chart was recorded (never refused, implied consent for treatment). false when unset or given; null when the choice could not be read. |
 
 No other member is sent.
 
@@ -2578,6 +2592,9 @@ Changes to: **consultation ticket**
 | [actOnConsultationTicket](#op-actonconsultationticket) | `START` | WAITING, CALLED | IN_CONSULTATION | The caller is recorded as the one who started (startedBy) and the opened visit, if any, is linked to the ticket. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `COMPLETE` | IN_CONSULTATION | COMPLETED | The ticket leaves the queue. The visit is not closed and no signed note is required. |
 | [actOnConsultationTicket](#op-actonconsultationticket) | `REMOVE` | WAITING, CALLED, IN_CONSULTATION | REMOVED | A reason is required. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `PAUSE` | IN_CONSULTATION | IN_CONSULTATION | A reason is required; pausedReason and pausedAt are set and the ticket stays in consultation. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `RESUME` | IN_CONSULTATION | IN_CONSULTATION | Clears pausedReason and pausedAt. |
+| [actOnConsultationTicket](#op-actonconsultationticket) | `SENT_IN` | CALLED | CALLED | Reception marks that the called patient has gone in; sentInAt is stamped once per call and a new CALL or NO_ANSWER clears it. |
 
 Changes to: **held request**
 
@@ -2655,7 +2672,7 @@ A type named in a table above is described here once.
 
 <a id="type-queueaction"></a>
 
-**QueueAction**: one of `CALL`, `NO_ANSWER`, `START`, `COMPLETE`, `REMOVE`. CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason.
+**QueueAction**: one of `CALL`, `NO_ANSWER`, `START`, `COMPLETE`, `REMOVE`, `PAUSE`, `RESUME`, `SENT_IN`. CALL: call the patient (again). NO_ANSWER: the patient did not come; back to waiting. START: the consultation begins. COMPLETE: the consultation is finished. REMOVE: take the ticket out of the queue, with a reason. PAUSE and RESUME (V513) belong to the receiving clinician like START and COMPLETE: PAUSE sets a consultation in progress aside with a required reason (the ticket stays IN_CONSULTATION), RESUME clears the pause. SENT_IN (V750) is reception's mark that a CALLED patient has gone into the room: it needs `triage:queue` (or a receiving clinician at the point), is allowed once per call, keeps the ticket CALLED and stamps sentInAt; a new CALL or NO_ANSWER clears the mark. Only START opens the consultation.
 
 <a id="type-queueentrystate"></a>
 
@@ -2722,6 +2739,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.3.0
+
+Additive: the ticket actions PAUSE, RESUME (V513) and SENT_IN (V750) are stated with their permissions and state changes, and every queue row now always carries pausedReason, pausedAt and sentInAt (null when not set). The front-desk arrivals list was moved to the reception arrivals contract (medicuria-m03-arrival-identify-v1.yaml), where its handler is described; no member and no problem code was removed.
 
 ### Version 1.2.0
 

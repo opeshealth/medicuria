@@ -15,6 +15,7 @@
 import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
 import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,LayoutDashboard,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage} from "../../../../lib/clinical/server-message";
 import {uuidV4} from "../../../../lib/uuid";
@@ -41,8 +42,8 @@ const TEXT={
   include:"Include",stable:"Stable",watch:"Watch",unstableOne:"Unstable",situationReq:"Situation *",backgroundL:"Background",assessmentL:"Assessment",whatReq:"What to do *",todoLines:"To do (one per line)",
   waitingFor:"Waiting for",sendHo:"Send handover",cancel:"Cancel",chooseReceiver:"Choose who receives it",includeOne:"Include at least one patient",fillSit:"Write the situation and what to do for {n}",
   sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"the handovers you sent",
-  noHistory:"past handovers",noShift:"Not connected yet: the handover service keeps no shift, ward or general message.",
-  noStability:"Not connected yet: the handover service keeps no stability for a patient.",noTodo:"Not connected yet: the handover service keeps no list of results awaited.",
+  noHistory:"past handovers",noShift:"Choose a ward to send the shift, the general message and Waiting for with the handover of that ward.",
+  noStability:"Not connected yet: the handover service keeps no stability for a patient.",noTodo:"Sent with a ward handover: choose the ward above.",
   noTask:"Not connected yet: a doctor's task to a colleague has no service.",noAsk:"Not connected yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
@@ -56,8 +57,8 @@ const TEXT={
   include:"Inclure",stable:"Stable",watch:"À surveiller",unstableOne:"Instable",situationReq:"Situation *",backgroundL:"Contexte",assessmentL:"Évaluation",whatReq:"À faire *",todoLines:"À faire (une ligne chacun)",
   waitingFor:"En attente de",sendHo:"Envoyer la transmission",cancel:"Annuler",chooseReceiver:"Choisissez le destinataire",includeOne:"Incluez au moins un patient",fillSit:"Écrivez la situation et ce qu’il faut faire pour {n}",
   sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"les transmissions que vous avez envoyées",
-  noHistory:"les transmissions passées",noShift:"Pas encore relié : le service des transmissions ne garde ni garde, ni service, ni message général.",
-  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",noTodo:"Pas encore relié : le service des transmissions ne garde pas de liste de résultats attendus.",
+  noHistory:"les transmissions passées",noShift:"Choisissez un service pour envoyer la garde, le message général et « En attente de » avec la transmission de ce service.",
+  noStability:"Pas encore relié : le service des transmissions ne garde pas la stabilité d’un patient.",noTodo:"Envoyé avec une transmission de service : choisissez le service plus haut.",
   noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore relié : les questions sur une transmission n’ont pas de service.",sheet:"Transmission",printed:"Imprimer {n}",
   noTodos:"Rien à faire n’a été écrit.",ticked:"Fait",unanswered:"Pas encore de réponse",answerBy:"Réponse",asked:"Question envoyée",stabilityOf:"Stabilité",
   nothing:"Aucune transmission ne vous attend.",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
@@ -195,7 +196,7 @@ function HandoverOpen({group,lang,who,name,steps,onBack,onDone}:{group:Group;lan
     <table className={cx.dl}><tbody>{([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r]] as const).map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v||"—"}</td></tr>)}</tbody></table>
     <h3 className={cx.groupTitle}>{t.todoShift}</h3>
     <TodoList id={h.id} lang={lang}/>
-    <div className={cx.bar}><span className={cx.showing}/><Btn icon={Plus} why={t.noTask}>{lang==="fr"?"Créer une tâche":"Make a task"}</Btn></div>
+    <div className={cx.bar}><span className={cx.showing}/><Btn icon={Plus} href={screenPath("M10-S02")}>{lang==="fr"?"Créer une tâche":"Make a task"}</Btn></div>
     <small>{t.waitingFor}: —<span className={cx.why}>{t.noTodo}</span></small>
     <label className={cx.f}><input type="checkbox" checked={readIds.has(h.id)} onChange={e=>setRead(p=>{const n=new Set(p);if(e.target.checked)n.add(h.id);else n.delete(h.id);return n;})}/> {t.understood}</label>
    </Card></div>)}
@@ -271,7 +272,12 @@ function Questions({ids,lang,inputRef}:{ids:string[];lang:Lang;inputRef:RefObjec
  </>;
 }
 
-type Draft={include:boolean;s:string;b:string;a:string;r:string;st:Stab|"";todo:string};
+type Draft={include:boolean;s:string;b:string;a:string;r:string;st:Stab|"";todo:string;wait:string};
+function parseWardList(body:unknown):{wardId:string;name:string}[]|null{
+ const w=body&&typeof body==="object"&&Array.isArray((body as {wards?:unknown}).wards)?(body as {wards:unknown[]}).wards:null;
+ if(!w)return null;
+ return (w.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]).filter(x=>UUID.test(String(x.wardId))).map(x=>({wardId:String(x.wardId).toLowerCase(),name:String(x.name??x.ward??"")}));
+}
 function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m:string)=>void}){
  const t=TEXT[lang];
  const visits=useJsonRead<Visit[]>("/api/beds/proxy/encounter-worklist-mine",parseVisits);
@@ -279,9 +285,11 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
  const who=usePatientIdentities(stays.map(v=>v.patientId));
  const staff=useStaffDirectory();
  const people=staff.entries.filter(e=>e.userRef);
+ const wards=useJsonRead<{wardId:string;name:string}[]>("/api/beds/proxy/occupancy",parseWardList);
+ const [ward,setWard]=useState(""),[shift,setShift]=useState(""),[general,setGeneral]=useState("");
  const [to,setTo]=useState(""),[d,setD]=useState<Record<string,Draft>>({}),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const cmds=useRef(new Map<string,string>()).current;
- useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:"",st:"",todo:""};return n;});},[stays]);
+ useEffect(()=>{setD(p=>{const n={...p};for(const v of stays)if(!n[v.encounterId])n[v.encounterId]={include:true,s:"",b:"",a:"",r:"",st:"",todo:"",wait:""};return n;});},[stays]);
  const set=(enc:string,k:keyof Draft,v:string|boolean)=>setD(p=>({...p,[enc]:{...p[enc],[k]:v}}));
  const send=async()=>{
   if(!to){setError(t.chooseReceiver);return;}
@@ -290,6 +298,18 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
   const bad=chosen.find(v=>!d[v.encounterId].s.trim()||!d[v.encounterId].r.trim());
   if(bad){setError(fill(t.fillSit,{n:patientLabel(who[bad.patientId]?{...who[bad.patientId],age:null}:undefined,lang)}));return;}
   setBusy(true);setError("");
+  if(ward){
+   // V515 ward handover: shift, general message and, per patient, SBAR, stability, to-do lines and Waiting for, in one command.
+   const lines=(x:Draft)=>x.todo.split("\n").map(l=>l.trim()).filter(Boolean).slice(0,20).map(l=>l.slice(0,300));
+   const body={wardId:ward,receiverId:to.toLowerCase(),...(shift?{shiftLabel:shift}:{}),...(general.trim()?{generalMessage:general.trim()}:{}),
+    patients:chosen.map(v=>{const x=d[v.encounterId];return {encounterId:v.encounterId,patientId:v.patientId,situation:x.s.trim(),recommendation:x.r.trim(),
+     ...(x.b.trim()?{background:x.b.trim()}:{}),...(x.a.trim()?{assessment:x.a.trim()}:{}),...(x.st?{stability:x.st}:{}),...(lines(x).length?{todos:lines(x)}:{}),...(x.wait.trim()?{waitingFor:x.wait.trim().slice(0,500)}:{})};})};
+   const key="ward"+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
+   const r=await nursingCall("POST","handovers/ward",{commandId:cmds.get(key),...body});
+   setBusy(false);
+   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   cmds.delete(key);onSent(fill(t.sentDone,{n:people.find(p=>p.userRef===to)?.displayName??""}));return;
+  }
   for(const v of chosen){
    const x=d[v.encounterId],body={patientId:v.patientId,receiverId:to.toLowerCase(),situation:x.s.trim(),background:x.b.trim(),assessment:x.a.trim(),recommendation:x.r.trim(),outstandingTaskIds:[],dueDoseIds:[]};
    const key=v.encounterId+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
@@ -318,12 +338,12 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    <span className={cx.headActs}><Btn icon={Save} onClick={()=>setNotice(t.draftKept)}>{t.saveDraft}</Btn></span></header>
   <Card icon={Users} title={t.shiftReceiver} id="hw-shift">
    <div className={cx.grid2}>
-    <Field id="hw-shift-s" label={t.shift}><select id="hw-shift-s" className={cx.in} disabled aria-describedby="hw-why"><option>{t.dayNight}</option><option>{t.nightDay}</option></select></Field>
-    <Field id="hw-ward" label={t.ward}><select id="hw-ward" className={cx.in} disabled aria-describedby="hw-why"><option>—</option></select></Field>
+    <Field id="hw-shift-s" label={t.shift}><select id="hw-shift-s" className={cx.in} value={shift} disabled={!ward} aria-describedby="hw-why" onChange={e=>setShift(e.target.value)}><option value="">{t.choose}</option><option value={t.dayNight}>{t.dayNight}</option><option value={t.nightDay}>{t.nightDay}</option></select></Field>
+    <Field id="hw-ward" label={t.ward}><select id="hw-ward" className={cx.in} value={ward} aria-describedby="hw-why" onChange={e=>setWard(e.target.value)}><option value="">—</option>{(wards.data??[]).map(w=><option key={w.wardId} value={w.wardId}>{w.name}</option>)}</select></Field>
     <Field id="hw-to" label={t.handTo}><select id="hw-to" className={cx.in} value={to} onChange={e=>setTo(e.target.value)}><option value="">{t.choose}</option>{people.map(p=><option key={p.userRef!} value={p.userRef!}>{p.displayName}</option>)}</select></Field>
    </div>
-   <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} disabled aria-describedby="hw-why"/></Field>
-   <span id="hw-why" className={cx.why}>{t.noShift}</span>
+   <Field id="hw-gen" label={t.general}><textarea id="hw-gen" className={cx.in} value={general} maxLength={1000} disabled={!ward} aria-describedby="hw-why" onChange={e=>setGeneral(e.target.value)}/></Field>
+   {!ward&&<span id="hw-why" className={cx.why}>{t.noShift}</span>}
   </Card>
   <Unread phase={visits.phase} lang={lang} what={t.mineWhat}/>
   {stays.map(v=>{const x=d[v.encounterId];if(!x)return null;const id="hw-"+v.encounterId;return <div key={v.encounterId}><div className={cx.gap10}/>
@@ -337,8 +357,8 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     <Field id={id+"-a"} label={t.assessmentL}><textarea id={id+"-a"} className={cx.in} value={x.a} onChange={e=>set(v.encounterId,"a",e.target.value)}/></Field>
     <Field id={id+"-r"} label={t.whatReq}><textarea id={id+"-r"} className={cx.in} value={x.r} onChange={e=>set(v.encounterId,"r",e.target.value)}/></Field>
     <Field id={id+"-t"} label={t.todoLines}><textarea id={id+"-t"} className={cx.in} value={x.todo} onChange={e=>set(v.encounterId,"todo",e.target.value)}/></Field>
-    <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} disabled aria-describedby={id+"-td"}/></Field>
-    <span id={id+"-td"} className={cx.why}>{t.noTodo}</span>
+    <Field id={id+"-w"} label={t.waitingFor}><input id={id+"-w"} className={cx.in} value={x.wait} maxLength={500} disabled={!ward} aria-describedby={id+"-td"} onChange={e=>set(v.encounterId,"wait",e.target.value)}/></Field>
+    {!ward&&<span id={id+"-td"} className={cx.why}>{t.noTodo}</span>}
    </Card></div>;})}
   {error&&<p className={cx.note} role="alert">{error}</p>}
   <p className={cx.note} role="status">{notice}</p>

@@ -38,7 +38,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/imaging/config/{id}/{approve|retire}
  *   GET  /api/v1/imaging/critical-alerts?state=open|all       V509 consumer list (recipient / in-scope / escalated verifier)
  *   POST /api/v1/imaging/critical-alerts/{id}/{acknowledge|attempts}
- *   GET|POST /api/v1/imaging/settings                        V509 imaging settings (ack minutes, escalation role, vetting required)
+ *   GET|POST /api/v1/imaging/settings                        V509 imaging settings (ack minutes, escalation role, vetting required) + V870 workflow rules
  *   GET  /api/v1/imaging/schedule?day=YYYY-MM-DD             V509 room-by-time grid
  *   POST /api/v1/imaging/requests/{id}/{vet|resend|check-in|no-show|release|repeat-reject}
  *   POST /api/v1/imaging/machines, machines/{id}/state, maintenance, maintenance/{id}/update (V509 registers)
@@ -114,6 +114,7 @@ public final class ImagingHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied","forbidden","separation_of_duties","not_recipient"->403;
    case "not_found"->404;
+   case "payment_required"->409;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
         "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired","vetting_required","critical_unacknowledged","alert_closed","already_arrived","already_released","insufficient_stock"->409;
    case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
@@ -217,8 +218,10 @@ public final class ImagingHttpHandler implements HttpHandler {
       reply(x,svc.recordCriticalAttempt(a,uuid(body.get("commandId")),UUID.fromString(m.group(1)),text(body,"methodCode"),text(body,"outcomeCode"),optUuid(body,"reachedStaffId"),now),"attemptId",rid);
      }
     }else if(isSettingsCmd){
-     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode"));
-     send(x,201,ImagingJson.render(svc.changeImagingSettings(a,uuid(body.get("commandId")),integer(body,"ackMinutes"),optText(body,"escalateToRoleCode"),bool(body,"vettingRequired"),text(body,"reasonCode"),now)),rid);
+     allow(body,Set.of("commandId","ackMinutes","vettingRequired","reasonCode"),Set.of("escalateToRoleCode","riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports"));
+     ImagingJdbc.WorkflowRules rules=body.containsKey("riskyScreeningSecondPerson")||body.containsKey("onlyOrderingDoctorAcknowledges")||body.containsKey("paymentBeforeScan")||body.containsKey("sonographerPreliminaryReports")
+      ?new ImagingJdbc.WorkflowRules(bool(body,"riskyScreeningSecondPerson"),bool(body,"onlyOrderingDoctorAcknowledges"),bool(body,"paymentBeforeScan"),bool(body,"sonographerPreliminaryReports")):null;
+     send(x,201,ImagingJson.render(svc.changeImagingSettings(a,uuid(body.get("commandId")),integer(body,"ackMinutes"),optText(body,"escalateToRoleCode"),bool(body,"vettingRequired"),text(body,"reasonCode"),rules,now)),rid);
     }else if(isMachines){
      allow(body,Set.of("commandId","code","name","room","modalityCode"),Set.of("model","serialNumber","aeTitle","nextServiceDate"));
      reply(x,svc.createMachine(a,uuid(body.get("commandId")),text(body,"code"),text(body,"name"),text(body,"room"),text(body,"modalityCode"),optText(body,"model"),optText(body,"serialNumber"),optText(body,"aeTitle"),optDate(body,"nextServiceDate"),now),"machineId",rid);
@@ -295,8 +298,8 @@ public final class ImagingHttpHandler implements HttpHandler {
     allow(b,Set.of("commandId"),Set.of("note"));
     reply(x,svc.resend(a,uuid(b.get("commandId")),id,optText(b,"note"),now),"requestId",rid);}
    case "check-in"->{
-    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of());
-    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation")),now),"requestId",rid);}
+    allow(b,Set.of("commandId","expectedVersion","nameConfirmed","dobConfirmed","examConfirmed","preparation"),Set.of("paymentReceiptRef"));
+    reply(x,svc.checkIn(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),new ImagingJdbc.CheckInInput(bool(b,"nameConfirmed"),bool(b,"dobConfirmed"),bool(b,"examConfirmed"),text(b,"preparation"),optText(b,"paymentReceiptRef")),now),"requestId",rid);}
    case "no-show"->{
     allow(b,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
     var missed=svc.noShow(a,uuid(b.get("commandId")),id,integer(b,"expectedVersion"),text(b,"reasonCode"),now);

@@ -20,6 +20,9 @@ public final class SignInMain {
     String url = need("MEDICURIA_SIGNIN_JDBC_URL"), user = need("MEDICURIA_SIGNIN_DB_USER"), pw = need("MEDICURIA_SIGNIN_DB_PASSWORD");
     UUID cell = UUID.fromString(need("MEDICURIA_SIGNIN_CELL"));
     var store = new CredentialStore(CredentialStore.scoped(() -> DriverManager.getConnection(url, user, pw), cell), new SecretHasher());
+    // A SUSPENDED or CLOSED workforce account cannot sign in or unlock (identity database; unreadable = sign-in as before).
+    var accountStatus = AccountStatusReader.fromEnvironment();
+    if (accountStatus != null) store.withAccountStatus(accountStatus);
     if (args.length == 3 && args[0].equals("seed-demo")) {
       // Demo stack only: seed-demo <issuer personas.txt> <handout file>. Appends one line per new account: staff ID|persona|label|one-time password.
       var made = DemoAccounts.seed(store, cell, java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1])), "DEMO",

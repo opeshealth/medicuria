@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 
@@ -88,5 +88,12 @@ test("the settings area is on M29-S01, as an index of sections that each save on
  assert.ok(profile.includes("<ConfirmDialog")&&profile.includes("{t.changed}")&&profile.includes('call<Profile>("M29/facility-profile",{method:"PUT"'));
  // every profile value is saved by exactly one section
  const fields=[...text.split("PROFILE_FIELDS")[1].split("};")[0].matchAll(/"([A-Za-z0-9]+)"/g)].map(m=>m[1]).sort();
- assert.deepEqual(fields,Object.keys(lib.NEUTRAL_PROFILE.values).sort());
+ // 2026-12-19: the drawn letterhead reads three more profile values (openingHours, confidentialityLine, sealWatermark) with safe
+ // defaults, but operations-core does not store them yet, so no section may offer a save the service would drop. They are named
+ // here exactly; once the service stores them this test fails until a section saves them.
+ const LETTERHEAD_ONLY=["confidentialityLine","openingHours","sealWatermark"];
+ assert.deepEqual(fields,Object.keys(lib.NEUTRAL_PROFILE.values).filter(k=>!LETTERHEAD_ONLY.includes(k)).sort());
+ const java=[];const walk=d=>{for(const e of readdirSync(d,{withFileTypes:true})){const q=d+"/"+e.name;if(e.isDirectory())walk(q);else if(e.name.endsWith(".java"))java.push(readFileSync(q,"utf8"));}};
+ walk("services/operations-core/src/main/java");
+ for(const k of LETTERHEAD_ONLY)assert.ok(!java.some(j=>j.includes(k)),`operations-core now stores ${k}: add it to a settings section`);
 });

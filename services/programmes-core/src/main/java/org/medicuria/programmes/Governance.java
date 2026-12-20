@@ -246,6 +246,42 @@ public class Governance {
   a.require(Perm.MAPPING_READ);
   return db.scoped(a,()->{var r=db.one("SELECT * FROM "+S+"mapping_versions WHERE id=?",id);r.put("lines",db.rows("SELECT source_code AS source,target_code AS target FROM "+S+"mapping_lines WHERE mapping_id=? ORDER BY 1",id));return r;});
  }
+ public record Revise(Long expectedVersion,String reason){}
+ /**
+  * Policy "Resume" (drawn X-F-P02 a1): a retired policy is not reopened (RETIRED stays final); its terms are copied into the next revision, made
+  * ACTIVE by a second person. The database refuses an approver who is the policy's author (policy_second_person) and a second active policy.
+  */
+ public Reply resumePolicy(Actor a,UUID cmd,UUID id,Revise q){
+  a.require(Perm.POLICY_APPROVE);String why=reason(q==null?null:q.reason());
+  return db.command(a,cmd,"POLICY_RESUME|"+id,q,()->{
+   var r=db.one("SELECT * FROM "+S+"sharing_policies WHERE id=? FOR SHARE",id);
+   at(r,q.expectedVersion());
+   if(!"RETIRED".equals(r.get("status")))throw new Violation("invalid_transition");
+   if(a.id().toString().equals(String.valueOf(r.get("createdBy"))))throw new Violation("second_person_required");
+   if(!db.rows("SELECT id FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE'",r.get("dataset")).isEmpty())throw new Violation("invalid_transition");
+   UUID nid=UUID.randomUUID();int rev=revision("sharing_policies","dataset=?",r.get("dataset"));
+   db.jdbc.update("INSERT INTO "+S+"sharing_policies(id,cell_id,facility_id,dataset,revision,status,purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,effective_from,effective_to,created_by,approved_by,decided_at,reason) "+
+    "SELECT ?,cell_id,facility_id,dataset,?,'ACTIVE',purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,greatest(effective_from,current_date),effective_to,created_by,?,clock_timestamp(),? FROM "+S+"sharing_policies WHERE id=?",
+    nid,rev,a.id(),why,id);
+   db.audit(a,cmd,"SHARING_POLICY",nid,"RESUMED","RETIRED","ACTIVE",1,m("from",id.toString(),"revision",rev));
+   return new Reply(201,db.one("SELECT * FROM "+S+"sharing_policies WHERE id=?",nid));
+  });
+ }
+ /** Mapping "Change" (drawn X-F-P06 a0): the active version's lines become a new DRAFT revision, which then needs its fixture test and a second-person approval. */
+ public Reply reviseMapping(Actor a,UUID cmd,UUID id,Revise q){
+  a.require(Perm.MAPPING_COMMAND);String why=reason(q==null?null:q.reason());
+  return db.command(a,cmd,"MAPPING_REVISE|"+id,q,()->{
+   var r=db.one("SELECT * FROM "+S+"mapping_versions WHERE id=? FOR SHARE",id);
+   at(r,q.expectedVersion());
+   if(!"ACTIVE".equals(r.get("status")))throw new Violation("invalid_transition");
+   UUID nid=UUID.randomUUID();int rev=revision("mapping_versions","dataset=? AND field=?",r.get("dataset"),r.get("field"));
+   db.jdbc.update("INSERT INTO "+S+"mapping_versions(id,cell_id,facility_id,dataset,field,revision,source_system,target_system,status,effective_from,approval_ref,line_count,digest,created_by,reason) "+
+    "SELECT ?,cell_id,facility_id,dataset,field,?,source_system,target_system,'DRAFT',greatest(effective_from,current_date),approval_ref,line_count,digest,?,? FROM "+S+"mapping_versions WHERE id=?",nid,rev,a.id(),why,id);
+   db.jdbc.update("INSERT INTO "+S+"mapping_lines SELECT cell_id,facility_id,?,source_code,target_code FROM "+S+"mapping_lines WHERE mapping_id=?",nid,id);
+   db.audit(a,cmd,"MAPPING",nid,"DRAFTED",null,"DRAFT",1,m("from",id.toString(),"revision",rev));
+   return new Reply(201,db.one("SELECT * FROM "+S+"mapping_versions WHERE id=?",nid));
+  });
+ }
  public Reply createMapping(Actor a,UUID cmd,MappingRequest q){
   a.require(Perm.MAPPING_COMMAND);
   if(!outbound(q.dataset()).fields().contains(need(q.field(),"field")))throw new Violation("invalid_field",List.of("field"));
@@ -356,6 +392,15 @@ public class Governance {
  public Map<String,Object> links(Actor a,UUID patient){
   a.require(Perm.IDENTITY_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"identity_links WHERE (?::uuid IS NULL OR patient_ref=?) ORDER BY created_at DESC LIMIT 200",patient,patient).stream().map(r->linkView(a,r)).toList()));
+ }
+ /** Counts only: distinct local patients with an active OHN Health ID link, and those with only a proposed one. No identifiers. */
+ public Map<String,Object> linkCounts(Actor a){
+  a.require(Perm.IDENTITY_READ);
+  return db.scoped(a,()->{
+   var r=db.one("SELECT count(DISTINCT patient_ref) FILTER (WHERE status IN ('LINKED','UNLINK_PROPOSED')) AS linked,"+
+    "count(DISTINCT patient_ref) FILTER (WHERE status='PROPOSED' AND patient_ref NOT IN (SELECT patient_ref FROM "+S+"identity_links WHERE status IN ('LINKED','UNLINK_PROPOSED'))) AS proposed FROM "+S+"identity_links");
+   return m("linked",((Number)r.get("linked")).longValue(),"proposed",((Number)r.get("proposed")).longValue());
+  });
  }
  /** A link is proposed for an existing local patient. It changes no patient record, merges nothing and never blocks care for an unlinked patient. */
  public Reply proposeLink(Actor a,UUID cmd,LinkRequest q){

@@ -120,6 +120,25 @@ export async function listQuarantine(request,options={}){
  if(Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyQuarantine)||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor});
 }
+/** Drawing 21: observation corrections waiting for a second person (V962 worklist). Read-only; facility and care scope applied by the service. */
+const CORR_KEYS="code,correctedValue,correctionId,encounterId,measuredAt,patientId,priorId,recordedAt,recordedBy,status,unit";
+function verifyCorrection(r){
+ return r&&typeof r==="object"&&Object.keys(r).sort().join(",")===CORR_KEYS&&validUuid(r.correctionId)&&validUuid(r.priorId)&&validUuid(r.patientId)&&validUuid(r.encounterId)
+  &&typeof r.code==="string"&&typeof r.correctedValue==="string"&&r.status==="PENDING"&&typeof r.recordedAt==="string";
+}
+export async function listCorrections(request,options={}){
+ const u=new URL(request.url);
+ for(const k of u.searchParams.keys())if(k!=="limit"||u.searchParams.getAll(k).length!==1)return reject(400,"invalid_request");
+ const limit=u.searchParams.get("limit");
+ if(limit!==null&&(!/^[1-9]\d{0,2}$/.test(limit)||Number(limit)>200))return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-corrections"+(limit?"?limit="+limit:""),scope.staff.bearer,scope.fetcher,{maxBytes:262144});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body;
+ if(!b||Object.keys(b).join(",")!=="items"||!Array.isArray(b.items)||b.items.length>200||!b.items.every(verifyCorrection))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,items:b.items});
+}
 /** Re-enters a RELEASED quarantine once: only the case revision comes from the browser; the backend reads the reviewed sealed payload under its original command id. */
 export async function reenterQuarantine(request,quarantineId,options={}){
  if(!validUuid(quarantineId))return reject(400,"invalid_request");
@@ -218,4 +237,36 @@ export async function facilitySettings(request,options={}){
  const b=r.body;
  if(!exactKeys(b,["version","onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds","scanMaxAgeSeconds","changedBy","changedAt"],[])||!between(b.version,0,2147483647)||!settingValues(b)||(b.scanMaxAgeSeconds!==null&&!between(b.scanMaxAgeSeconds,10,900)))return reject(503,"invalid_source_record");
  return ok({facilityId:scope.staff.facilityId,settings:b});
+}
+
+/** "Device readings must be verified" (drawing 21 Settings; V1061, default off) and its second-person mode (V1062, default off).
+ *  sub: undefined (read or change), "mode" (approval on/off), or {proposalId, decision:"approve"|"reject"}. */
+export function parseDeviceVerification(v){
+ if(!exactKeys(v,["commandId","version","required","reason"],[])||!validUuid(v.commandId)||!between(v.version,0,2147483646)||typeof v.required!=="boolean"||typeof v.reason!=="string"||v.reason.trim().length<3||v.reason.length>512)return null;
+ return Object.freeze({...v});
+}
+export function parseDeviceApprovalMode(v){
+ if(!exactKeys(v,["commandId","version","secondPerson","reason"],[])||!validUuid(v.commandId)||!between(v.version,0,2147483646)||typeof v.secondPerson!=="boolean"||typeof v.reason!=="string"||v.reason.trim().length<3||v.reason.length>512)return null;
+ return Object.freeze({...v});
+}
+const deviceShape=b=>exactKeys(b,["version","required","reason","changedBy","changedAt","secondPerson","modeVersion","pending"],[])&&between(b.version,0,2147483647)&&typeof b.required==="boolean"&&typeof b.secondPerson==="boolean"&&between(b.modeVersion,0,2147483647)&&(b.pending===null||(typeof b.pending==="object"&&validUuid(b.pending.proposalId)&&typeof b.pending.required==="boolean"));
+export async function deviceVerification(request,options={},sub){
+ const write=request.method==="POST";let body;let path="/api/v1/clinical/observation-device-verification";
+ if(new URL(request.url).search)return reject(400,"invalid_request");
+ if(sub!==undefined&&!write)return reject(405,"method_not_allowed");
+ if(sub==="mode")path+="/mode";
+ else if(sub!==undefined){if(!sub||!validUuid(sub.proposalId)||!["approve","reject"].includes(sub.decision))return reject(404,"not_found");path+="/proposals/"+sub.proposalId.toLowerCase()+"/"+sub.decision;}
+ if(write){
+  const pre=mutationPreflight(request,options.env??process.env);if(pre)return pre;
+  const raw=await readBoundedJson(request,1024);
+  body=sub===undefined?parseDeviceVerification(raw):sub==="mode"?parseDeviceApprovalMode(raw):(exactKeys(raw,[],[])?{}:null);
+  if(!body)return reject(400,"invalid_request");
+ }
+ const scope=await scoped(request,options,write?"observation:settings_manage":"observation.read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,write?{method:"POST",body,maxBytes:4096,passthroughStatuses:[404,409,422],refusalCodes:["stale_version","command_id_reused","invalid_settings","proposal_pending","maker_checker","not_found"]}:{maxBytes:4096});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
+ const b=r.body;
+ if(!deviceShape(b))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,setting:b});
 }

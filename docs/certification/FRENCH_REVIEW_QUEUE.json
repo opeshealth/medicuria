@@ -7754,6 +7754,94 @@
    "reviewed": false
   },
   {
+   "key": "code.HOLD_FOR_PARTS",
+   "en": "Hold for parts",
+   "fr": "Mettre en attente de pièces",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.WORK_HELD",
+   "en": "Work held for parts",
+   "fr": "Travail en attente de pièces",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.PARTS_ARRIVED",
+   "en": "Parts arrived",
+   "fr": "Pièces arrivées",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.ESCALATE_WORK",
+   "en": "Escalate work",
+   "fr": "Escalader le travail",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.WORK_ESCALATED",
+   "en": "Work escalated",
+   "fr": "Travail escaladé",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RESUME_WORK",
+   "en": "Resume work",
+   "fr": "Reprendre le travail",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.REJECT_COMMISSIONING",
+   "en": "Reject commissioning",
+   "fr": "Refuser la mise en service",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.COMMISSION_REJECTED",
+   "en": "Commissioning rejected",
+   "fr": "Mise en service refusée",
+   "source": [
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
    "key": "code.GOOD",
    "en": "Good",
    "fr": "Bon état",

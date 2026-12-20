@@ -7,3 +7,9 @@
 services:
   tls-edge:
     ports: !override ["127.0.0.1:13443:8443"]
+
+  # The mortuary death gate's synthetic-unlinked mode (compose.e2e.yaml) is for the demo only: live keeps the fail-closed default until the
+  # clinical-http link to M01 death confirmations is configured.
+  operations-core:
+    environment:
+      MEDICURIA_OPS_MORTUARY_DEATH_GATE_MODE: deny

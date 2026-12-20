@@ -15,6 +15,7 @@ import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {blockerText} from "./blockers";
 import "../../app/documents/document-print.css";
+import {printWithRelease} from "../print/print-release";
 type State={k:"loading"}|{k:"ready";records:Record<string,unknown>;readAt:string}|{k:"refused";reason:Reason};
 export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentTemplate;reference:string|null}){
  const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
@@ -42,7 +43,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
   const next=await fetchState();
   const same=next.k==="ready"&&JSON.stringify(next.records)===JSON.stringify(state.records);
   flushSync(()=>{setState(next);setChanged(!same);});
-  if(same)window.print();
+  if(same)void printWithRelease({documentKind:"BOUND_DOCUMENT",documentRef:""});
  }
  const gate=checkPrintGate({kind:"clinical-document",context:"staff",status:"SAMPLE_ONLY"},NO_PRINT_EVIDENCE);
  const title=lang==="fr"?frenchText(tpl.title)??tpl.title:tpl.title;

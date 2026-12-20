@@ -36,7 +36,25 @@ public class DispenseService {
 
   private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
  /** The drawn give-less reasons (5-pharmacy.html: low stock, patient asked for part, doctor changed it, allergy doctor asked), as codes. */
- private static final Set<String> PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
+ static final Set<String> DEFAULT_PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
+ /** Governed configuration kind DISPENSING (V562), maker-checker like every pharmacy setting. Key PARTIAL_REASON_REQUIRED, body {"required":true|false};
+  *  key PARTIAL_REASONS, body {"codes":[...]}. Until the hospital approves a version, the defaults apply: a reason is required, from {@link #DEFAULT_PARTIAL_REASONS}. */
+ public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS";
+ private Map<String,Object> dispensingSetting(String key){
+  var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DISPENSING_KIND,key);
+  return found.size()==1?db.map(found.getFirst().get("body")):null;
+ }
+ private boolean partialReasonRequired(){
+  Map<String,Object> body=dispensingSetting(PARTIAL_REASON_REQUIRED);
+  return body==null||!(body.get("required") instanceof Boolean r)||r;
+ }
+ private Set<String> partialReasons(){
+  Map<String,Object> body=dispensingSetting(PARTIAL_REASONS_KEY);
+  if(body==null||!(body.get("codes") instanceof List<?> l)||l.isEmpty())return DEFAULT_PARTIAL_REASONS;
+  Set<String> codes=new java.util.HashSet<>();
+  for(Object c:l)if(c instanceof String s)codes.add(s);
+  return codes.isEmpty()?DEFAULT_PARTIAL_REASONS:codes;
+ }
  private static final Set<String> REVIEW_DECISIONS=Set.of("AUTHORIZE","HOLD","CANCEL","ASK");
  // The shapes M08 accepts for a Quantity (contract section 3). The code is capped at the width of the M13 unit column.
  private static final java.util.regex.Pattern UNIT_SYSTEM=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),UNIT_CODE=java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-/%{}\\[\\]]{0,19}$");
@@ -154,7 +172,7 @@ public class DispenseService {
    if(used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))>0)throw new Violation("order_quantity_exceeded");
    boolean partial=used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))<0;
    String partialReason=b.partialReasonCode()==null||b.partialReasonCode().isBlank()?null:Domain.code(b.partialReasonCode(),"invalid_code");
-   if(partial){if(partialReason==null)throw new Violation("partial_reason_required");if(!PARTIAL_REASONS.contains(partialReason))throw new Violation("invalid_code");}
+   if(partial){if(partialReason==null){if(partialReasonRequired())throw new Violation("partial_reason_required");}else if(!partialReasons().contains(partialReason))throw new Violation("invalid_code");}
    var fefo=db.rows("SELECT s.batch_id,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
     "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.use_first DESC,x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
    if(fefo.isEmpty())throw new Violation("no_eligible_stock");
@@ -550,6 +568,19 @@ public class DispenseService {
  }
 
  public List<Map<String,Object>> queue(Actor a){
+  List<Map<String,Object>> rows=queueRows(a);
+  // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
+  // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
+  Map<Object,String> states=new HashMap<>();
+  for(Map<String,Object> r:rows){
+   Object p=r.get("patientRef");
+   String st=p==null?"UNKNOWN":states.computeIfAbsent(p,k->{try{return authority.allergyState(a,Db.uuid(k));}catch(RuntimeException e){return "UNKNOWN";}});
+   r.put("allergyState",st);
+   r.put("allergyOnRecord","HAS_ALLERGIES".equals(st)?Boolean.TRUE:"NO_KNOWN_ALLERGIES".equals(st)?Boolean.FALSE:null);
+  }
+  return rows;
+ }
+ private List<Map<String,Object>> queueRows(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
    "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
@@ -558,7 +589,9 @@ public class DispenseService {
    "(SELECT h.status FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_status,"+
    "(SELECT h.reason FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_reason,"+
    "(SELECT q.status FROM "+S+"order_questions q WHERE q.cell_id=o.cell_id AND q.facility_id=o.facility_id AND q.order_ref=o.order_ref ORDER BY q.asked_at DESC LIMIT 1) AS question_status,"+
-   "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision "+
+   "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision,"+
+   // Queue flag (drawn chip Counselling): the patient has counselling waiting at the pharmacy.
+   "EXISTS(SELECT 1 FROM "+S+"counselling_records c WHERE c.cell_id=o.cell_id AND c.facility_id=o.facility_id AND c.patient_ref=o.patient_ref AND c.status='WAITING') AS counselling_required "+
    "FROM "+S+"order_feed o LEFT JOIN LATERAL (SELECT d.status,d.dispense_id FROM "+S+"dispenses d "+
    "WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
    "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));

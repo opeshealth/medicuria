@@ -26,13 +26,16 @@ const config = [
   ["tender-types", {code: "CASH", kind: "CASH", requiresGateway: false, ledgerAccountCode: "SYN-CASH"}, "CASH"],
   ["ledger-accounts", {code: "SYN-MOMO", name: "SYNTHETIC-DEMO mobile money clearing", accountType: "ASSET", normalSide: "DEBIT"}, "SYN-MOMO"],
   ["tender-types", {code: "MOBILE_MONEY", kind: "MOBILE_MONEY", requiresGateway: false, ledgerAccountCode: "SYN-MOMO"}, "MOBILE_MONEY"],
+  // The consultation fee before triage (V486): every arrival is a TRIAGE_ARRIVAL/ARRIVAL service, priced only through this mapping. Without it the
+  // fee is NOT_CONFIGURED and triage answers consultation_fee_not_configured instead of holding the unpaid patient (payment_not_cleared).
+  ["service-tariffs", {sourceKind: "TRIAGE_ARRIVAL", sourceCode: "ARRIVAL", chargeCode: REG_CODE}, "TRIAGE_ARRIVAL"],
 ];
 for (const [kind, body, natural] of config) {
   await step(`config ${kind} ${natural ?? body.chargeCode}`, async () => {
     const rows = must(await maker.get(BASE + "config/" + kind), "list");
     const same = (Array.isArray(rows) ? rows : []).find(r => natural ? Object.values(r).includes(natural) : (r.charge_code ?? r.chargeCode) === body.chargeCode && ["ACTIVE", "DRAFT"].includes(String(r.status)));
     if (same && String(same.status) === "ACTIVE") return "already active";
-    const k = same ? (same.key ?? same.code ?? same.role ?? same.price_id ?? same.priceId) : must(await maker.post(BASE + "config/" + kind, body), "create").key;
+    const k = same ? (same.key ?? same.code ?? same.role ?? same.price_id ?? same.priceId ?? same.mapping_id) : must(await maker.post(BASE + "config/" + kind, body), "create").key;
     must(await checker.post(`${BASE}config/${kind}/${encodeURIComponent(k)}/approve`, {}), "approve");
     return "approved";
   });

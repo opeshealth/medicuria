@@ -73,11 +73,56 @@ test("the hospital's currency is the {currency} token in the drawn labels, never
 });
 
 test("coverage checks read the stored eligibility answers; the result word comes from the stored outcome", () => {
- const c = CONNECTORS.check; assert.ok(c); assert.equal(c.read.path, "uhc/answers?kind=ELIGIBILITY");
+ const c = CONNECTORS.check; assert.ok(c); assert.equal(c.read.path, "drawn/check?page=0&size=100");
  assert.equal(c.read.list({ items: [{ id: "x" }] })!.length, 1); assert.equal(c.read.list({}), null);
  const r = c.read.row({ id: "c1", kind: "ELIGIBILITY", outcome: "NOT_COVERED", subjectRef: "p1", sourceRef: "CNAM", recordedAt: "2026-12-18T09:00:00Z", result: { serviceDate: "2026-12-18", schemeRef: "CSU" } });
  assert.deepEqual([r.v.f0, r.v.f1, r.v.f2, r.v.f3, r.st, r.patientRef], ["p1", "", "2026-12-18", "Not covered|Non couvert", "REJECTED", "p1"]);
  assert.equal(c.read.row({ id: "c2", outcome: "COVERED" }).v.f3, "Covered|Couvert");
  assert.equal(c.read.row({ id: "c3", outcome: "PARTIAL" }).st, "PENDING");
  const u = c.read.row({ id: "c4", outcome: "UNKNOWN" }); assert.equal(u.v.f3, "Unknown|Inconnu"); assert.equal(u.st, "HELD");
+});
+
+test("grievance: Investigate and Answer are the independent review and its decision, each with a written reason",()=>{
+ const c=CONNECTORS.complaint;
+ const row=c.read.row({id:"g1",status:"SUBMITTED",version:3,patientRef:"p",subject:"s"});
+ assert.equal(row.st,"OPEN");
+ assert.equal(c.steps!.a0.when!(row),true);assert.equal(c.steps!.a1.when!(row),false);
+ assert.equal(c.steps!.a0.path(row),"uhc/applications/g1/review");
+ assert.equal(c.steps!.a0.body({},row),null,"no reason, no request");
+ assert.deepEqual(c.steps!.a0.body({why:"Called the patient"},row),{expectedVersion:3,reason:"Called the patient"});
+ const rev=c.read.row({id:"g1",status:"UNDER_REVIEW",version:4});
+ assert.equal(rev.st,"PROGRESS");
+ assert.deepEqual(c.steps!.a1.body({why:"Refund agreed"},rev),{expectedVersion:4,approve:true,reason:"Refund agreed"});
+ assert.equal(c.read.row({id:"g1",status:"APPROVED"}).st,"CLOSED");
+});
+
+test("drawn sign-off steps and corrections go to drawn/<screen>, carry the drawn version, and are offered in the drawn state only",()=>{
+ const d=CONNECTORS.delivery;
+ assert.equal(d.read.path,"drawn/delivery?page=0&size=100");
+ const n=d.read.row({id:"i1",status:"RECORDED",campaignRound:"R1"});
+ assert.equal(n.st,"NEW");assert.equal(n.version,0);
+ assert.equal(d.steps!.a0.when!(n),true);assert.equal(d.steps!.a1.when!(n),false);
+ assert.equal(d.steps!.a0.path(n),"drawn/delivery/i1/a0");
+ assert.deepEqual(d.steps!.a0.body({why:"Round 1 counted"},n),{expectedVersion:0,reason:"Round 1 counted"});
+ const p=d.read.row({id:"i1",status:"RECORDED",drawnStatus:"PENDING",drawnVersion:1});
+ assert.equal(p.st,"PENDING");assert.equal(d.steps!.a1.when!(p),true);
+ const v=CONNECTORS.vaccine,signed=v.read.row({id:"v1",status:"RECORDED",drawnStatus:"DONE",drawnVersion:1});
+ assert.equal(v.steps!.a1.when!(signed),true);assert.equal(v.steps!.a1.path(signed),"drawn/vaccine/v1/corrections");
+ assert.equal(v.steps!.a1.body({},signed),null);assert.deepEqual(v.steps!.a1.body({why:"Wrong lot number"},signed),{reason:"Wrong lot number"});
+ const f=CONNECTORS.fever.read.row({id:"f1",status:"DONE",version:2});
+ assert.equal(CONNECTORS.fever.steps!.a1.when!(f),true);assert.equal(CONNECTORS.fever.steps!.a1.path(f),"drawn/fever/f1/corrections");
+});
+
+test("surveillance and UHC drawn steps: start states, fixed reasons where the drawing has no reason field",()=>{
+ const m=CONNECTORS.mcase.read.row({id:"c1",state:"confirmed",episodeRef:"E1"});
+ assert.equal(m.st,"OPEN");assert.equal(CONNECTORS.mcase.steps!.a0.when!(m),true);assert.equal(CONNECTORS.mcase.steps!.a0.path(m),"drawn/mcase/c1/a0");
+ const cl=CONNECTORS.caselist,o=cl.read.row({id:"c2",state:"suspected"});
+ assert.equal(cl.steps!.a0.path(o),"drawn/caselist/c2/corrections");assert.equal(cl.steps!.a1.path(o),"drawn/caselist/c2/a1");
+ const k=CONNECTORS.classify.read.row({id:"c3",state:"suspected",drawnStatus:"PENDING",drawnVersion:1});
+ assert.equal(CONNECTORS.classify.steps!.a1.when!(k),true);assert.equal(CONNECTORS.classify.steps!.a0.when!(k),false);
+ const ch=CONNECTORS.check.read.row({id:"q",outcome:"COVERED"});assert.equal(ch.st,"OK");assert.equal(CONNECTORS.check.steps!.a0.when!(ch),true);
+ const out=CONNECTORS.outcome.read.row({id:"o1",status:"PROPOSED",version:2});
+ assert.deepEqual(CONNECTORS.outcome.steps!.a0.body({},out),{expectedVersion:2,approve:true,reason:"SIGNED_ON_OUTCOME_REGISTER"});
+ const sg=CONNECTORS.signals.read.row({id:"s1",status:"OPEN",version:1});
+ assert.equal(CONNECTORS.signals.steps!.a0.path(sg),"sur/signals/s1/review");assert.equal((CONNECTORS.signals.steps!.a0.body({},sg) as {decision:string}).decision,"ACCEPT");
 });

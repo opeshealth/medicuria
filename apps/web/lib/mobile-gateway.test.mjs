@@ -34,7 +34,7 @@ test("refuses a missing or invalid phone token before any exchange",async()=>{
  }
 });
 test("refuses unknown services and the services the phone already reaches directly",async()=>{
- for(const s of ["portal","offline","fleet","nope"]){
+ for(const s of ["offline","fleet","nope"]){
   const {g}=gateway();
   assert.equal((await g(req(`/api/mobile/v1/${s}/x`),[s,"x"])).status,404);
  }

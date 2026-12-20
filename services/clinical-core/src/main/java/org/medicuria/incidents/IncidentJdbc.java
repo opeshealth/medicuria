@@ -73,11 +73,22 @@ public final class IncidentJdbc {
 
  public record ReportInput(String category,String severity,String description,String immediateAction,String place,
                            java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
-                           Instant occurredAt,String witness,boolean hideReporter,String whyItHappened){
+                           Instant occurredAt,String witness,boolean hideReporter,String whyItHappened,Details details){
    public ReportInput(String category,String severity,String description,String immediateAction,String place,
                       java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
-                      Instant occurredAt,String witness,boolean hideReporter){this(category,severity,description,immediateAction,place,unitId,encounterId,patientId,patientRef,occurredAt,witness,hideReporter,null);}
+                      Instant occurredAt,String witness,boolean hideReporter,String whyItHappened){this(category,severity,description,immediateAction,place,unitId,encounterId,patientId,patientRef,occurredAt,witness,hideReporter,whyItHappened,null);}
+   public ReportInput(String category,String severity,String description,String immediateAction,String place,
+                      java.util.UUID unitId,java.util.UUID encounterId,java.util.UUID patientId,String patientRef,
+                      Instant occurredAt,String witness,boolean hideReporter){this(category,severity,description,immediateAction,place,unitId,encounterId,patientId,patientRef,occurredAt,witness,hideReporter,null,null);}
   }
+ /** The rest of the drawn report (V920): who was affected, the order of events, injury and vital signs after, who examined it,
+  *  who was told, the factors and how it could be prevented. Every part is optional. */
+ public record Details(String affectedPerson,String sequenceOfEvents,String injuryAfter,String vitalsAfter,String examinedBy,
+                       String whoWasTold,String contributingFactors,String prevention){
+  static final String[] KEYS={"affectedPerson","sequenceOfEvents","injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"};
+  static final int[] MAX={200,2000,1000,500,200,300,1000,1000};
+  String[] values(){return new String[]{affectedPerson,sequenceOfEvents,injuryAfter,vitalsAfter,examinedBy,whoWasTold,contributingFactors,prevention};}
+ }
  public record Result(Map<String,Object> body,boolean replayed){}
 
  private final NursingHttpHandler.ScopedConnections connections;
@@ -145,7 +156,11 @@ public final class IncidentJdbc {
   });
  }
 
- private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version,why_it_happened";
+ private static final String COLS="incident_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,occurred_at,reported_at,reported_by,hide_reporter,witness,status,review_due_at,immediate_alert,settings_version,why_it_happened,affected_person,sequence_of_events,injury_after,vitals_after,examined_by,who_was_told,contributing_factors,prevention,"
+  // V1120 follow-up, derived: latest revision, whether closed, the person following it up
+  +"COALESCE((SELECT max(e.revision) FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id),1),"
+  +"EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE'),"
+  +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1)";
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
@@ -157,6 +172,10 @@ public final class IncidentJdbc {
   m.put("reportedById",hidden?null:r.getString(13));m.put("reportedByMe",a.actorId().equals(reporter));m.put("hideReporter",hidden);
   m.put("witness",r.getString(15));m.put("status",r.getString(16));m.put("reviewDueAt",NursingDb.iso(r,17));
   m.put("immediateAlert",r.getBoolean(18));m.put("settingsVersion",r.getLong(19));m.put("whyItHappened",r.getString(20));
+  for(int k=0;k<Details.KEYS.length;k++)m.put(Details.KEYS[k],r.getString(21+k));
+  int f=21+Details.KEYS.length;String assignee=r.getString(f+2);
+  m.put("version",r.getLong(f));m.put("assigneeId",assignee);
+  if(r.getBoolean(f+1))m.put("status","CLOSED");else if(assignee!=null)m.put("status","ASSIGNED");
   return m;
  }
  private Map<String,Object> reportBody(Connection c,java.util.UUID incidentId,TrustedAccessContext a) throws SQLException {
@@ -175,6 +194,8 @@ public final class IncidentJdbc {
   String place=text(in.place(),120,false);
   String witness=text(in.witness(),200,false);
    String why=text(in.whyItHappened(),1000,false);
+  String[] extra=new String[Details.KEYS.length];
+  if(in.details()!=null){String[] v=in.details().values();for(int k=0;k<extra.length;k++)extra[k]=text(v[k],Details.MAX[k],false);}
   String patientRef=in.patientRef()==null?null:in.patientRef().strip();
   if(patientRef!=null&&(patientRef.isEmpty()||patientRef.length()>64||patientRef.chars().anyMatch(ch->ch<0x20||ch==0x7f)))throw new Refused("invalid_incident");
   if(in.patientId()!=null&&patientRef!=null&&!patientRef.equals(in.patientId().toString()))throw new Refused("invalid_incident");
@@ -194,6 +215,7 @@ public final class IncidentJdbc {
      &&Objects.equals(in.unitId()==null?null:in.unitId().toString(),prior.get("unitId"))&&Objects.equals(in.encounterId()==null?null:in.encounterId().toString(),prior.get("encounterId"))
      &&Objects.equals(in.patientId()==null?null:in.patientId().toString(),prior.get("patientId"))&&Objects.equals(patientRef,prior.get("patientRef"))
      &&Objects.equals(at.toString(),prior.get("occurredAt"))&&in.hideReporter()==Boolean.TRUE.equals(prior.get("hideReporter"))&&Objects.equals(why,prior.get("whyItHappened"));
+    for(int k=0;k<extra.length&&same;k++)same=Objects.equals(extra[k],prior.get(Details.KEYS[k]));
     if(!same)throw new Refused("command_id_reused");
     return new Result(prior,true);
    }
@@ -203,7 +225,7 @@ public final class IncidentJdbc {
    boolean alert=settings.immediateAlertSeverities().contains(sev);
    java.util.UUID id=java.util.UUID.randomUUID();
    // FK failures (unknown patient, unknown unit) surface as constraint_violation via NursingDb.map
-   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_reports (tenant_id,facility_id,incident_id,command_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,witness,occurred_at,reported_at,reported_by,hide_reporter,status,review_due_at,immediate_alert,settings_version,why_it_happened,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_reports (tenant_id,facility_id,incident_id,command_id,category,severity,description,immediate_action,place,unit_id,encounter_id,patient_id,patient_ref,witness,occurred_at,reported_at,reported_by,hide_reporter,status,review_due_at,immediate_alert,settings_version,why_it_happened,authorization_ref,affected_person,sequence_of_events,injury_after,vitals_after,examined_by,who_was_told,contributing_factors,prevention) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
     s.setQueryTimeout(5);int i=1;
     s.setObject(i++,a.tenantId());s.setObject(i++,a.facilityId());s.setObject(i++,id);s.setObject(i++,command);
     s.setString(i++,cat);s.setString(i++,sev);s.setString(i++,description);s.setString(i++,immediate);s.setString(i++,place);
@@ -211,11 +233,49 @@ public final class IncidentJdbc {
     s.setString(i++,witness);s.setTimestamp(i++,java.sql.Timestamp.from(at));s.setTimestamp(i++,java.sql.Timestamp.from(now));
     s.setObject(i++,a.actorId());s.setBoolean(i++,in.hideReporter());s.setString(i++,"REPORTED");
     s.setTimestamp(i++,java.sql.Timestamp.from(due));s.setBoolean(i++,alert);s.setLong(i++,settings.version());s.setString(i++,why);s.setString(i++,authRef);
+    for(String v:extra)s.setString(i++,v);
     s.executeUpdate();
    }
    NursingDb.outbox(c,a,"nursing_incident",id,1,"nursing_incident.reported",command,authRef,
     "\"category\":"+NursingJson.quote(cat)+",\"severity\":"+NursingJson.quote(sev)+",\"immediateAlert\":"+alert);
    return new Result(reportBody(c,id,a),false);
+  });
+ }
+
+ /** Follow-up of an incident (V1120): ASSIGN names who follows it up, CLOSE closes it with a note. incident:manage; versioned
+  *  (expectedVersion = the incident's current revision, the report being 1); idempotent by commandId; append-only. Nobody closes an incident
+  *  they reported (Java and the V1120 guard). Audit chain and outbox in the same transaction. */
+ public Result followUp(TrustedAccessContext a,java.util.UUID command,java.util.UUID incidentId,String kind,long expectedVersion,java.util.UUID assignee,String note){
+  NursingDb.need(a,"incident:manage");
+  if(command==null||incidentId==null||!("ASSIGN".equals(kind)||"CLOSE".equals(kind)))throw new Refused("invalid_request");
+  if("ASSIGN".equals(kind)&&assignee==null)throw new Refused("invalid_request");
+  if("CLOSE".equals(kind)&&assignee!=null)throw new Refused("invalid_request");
+  String n;
+  try{n=text(note,1000,"CLOSE".equals(kind));}catch(Refused e){throw new Refused("invalid_note");}
+  return NursingDb.tx(connections.forActor(a),c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT incident_id,kind,assignee_id,note FROM incident_follow_up_events WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     boolean same=incidentId.equals(r.getObject(1,java.util.UUID.class))&&kind.equals(r.getString(2))
+      &&Objects.equals(assignee,r.getObject(3,java.util.UUID.class))&&Objects.equals(n,r.getString(4));
+     if(!same)throw new Refused("command_id_reused");
+     return new Result(reportBody(c,incidentId,a),true);
+    }}
+   }
+   lock(c,"incident:"+a.tenantId()+":"+a.facilityId()+":"+incidentId);
+   Map<String,Object> cur=reportBody(c,incidentId,a);
+   if("CLOSED".equals(cur.get("status")))throw new Refused("already_decided");
+   if(((Number)cur.get("version")).longValue()!=expectedVersion)throw new Refused("version_conflict");
+   if("CLOSE".equals(kind)&&Boolean.TRUE.equals(cur.get("reportedByMe")))throw new Refused("self_close_refused");
+   long rev=expectedVersion+1;java.util.UUID id=java.util.UUID.randomUUID();
+   try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_follow_up_events (tenant_id,facility_id,event_id,incident_id,command_id,kind,revision,assignee_id,note,recorded_by,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)")){
+    s.setQueryTimeout(5);int i=1;
+    s.setObject(i++,a.tenantId());s.setObject(i++,a.facilityId());s.setObject(i++,id);s.setObject(i++,incidentId);s.setObject(i++,command);
+    s.setString(i++,kind);s.setLong(i++,rev);s.setObject(i++,assignee);s.setString(i++,n);s.setObject(i++,a.actorId());s.setString(i++,authRef);
+    s.executeUpdate();
+   }
+   NursingDb.outbox(c,a,"nursing_incident",incidentId,rev,"ASSIGN".equals(kind)?"nursing_incident.assigned":"nursing_incident.closed",command,authRef,"\"revision\":"+rev);
+   return new Result(reportBody(c,incidentId,a),false);
   });
  }
 

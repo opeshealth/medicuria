@@ -344,7 +344,7 @@ public class Exchange {
    return new Reply(200,db.one("SELECT * FROM "+S+"exchange_exceptions WHERE id=?",id));
   });
  }
- private void redriveable(Map<String,Object> x){
+ void redriveable(Map<String,Object> x){
   if("INBOUND".equals(x.get("direction"))){
    if(db.rows("SELECT id FROM "+S+"inbox_messages WHERE id=? AND state='QUARANTINED'",x.get("messageRef")).isEmpty()||"event_digest_conflict".equals(x.get("failureCode")))throw new Violation("redrive_not_possible");
    return;

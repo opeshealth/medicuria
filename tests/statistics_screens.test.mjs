@@ -66,7 +66,7 @@ test("the five screens are exported under their names, as client components with
 });
 
 test("a printout or a file is recorded before it is handed over, and only two files hand anything over",()=>{
- const handing=code.filter(f=>/window\.print\(|createObjectURL|\.download=/.test(read(f)));
+ const handing=code.filter(f=>/window\.print\(|printWithRelease\(|createObjectURL|\.download=/.test(read(f)));
  assert.deepEqual(handing.sort(),["StatPrint.tsx","download.ts"]);
  const download=read("download.ts");
  assert.match(download,/await recordOutput\(\{kind,\.\.\.s\}\)/);
@@ -75,8 +75,9 @@ test("a printout or a file is recorded before it is handed over, and only two fi
  assert.ok(saved.indexOf("if(!done.ok)return done;")<saved.indexOf("save(file.name"),"nothing is saved after a refusal");
  assert.equal((download.match(/\bsave\(/g)??[]).length,2,"save is called from recordedDownload only");
  const print=read("StatPrint.tsx");
- assert.equal((print.match(/window\.print\(/g)??[]).length,1);
- assert.match(print,/const done=await recordAll\("PRINT",doc\.subjects\);[\s\S]{0,80}if\(done\.ok\)window\.print\(\);else setNote\(/);
+ // The print window opens through the universal print release (it records the copy), only after the audit record answered yes.
+ assert.equal((print.match(/window\.print\(|printWithRelease\(/g)??[]).length,1);
+ assert.match(print,/const done=await recordAll\("PRINT",doc\.subjects\);[\s\S]{0,80}if\(done\.ok\)void printWithRelease\(\{documentKind:"STATISTICS_REPORT"[^}]*\}\);else setNote\(/);
  assert.match(print,/recordedDownload\(kind,doc\.subjects/);
  // An empty document is not handed over, and both languages say that nothing was printed or saved.
  assert.match(download,/if\(subjects\.length===0\)return \{ok:false,failure:null\};/);

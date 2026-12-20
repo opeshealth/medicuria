@@ -1,0 +1,758 @@
+[
+  {
+    "id": "n.nav",
+    "kind": "sidebar",
+    "drawn": "My work, Patient queue, Vital signs, Doctor's orders, Samples, Inpatients, Medication round, Patients, Clinical documents, My workday, Tasks, Handover, Incidents, Team & roster, Help",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "n/a",
+    "note": ""
+  },
+  {
+    "id": "n.home",
+    "kind": "page",
+    "drawn": "My work",
+    "screen": "apps/web/components/nursing/Dw3Page.tsx, NurseMyWorkParts.tsx",
+    "status": "partial",
+    "backend": "nursing tasks/handovers",
+    "note": "19 Dec round 3: date chooser added (drives Reports day figures); home worklists stay \"now\". Item audit 19 Dec vs drawing <NUR> home(): see n.home.* items. Gaps: date chooser (Today, 4 Dec) not built."
+  },
+  {
+    "id": "n.queue",
+    "kind": "page",
+    "drawn": "Patient queue / triage",
+    "screen": "apps/web/components/nursing/NurseTriage.tsx",
+    "status": "built",
+    "backend": "clinical triage",
+    "note": ""
+  },
+  {
+    "id": "n.vitals",
+    "kind": "page",
+    "drawn": "Vital signs",
+    "screen": "apps/web/components/nursing/NurseVitalsRecord.tsx",
+    "status": "built",
+    "backend": "clinical observations",
+    "note": ""
+  },
+  {
+    "id": "n.orders",
+    "kind": "page",
+    "drawn": "Doctor's orders + Ward orders card + Orders by doctor chart",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx; dashboards/nurse/NurseDashboard.tsx:1080",
+    "status": "built",
+    "backend": "nursing orders",
+    "note": "Nurse profiles R06/R07/R57 get NurseDoctorOrders: ward orders card (ward-round checks per bed), orders-by-doctor chart, due/repeats chips. The NurseDashboard.tsx:1075 'No list connected yet' panel is only the fallback for a session with no nurse profile."
+  },
+  {
+    "id": "n.samples",
+    "kind": "page",
+    "drawn": "Samples + Print dispatch + samples/tubes charts",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx; dashboards/nurse/NurseDashboard.tsx:1087",
+    "status": "built",
+    "backend": "lab specimens",
+    "note": "NurseSamples: Print dispatch list (letterhead sheet of collected samples), Samples ring and Tubes needed bars wired to lab orders. NurseDashboard.tsx:1083 panel is the no-nurse-profile fallback only."
+  },
+  {
+    "id": "n.inpatients",
+    "kind": "page",
+    "drawn": "Inpatients + record",
+    "screen": "apps/web/components/nursing/NursePatientRecord.tsx, NurseInpatientExtras.tsx",
+    "status": "built",
+    "backend": "beds/nursing",
+    "note": ""
+  },
+  {
+    "id": "n.medround",
+    "kind": "page",
+    "drawn": "Medication round (witness for controlled drugs)",
+    "screen": "apps/web/components/nursing/NurseMedicationRound.tsx",
+    "status": "built",
+    "backend": "dose-administration",
+    "note": ""
+  },
+  {
+    "id": "n.docs",
+    "kind": "page",
+    "drawn": "Clinical documents",
+    "screen": "apps/web/components/clinical-documents/ClinicalDocuments.tsx (role=nurse, M31-S04..S06); NurseMorePages.tsx NurseDocuments",
+    "status": "built",
+    "backend": "clinical notes",
+    "note": "Drawing reuses the doctor's gDocs with New-document buttons hidden for the nurse: tabs All/Draft/Signed, list Number/Document/Patient/Date/State/Action, Open/Print. Served by the shared ClinicalDocuments (owned by the doctor/documents agent). 'Documents this job prints' card = NurseDocuments."
+  },
+  {
+    "id": "n.workday",
+    "kind": "page",
+    "drawn": "My workday",
+    "screen": "apps/web/components/dashboards/nurse/NurseMorePages.tsx",
+    "status": "built",
+    "backend": "workforce roster",
+    "note": ""
+  },
+  {
+    "id": "n.tasks",
+    "kind": "page",
+    "drawn": "Tasks",
+    "screen": "apps/web/components/nursing/NurseTasksList.tsx",
+    "status": "built",
+    "backend": "nursing tasks",
+    "note": ""
+  },
+  {
+    "id": "n.handover",
+    "kind": "page",
+    "drawn": "Handover",
+    "screen": "apps/web/components/nursing/NurseHandoverRound.tsx, NurseWriteHandover.tsx",
+    "status": "built",
+    "backend": "nursing handovers",
+    "note": ""
+  },
+  {
+    "id": "n.incidents",
+    "kind": "page",
+    "drawn": "Incidents report",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx:27",
+    "status": "partial",
+    "backend": "clinical-core incidents V520+V920, contract medicuria-incidents-v1 1.1.0",
+    "note": "V920 stores who was affected, order of events, injury or effect, vital signs after, who examined, who was told, contributing factors, prevention; form + detail wired. Photos and documents: kept in the operations document store (V1140) from the opened report (19 Dec 2026, not browser-tested)."
+  },
+  {
+    "id": "n.roster",
+    "kind": "page",
+    "drawn": "Team & roster",
+    "screen": "apps/web/components/dashboards/nurse/NurseMorePages.tsx",
+    "status": "built",
+    "backend": "workforce",
+    "note": ""
+  },
+  {
+    "id": "n.reports",
+    "kind": "page",
+    "drawn": "Reports",
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx:50",
+    "status": "partial",
+    "backend": "signed reports read",
+    "note": "19 Dec round 3: day KPIs and Doses by route built. Remaining: Fluids in mL (wards agent). Item audit 19 Dec vs drawing Reports: see n.rep.* items. Gaps: Doses by route, Fluids in mL charts; Arrivals/Triaged/Doses given/Samples sent KPIs say 'no list behind it yet'."
+  },
+  {
+    "id": "n.extra",
+    "kind": "pages",
+    "drawn": "Emergency access, Register patient, Offline & sync, Notifications, Discharge, Admit & transfer, Health record (patient action pages)",
+    "screen": "apps/web/components/dashboards/doctor/drawn/PatientActions.tsx (shared)",
+    "status": "partial",
+    "backend": "various",
+    "note": "owned by other drawings' agents; not re-audited here"
+  },
+  {
+    "id": "n.orders.list",
+    "kind": "table",
+    "drawn": "Doctor's orders list: Patient, Order, Ordered by, Due, Action",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx",
+    "status": "built",
+    "backend": "nursing my-tasks + medication worklist",
+    "note": ""
+  },
+  {
+    "id": "n.orders.chips",
+    "kind": "chips",
+    "drawn": "All / Due / Repeats",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx",
+    "status": "built",
+    "backend": "same reads",
+    "note": ""
+  },
+  {
+    "id": "n.orders.accept",
+    "kind": "button",
+    "drawn": "Accept / Carry out / Not done (reason)",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx",
+    "status": "built",
+    "backend": "POST tasks/{id}/accept|perform|not-done, commandId idempotent",
+    "note": ""
+  },
+  {
+    "id": "n.orders.ward",
+    "kind": "card",
+    "drawn": "Ward orders card with Record round",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx",
+    "status": "built",
+    "backend": "ward-round checks per bed",
+    "note": ""
+  },
+  {
+    "id": "n.orders.byDoctor",
+    "kind": "chart",
+    "drawn": "Orders by doctor bars",
+    "screen": "apps/web/components/nursing/NurseDoctorOrders.tsx",
+    "status": "built",
+    "backend": "counts of the same list",
+    "note": ""
+  },
+  {
+    "id": "n.samples.list",
+    "kind": "table",
+    "drawn": "Samples to collect: Patient, Tests, Tube, State, Action",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "lab orders ACCEPTED/RECOLLECT_REQUIRED",
+    "note": ""
+  },
+  {
+    "id": "n.samples.label",
+    "kind": "printout",
+    "drawn": "Print label",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "components/lab/specimen-label",
+    "note": ""
+  },
+  {
+    "id": "n.samples.send",
+    "kind": "button",
+    "drawn": "Send to laboratory",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "lab collect, commandId",
+    "note": ""
+  },
+  {
+    "id": "n.samples.sent",
+    "kind": "table",
+    "drawn": "Sent samples",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "lab orders COLLECTED",
+    "note": ""
+  },
+  {
+    "id": "n.samples.dispatch",
+    "kind": "printout",
+    "drawn": "Print dispatch list",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "letterhead sheet from collected list",
+    "note": ""
+  },
+  {
+    "id": "n.samples.charts",
+    "kind": "chart",
+    "drawn": "Samples ring, Tubes needed bars",
+    "screen": "apps/web/components/nursing/NurseSamples.tsx",
+    "status": "built",
+    "backend": "same reads",
+    "note": ""
+  },
+  {
+    "id": "n.inc.button",
+    "kind": "button",
+    "drawn": "Report incident",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "POST /api/incidents/proxy/reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.kind",
+    "kind": "form-field",
+    "drawn": "What kind *",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.when",
+    "kind": "form-field",
+    "drawn": "When",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.where",
+    "kind": "form-field",
+    "drawn": "Where",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.harm",
+    "kind": "form-field",
+    "drawn": "Harm *",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.what",
+    "kind": "form-field",
+    "drawn": "What happened *",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.did",
+    "kind": "form-field",
+    "drawn": "Done at once",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.why",
+    "kind": "form-field",
+    "drawn": "Why it happened",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.witness",
+    "kind": "form-field",
+    "drawn": "Who saw it",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.affectedPerson",
+    "kind": "form-field",
+    "drawn": "Who was affected",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.sequenceOfEvents",
+    "kind": "form-field",
+    "drawn": "Order of events",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.injuryAfter",
+    "kind": "form-field",
+    "drawn": "Injury or effect",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.vitalsAfter",
+    "kind": "form-field",
+    "drawn": "Vital signs after the event",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.examinedBy",
+    "kind": "form-field",
+    "drawn": "Who examined them",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.whoWasTold",
+    "kind": "form-field",
+    "drawn": "Who was told",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.contributingFactors",
+    "kind": "form-field",
+    "drawn": "Contributing factors",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.prevention",
+    "kind": "form-field",
+    "drawn": "How could it be prevented?",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports (V920)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.field.hideName",
+    "kind": "form-field",
+    "drawn": "Hide my name",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "incident_reports",
+    "note": ""
+  },
+  {
+    "id": "n.inc.attach",
+    "kind": "form-field",
+    "drawn": "Attach photos or documents",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "operations V1140 document store: GET/POST /api/v1/operations/documents, GET documents/{id}/file (StoredDocuments.tsx)",
+    "note": "Report form says to send first; the opened report's detail lists and stores photos or documents (owner incident). 19 Dec 2026 (owner decision): files kept on the hospital backup drive or server through the document store (operations V1140, hash path, hash re-checked on download, add-only). Engineering only: not compiled, not browser-tested."
+  },
+  {
+    "id": "n.inc.draft",
+    "kind": "button",
+    "drawn": "Save draft",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "kept on screen only (never stored)",
+    "note": ""
+  },
+  {
+    "id": "n.inc.send",
+    "kind": "button",
+    "drawn": "Send report (retry never duplicates)",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "commandId replay",
+    "note": ""
+  },
+  {
+    "id": "n.inc.tabs",
+    "kind": "tabs",
+    "drawn": "Open / Mine / Closed",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "GET reports?scope=mine|unit",
+    "note": ""
+  },
+  {
+    "id": "n.inc.list",
+    "kind": "table",
+    "drawn": "Number, What, Patient, Where and when, Harm, Review, Action",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "same",
+    "note": ""
+  },
+  {
+    "id": "n.inc.detail",
+    "kind": "dialog",
+    "drawn": "Incident detail: what happened, done, place, witness, affected, order of events, timeline, why, injury, vitals after, examined, told, factors, prevention, reporter",
+    "screen": "apps/web/components/dashboards/nurse/NurseIncidents.tsx",
+    "status": "built",
+    "backend": "same",
+    "note": ""
+  },
+  {
+    "id": "n.home.status",
+    "kind": "status",
+    "drawn": "Home status line",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx:689",
+    "status": "built",
+    "backend": "n/a",
+    "note": "uses the shared status class; text is the real home message"
+  },
+  {
+    "id": "n.home.title",
+    "kind": "heading",
+    "drawn": "My work · Nursing · Outpatients and Medical A",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "staff directory",
+    "note": ""
+  },
+  {
+    "id": "n.home.date",
+    "kind": "button",
+    "drawn": "Today, 4 Dec 2026 date chooser",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "partial",
+    "backend": "none",
+    "note": "19 Dec round 3: home \"Today, <date>\" chooser (NurseDayPicker, never after today); choosing a day opens Reports for that day. The home lists themselves stay live (now), as they are worklists. Home shows today's date in the greeting; no day picker. Needs every home read to take a date."
+  },
+  {
+    "id": "n.home.find",
+    "kind": "button",
+    "drawn": "Find patient",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "M01-S01",
+    "note": ""
+  },
+  {
+    "id": "n.home.startRound",
+    "kind": "button",
+    "drawn": "Start medication round",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "M09-S01",
+    "note": "added 19 Dec (data-nurse-start-round)"
+  },
+  {
+    "id": "n.home.worse",
+    "kind": "alert",
+    "drawn": "1 patient getting worse … Tell the doctor · See readings",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "observation alerts",
+    "note": ""
+  },
+  {
+    "id": "n.home.cards",
+    "kind": "stat",
+    "drawn": "To triage, Medicines due, Vital signs due, Doctor's orders",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "triage queue, doses, vitals, orders counts",
+    "note": ""
+  },
+  {
+    "id": "n.home.queue",
+    "kind": "table",
+    "drawn": "Waiting for triage: #, Patient, MRN, Said at reception, Waiting time, Action(Triage); All n",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "triage queue",
+    "note": ""
+  },
+  {
+    "id": "n.home.meds",
+    "kind": "list",
+    "drawn": "Medicines due",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "medication worklist",
+    "note": ""
+  },
+  {
+    "id": "n.home.samples",
+    "kind": "list",
+    "drawn": "Samples to collect",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "lab orders",
+    "note": ""
+  },
+  {
+    "id": "n.home.handover",
+    "kind": "list",
+    "drawn": "Handover: notes to read, not yet accepted",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "handovers",
+    "note": ""
+  },
+  {
+    "id": "n.docs.list",
+    "kind": "table",
+    "drawn": "Documents: Number, Document, Patient, Date, State, Action; tabs All/Draft/Signed",
+    "screen": "apps/web/components/clinical-documents/ClinicalDocuments.tsx",
+    "status": "built",
+    "backend": "clinical documents reads",
+    "note": ""
+  },
+  {
+    "id": "n.docs.view",
+    "kind": "dialog",
+    "drawn": "Open document, Print",
+    "screen": "apps/web/components/clinical-documents/ClinicalDocuments.tsx",
+    "status": "built",
+    "backend": "same",
+    "note": ""
+  },
+  {
+    "id": "n.docs.templates",
+    "kind": "card",
+    "drawn": "Documents to preview and print (template / to be built)",
+    "screen": "apps/web/components/dashboards/nurse/NurseMorePages.tsx",
+    "status": "built",
+    "backend": "print template register",
+    "note": ""
+  },
+  {
+    "id": "n.rep.print",
+    "kind": "printout",
+    "drawn": "Print shift report",
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx",
+    "status": "built",
+    "backend": "letterhead sheet",
+    "note": ""
+  },
+  {
+    "id": "n.rep.export",
+    "kind": "button",
+    "drawn": "Export to Excel",
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx",
+    "status": "built",
+    "backend": "CSV of the same rows",
+    "note": ""
+  },
+  {
+    "id": "n.rep.kpi.inpatients",
+    "kind": "stat",
+    "drawn": "Inpatients",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "occupancy",
+    "note": ""
+  },
+  {
+    "id": "n.rep.kpi.vitals",
+    "kind": "stat",
+    "drawn": "Vital signs still due",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "vitals rounds",
+    "note": ""
+  },
+  {
+    "id": "n.rep.kpi.arrivals",
+    "kind": "stat",
+    "drawn": "Arrivals",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "none",
+    "note": "useNurseDayFigures: triage queue + signed assessments that arrived on the chosen hospital day (only cases still in those lists)."
+  },
+  {
+    "id": "n.rep.kpi.triaged",
+    "kind": "stat",
+    "drawn": "Triaged",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "none",
+    "note": "useNurseDayFigures: signed assessments arrived on the chosen day."
+  },
+  {
+    "id": "n.rep.kpi.given",
+    "kind": "stat",
+    "drawn": "Doses given x of y",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "none",
+    "note": "M09 GET medication-administration-day-summary?from&to (new, contract readMedicationAdministrationDaySummary); \"of y\" = given + still due, today only."
+  },
+  {
+    "id": "n.rep.kpi.samples",
+    "kind": "stat",
+    "drawn": "Samples sent",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "none",
+    "note": "Lab orders now COLLECTED (today only; other days show a dash)."
+  },
+  {
+    "id": "n.rep.tabs",
+    "kind": "tabs",
+    "drawn": "Triage, Medicines, Ward, Orders and samples",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "n/a",
+    "note": ""
+  },
+  {
+    "id": "n.rep.triage.charts",
+    "kind": "chart",
+    "drawn": "Arrivals by state, Priority given, Waiting time, Arrivals by hour",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "triage queue, signed cases",
+    "note": ""
+  },
+  {
+    "id": "n.rep.meds.doses",
+    "kind": "chart",
+    "drawn": "Doses today, Doses by time due",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "doses",
+    "note": ""
+  },
+  {
+    "id": "n.rep.meds.byPatient",
+    "kind": "chart",
+    "drawn": "Doses by patient",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "doses",
+    "note": "added 19 Dec"
+  },
+  {
+    "id": "n.rep.meds.byRoute",
+    "kind": "chart",
+    "drawn": "Doses by route",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "medication worklist has no route field on the nurse dose read",
+    "note": "DosesByRouteChart from the M09 day summary byRoute."
+  },
+  {
+    "id": "n.rep.ward.score",
+    "kind": "chart",
+    "drawn": "Warning score, Checks still to do",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "inpatients, ward checks",
+    "note": ""
+  },
+  {
+    "id": "n.rep.ward.fluids",
+    "kind": "chart",
+    "drawn": "Fluids in, mL",
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx (useFluidDay, FluidsInChart); NurseDashboard.tsx Reports > Ward",
+    "status": "built",
+    "backend": "clinical-core GET /api/v1/clinical/adt/fluid-balance/totals (contract m04-adt-workflow 1.1.0; beds proxy fluid-totals/<fromMs>/<toMs>)",
+    "note": "19 Dec round 4: facility intake for the chosen day in four 6-hour blocks, with total in, out and balance; entries marked in error excluded on the server. Not browser-tested; Java not compiled this round."
+  },
+  {
+    "id": "n.rep.ward.careplans",
+    "kind": "chart",
+    "drawn": "Care plans by state",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "GET care-plan-counts (new 19 Dec, contract m10 countCarePlansByStatus)",
+    "note": ""
+  },
+  {
+    "id": "n.rep.orders.charts",
+    "kind": "chart",
+    "drawn": "Doctor's orders, Samples",
+    "screen": "apps/web/components/dashboards/nurse/NurseReportsExtras.tsx",
+    "status": "built",
+    "backend": "medication worklist, lab orders",
+    "note": ""
+  },
+  {
+    "id": "n.rep.orders.tasks",
+    "kind": "chart",
+    "drawn": "Tasks by state",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "my-tasks",
+    "note": "added 19 Dec"
+  },
+  {
+    "id": "n.rep.orders.handover",
+    "kind": "chart",
+    "drawn": "Handover notes by state",
+    "screen": "apps/web/components/dashboards/nurse/NurseDashboard.tsx",
+    "status": "built",
+    "backend": "handovers",
+    "note": "added 19 Dec"
+  }
+]

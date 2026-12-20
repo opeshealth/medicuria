@@ -1,0 +1,221 @@
+/**
+ * Drawn stock-office forms (stock-forms-generated.ts) that an existing M21/M22 service command records.
+ * Each entry turns the drawn fields plus the open record into one POST on the operations proxy; the server checks permission,
+ * facility (RLS), the second person where the workflow needs one, writes the audit record and the outbox in the same transaction.
+ * commandId is made once per opened dialog, so a retry after a lost reply never records twice.
+ * A form not listed here keeps its drawn fields, disabled, with its "Not connected" line.
+ */
+export type WireRow=Record<string,unknown>;
+export type Wire={
+ /** Record key the service needs (null for a page form). */
+ key:string|null;
+ /** Path under the operations proxy, from the record id. */
+ path:(id:string)=>string;
+ /** Body from the drawn field values; return a string to refuse with that message key. */
+ body:(v:Record<string,string>,row:WireRow)=>Record<string,unknown>|string;
+ /** Generic M21/M22 transition: the item's current version is read first (optimistic lock). */
+ transition?:string;
+ /** Further record keys (ids from the service) the form needs besides key; without them the form stays Not connected. */
+ alsoNeeds?:string[];
+ /** Drawn field values shown when the dialog opens, from the selected service row (edit forms). */
+ prefill?:(row:WireRow)=>Record<string,string>;
+};
+const OFFICE="M22/stores/office/";
+const t=(v:string|undefined)=>(v??"").trim();
+const join=(...p:(string|undefined)[])=>p.map(t).filter(Boolean).join(" — ");
+const checked=(v:string|undefined)=>v==="true"||v==="on"||v==="1";
+
+/** Keyed by "<page>/<form id>". */
+export const STOCK_WIRES:Record<string,Wire>={
+ "loans-and-consignment/loanok":{key:"loanId",path:id=>OFFICE+"loans/"+id+"/approve",body:v=>checked(v.ok)?{}:"confirm_required"},
+ "quality-complaints/cmprep":{key:"complaintId",path:id=>OFFICE+"complaints/"+id+"/report",
+  body:v=>t(v.auth)?{reportedTo:join(v.auth,v.ref)}:"reported_to_required"},
+ "quality-complaints/cmpclose":{key:"complaintId",path:id=>OFFICE+"complaints/"+id+"/close",
+  body:v=>{const o=join(v.d,v.ph,v.note);return o?{outcome:o}:"outcome_required";}},
+ "disposal/dspok":{key:"disposalId",path:id=>OFFICE+"disposals/"+id+"/decision",body:v=>({accept:true,note:t(v.note)||null})},
+ "transfers/accept":{key:"transferId",path:id=>OFFICE+"transfers/"+id+"/receive",body:v=>({note:join(v.who,v.bin)||null})},
+ "purchase-requisitions/prok":{key:"itemId",path:id=>"M21/items/"+id+"/transitions",transition:"APPROVE",body:v=>t(v.note)?{description:t(v.note)}:{}},
+ "purchase-requisitions/prno":{key:"itemId",path:id=>"M21/items/"+id+"/transitions",transition:"REJECT",
+  body:v=>t(v.note)?{description:t(v.note)}:"reason_required"},
+ "stock-counts/countok":{key:"countId",path:id=>OFFICE+"counts/"+id+"/sign",body:v=>t(v.code)?{reasonCode:t(v.code).toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40),reason:t(v.why)||null}:"reason_required"},
+ "suppliers/supst":{key:"supplierId",path:id=>"M21/items/"+id+"/transitions",transition:"SUSPEND",
+  body:v=>t(v.why)?{description:t(v.why)}:"reason_required"},
+};
+
+/** Stock office forms register (V900, POST M22/stores/office/forms): the picked reference is the subject, the drawn fields are kept. */
+const CODE=/^[A-Za-z0-9_.:/-]{1,160}$/;
+const rowRef=(row:WireRow,keys:string[])=>{for(const k of keys){const v=row[k];if(typeof v==="string"&&CODE.test(v.trim()))return v.trim();}return "";};
+type RegOpts={subject?:string;rowKeys?:string[];witness?:string;need?:string[];confirm?:string;rowId?:string;rowIdRequired?:boolean};
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A batch picked from the service list is "itemId|bin|lot" (stock-form-options.ts); a plain value is a lot or other reference. */
+export function batchParts(v:string):{itemId:string;bin:string;lot:string}{
+ const p=v.split("|");
+ return p.length===3&&UUID.test(p[0])?{itemId:p[0],bin:p[1],lot:p[2]}:{itemId:"",bin:"",lot:v};
+}
+function reg(kind:string,page:string,o:RegOpts={}):Wire{
+ return {key:null,path:()=>OFFICE+"forms",body:(v,row)=>{
+  if(o.confirm&&!checked(v[o.confirm]))return "confirm_required";
+  for(const n of o.need??[])if(!t(v[n]))return n==="why"||n==="n"||n==="note"?"reason_required":"fields_required";
+  const picked=o.subject?batchParts(t(v[o.subject])):null;
+  const subject=picked?picked.lot:o.rowKeys?rowRef(row,o.rowKeys):"";
+  if((o.subject||o.rowKeys)&&!subject)return "subject_required";
+  if(subject&&!CODE.test(subject))return "subject_required";
+  const witness=o.witness?t(v[o.witness]):"";
+  if(o.witness&&!witness)return "witness_required";
+  const fields:Record<string,string>={};for(const [k,x] of Object.entries(v))if(k!==o.witness&&!k.startsWith("$")&&t(x))fields[k]=t(x);
+  if(picked?.itemId){fields.itemId=picked.itemId;fields.bin=picked.bin;}
+  const sid=o.rowId?row[o.rowId]:undefined;
+  const subjectId=typeof sid==="string"&&UUID.test(sid)?sid:null;
+  if(o.rowId&&o.rowIdRequired&&!subjectId)return "select_row_first";
+  return {kind,page,subjectRef:subject||null,subjectId,witnessId:witness||null,fields};
+ }};
+}
+/** Second person signs (accept) or refuses a PENDING register form; the form id comes from the service row. */
+const signForm=(accept:boolean,noteKey:string,noteNeeded:boolean):Wire=>({key:"formId",path:id=>OFFICE+"forms/"+id+"/sign",
+ body:v=>noteNeeded&&!t(v[noteKey])?"reason_required":{accept,note:t(v[noteKey])||null}});
+const RC_KEYS=["requestNo","purchaseRef","invoiceRef","sku","lot","unitCode","supplierId","countId"];
+/** Reconciliation forms as drawn per page: preparer records, a second person signs (forms/{formId}/sign). */
+for(const p of ["count-reconciliation","issued-vs-received","three-way-match","ward-consumption","controlled-register","supplier-statements","stock-and-accounts","batch-trace"])
+ STOCK_WIRES[p+"/rcprep"]=reg("RECONCILIATION_PREPARE",p,{confirm:"ok",rowKeys:RC_KEYS});
+for(const p of ["count-reconciliation","ward-consumption"])STOCK_WIRES[p+"/rcwhy"]=reg("RECONCILIATION_REASON",p,{need:["why"]});
+for(const p of ["controlled-register","supplier-statements","stock-and-accounts"])STOCK_WIRES[p+"/rcenter"]=reg("RECONCILIATION_ENTRY",p,{need:["v"]});
+/** Drawn adjustment reasons -> the hospital's adjustment reason codes (setting adjustment_reasons); Found adds stock. */
+const ADJ_REASON:Record<string,string>={"Damaged":"DAMAGED","Lost":"LOST","Theft":"LOST","Found":"FOUND","Data entry error":"DATA_CORRECTION","Expired":"EXPIRED_WRITE_OFF"};
+const flag=(v:unknown)=>v===true||v==="true"?"1":"";
+const PROFILE_KEYS=["titleFr","purchaseUnit","issueUnit","packFactor","lotTracked","expiryTracked","sterile","hazardous","assetFlag","freezeSensitive",
+ "venClass","abcClass","barcode","storageCondition","defaultStore","defaultZone","defaultRack","defaultShelf","defaultBin","preferredSupplierRef",
+ "leadTimeDays","safetyStock","minimumLevel"] as const;
+Object.assign(STOCK_WIRES,{
+ /** New adjustment = the existing maker step (M22/stores/items/{itemId}/adjustments): stock changes only when another person approves. */
+ "adjustments/newadj":{key:null,path:()=>"",body:(v:Record<string,string>)=>{
+  const b=batchParts(t(v.lot));if(!b.itemId)return "subject_required";
+  const reason=ADJ_REASON[t(v.why)];if(!reason)return "reason_required";
+  const q=t(v.q);if(!/^\d+$/.test(q)||Number(q)<1)return "fields_required";
+  const narrative=join(v.note,t(v.ev)?"evidence "+t(v.ev):"");if(narrative.length<5)return "reason_required";
+  return {itemPath:"M22/stores/items/"+b.itemId+"/adjustments",lot:b.lot,bin:b.bin,direction:reason==="FOUND"?"INCREASE":"DECREASE",quantity:Number(q),reasonCode:reason,narrative};}},
+ /** Approve / reject = the existing checker step (adjustments/{id}/decision): approval posts the ADJUST movement in the same transaction. */
+ "adjustments/adjok":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:()=>({accept:true})},
+ "adjustments/adjno":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:(v:Record<string,string>)=>t(v.note)?{accept:false}:"reason_required"},
+ /** Edit item = the existing item profile (items/{itemId}/profile): every profile value is sent, unchanged ones from the row. */
+ "items/edititem":{key:"itemId",path:(id:string)=>OFFICE+"items/"+id+"/profile",
+  prefill:(row:WireRow)=>({fr:String(row.titleFr??""),unit:String(row.issueUnit??row.unit??""),pack:String(row.purchaseUnit??""),factor:String(row.packFactor??""),
+   ss:String(row.safetyStock??""),min:String(row.minimumLevel??""),lead:String(row.leadTimeDays??""),lots:flag(row.lotTracked),sterile:flag(row.sterile),
+   haz:flag(row.hazardous),asset:flag(row.assetFlag),cold:flag(row.coldChain)}),
+  body:(v:Record<string,string>,row:WireRow)=>{
+   const out:Record<string,unknown>={};for(const k of PROFILE_KEYS)out[k]=row[k]??null;
+   const num=(x:string|undefined,key:string)=>{const n=t(x);if(n)out[key]=Number(n);};
+   if(t(v.fr))out.titleFr=t(v.fr);if(t(v.unit))out.issueUnit=t(v.unit);if(t(v.pack))out.purchaseUnit=t(v.pack);
+   num(v.factor,"packFactor");num(v.ss,"safetyStock");num(v.min,"minimumLevel");num(v.lead,"leadTimeDays");
+   if(t(v.loc))out.defaultBin=t(v.loc);if(t(v.cond))out.storageCondition=t(v.cond);
+   out.lotTracked=checked(v.lots);out.sterile=checked(v.sterile);out.hazardous=checked(v.haz);out.assetFlag=checked(v.asset);
+   for(const k of ["packFactor","safetyStock","minimumLevel","leadTimeDays"])if(out[k]!==null&&out[k]!==undefined&&!Number.isFinite(Number(out[k])))return "fields_required";
+   return out;}},
+} satisfies Record<string,Wire>);
+Object.assign(STOCK_WIRES,{
+ "stock-counts/newcount":reg("COUNT_PLAN","stock-counts",{need:["kind"]}),
+ "stock-counts/docount":reg("COUNT_ENTRY","stock-counts",{rowKeys:["countId"]}),
+ "adjustments/adjclose":reg("ADJUSTMENT_ENQUIRY_CLOSE","adjustments",{need:["note"]}),
+ "issue-notes/urgissue":reg("URGENT_ISSUE","issue-notes",{subject:"item",need:["q","why"]}),
+ "issue-notes/regular":signForm(true,"n",true),
+ "returns/newret":reg("RETURN","returns",{subject:"lot",need:["q","why"]}),
+ "batches-and-expiry/balchk":reg("BALANCE_CHECK","batches-and-expiry",{witness:"ph",need:["q"]}),
+ "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{need:["why"]}),
+ "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{need:["why"]}),
+ "batches-and-expiry/newsret":reg("SUPPLIER_RETURN","batches-and-expiry",{subject:"lot",need:["sup","q","why"]}),
+ "supplier-returns/newsret":reg("SUPPLIER_RETURN","supplier-returns",{subject:"lot",need:["sup","q","why"]}),
+ "supplier-returns/credit":reg("CREDIT_NOTE","supplier-returns",{need:["cn"]}),
+ "receiving-queue/grnno":reg("INSPECTION_FAILED","receiving-queue",{need:["why"]}),
+ "disposal/dspdone":reg("DESTRUCTION","disposal",{witness:"wit",need:["place"],rowId:"disposalId",rowIdRequired:true}),
+ "settings/addcat":reg("CATEGORY","settings",{need:["n"]}),
+ "settings/addsub":reg("SUBCATEGORY","settings",{subject:"c",need:["s"]}),
+ "stores-and-bins/addstore":reg("STORE","stores-and-bins",{need:["n"]}),
+ "stores-and-bins/addbin":reg("BIN","stores-and-bins",{subject:"s",need:["b"]}),
+ "stores-and-bins/movebin":reg("BIN_MOVE","stores-and-bins",{subject:"bin"}),
+ "stores-and-bins/keeper":reg("STORE_KEEPER","stores-and-bins",{rowKeys:["bin"],need:["keeper"]}),
+ "kits/kitline":reg("KIT_LINE","kits",{rowKeys:["kitId"],need:["item","q"]}),
+ "ward-par-levels/wpar":{key:null,path:()=>OFFICE+"par-levels",body:(v,row)=>{
+  const unit=typeof row.unitCode==="string"?row.unitCode:"",item=typeof row.itemId==="string"?row.itemId:"";
+  if(!unit||!/^[0-9a-f-]{36}$/i.test(item))return "select_row_first";
+  if(!/^\d+$/.test(t(v.q)))return "fields_required";
+  return {unitCode:unit,itemId:item,parQuantity:Number(t(v.q)),topupDay:typeof row.topupDay==="string"&&row.topupDay?row.topupDay:null};}},
+} satisfies Record<string,Wire>);
+
+/**
+ * M21 drawn procurement forms (V980 register, POST M21/procurement/forms/..., contract medicuria-operations-m21-procurement-forms-v1.json).
+ * Approvals are made by a second person (server and database), money is never edited (a new figure is a new row), reference data is
+ * never deleted. Selects are read from the service (stock-form-options.ts). Amounts are whole numbers in the hospital currency's minor
+ * unit, as the other stock office money forms enter them.
+ */
+const FORMS21="M21/procurement/forms/";
+const UUID_RE=/^[0-9a-f-]{36}$/i;
+const whole=(v:string|undefined):number|null=>{const x=t(v);return /^\d{1,13}$/.test(x)?Number(x):null;};
+const uuidOr=(v:string|undefined)=>{const x=t(v);return UUID_RE.test(x)?x:null;};
+const cur=(v:Record<string,string>)=>{const c=t(v["$currency"]).toUpperCase();return /^[A-Z]{3}$/.test(c)?c:"";};
+const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,categoryId:uuidOr(v.scat),contact:t(v.contact)||null,phone:t(v.tel)||null,
+ email:t(v.email)||null,address:t(v.address)||null,taxNumber:t(v.niu)||null});
+/** Drawn document choice -> V021 document register kind. */
+const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Tax clearance":"TAX_CERTIFICATE","Product authorisation":"LICENCE","Quality certificate":"QUALITY_CERTIFICATE"};
+/** Drawn forms the generator lists as page forms but the drawing opens from one record (supplier, comparison): shown on the record. */
+export const RECORD_FORMS:ReadonlySet<string>=new Set(["suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
+Object.assign(STOCK_WIRES,{
+ "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
+ "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);
+  return Object.values(d).some(x=>x!==null)?d:"fields_required";}},
+ "suppliers/supdoc":{key:"supplierId",path:()=>"M21/procurement/office/supplier-documents",body:(v,row)=>{
+  const kind=DOC_KIND[t(v.d)],until=t(v.x);if(!kind||!/^\d{4}-\d{2}-\d{2}$/.test(until))return "fields_required";
+  return {supplierRef:String(row.supplierId),kind,title:t(v.d),documentRef:kind+"-"+until,validUntil:until};}},
+ "suppliers/rcenter":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/statement-totals",body:v=>{const n=whole(v.v),c=cur(v);
+  return n===null?"fields_required":c?{totalMinor:n,currency:c}:"currency_missing";}},
+ "suppliers/supapp":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/approve",body:v=>checked(v.ok)?{checked:true}:"confirm_required"},
+ "suppliers/supok":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/change-decision",body:v=>({accept:true,note:t(v.note)||null})},
+ "suppliers/supno":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/change-decision",body:v=>t(v.note)?{accept:false,note:t(v.note)}:"reason_required"},
+ "supplier-categories/scedit":{key:"categoryId",path:id=>FORMS21+"supplier-categories/"+id+"/edit",
+  // Coverage is kept by its category name (the picked option's label), never the list's internal id.
+  body:v=>{const covers=t(v["$label:covers"])||null;if(t(v.covers)&&!covers)return "fields_required";
+   return t(v.n)||covers?{name:t(v.n)||null,covers}:"fields_required";}},
+ "contracts/ctext":{key:"contractId",path:id=>FORMS21+"contracts/"+id+"/extend",body:v=>!/^\d{4}-\d{2}-\d{2}$/.test(t(v.to))?"fields_required"
+  :t(v.why)?{newEnd:t(v.to),reason:t(v.why)}:"reason_required"},
+ "contracts/ctend":{key:"contractId",path:id=>FORMS21+"contracts/"+id+"/end",body:v=>t(v.why)?{reason:t(v.why)}:"reason_required"},
+ "invoice-matching/match":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/match",body:v=>({note:t(v.note)||null})},
+ "quotations/addq":{key:"itemId",path:id=>FORMS21+"requisitions/"+id+"/quotations",body:v=>{
+  const sup=uuidOr(v.sup),total=whole(v.total),days=whole(v.days),c=cur(v);
+  if(!checked(v.coi))return "confirm_required";
+  if(!sup||total===null||days===null)return "fields_required";
+  return c?{supplierId:sup,totalMinor:total,currency:c,deliveryDays:days,noInterest:true}:"currency_missing";}},
+ "quotations/choose":{key:"itemId",alsoNeeds:["supplierId"],path:id=>FORMS21+"requisitions/"+id+"/choice",body:(v,row)=>{
+  if(!t(v.why))return "reason_required";const tax=t(v.tax);if(tax&&!/^\d{1,3}$/.test(tax))return "fields_required";
+  return {supplierId:String(row.supplierId),reason:t(v.why),paymentTerms:t(v.terms)||null,taxPercent:tax?Number(tax):null};}},
+ "purchase-orders/pook":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>({accept:true,note:t(v.note)||null})},
+ "purchase-orders/pono":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/decision",body:v=>t(v.note)?{accept:false,note:t(v.note)}:"reason_required"},
+ "purchase-orders/pocancel":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/cancel",body:v=>t(v.note)?{reason:t(v.note)}:"reason_required"},
+ "purchase-requisitions/newpr":{key:null,path:()=>FORMS21+"requisitions",body:v=>{
+  const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
+  if(!item||!packs||price===null)return "fields_required";
+  const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);
+  if(item2&&(!packs2||price2===null))return "fields_required";
+  if(!item2&&(t(v.packs2)||t(v.price2)))return "fields_required";
+  if(!t(v.why))return "reason_required";
+  if(!c)return "currency_missing";
+  return {stockItemId:item,packs,pricePerPackMinor:price,stockItemId2:item2,packs2:item2?packs2:null,pricePerPack2Minor:item2?price2:null,reason:t(v.why),currency:c};}},
+} satisfies Record<string,Wire>);
+
+export function wireFor(page:string,formId:string):Wire|undefined{return STOCK_WIRES[page+"/"+formId];}
+
+/** Record id the wire needs, or null when the open record has none (the form then stays Not connected). */
+export function wireId(w:Wire,row:WireRow|undefined):string|null{
+ if(w.key===null)return "";
+ const isId=(x:unknown)=>typeof x==="string"&&/^[0-9a-f-]{36}$/i.test(x);
+ if(w.alsoNeeds?.some(k=>!isId(row?.[k])))return null;
+ const v=row?.[w.key];return isId(v)?v as string:null;
+}
+
+/** The request to send: path and body, or a refusal key. version is the item's version for a transition. */
+export function wireRequest(w:Wire,id:string,v:Record<string,string>,row:WireRow,commandId:string,version?:number):{path:string;body:Record<string,unknown>}|string{
+ const b=w.body(v,row);if(typeof b==="string")return b;
+ if(w.transition){
+  if(!version||version<1)return "invalid_transition";
+  return {path:w.path(id),body:{action:w.transition,expectedVersion:version,fields:b,commandId}};
+ }
+ if(typeof b.itemPath==="string"){const {itemPath,...rest}=b;return {path:itemPath,body:{...rest,commandId}};}
+ return {path:w.path(id),body:{...b,commandId}};
+}

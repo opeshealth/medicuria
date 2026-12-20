@@ -12,9 +12,19 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {showTime} from "../../../lib/facility-profile";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
-import {Btn,Card,Crumb,Empty,Head,NotConnected,Pill,SetupPage,Table,useTr,type SetSection} from "./dw";
+import {Btn,Card,Crumb,Empty,Head,Pill,SetupPage,Table,useTr,type SetSection} from "./dw";
 
-type Item={id:string;title:string;severity:string;read:boolean;createdAt:string|null;deepLink:string|null};
+type Kind="message"|"alert"|"result"|"task"|"notice";
+type Item={id:string;title:string;severity:string;read:boolean;createdAt:string|null;deepLink:string|null;kind:Kind};
+/** The message kind from the inbox's template_ref: a colleague's message (staff-message), an alert, a result, a task, otherwise a notice. */
+export function kindOf(ref:string|null):Kind{
+ const r=(ref??"").toLowerCase();
+ if(r==="staff-message"||r.startsWith("staff-message"))return "message";
+ if(/critical|alert|urgent|escalat|emergenc/.test(r))return "alert";
+ if(/result|lab|imaging|report/.test(r))return "result";
+ if(/task|order|request|approval/.test(r))return "task";
+ return "notice";
+}
 const str=(v:unknown)=>typeof v==="string"?v:null;
 const inside=(v:string|null)=>v&&/^\/workforce\/[A-Za-z0-9/_?=&.-]*$/.test(v)?v:null;
 function parse(body:unknown):Item[]|null{
@@ -24,8 +34,9 @@ function parse(body:unknown):Item[]|null{
   id:String(x.item_id??x.itemId??x.notificationId??x.id),title:String(x.title??x.subject??x.template_ref??x.templateKey??x.message??""),
   severity:String(str(x.severity as string)??str(x.priority as string)??"MEDIUM").toUpperCase(),
   read:x.acknowledged===true||x.read===true||x.state==="ACKNOWLEDGED"||x.status==="ACKNOWLEDGED"||x.status==="READ",
-  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(str(x.deep_link)??str(x.deepLink))}));
+  createdAt:str(x.created_at)??str(x.createdAt),deepLink:inside(str(x.deep_link)??str(x.deepLink)),kind:kindOf(str(x.template_ref)??str(x.templateRef))}));
 }
+const kindLabel=(k:Kind,tr:(en:string,fr:string)=>string)=>k==="message"?tr("Message from a colleague","Message d’un collègue"):k==="alert"?tr("Alert","Alerte"):k==="result"?tr("Result","Résultat"):k==="task"?tr("Task","Tâche"):tr("Notice","Avis");
 const urgent=(i:Item)=>i.severity==="CRITICAL"||i.severity==="HIGH"||i.severity==="URGENT";
 const INBOX="/api/operations/proxy/connectors/M37/inbox";
 
@@ -104,11 +115,10 @@ export function NotificationsView({sub}:{sub?:string}){
   <div className="cx-card">{state?<StateMessage {...state} lang={tr("en","fr") as "en"|"fr"}/>
    :!items||items.length===0?<Empty>{tr("No notification.","Aucune notification.")}</Empty>
    :<Table cols={[tr("When","Quand"),tr("Message","Message"),tr("Priority","Priorité"),""]} rows={items.map(i=>({key:i.id,urgent:urgent(i)&&!i.read,cells:[
-     i.createdAt?showTime(i.createdAt):"—",<b key="m">{i.title}</b>,
+     i.createdAt?showTime(i.createdAt):"—",<span key="m"><b>{i.title}</b><br/><small>{kindLabel(i.kind,tr)}</small></span>,
      urgent(i)?<Pill tone="urg">{tr("Urgent","Urgent")}</Pill>:<Pill tone={i.read?"rou":"warn"}>{i.read?tr("Read","Lu"):tr("New","Nouveau")}</Pill>,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>{setOne(i);setView("one");}}/>]}))}/>}
   </div>
-  {phase==="ready"&&<NotConnected title={tr("Not shown","Non affiché")} why={tr("The inbox sends no message type, so the messages cannot be sorted by kind.","La boîte n’envoie pas le type du message ; les messages ne peuvent pas être triés par type.")}/>}
  </>;
 }
 

@@ -30,7 +30,7 @@ final class ClinicalReadAuditRuntimeScopePgIntegrationTest {
   database=name;
   try(Connection c=admin();Statement s=c.createStatement()){
    for(String dir:List.of("db/migration","db/runtime-authority"))try(var files=Files.list(Path.of(dir))){
-    for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+    for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt((Path p)->Integer.parseInt(p.getFileName().toString().replaceFirst("^[A-Za-z](\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));
    }
    // Safe to apply again.
    s.execute(Files.readString(Path.of("db/runtime-authority/R499__clinical_read_audit_runtime_scope.sql")));

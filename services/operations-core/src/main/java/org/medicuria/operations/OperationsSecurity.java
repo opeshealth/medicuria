@@ -27,6 +27,10 @@ public class OperationsSecurity {
        // M37 provider callbacks authenticate by HMAC over the raw body (NotificationDeliveryApi), not by JWT
        .requestMatchers("/api/v1/operations/provider-callbacks/M37/*/*/*").permitAll()
        .requestMatchers("/api/v1/operations/provider-callbacks/M25/*/*/*").permitAll()
+       // Public check of a printed paper (QR in the letterhead footer): valid or not, no patient data (PrintReleaseApi)
+       .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/operations/public/print-verification/*/*/*").permitAll()
+       // Public hospital identity for the letterhead of public blank forms: name, city, address, phone, e-mail, seal of the deployment facility (PublicHospitalIdentityApi)
+       .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/operations/public/hospital-identity").permitAll()
        .anyRequest().authenticated())
       .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
   return http.build();

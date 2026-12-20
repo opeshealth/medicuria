@@ -3,7 +3,8 @@ import re
 root=Path(__file__).resolve().parents[1]
 css=(root/'apps/web/app/globals.css').read_text()
 for forbidden in ['linear-gradient(', 'radial-gradient(', 'box-shadow:', 'text-shadow:', 'filter:drop-shadow(', 'backdrop-filter:', 'overflow:hidden', 'transform:scale(']:
-    assert forbidden not in css, f'Forbidden design pattern: {forbidden}'
+    # 'box-shadow:none' removes a shadow (flat rule), so it is not a forbidden pattern.
+    assert forbidden not in css.replace('box-shadow:none', ''), f'Forbidden design pattern: {forbidden}'
 for app in ('staff-mobile','patient-mobile'):
     text=(root/f'apps/{app}/App.tsx').read_text()
     assert "Not connected" in text

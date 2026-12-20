@@ -45,8 +45,8 @@ public final class ResuscitationRecordTest {
   UUID s1=UUID.fromString("55555555-5555-4555-8555-555555555555");
   var events=new ArrayList<ResuscitationRecord.Event>();
   events.add(ev(s1,s1,1,"START",leader,null,null,t0));
-  events.add(ev(UUID.randomUUID(),s1,2,"CIRCULATION","CPR cycle 1, rhythm VF, shock 200 J",null,t0.plusSeconds(120)));
-  events.add(ev(UUID.randomUUID(),s1,3,"MEDICINE_GIVEN","Adrenaline 1 mg IV",null,t0.plusSeconds(240)));
+  events.add(ev(UUID.randomUUID(),s1,2,"CIRCULATION",null,"CPR cycle 1, rhythm VF, shock 200 J",null,t0.plusSeconds(120)));
+  events.add(ev(UUID.randomUUID(),s1,3,"MEDICINE_GIVEN",null,"Adrenaline 1 mg IV",null,t0.plusSeconds(240)));
   ok(ResuscitationRecord.running(events)==events.get(0),"episode running after START");
   var v=ResuscitationRecord.view(c1,patient,events);
   ok(Boolean.TRUE.equals(v.get("running")),"running");
@@ -70,7 +70,7 @@ public final class ResuscitationRecordTest {
   ok(ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+c1+"/resuscitation"),"record route");
   ok(ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+c1+"/resuscitation/entries"),"entries route");
   ok(ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+c1+"/resuscitation/end"),"end route");
-  ok(!ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+c1.toString().toUpperCase()+"/resuscitation"),"upper-case id refused");
+  ok(!ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+"aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb".toUpperCase()+"/resuscitation"),"upper-case id refused");
   ok(!ResuscitationHttpHandler.handles("/api/v1/triage/emergency/files/"+c1+"/resuscitation/delete"),"no delete route");
   ok(!ResuscitationHttpHandler.handles(null),"null path");
   ok(ResuscitationHttpHandler.status("command_id_reused")==409&&ResuscitationHttpHandler.status("permission_denied")==403&&ResuscitationHttpHandler.status("not_found")==404

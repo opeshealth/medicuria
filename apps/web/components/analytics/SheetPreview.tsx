@@ -9,6 +9,7 @@ import {outputRecord,sheetCsv,sheetFilename} from "../../lib/analytics/sheet.mjs
 import {call} from "../../lib/analytics/client";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
 import {fmtTime,styles,useAn} from "./ui";
+import {printWithRelease} from "../print/print-release";
 
 /**
  * What the statistician previews, prints and exports. `rows` is text in the hospital's formats, for the eye; `csvRows` holds the same cells as
@@ -37,7 +38,7 @@ function save(sheet:Sheet,facility:string|null,generated:string){
 async function recorded(sheet:Sheet,kind:"PRINT"|"EXPORT_CSV"):Promise<boolean>{
  try{return (await call("POST","outputs",{body:outputRecord(sheet,kind)})).ok;}catch{return false;}
 }
-const print=()=>window.print();
+const print=()=>void printWithRelease({documentKind:"STATISTICS_SHEET",documentRef:""});
 
 /**
  * The three actions of every statistics view: Preview, Print and Export. `build` returns the sheet for what is on screen (it may read the server).

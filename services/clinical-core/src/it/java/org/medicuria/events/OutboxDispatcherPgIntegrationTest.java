@@ -35,11 +35,12 @@ final class OutboxDispatcherPgIntegrationTest {
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant2,cell,fac2,"O2-"+fac2);
   }
  }
+ // An aggregate type no production runner consumes: a runner left running by an earlier test in this JVM (e.g. the bed projection) must not take these events.
  private List<UUID> events(int n,UUID t,UUID f)throws SQLException{
   List<UUID> ids=new ArrayList<>();
   try(Connection c=admin()){
    for(int i=0;i<n;i++){UUID e=UUID.randomUUID();ids.add(e);
-    exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload,created_at) VALUES(?,?,?,'bed',?,1,'bed.assigned',1,?,'{\"k\":1}'::jsonb,?)",
+    exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload,created_at) VALUES(?,?,?,'outbox_dispatch_test',?,1,'outbox_dispatch_test.sent',1,?,'{\"k\":1}'::jsonb,?)",
      t,f,e,UUID.randomUUID(),UUID.randomUUID(),Timestamp.from(t0.minusSeconds(3600+i)));}
   }
   return ids;

@@ -60,7 +60,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("medicuria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
+ public record Assembly(HttpHandler router,org.medicuria.boot.ClinicalMvc.Ported mvc,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -201,12 +201,16 @@ public final class ProductionCompositionRoot {
     actor->new ObservationGovernanceJdbc(()->scoped.open(actor),sealer,opener);
   PolicySource policies=(t,f,code,unit)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).active(t,f,code,unit);
   var observationSources=ObservationSources.configured(env,cfg.cell(),cfg.tenant(),clock,warnings);
-  var guard=new ObservationAdmissionGuard(observationSources.terminology(),policies,observationSources.devices());
+  ObservationPorts.DeviceVerificationSource deviceRule=(t,f)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).deviceVerificationRequired();
+  var guard=new ObservationAdmissionGuard(observationSources.terminology(),policies,observationSources.devices(),deviceRule);
   QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
   NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
   if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
   var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,ObservationAlertJdbc::record,signing);
-  var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock);
+  // Portal CARE_TEAM_READ (V1140): choices arrive from the portal outbox relay; opening the chart while withdrawn is flagged and recorded, never refused.
+  var portalChoices=new org.medicuria.consent.PortalCareTeamChoices(a->scoped.open(a));
+  var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock).portalChoices(portalChoices);
+  var portalConsentEvents=new org.medicuria.consent.PortalConsentEventsHttpHandler(bearer,portalChoices,clock);
   java.util.function.Function<TrustedAccessContext,ObservationAlertJdbc> observationAlerts=actor->new ObservationAlertJdbc(()->scoped.open(actor));
   var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence),observationAlerts);
 
@@ -302,12 +306,22 @@ public final class ProductionCompositionRoot {
   // Owner flow 2026-12-09, step 5: the doctor's queue rows carry age, sex and time waited; the patient summary gives the whole registered patient (audited).
   java.util.function.Function<org.medicuria.security.TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.open(a),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // V720: grouped counts for the clinician's Consultations page (diagnoses this month, consultations by day this week), days in the hospital's zone.
+  var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.open(a),facilityZone::of,clock);
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"): start, timed entries, end; append-only.
   var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   // V640 emergency shift handover (drawn 10-emergency "Shift handover"): write, accept by somebody else; append-only.
   var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.open(a)),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
+  // V800 calls to patients (2-doctor result review "Call the patient back"); append-only.
+  var patientCalls=new org.medicuria.triage.PatientCallHttpHandler(bearer,a->new org.medicuria.triage.PatientCalls(()->scoped.open(a)),evidence::resolve,clock);
+  // V843 ambulance pre-alerts (drawn 10-emergency "Ambulance pre-alerts"); append-only, no patient.
+  var preAlerts=new org.medicuria.triage.PreAlertHttpHandler(bearer,a->new org.medicuria.triage.PreAlerts(()->scoped.open(a)),facilityZone::of,clock);
+  // V710 emergency case events (drawn 10-emergency: stages, observation beds, outcome, documents, timeline, board counts); append-only.
+  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.open(a)),evidence::resolve,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
+    a->new org.medicuria.triage.EmergencySettings(()->scoped.open(a)),facilityZone::of,clock);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,
     a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),evidence,clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
@@ -317,7 +331,7 @@ public final class ProductionCompositionRoot {
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
   var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock).withPaymentClearance(payment);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
-  var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
+  var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock).withEvidence(evidence);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
 
   // Gated modules are always mounted. Their own gates answer 503 module_not_authorized before authentication unless the flag and reference are both set.
@@ -379,18 +393,27 @@ public final class ProductionCompositionRoot {
    ClinicalResponse.send(x,200,"{\"status\":\"ready\",\"bedProjection\":"+projection.readinessJson()+"}");
   };
 
+  // Endpoints served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). Each owns() is the predicate its route had here; the legacy servlet hands
+  // those paths to the dispatcher before this router sees them, so the order of the routes below no longer matters for them.
+  var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock);
+  org.medicuria.boot.ClinicalMvc.Ported mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
+    org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||DeathConfirmationHttpHandler.owns(path)
+    ||org.medicuria.consent.PortalConsentEventsHttpHandler.owns(path)||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
+    ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
+    ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
+    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,portalConsentEvents,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,
+    emergencyCaseEvents,preAlerts,incidents,maternity),Map.of());
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
-    route("ward-list-settings",u->org.medicuria.wardlist.WardListSettingsHttpHandler.handles(u.getRawPath()),new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
-    route("death-confirmations",u->startsWith(u,"/api/v1/clinical/death-confirmations"),deathConfirmations),
     route("statistics",u->org.medicuria.statistics.StatisticsHttpHandler.handles(u.getRawPath()),statistics),
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
-    route("order-search",u->org.medicuria.longitudinal.OrderSearchHttpHandler.handles(u.getRawPath()),orderSearch),
     route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
@@ -407,8 +430,6 @@ public final class ProductionCompositionRoot {
     route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),consultationHandler),
     route("triage-consultation-patients",u->org.medicuria.triage.ConsultationPatientSummaryHttpHandler.handles(u.getRawPath()),consultationPatients),
     route("triage-queue-calls",u->org.medicuria.triage.QueueCallHttpHandler.handles(u.getRawPath()),queueCalls),
-    route("triage-resuscitation",u->org.medicuria.triage.ResuscitationHttpHandler.handles(u.getRawPath()),resuscitations),
-    route("triage-shift-handover",u->org.medicuria.triage.ShiftHandoverHttpHandler.handles(u.getRawPath()),shiftHandovers),
     route("triage-arrivals",u->org.medicuria.triage.ConsultationArrivalHttpHandler.handles(u.getRawPath()),arrivalsHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
@@ -418,8 +439,6 @@ public final class ProductionCompositionRoot {
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
-    route("incidents",u->startsWith(u,"/api/v1/clinical/incidents"),incidents),
-    route("maternity",u->startsWith(u,"/api/v1/clinical/maternity/"),maternity),
     route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
@@ -446,7 +465,7 @@ public final class ProductionCompositionRoot {
    ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
-  return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
+  return new Assembly(new ProductionRouter(routes,ROUTE_PROBES),mvc,verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
  }
  /**
   * Representative request paths handed to the router at start-up: it refuses to be built when two mounted routes claim the same one (dispatch is first-match).
@@ -547,7 +566,7 @@ public final class ProductionCompositionRoot {
  }
  /** Opens the port on Spring Boot: 32 request threads, and requests in flight get 5 seconds to finish when the process is told to stop. */
  static org.medicuria.boot.ClinicalCoreApplication.Listening serve(ProductionConfig cfg,Assembly a){
-  return org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),cfg.bindHost(),cfg.port(),32,5);
+  return org.medicuria.boot.ClinicalCoreApplication.serve(org.medicuria.boot.ClinicalCoreApplication.class,a.router(),a.mvc(),cfg.bindHost(),cfg.port(),32,5);
  }
 
  /**

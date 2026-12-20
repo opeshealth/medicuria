@@ -31,7 +31,7 @@ public final class PatientMergeReversal {
   new Source("lab_results","result_id::text","entered_at"),new Source("lab_reports","report_id::text","released_at"),
   new Source("lab_critical_notifications","notification_id::text","created_at"),new Source("m03_emergency_intakes","command_id::text","created_at"),
   new Source("medication_orders","order_id::text","created_at"),new Source("medication_order_doses","dose_id::text","issued_at"),
-  new Source("medication_dose_records","dose_id::text","recorded_at"),new Source("medication_dose_corrections","correction_id::text","recorded_at"),
+  new Source("medication_dose_records","dose_id::text","recorded_at"),new Source("medication_dose_corrections","correction_id::text","recorded_at"),new Source("medication_dose_correction_countersigns","countersign_id::text","countersigned_at"),
   new Source("medication_dose_witness_attestations","attestation_id::text","attested_at"),new Source("medication_reconciliations","reconciliation_id::text","prepared_at"),
   new Source("medication_safety_assessments","assessment_id::text","recorded_at"),new Source("note_attachment_refs","attachment_id::text","registered_at"),
   new Source("nursing_care_plans","plan_id::text","created_at"),new Source("nursing_tasks","task_id::text","created_at"),new Source("nursing_handovers","handover_id::text","submitted_at"),
@@ -45,7 +45,31 @@ public final class PatientMergeReversal {
   // A clinician's statement that a released laboratory report was read. One per report version, so the report names it.
   new Source("lab_report_acknowledgements","report_id::text","acknowledged_at"),
   // The interaction screening that let a prescription through, with its findings and any override reason. Kept for good, unlike a dose check.
-  new Source("medication_interaction_screens","screen_id::text","screened_at"));
+  new Source("medication_interaction_screens","screen_id::text","screened_at"),
+  // Round-2 records of care. Each is something staff recorded about one person, so a reversed merge asks which patient it is about.
+  // Discharge plan, stay details and transfer details: one revision per encounter, written by the ward team.
+  new Source("adt_discharge_plan_lines","encounter_id::text||':'||revision","recorded_at"),new Source("adt_stay_details","encounter_id::text||':'||revision","recorded_at"),
+  new Source("ward_transfer_details","encounter_id::text||':'||revision","recorded_at"),
+  // A fluid intake or output measured on the ward.
+  new Source("adt_fluid_balance_entries","entry_id::text","recorded_at"),
+  // A doctor's confirmation of death, and a nurse's report of finding a patient dead.
+  new Source("death_confirmations","confirmation_id::text","confirmed_at"),new Source("nurse_death_reports","report_id::text","reported_at"),
+  // Emergency case events and the resuscitation record: what was done and found in the emergency room.
+  new Source("emergency_case_events","event_id::text","recorded_at"),new Source("emergency_resuscitation_events","event_id::text","recorded_at"),
+  // Who came with the patient and how they arrived, as stated at emergency intake.
+  new Source("m03_emergency_intake_companions","case_id::text","recorded_at"),new Source("m03_emergency_known_arrivals","case_id::text","recorded_at"),
+  // A critical imaging finding raised to a clinician, with its acknowledgement.
+  new Source("imaging_critical_alerts","alert_id::text","raised_at"),
+  // A test sent to an outside laboratory for this patient.
+  new Source("lab_sendouts","sendout_id::text","requested_at"),
+  // Pregnancy registration and the labour record.
+  new Source("maternity_pregnancies","pregnancy_id::text","registered_at"),new Source("maternity_labours","labour_id::text","started_at"),
+  // The check a nurse made of a dose's effect.
+  new Source("medication_dose_effect_checks","effect_check_id::text","checked_at"),
+  // The stability a nurse marked for the patient at handover.
+  new Source("nursing_handover_stability_marks","mark_id::text","recorded_at"),
+  // Ward checks chosen for this patient (with the reason) and each check recorded.
+  new Source("nursing_ward_checks","check_id::text","added_at"),new Source("nursing_ward_check_entries","entry_id::text","recorded_at"));
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
  static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
  /**
@@ -59,7 +83,18 @@ public final class PatientMergeReversal {
   "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
   "patient_identity_lookup","patient_identity_proof_revocations","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",
-  "patient_registration_demographics","patient_safety_state","safety_command_audit","safety_revision_log");
+  "patient_registration_demographics","patient_safety_state","safety_command_audit","safety_revision_log",
+  // A telephone call log (who was called, the outcome); no clinical content, like the other call logs.
+  "consultation_patient_calls",
+  // The list of patients in an emergency shift handover; the handover itself and the case hold the record.
+  "emergency_shift_handover_patients",
+  // A safety incident report: a governance record about an event, reviewed by the safety team, not a record of care.
+  "incident_reports",
+  // A queue of observation corrections waiting for a second person; the observation and its approved correction are the record.
+  "observation_correction_queue",
+  // The patient's portal care-team choice, mirrored from portal events (the portal holds the record), and the audit of chart openings
+  // made while it was withdrawn: consent and audit, not records of care.
+  "portal_care_team_choices","chart_openings_against_portal_choice");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
 

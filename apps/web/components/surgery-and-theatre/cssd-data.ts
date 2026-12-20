@@ -4,6 +4,7 @@
  * (contracts/openapi/medicuria-m14-cssd-v1.json). Every write carries a commandId made once per opened form, so a retry after a lost reply
  * replays the first result instead of recording twice. Nothing is made up: an empty list is an empty list.
  */
+import {w13} from "../drawn-work/words13";
 import {useCallback,useEffect,useState} from "react";
 import {get,phaseOf,type Phase} from "./theatre-data";
 
@@ -51,24 +52,62 @@ export function useCssd<T>(path:string|null){
  return {phase,data,reload:()=>load()};
 }
 
+/** A register read page by page (limit 100, the proxy cap, + offset) until a short page, at most 50 pages, so a register is never cut at the first 100. */
+export function useCssdPaged<T extends {items:unknown[]}>(path:string){
+ const [phase,setPhase]=useState<Phase>("loading");const [data,setData]=useState<T|null>(null);
+ const load=useCallback(async(signal?:AbortSignal)=>{
+  let all:T|null=null;
+  for(let page=0;page<50;page++){
+   const r=await get<T>(`${path}${path.includes("?")?"&":"?"}limit=100&offset=${page*100}`,signal);
+   if(signal?.aborted)return;
+   if(!r.ok){setPhase(phaseOf(r.status,r.error));return;}
+   const items=Array.isArray(r.data?.items)?r.data.items:[];
+   all=all?(Object.assign({},all,{items:[...all.items,...items]}) as T):r.data;
+   if(items.length<100)break;
+  }
+  setData(all);setPhase("ready");
+ },[path]);
+ useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ return {phase,data,reload:()=>load()};
+}
+
 /** Words for the refusal codes of the service, in the user's language. */
 export function cssdError(lang:"en"|"fr",code:string):string{
  const m:Record<string,[string,string]>={
-  m14_cssd_second_person_required:["A different person from the one who started the cycle must release it.","Une autre personne que celle qui a lancé le cycle doit le libérer."],
-  m14_cssd_indicator_failed:["The indicator failed: this load cannot be released.","L'indicateur est en échec : cette charge ne peut pas être libérée."],
-  m14_cssd_daily_test_missing:["This steriliser has no passing daily test today.","Ce stérilisateur n'a pas de test du jour réussi."],
+  m14_cssd_second_person_required:[w13("en","Another person releases."),w13("fr","Another person releases.")],
+  m14_cssd_indicator_failed:[w13("en","This load cannot be released: fail it."),w13("fr","This load cannot be released: fail it.")],
+  m14_cssd_daily_test_missing:[w13("en","Do today’s test first."),w13("fr","Do today’s test first.")],
   m14_cssd_maintenance_overdue:["This steriliser's maintenance is overdue.","La maintenance de ce stérilisateur est en retard."],
-  m14_cssd_steriliser_out_of_service:["This steriliser is out of service.","Ce stérilisateur est hors service."],
+  m14_cssd_steriliser_out_of_service:[w13("en","This machine is out of service."),w13("fr","This machine is out of service.")],
   m14_cssd_set_not_packed:["Only packed sets can be loaded.","Seules les boîtes emballées peuvent être chargées."],
-  m14_cssd_set_not_sterile:["The set is not sterile or is past its date.","La boîte n'est pas stérile ou a dépassé sa date."],
+  m14_cssd_set_not_sterile:["The set is not sterile: it has not been released from a cycle.","La boîte n'est pas stérile : elle n'a pas été libérée d'un cycle."],
+  m14_cssd_set_expired:[w13("en","Sterility has expired."),w13("fr","Sterility has expired.")],
   m14_cssd_set_already_reserved:["This set is already reserved for a case.","Cette boîte est déjà réservée pour une intervention."],
   m14_cssd_count_not_complete:["Confirm the count before packing.","Confirmez le comptage avant l'emballage."],
+  m14_cssd_count_mismatch:[w13("en","The count does not match the set list: ").replace(/:\s*$/,"."),w13("fr","The count does not match the set list: ").replace(/:\s*$/,".")],
+  m14_cssd_indicator_not_placed:[w13("en","Place the indicator."),w13("fr","Place the indicator.")],
+  m14_cssd_clean_dry_required:[w13("en","Confirm it is clean and dry."),w13("fr","Confirm it is clean and dry.")],
+  m14_cssd_clean_method_required:[w13("en","Method"),w13("fr","Method")],
+  m14_cssd_say_which_piece:[w13("en","Say which piece."),w13("fr","Say which piece.")],
+  m14_cssd_issue_case_required:[w13("en","For case"),w13("fr","For case")],
+  m14_cssd_steriliser_busy:[w13("en","A cycle is already running in it."),w13("fr","A cycle is already running in it.")],
   m14_cssd_programme_not_configured:["This programme is not one of the hospital's programmes.","Ce programme ne fait pas partie des programmes de l'hôpital."],
   m14_cssd_invalid_set_transition:["The set is not at that step any more. Reload the page.","La boîte n'est plus à cette étape. Rechargez la page."],
   m14_cssd_invalid_cycle_transition:["The cycle is not at that step any more. Reload the page.","Le cycle n'est plus à cette étape. Rechargez la page."],
+  m14_cssd_steriliser_name_taken:["Another steriliser already has this name.","Un autre stérilisateur porte déjà ce nom."],
+  note_required:["Write a note.","Écrivez une note."],
   stale_version:["Someone changed this record. Reload the page.","Quelqu'un a modifié cet enregistrement. Rechargez la page."],
   capability_denied:["You are not allowed to record this.","Vous n'êtes pas autorisé à enregistrer ceci."],
  };
- const x=m[code];
+ const x=m[code]
+  ??(code.startsWith("m14_cssd_steriliser_already_")?["The steriliser is already in that state. Reload the page.","Le stérilisateur est déjà dans cet état. Rechargez la page."] as [string,string]:undefined)
+  ??(code.startsWith("invalid_")?["Check the values.","Vérifiez les valeurs."] as [string,string]:undefined);
  return x?(lang==="fr"?x[1]:x[0]):(lang==="fr"?"Non enregistré : ":"Not saved: ")+code;
+}
+
+/** One M14 facility setting's value (GET M14/facility-settings), e.g. theatre_team_roles. null until read. */
+export function useM14Setting<T>(key:string):T|null{
+ const r=useCssd<{settings:{key:string;value:unknown}[]}>("facility-settings");
+ const v=r.data?.settings.find(x=>x.key===key)?.value;
+ return v===undefined?null:v as T;
 }

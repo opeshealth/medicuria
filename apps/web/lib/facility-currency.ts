@@ -1,4 +1,4 @@
-import {facilityCurrencyCode,useFacilityProfile} from "./facility-profile";
+import {facilityCurrencyCode,useFacilityProfile} from "./facility-profile.ts";
 
 // The hospital's currency in a label or unit. Drawn specs write the token {currency} (for example "Amount ({currency})"), never a code.
 // With no currency in the hospital profile the parenthesised code is dropped, so nothing is guessed. Amounts use the money helpers.

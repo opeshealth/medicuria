@@ -920,6 +920,15 @@ export const SPEC16:RegSpec={
      },
      "t": "text",
      "r": true
+    },
+    {
+     "k": "f7",
+     "l": {
+      "en": "Transfusion consent obtained",
+      "fr": "Consentement à la transfusion obtenu"
+     },
+     "t": "check",
+     "r": false
     }
    ],
    "acts": [

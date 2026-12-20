@@ -348,6 +348,32 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/developer_apps/{id}/credentials:
+    post:
+      operationId: rotateDeveloperAppCredential
+      description: >
+        Drawing 15 Renew secret (V403). Records the next credential generation of an APPROVED application as a reference to the secret in the
+        hospital's secret store (never the secret) and revokes the previous generation in the same row. m35:app_review; never the requester.
+        Audit and outbox in the same transaction; the same Idempotency-Key replays the answer.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credentialRef, reason]
+              properties:
+                credentialRef: {type: string, pattern: '^[A-Za-z0-9._:/-]{8,160}$', description: Reference of the new secret in the secret store}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200': {description: 'generation (the new one) and revokedGeneration (0 when none)'}
+        '403': {description: independent_checker_required or access denied}
+        '404': {description: not_found}
+        '409': {description: invalid_transition (the application is not approved) or idempotency_collision}
+        '422': {description: invalid_credential_rotation}
   /api/v1/integrations/developer_apps/{id}/{action}:
     post:
       operationId: reviewDeveloperApplication

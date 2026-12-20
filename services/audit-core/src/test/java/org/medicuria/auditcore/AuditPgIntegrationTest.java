@@ -232,6 +232,18 @@ class AuditPgIntegrationTest {
   assertEquals(Boolean.TRUE,store.verify(timeline,stream).get("verified"));
  }
 
+ @Test void provenanceSubjectsListsEachAuditedRecordOnceNewestFirst(){
+  UUID stream=key();accepted(event(stream,1));accepted(event(stream,2));
+  var rows=store.provenanceSubjects(search,100,0);
+  var mine=rows.stream().filter(r->SUBJECT.equals(r.get("subject_ref"))).toList();
+  assertEquals(1,mine.size());
+  assertTrue(((Number)mine.getFirst().get("events")).longValue()>=2);
+  assertTrue(store.provenanceSubjects(new Actor(INGESTOR,CELL,UUID.randomUUID(),Set.of("m34:search")),100,0).isEmpty());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->store.provenanceSubjects(read,10,0)).code());
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.provenanceSubjects(search,0,0)).code());
+  assertEquals("invalid_offset",assertThrows(Problem.class,()->store.provenanceSubjects(search,10,100001)).code());
+ }
+
  @Test void subjectProvenanceAndRuntimeLegalHoldLifecycle(){
   UUID stream=key();accepted(event(stream,1));accepted(event(stream,2));
   assertEquals(2,store.provenance(search,SUBJECT,10).size());

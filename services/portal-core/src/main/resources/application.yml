@@ -31,3 +31,9 @@ medicuria:
     audience: ${MEDICURIA_PORTAL_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_PORTAL_DB_RUNTIME_ROLE:medicuria_portal_runtime}
     facility-zone: ${MEDICURIA_PORTAL_FACILITY_ZONE:}
+    # Installation values of the portal settings (registers/facility-settings.d/portal-admin.json), set by the
+    # installer in the compose environment (no value here: the service refuses to start without them); after that administrators change them through the two-person change at /api/v1/portal/admin/settings.
+    settings:
+      portal-open: ${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN}
+      results-release-hours: ${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS}
+      patient-appointment-requests: ${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS}

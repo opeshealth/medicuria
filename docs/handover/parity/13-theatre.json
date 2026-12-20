@@ -1,0 +1,4583 @@
+[
+ {
+  "id": "13-P-HOME",
+  "kind": "page",
+  "drawn": "Theatre home / day list",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHome.tsx",
+  "status": "built",
+  "backend": "GET M14/cases, config",
+  "note": ""
+ },
+ {
+  "id": "13-P-CASE",
+  "kind": "page",
+  "drawn": "Case page with tabs pre / who / anaes / op / rec / docs / summary",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreDrawn.tsx + M14Workbench.tsx",
+  "status": "built",
+  "backend": "M14Api.java:40-55 (checklist, anaesthesia, intraop, outcome, recovery, handover)",
+  "note": ""
+ },
+ {
+  "id": "13-W-WHO",
+  "kind": "workflow",
+  "drawn": "WHO checklist sign in / time out / sign out (wristband, site, fasting)",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/checklist",
+  "note": ""
+ },
+ {
+  "id": "13-W-HANDOVER",
+  "kind": "workflow",
+  "drawn": "Recovery handover, receiver acknowledges (second person)",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+  "status": "built",
+  "backend": "POST cases/{id}/handover, handover/acknowledge",
+  "note": ""
+ },
+ {
+  "id": "13-P-SETS",
+  "kind": "page",
+  "drawn": "Instrument sets",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd/sets",
+  "note": ""
+ },
+ {
+  "id": "13-P-CYCLES",
+  "kind": "page",
+  "drawn": "Steriliser cycles, release by second person",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd/cycles (V538)",
+  "note": ""
+ },
+ {
+  "id": "13-P-STERILISERS",
+  "kind": "page",
+  "drawn": "Sterilisers",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd/sterilisers",
+  "note": ""
+ },
+ {
+  "id": "13-R-DAYLIST",
+  "kind": "register",
+  "drawn": "Theatre list print",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:64",
+  "status": "built",
+  "backend": "GET M14/cases",
+  "note": ""
+ },
+ {
+  "id": "13-R-OPREG",
+  "kind": "register",
+  "drawn": "Operation register",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:49",
+  "status": "built",
+  "backend": "GET M14/cases?state&limit=200&offset (paged, fixed 19 Dec; was first 100)",
+  "note": ""
+ },
+ {
+  "id": "13-R-CYCLELOG",
+  "kind": "register",
+  "drawn": "Sterilisation register",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:54",
+  "status": "built",
+  "backend": "M14 cssd/cycles",
+  "note": ""
+ },
+ {
+  "id": "13-R-IMPLANTS",
+  "kind": "register",
+  "drawn": "Implant register",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:50",
+  "status": "built",
+  "backend": "registers/implants paged with offset (useCssdPaged)",
+  "note": "every page read, 100 per page"
+ },
+ {
+  "id": "13-R-INCIDENTS",
+  "kind": "register",
+  "drawn": "Incident register",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx:52",
+  "status": "built",
+  "backend": "registers/incidents paged with offset (useCssdPaged)",
+  "note": "every page read, 100 per page"
+ },
+ {
+  "id": "13-D-DOCS",
+  "kind": "printout",
+  "drawn": "Case documents: assessment, anaesthesia record, consent form, count sheet, specimen labels, SBAR, operative summary",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx / CaseIncidentsImplants.tsx",
+  "status": "built",
+  "backend": "M14CaseRecordsApi, M14OperativeSummaryService",
+  "note": ""
+ },
+ {
+  "id": "13-S-SETTINGS",
+  "kind": "form",
+  "drawn": "Theatre settings: rooms and hours, procedures, recovery and consent, sterilisation, locked safety rules",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx",
+  "status": "built",
+  "backend": "M14 config + facility settings (cssd_*)",
+  "note": ""
+ },
+ {
+  "id": "13-GATE",
+  "kind": "state",
+  "drawn": "Module gate",
+  "screen": "apps/web/components/surgery-and-theatre/theatre-data.ts:phaseOf",
+  "status": "built",
+  "backend": "M14 gated (Issue #71); not switched on by this agent",
+  "note": ""
+ },
+ {
+  "id": "13-I-001",
+  "kind": "button",
+  "drawn": "Accept the patient",
+  "screen": "apps/web/components/drawn-work/words13.ts:11",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-002",
+  "kind": "button",
+  "drawn": "Add a room",
+  "screen": "apps/web/components/drawn-work/words13.ts:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-003",
+  "kind": "button",
+  "drawn": "Add implant",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:57",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-004",
+  "kind": "button",
+  "drawn": "Add observation",
+  "screen": "apps/web/components/drawn-work/words13.ts:17",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-005",
+  "kind": "button",
+  "drawn": "Add specimen",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-006",
+  "kind": "button",
+  "drawn": "Anaesthesia start",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-007",
+  "kind": "button",
+  "drawn": "Approve",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:26",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-008",
+  "kind": "button",
+  "drawn": "Assess",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-009",
+  "kind": "button",
+  "drawn": "Attach",
+  "screen": "shared: app/api/operations/proxy/[...segments]/route.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-010",
+  "kind": "button",
+  "drawn": "Back to work",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-011",
+  "kind": "button",
+  "drawn": "Biological test",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-012",
+  "kind": "button",
+  "drawn": "Book a procedure",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:323",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-013",
+  "kind": "button",
+  "drawn": "Cancel",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:27",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-014",
+  "kind": "button",
+  "drawn": "Change something first.",
+  "screen": "apps/web/components/drawn-work/words13.ts:105",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-015",
+  "kind": "button",
+  "drawn": "Close",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:34",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-016",
+  "kind": "button",
+  "drawn": "Closing count",
+  "screen": "apps/web/components/drawn-work/words13.ts:128",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-017",
+  "kind": "button",
+  "drawn": "Confirm ready for theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:371",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-018",
+  "kind": "button",
+  "drawn": "Confirm received",
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": "shared page says \"Confirm receipt\""
+ },
+ {
+  "id": "13-I-019",
+  "kind": "button",
+  "drawn": "Confirm the exception",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/exception-approvals with note",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-020",
+  "kind": "button",
+  "drawn": "Correct details",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-021",
+  "kind": "button",
+  "drawn": "Count before incision",
+  "screen": "apps/web/components/drawn-work/words13.ts:155",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-022",
+  "kind": "button",
+  "drawn": "Cycle record",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:204",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-023",
+  "kind": "button",
+  "drawn": "Daily test",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-024",
+  "kind": "button",
+  "drawn": "Discard",
+  "screen": "apps/web/components/drawn-work/words13.ts:182",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-025",
+  "kind": "button",
+  "drawn": "End of cycle",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-026",
+  "kind": "button",
+  "drawn": "Event",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:16",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-027",
+  "kind": "button",
+  "drawn": "Export",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:132",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-028",
+  "kind": "button",
+  "drawn": "Fill in the booking",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:461",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-029",
+  "kind": "button",
+  "drawn": "For case",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (issue form)",
+  "status": "built",
+  "backend": "advance ISSUED caseId (V1077)",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-030",
+  "kind": "button",
+  "drawn": "Help",
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
+ },
+ {
+  "id": "13-I-031",
+  "kind": "button",
+  "drawn": "Implant register",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-032",
+  "kind": "button",
+  "drawn": "Incident register",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-033",
+  "kind": "button",
+  "drawn": "Issue to theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:187",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-034",
+  "kind": "button",
+  "drawn": "Leave theatre for recovery",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:373",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-035",
+  "kind": "button",
+  "drawn": "Mark all read",
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
+ },
+ {
+  "id": "13-I-036",
+  "kind": "button",
+  "drawn": "Medicine or fluid",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-037",
+  "kind": "button",
+  "drawn": "Name",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-038",
+  "kind": "button",
+  "drawn": "Name the team",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-039",
+  "kind": "button",
+  "drawn": "New request",
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": ""
+ },
+ {
+  "id": "13-I-040",
+  "kind": "button",
+  "drawn": "New set",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-041",
+  "kind": "button",
+  "drawn": "New stock request",
+  "screen": "shared M22 pages /workforce/stock-requests (role-nav R22,R22S)",
+  "status": "built",
+  "backend": "M22 stores/requests",
+  "note": ""
+ },
+ {
+  "id": "13-I-042",
+  "kind": "button",
+  "drawn": "Nothing to discard.",
+  "screen": "apps/web/components/drawn-work/words13.ts:368",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock toast; Discard is disabled when nothing changed"
+ },
+ {
+  "id": "13-I-043",
+  "kind": "button",
+  "drawn": "Notification settings",
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
+ },
+ {
+  "id": "13-I-044",
+  "kind": "button",
+  "drawn": "Open",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-045",
+  "kind": "button",
+  "drawn": "Patient enters theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:372",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-046",
+  "kind": "button",
+  "drawn": "Pieces counted while packing",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-047",
+  "kind": "button",
+  "drawn": "Print",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-048",
+  "kind": "button",
+  "drawn": "Print list",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:132",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-049",
+  "kind": "button",
+  "drawn": "Print set label",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:188",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-050",
+  "kind": "button",
+  "drawn": "Print the list",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:36",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-051",
+  "kind": "button",
+  "drawn": "Reading",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:52",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-052",
+  "kind": "button",
+  "drawn": "Recall this load",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-053",
+  "kind": "button",
+  "drawn": "Record a test",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:165",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-054",
+  "kind": "button",
+  "drawn": "Record consent",
+  "screen": "apps/web/components/drawn-work/words13.ts:465",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-055",
+  "kind": "button",
+  "drawn": "Record end of cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-056",
+  "kind": "button",
+  "drawn": "Record tests and blood",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-057",
+  "kind": "button",
+  "drawn": "Record times",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-058",
+  "kind": "button",
+  "drawn": "Refuse",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
+ },
+ {
+  "id": "13-I-059",
+  "kind": "button",
+  "drawn": "Register",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-060",
+  "kind": "button",
+  "drawn": "Release or fail",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:102",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-061",
+  "kind": "button",
+  "drawn": "Remove",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ProgrammeRow)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-062",
+  "kind": "button",
+  "drawn": "Report an incident",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-063",
+  "kind": "button",
+  "drawn": "Reschedule",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:374",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-064",
+  "kind": "button",
+  "drawn": "Reserve a sterile set",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-065",
+  "kind": "button",
+  "drawn": "Result",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:14",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-066",
+  "kind": "button",
+  "drawn": "Room name",
+  "screen": "apps/web/components/drawn-work/words13.ts:509",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-067",
+  "kind": "button",
+  "drawn": "Run this check",
+  "screen": "shared: components/notifications/NotificationWorkbench.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-068",
+  "kind": "button",
+  "drawn": "Scrub nurse",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-069",
+  "kind": "button",
+  "drawn": "Send for approval",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
+ },
+ {
+  "id": "13-I-070",
+  "kind": "button",
+  "drawn": "Send handover",
+  "screen": "apps/web/components/drawn-work/words13.ts:535",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-071",
+  "kind": "button",
+  "drawn": "Sign out",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:37",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-072",
+  "kind": "button",
+  "drawn": "Start a cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-073",
+  "kind": "button",
+  "drawn": "Take out of service",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-074",
+  "kind": "button",
+  "drawn": "Team",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:130",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-075",
+  "kind": "button",
+  "drawn": "Temperature",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-076",
+  "kind": "button",
+  "drawn": "Temperature reached (°C)",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "M14 cssd (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-077",
+  "kind": "button",
+  "drawn": "Times",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:266",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-078",
+  "kind": "button",
+  "drawn": "Update assessment",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (drawnGo to the owner screen)",
+  "status": "built",
+  "backend": "M14 intraop / anaesthesia / readiness (existing)",
+  "note": ""
+ },
+ {
+  "id": "13-I-079",
+  "kind": "button",
+  "drawn": "Write the operation record",
+  "screen": "apps/web/components/drawn-work/words13.ts:688",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-080",
+  "kind": "button",
+  "drawn": "You proposed it.",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
+ },
+ {
+  "id": "13-I-081",
+  "kind": "column",
+  "drawn": "Cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-082",
+  "kind": "column",
+  "drawn": "Patient",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:11",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-083",
+  "kind": "column",
+  "drawn": "Pieces",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:127",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-084",
+  "kind": "column",
+  "drawn": "Procedure",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:58",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-085",
+  "kind": "column",
+  "drawn": "Set",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-086",
+  "kind": "column",
+  "drawn": "Steriliser",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-087",
+  "kind": "column",
+  "drawn": "The exception is only for an emergency.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "V082 trigger: exception needs an open EMERGENCY case",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-088",
+  "kind": "field",
+  "drawn": "A second person releases a steriliser load",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-089",
+  "kind": "field",
+  "drawn": "Biological test",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-090",
+  "kind": "field",
+  "drawn": "Cases are booked into these rooms.",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ROOM heading)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-091",
+  "kind": "field",
+  "drawn": "Change waiting for a second person",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (M14SettingRows)",
+  "status": "built",
+  "backend": "M14 settings_second_person + facility_setting_proposals (V1070)",
+  "note": ""
+ },
+ {
+  "id": "13-I-092",
+  "kind": "field",
+  "drawn": "Emergency consent exception confirmed within",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_consent_exception_confirm_hours; m14_emergency_exceptions.confirm_due_at (V1072)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-093",
+  "kind": "field",
+  "drawn": "File",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-094",
+  "kind": "field",
+  "drawn": "Instrument, sponge and needle counts",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-095",
+  "kind": "field",
+  "drawn": "Lists start at",
+  "screen": "apps/web/components/drawn-work/words13.ts:299",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-096",
+  "kind": "field",
+  "drawn": "Paper",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:30",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-097",
+  "kind": "field",
+  "drawn": "Recovery and consent",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:59",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-098",
+  "kind": "field",
+  "drawn": "Recovery score needed to leave",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_recovery_score_to_leave; M14Service handover; V1072 trigger",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-099",
+  "kind": "field",
+  "drawn": "Sort",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:373",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-100",
+  "kind": "field",
+  "drawn": "Sterile shelf life",
+  "screen": "apps/web/components/drawn-work/words13.ts:586",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-101",
+  "kind": "field",
+  "drawn": "Steriliser programmes",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ProgrammeRow)",
+  "status": "built",
+  "backend": "M14 facility setting cssd_programmes",
+  "note": ""
+ },
+ {
+  "id": "13-I-102",
+  "kind": "field",
+  "drawn": "Theatre rooms",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (ROOM heading)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-103",
+  "kind": "field",
+  "drawn": "Time between two cases",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Rooms and hours)",
+  "status": "built",
+  "backend": "setting theatre_turnover_minutes; M14Service.schedule; V1072 trigger",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-104",
+  "kind": "field",
+  "drawn": "Traceability",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:191",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-105",
+  "kind": "field",
+  "drawn": "WHO surgical safety checklist",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-106",
+  "kind": "text",
+  "drawn": "1 to 500 pieces.",
+  "screen": "",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Setting cssd_set_max_pieces (default 500) checked by M14CssdService; shown on Settings > Sterilisation."
+ },
+ {
+  "id": "13-I-107",
+  "kind": "text",
+  "drawn": "30 days",
+  "screen": "",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Setting cssd_sterile_shelf_life_days (30) shown and editable on Settings > Sterilisation."
+ },
+ {
+  "id": "13-I-108",
+  "kind": "text",
+  "drawn": "A case, start to finish",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-109",
+  "kind": "text",
+  "drawn": "A cycle is already running in it.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-110",
+  "kind": "text",
+  "drawn": "A failed load",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-111",
+  "kind": "text",
+  "drawn": "A set, start to finish",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-112",
+  "kind": "text",
+  "drawn": "Accepted",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:397",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-113",
+  "kind": "text",
+  "drawn": "Add, then Enter",
+  "screen": "apps/web/components/drawn-work/words13.ts:19",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-114",
+  "kind": "text",
+  "drawn": "Added",
+  "screen": "apps/web/components/drawn-work/words13.ts:20",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-115",
+  "kind": "text",
+  "drawn": "Added during the operation",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (count form)",
+  "status": "built",
+  "backend": "intraop count_added (V1077)",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-116",
+  "kind": "text",
+  "drawn": "After",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:348",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-117",
+  "kind": "text",
+  "drawn": "Age",
+  "screen": "apps/web/components/surgery-and-theatre\\usePatientCards.ts:28",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-118",
+  "kind": "text",
+  "drawn": "Age is 0 to 130.",
+  "screen": "apps/web/components/drawn-work/words13.ts:24",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-119",
+  "kind": "text",
+  "drawn": "Airway",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-120",
+  "kind": "text",
+  "drawn": "Aldrete score (0 to 10)",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-121",
+  "kind": "text",
+  "drawn": "All",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:11",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-122",
+  "kind": "text",
+  "drawn": "All ready.",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:107",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-123",
+  "kind": "text",
+  "drawn": "Allergy",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:11",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-124",
+  "kind": "text",
+  "drawn": "Already listed.",
+  "screen": "apps/web/components/drawn-work/words13.ts:32",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-125",
+  "kind": "text",
+  "drawn": "Always on",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-126",
+  "kind": "text",
+  "drawn": "Anaesthesia assessment",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:355",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-127",
+  "kind": "text",
+  "drawn": "Anaesthesia end",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-128",
+  "kind": "text",
+  "drawn": "Anaesthesia record",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:347",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-129",
+  "kind": "text",
+  "drawn": "Anaesthesia start",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-130",
+  "kind": "text",
+  "drawn": "Anaesthetist",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-131",
+  "kind": "text",
+  "drawn": "Another person must do this.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_maker_checker_denied)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-132",
+  "kind": "text",
+  "drawn": "Another person releases.",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_second_person_required)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-133",
+  "kind": "text",
+  "drawn": "Approved: ",
+  "screen": "apps/web/components/drawn-work/words13.ts:45",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-134",
+  "kind": "text",
+  "drawn": "As listed",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:69",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-135",
+  "kind": "text",
+  "drawn": "Asked",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-136",
+  "kind": "text",
+  "drawn": "Assessment",
+  "screen": "apps/web/components/drawn-work/words13.ts:50",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-137",
+  "kind": "text",
+  "drawn": "Assistant",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-138",
+  "kind": "text",
+  "drawn": "Attach",
+  "screen": "shared: app/api/operations/proxy/[...segments]/route.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-139",
+  "kind": "text",
+  "drawn": "Attach a file",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-140",
+  "kind": "text",
+  "drawn": "Attachments",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-141",
+  "kind": "text",
+  "drawn": "Autorisation",
+  "screen": "apps/web/components/drawn-work/words13.ts:59",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "French word left in the English column of the drawing"
+ },
+ {
+  "id": "13-I-142",
+  "kind": "text",
+  "drawn": "Background",
+  "screen": "apps/web/components/drawn-work/words13.ts:61",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-143",
+  "kind": "text",
+  "drawn": "Before",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:24",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-144",
+  "kind": "text",
+  "drawn": "Biological tests (weekly)",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:165",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-145",
+  "kind": "text",
+  "drawn": "Blood loss (mL)",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-146",
+  "kind": "text",
+  "drawn": "Blood pressure",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-147",
+  "kind": "text",
+  "drawn": "Blood reserved",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-148",
+  "kind": "text",
+  "drawn": "Book a procedure",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:323",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-149",
+  "kind": "text",
+  "drawn": "Booked and not yet done",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreDrawn.tsx",
+  "status": "built",
+  "backend": "GET M14/cases",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-150",
+  "kind": "text",
+  "drawn": "Booking",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:28",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-151",
+  "kind": "text",
+  "drawn": "By",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:17",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-152",
+  "kind": "text",
+  "drawn": "By name",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:69",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-153",
+  "kind": "text",
+  "drawn": "By room and time. Emergencies first.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:322",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-154",
+  "kind": "text",
+  "drawn": "Cancel the case",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx",
+  "status": "built",
+  "backend": "cases/{id}/cancel",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-155",
+  "kind": "text",
+  "drawn": "Case states",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-156",
+  "kind": "text",
+  "drawn": "Cases",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:115",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-157",
+  "kind": "text",
+  "drawn": "Cases by room",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-158",
+  "kind": "text",
+  "drawn": "Cases today",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:95",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-159",
+  "kind": "text",
+  "drawn": "Changes to these settings",
+  "screen": "apps/web/components/drawn-work/words13.ts:107",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-160",
+  "kind": "text",
+  "drawn": "Chart over time",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-161",
+  "kind": "text",
+  "drawn": "Check the blood loss.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-162",
+  "kind": "text",
+  "drawn": "Check the values.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-163",
+  "kind": "text",
+  "drawn": "Check this value: ",
+  "screen": "apps/web/components/drawn-work/words13.ts:112",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-164",
+  "kind": "text",
+  "drawn": "Chemical indicator",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:100",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-165",
+  "kind": "text",
+  "drawn": "Choose a file.",
+  "screen": "shared: components/drawn-support/register/text.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-166",
+  "kind": "text",
+  "drawn": "Choose at least one packed set.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (start-cycle form)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-167",
+  "kind": "text",
+  "drawn": "Choose what you receive. Changes apply at once.",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-168",
+  "kind": "text",
+  "drawn": "Chosen at installation; a change needs a second person.",
+  "screen": "apps/web/components/drawn-work/words13.ts:118",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "superseded by the settings_second_person setting (off by default); the panel intro says it"
+ },
+ {
+  "id": "13-I-169",
+  "kind": "text",
+  "drawn": "Circulating nurse",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-170",
+  "kind": "text",
+  "drawn": "Closing count",
+  "screen": "apps/web/components/drawn-work/words13.ts:128",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-171",
+  "kind": "text",
+  "drawn": "Closure",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-172",
+  "kind": "text",
+  "drawn": "Common tasks",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-173",
+  "kind": "text",
+  "drawn": "Complete check",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (checklist)",
+  "status": "built",
+  "backend": "checklist",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-174",
+  "kind": "text",
+  "drawn": "Completed",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-175",
+  "kind": "text",
+  "drawn": "Condition",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (return form)",
+  "status": "built",
+  "backend": "set_events.return_condition (V1077)",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-176",
+  "kind": "text",
+  "drawn": "Confirm",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:84",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-177",
+  "kind": "text",
+  "drawn": "Confirm it is clean and dry.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-178",
+  "kind": "text",
+  "drawn": "Confirm the allergy check.",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-179",
+  "kind": "text",
+  "drawn": "Confirm the consent exception",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/exception-approvals with note",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-180",
+  "kind": "text",
+  "drawn": "Confirmed",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:505",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-181",
+  "kind": "text",
+  "drawn": "Confirmed afterwards",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "approved_at, confirmedLate",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-182",
+  "kind": "text",
+  "drawn": "Consent",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:55",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-183",
+  "kind": "text",
+  "drawn": "Consent form",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:355",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-184",
+  "kind": "text",
+  "drawn": "Consumables asked from the stock office.",
+  "screen": "apps/web/components/drawn-work/words13.ts:149",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-185",
+  "kind": "text",
+  "drawn": "Correct",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:56",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-186",
+  "kind": "text",
+  "drawn": "Count before incision",
+  "screen": "apps/web/components/drawn-work/words13.ts:155",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-187",
+  "kind": "text",
+  "drawn": "Count sheet",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:348",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-188",
+  "kind": "text",
+  "drawn": "Counted",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (count form)",
+  "status": "built",
+  "backend": "intraop COUNT",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-189",
+  "kind": "text",
+  "drawn": "Counted at closing",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-190",
+  "kind": "text",
+  "drawn": "Counts",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:49",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-191",
+  "kind": "text",
+  "drawn": "Cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-192",
+  "kind": "text",
+  "drawn": "Cycle ",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-193",
+  "kind": "text",
+  "drawn": "Cycle results",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-194",
+  "kind": "text",
+  "drawn": "Cycles",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:39",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-195",
+  "kind": "text",
+  "drawn": "Daily",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-196",
+  "kind": "text",
+  "drawn": "Daily test",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-197",
+  "kind": "text",
+  "drawn": "Daily test before use; maintenance on date.",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:157",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-198",
+  "kind": "text",
+  "drawn": "Date",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:17",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-199",
+  "kind": "text",
+  "drawn": "Day",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:12",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-200",
+  "kind": "text",
+  "drawn": "Decision",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:102",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-201",
+  "kind": "text",
+  "drawn": "Destination",
+  "screen": "apps/web/components/drawn-work/words13.ts:178",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-202",
+  "kind": "text",
+  "drawn": "Detail",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:18",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-203",
+  "kind": "text",
+  "drawn": "Details",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:18",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-204",
+  "kind": "text",
+  "drawn": "Do the previous check first.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-205",
+  "kind": "text",
+  "drawn": "Do today’s test first.",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_daily_test_missing)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-206",
+  "kind": "text",
+  "drawn": "Documents",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:34",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-207",
+  "kind": "text",
+  "drawn": "Documents first, then figures.",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:81",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-208",
+  "kind": "text",
+  "drawn": "Dose and route",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-209",
+  "kind": "text",
+  "drawn": "Each register by state, with a printed copy.",
+  "screen": "apps/web/components/drawn-work/words13.ts:195",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-210",
+  "kind": "text",
+  "drawn": "Each set from use back to sterile, traced to the patient.",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:130",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-211",
+  "kind": "text",
+  "drawn": "Emergency consent exception confirmed within",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Recovery and consent)",
+  "status": "built",
+  "backend": "setting theatre_consent_exception_confirm_hours; m14_emergency_exceptions.confirm_due_at (V1072)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-212",
+  "kind": "text",
+  "drawn": "Entries are only added. A correction is a new entry.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:389",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-213",
+  "kind": "text",
+  "drawn": "Entry",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:18",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-214",
+  "kind": "text",
+  "drawn": "Event",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:16",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-215",
+  "kind": "text",
+  "drawn": "Every point must be confirmed aloud.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-216",
+  "kind": "text",
+  "drawn": "Every point must be confirmed.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts",
+  "status": "built",
+  "backend": "existing checklist gates",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-217",
+  "kind": "text",
+  "drawn": "Exception",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:62",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-218",
+  "kind": "text",
+  "drawn": "Fail the load",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (Release or fail form)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-219",
+  "kind": "text",
+  "drawn": "Fasting confirmed",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-220",
+  "kind": "text",
+  "drawn": "Female",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-221",
+  "kind": "text",
+  "drawn": "File",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-222",
+  "kind": "text",
+  "drawn": "File downloaded",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-223",
+  "kind": "text",
+  "drawn": "Fill in: ",
+  "screen": "apps/web/components/drawn-work/DrawnKit.tsx (FormDialog required-field message, used by every theatre form)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-224",
+  "kind": "text",
+  "drawn": "Findings",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-225",
+  "kind": "text",
+  "drawn": "Findings and steps",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-226",
+  "kind": "text",
+  "drawn": "Given by",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-227",
+  "kind": "text",
+  "drawn": "Handed over",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-228",
+  "kind": "text",
+  "drawn": "Handover (SBAR)",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:397",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-229",
+  "kind": "text",
+  "drawn": "Heart rate",
+  "screen": "M14 config MONITORING_FIELD labels (label(\"MONITORING_FIELD\",code)) in the anaesthesia and recovery tables",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-230",
+  "kind": "text",
+  "drawn": "Help",
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
+ },
+ {
+  "id": "13-I-231",
+  "kind": "text",
+  "drawn": "History",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-232",
+  "kind": "text",
+  "drawn": "History (added to, never edited)",
+  "screen": "apps/web/components/drawn-work/words13.ts:251",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-233",
+  "kind": "text",
+  "drawn": "Holding time (min)",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (end of cycle, values card)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-234",
+  "kind": "text",
+  "drawn": "Holding time (minutes)",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:100",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-235",
+  "kind": "text",
+  "drawn": "How this workspace works.",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-236",
+  "kind": "text",
+  "drawn": "I have checked the allergy",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-237",
+  "kind": "text",
+  "drawn": "Implant",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-238",
+  "kind": "text",
+  "drawn": "In recovery",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:32",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-239",
+  "kind": "text",
+  "drawn": "Incidents on this case",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-240",
+  "kind": "text",
+  "drawn": "Incision",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-241",
+  "kind": "text",
+  "drawn": "Indicator placed inside",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-242",
+  "kind": "text",
+  "drawn": "Instrument sets",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-243",
+  "kind": "text",
+  "drawn": "Item",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:28",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-244",
+  "kind": "text",
+  "drawn": "Items",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:28",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-245",
+  "kind": "text",
+  "drawn": "Jewellery, dentures and nail polish removed",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-246",
+  "kind": "text",
+  "drawn": "Kind",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-247",
+  "kind": "text",
+  "drawn": "Last cycle",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-248",
+  "kind": "text",
+  "drawn": "Last food",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-249",
+  "kind": "text",
+  "drawn": "Latest activity",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-250",
+  "kind": "text",
+  "drawn": "Load",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:29",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-251",
+  "kind": "text",
+  "drawn": "Loading…",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:29",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-252",
+  "kind": "text",
+  "drawn": "Lot or serial number",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-253",
+  "kind": "text",
+  "drawn": "Machine",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:14",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-254",
+  "kind": "text",
+  "drawn": "Machines",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:20",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-255",
+  "kind": "text",
+  "drawn": "Maintenance due",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:95",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-256",
+  "kind": "text",
+  "drawn": "Male",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-257",
+  "kind": "text",
+  "drawn": "Medicine or fluid given",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-258",
+  "kind": "text",
+  "drawn": "Menu",
+  "screen": "shared: app/workforce/clinical/[screenId]/page.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-259",
+  "kind": "text",
+  "drawn": "Message",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-260",
+  "kind": "text",
+  "drawn": "Messages you can turn off",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-261",
+  "kind": "text",
+  "drawn": "Method",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-262",
+  "kind": "text",
+  "drawn": "Missing",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:30",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-263",
+  "kind": "text",
+  "drawn": "Missing before theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-264",
+  "kind": "text",
+  "drawn": "More registers",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreRegisters.tsx",
+  "status": "built",
+  "backend": "registers",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-265",
+  "kind": "text",
+  "drawn": "My work",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-266",
+  "kind": "text",
+  "drawn": "Name",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-267",
+  "kind": "text",
+  "drawn": "New",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:269",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-268",
+  "kind": "text",
+  "drawn": "Next action",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-269",
+  "kind": "text",
+  "drawn": "Next case",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-270",
+  "kind": "text",
+  "drawn": "Next item",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-271",
+  "kind": "text",
+  "drawn": "No",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:31",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-272",
+  "kind": "text",
+  "drawn": "No action for your job now.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:375",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-273",
+  "kind": "text",
+  "drawn": "No consent yet.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Readiness tab, Consent)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-274",
+  "kind": "text",
+  "drawn": "No cycle.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-275",
+  "kind": "text",
+  "drawn": "No entry yet.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:389",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-276",
+  "kind": "text",
+  "drawn": "No file.",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-277",
+  "kind": "text",
+  "drawn": "No notification.",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-278",
+  "kind": "text",
+  "drawn": "No observation yet.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:396",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-279",
+  "kind": "text",
+  "drawn": "No unsaved change",
+  "screen": "apps/web/components/drawn-work/words13.ts:351",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock counter text; the panel says 'Change something first.'"
+ },
+ {
+  "id": "13-I-280",
+  "kind": "text",
+  "drawn": "None.",
+  "screen": "apps/web/components/drawn-work/words13.ts:353",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-281",
+  "kind": "text",
+  "drawn": "Not allowed",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-282",
+  "kind": "text",
+  "drawn": "Not assessed.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-283",
+  "kind": "text",
+  "drawn": "Not counted",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:391",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-284",
+  "kind": "text",
+  "drawn": "Not done",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:161",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-285",
+  "kind": "text",
+  "drawn": "Not more than asked.",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-286",
+  "kind": "text",
+  "drawn": "Not ready",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:32",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-287",
+  "kind": "text",
+  "drawn": "Not sent.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:397",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-288",
+  "kind": "text",
+  "drawn": "Not written.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:393",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-289",
+  "kind": "text",
+  "drawn": "Note",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:13",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-290",
+  "kind": "text",
+  "drawn": "Nothing found.",
+  "screen": "apps/web/components/drawn-work/words13.ts:365",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-291",
+  "kind": "text",
+  "drawn": "Nothing here.",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:31",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-292",
+  "kind": "text",
+  "drawn": "Nothing recorded.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (MedicationCard)",
+  "status": "built",
+  "backend": "M14 medications (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-293",
+  "kind": "text",
+  "drawn": "Nothing to export.",
+  "screen": "apps/web/components/drawn-work/words13.ts:369",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-294",
+  "kind": "text",
+  "drawn": "Nothing to print.",
+  "screen": "apps/web/components/drawn-work/words13.ts:370",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-295",
+  "kind": "text",
+  "drawn": "Nothing waiting.",
+  "screen": "shared: components/app-shell/FallbackRoleWidgets.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-296",
+  "kind": "text",
+  "drawn": "Nothing was changed.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:22",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-297",
+  "kind": "text",
+  "drawn": "Nothing yet.",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:75",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-298",
+  "kind": "text",
+  "drawn": "Notification settings",
+  "screen": "shared M37 notifications / G-S11 help (role-nav R20,R21,R22,R22R,R22S)",
+  "status": "built",
+  "backend": "M37",
+  "note": ""
+ },
+ {
+  "id": "13-I-299",
+  "kind": "text",
+  "drawn": "Notifications",
+  "screen": "shared: app/workforce/blood-bank/[screen]/page.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-300",
+  "kind": "text",
+  "drawn": "Number",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:12",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-301",
+  "kind": "text",
+  "drawn": "Number of pieces",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:75",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-302",
+  "kind": "text",
+  "drawn": "Off",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-303",
+  "kind": "text",
+  "drawn": "On",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:14",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-304",
+  "kind": "text",
+  "drawn": "Open",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-305",
+  "kind": "text",
+  "drawn": "Open 24 hours",
+  "screen": "apps/web/components/drawn-work/words13.ts:386",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-306",
+  "kind": "text",
+  "drawn": "Open the cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:134",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-307",
+  "kind": "text",
+  "drawn": "Operation record",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-308",
+  "kind": "text",
+  "drawn": "Operation record missing.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-309",
+  "kind": "text",
+  "drawn": "Operation register",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-310",
+  "kind": "text",
+  "drawn": "Operative summary",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:354",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-311",
+  "kind": "text",
+  "drawn": "Orders after the operation",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-312",
+  "kind": "text",
+  "drawn": "Overdue",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-313",
+  "kind": "text",
+  "drawn": "Packs dry and intact",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-314",
+  "kind": "text",
+  "drawn": "Passed today",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-315",
+  "kind": "text",
+  "drawn": "Patient",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:11",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-316",
+  "kind": "text",
+  "drawn": "Patient name",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-317",
+  "kind": "text",
+  "drawn": "Patients who received a set from this load",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:211",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-318",
+  "kind": "text",
+  "drawn": "Place the indicator.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-319",
+  "kind": "text",
+  "drawn": "Plan",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:46",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-320",
+  "kind": "text",
+  "drawn": "Planned anaesthesia",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-321",
+  "kind": "text",
+  "drawn": "Pressure (bar)",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-322",
+  "kind": "text",
+  "drawn": "Preview only: the file is not stored.",
+  "screen": "shared: components/drawn-support/register/text.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-323",
+  "kind": "text",
+  "drawn": "Print for this case",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:399",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-324",
+  "kind": "text",
+  "drawn": "Priority",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:377",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-325",
+  "kind": "text",
+  "drawn": "Procedure",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:58",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-326",
+  "kind": "text",
+  "drawn": "Procedure done",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (OperativeNoteCard)",
+  "status": "built",
+  "backend": "M14 operative-notes (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-327",
+  "kind": "text",
+  "drawn": "Procedure, side, surgeon, room, time and priority.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:323",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-328",
+  "kind": "text",
+  "drawn": "Procedures",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:58",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-329",
+  "kind": "text",
+  "drawn": "Programme",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:15",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-330",
+  "kind": "text",
+  "drawn": "Pulse, blood pressure and oxygen over time",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-331",
+  "kind": "text",
+  "drawn": "Read",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-332",
+  "kind": "text",
+  "drawn": "Readiness before theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:324",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-333",
+  "kind": "text",
+  "drawn": "Readiness check",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Readiness tab)",
+  "status": "built",
+  "backend": "readiness reviews",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-334",
+  "kind": "text",
+  "drawn": "Readings",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:325",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-335",
+  "kind": "text",
+  "drawn": "Ready",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:32",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-336",
+  "kind": "text",
+  "drawn": "Ready for theatre",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:32",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-337",
+  "kind": "text",
+  "drawn": "Reason",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:18",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-338",
+  "kind": "text",
+  "drawn": "Reason for the change",
+  "screen": "apps/web/components/drawn-work/words13.ts:451",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-339",
+  "kind": "text",
+  "drawn": "Reason for the correction",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:60",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-340",
+  "kind": "text",
+  "drawn": "Reason or note",
+  "screen": "apps/web/components/drawn-work/words13.ts:453",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-341",
+  "kind": "text",
+  "drawn": "Recall",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:30",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-342",
+  "kind": "text",
+  "drawn": "Receive, clean, pack, sterilise, check, release, issue.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreHelp.tsx",
+  "status": "built",
+  "backend": "static help",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-343",
+  "kind": "text",
+  "drawn": "Received",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-344",
+  "kind": "text",
+  "drawn": "Receiver",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:47",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-345",
+  "kind": "text",
+  "drawn": "Recommendation",
+  "screen": "apps/web/components/drawn-work/words13.ts:463",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-346",
+  "kind": "text",
+  "drawn": "Record number",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-347",
+  "kind": "text",
+  "drawn": "Recorded at each step",
+  "screen": "apps/web/components/drawn-work/words13.ts:471",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-348",
+  "kind": "text",
+  "drawn": "Recovery",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:59",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-349",
+  "kind": "text",
+  "drawn": "Recovery and handover",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:326",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-350",
+  "kind": "text",
+  "drawn": "Recovery handover",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:349",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-351",
+  "kind": "text",
+  "drawn": "Recovery observation",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:396",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-352",
+  "kind": "text",
+  "drawn": "Recovery observations",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:396",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-353",
+  "kind": "text",
+  "drawn": "Recovery score to leave (sample)",
+  "screen": "apps/web/components/drawn-work/words13.ts:479",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "drawing sample marker; real values come from the M14 settings"
+ },
+ {
+  "id": "13-I-354",
+  "kind": "text",
+  "drawn": "Reference",
+  "screen": "apps/web/components/drawn-work/words13.ts:480",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-355",
+  "kind": "text",
+  "drawn": "Refused a change by ",
+  "screen": "apps/web/components/drawn-work/words13.ts:483",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-356",
+  "kind": "text",
+  "drawn": "Registers and reports",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-357",
+  "kind": "text",
+  "drawn": "Release",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:29",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-358",
+  "kind": "text",
+  "drawn": "Released by",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (cycle card)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-359",
+  "kind": "text",
+  "drawn": "Reports",
+  "screen": "shared: app/workforce/blood-bank/[screen]/page.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-360",
+  "kind": "text",
+  "drawn": "Reschedule",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:374",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-361",
+  "kind": "text",
+  "drawn": "Reserve a sterile set",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-362",
+  "kind": "text",
+  "drawn": "Result",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:14",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-363",
+  "kind": "text",
+  "drawn": "Results seen",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (AssessmentCard)",
+  "status": "built",
+  "backend": "M14 preop-assessments (V1076)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-364",
+  "kind": "text",
+  "drawn": "Return to service",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:89",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-365",
+  "kind": "text",
+  "drawn": "Room",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:57",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-366",
+  "kind": "text",
+  "drawn": "Room and time",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:377",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-367",
+  "kind": "text",
+  "drawn": "Rooms",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:57",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-368",
+  "kind": "text",
+  "drawn": "Rooms and hours",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:57",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-369",
+  "kind": "text",
+  "drawn": "Rule",
+  "screen": "apps/web/components/drawn-work/words13.ts:513",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-370",
+  "kind": "text",
+  "drawn": "Rules",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Sterilisation, safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-371",
+  "kind": "text",
+  "drawn": "Safety rules",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:61",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-372",
+  "kind": "text",
+  "drawn": "Sample values.",
+  "screen": "apps/web/components/drawn-work/words13.ts:520",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "drawing sample marker; real values come from the M14 settings"
+ },
+ {
+  "id": "13-I-373",
+  "kind": "text",
+  "drawn": "Save",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:34",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-374",
+  "kind": "text",
+  "drawn": "Save changes",
+  "screen": "apps/web/components/drawn-work/words13.ts:522",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-375",
+  "kind": "text",
+  "drawn": "Saved",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:30",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-376",
+  "kind": "text",
+  "drawn": "Say which piece.",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (return form)",
+  "status": "built",
+  "backend": "m14_cssd_say_which_piece",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-377",
+  "kind": "text",
+  "drawn": "Say why you are changing it.",
+  "screen": "apps/web/components/drawn-work/words13.ts:525",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-378",
+  "kind": "text",
+  "drawn": "Score 9 or more is needed (sample rule).",
+  "screen": "apps/web/components/drawn-work/words13.ts:526",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "drawing sample marker; real values come from the M14 settings"
+ },
+ {
+  "id": "13-I-379",
+  "kind": "text",
+  "drawn": "Scrub and circulating are two people.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Name the team form)",
+  "status": "built",
+  "backend": "M14Service.requireTwoNurses + V1073 trigger",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-380",
+  "kind": "text",
+  "drawn": "Scrub nurse",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (team role list)",
+  "status": "built",
+  "backend": "setting theatre_team_roles (V1073)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-381",
+  "kind": "text",
+  "drawn": "Search",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:92",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-382",
+  "kind": "text",
+  "drawn": "Search this list",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:69",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-383",
+  "kind": "text",
+  "drawn": "Send",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-384",
+  "kind": "text",
+  "drawn": "Set",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-385",
+  "kind": "text",
+  "drawn": "Sets",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:18",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-386",
+  "kind": "text",
+  "drawn": "Sets by stage",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:62",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-387",
+  "kind": "text",
+  "drawn": "Settings",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-388",
+  "kind": "text",
+  "drawn": "Settings sections",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:112",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-389",
+  "kind": "text",
+  "drawn": "Sex",
+  "screen": "patientLabel()/usePatientCards (patient identity card, sex from the patient record)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-390",
+  "kind": "text",
+  "drawn": "Shown in your notifications.",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-391",
+  "kind": "text",
+  "drawn": "Side",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:52",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-392",
+  "kind": "text",
+  "drawn": "Sign",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:44",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-393",
+  "kind": "text",
+  "drawn": "Sign in with your staff ID and PIN.",
+  "screen": "shared: components/drawn-work/words14.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-394",
+  "kind": "text",
+  "drawn": "Sign out is not done.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_gate_sign_out_not_complete)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-395",
+  "kind": "text",
+  "drawn": "Sign record",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx",
+  "status": "built",
+  "backend": "POST operative-notes/{id}/sign (V1077)",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-396",
+  "kind": "text",
+  "drawn": "Site marked or not applicable",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-397",
+  "kind": "text",
+  "drawn": "Solid: pulse. Long dashes: systolic pressure. Dots: oxygen.",
+  "screen": "apps/web/components/surgery-and-theatre/PeriopCards.tsx (VitalsChart)",
+  "status": "built",
+  "backend": "anaesthesia RECORD readings",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-398",
+  "kind": "text",
+  "drawn": "Specimen",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-399",
+  "kind": "text",
+  "drawn": "Specimen labels",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:355",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-400",
+  "kind": "text",
+  "drawn": "Specimens and implants",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-401",
+  "kind": "text",
+  "drawn": "Start",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:16",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-402",
+  "kind": "text",
+  "drawn": "Start a cycle",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:4",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-403",
+  "kind": "text",
+  "drawn": "Started by",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (cycle card)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-404",
+  "kind": "text",
+  "drawn": "State",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:9",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-405",
+  "kind": "text",
+  "drawn": "State now",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:210",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-406",
+  "kind": "text",
+  "drawn": "Sterile and ready",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:64",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-407",
+  "kind": "text",
+  "drawn": "Sterile set reserved",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (summary missing list)",
+  "status": "built",
+  "backend": "cases/{id}/sets",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-408",
+  "kind": "text",
+  "drawn": "Sterile sets",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-409",
+  "kind": "text",
+  "drawn": "Sterile shelf life (sample)",
+  "screen": "apps/web/components/drawn-work/words13.ts:587",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "drawing sample marker; real values come from the M14 settings"
+ },
+ {
+  "id": "13-I-410",
+  "kind": "text",
+  "drawn": "Sterile until",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:127",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-411",
+  "kind": "text",
+  "drawn": "Sterilisation",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:60",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-412",
+  "kind": "text",
+  "drawn": "Sterilisation register",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreRegisters.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-413",
+  "kind": "text",
+  "drawn": "Steriliser",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-414",
+  "kind": "text",
+  "drawn": "Steriliser cycles",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:2",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-415",
+  "kind": "text",
+  "drawn": "Sterilisers",
+  "screen": "apps/web/components/surgery-and-theatre\\theatre-routes.ts:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-416",
+  "kind": "text",
+  "drawn": "Sterility has expired.",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_set_not_sterile)",
+  "status": "built",
+  "backend": "m14_cssd_set_expired (V1071 split)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-417",
+  "kind": "text",
+  "drawn": "Stock requests",
+  "screen": "shared: app/workforce/clinical/[screenId]/page.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-418",
+  "kind": "text",
+  "drawn": "Submit booking",
+  "screen": "apps/web/components/drawn-work/words13.ts:598",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "Wired 19 Dec (drawn word on the theatre screen)."
+ },
+ {
+  "id": "13-I-419",
+  "kind": "text",
+  "drawn": "Surgeon",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:47",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-420",
+  "kind": "text",
+  "drawn": "Team",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:130",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-421",
+  "kind": "text",
+  "drawn": "Temperature (°C)",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx (values card)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-422",
+  "kind": "text",
+  "drawn": "Test",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:14",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-423",
+  "kind": "text",
+  "drawn": "Tests",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:21",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-424",
+  "kind": "text",
+  "drawn": "Tests and blood",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:386",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-425",
+  "kind": "text",
+  "drawn": "The count does not match the set list: ",
+  "screen": "apps/web/components/surgery-and-theatre/TheatreCssd.tsx",
+  "status": "built",
+  "backend": "cssd advance step details / cycle start (V1075)",
+  "note": "built 2026-12-19 round 3d"
+ },
+ {
+  "id": "13-I-426",
+  "kind": "text",
+  "drawn": "The counts are missing or wrong.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_counts_incomplete)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "built 2026-12-19 round 3c"
+ },
+ {
+  "id": "13-I-427",
+  "kind": "text",
+  "drawn": "The date is past.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (schedule)",
+  "status": "built",
+  "backend": "client check; planned cases only",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-428",
+  "kind": "text",
+  "drawn": "The patient is not ready.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (checklist)",
+  "status": "built",
+  "backend": "V082 phase state",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-429",
+  "kind": "text",
+  "drawn": "The room is taken at that time.",
+  "screen": "apps/web/lib/surgery-and-theatre/theatre-workflow.ts (e_m14_room_turnover_conflict)",
+  "status": "built",
+  "backend": "m14_room_turnover_conflict",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-430",
+  "kind": "text",
+  "drawn": "The system refuses two cases in one room at the same time.",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:460",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-431",
+  "kind": "text",
+  "drawn": "Theatre list",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:92",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-432",
+  "kind": "text",
+  "drawn": "Theatre schedule",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:322",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-433",
+  "kind": "text",
+  "drawn": "Theatre settings",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:99",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-434",
+  "kind": "text",
+  "drawn": "These cannot be switched off.",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (Sterilisation, safety rules)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-435",
+  "kind": "text",
+  "drawn": "This load cannot be released: fail it.",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_indicator_failed)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-436",
+  "kind": "text",
+  "drawn": "This machine is out of service.",
+  "screen": "apps/web/components/surgery-and-theatre/cssd-data.ts (cssdError m14_cssd_steriliser_out_of_service)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "wired 2026-12-19 word pass"
+ },
+ {
+  "id": "13-I-437",
+  "kind": "text",
+  "drawn": "This will be recorded.",
+  "screen": "apps/web/components/drawn-work/words13.ts:629",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-438",
+  "kind": "text",
+  "drawn": "Tick the confirmation.",
+  "screen": "apps/web/components/drawn-work/words13.ts:631",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-439",
+  "kind": "text",
+  "drawn": "Time",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:10",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-440",
+  "kind": "text",
+  "drawn": "Times",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:266",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-441",
+  "kind": "text",
+  "drawn": "Times must be in order.",
+  "screen": "apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx (CaseTimesCard)",
+  "status": "built",
+  "backend": "M14 cases/{id}/times (V1069)",
+  "note": ""
+ },
+ {
+  "id": "13-I-442",
+  "kind": "text",
+  "drawn": "To",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:17",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-443",
+  "kind": "text",
+  "drawn": "To be confirmed",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "confirm_due_at",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-444",
+  "kind": "text",
+  "drawn": "To clean",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:63",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-445",
+  "kind": "text",
+  "drawn": "To confirm",
+  "screen": "stateLabel(state) in lib/clinical/server-message (case and cycle states)",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-446",
+  "kind": "text",
+  "drawn": "To pack",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:63",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-447",
+  "kind": "text",
+  "drawn": "To sterilise",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:64",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-448",
+  "kind": "text",
+  "drawn": "Today’s theatre list",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:101",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-449",
+  "kind": "text",
+  "drawn": "Trace",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseSterileSets.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-450",
+  "kind": "text",
+  "drawn": "Urgent",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:103",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-451",
+  "kind": "text",
+  "drawn": "Urgent messages",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-452",
+  "kind": "text",
+  "drawn": "Urgent ones cannot be turned off.",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-453",
+  "kind": "text",
+  "drawn": "Urgent: cannot be turned off.",
+  "screen": "shared: components/dashboards/dw/dw-inbox.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-454",
+  "kind": "text",
+  "drawn": "Used for",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:193",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-455",
+  "kind": "text",
+  "drawn": "Usual duration, used to find room clashes.",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (procedure form hint)",
+  "status": "built",
+  "backend": "m14_config_entries.usual_minutes (V1072)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-456",
+  "kind": "text",
+  "drawn": "Usual minutes",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (procedure entries) + M14Workbench booking end",
+  "status": "built",
+  "backend": "m14_config_entries.usual_minutes (V1072)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-457",
+  "kind": "text",
+  "drawn": "Values and indicators",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:206",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-458",
+  "kind": "text",
+  "drawn": "Verification code",
+  "screen": "shared: app/ui/catalog/identity-contracts.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-459",
+  "kind": "text",
+  "drawn": "Visibly clean and dry",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-460",
+  "kind": "text",
+  "drawn": "WHO checklist",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:34",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-461",
+  "kind": "text",
+  "drawn": "WRONG",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:348",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-462",
+  "kind": "text",
+  "drawn": "Waiting",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:177",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-463",
+  "kind": "text",
+  "drawn": "Waiting by area",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-464",
+  "kind": "text",
+  "drawn": "Waiting for me",
+  "screen": "shared: app/workforce/hr/waiting/page.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-465",
+  "kind": "text",
+  "drawn": "Ward readiness check",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (summary missing list)",
+  "status": "built",
+  "backend": "readiness reviews",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-466",
+  "kind": "text",
+  "drawn": "Week",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:33",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-467",
+  "kind": "text",
+  "drawn": "Weekly",
+  "screen": "apps/web/components/drawn-work/words13.ts:194",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-468",
+  "kind": "text",
+  "drawn": "Welcome back,",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreHome.tsx:45",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-469",
+  "kind": "text",
+  "drawn": "What",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-470",
+  "kind": "text",
+  "drawn": "What and from where",
+  "screen": "apps/web/components/drawn-work/words13.ts:675",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-471",
+  "kind": "text",
+  "drawn": "What happened and what was done",
+  "screen": "apps/web/components/surgery-and-theatre\\CaseIncidentsImplants.tsx:3",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-472",
+  "kind": "text",
+  "drawn": "What was explained, or why the exception",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exception)",
+  "status": "built",
+  "backend": "exceptions rationale",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-473",
+  "kind": "text",
+  "drawn": "What was found or repaired",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreCssd.tsx:89",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-474",
+  "kind": "text",
+  "drawn": "When",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:468",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-475",
+  "kind": "text",
+  "drawn": "Where",
+  "screen": "apps/web/components/drawn-work/words13.ts:680",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-476",
+  "kind": "text",
+  "drawn": "Whole numbers only.",
+  "screen": "apps/web/components/surgery-and-theatre/M14ConfigPanel.tsx (usual minutes check)",
+  "status": "built",
+  "backend": "client check; service invalid_usual_minutes",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-477",
+  "kind": "text",
+  "drawn": "Whole quantities above zero.",
+  "screen": "apps/web/components/drawn-work/words13.ts:685",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-478",
+  "kind": "text",
+  "drawn": "Work waiting",
+  "screen": "shared: components/dashboards/cashier/FinanceHome.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-479",
+  "kind": "text",
+  "drawn": "Wristband matches the record",
+  "screen": "M14 config CHECKLIST_ITEM labels (label(\"CHECKLIST_ITEM\",code)); the drawn items are sample checklist entries a hospital configures",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "computed key"
+ },
+ {
+  "id": "13-I-480",
+  "kind": "text",
+  "drawn": "Write the pressure as 120/80.",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (anaesthesia reading)",
+  "status": "built",
+  "backend": "client check",
+  "note": "built 2026-12-19 round 3e"
+ },
+ {
+  "id": "13-I-481",
+  "kind": "text",
+  "drawn": "Yes",
+  "screen": "apps/web/components/drawn-work/words13.ts:694",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-482",
+  "kind": "text",
+  "drawn": "You are offline",
+  "screen": "shared: components/allergies/allergy-i18n.ts",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-483",
+  "kind": "text",
+  "drawn": "You are signed out",
+  "screen": "shared: app/workforce/clinical/SharedOps001Workspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-484",
+  "kind": "text",
+  "drawn": "You can read these settings. Your job cannot change them.",
+  "screen": "shared: components/dashboards/triage/emergency/EdScreens.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-485",
+  "kind": "text",
+  "drawn": "Your confirmation",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (emergency exceptions)",
+  "status": "built",
+  "backend": "m14_emergency_exceptions.approval_note (V1072)",
+  "note": "built 2026-12-19 round 3b"
+ },
+ {
+  "id": "13-I-486",
+  "kind": "text",
+  "drawn": "Your job cannot open this page.",
+  "screen": "shared: components/analytics/director/DirectorWorkspace.tsx",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "shared screen or kit reached from the theatre sidebar (M37, G-S11, M22, app shell)"
+ },
+ {
+  "id": "13-I-487",
+  "kind": "text",
+  "drawn": "Zero or more.",
+  "screen": "apps/web/components/drawn-work/words13.ts:701",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock-up behaviour: the real screen uses its own kit message, shared page or setting for this"
+ },
+ {
+  "id": "13-I-488",
+  "kind": "text",
+  "drawn": "by ",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:54",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-489",
+  "kind": "text",
+  "drawn": "days",
+  "screen": "apps/web/components/surgery-and-theatre\\TheatreDrawn.tsx:132",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-490",
+  "kind": "text",
+  "drawn": "hours",
+  "screen": "apps/web/components/surgery-and-theatre\\M14ConfigPanel.tsx:57",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-491",
+  "kind": "text",
+  "drawn": "pieces",
+  "screen": "apps/web/components/surgery-and-theatre\\cssd-data.ts:10",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-I-492",
+  "kind": "text",
+  "drawn": "unsaved change(s)",
+  "screen": "apps/web/components/drawn-work/words13.ts:649",
+  "status": "dead",
+  "backend": "M14 (gated, Issue #71)",
+  "note": "mock counter text; the panel says 'Unsaved changes'"
+ },
+ {
+  "id": "13-I-493",
+  "kind": "text",
+  "drawn": "years",
+  "screen": "apps/web/components/surgery-and-theatre\\M14Workbench.tsx:50",
+  "status": "built",
+  "backend": "M14 (gated, Issue #71)",
+  "note": ""
+ },
+ {
+  "id": "13-W-CONSENT",
+  "kind": "workflow",
+  "drawn": "Record consent (surgeon) → consent proof used by readiness",
+  "screen": "apps/web/components/surgery-and-theatre/M14Workbench.tsx (Record consent form)",
+  "status": "built",
+  "backend": "POST M14/cases/{id}/consent (V781, setting m14_consent_valid_days)",
+  "note": "Emergency without consent keeps the existing exception with a second person."
+ }
+]

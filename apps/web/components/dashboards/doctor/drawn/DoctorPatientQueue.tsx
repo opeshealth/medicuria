@@ -15,7 +15,8 @@ import {BarChart3,ClipboardPlus,PieChart,TriangleAlert,User,Users} from "lucide-
 import {ConsultationQueue,type QueueRead} from "../../../triage/ConsultationQueue";
 import {queueAcuity} from "../../../../lib/dashboards/doctor.mjs";
 import {patientLabel} from "../../../shared-pickers/pickers";
-import {QUEUE_API} from "../../../../lib/consultation/queue-client";
+import {QUEUE_API,postQueueAction} from "../../../../lib/consultation/queue-client";
+import {queueCommand,sendQueueCommand,type QueueCommand} from "../../../../lib/consultation/queue-commands.mjs";
 import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs";
 import {showTime} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
@@ -31,10 +32,10 @@ import {ArrowRight,ClipboardList,MoreHorizontal,UserRoundX,ArrowRightLeft} from 
 const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
   noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting",more:"More",triageSummary:"View triage summary",handTo:"Hand over to a colleague",dna:"Mark as did not attend",
-  triageNc:"Open the patient from the queue list to read the triage answers.",dnaNc:"Not connected: no queue command records a did-not-attend yet."},
+  triageNc:"Open the patient from the queue list to read the triage answers.",dnaNc:"Choose the patient in the Queue and handover list to mark them as not attended.",dnaReason:"Did not attend",dnaDone:"Recorded: the patient has left the queue as did not attend.",dnaStale:"The ticket changed. The list was read again; try once more.",dnaNo:"Not recorded. Only the clinician at this point or the queue manager can do this.",dnaLost:"No answer from the service. Press again to send the same request."},
  fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Avec le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
   noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente",more:"Plus",triageSummary:"Voir le tri",handTo:"Transférer à un collègue",dna:"Marquer absent",
-  triageNc:"Ouvrez le patient depuis la liste de la file pour lire les réponses du tri.",dnaNc:"Pas encore relié : aucune commande de file n’enregistre encore une absence."},
+  triageNc:"Ouvrez le patient depuis la liste de la file pour lire les réponses du tri.",dnaNc:"Choisissez le patient dans la liste File et transmission pour le marquer absent.",dnaReason:"Absent à l’appel",dnaDone:"Enregistré : le patient a quitté la file comme absent.",dnaStale:"Le ticket a changé. La liste a été relue ; réessayez.",dnaNo:"Non enregistré. Seul le soignant de ce point ou le gestionnaire de la file peut le faire.",dnaLost:"Pas de réponse du service. Appuyez encore pour renvoyer la même demande."},
 } as const;
 /** G["Patient queue"] of the drawing, in the drawn order. */
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
@@ -62,20 +63,31 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
  const waiting=(read?.state==="ready"?read.entries:[]).filter(e=>e.state==="WAITING"||e.state==="CALLED");
  const first=(id:string)=>{const n=read?.names[id]?.name;return n?n.split(/\s+/)[0]:patientLabel(undefined,lang);};
  const urgent=waiting.filter(e=>queueAcuity(e)==="urgent").length;
- const queue=useJsonRead<QueueTicket[]>(sub===1?QUEUE_API:null,parseQueue);
+ const [again,setAgain]=useState(0);
+ const queue=useJsonRead<QueueTicket[]>(sub===1?QUEUE_API:null,parseQueue,again);
  const visits=useJsonRead<Visit[]>(sub===2?"/api/beds/proxy/encounter-worklist-mine":null,parseVisits);
  const staff=useStaffDirectory();
  const who=usePatientIdentities([...(queue.data??[]).map(e=>e.patientId),...(visits.data??[]).map(v=>v.patientId)]);
- const [more,setMore]=useState<{patient:string;entryId?:string;encounterId?:string|null}|null>(null);
+ const [more,setMore]=useState<{patient:string;entryId?:string;encounterId?:string|null;entry?:QueueTicket}|null>(null);
+ const [dna,setDna]=useState<{busy:boolean;said:string|null;kept:QueueCommand|null}>({busy:false,said:null,kept:null});
+ /** Did not attend: the queue's REMOVE with the reason "Did not attend" (clinical-core ConsultationJdbc.act: audited, idempotent by command id). */
+ const markDna=async()=>{
+  const e=more?.entry;if(!e||dna.busy)return;
+  const command=dna.kept&&dna.kept.entryId===e.entryId&&dna.kept.body.expectedRevision===e.revision?dna.kept:queueCommand(e,"REMOVE",crypto.randomUUID(),t.dnaReason);
+  setDna({busy:true,said:null,kept:command});
+  const out=await sendQueueCommand(command,body=>postQueueAction(command.entryId,body));
+  setDna({busy:false,kept:out.kind==="unreachable"?command:null,said:out.kind==="done"?t.dnaDone:out.kind==="stale"?t.dnaStale:out.kind==="unreachable"?t.dnaLost:t.dnaNo});
+  if(out.kind==="done"||out.kind==="stale"){setAgain(n=>n+1);if(out.kind==="done")setMore(m=>m?{...m,entry:undefined}:m);}
+ };
  const [showTriage,setShowTriage]=useState(false);
- const open=(patient:string,encounter:string|null,entryId?:string)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
-  <Btn icon={MoreHorizontal} onClick={()=>{setShowTriage(false);setMore({patient,entryId,encounterId:encounter});}} label={t.more}>{t.more}</Btn></span>;
+ const open=(patient:string,encounter:string|null,entryId?:string,entry?:QueueTicket)=><span data-row-actions=""><PatientTaskLink screen="M05-S01" patient={patient} encounter={encounter} className={cx.sm+" "+cx.p}><Ic icon={ArrowRight}/>{t.open}</PatientTaskLink>
+  <Btn icon={MoreHorizontal} onClick={()=>{setShowTriage(false);setDna({busy:false,said:null,kept:null});setMore({patient,entryId,encounterId:encounter,entry});}} label={t.more}>{t.more}</Btn></span>;
  const state=(x:string)=>x==="WAITING"?<Pill tone="warn">{t.waitingW}</Pill>:x==="CALLED"?<Pill tone="rou">{t.calledW}</Pill>:x==="IN_CONSULTATION"?<Pill tone="ok">{t.withDoctor}</Pill>
   :x==="ACTIVE"?<Pill tone="rou">{t.active}</Pill>:x==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<span aria-hidden="true">—</span>;
  const wired={
   1:(q:string)=>({phase:queue.phase,what:t.queueWhat,rows:(queue.data??[]).filter(e=>matches(q,who[e.patientId]?.name)).map(e=><tr key={e.entryId}>
    <td><PatientWho who={who[e.patientId]} lang={lang}/></td><td>{e.startedBy?staff.find(e.startedBy)?.displayName??"—":"—"}</td>
-   <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId)}</td></tr>)}),
+   <td><span aria-hidden="true">—</span><span className={cx.why}>{t.noService}</span></td><td>{state(e.state)}</td><td>{open(e.patientId,e.encounterId,e.entryId,e)}</td></tr>)}),
   2:(q:string)=>({phase:visits.phase,what:t.visitsWhat,rows:(visits.data??[]).filter(v=>matches(q,who[v.patientId]?.name)).map(v=><tr key={v.encounterId}>
    <td><PatientWho who={who[v.patientId]} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
@@ -91,8 +103,9 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
    <Acts>
     <Btn icon={ClipboardList} onClick={()=>setShowTriage(v=>!v)} why={more.entryId||more.encounterId?null:t.triageNc}>{t.triageSummary}</Btn>
     <PatientTaskLink screen="M10-S04" patient={more.patient} className={cx.sm}><Ic icon={ArrowRightLeft}/>{t.handTo}</PatientTaskLink>
-    <Btn icon={UserRoundX} why={t.dnaNc}>{t.dna}</Btn>
+    <Btn icon={UserRoundX} red onClick={markDna} busy={dna.busy} why={more.entry&&(more.entry.state==="WAITING"||more.entry.state==="CALLED")?null:t.dnaNc}>{t.dna}</Btn>
    </Acts>
+   {dna.said&&<p role="status">{dna.said}</p>}
    {showTriage&&(more.entryId||more.encounterId)&&<QueueTriageRecord entryId={more.entryId} encounterId={more.entryId?undefined:more.encounterId??undefined} patientId={more.patient} lang={lang}/>}
   </Drawer>}
   <div className={cx.end}/>

@@ -21,10 +21,6 @@ NAMED = ('properties', 'patternProperties', '$defs', 'dependentSchemas')
 # file -> (the exact structure error, cause). A debt with a named cause, not a pass: correct the contract and delete the entry.
 # The structure test fails as soon as an entry no longer matches, so a corrected contract cannot keep its exemption.
 KNOWN_DEFECTS = {
-    'medicuria-operations-m19-billing-v1.json': (
-        "get /api/v1/operations/M19/billing/clearance/visits/{visitRef}: path parameter 'id' must be required and appear in the path",
-        'Found 2026-12-12 when this test was written. BillingApi.visitClearance binds @PathVariable visitRef; the contract names the parameter id. '
-        'Not part of the 3.0 to 3.1 syntax migration; left for the M19 owner.'),
 }
 
 

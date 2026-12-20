@@ -90,6 +90,53 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Invalid'}
+  /fasting:
+    post:
+      tags: [Worklist]
+      operationId: recordWardFasting
+      summary: Drawing 18 - a ward nurse or dietician records fasting not yet sent by the clinical feed (m26:order_prescribe); marked origin WARD
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WardFasting'}}}}
+      responses:
+        '200': {description: Applied, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '201': {description: Recorded, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /fasting/{instructionRef}/update:
+    post:
+      tags: [Worklist]
+      operationId: updateWardFasting
+      summary: Drawing 18 - update a ward fasting entry (reason code, end) with the reason for the change; clinical-feed rows are refused
+      parameters:
+        - {name: instructionRef, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WardFastingUpdate'}}}}
+      responses:
+        '200': {description: Applied, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '201': {description: Recorded, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /patients/{patientRef}/diet-closure:
+    post:
+      tags: [Worklist]
+      operationId: closeDietRecord
+      summary: Drawing 18 - discharged, close the diet record with a reason (append-only; hidden from the worklist until a new admission)
+      parameters: [{$ref: '#/components/parameters/PatientRef'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DietClosure'}}}}
+      responses:
+        '200': {description: Applied, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '201': {description: Recorded, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /worklist:
     get:
       tags: [Worklist]
@@ -630,6 +677,30 @@ components:
         startsAt: {type: string, format: date-time}
         endsAt: {type: [string, 'null'], format: date-time}
         verifiedAt: {type: string, format: date-time}
+    WardFasting:
+      type: object
+      additionalProperties: false
+      required: [patientRef, reasonCode, startsAt]
+      properties:
+        patientRef: {type: string, format: uuid}
+        reasonCode: {$ref: '#/components/schemas/Code'}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: [string, 'null'], format: date-time}
+    WardFastingUpdate:
+      type: object
+      additionalProperties: false
+      required: [sourceVersion, reasonCode, reason]
+      properties:
+        sourceVersion: {type: integer, minimum: 1}
+        reasonCode: {$ref: '#/components/schemas/Code'}
+        endsAt: {type: [string, 'null'], format: date-time}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    DietClosure:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
     OrderRequest:
       type: object
       additionalProperties: false
@@ -742,6 +813,9 @@ components:
         allergyVerifiedAt: {type: [string, 'null'], format: date-time}
         fastingReason: {type: [string, 'null']}
         fastingUntil: {type: [string, 'null'], format: date-time}
+        fastingRef: {type: [string, 'null'], format: uuid}
+        fastingVersion: {type: [integer, 'null']}
+        fastingOrigin: {type: [string, 'null'], enum: [CLINICAL, WARD, null]}
         mealId: {type: [string, 'null'], format: uuid}
         mealStatus: {type: [string, 'null']}
         mealType: {type: [string, 'null']}

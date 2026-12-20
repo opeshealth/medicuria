@@ -37,11 +37,13 @@ public final class Domain {
    ROSTER_READ="m24:roster_read", ROSTER_MANAGE="m24:roster_manage", ROSTER_REVIEW="m24:roster_review", OVERTIME_AUTHORIZE="m24:overtime_authorize",
    ATTENDANCE_CAPTURE="m24:attendance_capture", ATTENDANCE_REVIEW="m24:attendance_review", LEAVE_REQUEST="m24:leave_request", LEAVE_DECIDE="m24:leave_decide", LEAVE_READ="m24:leave_read",
    RULES_MANAGE="m24:rules_manage", RULES_APPROVE="m24:rules_approve", PAYROLL_READ="m24:payroll_read", PAYROLL_PREPARE="m24:payroll_prepare", PAYROLL_APPROVE="m24:payroll_approve",
-   SHIFT_AUTHORITY_READ="m24:shift_authority_read", PAYMENT_INSTRUCT="m24:payment_instruct", PAYMENT_CONFIRM="m24:payment_confirm", RECONCILE="m24:reconcile", EXPORT="m24:export";
+   SHIFT_AUTHORITY_READ="m24:shift_authority_read", PAYMENT_INSTRUCT="m24:payment_instruct", PAYMENT_CONFIRM="m24:payment_confirm", RECONCILE="m24:reconcile", EXPORT="m24:export",
+   /** Count of staff on duty now, read only (director overview). */ ON_DUTY_READ="m24:on_duty_read",
+   /** Name a new head of department (V1520, drawing 12-director). */ DEPARTMENT_HEAD_MANAGE="m24:department_head_manage";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
    PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD,SELF_PROFILE,
-   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK);
+   VISITOR_ISSUE,VISITOR_READ,VISITOR_BLOCK,ON_DUTY_READ,DEPARTMENT_HEAD_MANAGE);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW);
  }
@@ -152,7 +154,12 @@ public final class Domain {
  }
 
  public record Adjustment(String kind,BigDecimal amount){}
- public record PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments){}
+ /** Overtime hours of one labour-code band (V830) with the multiplier of the approved overtime rate for that band (1 + extra %). */
+ public record OvertimeBand(String band,BigDecimal hours,BigDecimal multiplier){}
+ /** bands: when non-empty the overtime hours are paid band by band from the overtime-rates register, and rule-set OVERTIME components pay nothing. */
+ public record PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments,List<OvertimeBand> bands){
+  public PeriodInputs(BigDecimal hoursWorked,BigDecimal overtimeHours,BigDecimal unpaidDays,BigDecimal workingDays,List<Adjustment> adjustments){this(hoursWorked,overtimeHours,unpaidDays,workingDays,adjustments,List.of());}
+ }
  public record LineItem(String code,String kind,BigDecimal amount){}
  /** employerCharges: total of EMPLOYER_CONTRIBUTION items; reported separately, not part of gross, deductions or net. */
  public record PayLine(String currency,BigDecimal gross,BigDecimal totalDeductions,BigDecimal net,BigDecimal employerCharges,List<LineItem> items){}
@@ -167,7 +174,8 @@ public final class Domain {
   BigDecimal hourly=payBasis.equals("HOURLY")?base:base.divide(rs.monthlyHours(),20,RoundingMode.HALF_EVEN);
   // An overtime component pays its hours in full (multiplier x hourly rate), so an hourly basic leaves them out: no hour is paid twice.
   // Without an overtime component the basic still pays every worked hour.
-  boolean paysOvertime=rs.components().stream().anyMatch(c->"OVERTIME".equals(c.get("type")));
+  boolean banded=in.bands()!=null&&!in.bands().isEmpty();
+  boolean paysOvertime=banded||rs.components().stream().anyMatch(c->"OVERTIME".equals(c.get("type")));
   BigDecimal basic=payBasis.equals("HOURLY")?r(rs,base.multiply(paysOvertime?in.hoursWorked().subtract(in.overtimeHours()).max(BigDecimal.ZERO):in.hoursWorked())):r(rs,base);
   BigDecimal gross=BigDecimal.ZERO;
   items.add(new LineItem("BASIC","EARNING",basic));gross=gross.add(basic);
@@ -176,10 +184,14 @@ public final class Domain {
    BigDecimal amt=switch((String)c.get("type")){
     case "FIXED"->r(rs,dec(c.get("amount")));
     case "PERCENT_OF_BASIC"->r(rs,basic.multiply(dec(c.get("rate"))));
-    case "OVERTIME"->r(rs,hourly.multiply(in.overtimeHours()).multiply(dec(c.get("multiplier"))));
+    case "OVERTIME"->banded?BigDecimal.ZERO:r(rs,hourly.multiply(in.overtimeHours()).multiply(dec(c.get("multiplier"))));
     default->throw new IllegalStateException();
    };
    if(amt.signum()!=0){items.add(new LineItem((String)c.get("code"),"EARNING",amt));gross=gross.add(amt);}
+  }
+  if(banded)for(OvertimeBand b:in.bands()){
+   BigDecimal amt=r(rs,hourly.multiply(b.hours()).multiply(b.multiplier()));
+   if(amt.signum()!=0){items.add(new LineItem("OTB_"+b.band(),"EARNING",amt));gross=gross.add(amt);}
   }
   BigDecimal deductions=BigDecimal.ZERO;
   if(payBasis.equals("MONTHLY")&&in.unpaidDays().signum()>0){

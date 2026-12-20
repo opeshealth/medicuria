@@ -35,6 +35,8 @@ jobs:
         run: python3 tests/test_every_test_wired.py
       - name: Recovery DDL checks
         run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
+      - name: Install web dependencies (tests import modules that use qrcode-generator)
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Node contract tests
         run: |
           node --test             tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/adt_commands_bff.test.mjs \
@@ -177,6 +179,32 @@ jobs:
             tests/triage_dashboard.test.mjs \
             tests/triage_stations.test.mjs \
             tests/ui_audit_v2_css_guards.test.mjs
+      - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
+        run: |
+          node --test \
+            tests/b4_drawn_words.test.mjs \
+            tests/blood_drawn_create_forms.test.mjs \
+            tests/cx_pages.test.mjs \
+            tests/demo_import_v4.test.mjs \
+            tests/drawn_support_clinics_records.test.mjs \
+            tests/drawn_support_registers.test.mjs \
+            tests/emergency_resuscitation.test.mjs \
+            tests/m03_emergency_intake_language.test.mjs \
+            tests/m09_day_summary_window.test.mjs \
+            tests/m12_imaging_workflow_rules.test.mjs \
+            tests/m18_portal_drawn.test.mjs \
+            tests/my_capabilities_read.test.mjs \
+            tests/nurse_drawn_tasks.test.mjs \
+            tests/nurse_enable_controls.test.mjs \
+            tests/nurse_medication_round.test.mjs \
+            tests/nurse_total_replacement_2.test.mjs \
+            tests/nurse_total_replacement_3.test.mjs \
+            tests/oidc_session_epoch.test.mjs \
+            tests/parity_theatre_blood_retries.test.mjs \
+            tests/parity_theatre_round3.test.mjs \
+            tests/pharmacy_drawn_pages.test.mjs \
+            tests/programmes_doctor_access.test.mjs \
+            tests/public_hospital_identity.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py
@@ -258,6 +286,32 @@ jobs:
             test_batch3_ci_validator_holes.py ; do
             echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
           done
+  postgres:
+    name: unwired PostgreSQL migration tests
+    # Each test applies one clinical-core migration to a reduced schema of its own in a disposable PostgreSQL 18.6.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-never-use-production
+          POSTGRES_DB: medicuria_oidc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d medicuria_oidc_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - name: Migration tests (V870 imaging workflow rules, V920 incident report details)
+        run: node --test tests/m12_imaging_workflow_rules_postgres.test.mjs tests/incident_report_details_postgres.test.mjs
+        env:
+          MEDICURIA_POSTGRES_INTEGRATION: '1'
   browser:
     name: unwired static-specimen browser tests
     runs-on: ubuntu-24.04

@@ -38,6 +38,19 @@ export async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;d
   return {ok:true,data:value as T};
  }catch{return {ok:false,status:0,error:"unavailable"};}
 }
+/** Every case in the given states, read 100 at a time (the proxy cap) (offset paging), so a register is never cut at the first page. Stops at 50 pages. */
+export async function getAllCases(states:string[],signal?:AbortSignal):Promise<{ok:true;data:CaseRow[]}|{ok:false;status:number;error:string}>{
+ const all:CaseRow[]=[];
+ for(const state of states){
+  for(let page=0;page<50;page++){
+   const r=await get<CaseRow[]>(`cases?state=${encodeURIComponent(state)}&limit=100&offset=${page*100}`,signal);
+   if(!r.ok)return r;
+   const rows=Array.isArray(r.data)?r.data:[];all.push(...rows);
+   if(rows.length<100)break;
+  }
+ }
+ return {ok:true,data:all};
+}
 export function phaseOf(status:number,error:string):Phase{
  return status===401?"unauth":status===403?"denied":status===503&&/module|not_authori|disabled/i.test(error)?"dark":"unavailable";
 }

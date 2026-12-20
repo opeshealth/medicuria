@@ -10,20 +10,27 @@ const reads:Record<string,Record<string,string>>={
  "uhc/overview":{},"uhc/applications":{kind:code,patient:id,status:code},"uhc/adapters":{},"uhc/answers":{kind:code,subject:id},"uhc/tariffs":{source:code},"uhc/consumption":{},"fin/remittances":{status:code},"fin/cost-centres":{},"fin/receivables":{},"fin/closes":{},
  indicators:{page:"MAL-F-P01|UHC-F-P12|FIN-F-P13"},"fin/expenditure-feeds":{}
 };
+reads["identity-links/counts"]={}; // counts only: reception "Health ID link" chart
 reads["mal/outcomes"]={status:"PROPOSED|REVIEWED|REJECTED|SUPERSEDED"}; // drawn outcome registers (programmes part B)
 reads["mal/overview/breakdown"]={months:"[1-9]|1[0-9]|2[0-4]"};reads["sur/weekly"]={};reads["uhc/preauthorisations"]={}; // programmes part B
-const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop)",
- "mappings","mappings/"+id+"/(?:test|decision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision",
+const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop|resume)",
+ "mappings","mappings/"+id+"/(?:test|decision|revision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision",
  "sur/conditions","sur/conditions/"+id+"/decision","sur/signals","sur/signals/"+id+"/review","sur/cases/"+id+"/(?:revision|notification)","sur/reports/(?:roster|drafts)","sur/reports/"+id+"/decision",
  "health-ids/(?:lookup|match|links|requests)","code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review",
  "mal/interventions","mal/interventions/"+id+"/void","uhc/adapters","uhc/adapters/"+id+"/(?:decision|stop)","uhc/(?:eligibility/check|registry/search|authority/check|tariffs/lookup)",
  "uhc/tariffs","uhc/tariffs/"+id+"/(?:decision|retire)","uhc/applications","uhc/applications/"+id+"/(?:review|decision|withdraw|owner-record)","fin/remittances","fin/remittance-lines/"+id+"/(?:proposal|decision)",
  "fin/cost-centres","fin/cost-snapshots","fin/cost-snapshots/"+id+"/decision","fin/closes","fin/closes/"+id+"/decision","indicators","indicators/"+id+"/(?:decision|retire)","fin/expenditure-feeds"];
 // Drawn programme registers, part A (programmes-core Registers, V040) and the computed use and access report.
-const register="checkin|fever|community|events|investig|contacts|feedback|estimate|consume";
+const register="checkin|fever|community|events|investig|contacts|feedback|estimate|consume"+
+ // V104 form registers (RegistersForms)
+ "|mtest|mcase|classify|plan|severe|outcome|pregnancy|vaccine|delivery|mreport|signals|notify|caselist|outcomes|idsr|lookup|check|reserve|support|complaint|access|remit|credit|claims2|tariffs|expend|maps|linkage";
 reads["registers/(?:"+register+")"]={status:"[A-Z]{2,10}",page:whole,size:whole};reads["registers/(?:"+register+")/"+id]={};
 reads["uhc/access-report"]={months:"[1-9]|[12][0-9]|3[0-6]",zone:"[A-Za-z]{2,20}/[A-Za-z_]{2,30}"};
 writes.push("registers/(?:"+register+")","registers/(?:"+register+")/"+id+"/a[0-9]");
+// Drawn sign-off steps and corrections (programmes-core DrawnSteps, V100; V102 adds lookup to expend).
+const signoff="pregnancy|vaccine|delivery|plan|severe|mtest|labreview|classify|mcase|caselist|renew|check|lookup|enrol|support|recon|decisions|idsr|mreport|notify|expend",correctable="fever|events|plan|outcome|outcomes|pregnancy|vaccine|caselist";
+reads["drawn/(?:"+signoff+")"]={page:whole,size:whole};reads["drawn/(?:"+signoff+"|"+correctable+")/"+id]={};
+writes.push("drawn/(?:"+signoff+")/"+id+"/a[0-9]","drawn/(?:"+correctable+")/"+id+"/corrections");
 const full=(pattern:string,value:string)=>new RegExp("^(?:"+pattern+")$").test(value);
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&parts.every(x=>typeof x==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(x)&&!/^\.+$/.test(x));
@@ -37,3 +44,6 @@ export function query(method:"GET"|"POST",path:string,q:URLSearchParams):URLSear
  for(const [k,v] of q){if(!Object.hasOwn(rules,k)||out.has(k)||!full(rules[k],v))return null;out.set(k,v);}
  return out;
 }
+// Drawn steps on computed or owner-module rows (programmes-core KeyedSteps, V103).
+const keyed="mover|commodity|receivables|sdash|reserve|access|remit|costs|outbox";
+reads["keyed/(?:"+keyed+")"]={};writes.push("keyed/(?:"+keyed+")/a[0-9]");

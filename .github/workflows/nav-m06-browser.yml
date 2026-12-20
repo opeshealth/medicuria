@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_nav_m06.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
       - '.github/workflows/nav-m06-browser.yml'
       - 'apps/web/components/observations/**'
       - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
@@ -17,13 +18,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
+    # The drawn job menus need the pilot role grants (as on the demo, AGENTS.md section 7): without them the drawn items of the ward nurse (R06) stay hidden.
+    env:
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Syntax check
-        run: node --check tests/e2e_nav_m06.cjs
+        run: node --check tests/e2e_nav_m06.cjs && node --check tests/helpers/drawn-module-nav.cjs
       - name: Build and boot synthetic stack with the e2e overlay
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver

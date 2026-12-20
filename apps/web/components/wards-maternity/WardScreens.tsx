@@ -6,15 +6,20 @@
  */
 import {Check,ClipboardList,FileText,FlaskConical,Printer,Plus} from "lucide-react";
 import {useEffect,useState} from "react";
-import {Card,Empty,Table} from "../drawn-work/DrawnWork";
+import {Card,Empty,Head,Table} from "../drawn-work/DrawnWork";
+import {bff} from "../../lib/clinical-bff";
+import {parseOrderSearch} from "../../lib/dashboards/order-search";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {SpecPage,type PageSpec,type PageText} from "../drawn-work/DrawnWork";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
-import type {WardView} from "./ward-routes";
+import {wardViewPath,type WardView} from "./ward-routes";
 import {PrintListButton,WardFormButton} from "./WardDialogs";
+import {nursingCall} from "../../lib/nursing/client";
+import {uuidV4} from "../../lib/uuid";
+import {failure,getRequestUnits,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
 
 const fr=(t:PageText):PageText=>{
  const m=(s:string)=>w14("fr",s);
@@ -34,13 +39,15 @@ const SPECS:Record<"handover"|"orders"|"registers"|"stock",PageSpec>={
   missing:"no ward register or report service exists yet."},"aucun service de registre ou de rapport de service n'existe encore.","Documents d'abord, puis chiffres."),
 };
 
-export function WardViewScreen({view}:{view:"handover"|"orders"|"registers"|"newborn"|"stock"}){
+export function WardViewScreen({view}:{view:"patients"|"handover"|"orders"|"registers"|"newborn"|"stock"}){
  const [lang]=useShellLanguage();const l=lang==="fr"?"fr":"en";
  if(view==="newborn")return <MaternityDrawn view="newborn"/>;
+ if(view==="orders")return <div lang={l} data-ward-view={view}><WardShell><WardOrders l={l}/></WardShell></div>;
+ if(view==="registers")return <div lang={l} data-ward-view={view}><WardShell><WardRegisters l={l}/></WardShell></div>;
+ if(view==="patients")return <div lang={l} data-ward-view={view}><WardShell><WardInpatients l={l}/></WardShell></div>;
+ if(view==="stock")return <div lang={l} data-ward-view={view}><WardShell><WardStock l={l}/></WardShell></div>;
  return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."} extra={<>{view==="handover"&&<><p className="cx-row"><WardFormButton k="handover" l={l}/></p><HandoverDetail l={l}/></>}
-  {view==="orders"&&<p className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></p>}
-  {view==="stock"&&<p className="cx-row"><WardFormButton k="stock" l={l}/></p>}
-  {view==="registers"&&<p className="cx-row"><PrintListButton l={l} title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p>}</>}/></WardShell></div>;
+</>}/></WardShell></div>;
 }
 
 type Ho={handoverId:string;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};
@@ -49,8 +56,10 @@ type Ho={handoverId:string;patientId:string|null;status:string;situation:string|
  *  so Accept and Print stay off here. */
 function HandoverDetail({l}:{l:"en"|"fr"}){
  const w=(x:string)=>w14(l,x);
- const off=l==="fr"?"Accepter et imprimer se font sur l'écran des relèves infirmières.":"Accepting and printing are done on the nursing handover screen.";
+ const off=l==="fr"?"Aucune relève à accepter.":"No handover to accept.";
  const [list,setList]=useState<Ho[]|"off"|null>(null);
+ const [turn,setTurn]=useState(0);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
+ const [cmd]=useState(()=>new Map<string,string>());
  useEffect(()=>{
   let live=true;
   void (async()=>{try{
@@ -60,18 +69,172 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
    if(live)setList(rows?rows.filter((h:Ho)=>typeof h?.handoverId==="string"):"off");
   }catch{if(live)setList("off");}})();
   return()=>{live=false;};
- },[]);
+ },[turn]);
  const items=Array.isArray(list)?list:[];
+ const toAccept=items.find(h=>h.status==="SUBMITTED");
+ // Accept: the nursing handover acknowledge command (M10); the server refuses the author (another person accepts) and the wrong unit.
+ const accept=async()=>{
+  if(!toAccept)return;
+  const id=toAccept.handoverId;if(!cmd.has(id))cmd.set(id,uuidV4());
+  setBusy(true);setMsg(null);
+  const r=await nursingCall("POST","handovers/"+id+"/acknowledge",{commandId:cmd.get(id)});
+  setBusy(false);
+  if(r.ok){cmd.delete(id);setTurn(t=>t+1);setMsg(l==="fr"?"Relève acceptée.":"Handover accepted.");}
+  else setMsg(r.status===403?(l==="fr"?"Vous ne pouvez pas accepter cette relève (une autre personne accepte).":"You may not accept this handover (another person accepts)."):(l==="fr"?"La relève n'a pas pu être acceptée. Réessayez.":"The handover could not be accepted. Try again."));
+ };
  const who=usePatientIdentities(items.flatMap(h=>h.patientId?[h.patientId]:[]));
  const latest=items[0];
  const state=(st:string)=>st==="ACKNOWLEDGED"?(l==="fr"?"Acceptée":"Accepted"):st==="SUBMITTED"?(l==="fr"?"À accepter":"To accept"):st==="REJECTED"?(l==="fr"?"Refusée":"Refused"):st==="WITHDRAWN"?(l==="fr"?"Retirée":"Withdrawn"):st;
  const rows=items.map(h=>({key:h.handoverId,cells:["—",h.patientId?patientLabel(who[h.patientId],l):"—","—",state(h.status),""]}));
  const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
-  <button type="button" className="button-primary b" disabled aria-disabled="true" title={off}><Check aria-hidden="true"/>{w("Accept")}</button>
-  <button type="button" className="button-secondary b" disabled aria-disabled="true" title={off}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
-  <p className="fnote">{w("Another person accepts.")}</p>
+  <button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>
+  <button type="button" className="button-secondary b" disabled={!items.length} onClick={()=>window.print()}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
+  <p className="fnote">{w("Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
   <h3>{w("Message")}</h3>{list===null?<Empty>{l==="fr"?"Chargement…":"Loading…"}</Empty>:list==="off"?<Empty>{failed}</Empty>:latest?.situation?<p>{latest.situation}</p>:<Empty>{w("Nothing here.")}</Empty>}
   <Table caption={w("Patients on this ward")} cols={[w("Bed"),w("Patient"),w("Alerts"),w("State"),""]} rows={rows}/>
  </Card>;
+}
+
+const tw=(l:"en"|"fr",x:[string,string])=>l==="fr"?x[1]:x[0];
+type WardPatient={patientId:string;bed:string};
+/** The patients holding a bed on the wards the bed service lets this user read (M04 occupancy and board reads). */
+async function wardPatients():Promise<WardPatient[]|null>{
+ const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
+ if(!occ.ok||!Array.isArray(occ.data?.wards))return null;
+ const out:WardPatient[]=[];
+ for(const w of occ.data.wards.slice(0,50)){
+  const b=await bff<{beds?:{bed:string;patientId?:string|null}[]}>("beds","GET","board/"+w.wardId.toLowerCase());
+  if(!b.ok||!Array.isArray(b.data?.beds))return null;
+  for(const x of b.data.beds)if(x.patientId)out.push({patientId:x.patientId.toLowerCase(),bed:w.name+" · "+x.bed});
+ }
+ return out;
+}
+
+/** Drawn "Tests, imaging and blood": the orders of the ward's patients, composed from the existing reads: the clinical order search (laboratory
+ *  M11 and imaging M12, limited by the server to the reader's care scope and the module switches) and the blood bank requests (M15). A part
+ *  the server refuses is said; nothing is invented. New orders are placed with the drawn buttons (laboratory order form, Send, Attach). */
+function WardOrders({l}:{l:"en"|"fr"}){
+ type Row={key:string;what:string;where:string;state:string;patientId:string;bed:string;at:string};
+ const [rows,setRows]=useState<Row[]|null>(null);const [notes,setNotes]=useState<string[]>([]);
+ useEffect(()=>{let live=true;void (async()=>{
+  const pts=await wardPatients();
+  if(!pts){if(live){setRows([]);setNotes([tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])]);}return;}
+  const out:Row[]=[];const miss=new Set<string>();
+  for(const p of pts.slice(0,60)){
+   const r=await fetch("/api/beds/proxy/order-search?"+new URLSearchParams({patient:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
+   const found=r&&r.status===200?parseOrderSearch(await r.json().catch(()=>null)):null;
+   if(!found)miss.add(tw(l,["Laboratory and imaging orders could not be read for your role.","Les demandes de laboratoire et d’imagerie n’ont pas pu être lues pour votre rôle."]));
+   for(const o of found??[])if(o.kind!=="rx")out.push({key:o.key,what:o.what??"—",where:tw(l,o.kind==="lab"?["Laboratory","Laboratoire"]:["Imaging","Imagerie"]),state:o.status,patientId:p.patientId,bed:p.bed,at:o.at??""});
+   const b=await fetch("/api/blood-bank/proxy/requests?"+new URLSearchParams({patientRef:p.patientId,limit:"50"}).toString(),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}}).catch(()=>null);
+   const blood=b&&b.status===200?await b.json().catch(()=>null) as {requestId?:string;product?:string;units?:number;status?:string;createdAt?:string}[]|null:null;
+   if(!Array.isArray(blood))miss.add(tw(l,["Blood requests could not be read for your role.","Les demandes de sang n’ont pas pu être lues pour votre rôle."]));
+   for(const x of Array.isArray(blood)?blood:[])if(typeof x?.requestId==="string")out.push({key:"bl"+x.requestId,what:(x.units??"")+" × "+(x.product??"").replace(/_/g," ").toLowerCase(),where:tw(l,["Blood bank","Banque de sang"]),state:String(x.status??""),patientId:p.patientId,bed:p.bed,at:x.createdAt??""});
+  }
+  out.sort((a,b)=>b.at.localeCompare(a.at));
+  if(live){setRows(out);setNotes([...miss]);}
+ })();return()=>{live=false;};},[l]);
+ const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
+ return <>
+  <Head variant="stock" icon={FlaskConical} title={w14(l,"Tests, imaging and blood")} sub={w14(l,"Ordered from the ward, with the result and its files.")}/>
+  <p className="cx-row"><WardFormButton k="order" l={l}/><WardFormButton k="send" l={l}/><WardFormButton k="attach" l={l}/></p>
+  {notes.map(n=><p key={n} className="fnote" role="status">{n}</p>)}
+  <section className="cx-card cx-list" aria-label={w14(l,"Tests, imaging and blood")}>
+   <Table caption={w14(l,"Tests, imaging and blood")} cols={[w14(l,"What"),w14(l,"Where"),w14(l,"State"),tw(l,["Patient","Patient"])]}
+    rows={(rows??[]).map(r=>({key:r.key,cells:[r.what,r.where,r.state,r.bed+" · "+patientLabel(who[r.patientId],l)]}))}/>
+   {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
+  </section>
+ </>;
+}
+
+/** Drawn "Registers and reports": Documents first (the printed inpatient list), then figures from the M04 ward register counts read
+ *  (counts only; bed:read). */
+function WardRegisters({l}:{l:"en"|"fr"}){
+ type C={byWard:{wardId:string;ward:string;beds:number;occupied:number}[];bedStates:{free:number;occupied:number;outOfService:number};admissionStates:Record<string,number>;outcomes:Record<string,number>;days:number};
+ const [c,setC]=useState<C|"failed"|null>(null);
+ useEffect(()=>{let live=true;void bff<C>("beds","GET","ward-register-counts").then(r=>{if(live)setC(r.ok&&r.data&&Array.isArray(r.data.byWard)?r.data:"failed");});return()=>{live=false;};},[]);
+ const d=typeof c==="object"&&c?c:null;
+ const failed=c==="failed"?<Empty>{tw(l,["The ward figures could not be read for your role.","Les chiffres des services n’ont pas pu être lus pour votre rôle."])}</Empty>:c===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:null;
+ const STAGE:Record<string,[string,string]>={PLANNED:["Planned","Prévues"],ACTIVE:["In hospital","Hospitalisés"],DISCHARGE_PLANNED:["Discharge planned","Sortie prévue"],DISCHARGED:["Discharged","Sortis"]};
+ return <>
+  <Head variant="stock" icon={ClipboardList} title={w14(l,"Registers and reports")} sub={w14(l,"Documents first, then figures.")}/>
+  <div className="cx-grid2">
+   <Card id="wr-docs" title={w14(l,"Documents")}><p className="cx-row"><PrintListButton l={l} source="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]]}/></p></Card>
+   <Card id="wr-ward" title={w14(l,"By ward")}>{failed??<Table caption={w14(l,"By ward")} cols={[tw(l,["Ward","Service"]),tw(l,["Beds","Lits"]),tw(l,["Occupied","Occupés"])]} numeric={[1,2]}
+    rows={d!.byWard.map(x=>({key:x.wardId,cells:[x.ward,String(x.beds),String(x.occupied)]}))}/>}</Card>
+   <Card id="wr-beds" title={w14(l,"Bed states")}>{failed??<Table caption={w14(l,"Bed states")} cols={[tw(l,["State","État"]),tw(l,["Beds","Lits"])]} numeric={[1]}
+    rows={[["free",["Free","Libres"]],["occupied",["Occupied","Occupés"]],["outOfService",["Out of service","Hors service"]]].map(([k,lab])=>({key:k as string,cells:[tw(l,lab as [string,string]),String(d!.bedStates[k as "free"])]}))}/>}</Card>
+   <Card id="wr-adm" title={w14(l,"Admission states")}>{failed??<Table caption={w14(l,"Admission states")} cols={[tw(l,["State","État"]),tw(l,["Stays","Séjours"])]} numeric={[1]}
+    rows={Object.entries(d!.admissionStates).map(([k,v])=>({key:k,cells:[tw(l,STAGE[k]??[k,k]),String(v)]}))}/>}</Card>
+  </div>
+ </>;
+}
+
+/** Drawn "Stock requests": the requests of the request units this user belongs to (M22 department requests; unit membership and m22:request
+ *  are checked by the server). New request opens the drawn form. Columns as drawn: Request, Item (number of lines), State. */
+function WardStock({l}:{l:"en"|"fr"}){
+ const [rows,setRows]=useState<StockRequestSummary[]|null>(null);const [note,setNote]=useState<string|null>(null);
+ useEffect(()=>{let live=true;void (async()=>{
+  try{
+   const units=await getRequestUnits();const out:StockRequestSummary[]=[];
+   for(const u of units.slice(0,20))out.push(...await listRequests({scope:"mine",unit:u.unitCode}));
+   const seen=new Set<string>();
+   if(live)setRows(out.filter(r=>!seen.has(r.requestNo)&&seen.add(r.requestNo)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
+  }catch(e){const f=failure(e);if(live){setRows([]);setNote(f.kind==="denied"?tw(l,["Stock requests could not be read for your role.","Les demandes de stock n’ont pas pu être lues pour votre rôle."]):tw(l,["The stock office service did not answer.","Le service du magasin n’a pas répondu."]));}}
+ })();return()=>{live=false;};},[l]);
+ const ST:Record<string,[string,string]>={DRAFT:["Draft","Brouillon"],HEAD_APPROVAL:["Waiting for the head","Attente du chef"],SUBMITTED:["Sent","Envoyée"],APPROVED:["Approved","Approuvée"],REJECTED:["Refused","Refusée"],
+  PICKED:["Picked","Préparée"],ISSUED:["Issued","Délivrée"],PART_ISSUED:["Part issued","Partiellement délivrée"],RECEIVED:["Received","Reçue"],CANCELLED:["Cancelled","Annulée"]};
+ const state=(s:string)=>tw(l,ST[s]??[s,s]);
+ return <>
+  <Head variant="stock" icon={FileText} title={w14(l,"Stock requests")} sub={w14(l,"What the ward asks the stock office for.")}/>
+  <p className="cx-row"><WardFormButton k="stock" l={l}/></p>
+  {note&&<p className="fnote" role="status">{note}</p>}
+  <section className="cx-card cx-list" aria-label={w14(l,"Stock requests")}>
+   <Table caption={w14(l,"Stock requests")} cols={[w14(l,"Request"),w14(l,"Item"),w14(l,"State"),""]}
+    rows={(rows??[]).map(r=>({key:r.requestNo,cells:[r.requestNo,String(r.lineCount)+" "+tw(l,r.lineCount===1?["line","ligne"]:["lines","lignes"]),state(r.status),""]}))}/>
+   {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:rows.length===0&&!note?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
+  </section>
+ </>;
+}
+
+/** Drawn "Inpatients" (By bed): Bed, Patient, Alerts, State, Open, for every occupied bed of the wards the bed service lets this user read
+ *  (M04 occupancy and board; bed:read). Alerts are the bed's isolation and acuity markers; State is the bed state. Open goes to the drawn record. */
+function WardInpatients({l}:{l:"en"|"fr"}){
+ type Bd={bed:string;status:string;patientId?:string|null;encounterId?:string|null;meta?:{iso?:string;acuity?:string}|null};
+ type R={key:string;bed:string;patientId:string;encounterId:string|null;alerts:string[];status:string};
+ const [rows,setRows]=useState<R[]|"failed"|null>(null);const [q,setQ]=useState("");
+ useEffect(()=>{let live=true;void (async()=>{
+  const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
+  if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)setRows("failed");return;}
+  const out:R[]=[];
+  const ISO:Record<string,[string,string]>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
+  for(const w of occ.data.wards.slice(0,50)){
+   const b=await bff<{beds?:Bd[]}>("beds","GET","board/"+w.wardId.toLowerCase());
+   if(!b.ok||!Array.isArray(b.data?.beds)){if(live)setRows("failed");return;}
+   for(const x of b.data.beds)if(x.patientId){
+    const al:string[]=[];
+    if(x.meta?.iso&&x.meta.iso!=="NONE")al.push(tw(l,ISO[x.meta.iso]??[x.meta.iso,x.meta.iso]));
+    if(x.meta?.acuity&&x.meta.acuity!=="STANDARD")al.push(tw(l,x.meta.acuity==="CRITICAL"?["Critical","Critique"]:["High acuity","Soins renforcés"]));
+    out.push({key:w.wardId+x.bed,bed:w.name+" · "+x.bed,patientId:x.patientId.toLowerCase(),encounterId:x.encounterId??null,alerts:al,status:x.status});
+   }
+  }
+  if(live)setRows(out);
+ })();return()=>{live=false;};},[l]);
+ const list=Array.isArray(rows)?rows:[];
+ const who=usePatientIdentities(list.map(r=>r.patientId));
+ const shown=list.filter(r=>!q.trim()||(r.bed+" "+patientLabel(who[r.patientId],l)).toLowerCase().includes(q.trim().toLowerCase()));
+ const ST:Record<string,[string,string]>={OCCUPIED:["In bed","Au lit"],RESERVED:["Reserved","Réservé"],BLOCKED:["Blocked","Bloqué"],CLEANING:["Cleaning","Nettoyage"]};
+ const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
+ return <>
+  <Head variant="stock" icon={ClipboardList} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
+  <p className="cx-row"><input type="search" value={q} onChange={e=>setQ(e.currentTarget.value)} placeholder={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])} aria-label={tw(l,["Search","Rechercher"])}/></p>
+  {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])}</p>}
+  <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
+   <div className="list-rows-wrap"><table className="list-rows"><caption className="sr-only">{tw(l,["Inpatients","Patients hospitalisés"])}</caption>
+    <thead><tr>{[["Bed","Lit"],["Patient","Patient"],["Alerts","Alertes"],["State","État"]].map(c=><th key={c[0]} scope="col">{tw(l,c as [string,string])}</th>)}<th scope="col"><span className="sr-only">{tw(l,["Open","Ouvrir"])}</span></th></tr></thead>
+    <tbody>{shown.map(r=><tr key={r.key}><td>{r.bed}</td><td>{patientLabel(who[r.patientId],l)}</td><td>{r.alerts.join(" · ")||"—"}</td><td>{tw(l,ST[r.status]??[r.status,r.status])}</td>
+     <td><a className="button-secondary b" href={open(r)}>{tw(l,["Open","Ouvrir"])}</a></td></tr>)}</tbody></table></div>
+   {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
+  </section>
+ </>;
 }

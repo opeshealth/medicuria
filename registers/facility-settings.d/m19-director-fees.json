@@ -1,0 +1,68 @@
+[
+ {
+  "key": "director_fee_general_consultation",
+  "module": "M19",
+  "labelEn": "Price-list charge code shown as the general consultation fee",
+  "labelFr": "Code tarifaire affiché comme tarif de la consultation générale",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Director hospital settings, Main fees (drawing 12-director): which price-list charge each drawn fee row shows. Every hospital names its own charges, so it ships empty and the row says Not set until an administrator chooses a code; the price itself always comes from the approved price list (GET /api/v1/operations/M19/billing/director-fees).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/director-fees",
+   "valuePath": "row=GENERAL_CONSULTATION.chargeCode"
+  }
+ },
+ {
+  "key": "director_fee_specialist_consultation",
+  "module": "M19",
+  "labelEn": "Price-list charge code shown as the specialist consultation fee",
+  "labelFr": "Code tarifaire affiché comme tarif de la consultation spécialiste",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Director hospital settings, Main fees (drawing 12-director): which price-list charge each drawn fee row shows. Every hospital names its own charges, so it ships empty and the row says Not set until an administrator chooses a code; the price itself always comes from the approved price list (GET /api/v1/operations/M19/billing/director-fees).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/director-fees",
+   "valuePath": "row=SPECIALIST_CONSULTATION.chargeCode"
+  }
+ },
+ {
+  "key": "director_fee_delivery",
+  "module": "M19",
+  "labelEn": "Price-list charge code shown as the delivery fee",
+  "labelFr": "Code tarifaire affiché comme tarif de l'accouchement",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Director hospital settings, Main fees (drawing 12-director): which price-list charge each drawn fee row shows. Every hospital names its own charges, so it ships empty and the row says Not set until an administrator chooses a code; the price itself always comes from the approved price list (GET /api/v1/operations/M19/billing/director-fees).",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/director-fees",
+   "valuePath": "row=DELIVERY.chargeCode"
+  }
+ }
+]

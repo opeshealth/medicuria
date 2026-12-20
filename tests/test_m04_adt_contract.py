@@ -13,13 +13,41 @@ ROUTES = {
     ('GET', P + '/outcomes'), ('POST', P + '/outcomes/{id}/confirm'), ('POST', P + '/outcomes/{id}/withdraw'),
     ('GET', P + '/encounters/{id}/consent'), ('POST', P + '/encounters/{id}/consent'),
     ('GET', P + '/wards/{id}/staff-grants'), ('POST', P + '/wards/{id}/staff-grants'),
-    ('POST', P + '/staff-grants/{id}/revoke'),
+    ('POST', P + '/staff-grants/{id}/revoke'), ('GET', P + '/outcomes-confirmed/{id}'),
+}
+# Routes mounted under /api/v1/clinical/adt by the ward-list handlers (services/clinical-core/.../wardlist), round 2.
+WARD = ROOT / 'services/clinical-core/src/main/java/org/medicuria/wardlist'
+WARD_ROUTES = {
+    ('GET', P + '/ward-list-settings'): 'WardListSettings', ('POST', P + '/ward-list-settings'): 'WardListSettings',
+    ('GET', P + '/ward-task-rules'): 'WardTaskRules', ('POST', P + '/ward-task-rules'): 'WardTaskRules',
+    ('POST', P + '/ward-task-rules/{id}/decision'): 'WardTaskRules', ('POST', P + '/ward-task-rules/{id}/retire'): 'WardTaskRules',
+    ('GET', P + '/encounters/{id}/fluid-balance'): 'FluidBalance', ('POST', P + '/encounters/{id}/fluid-balance'): 'FluidBalance',
+    ('GET', P + '/encounters/{id}/stay-details'): 'StayDetails', ('POST', P + '/encounters/{id}/stay-details'): 'StayDetails',
+    ('GET', P + '/ward-observation-settings'): 'WardObservationSettings', ('POST', P + '/ward-observation-settings'): 'WardObservationSettings',
+    ('POST', P + '/ward-observation-settings/{id}/decision'): 'WardObservationSettings',
+    ('GET', P + '/encounters/{id}/discharge-plan'): 'DischargePlan', ('POST', P + '/encounters/{id}/discharge-plan'): 'DischargePlan',
+    ('GET', P + '/ward-register-counts'): 'WardRegisterCounts',
+    ('GET', P + '/fluid-balance/totals'): 'FluidBalance',
+}
+ROUTES = ROUTES | set(WARD_ROUTES)
+# operationId -> (handler, accepted body fields); each set must be an allow-list Set.of(...) in that handler.
+WARD_FIELDS = {
+    'changeWardListSettings': ('WardListSettings', {'commandId', 'leftListDays', 'reasonCode', 'version'}),
+    'proposeWardTaskRule': ('WardTaskRules', {'commandId', 'categoryCode', 'minutesBeforeOverdue', 'critical', 'escalateAfterMinutes', 'secondNurseVerifies', 'policyReference'}),
+    'decideWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'decision'}),
+    'retireWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'reason'}),
+    'recordWardFluidBalanceEntry': ('FluidBalance', {'commandId', 'direction', 'description', 'volumeMl', 'measuredAt', 'correctsEntryId'}),
+    'recordStayDetails': ('StayDetails', {'commandId', 'expectedRevision', 'admissionReason', 'responsibleDoctorId', 'diet', 'allergies', 'resuscitationStatus'}),
+    'proposeWardObservationSettings': ('WardObservationSettings', {'commandId', 'values', 'reasonCode'}),
+    'decideWardObservationSettings': ('WardObservationSettings', {'commandId', 'decision', 'reasonCode'}),
+    'recordDischargePlan': ('DischargePlan', {'commandId', 'expectedRevision', 'plannedDate', 'goingTo', 'medicines', 'followUp', 'awaitedResults'}),
 }
 FIELDS = {
     'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason'}, 'confirmEncounterOutcome': {'commandId'},
     'withdrawEncounterOutcome': set(), 'recordAdmissionConsent': {'commandId', 'patientId', 'decision', 'basis', 'evidenceRef'},
     'grantWardPrivilege': {'staffId', 'privilege', 'validUntil'}, 'revokeWardPrivilege': set(),
 }
+FIELDS = FIELDS | {k: v for k, (_, v) in WARD_FIELDS.items()}
 
 def allow_lists(src):
     return [frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1) or '')) for m in re.finditer(r'allow\(body(?:,([^)]*))?\)', src)]
@@ -38,6 +66,14 @@ class Parity(unittest.TestCase):
         for name in ('proposeEncounterOutcome', 'confirmEncounterOutcome', 'withdrawEncounterOutcome', 'recordAdmissionConsent'):
             self.assertIn(frozenset(FIELDS[name]), lists, name)
         self.assertIn('Set.of("staffId","privilege","validUntil")', JAVA)
+        for name, (handler, fields) in WARD_FIELDS.items():
+            src = (WARD / (handler + 'HttpHandler.java')).read_text(encoding='utf-8')
+            sets = [frozenset(re.findall(r'"([A-Za-z]+)"', m)) for m in re.findall(r'Set\.of\(([^)]*)\)', src)]
+            self.assertIn(frozenset(fields), sets, name)
+    def test_ward_routes_exist_in_their_handlers(self):
+        for (_, path), handler in WARD_ROUTES.items():
+            src = (WARD / (handler + 'HttpHandler.java')).read_text(encoding='utf-8')
+            self.assertIn(path.rsplit('/', 1)[-1] if not path.endswith('}') else path.split('/')[-2], src, path)
     def test_security_everywhere_and_no_client_scope(self):
         for path, ops in SPEC['paths'].items():
             for m, op in ops.items():

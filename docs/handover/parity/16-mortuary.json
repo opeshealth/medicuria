@@ -1,0 +1,578 @@
+[
+ {
+  "id": "m-register-page",
+  "kind": "page",
+  "drawn": "Mortuary register",
+  "screen": "docs/drawings/16-blood-bank-mortuary.html:663 / apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers?kind=INTAKE",
+  "note": "list of drawn records first, evidence-based cases read-only after"
+ },
+ {
+  "id": "m-register-menu",
+  "kind": "menu",
+  "drawn": "My work › Mortuary register",
+  "screen": "apps/web/components/drawn-support/area-homes.ts:61",
+  "status": "built",
+  "backend": "-",
+  "note": "existing drawn menu"
+ },
+ {
+  "id": "m-register-col-0",
+  "kind": "column/field",
+  "drawn": "Name",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-register-col-1",
+  "kind": "column/field",
+  "drawn": "Record number",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-register-col-2",
+  "kind": "column/field",
+  "drawn": "Received",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-register-col-3",
+  "kind": "column/field",
+  "drawn": "Storage place",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "V941 storage_place",
+  "note": "destination of the latest confirmed move linked to the intake"
+ },
+ {
+  "id": "m-register-col-4",
+  "kind": "column/field",
+  "drawn": "Identification",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-register-step-identify",
+  "kind": "step",
+  "drawn": "Record identification",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=IDENTIFY (m27:identify)",
+  "note": ""
+ },
+ {
+  "id": "m-register-step-police_notified",
+  "kind": "step",
+  "drawn": "Police notified",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (register)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=POLICE_NOTIFIED (m27:review)",
+  "note": "reason kept"
+ },
+ {
+  "id": "m-register-detail",
+  "kind": "record page",
+  "drawn": "Mortuary register › record",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "GET MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/history",
+  "note": "history + fee + reason"
+ },
+ {
+  "id": "m-mintake-page",
+  "kind": "page",
+  "drawn": "Mortuary intake",
+  "screen": "docs/drawings/16-blood-bank-mortuary.html:664 / apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers?kind=INTAKE",
+  "note": "list of drawn records first, evidence-based cases read-only after"
+ },
+ {
+  "id": "m-mintake-menu",
+  "kind": "menu",
+  "drawn": "My work › Mortuary intake",
+  "screen": "apps/web/components/drawn-support/area-homes.ts:61",
+  "status": "built",
+  "backend": "-",
+  "note": "existing drawn menu"
+ },
+ {
+  "id": "m-mintake-col-0",
+  "kind": "column/field",
+  "drawn": "Name",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-1",
+  "kind": "column/field",
+  "drawn": "Sex",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-2",
+  "kind": "column/field",
+  "drawn": "From",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-3",
+  "kind": "column/field",
+  "drawn": "Authorising document",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-4",
+  "kind": "column/field",
+  "drawn": "Belongings",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-5",
+  "kind": "column/field",
+  "drawn": "Identity evidence",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-col-6",
+  "kind": "column/field",
+  "drawn": "Time received",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-mintake-step-receive",
+  "kind": "step",
+  "drawn": "Receive the body",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=RECEIVE (m27:intake)",
+  "note": "refused when every cold place is taken (setting cold_places)"
+ },
+ {
+  "id": "m-mintake-step-refuse",
+  "kind": "step",
+  "drawn": "Refuse: document missing",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=REFUSE (m27:intake)",
+  "note": "reason required"
+ },
+ {
+  "id": "m-mintake-create",
+  "kind": "button/form",
+  "drawn": "New intake",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (mintake)",
+  "status": "built",
+  "backend": "POST MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": "idempotent commandId"
+ },
+ {
+  "id": "m-mintake-detail",
+  "kind": "record page",
+  "drawn": "Mortuary intake › record",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "GET MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/history",
+  "note": "history + fee + reason"
+ },
+ {
+  "id": "m-storage-page",
+  "kind": "page",
+  "drawn": "Storage and custody transfer",
+  "screen": "docs/drawings/16-blood-bank-mortuary.html:665 / apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers?kind=MOVE",
+  "note": "list of drawn records first, evidence-based cases read-only after"
+ },
+ {
+  "id": "m-storage-menu",
+  "kind": "menu",
+  "drawn": "My work › Storage and custody transfer",
+  "screen": "apps/web/components/drawn-support/area-homes.ts:61",
+  "status": "built",
+  "backend": "-",
+  "note": "existing drawn menu"
+ },
+ {
+  "id": "m-storage-col-0",
+  "kind": "column/field",
+  "drawn": "Name",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-storage-col-1",
+  "kind": "column/field",
+  "drawn": "From",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-storage-col-2",
+  "kind": "column/field",
+  "drawn": "To",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-storage-col-3",
+  "kind": "column/field",
+  "drawn": "Seal number",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-storage-col-4",
+  "kind": "column/field",
+  "drawn": "Condition",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-storage-step-confirm",
+  "kind": "step",
+  "drawn": "Receiver confirms",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=CONFIRM (m27:custody_receive)",
+  "note": "second person: not the recorder (DB check)"
+ },
+ {
+  "id": "m-storage-create",
+  "kind": "button/form",
+  "drawn": "Move a body",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (storage)",
+  "status": "built",
+  "backend": "POST MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": "idempotent commandId"
+ },
+ {
+  "id": "m-storage-detail",
+  "kind": "record page",
+  "drawn": "Storage and custody transfer › record",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "GET MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/history",
+  "note": "history + fee + reason"
+ },
+ {
+  "id": "m-release-page",
+  "kind": "page",
+  "drawn": "Release review",
+  "screen": "docs/drawings/16-blood-bank-mortuary.html:666 / apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers?kind=RELEASE",
+  "note": "list of drawn records first, evidence-based cases read-only after"
+ },
+ {
+  "id": "m-release-menu",
+  "kind": "menu",
+  "drawn": "My work › Release review",
+  "screen": "apps/web/components/drawn-support/area-homes.ts:61",
+  "status": "built",
+  "backend": "-",
+  "note": "existing drawn menu"
+ },
+ {
+  "id": "m-release-col-0",
+  "kind": "column/field",
+  "drawn": "Name",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-1",
+  "kind": "column/field",
+  "drawn": "Claimant",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-2",
+  "kind": "column/field",
+  "drawn": "Relationship",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-3",
+  "kind": "column/field",
+  "drawn": "Claimant identity document",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-4",
+  "kind": "column/field",
+  "drawn": "Death certificate number",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-5",
+  "kind": "column/field",
+  "drawn": "Police or court clearance",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-col-6",
+  "kind": "column/field",
+  "drawn": "Fees receipt",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-release-step-check",
+  "kind": "step",
+  "drawn": "Check the documents",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=CHECK (m27:review)",
+  "note": ""
+ },
+ {
+  "id": "m-release-step-authorise",
+  "kind": "step",
+  "drawn": "Authorise release",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=AUTHORISE (m27:authorize)",
+  "note": "second person: not the asker nor the checker (DB check)"
+ },
+ {
+  "id": "m-release-step-refuse",
+  "kind": "step",
+  "drawn": "Refuse",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=REFUSE (m27:authorize)",
+  "note": "reason; not the asker (DB check)"
+ },
+ {
+  "id": "m-release-create",
+  "kind": "button/form",
+  "drawn": "Ask for release",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (release)",
+  "status": "built",
+  "backend": "POST MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": "idempotent commandId"
+ },
+ {
+  "id": "m-release-detail",
+  "kind": "record page",
+  "drawn": "Release review › record",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "GET MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/history",
+  "note": "history + fee + reason"
+ },
+ {
+  "id": "m-handover-page",
+  "kind": "page",
+  "drawn": "Handover record",
+  "screen": "docs/drawings/16-blood-bank-mortuary.html:667 / apps/web/components/drawn-support/register/connect-mortuary.ts",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers?kind=HANDOVER",
+  "note": "list of drawn records first, evidence-based cases read-only after"
+ },
+ {
+  "id": "m-handover-menu",
+  "kind": "menu",
+  "drawn": "My work › Handover record",
+  "screen": "apps/web/components/drawn-support/area-homes.ts:61",
+  "status": "built",
+  "backend": "-",
+  "note": "existing drawn menu"
+ },
+ {
+  "id": "m-handover-col-0",
+  "kind": "column/field",
+  "drawn": "Name",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-col-1",
+  "kind": "column/field",
+  "drawn": "Release reference",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-col-2",
+  "kind": "column/field",
+  "drawn": "Recipient",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-col-3",
+  "kind": "column/field",
+  "drawn": "Belongings returned",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-col-4",
+  "kind": "column/field",
+  "drawn": "Witness",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-col-5",
+  "kind": "column/field",
+  "drawn": "Time",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": ""
+ },
+ {
+  "id": "m-handover-step-sign",
+  "kind": "step",
+  "drawn": "Sign the handover",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/step action=SIGN (m27:handover)",
+  "note": "only against an authorised release, one handover per release (DB)"
+ },
+ {
+  "id": "m-handover-create",
+  "kind": "button/form",
+  "drawn": "Record handover",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts (handover)",
+  "status": "built",
+  "backend": "POST MortuaryRegisterStore V940 /api/v1/operations/M27/registers",
+  "note": "idempotent commandId"
+ },
+ {
+  "id": "m-handover-detail",
+  "kind": "record page",
+  "drawn": "Handover record › record",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "GET MortuaryRegisterStore V940 /api/v1/operations/M27/registers/{id}/history",
+  "note": "history + fee + reason"
+ },
+ {
+  "id": "m-settings-places",
+  "kind": "setting",
+  "drawn": "Cold places",
+  "screen": "registers/facility-settings.d/mortuary-registers.json",
+  "status": "built",
+  "backend": "M27 cold_places (default 6)",
+  "note": ""
+ },
+ {
+  "id": "m-settings-fee",
+  "kind": "setting",
+  "drawn": "Daily storage fee",
+  "screen": "registers/facility-settings.d/mortuary-registers.json",
+  "status": "built",
+  "backend": "M27 daily_storage_fee (default 5000, hospital currency) stamped on release",
+  "note": ""
+ },
+ {
+  "id": "m-settings-dual",
+  "kind": "setting(lock)",
+  "drawn": "A second person authorises every release",
+  "screen": "V940 CHECK",
+  "status": "built",
+  "backend": "database rule, drawn as locked: not a setting",
+  "note": ""
+ },
+ {
+  "id": "m-death-link",
+  "kind": "workflow",
+  "drawn": "Death certificate / confirmation link",
+  "screen": "connect-mortuary.ts deathConfirmation()",
+  "status": "built",
+  "backend": "clinical-core V518 GET /api/v1/clinical/death-confirmations via ClinicalHttpDeathConfirmationGate (service token); unknown id refused death_confirmation_not_found, unreachable refused death_confirmation_unavailable",
+  "note": "UI resolves the reference written in \"Death certificate number\"; server re-checks. Gate mode medicuria.ops.mortuary.death-gate.mode defaults to deny until configured"
+ },
+ {
+  "id": "m-fee-total",
+  "kind": "workflow",
+  "drawn": "Fees owed (days x daily fee)",
+  "screen": "apps/web/components/drawn-support/register/connect-mortuary.ts detail()",
+  "status": "built",
+  "backend": "V941 days_held x daily_storage_fee",
+  "note": "release linked to its intake by the drawn Name (MIN- reference or unique name)"
+ },
+ {
+  "id": "m-print",
+  "kind": "printout",
+  "drawn": "Release / handover certificate printout",
+  "screen": "apps/web/components/drawn-support/register/RegisterApp.tsx printRecord",
+  "status": "built",
+  "backend": "DualPreview with print letterhead",
+  "note": "record print (release review / handover record) on the letterhead now includes fee, days, storage place, death confirmation and reasons"
+ }
+]

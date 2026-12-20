@@ -23,7 +23,7 @@ import static org.medicuria.portal.Rules.*;
 public class PortalStore {
  public record Reply(int status,Object body){}
  private static final Set<String> TABLES=Set.of("config_values","accounts","proxy_grants",
-  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences");
+  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences","proxy_requests","profile_requests");
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
@@ -90,9 +90,12 @@ public class PortalStore {
   out.put("version",((Number)row.get("version")).longValue());
   return out;
  }
- void event(Actor actor,UUID key,String type,UUID id,String action,long version){
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version){event(actor,key,type,id,action,version,Map.of());}
+ /** Same audit and outbox row; extra carries the facts a consumer needs (for example the subject and choice of a consent event). */
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version,Map<String,Object> extra){
   UUID eventId=UUID.randomUUID();
-  String payload=encode(Map.of("aggregateId",id.toString(),"action",action,"version",version));
+  Map<String,Object> body=new LinkedHashMap<>(extra);body.put("aggregateId",id.toString());body.put("action",action);body.put("version",version);
+  String payload=encode(body);
   String digest=sha(type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
   jdbc.update("INSERT INTO medicuria_portal.audit_events(event_id,cell_id,facility_id,"+
    "aggregate_type,aggregate_id,action,aggregate_version,actor_id,command_id,digest_sha256) "+
@@ -281,10 +284,15 @@ public class PortalStore {
   });
  }
 
+ private volatile PatientPorts.ReleaseConsentSource releaseConsent=PatientPorts.ReleaseConsentSource.UNAVAILABLE;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void releaseConsentSource(PatientPorts.ReleaseConsentSource source){if(source!=null)this.releaseConsent=source;}
  // ---- result release gate: unreleased results stay inaccessible
  public Reply requestRelease(Actor actor,UUID key,ReleaseRequest r){
   actor.require("m18:release_request");
   if(r==null)throw new Problem("invalid_release");
+  // M32: the patient's consent is checked before anything is written; fails closed when privacy-core cannot answer.
+  releaseConsent.require(actor.cell(),actor.facility(),r.subjectRef());
   return command(actor,key,"REQUEST_RELEASE",r,()->{
    Long live=jdbc.queryForObject("SELECT count(*) FROM medicuria_portal.result_releases WHERE cell_id=? AND facility_id=? "+
     "AND subject_ref=? AND resource_ref=? AND status IN ('PENDING','RELEASED')",Long.class,

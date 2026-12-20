@@ -21,6 +21,10 @@ const P="/api/v1/medication";
 export const VERBS=Object.freeze({
  worklist:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/worklists/orders"},
  queue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/worklists/reassessment"},
+ // Drawing 21 Medication reassessment: authorised orders whose review is due (hospital setting medication.review_after_hours, V961).
+ reviewDue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/worklists/review-due"},
+ reviewSettings:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/review-settings"},
+ reviewSettingsChange:{method:"POST",subject:"none",cap:"clinical:workflow_rules",path:()=>P+"/review-settings"},
  patientOrders:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/orders"},
  reconciliations:{method:"GET",subject:"patient",cap:"medication:read",path:id=>P+"/patients/"+id+"/reconciliations"},
  detail:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id},
@@ -40,6 +44,8 @@ export const VERBS=Object.freeze({
  interactionScreen:{method:"GET",subject:"order",cap:"medication:read",path:id=>P+"/orders/"+id+"/interaction-screen"},
  // Display only: the ACTIVE approved interaction pairs (drawn pharmacy interaction list). Decisions repeat the screening server-side.
  interactionList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/interaction-list"},
+ // Pharmacy role (M13): the prescription as the pharmacy sees it (dose, route, frequency, duration, indication, weight). Published M08 read, release-read capability.
+ prescription:{method:"GET",subject:"order",cap:"medication:release:read",path:id=>P+"/orders/"+id+"/prescription"},
  // Pharmacy verification before a release ticket: acknowledge "not configured" or record a reviewed override reason. Same capability M13 uses to ask for a ticket.
  interactionReview:{method:"POST",subject:"order",cap:"medication:release:request",path:id=>P+"/orders/"+id+"/interaction-reviews"},
  // M08-S04 settings (governed configuration): versions are proposed with an evidence reference and used only after a DIFFERENT person approves them (service maker-checker).
@@ -104,6 +110,9 @@ export function parseBody(verb,v){
    if(!b.scheduledTimes.every(x=>typeof x==="string"&&INSTANT.test(x)&&!Number.isNaN(Date.parse(x)))||new Set(b.scheduledTimes.map(x=>Date.parse(x))).size!==b.scheduledTimes.length)return null;
    return Object.freeze(b);
   }
+  case "reviewSettingsChange":{const b=closed(v,["commandId","enabled","reviewAfterHours","reasonCode"],["expectedVersion"]);
+   return b&&cmd(b.commandId)&&typeof b.enabled==="boolean"&&Number.isInteger(b.reviewAfterHours)&&b.reviewAfterHours>=12&&b.reviewAfterHours<=720&&reason(b.reasonCode)
+    &&(b.expectedVersion===undefined||(Number.isInteger(b.expectedVersion)&&b.expectedVersion>=0))?Object.freeze(b):null;}
   case "reassess":case "contentReview":{const b=closed(v,["commandId"]);return b&&cmd(b.commandId)?Object.freeze(b):null;}
   case "transition":{const b=closed(v,["commandId","ifVersion","action","reasonCode","effectiveAt"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&ACTIONS.includes(b.action)&&reason(b.reasonCode)&&typeof b.effectiveAt==="string"&&INSTANT.test(b.effectiveAt)?Object.freeze(b):null;}
   case "prepare":{

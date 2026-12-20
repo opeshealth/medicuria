@@ -25,7 +25,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/EmergencyIntakeRequest'}
+            schema:
+              oneOf:
+              - {$ref: '#/components/schemas/EmergencyIntakeRequest'}
+              - {$ref: '#/components/schemas/EmergencyKnownPatientIntakeRequest'}
       responses:
         '200':
           description: Replay of the same command; nothing was written
@@ -40,6 +43,7 @@ paths:
         '400': {description: Malformed body, unknown field (including any scope or clinical field), invalid arrival mode, or forged scope header}
         '401': {description: Session not verified}
         '403': {description: Capability, facility, shift or grant posture refuses the request}
+        '404': {description: 'Known-patient form only: no patient-scoped triage:intake access evidence for that patient'}
         '405': {description: Method not allowed}
         '406': {description: Not acceptable}
         '409': {description: commandId reused with a different request}
@@ -54,6 +58,7 @@ components:
       type: object
       additionalProperties: false
       required: [commandId, arrivalMode, birthInformation]
+      description: "New PROVISIONAL patient form (patientId and caseId absent). A patient already on file uses EmergencyKnownPatientIntakeRequest."
       properties:
         commandId: {type: string, format: uuid}
         arrivalMode: {type: string, enum: [WALK_IN, AMBULANCE, APPOINTMENT, REFERRAL, TRANSFER]}
@@ -62,6 +67,23 @@ components:
         legalName: {type: [string, 'null']}
         dateOfBirth: {type: [string, 'null'], format: date}
         estimatedAgeYears: {type: [integer, 'null']}
+        sex: {type: string, enum: [male, female], description: Administrative sex. Absent means not recorded (shown as Not recorded); no other value exists.}
+        companionName: {type: string, minLength: 1, maxLength: 200, description: Accompanying person (V740). Required when relationship or phone is sent.}
+        companionRelationship: {type: string, minLength: 1, maxLength: 64}
+        companionPhone: {type: string, pattern: '^\+?[0-9 ]{6,20}$'}
+    EmergencyKnownPatientIntakeRequest:
+      type: object
+      additionalProperties: false
+      required: [commandId, arrivalMode, patientId, caseId]
+      description: "Patient already on file. Only companion fields may be added; gated by patient-scoped triage:intake access evidence (404 without it); the case carries intakeKind EMERGENCY_KNOWN and the answer identityStatus ON_FILE."
+      properties:
+        commandId: {type: string, format: uuid}
+        arrivalMode: {type: string, enum: [WALK_IN, AMBULANCE, APPOINTMENT, REFERRAL, TRANSFER]}
+        patientId: {type: string, format: uuid, description: Patient already on file.}
+        caseId: {type: string, format: uuid, description: Caller-chosen case id; reused on retry.}
+        companionName: {type: string, minLength: 1, maxLength: 200}
+        companionRelationship: {type: string, minLength: 1, maxLength: 64}
+        companionPhone: {type: string, pattern: '^\+?[0-9 ]{6,20}$'}
     EmergencyIntakeResult:
       type: object
       additionalProperties: false
@@ -69,7 +91,7 @@ components:
       properties:
         patientId: {type: string, format: uuid}
         caseId: {type: string, format: uuid}
-        identityStatus: {type: string, enum: [PROVISIONAL]}
+        identityStatus: {type: string, enum: [PROVISIONAL, ON_FILE]}
         stage: {type: string, enum: [ARRIVED]}
         revision: {type: integer}
         eventDigest: {type: string}

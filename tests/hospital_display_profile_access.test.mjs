@@ -158,8 +158,15 @@ test("operations-core admits a permission-less member on the display route only"
  assert.ok(!api.includes("FacilityMembership"));
  assert.ok(service.includes('actor.require("m29:read")')&&service.includes('actor.require("m29:settings_manage")'));
  // signed out: the filter chain still needs a verified token on every route but the two HMAC callbacks
+ // and (2026-12-19) two public GETs: the printed-paper check and the hospital identity of public blank forms
  const security=java("OperationsSecurity.java");
- assert.equal(security.split(".permitAll()").length-1,2);
+ assert.deepEqual(security.match(/\.requestMatchers\([^)]*\)\.permitAll\(\)/g),[
+  '.requestMatchers("/api/v1/operations/provider-callbacks/M37/*/*/*").permitAll()',
+  '.requestMatchers("/api/v1/operations/provider-callbacks/M25/*/*/*").permitAll()',
+  '.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/operations/public/print-verification/*/*/*").permitAll()',
+  '.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/operations/public/hospital-identity").permitAll()'
+ ]);
+ assert.equal(security.split(".permitAll()").length-1,4);
  assert.ok(!/facility-profile/.test(security)&&security.includes(".anyRequest().authenticated()"));
 });
 

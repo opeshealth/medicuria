@@ -35,7 +35,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|counts)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -167,6 +167,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
      if(settings){send(x,200,render(IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
      if("counts".equals(m.group(9))){send(x,200,render(svc.counts(a)),rid);return;}
+     if("duplicate-pairs".equals(m.group(9))){send(x,200,render(svc.duplicatePairs(a)),rid);return;}
      send(x,200,render(preview?reversal.preview(a,patient):"reversal-items".equals(m.group(9))?reversal.worklist(a):proofs.unreconciled(a)),rid);return;
     }
     if(settings){

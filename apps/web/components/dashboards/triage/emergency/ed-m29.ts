@@ -69,3 +69,17 @@ export function useCommand(){
  },[]);
  return {send,busy};
 }
+
+/** One casualty's recorded steps (operations V505 event store, GET M29/casualties/{id}/events), oldest first. */
+export type CasualtyStep={version:number;action:string;snapshot:Record<string,unknown>;actorId:string;at:string};
+export function useCasualtyHistory(casualtyId:string|null,version:number){
+ const [v,setV]=useState<CasualtyStep[]|null|"denied"|"unavailable">(null);
+ useEffect(()=>{
+  if(!casualtyId){setV(null);return;}
+  let live=true;
+  void call<{events:CasualtyStep[]}>("GET","casualties/"+casualtyId+"/events").then(r=>{if(!live)return;
+   setV(r.ok&&Array.isArray(r.data.events)?r.data.events:!r.ok&&(r.status===401||r.status===403)?"denied":"unavailable");});
+  return()=>{live=false;};
+ },[casualtyId,version]);
+ return v;
+}

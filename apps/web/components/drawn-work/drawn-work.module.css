@@ -11,7 +11,7 @@
 .root.root :global(.ph h1 svg){inline-size:24px;block-size:24px;flex:none}
 .root.root :global(.card>header h2 svg),.root.root :global(.ch h2 svg){inline-size:20px;block-size:20px;flex:none}
 .root.root :global(.cx-empty svg){inline-size:34px;block-size:34px}
-:global(.dw-8) .root :global(.cx-empty),:global(.dw-8) :global(.cx-empty){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-5) var(--space-4);text-align:center;color:var(--muted)}
+:global(.dw-8) .root :global(.cx-empty),:global(.dw-8) :global(.cx-empty):not(.root){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-5) var(--space-4);text-align:center;color:var(--muted)}
 .root.root :global(.b),.root.root :global(.b svg){flex:none}
 .root.root :global(a.b){text-decoration:none}
 
@@ -152,7 +152,7 @@
    drawing .b padding 8px 16px, gap 8px, border 1px rgb(100,116,139), line-height 20px; app 4px 12px, 6px, rgb(7,54,86), normal. Restore the drawing's .button rule outside My profile. */
 :global(.dw-13).root :is(:global(.button-primary),:global(.button-secondary)):not(:global(#mp-root) *,:global(#mp-veil) *){gap:var(--space-2);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:600;line-height:var(--lh-helper);min-height:44px}
 :global(.dw-13).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
-:global(.dw-13).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:32px}
+:global(.dw-13).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:var(--control-height-row)}
 @media(max-width:700px){:global(.dw-13).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}
 
 /* Visual pass 19 Dec, drawing 14: same lost ":is(#mp-root,#mp-veil)" prefix as drawing 13 (14-wards-maternity.html line 1120), so every ward and
@@ -160,7 +160,7 @@
    gap 8px, line-height 20px, border rgb(100,116,139) (primary navy); app 13px/600, 4px 12px, 6px, normal. Restore the drawing's .button rule. */
 :global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)):not(:global(#mp-root) *,:global(#mp-veil) *){gap:var(--space-2);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:16px;font-weight:600;line-height:var(--lh-helper);min-height:44px}
 :global(.dw-14).root :global(.button-primary):not(:global(#mp-root) *,:global(#mp-veil) *){background:var(--action);color:var(--on-action);border-color:var(--action)}
-:global(.dw-14).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:32px}
+:global(.dw-14).root :global(.cx) :is(td,:global(.alerts),:global(.ch)) :is(:global(.button-primary),:global(.button-secondary)){min-height:var(--control-height-row)}
 @media(max-width:700px){:global(.dw-14).root :is(:global(.button-primary),:global(.button-secondary)){min-height:48px}}
 /* drawing 13 case tabs (.ptabs button): the drawing leaves the browser's button font size, 13.33px (measured at 375 and 1366); the app inherited 14px */
 :global(.dw-13).root :global(.ptabs) button{font-size:13.3333px}

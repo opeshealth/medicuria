@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.*;
 import org.medicuria.observation.ObservationAdmissionGuard;
 import org.medicuria.observation.ObservationAlertJdbc;
+import org.medicuria.observation.api.ObservationCorrectionQueue;
 import org.medicuria.observation.ObservationPorts.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 
@@ -31,8 +32,8 @@ public final class LongitudinalAuthenticatedGateway {
   public record AuditRow(long revision,String operation,Instant at,String digest,UUID actor) {}
  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections,boolean secondReviewRequired) {}
  /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
- public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation) {
-  static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device,ObservationActions.interpretation(o));}
+ public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation,UUID author) {
+  static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device,ObservationActions.interpretation(o),o.author);}
  }
   public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent,boolean secondReviewRequired) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
@@ -81,7 +82,13 @@ public final class LongitudinalAuthenticatedGateway {
   }
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now,boolean reviewedRelease){
-    if(!guard.consults(operation))return ObservationActions.run(core,scope,actor,command,operation,inputs,ObservationActions.SourceProof.NONE,in->{});
+    // Drawing 21: a correction and its decision also go on the facility worklist, in the same transaction as the record (V962).
+    if(!guard.consults(operation))return ObservationActions.run(core,scope,actor,command,operation,inputs,new ObservationActions.SourceProof(){
+        @Override public String device(Observation o){return ObservationActions.SourceProof.NONE.device(o);}
+        @Override public void commitWith(java.sql.Connection transaction){
+          ObservationCorrectionQueue.project(transaction,scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),actor.id(),command.id(),operation,inputs,now);
+        }
+      },in->{});
     // Rehearse the command and store nothing. It proves authority, revision and state before any peer is asked, yields the facts the peers need, and releases
     // the patient record: no lock is held across a network call. The real command below fails on any revision change, so it acts on the same facts.
     var rehearsed=new State[1];var validated=new ArrayList<Map<String,String>>();
@@ -122,12 +129,13 @@ public final class LongitudinalAuthenticatedGateway {
           // Only a device claim rests on M36's answer. A measurement itself is never refused because a peer's answer has aged.
           try{if(claimed)fresh.use();fresh.require();}catch(org.medicuria.safety.SafetyRefused expired){throw new ObservationAdmissionGuard.Refusal("DEVICE_EVIDENCE_EXPIRED");}
           if(raised!=null)alerts.record(transaction,identity,raised);
+          ObservationCorrectionQueue.project(transaction,scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),actor.id(),command.id(),operation,inputs,now);
         }
       },x->{});
     }catch(ObservationAdmissionGuard.Quarantined q){
       if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());
       quarantine.quarantine(identity,new QuarantineRequest(command.id(),scope.patient(),scope.encounter(),operation,
-        q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy().policyId(),q.inputs(),now));
+        q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy()==null?null:q.decision().policy().policyId(),q.inputs(),now));
       throw q;
     }
   }

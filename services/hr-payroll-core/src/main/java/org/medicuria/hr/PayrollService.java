@@ -172,6 +172,13 @@ public class PayrollService {
    if(!spec.currency().equals(p.get("currency")))throw new Violation("currency_mismatch");
    Set<LocalDate> hol=time.holidays(from,to);
    BigDecimal workingDays=BigDecimal.valueOf(Domain.workingDays(from,to,hol));
+   // V830: when the overtime-rates register holds approved band rates, overtime is paid band by band (rule-set OVERTIME components then pay nothing).
+   Map<String,BigDecimal> bandRate=new HashMap<>();
+   for(Map<String,Object> x:db.rows("SELECT band,extra_percent FROM medicuria_hr.overtime_rates WHERE status='APPROVED' AND band IS NOT NULL"))
+    bandRate.put((String)x.get("band"),BigDecimal.ONE.add(((BigDecimal)x.get("extraPercent")).movePointLeft(2)));
+   Map<String,Object> otCur=bandRate.isEmpty()?Map.of():FacilitySettings.current(db);
+   java.time.ZoneId otZone=bandRate.isEmpty()?null:db.zone();
+   Set<LocalDate> otHol=bandRate.isEmpty()?Set.of():time.holidays(from.minusDays(1),to.plusDays(1));
    List<Map<String,Object>> staff=db.rows("SELECT s.id,s.staff_number,c.id AS contract_id,c.pay_basis,c.base_amount,c.currency FROM medicuria_hr.staff s JOIN medicuria_hr.contracts c ON c.staff_id=s.id AND c.status='ACTIVE' "+
     "WHERE s.status='ACTIVE' AND c.employer_code=? AND c.country_code=? AND c.effective_from<=? AND (c.effective_to IS NULL OR c.effective_to>=?) ORDER BY s.staff_number FOR SHARE OF s",
     p.get("employerCode"),p.get("countryCode"),Date.valueOf(to),Date.valueOf(from));
@@ -194,6 +201,25 @@ public class PayrollService {
      "(SELECT coalesce(sum(extract(epoch from upper(x)-lower(x))),0)/3600.0 FROM w,s,unnest(w.v*s.v) x) AS overtime",
      sid,Date.valueOf(from),Date.valueOf(to),sid,Date.valueOf(from),sid);
     BigDecimal worked=(BigDecimal)hours.get("worked"),ot=(BigDecimal)hours.get("overtime");
+    List<Domain.OvertimeBand> bands=List.of();
+    if(!bandRate.isEmpty()&&ot.signum()>0){
+     // the same overtime time as above (worked time inside authorised overtime shifts), as intervals, split into bands in the hospital's time zone
+     List<org.medicuria.hr.domain.OvertimeBands.Interval> iv=new ArrayList<>();
+     for(Map<String,Object> x:db.rows("WITH w AS (SELECT "+
+      "(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date BETWEEN ? AND ?)"+
+      "-(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM medicuria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date<?) AS v),"+
+      "s AS (SELECT coalesce(range_agg(tstzrange(s.starts_at,s.ends_at)) FILTER (WHERE s.overtime AND s.overtime_authorized_by IS NOT NULL),'{}'::tstzmultirange)"+
+      "-coalesce(range_agg(tstzrange(s.starts_at,s.ends_at)) FILTER (WHERE NOT s.overtime),'{}'::tstzmultirange) AS v "+
+      "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id WHERE s.staff_id=? AND r.status='PUBLISHED')"+
+      "SELECT extract(epoch from lower(x))::bigint AS f,extract(epoch from upper(x))::bigint AS t FROM w,s,unnest(w.v*s.v) x ORDER BY 1",
+      sid,Date.valueOf(from),Date.valueOf(to),sid,Date.valueOf(from),sid))
+      iv.add(new org.medicuria.hr.domain.OvertimeBands.Interval(java.time.Instant.ofEpochSecond(((Number)x.get("f")).longValue()),java.time.Instant.ofEpochSecond(((Number)x.get("t")).longValue())));
+     try{
+      bands=org.medicuria.hr.domain.OvertimeBands.priced(org.medicuria.hr.domain.OvertimeBands.split(iv,otZone,otHol,
+       (int)FacilitySettings.number(otCur,"overtime_night_start_hour"),(int)FacilitySettings.number(otCur,"overtime_night_end_hour"),
+       (int)FacilitySettings.number(otCur,"overtime_first_band_hours"),(int)FacilitySettings.number(otCur,"overtime_next_band_hours")),bandRate);
+     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.get("staffNumber")));}
+    }
     BigDecimal unpaid=BigDecimal.ZERO;
     for(Map<String,Object> l:db.rows("SELECT l.from_date,l.to_date FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? AND l.status='APPROVED' AND NOT t.paid AND l.from_date<=? AND l.to_date>=?",sid,Date.valueOf(to),Date.valueOf(from))){
      LocalDate f=LocalDate.parse((String)l.get("fromDate")),t=LocalDate.parse((String)l.get("toDate"));
@@ -204,7 +230,7 @@ public class PayrollService {
      adj.add(new Adjustment((String)x.get("kind"),(BigDecimal)x.get("amount")));
     PayLine line;
     try{
-     line=Domain.calculate(spec,(String)s.get("currency"),(String)s.get("payBasis"),(BigDecimal)s.get("baseAmount"),new PeriodInputs(worked,ot,unpaid,workingDays,adj));
+     line=Domain.calculate(spec,(String)s.get("currency"),(String)s.get("payBasis"),(BigDecimal)s.get("baseAmount"),new PeriodInputs(worked,ot,unpaid,workingDays,adj,bands));
     }catch(Violation v){throw new Violation(v.code(),List.of("STAFF:"+s.get("staffNumber")));}
     List<Map<String,Object>> items=line.items().stream().map(i->m("code",i.code(),"kind",i.kind(),"amount",i.amount().toPlainString())).toList();
     lines.add(new Object[]{UUID.randomUUID(),a.cell(),a.facility(),runId,sid,s.get("contractId"),line.currency(),line.gross(),line.totalDeductions(),line.net(),line.employerCharges(),db.encode(items)});
@@ -477,6 +503,13 @@ public class PayrollService {
    return new Reply(200,rec);
   });
  }
+ /** Payment instructions of every run in one status (FAILED for the drawn "Failed and cash payments" list), newest first. */
+ public Map<String,Object> listPayments(Actor a,String status){
+  a.require(Perm.PAYROLL_READ);
+  if(status!=null&&!status.matches("[A-Z_]{1,20}"))throw new Violation("invalid_status");
+  return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.run_id,i.staff_id,s.staff_number,s.given_name,s.family_name,i.reference,i.amount,i.currency,i.account_mask,i.status,i.failure_reason,i.version,i.created_at "+
+   "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE (?::text IS NULL OR i.status=?) ORDER BY i.created_at DESC,i.id LIMIT 200",status,status)));
+ }
  public Map<String,Object> listInstructions(Actor a,UUID runId){
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
@@ -496,6 +529,48 @@ public class PayrollService {
    return m("linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
     "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
+  });
+ }
+
+ // ---------------------------------------------------------------- V800 drawn pay-period step (9-hr.html): lock
+ public record LockRequest(long expectedVersion){}
+ /** Locks an open pay period: no adjustment or run is added after. Refused while a run of the period is still being decided. */
+ public Reply lockPeriod(Actor a,UUID cmd,UUID id,LockRequest r){
+  a.require(Perm.PAYROLL_PREPARE);
+  if(r==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"PERIOD_LOCK|"+id,r,()->{
+   List<Map<String,Object>> p=db.rows("SELECT status,version FROM medicuria_hr.pay_periods WHERE id=? FOR UPDATE",id);
+   if(p.isEmpty())throw new Violation("not_found");
+   if(((Number)p.getFirst().get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"OPEN".equals(p.getFirst().get("status")))throw new Violation("period_locked");
+   if(!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED') LIMIT 1",id).isEmpty())
+    throw new Violation("invalid_transition",List.of("RUN_IN_PROGRESS"));
+   db.jdbc.update("UPDATE medicuria_hr.pay_periods SET status='LOCKED',version=version+1 WHERE id=?",id);
+   db.audit(a,cmd,"PAY_PERIOD",id,"LOCK","OPEN","LOCKED",r.expectedVersion()+1,m());
+   return new Reply(200,m("id",id,"status","LOCKED","version",r.expectedVersion()+1));
+  });
+ }
+
+ // ---------------------------------------------------------------- V801 failed payment sent again (9-hr.html "payment issues")
+ /** A FAILED instruction is sent again as a new INSTRUCTED instruction (new reference, same amount and method); the failed one is
+  *  cancelled in the same transaction, so there is never more than one live instruction per person and period. Confirmation stays
+  *  with POST /payments/{id}/confirmation by someone other than the instructor. */
+ public Reply resendPayment(Actor a,UUID cmd,UUID instructionId,Transition t){
+  a.require(Perm.PAYMENT_INSTRUCT);
+  if(t==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"PAYMENT_RESEND|"+instructionId,t,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT status,version,reference FROM medicuria_hr.payment_instructions WHERE id=? FOR UPDATE",instructionId);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=t.expectedVersion())throw new Violation("stale_version");
+   if(!"FAILED".equals(x.get("status")))throw new Violation("invalid_transition");
+   // the FAILED instruction stays as evidence (failed instructions are final); it is not live, so the new one is the only live instruction
+   UUID id=UUID.randomUUID();
+   String ref=("RS-"+id.toString().replace("-","").substring(0,12)).toUpperCase(Locale.ROOT);
+   db.jdbc.update("INSERT INTO medicuria_hr.payment_instructions(id,cell_id,facility_id,run_id,staff_id,period_id,reference,amount,currency,account_mask,status,instructed_by,version,method,bank_layout_id) "+
+    "SELECT ?,cell_id,facility_id,run_id,staff_id,period_id,?,amount,currency,account_mask,'INSTRUCTED',?,1,method,bank_layout_id FROM medicuria_hr.payment_instructions WHERE id=?",id,ref,a.id(),instructionId);
+   db.audit(a,cmd,"PAYMENT",id,"RESEND",null,"INSTRUCTED",1,m("replaces",instructionId.toString()));
+   return new Reply(201,m("id",id,"reference",ref,"status","INSTRUCTED","replaces",instructionId));
   });
  }
 }

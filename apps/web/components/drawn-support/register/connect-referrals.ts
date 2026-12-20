@@ -8,8 +8,11 @@ import {api,type Detail,type History,type Page,type Row} from "../../../lib/refe
 import {browserReferralIntents} from "../../../lib/referrals/intents";
 import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
 import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+import {withCases,patientUuid,type CaseAnswer,type CaseIO} from "./connect-cases";
 
 type Scope={scope:string};
+/** The command scope the referral service gave on its last page read (the same one the working screen uses for its writes). */
+let lastScope="";
 const base="/workforce/referrals/";
 const WHY:Bi=b("this step needs an issued proof, a coded reason or a clinical outcome that the drawn form does not carry. Use the working screen.",
  "cette étape exige une preuve délivrée, un motif codé ou un résultat clinique que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
@@ -18,6 +21,7 @@ const NO_CREATE:Bi=b("a referral is created for a registered patient with a code
 const page=async():Promise<ReadResult>=>{
  const r=await api<Page>("GET","page",{query:{limit:100}});
  if(!r.ok)return {phase:phaseOf(r.status,r.error)};
+ if(r.commandScope)lastScope=r.commandScope;
  return {phase:"ready",rows:r.data.items.map(rowOf),ctx:{scope:r.commandScope??""} as Scope};
 };
 const OWN:Record<string,string>={OUTGOING:"Outgoing",INCOMING:"Incoming",SENDER:"Outgoing",RECIPIENT:"Incoming"};
@@ -51,7 +55,25 @@ const step=(name:"authorize"|"send"):ActFn=>async(row,_input,ctx):Promise<ActRes
 };
 const common={detail:history,reasonAct:WHY,reasonCreate:NO_CREATE};
 
-export const REFERRALS:Connectors={
+/** Drawn register cases (V500) through the same command ledger: one intent key per write until the service answers. */
+const caseWrite=async(route:string,body:Record<string,unknown>):Promise<CaseAnswer>=>{
+ if(!lastScope){const p=await page();if(p.phase!=="ready")return {ok:false,error:"referral_scope_unavailable",status:0};}
+ try{
+  const ledger=browserReferralIntents(lastScope);
+  const intent=await ledger.begin(route,body);
+  const r=await api<unknown>("POST",route,{body,command:{key:intent.key,scope:lastScope}});
+  if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
+  return r.ok?{ok:true,data:r.data}:{ok:false,error:r.error,status:r.status};
+ }catch(e){return {ok:false,error:e instanceof Error?e.message:"referral_storage_unavailable",status:0};}
+};
+const io:CaseIO={
+ list:screen=>api<unknown>("GET","registers/"+screen,{query:{limit:100}}),
+ steps:id=>api<unknown>("GET","register-steps/"+id),
+ create:body=>caseWrite("register-create",body),
+ step:(id,body)=>caseWrite("register-step/"+id,body),
+};
+const pf=patientUuid("f0");
+const DRAWN:Connectors={
  rprep:{...common,classic:base+"referral-preparation?classic=1",act:{a0:step("authorize"),a1:step("send")},
   read:as(s=>s==="DRAFT"?"NEW":s==="AUTHORIZED"?"PENDING":s==="REJECTED"?"REJECTED":"SENT",["DRAFT","AUTHORIZED","REJECTED","SENT"],()=>({}))},
  rworklist:{...common,classic:base+"referral-worklist?classic=1",
@@ -69,3 +91,10 @@ export const REFERRALS:Connectors={
  rfollow:{...common,classic:base+"referral-follow-up-and-closure?classic=1",
   read:as(s=>s==="CLOSED"?"CLOSED":"OPEN",["TRANSFERRED","ATTENDED","CLOSED"],(_x,raw)=>({f1:["ATTENDED","CLOSED"].includes(upper(raw.status))?"Yes":"",f0:"",f2:"",f3:""}))},
 } satisfies Record<string,Connector>;
+export const REFERRALS:Connectors={
+ rworklist:withCases(DRAWN.rworklist,"rworklist",io,{patient:pf}),
+ rprep:withCases(DRAWN.rprep,"rprep",io,{patient:pf}),
+ raccept:withCases(DRAWN.raccept,"raccept",io),
+ rhandover:withCases(DRAWN.rhandover,"rhandover",io,{patient:pf}),
+ rfollow:withCases(DRAWN.rfollow,"rfollow",io),
+};

@@ -59,6 +59,94 @@
       "description": "Unavailable"
      }
     }
+   },
+   "get": {
+    "operationId": "listDeathConfirmations",
+    "summary": "The deaths register: signed confirmations of the last 90 days, newest first (at most 200)",
+    "description": "Requires triage:read, adt:outcome:confirm-death or encounter.discharge.authorize. Patients outside the reader's care scope are counted in notShown, never listed. Drawn in 10-emergency.html \"Deaths register\".",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items",
+          "notShown"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "confirmationId",
+             "patientId",
+             "encounterId",
+             "confirmedBy",
+             "confirmedAt",
+             "causeDirect",
+             "manner"
+            ],
+            "properties": {
+             "confirmationId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "confirmedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "confirmedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "causeDirect": {
+              "type": "string"
+             },
+             "manner": {
+              "type": "string",
+              "enum": [
+               "NATURAL",
+               "ACCIDENT",
+               "VIOLENCE",
+               "UNKNOWN"
+              ]
+             }
+            }
+           }
+          },
+          "notShown": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "Refused"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
    }
   }
  },

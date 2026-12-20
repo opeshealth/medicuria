@@ -4,11 +4,14 @@ import {invalidateRequests} from "../request-cache.mjs";
 
 export type Pregnancy={pregnancyId:string;patientId:string;gravida:number;para:number;dueDate:string;bloodGroup:string;registeredAt:string;hivStatus:string|null;risk:string|null;backgroundVersion:number};
 export type Visit={visitId:string;visitedAt:string;gestationWeeks:number|null;bloodPressure:string;weightKg:number;fundalHeightCm:number;fetalHeartRate:number;note:string|null;nextVisitOn:string};
-export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null};
+export type Labour={labourId:string;pregnancyId:string;patientId:string;bed:string;membranes:string;startedAt:string;state:"ACTIVE"|"DELIVERED";lastDilationCm:number|null;lastFetalHeartRate:number|null;lastAlert:boolean|null;theatreCalledAt?:string|null;theatreIndication?:string|null};
 export type Reading={readingId:string;recordedAt:string;dilationCm:number;fetalHeartRate:number;contractionsPer10Min:number;bloodPressure:string;note:string|null;alert:boolean};
-export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean};
-export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:string;sex:"F"|"M";weightGrams:number;motherPatientId:string;registeredBy:string;tagCheckedAt:string|null;motherChecked:boolean|null;tagApplied:boolean|null};
+export type Birth={birthId:string;labourId:string;motherPatientId:string;bornAt:string;mode:string;outcome:string;babySex:"F"|"M";weightGrams:number;newbornId:string|null;babyRecordNo:string|null;notified:boolean;apgar1?:number;apgar5?:number;bloodLossMl?:number;placentaComplete?:boolean;perineum?:string|null;notifiedAt?:string|null;motherAlert?:boolean|null;bloodLossAlertMl?:number|null};
+export type Newborn={newbornId:string;birthId:string;babyRecordNo:string;bornAt:string;sex:"F"|"M";weightGrams:number;motherPatientId:string;registeredBy:string;tagCheckedAt:string|null;motherChecked:boolean|null;tagApplied:boolean|null;tagCheckedBy?:string|null;confirmedAt?:string|null;confirmedBy?:string|null;corrected?:boolean|null;babyName?:string|null;confirmedBornAt?:string|null;confirmedSex?:"F"|"M"|null;confirmedWeightGrams?:number|null};
 
+export type PostnatalCheck={checkId:string;birthId:string;mother:string;baby:string;checkedBy:string;checkedAt:string};
+export type NewbornCareItem="VITAMIN_K"|"EYE_CARE"|"BREASTFEEDING"|"BCG"|"POLIO_0"|"HEPATITIS_B";
+export type NewbornCare={careId:string;birthId:string;care:NewbornCareItem;doneBy:string;doneAt:string};
 export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:Record<string,unknown>;query?:Record<string,string>;commandId?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams(opts?.query??{});
@@ -31,6 +34,10 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   permission_denied:["You do not have permission to do this.","Vous n'avez pas l'autorisation de faire ceci."],
   patient_not_female:["This patient is recorded as male: a pregnancy cannot be registered.","Ce patient est enregistré comme homme : aucune grossesse ne peut être enregistrée."],
   labour_closed:["This labour is already closed by its birth.","Ce travail est déjà clos par sa naissance."],
+  already_recorded:["This care is already recorded for this baby.","Ce soin est déjà noté pour ce bébé."],
+  not_live_birth:["Newborn care is recorded only after a live birth.","Les soins du nouveau-né ne sont notés qu'après une naissance vivante."],
+  second_person_required:["Another person must confirm: you checked the mother and the tag.","Une autre personne doit confirmer : vous avez vérifié la mère et le bracelet."],
+  tag_not_checked:["Check the mother and the tag first.","Vérifiez d'abord la mère et le bracelet."],
   already_notified:["This birth was already notified.","Cette naissance a déjà été déclarée."],
   version_conflict:["Someone changed this record meanwhile. Reload and try again.","Quelqu'un a modifié ce dossier entre-temps. Rechargez et réessayez."],
   offline:["You are offline. Nothing was saved.","Vous êtes hors ligne. Rien n'a été enregistré."]};

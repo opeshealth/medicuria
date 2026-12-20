@@ -41,5 +41,33 @@ test("payroll register routes (V525-V529) are reachable and nothing else under t
   "final-settlements",`final-settlements/${ID}/check`,`final-settlements/${ID}/decision`,"pay-questions",`pay-questions/${ID}/answer`])assert.equal(isAllowed("POST",p),true,p);
  assert.equal(isAllowed("POST",`advances/${ID}/delete`),false);
  assert.equal(isAllowed("POST",`pay-questions/${ID}`),false);
+ for(const p of ["allowance-types",`allowance-types/${ID}`,"overtime-rates",`overtime-rates/${ID}`,"declarations",`declarations/${ID}`,"payroll-reports/summary",`runs/${ID}/declaration-return`,`runs/${ID}/journal`])assert.equal(isAllowed("GET",p),true,p);
+ for(const p of ["allowance-types",`allowance-types/${ID}/decision`,"overtime-rates",`overtime-rates/${ID}/decision`,"declarations",`declarations/${ID}/filing`])assert.equal(isAllowed("POST",p),true,p);
+ assert.equal(isAllowed("POST",`declarations/${ID}/delete`),false);
  assert.equal(isAllowed("GET","advances/not-an-id"),false);
+});
+test("a person's own requests (pay query) are reachable, and only that path",()=>{
+ assert.equal(isAllowed("GET","me/requests"),true);
+ assert.equal(isAllowed("POST","me/requests"),true);
+ assert.equal(isAllowed("POST",`me/requests/${ID}`),false);
+ assert.equal(isAllowed("POST","self-requests"),false);
+});
+test("V1500 pay attachments: the list is reachable through the JSON proxy, nothing else",()=>{
+ assert.equal(isAllowed("GET",`pay-attachments/runs/${ID}`),true);
+ assert.equal(isAllowed("GET","pay-attachments/staff/x"),false);
+ assert.equal(isAllowed("POST",`pay-attachments/runs/${ID}`),false);
+ assert.equal(isAllowed("GET",`pay-attachments/runs/${ID}/${ID}/file`),false);
+});
+test("my signed documents are a GET of the caller's own list only (2-X028)",()=>{
+ assert.equal(isAllowed("GET","me/documents"),true);
+ assert.equal(isAllowed("POST","me/documents"),false);
+ assert.equal(isAllowed("GET",`me/documents/${ID}`),false);
+});
+
+test("V1520 head of department routes: list, name, second person's decision; nothing more",()=>{
+ assert.equal(isAllowed("GET","departments/heads"),true);
+ assert.equal(isAllowed("POST","departments/"+ID+"/head"),true);
+ assert.equal(isAllowed("POST","department-head-changes/"+ID+"/decision"),true);
+ assert.equal(isAllowed("GET","departments/"+ID+"/head"),false);
+ assert.equal(isAllowed("POST","departments/heads"),false);
 });

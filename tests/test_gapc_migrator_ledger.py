@@ -5,6 +5,7 @@ No database is contacted, so this proves what the script refuses before the data
 two in-database guards (missing file, out of order) is executed only by deploy/production/tests/sedm_migrator_pg18.py.
 """
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -159,12 +160,13 @@ class MigratorLedgerGuards(unittest.TestCase):
         self.assertGreater(len(services), 15)
         for service in services:
             source = ROOT / "services" / service / "db"
-            names = [f"migration/{p.name}" for p in sorted((source / "migration").glob("V[0-9]*.sql"))]
-            names += [f"runtime-authority/{p.name}" for p in sorted((source / "runtime-authority").glob("R[0-9]*.sql"))]
+            numeric = lambda p: (int(re.match(r"[VR](\d+)", p.name).group(1)), p.name)
+            names = [f"migration/{p.name}" for p in sorted((source / "migration").glob("V[0-9]*.sql"), key=numeric)]
+            names += [f"runtime-authority/{p.name}" for p in sorted((source / "runtime-authority").glob("R[0-9]*.sql"), key=numeric)]
             result = self.migrate(service=service, services=ROOT / "services")
             self.assertEqual(result.returncode, 0, f"{service}: {result.stderr}")
             plan = self.plan()
-            # The numeric order equals the order by name for every service today: nothing is re-ordered by this change.
+            # The plan follows the version number, not the file name: V140 comes before V1060.
             self.assertEqual([line.split("'")[1] for line in plan.splitlines() if line.startswith("\\set migration ")], names, service)
 
 

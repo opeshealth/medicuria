@@ -71,7 +71,7 @@ jobs:
           for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
             "${sql[@]}" -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in db/migration/V*.sql db/runtime-authority/R*.sql; do "${sql[@]}" < "$migration"; done
+          for migration in $(printf '%s\n' db/migration/V*.sql | sort -V) $(printf '%s\n' db/runtime-authority/R*.sql | sort -V); do "${sql[@]}" < "$migration"; done
       - name: Exercise the committed case through the receiving clinician's worklist
         working-directory: services/clinical-core
         run: |

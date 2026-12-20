@@ -1,0 +1,94 @@
+package org.medicuria.operations;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.medicuria.operations.domain.*;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * V1140 document store on real PostgreSQL through the restricted runtime role: add-only rows, FORCE RLS between facilities, the size and
+ * type limits checked by Java and by the database, a retry with the same command id makes no duplicate, a retraction with no file, and
+ * audit and outbox rows in the same transaction. Files go to a temporary folder standing in for the backup drive. Synthetic values only.
+ */
+final class DocumentStorePgTest {
+ private final UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),other=UUID.randomUUID(),nurse=UUID.randomUUID();
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private final DataSource ds=new DriverManagerDataSource(String.valueOf(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL")),
+  System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+ @TempDir Path backup;
+ private DocumentStore store(){return new DocumentStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),
+  new DocumentFiles(backup.toString()),"medicuria_operations_runtime");}
+ private OperationWorkflow.Actor as(UUID facility,String...p){return new OperationWorkflow.Actor(nurse,cell,facility,Set.of(p));}
+ private static void denied(String code,Runnable r){assertEquals(code,assertThrows(WorkflowViolation.class,r::run).getMessage());}
+ private JdbcTemplate admin(){
+  var one=new SingleConnectionDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),
+   System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD"),true);
+  var j=new JdbcTemplate(one);
+  j.queryForObject("SELECT set_config('medicuria.cell',?,false)||set_config('medicuria.facility',?,false)",String.class,cell.toString(),fac.toString());
+  return j;
+ }
+ private static DocumentStore.NewDocument file(UUID cmd,String subject,String type,byte[] b){
+  return new DocumentStore.NewDocument(cmd,"incident",subject,"photo.jpg",type,Base64.getEncoder().encodeToString(b),null,null,null);
+ }
+ private final byte[] photo="synthetic jpeg bytes".getBytes(StandardCharsets.UTF_8);
+
+ @Test void storesOnceWritesAuditAndOutboxAndServesTheSameBytes(){
+  ready();UUID cmd=UUID.randomUUID();var a=as(fac,"documents:attach","documents:read");
+  var v=store().store(a,file(cmd,"INC-1","image/jpeg",photo));
+  assertFalse(v.replayed());
+  assertTrue(store().store(a,file(cmd,"INC-1","image/jpeg",photo)).replayed(),"a retry after a lost reply makes no duplicate");
+  denied("idempotency_collision",()->store().store(a,file(cmd,"INC-2","image/jpeg",photo)));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.stored_documents WHERE document_id=?",Long.class,v.documentId()));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.stored_document_audit WHERE document_id=? AND action='DOCUMENT_STORED'",Long.class,v.documentId()));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.stored_document_outbox WHERE subject_id=?",Long.class,v.documentId()));
+  assertArrayEquals(photo,store().file(a,v.documentId()).content());
+  assertEquals(1,store().list(a,"incident","INC-1").documents().size());
+ }
+
+ @Test void theWrongPermissionOrFacilitySeesNothing(){
+  ready();var v=store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-3","image/jpeg",photo));
+  denied("capability_denied",()->store().file(as(fac),v.documentId()));
+  denied("not_found",()->store().file(as(other,"documents:read"),v.documentId()));
+  assertTrue(store().list(as(other,"documents:read"),"incident","INC-3").documents().isEmpty(),"row-level security hides another facility's rows");
+ }
+
+ @Test void sizeAndTypeLimitsAreRefusedByJavaAndByTheDatabase(){
+  ready();
+  denied("document_type_refused",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","application/x-msdownload",photo)));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M31','document_store_max_bytes','1024'::jsonb,?)",
+   cell,fac,UUID.randomUUID());
+  denied("document_too_large",()->store().store(as(fac,"documents:attach"),file(UUID.randomUUID(),"INC-4","image/jpeg",new byte[2048])));
+  // The database refuses a row whose size is above, or whose type is outside, the values stamped on it.
+  assertThrows(DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.stored_documents(document_id,cell_id,facility_id,owner_module,subject_ref,"+
+   "file_name,media_type,size_bytes,max_bytes_setting,media_types_setting,sha256,uploaded_by,command_id,request_hash) VALUES(?,?,?,'incident','INC-4','a.jpg','image/jpeg',2048,1024,"+
+   "'{image/jpeg}',?,?,?,?)",UUID.randomUUID(),cell,fac,"a".repeat(64),nurse,UUID.randomUUID(),"b".repeat(64)));
+  assertThrows(DataAccessException.class,()->admin().update("INSERT INTO medicuria_operations.stored_documents(document_id,cell_id,facility_id,owner_module,subject_ref,"+
+   "file_name,media_type,size_bytes,max_bytes_setting,media_types_setting,sha256,uploaded_by,command_id,request_hash) VALUES(?,?,?,'incident','INC-4','a.exe','application/x-msdownload',10,1024,"+
+   "'{image/jpeg}',?,?,?,?)",UUID.randomUUID(),cell,fac,"a".repeat(64),nurse,UUID.randomUUID(),"b".repeat(64)));
+ }
+
+ @Test void rowsAreNeverChangedOrDeletedAndARetractionNeedsNoFile(){
+  ready();var a=as(fac,"documents:attach","documents:read");
+  var v=store().store(a,file(UUID.randomUUID(),"INC-5","image/jpeg",photo));
+  assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.stored_documents SET file_name='x.jpg' WHERE document_id=?",v.documentId()));
+  assertThrows(DataAccessException.class,()->admin().update("DELETE FROM medicuria_operations.stored_documents WHERE document_id=?",v.documentId()));
+  denied("reason_required",()->store().store(a,new DocumentStore.NewDocument(UUID.randomUUID(),"incident","INC-5",null,null,null,null,v.documentId(),"no")));
+  var r=store().store(a,new DocumentStore.NewDocument(UUID.randomUUID(),"incident","INC-5",null,null,null,null,v.documentId(),"Wrong patient's photo"));
+  assertNull(r.fileName());assertNull(r.sha256());
+  assertTrue(store().list(a,"incident","INC-5").documents().stream().anyMatch(d->d.documentId().equals(v.documentId())&&d.retracted()));
+  assertArrayEquals(photo,store().file(a,v.documentId()).content(),"the retracted file is kept");
+  denied("not_found",()->store().file(a,r.documentId()));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.stored_document_audit WHERE document_id=? AND action='DOCUMENT_RETRACTED'",Long.class,r.documentId()));
+ }
+}

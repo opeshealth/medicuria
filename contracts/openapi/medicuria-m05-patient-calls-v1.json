@@ -1,0 +1,76 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M05 calls to patients",
+  "version": "1.0.0",
+  "description": "Calls a clinician makes to a patient (2-doctor.html result review, Call the patient back). Append-only records with consultation_audit and a references-only outbox event (patient.call.recorded) in the same transaction. Tenant, facility and actor come only from the verified bearer; the patient must be in the caller's care scope, otherwise 404."
+ },
+ "paths": {
+  "/api/v1/triage/patient-calls": {
+   "post": {
+    "operationId": "recordPatientCall",
+    "summary": "Record one call to a patient (triage:receive or triage:queue)",
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RecordCall"}}}},
+    "responses": {
+     "201": {"description": "Recorded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CallReceipt"}}}},
+     "200": {"description": "Replay of the same command: the first answer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CallReceipt"}}}},
+     "400": {"$ref": "#/components/responses/Problem"},
+     "401": {"$ref": "#/components/responses/Problem"},
+     "403": {"$ref": "#/components/responses/Problem"},
+     "404": {"$ref": "#/components/responses/Problem"},
+     "409": {"description": "command_id_reused", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+     "415": {"$ref": "#/components/responses/Problem"},
+     "503": {"$ref": "#/components/responses/Problem"}
+    }
+   }
+  },
+  "/api/v1/triage/patient-calls/patients/{patientId}": {
+   "get": {
+    "operationId": "listPatientCalls",
+    "summary": "The calls recorded for one patient, newest first, at most 50 (triage:read)",
+    "parameters": [{"name": "patientId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+    "responses": {
+     "200": {"description": "Calls", "content": {"application/json": {"schema": {"type": "object", "required": ["calls"], "properties": {"calls": {"type": "array", "items": {"$ref": "#/components/schemas/Call"}}}}}}},
+     "401": {"$ref": "#/components/responses/Problem"},
+     "403": {"$ref": "#/components/responses/Problem"},
+     "404": {"$ref": "#/components/responses/Problem"},
+     "503": {"$ref": "#/components/responses/Problem"}
+    }
+   }
+  }
+ },
+ "components": {
+  "responses": {"Problem": {"description": "Refused", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}},
+  "schemas": {
+   "Problem": {"type": "object", "properties": {"status": {"type": "integer"}, "code": {"type": "string"}}},
+   "Outcome": {"type": "string", "enum": ["REACHED", "NO_ANSWER", "MESSAGE_LEFT", "WRONG_NUMBER"]},
+   "RecordCall": {
+    "type": "object", "additionalProperties": false,
+    "required": ["commandId", "patientId", "outcome"],
+    "properties": {
+     "commandId": {"type": "string", "format": "uuid"},
+     "patientId": {"type": "string", "format": "uuid"},
+     "outcome": {"$ref": "#/components/schemas/Outcome"},
+     "message": {"type": "string", "maxLength": 1000, "description": "What was said; required when outcome is REACHED"},
+     "regarding": {"type": "string", "maxLength": 200},
+     "numberDialled": {"type": "string", "pattern": "^[+0-9][0-9 ().-]{4,39}$"}
+    }
+   },
+   "Call": {
+    "type": "object",
+    "required": ["callId", "patientId", "outcome", "calledBy", "calledAt"],
+    "properties": {
+     "callId": {"type": "string", "format": "uuid"},
+     "patientId": {"type": "string", "format": "uuid"},
+     "outcome": {"$ref": "#/components/schemas/Outcome"},
+     "message": {"type": ["string", "null"]},
+     "regarding": {"type": ["string", "null"]},
+     "numberDialled": {"type": ["string", "null"]},
+     "calledBy": {"type": "string", "format": "uuid"},
+     "calledAt": {"type": "string", "format": "date-time"}
+    }
+   },
+   "CallReceipt": {"allOf": [{"$ref": "#/components/schemas/Call"}, {"type": "object", "required": ["replay"], "properties": {"replay": {"type": "boolean"}}}]}
+  }
+ }
+}

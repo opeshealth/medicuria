@@ -1455,6 +1455,972 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/observation-corrections": {
+   "get": {
+    "operationId": "listObservationCorrections",
+    "summary": "Drawing 21: observation corrections waiting for a second person (V962 worklist), facility and care scope, observation.read. Decided through the longitudinal commands observation.verify_correction / observation.reject by someone other than the author.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:quarantine_read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "Page size; when absent the handler uses 100.",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      }
+     }
+    ],
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Corrections waiting for a second person, oldest first (at most limit).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "correctionId",
+             "priorId",
+             "patientId",
+             "encounterId",
+             "code",
+             "unit",
+             "correctedValue",
+             "measuredAt",
+             "status",
+             "recordedBy",
+             "recordedAt"
+            ],
+            "properties": {
+             "correctionId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "priorId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "type": "string"
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "correctedValue": {
+              "type": "string"
+             },
+             "measuredAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "PENDING"
+              ]
+             },
+             "recordedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordedAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-device-verification": {
+   "get": {
+    "operationId": "getObservationDeviceVerification",
+    "summary": "Drawing 21 Settings: whether device readings must be verified (facility setting, default off, V1061). The database stamps it on every held measurement and accepts a DEVICE_READING_UNVERIFIED hold only when it was on.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation.read",
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The setting in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt",
+          "secondPerson",
+          "modeVersion",
+          "pending"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "a change needs another person (V1062, default off)"
+          },
+          "modeVersion": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "proposalId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "required": {
+             "type": "boolean"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeObservationDeviceVerification",
+    "summary": "A new version of the setting with a reason (append-only, audited, outbox event observation.device_verification_setting.changed). Optimistic on version; idempotent by commandId. When secondPerson is on, the change is stored as the one open proposal (409 proposal_pending if one exists) and applies only when another person approves it.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "required",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "required": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 512
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, command_id_reused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The setting in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-device-verification/mode": {
+   "post": {
+    "operationId": "changeObservationDeviceApprovalMode",
+    "summary": "Whether a change of the device-reading setting needs a second person (facility setting, default off; append-only versions, audited, outbox).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "secondPerson",
+         "reason"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "secondPerson": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 512
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, command_id_reused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The setting in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt",
+          "secondPerson",
+          "modeVersion",
+          "pending"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "a change needs another person (V1062, default off)"
+          },
+          "modeVersion": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "proposalId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "required": {
+             "type": "boolean"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-device-verification/proposals/{proposalId}/approve": {
+   "post": {
+    "operationId": "approveObservationDeviceVerificationProposal",
+    "summary": "Approve the open proposal; never by its proposer (409 maker_checker). Approving writes the next version; a proposal made on an older version is refused (409 stale_version).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     }
+    },
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, command_id_reused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The setting in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt",
+          "secondPerson",
+          "modeVersion",
+          "pending"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "a change needs another person (V1062, default off)"
+          },
+          "modeVersion": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "proposalId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "required": {
+             "type": "boolean"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-device-verification/proposals/{proposalId}/reject": {
+   "post": {
+    "operationId": "rejectObservationDeviceVerificationProposal",
+    "summary": "Reject the open proposal; never by its proposer (409 maker_checker). Approving writes the next version; a proposal made on an older version is refused (409 stale_version).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     }
+    },
+    "responses": {
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, command_id_reused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "The setting in force",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt",
+          "secondPerson",
+          "modeVersion",
+          "pending"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "a change needs another person (V1062, default off)"
+          },
+          "modeVersion": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "proposalId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "required": {
+             "type": "boolean"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {

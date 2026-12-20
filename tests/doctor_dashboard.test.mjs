@@ -243,7 +243,9 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-home/);
  // Without an area (where staff ID and PIN sign-in lands) a confirmed doctor's job or role opens the doctor home of its own area, when open.
  const signIn=(roleProfile,statuses=STATE.statuses)=>renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{...STATE,statuses,roleProfile}}));
- for(const profile of ["JOB-DOCTOR","JOB-DOCTOR-2","R01","R04"])assert.match(signIn(profile,{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/,profile);
+ for(const profile of ["JOB-DOCTOR","JOB-DOCTOR-2","R01"])assert.match(signIn(profile,{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/,profile);
+ // The emergency doctor (R04) opens the drawn emergency page (OWN_HOME_PAGES in ModuleHome), not the clinic doctor's dashboard.
+ {const er=signIn("R04",{...STATE.statuses,M03:"available"});assert.match(er,/data-own-home="\/workforce\/emergency"/,"R04");assert.doesNotMatch(er,/data-doctor-dashboard/,"R04");}
  // 2026-12-18: the ward doctor (R03) has the drawn ward home of 14-wards-maternity, not the clinic doctor's dashboard.
  assert.match(signIn("R03",{...STATE.statuses,M03:"available"}),/data-ward-home/);assert.doesNotMatch(signIn("R03",{...STATE.statuses,M03:"available"}),/data-doctor-dashboard/);
  for(const html of [signIn(undefined),signIn("JOB-DOCTOR",{...STATE.statuses,M05:"role"}),signIn("JOB-SURGEON")])assert.doesNotMatch(html,/data-doctor-dashboard/);

@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M19 pharmacy prescription payment and cover
+  version: 1.0.0
+  description: >
+    Drawn Prescription detail card "Payment and cover". Read only, m19:read. coverage is the APPROVED, unexpired credit or exemption on
+    the patient's OPEN account. paymentState summarises the M19 charge of each given dispense: NOT_CAPTURED, UNPRICED, UNPAID,
+    PART_PAID, PAID or REVERSED. amountMinor is the charged total of those dispenses.
+paths:
+  /api/v1/operations/M19/billing/pharmacy-cover:
+    get:
+      operationId: readPharmacyCover
+      parameters:
+        - {name: patient, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: dispense, in: query, required: false, schema: {type: array, maxItems: 20, items: {type: string, format: uuid}}, style: form, explode: true}
+      responses:
+        '200':
+          description: Cover and payment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coverage:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        properties: {kind: {type: string, enum: [CREDIT, EXEMPTION]}, basisRef: {type: string}, limitMinor: {type: [integer, string]}, validUntil: {type: string}}
+                  paymentState: {type: [string, 'null'], enum: [NOT_CAPTURED, UNPRICED, UNPAID, PART_PAID, PAID, REVERSED, null]}
+                  amountMinor: {type: [integer, 'null']}
+                  currency: {type: [string, 'null']}
+        '400': {description: invalid_id, invalid_request}
+        '403': {description: capability_denied}

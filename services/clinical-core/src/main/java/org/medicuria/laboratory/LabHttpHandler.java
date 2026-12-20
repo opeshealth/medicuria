@@ -132,9 +132,9 @@ public final class LabHttpHandler implements HttpHandler {
   });
 
   // ---- slice 1: orders and specimen identity
-  post("/orders", s("patientId", "encounterId", "priority", "tests"), s("indication", "collectionConstraints"), x -> {
+  post("/orders", s("patientId", "encounterId", "priority", "tests"), s("indication", "collectionConstraints", "requestingUnit"), x -> {
    Map<String, Object> b = x.body();
-   var o = new LabOrderService.NewOrder(uuid(b.get("patientId")), uuid(b.get("encounterId")), text(b, "priority"), list(b, "tests"), optText(b, "indication"), optText(b, "collectionConstraints"));
+   var o = new LabOrderService.NewOrder(uuid(b.get("patientId")), uuid(b.get("encounterId")), text(b, "priority"), list(b, "tests"), optText(b, "indication"), optText(b, "collectionConstraints"), optText(b, "requestingUnit"));
    return created(res(new LabOrderService(x.k()).createOrder(x.a(), command(b), o, x.now())));
   });
   get("/orders", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), null, null))));
@@ -144,6 +144,7 @@ public final class LabHttpHandler implements HttpHandler {
   // expectedVersion (optional): the version of the order / specimen the user acted on; a row changed since is refused with stale_version (409).
   post("/orders/(" + U + ")/accept", s(), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), optInt(x.body(), "expectedVersion"), x.now()))));
   // Patient call (lab:specimen): callOutcome CALLED or NO_ANSWER while the order's specimen is awaited; recorded, never a status change.
+  post("/orders/(" + U + ")/return", s("reasonCode"), s("note", "expectedVersion"), x -> created(res(new LabOrderService(x.k()).returnToDoctor(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optText(x.body(), "note"), optInt(x.body(), "expectedVersion"), x.now()))));
   post("/orders/(" + U + ")/call", s("callOutcome"), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).call(x.a(), command(x.body()), x.id(1), text(x.body(), "callOutcome"), optInt(x.body(), "expectedVersion"), x.now()))));
   post("/orders/(" + U + ")/cancel", s("reasonCode"), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optInt(x.body(), "expectedVersion"), x.now()))));
 
@@ -163,9 +164,9 @@ public final class LabHttpHandler implements HttpHandler {
   post("/expected-results/(" + U + ")/chase", s("revision","outcome"), s(), x -> expectedChange(x, LabExpectedResultService.Action.CHASE));
 
   // ---- slice 2: collection, receipt, rejection
-  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s("expectedVersion"), x -> {
+  post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s("expectedVersion", "comment"), x -> {
    Map<String, Object> b = x.body();
-   var col = new LabOrderService.Collection(list(b, "identifiersVerified"), text(b, "labelReadback"), text(b, "containerCode"), instant(b, "collectedAt"));
+   var col = new LabOrderService.Collection(list(b, "identifiersVerified"), text(b, "labelReadback"), text(b, "containerCode"), instant(b, "collectedAt"), optText(b, "comment"));
    return created(res(new LabOrderService(x.k()).collect(x.a(), command(b), x.id(1), col, optInt(b, "expectedVersion"), x.now())));
   });
   post("/specimens/(" + U + ")/receive", s("labelReadback", "conditionAcceptable"), s("expectedVersion"), x ->
@@ -216,10 +217,10 @@ public final class LabHttpHandler implements HttpHandler {
    created(res(new LabReportService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), x.now()))));
   // ---- drawn pages (V512): quality control, the analyzer registry and equipment log, the drawn reports, laboratory settings
   get("/qc-runs", x -> new Out(200, Map.of("runs", new LabQcService(x.k()).list(x.a()))));
-  post("/qc-runs", s("analyzerCode", "controlLevel", "observedAt"), s("controlLot", "measuredValue", "targetValue", "tolerance", "unit", "qcOutcome", "note"), x -> {
+  post("/qc-runs", s("analyzerCode", "controlLevel", "observedAt"), s("controlLot", "measuredValue", "targetValue", "tolerance", "unit", "qcOutcome", "note", "actionTaken"), x -> {
    Map<String, Object> b = x.body();
    var run = new LabQcService.Run(text(b, "analyzerCode"), text(b, "controlLevel"), optText(b, "controlLot"), optText(b, "measuredValue"),
-    optText(b, "targetValue"), optText(b, "tolerance"), optText(b, "unit"), optText(b, "qcOutcome"), instant(b, "observedAt"), optText(b, "note"));
+    optText(b, "targetValue"), optText(b, "tolerance"), optText(b, "unit"), optText(b, "qcOutcome"), instant(b, "observedAt"), optText(b, "note"), optText(b, "actionTaken"));
    return created(res(new LabQcService(x.k()).record(x.a(), command(b), run, x.now())));
   });
   get("/analyzers", x -> new Out(200, Map.of("analyzers", new LabEquipmentService(x.k()).list(x.a()))));

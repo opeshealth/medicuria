@@ -41,6 +41,10 @@ Registered today in `registers/facility-settings.json` and `registers/facility-s
 |---|---|---|
 | `m13.governedConfig` | Controlled medicine rules, reasons and checks | none (entered at installation) |
 | `m13.facilityTimeZone` | Pharmacy time zone (from Appointments and scheduling) | none (entered at installation) |
+| `m13.dispensing.partialReasonRequired` | Giving less than ordered needs a reason (governed config kind `DISPENSING`, key `PARTIAL_REASON_REQUIRED`, body `{"required":true\|false}`) | On |
+| `m13.dispensing.partialReasons` | Reasons allowed for giving less (kind `DISPENSING`, key `PARTIAL_REASONS`, body `{"codes":[...]}`) | `LOW_STOCK`, `PATIENT_ASKED_PART`, `DOCTOR_CHANGED`, `ALLERGY_DOCTOR_ASKED` |
+
+Partial-dispense defaults (2026-12-20): basis is the drawn pharmacy screen (5-pharmacy.html give-less reasons) and good dispensing practice that a short supply is explained and traceable. Changes are maker-checker governed configuration (one proposes, another approves, V562 widens the kind list). Until a version is approved the defaults apply, so behaviour is unchanged. Switching the reason off is the pharmacy administrator's audited decision; a reason that is given must still be in the list.
 
 Blockers and two-person rules found in the code, with the proposed setting (full list in [04-configuration.md](../04-configuration.md)):
 

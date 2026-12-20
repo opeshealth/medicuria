@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import org.medicuria.observation.api.ObservationCorrectionQueue;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
@@ -312,6 +313,136 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   return page(a,"QUARANTINED",false,afterId,limit);
  }
  /** The page statement. No value is ever written into the text: the status is a bound parameter and the only variable parts are these fixed fragments. */
+ // ---------------------------------------------------------------------------- "Device readings must be verified" (V1061; default off)
+ public record DeviceProposal(UUID proposalId,boolean required,String reason,UUID proposedBy,Instant proposedAt){}
+ /** secondPerson: whether a change needs another person (V1062, default off); pending: the open proposal, if any. */
+ public record DeviceVerification(long version,boolean required,String reason,UUID changedBy,Instant changedAt,boolean secondPerson,long modeVersion,DeviceProposal pending){}
+ private static final String DEVICE_AUTHORITY="medicuria:m06/device-reading-verification";
+ private static DeviceVerification deviceSetting(Connection c,TrustedAccessContext a) throws SQLException {
+  long version=0;boolean required=false;String reason=null;UUID by=null;Instant at=null;   // no row: observation_device_verification_default()
+  try(PreparedStatement s=c.prepareStatement("SELECT version,required,reason,changed_by,changed_at FROM observation_device_verification_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   try(ResultSet r=s.executeQuery()){if(r.next()){version=r.getLong(1);required=r.getBoolean(2);reason=r.getString(3);by=r.getObject(4,UUID.class);at=r.getTimestamp(5).toInstant();}}
+  }
+  long modeVersion=0;boolean second=false;
+  try(PreparedStatement s=c.prepareStatement("SELECT version,second_person FROM observation_device_verification_approval_mode WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   try(ResultSet r=s.executeQuery()){if(r.next()){modeVersion=r.getLong(1);second=r.getBoolean(2);}}
+  }
+  DeviceProposal pending=null;
+  try(PreparedStatement s=c.prepareStatement("SELECT proposal_id,required,reason,proposed_by,proposed_at FROM observation_device_verification_proposals WHERE tenant_id=? AND facility_id=? AND status='PROPOSED'")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());
+   try(ResultSet r=s.executeQuery()){if(r.next())pending=new DeviceProposal(r.getObject(1,UUID.class),r.getBoolean(2),r.getString(3),r.getObject(4,UUID.class),r.getTimestamp(5).toInstant());}
+  }
+  return new DeviceVerification(version,required,reason,by,at,second,modeVersion,pending);
+ }
+ private static void lockDevice(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))")){s.setQueryTimeout(5);s.setString(1,"device-verification|"+a.tenantId()+"|"+a.facilityId());s.execute();}
+ }
+ private static void deviceEvent(Connection c,TrustedAccessContext a,long revision,String type,UUID command,String payload) throws SQLException {
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'observation_device_verification_setting',?,?,?,1,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),a.facilityId(),Math.max(1,revision),type,command,payload);
+ }
+ private static void applyDevice(Connection c,TrustedAccessContext a,UUID command,long next,boolean required,String reason,UUID author,Instant now) throws SQLException {
+  exec(c,"INSERT INTO observation_device_verification_settings (tenant_id,facility_id,version,command_id,required,reason,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),next,command,required,reason,author,now);
+  deviceEvent(c,a,next,"observation.device_verification_setting.changed",command,"{\"required\":"+required+",\"version\":"+next+"}");
+ }
+ private <T> T audited(TrustedAccessContext a,String op,UUID command,Work<T> w){
+  try{need(a,org.medicuria.safety.FacilitySafetySettings.MANAGE);return tx(c->{T out=w.run(c);org.medicuria.safety.SafetyAudit.record(c,a,null,"M06",op,command,DEVICE_AUTHORITY,"OK",null);return out;});}
+  catch(Refused r){org.medicuria.safety.SafetyAudit.recordRefusal(connections,a,null,"M06",op,command,DEVICE_AUTHORITY,r.code());throw r;}
+ }
+ /** For the admission guard: whether device readings must be verified now (the trusted context's facility). */
+ public boolean deviceVerificationRequired(){
+  try{return tx(c->{try(PreparedStatement s=c.prepareStatement("SELECT observation_device_verification_required(NULLIF(current_setting('app.tenant_id',true),'')::uuid,NULLIF(current_setting('app.facility_id',true),'')::uuid)")){
+   s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){r.next();return r.getBoolean(1);}}});}
+  catch(Refused e){throw new SourceUnavailableException("device verification setting");}
+ }
+ /** The setting in force, the approval mode and any open proposal; anyone who reads observations may read it. */
+ public DeviceVerification deviceVerification(TrustedAccessContext a){
+  if(!a.capabilities().contains(org.medicuria.safety.FacilitySafetySettings.MANAGE))need(a,"observation.read");
+  return tx(c->deviceSetting(c,a));
+ }
+ /**
+  * A change of the setting by an administrator (observation:settings_manage), with a reason; optimistic on the version read; idempotent by command id.
+  * Approval mode OFF (default): a new version applies at once. ON: the change becomes the one open proposal, applied when another person approves it.
+  */
+ public DeviceVerification changeDeviceVerification(TrustedAccessContext a,UUID command,long expected,boolean required,String reason,Instant now){
+  Objects.requireNonNull(command);
+  if(reason==null||reason.strip().length()<3||reason.length()>512||expected<0)throw new Refused("invalid_settings");
+  return audited(a,"settings.device_verification.change",command,c->{
+   lockDevice(c,a);
+   try(PreparedStatement s=c.prepareStatement("SELECT version,required,changed_by FROM observation_device_verification_settings WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(r.getLong(1)!=expected+1||r.getBoolean(2)!=required||!a.actorId().equals(r.getObject(3,UUID.class)))throw new Refused("command_id_reused");
+     return deviceSetting(c,a);
+    }}
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT base_version,required,proposed_by FROM observation_device_verification_proposals WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(r.getLong(1)!=expected||r.getBoolean(2)!=required||!a.actorId().equals(r.getObject(3,UUID.class)))throw new Refused("command_id_reused");
+     return deviceSetting(c,a);
+    }}
+   }
+   var cur=deviceSetting(c,a);
+   if(cur.version()!=expected)throw new Refused("stale_version");
+   if(!cur.secondPerson()){applyDevice(c,a,command,expected+1,required,reason.strip(),a.actorId(),now);return deviceSetting(c,a);}
+   if(cur.pending()!=null)throw new Refused("proposal_pending");
+   exec(c,"INSERT INTO observation_device_verification_proposals (tenant_id,facility_id,proposal_id,command_id,base_version,required,reason,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,expected,required,reason.strip(),a.actorId(),now);
+   deviceEvent(c,a,now.toEpochMilli(),"observation.device_verification_setting.proposed",command,"{\"required\":"+required+"}");
+   return deviceSetting(c,a);
+  });
+ }
+ /** Another person approves or rejects the open proposal. Approving writes the next version as the proposer's change; a stale proposal is refused. */
+ public DeviceVerification decideDeviceVerification(TrustedAccessContext a,UUID proposal,boolean approve,Instant now){
+  Objects.requireNonNull(proposal);
+  return audited(a,"settings.device_verification."+(approve?"approve":"reject"),proposal,c->{
+   lockDevice(c,a);
+   var cur=deviceSetting(c,a);var p=cur.pending();
+   if(p==null||!p.proposalId().equals(proposal))throw new Refused("not_found");
+   if(p.proposedBy().equals(a.actorId()))throw new Refused("maker_checker");
+   long base;UUID command;
+   try(PreparedStatement s=c.prepareStatement("SELECT base_version,command_id FROM observation_device_verification_proposals WHERE tenant_id=? AND facility_id=? AND proposal_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,proposal);
+    try(ResultSet r=s.executeQuery()){r.next();base=r.getLong(1);command=r.getObject(2,UUID.class);}
+   }
+   if(approve&&base!=cur.version())throw new Refused("stale_version");
+   exec(c,"UPDATE observation_device_verification_proposals SET status=?,decided_by=?,decided_at=? WHERE tenant_id=? AND facility_id=? AND proposal_id=? AND status='PROPOSED'",
+    approve?"APPROVED":"REJECTED",a.actorId(),now,a.tenantId(),a.facilityId(),proposal);
+   if(approve)applyDevice(c,a,command,base+1,p.required(),p.reason(),p.proposedBy(),now);
+   deviceEvent(c,a,now.toEpochMilli(),"observation.device_verification_setting.decided",proposal,"{\"approved\":"+approve+"}");
+   return deviceSetting(c,a);
+  });
+ }
+ /** Whether a change of the device setting needs a second person (default off). An administrator's audited decision; applies at once. */
+ public DeviceVerification changeDeviceApprovalMode(TrustedAccessContext a,UUID command,long expected,boolean secondPerson,String reason,Instant now){
+  Objects.requireNonNull(command);
+  if(reason==null||reason.strip().length()<3||reason.length()>512||expected<0)throw new Refused("invalid_settings");
+  return audited(a,"settings.device_verification.mode",command,c->{
+   lockDevice(c,a);
+   try(PreparedStatement s=c.prepareStatement("SELECT version,second_person,changed_by FROM observation_device_verification_approval_mode WHERE tenant_id=? AND facility_id=? AND command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(r.getLong(1)!=expected+1||r.getBoolean(2)!=secondPerson||!a.actorId().equals(r.getObject(3,UUID.class)))throw new Refused("command_id_reused");
+     return deviceSetting(c,a);
+    }}
+   }
+   if(deviceSetting(c,a).modeVersion()!=expected)throw new Refused("stale_version");
+   exec(c,"INSERT INTO observation_device_verification_approval_mode (tenant_id,facility_id,version,command_id,second_person,reason,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),expected+1,command,secondPerson,reason.strip(),a.actorId(),now);
+   deviceEvent(c,a,expected+1,"observation.device_verification_mode.changed",command,"{\"secondPerson\":"+secondPerson+"}");
+   return deviceSetting(c,a);
+  });
+ }
+ /** Drawing 21: observation corrections waiting for a second person in the caller's facility and care scope (V962). Read-only. */
+ public List<ObservationCorrectionQueue.Row> pendingCorrections(TrustedAccessContext a,int limit){
+  if(!a.capabilities().contains("observation.read"))throw new Refused("permission_denied");
+  if(limit<1||limit>200)throw new Refused("invalid_page");
+  return tx(c->ObservationCorrectionQueue.pending(c,a,limit));
+ }
  static String pageSql(boolean awaitingReentry,boolean after){
   return "SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status=?"
     +(awaitingReentry?" AND reentered_at IS NULL":"")

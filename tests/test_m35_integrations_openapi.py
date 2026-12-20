@@ -28,6 +28,7 @@ SUCCESS = {
     "requestReplayReview": 201, "reviewReplayWithoutDispatch": 200, "createEventType": 201,
     "transitionEventType": 200, "dispatchIntegrationReplay": 201, "scheduleIntegrationDelivery": 201,
     "runDueIntegrationDeliveries": 200, "resolveIntegrationDeadLetter": 200,
+    "rotateDeveloperAppCredential": 200,
 }
 DELIVERY = {
     # path, Java request record and the store method that checks permission.

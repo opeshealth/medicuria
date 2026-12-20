@@ -131,6 +131,22 @@ public class MetricService {
    return new Reply(200,metric(id));
   });
  }
+ /** Drawing 18 (Indicators, Retire): an approved indicator stops being calculated. Its values already stored stay; the reason is audited. */
+ public record Retirement(long expectedVersion,String reason){}
+ public Reply retire(Actor a,UUID cmd,UUID id,Retirement r){
+  a.require(Perm.METRIC_MANAGE);
+  return db.command(a,cmd,"METRIC_RETIRE|"+id,r,()->{
+   if(r==null||r.reason()==null||r.reason().isBlank()||r.reason().length()>500)throw new Violation("reason_required");
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_analytics.metric_definitions WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(x.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_analytics.metric_definitions SET status='RETIRED',version=version+1 WHERE id=?",id);
+   db.audit(a,cmd,"METRIC",id,"RETIRE","APPROVED","RETIRED",r.expectedVersion()+1,m("reason",r.reason().strip()));
+   return new Reply(200,metric(id));
+  });
+ }
  public Map<String,Object> list(Actor a,String domain,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

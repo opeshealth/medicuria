@@ -1,0 +1,44 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations-core M37 - portal consent events (SMS_MESSAGES)
+  version: 1.0.0
+  description: |
+    Receive endpoint of the portal outbox relay (portal-core PortalEventRelay, V340). Only m18.consent_choice events are accepted;
+    SMS_MESSAGES choices are stored append-only (V1160), others are acknowledged as IGNORED. Idempotent on eventId.
+    An unset choice means allowed; an explicit withdrawal stops SMS to that patient (refusal portal_sms_withdrawn) and the message is kept in the local inbox.
+    The caller is the relay's service principal: an admitted workforce grant holding m37:consent-feed in the event cell and facility.
+servers:
+  - url: /
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    PortalEvent:
+      type: object
+      required: [eventId, cellId, facilityId, eventType, payload, createdAt]
+      properties:
+        eventId: {type: string, format: uuid}
+        cellId: {type: string, format: uuid}
+        facilityId: {type: string, format: uuid}
+        eventType: {type: string, pattern: '^m18\.consent_choice\.'}
+        createdAt: {type: string, format: date-time}
+        payload:
+          type: object
+          required: [subjectRef, consentCode, given]
+          properties:
+            subjectRef: {type: string, format: uuid}
+            consentCode: {type: string, enum: [CARE_TEAM_READ, SMS_MESSAGES, FAMILY_SHARING]}
+            given: {type: boolean}
+paths:
+  /api/v1/operations/M37/portal-consent-events:
+    post:
+      summary: Record one portal consent choice (SMS_MESSAGES only)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PortalEvent'}}}}
+      responses:
+        '200': {description: 'RECORDED, DUPLICATE (redelivery) or IGNORED (another consent)', content: {application/json: {schema: {type: object, properties: {eventId: {type: string}, outcome: {type: string, enum: [RECORDED, DUPLICATE, IGNORED]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: authentication_required}
+        '403': {description: capability_denied (no m37:consent-feed, or another cell or facility)}
+        '503': {description: unavailable (the relay retries)}

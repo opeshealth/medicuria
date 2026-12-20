@@ -64,7 +64,9 @@ def main() -> int:
         number, data, _, _ = generate.SERVICES[service]
         fence, db = data + '_fence', 'm39_verify_' + service.replace('-', '_')
         base = ROOT / 'services' / service / 'db'
-        files = sorted((base / 'migration').glob('V*.sql')) + sorted((base / 'runtime-authority').glob('R*.sql'))
+        # Numeric version order, as the migrator applies them (V1010 after V518).
+        version = lambda f: int(re.match(r'[VR](\d+)', f.name).group(1))
+        files = sorted((base / 'migration').glob('V*.sql'), key=version) + sorted((base / 'runtime-authority').glob('R*.sql'), key=version)
         sql = {f.name: generate.lf(f) for f in files}
         runtime = data + '_runtime'
         for name in set(re.findall(r"rolname\s*=\s*'([a-z_0-9]+)'", ' '.join(sql.values()))) | {runtime}:

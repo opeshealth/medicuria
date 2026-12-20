@@ -16,7 +16,6 @@
  */
 import {useEffect,useRef,useState} from "react";
 import {AlertOctagon,ArrowLeft,Baby,Check,Droplet,Flag,Footprints,History,MessageSquare,NotebookText,Scale,Send,Smile,Stethoscope,TriangleAlert} from "lucide-react";
-import {NOT_CONNECTED} from "./NurseNotConnected";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -124,7 +123,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
   const key=(st:TriageStep)=>caseId+"|"+st.action+"|"+JSON.stringify(st.extra??null);
   setBusy(true);setToast("");
   try{
-   const steps=againSteps(text,a.rationale,readingsList).filter(st=>!done.current.has(key(st)));
+   const steps=againSteps(text,a.rationale,readingsList,sendTo).filter(st=>!done.current.has(key(st)));
    const result=await sendTriageSteps({ledger:ledger.current,caseId,revision:rev.current??revision,screen:"M03-S04",steps,post:post(patientId,caseId),
     onStepDone:(st,receipt)=>{done.current.add(key(st));rev.current=receipt.revision;}});
    if(result.kind!=="done"){
@@ -134,7 +133,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,onClose}:{patie
    rev.current=result.revision;
    const p=await sendTriageSteps({ledger:ledger.current,caseId,revision:result.revision,screen:"M03-S04",steps:[{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:form.ac,rationale:a.rationale}}],post:post(patientId,caseId)});
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
-   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+(sendTo?" "+t.narrative.sendTo+": "+NOT_CONNECTED[L]:""));
+   onClose(a.ok+(p.kind==="done"?a.okPriority:a.priorityKept)+"");
   }finally{setBusy(false);}
  }
  const name=who?.name??(who?.loading?"…":t.notRead);

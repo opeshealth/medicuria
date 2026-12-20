@@ -41,7 +41,7 @@ class PayRegistersPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_hr_runtime') THEN CREATE ROLE medicuria_hr_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_hr CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
-   for(Path f:files.filter(x->x.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+   for(Path f:files.filter(x->x.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingLong((Path q)->Long.parseLong(q.getFileName().toString().replaceAll("^V([0-9]+)__.*$","$1")))).toList())s.execute(Files.readString(f));
   }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);
   Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
@@ -84,7 +84,10 @@ class PayRegistersPgIntegrationTest {
   UUID cmd=k();
   AdvanceRequest req=new AdvanceRequest(s,"ADVANCE","100000","40000",may,null,"school fees");
   Map<String,Object> adv=body(ok(regs.requestAdvance(prep,cmd,req)));
-  assertEquals(adv,body(ok(regs.requestAdvance(prep,cmd,req))),"a retry after a lost reply makes no duplicate");
+  Map<String,Object> replay=body(ok(regs.requestAdvance(prep,cmd,req)));
+  // the replay is the stored JSON reply (ids and dates as text), so compare values, not Java types
+  assertEquals(String.valueOf(adv.get("id")),String.valueOf(replay.get("id")),"a retry after a lost reply makes no duplicate");
+  assertEquals(String.valueOf(adv.get("status")),String.valueOf(replay.get("status")));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.pay_advances",Long.class));
   UUID id=id(adv);
   assertEquals("REQUESTED",adv.get("status"));assertEquals("100000",adv.get("leftAmount"));
@@ -154,6 +157,10 @@ class PayRegistersPgIntegrationTest {
   UUID s=activeStaff("FS1","300000");
   Map<String,Object> adv=body(ok(regs.requestAdvance(prep,k(),new AdvanceRequest(s,"ADVANCE","50000","25000",LocalDate.parse("2026-10-01"),null,"advance"))));
   ok(regs.decideAdvance(approver,k(),id(adv),new RegisterDecision(1,true,null)));
+  // severance tiers have no shipped value: a settlement that owes end-of-service pay is refused until the hospital sets them
+  SettlementRequest dismissal=new SettlementRequest(s,"DISMISSAL",LocalDate.parse("2026-11-10"),"300000","10","15",null,"7",null,null);
+  assertEquals("setting_not_approved",code(()->regs.enterSettlement(prep,k(),dismissal)));
+  db.seed("severance_percent_years_1_5",20L);db.seed("severance_percent_years_6_10",25L);db.seed("severance_percent_years_over_10",30L);
   // dismissal after 7 years: 10 unpaid days, 15 leave days, 1 month notice (default), severance 5x20% + 2x25% = 150% of salary
   Map<String,Object> f=body(ok(regs.enterSettlement(prep,k(),new SettlementRequest(s,"DISMISSAL",LocalDate.parse("2026-11-10"),"300000","10","15",null,"7",null,null))));
   assertEquals("100000",f.get("unpaidPay"));assertEquals("150000",f.get("leavePay"));assertEquals("300000",f.get("noticePay"));

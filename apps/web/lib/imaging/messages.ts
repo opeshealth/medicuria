@@ -12,6 +12,7 @@ const KNOWN:Record<string,Pair>={
  scheduling_unavailable:p("Scheduling cannot be reached, so the appointment could not be checked. Try again shortly.","Le planning est injoignable : le rendez-vous n’a pas pu être vérifié. Réessayez dans un instant."),
  screening_pending:p("The safety screening of this request has not been cleared or approved yet.","Le dépistage de sécurité de cette demande n’est pas encore validé ni approuvé."),
  screening_declined:p("The safety screening of this request was declined. The examination cannot be booked.","Le dépistage de sécurité de cette demande a été refusé. L’examen ne peut pas être réservé."),
+ payment_required:p("Payment is required before the scan (hospital setting): record the cashier receipt number. Never for an emergency.","Le paiement est exigé avant l’examen (réglage de l’hôpital) : notez le numéro du reçu de caisse. Jamais pour une urgence."),
  separation_of_duties:p("A report must be verified or returned by a different person from its author.","Un compte rendu doit être vérifié ou renvoyé par une autre personne que son auteur."),
  report_incomplete:p("Findings and impression must both be filled in before the report is submitted.","Les constatations et la conclusion doivent toutes deux être renseignées avant de soumettre le compte rendu."),
  report_already_decided:p("This report was already verified or returned.","Ce compte rendu a déjà été vérifié ou renvoyé."),

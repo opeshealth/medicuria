@@ -77,18 +77,53 @@ public final class MaternityRulesTest {
   ok(MaternityHttpHandler.route("/api/v1/clinical/maternity")==null,"bare base");
   ok(!MaternityHttpHandler.allowed("births",false),"births list is read only");
   ok(!MaternityHttpHandler.allowed("labours/birth",true),"birth is a command");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/birth-alert-settings").name().equals("birth-alert-settings"),"birth alert settings route");
+  ok(MaternityRules.motherAlert(500,true,500),"500 mL at the default limit alerts");
+  ok(!MaternityRules.motherAlert(499,true,500),"below the limit, placenta complete: no alert");
+  ok(MaternityRules.motherAlert(100,false,500),"incomplete placenta always alerts");
+  ok(!MaternityRules.motherAlert(700,true,1000),"limit is the hospital's setting");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/newborns/"+u+"/confirmation").name().equals("newborns/confirmation"),"confirmation route");
+  ok(!MaternityHttpHandler.allowed("newborns/confirmation",true),"confirmation is a command");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/newborn-settings")!=null,"newborn settings route");
+  ok(MaternityHttpHandler.statusFor("second_person_required")==403&&MaternityHttpHandler.statusFor("tag_not_checked")==409,"confirmation refusals");
+  java.util.UUID p1=java.util.UUID.randomUUID(),p2=java.util.UUID.randomUUID();
+  ok(MaternityRules.secondPersonOk(p1,p2,false),"another person confirms");
+  ok(!MaternityRules.secondPersonOk(p1,p1,false),"the midwife who tagged cannot confirm");
+  ok(MaternityRules.secondPersonOk(p1,p1,true),"one person when the hospital allows it");
+  // V900: caesarean call, check after birth, newborn care
+  var cs=MaternityHttpHandler.route("/api/v1/clinical/maternity/labours/"+u+"/caesarean");
+  ok(cs!=null&&cs.name().equals("labours/caesarean")&&cs.id().toString().equals(u),"caesarean route");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/births/"+u+"/checks").name().equals("births/checks"),"checks route");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/births/"+u+"/care").name().equals("births/care"),"care route");
+  ok(MaternityHttpHandler.route("/api/v1/clinical/maternity/labours/"+u+"/care")==null,"care is on a birth, not a labour");
+  ok(!MaternityHttpHandler.allowed("labours/caesarean",true)&&MaternityHttpHandler.allowed("labours/caesarean",false),"caesarean is a command");
+  ok(MaternityHttpHandler.allowed("births/checks",true)&&MaternityHttpHandler.allowed("births/checks",false),"checks read and write");
+  ok(MaternityHttpHandler.allowed("births/care",true)&&MaternityHttpHandler.allowed("births/care",false),"care read and write");
+  ok(MaternityHttpHandler.statusFor("already_recorded")==409,"care recorded twice is a conflict");
+  ok(MaternityRules.oneOf("Vitamin K",MaternityRules.NEWBORN_CARE,"invalid_care").equals("VITAMIN_K"),"drawn care label");
+  ok(MaternityRules.oneOf("polio_0",MaternityRules.NEWBORN_CARE,"invalid_care").equals("POLIO_0"),"polio dose 0");
+  refused("invalid_care",()->MaternityRules.oneOf("ROTAVIRUS",MaternityRules.NEWBORN_CARE,"invalid_care"));
+  refused("invalid_note",()->MaternityRules.requiredNote("   ",2000));
+  ok(MaternityRules.requiredNote(" Fetal distress ",2000).equals("Fetal distress"),"indication trimmed");
   ok(MaternityHttpHandler.statusFor("labour_closed")==409&&MaternityHttpHandler.statusFor("permission_denied")==403&&MaternityHttpHandler.statusFor("invalid_sex")==422,"status map");
  }
  static void defaultsHaveOneSource()throws Exception{
+  String v901=Files.readString(find("services/clinical-core/db/migration/V901__maternity_mother_alert_after_birth.sql"));
+  ok(Files.readString(find("services/clinical-core/db/migration/V902__maternity_newborn_record_confirmation.sql")).contains("maternity_default_newborn_single_person() RETURNS boolean LANGUAGE sql IMMUTABLE AS $d$ SELECT false $d$"),"V902 single person default");
+  ok(v901.contains("maternity_default_blood_loss_alert_ml() RETURNS integer LANGUAGE sql IMMUTABLE AS $d$ SELECT 500 $d$"),"V901 blood loss default");
   String sql=Files.readString(find("services/clinical-core/db/migration/V524__maternity_labour_ward_records.sql"));
   ok(sql.contains("maternity_default_fhr_low() RETURNS integer LANGUAGE sql IMMUTABLE AS $d$ SELECT 110 $d$"),"V524 low default");
   ok(sql.contains("maternity_default_fhr_high() RETURNS integer LANGUAGE sql IMMUTABLE AS $d$ SELECT 160 $d$"),"V524 high default");
   ok(sql.contains("maternity_default_max_contractions() RETURNS integer LANGUAGE sql IMMUTABLE AS $d$ SELECT 5 $d$"),"V524 contractions default");
-  @SuppressWarnings("unchecked") List<Object> register=(List<Object>)NursingJson.parse(Files.readAllBytes(find("registers/facility-settings.d/maternity.json")),65536,20000,100,true);
+  // The register entries carry nested settings-form definitions deeper than the request parser allows, so read key/default pairs directly.
+  String reg=Files.readString(find("registers/facility-settings.d/maternity.json"));
   Map<String,Object> byKey=new HashMap<>();
-  for(Object o:register){Map<?,?> m=(Map<?,?>)o;byKey.put(String.valueOf(m.get("key")),m.get("default"));}
+  var km=java.util.regex.Pattern.compile("\"key\":\\s*\"([^\"]+)\"[\\s\\S]*?\"default\":\\s*(true|false|-?[0-9]+)").matcher(reg);
+  while(km.find()){String v=km.group(2);byKey.put(km.group(1),v.equals("true")?Boolean.TRUE:v.equals("false")?Boolean.FALSE:(Object)Long.valueOf(v));}
   ok(Long.valueOf(110).equals(byKey.get("maternity.partograph.fetal_heart_low")),"register low == V524");
   ok(Long.valueOf(160).equals(byKey.get("maternity.partograph.fetal_heart_high")),"register high == V524");
   ok(Long.valueOf(5).equals(byKey.get("maternity.partograph.max_contractions_per_10_min")),"register contractions == V524");
+  ok(Long.valueOf(500).equals(byKey.get("maternity.birth.blood_loss_alert_ml")),"register blood loss == V901");
+  ok(Boolean.FALSE.equals(byKey.get("maternity.newborn.confirm_single_person_allowed")),"register single person == V902");
  }
 }

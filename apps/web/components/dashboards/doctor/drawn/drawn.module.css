@@ -66,7 +66,7 @@
 .root.root :global(.tab):hover:not([aria-selected="true"]){background-color:var(--surface-subtle)}
 /* 19 Dec measured: chips keep 32px (HANDOVER 3.4) but take the drawing's .tab shape: radius 6, 0 16px, 14px medium, 8px apart. */
 .root.root .chips{gap:8px}
-.root.root .chips :global(.tab){min-height:32px;height:32px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;color:var(--text)}
+.root.root .chips :global(.tab){min-height:var(--control-height-row);height:var(--control-height-row);padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;color:var(--text)}
 .root.root .chips :global(.tab)[aria-selected="true"],.root.root .chips :global(.tab)[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
 .root.root :global(.tabs) :global(.tab)[data-tone="amber"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
 .root.root :global(.tabs) :global(.tab)[data-tone="amber"] svg{color:var(--warning)}

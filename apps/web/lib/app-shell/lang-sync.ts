@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useSyncExternalStore} from "react";
-import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, queryLanguage, type DisplayLanguage} from "./display-language";
+import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, queryLanguage, type DisplayLanguage} from "./display-language.ts";
 
 export const SHELL_LANG_EVENT = "synq-lang-change";
 export const InitialShellLanguage = createContext<DisplayLanguage | null>(null);

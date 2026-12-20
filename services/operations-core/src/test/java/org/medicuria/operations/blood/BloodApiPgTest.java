@@ -70,6 +70,10 @@ final class BloodApiPgTest {
  private void policyScreening(String product,String test,String ok){
   admin().update("INSERT INTO medicuria_operations.blood_screening_policy (policy_id,cell_id,facility_id,product_code,test_code,accepted_result_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,'synthetic-policy-ci',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day')",
    UUID.randomUUID(),cell,fac,product,test,ok,authority);
+  // the facility's required screening tests (blood_screening_tests_required) follow the synthetic policy's tests, not the WHO defaults
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) SELECT ?,?,'M15','blood_screening_tests_required',"+
+   "jsonb_build_array(jsonb_build_object('code',?::text,'en',?::text,'fr',?::text)),? WHERE NOT EXISTS (SELECT 1 FROM medicuria_operations.facility_settings "+
+   "WHERE cell_id=? AND facility_id=? AND module_id='M15' AND setting_key='blood_screening_tests_required')",cell,fac,test,test,test,authority,cell,fac);
  }
  private UUID policyCompat(String product,String recipient,String unitGroup,boolean cross,String crossOk){
   UUID id=UUID.randomUUID();
@@ -94,7 +98,7 @@ final class BloodApiPgTest {
  private Map<String,Object> intakeBody(String unitRef,String product,String grp,boolean withResults){
   var m=new LinkedHashMap<String,Object>();m.put("unitRef",unitRef);m.put("productCode",product);m.put("groupCode",grp);m.put("originRef","ORIGIN-SYN-1");
   m.put("expiresAt",Instant.now().plusSeconds(86400).toString());m.put("commandId",UUID.randomUUID());
-  if(withResults)m.put("results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"),Map.of("testCode","T-BETA","resultCode","R-OK")));
+  if(withResults)m.put("results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"),Map.of("testCode","T_BETA","resultCode","R-OK")));
   return m;
  }
  private Map<String,Object> act(String action,long version){
@@ -124,7 +128,7 @@ final class BloodApiPgTest {
   as(reviewer,fac,REV);
   mvc.perform(get(U+"/"+id)).andExpect(jsonPath("$.state").value("RECEIVED")).andExpect(jsonPath("$.version").value(1));
   // screening policy exists but storage still unconfigured -> still blocked, still RECEIVED
-  policyScreening("PROD-SYN","T-ALPHA","R-OK");policyScreening("PROD-SYN","T-BETA","R-OK");
+  policyScreening("PROD-SYN","T_ALPHA","R-OK");policyScreening("PROD-SYN","T_BETA","R-OK");
   step(mvc,id,reviewer,REV,rev,409,"storage_policy_not_configured");
  }
 
@@ -137,7 +141,7 @@ final class BloodApiPgTest {
 
  @Test void fullLifecycleWithIndependentChecksMismatchHardStopReactionAndTrace()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
-  policyStorage("STORE-A");policyScreening("PROD-L","T-ALPHA","R-OK");policyScreening("PROD-L","T-BETA","R-OK");
+  policyStorage("STORE-A");policyScreening("PROD-L","T_ALPHA","R-OK");policyScreening("PROD-L","T_BETA","R-OK");
   policyCompat("PROD-L","GRP-R","GRP-U",true,"XM-OK");
   String ref="UNIT-LIFE-"+UUID.randomUUID();
   String id=create(mvc,intakeBody(ref,"PROD-L","GRP-U",true));UUID unit=UUID.fromString(id);
@@ -254,7 +258,7 @@ final class BloodApiPgTest {
 
  @Test void idempotentReplayAndStaleVersionAndCollision()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
-  policyStorage("STORE-I");policyScreening("PROD-I","T-ALPHA","R-OK");
+  policyStorage("STORE-I");policyScreening("PROD-I","T_ALPHA","R-OK");
   var body=intakeBody("UNIT-IDEM-"+UUID.randomUUID(),"PROD-I","GRP-U",false);
   as(intake,fac,"m15:read","m15:intake");
   var r1=mvc.perform(post(U).contentType("application/json").content(json(body))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -267,7 +271,7 @@ final class BloodApiPgTest {
   var expired=new LinkedHashMap<>(body);expired.put("commandId",UUID.randomUUID());expired.put("unitRef","UNIT-EXP-"+UUID.randomUUID());expired.put("expiresAt",Instant.now().minusSeconds(5).toString());
   mvc.perform(post(U).contentType("application/json").content(json(expired))).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("unit_expired"));
   String id=field(r1,"unitId");
-  var rs=with(act("RECORD_SCREENING",1),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK")));
+  var rs=with(act("RECORD_SCREENING",1),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK")));
   String[] IN={"m15:read","m15:intake"};
   step(mvc,id,intake,IN,rs,200,null);
   step(mvc,id,intake,IN,rs,200,null);
@@ -280,8 +284,8 @@ final class BloodApiPgTest {
 
  @Test void screeningFailureQuarantinesReturnRequiresIndependentReviewAndDiscard()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
-  policyStorage("STORE-R");policyScreening("PROD-R","T-ALPHA","R-OK");
-  String bad=create(mvc,with(intakeBody("UNIT-QUAR-"+UUID.randomUUID(),"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-BAD"))));
+  policyStorage("STORE-R");policyScreening("PROD-R","T_ALPHA","R-OK");
+  String bad=create(mvc,with(intakeBody("UNIT-QUAR-"+UUID.randomUUID(),"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-BAD"))));
   var rev=with(act("SCREEN_REVIEW",1),"storageCode","STORE-R");
   step(mvc,bad,reviewer,REV,rev,200,null);
   assertTrue(view(mvc,reviewer,REV,bad).contains("\"state\":\"QUARANTINED\""));
@@ -292,7 +296,7 @@ final class BloodApiPgTest {
   step(mvc,missing,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-R"),409,"screening_incomplete");
   policyCompat("PROD-R","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
   String ref="UNIT-RET-"+UUID.randomUUID();
-  String id=create(mvc,with(intakeBody(ref,"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  String id=create(mvc,with(intakeBody(ref,"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-R"),200,null);
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-R"),200,null);
   step(mvc,id,clinic,CLIN,act("RELEASE_RESERVATION",3),200,null);
@@ -311,9 +315,9 @@ final class BloodApiPgTest {
 
  @Test void bedsideMismatchIsAHardStopForLaterChecksAndAdministration()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
-  policyStorage("STORE-H");policyScreening("PROD-H","T-ALPHA","R-OK");policyCompat("PROD-H","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  policyStorage("STORE-H");policyScreening("PROD-H","T_ALPHA","R-OK");policyCompat("PROD-H","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
   String ref="UNIT-HS-"+UUID.randomUUID();
-  String id=create(mvc,with(intakeBody(ref,"PROD-H","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  String id=create(mvc,with(intakeBody(ref,"PROD-H","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-H"),200,null);
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-H"),200,null);
   step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-H"),200,null);
@@ -330,8 +334,8 @@ final class BloodApiPgTest {
   // issuer additionally holds return_review in the roster, yet cannot review its own return
   roster(auditor,fac,"m15:read");
   UUID both=UUID.randomUUID();roster(both,fac,"m15:read","m15:return","m15:return_review","m15:issue");
-  policyStorage("STORE-M");policyScreening("PROD-M","T-ALPHA","R-OK");policyCompat("PROD-M","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
-  String id=create(mvc,with(intakeBody("UNIT-MC-"+UUID.randomUUID(),"PROD-M","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  policyStorage("STORE-M");policyScreening("PROD-M","T_ALPHA","R-OK");policyCompat("PROD-M","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String id=create(mvc,with(intakeBody("UNIT-MC-"+UUID.randomUUID(),"PROD-M","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-M"),200,null);
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-M"),200,null);
   String[] BOTH={"m15:read","m15:return","m15:return_review","m15:issue"};
@@ -342,8 +346,8 @@ final class BloodApiPgTest {
 
  @Test void databaseRefusesIllegalTransitionsEvenForOwnerWrites()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
-  policyStorage("STORE-D");policyScreening("PROD-D","T-ALPHA","R-OK");policyCompat("PROD-D","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
-  String id=create(mvc,with(intakeBody("UNIT-DB-"+UUID.randomUUID(),"PROD-D","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  policyStorage("STORE-D");policyScreening("PROD-D","T_ALPHA","R-OK");policyCompat("PROD-D","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String id=create(mvc,with(intakeBody("UNIT-DB-"+UUID.randomUUID(),"PROD-D","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-D"),200,null);
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-D"),200,null);
   UUID unit=UUID.fromString(id);
@@ -357,9 +361,9 @@ final class BloodApiPgTest {
  /** A unit taken through the normal HTTP lifecycle with live evidence: RESERVED, version 3. A null result records no crossmatch. */
  private Issued reserved(MockMvc mvc,boolean required,String accepted,String result)throws Exception{
   String product="PROD-S-"+UUID.randomUUID(),ref="UNIT-START-"+UUID.randomUUID();
-  policyStorage("STORE-S");policyScreening(product,"T-ALPHA","R-OK");
+  policyStorage("STORE-S");policyScreening(product,"T_ALPHA","R-OK");
   UUID policy=policyCompat(product,"GRP-R","GRP-U",required,accepted),grouping=grouping(patient,"GRP-R");
-  String id=create(mvc,with(intakeBody(ref,product,"GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  String id=create(mvc,with(intakeBody(ref,product,"GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
   UUID unit=UUID.fromString(id),xm=result==null?null:crossmatch(patient,unit,result);
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-S"),200,null);
   step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-S"),200,null);
@@ -678,7 +682,7 @@ final class BloodApiPgTest {
  /** W5-03: grouping and crossmatch typed by one person count only after a DIFFERENT person verifies them; then reserve works without any fixture evidence. */
  @Test void labResultsRecordedByOneVerifiedByAnotherUnlockReservation()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();var json=JsonMapper.builder().build();
-  policyStorage("STORE-L");policyScreening("PROD-LAB","T-ALPHA","R-OK");policyScreening("PROD-LAB","T-BETA","R-OK");
+  policyStorage("STORE-L");policyScreening("PROD-LAB","T_ALPHA","R-OK");policyScreening("PROD-LAB","T_BETA","R-OK");
   policyCompat("PROD-LAB","GRP-R","GRP-U",true,"XM-OK");
   String id=create(mvc,intakeBody("UNIT-LAB-"+UUID.randomUUID(),"PROD-LAB","GRP-U",true));
   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-L"),200,null);

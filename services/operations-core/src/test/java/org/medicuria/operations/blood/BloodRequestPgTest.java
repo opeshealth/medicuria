@@ -157,4 +157,34 @@ final class BloodRequestPgTest {
    .andExpect(status().isConflict());
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_requests SET status='REQUESTED',version=version+1 WHERE request_id=?::uuid",id));
  }
+
+ /** V655: the blood bank says "Cannot supply" with a reason; the requester cannot; retry makes no duplicate; refused is final. */
+ @Test void bloodBankRefusesWithReasonOnceAndItIsFinal()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  as(doctor,fac,DOC);
+  String id=field(mvc.perform(post(U).contentType("application/json").content(json(body(UUID.randomUUID())))).andExpect(status().isCreated())
+   .andReturn().getResponse().getContentAsString(),"requestId");
+  // the requester holds no m15:reserve and cannot refuse
+  mvc.perform(post(U+"/"+id+"/decision").contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID(),"expectedVersion",1,"action","REFUSE","reason","No stock"))))
+   .andExpect(status().isForbidden());
+  as(bank,fac,BANK);
+  // a reason is required
+  mvc.perform(post(U+"/"+id+"/decision").contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID(),"expectedVersion",1,"action","REFUSE"))))
+   .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("refusal_reason_required"));
+  UUID cmd=UUID.randomUUID();
+  var refuse=json(Map.of("commandId",cmd,"expectedVersion",1,"action","REFUSE","reason","No compatible unit in stock, synthetic"));
+  mvc.perform(post(U+"/"+id+"/decision").contentType("application/json").content(refuse))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REFUSED")).andExpect(jsonPath("$.refusalReason").value("No compatible unit in stock, synthetic"));
+  // lost reply: same command, same answer, no second event
+  mvc.perform(post(U+"/"+id+"/decision").contentType("application/json").content(refuse)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+  assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_request_events WHERE request_id=?::uuid",Long.class,id));
+  String payload=admin().queryForObject("SELECT string_agg(o.payload::text,' ') FROM medicuria_operations.blood_request_outbox o JOIN medicuria_operations.blood_request_events e USING(event_id) WHERE e.request_id=?::uuid",String.class,id);
+  assertFalse(payload.contains("synthetic"),"no free text in the outbox");
+  // final: no further step, and the database refuses a change of reason or status
+  mvc.perform(post(U+"/"+id+"/decision").contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID(),"expectedVersion",2,"action","ACKNOWLEDGE"))))
+   .andExpect(status().isConflict());
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_requests SET refusal_reason='changed',version=version+1 WHERE request_id=?::uuid",id));
+  as(doctor,fac,DOC);
+  mvc.perform(get(U)).andExpect(jsonPath("$[0].status").value("REFUSED"));
+ }
 }

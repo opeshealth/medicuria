@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M27 mortuary registers (drawing 16)
+  version: 1.0.0
+  description: >
+    Intake, register (identification, police notice), storage and custody moves, release review and handover record, as drawn.
+    Records are never deleted. A move is confirmed by another person; a release is authorised or refused by someone other than who asked
+    for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
+    daily_storage_fee. Every write takes a commandId; a retry returns the same record.
+servers:
+  - url: /api/v1/operations/M27
+paths:
+  /registers:
+    get:
+      operationId: listMortuaryRegisterRecords
+      parameters:
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/Kind'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {description: Records, newest first (m27:read), content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Record'}}}}}
+        '403': {description: Permission refused}
+    post:
+      operationId: createMortuaryRegisterRecord
+      description: "INTAKE needs m27:intake, MOVE m27:transfer, RELEASE m27:review, HANDOVER m27:handover."
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewRecord'}}}
+      responses:
+        '201': {description: Recorded (or the earlier record of the same commandId), content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
+        '409': {description: "mortuary_release_not_authorised, mortuary_handover_exists"}
+        '422': {description: invalid_mortuary_record}
+  /registers/{id}:
+    get:
+      operationId: getMortuaryRegisterRecord
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: One record, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
+        '404': {description: not_found}
+  /registers/{id}/history:
+    get:
+      operationId: getMortuaryRegisterHistory
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Append-only events, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Event'}}}}}
+  /registers/{id}/step:
+    post:
+      operationId: stepMortuaryRegisterRecord
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}
+      responses:
+        '200': {description: The record after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
+        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full"}
+components:
+  schemas:
+    Kind: {type: string, enum: [INTAKE, MOVE, RELEASE, HANDOVER]}
+    NewRecord:
+      type: object
+      required: [commandId, kind, fields]
+      properties:
+        commandId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/Kind'}
+        deathConfirmationRef: {type: [string, 'null'], format: uuid, description: The clinical death confirmation (clinical-core V518), when known.}
+        fields:
+          type: object
+          additionalProperties: {type: string, maxLength: 2000}
+          description: >
+            INTAKE: name?, sex (MALE|FEMALE), from, authorisingDocument, belongings, identityEvidence?, timeReceived (HH:MM).
+            MOVE: name, from, to, sealNumber, condition. RELEASE: name, claimant, relationship, claimantDocument, deathCertificateNumber,
+            policeClearance?, feesReceipt?. HANDOVER: name, releaseReference (REL-…), recipient, belongingsReturned, witness, time (HH:MM).
+    Step:
+      type: object
+      required: [commandId, expectedVersion, action]
+      properties:
+        commandId: {type: string, format: uuid}
+        expectedVersion: {type: integer, minimum: 1}
+        action: {type: string, enum: [RECEIVE, REFUSE, IDENTIFY, POLICE_NOTIFIED, CONFIRM, CHECK, AUTHORISE, SIGN]}
+        reason: {type: [string, 'null'], maxLength: 500}
+    Record:
+      type: object
+      properties:
+        recordId: {type: string, format: uuid}
+        recordRef: {type: string}
+        kind: {$ref: '#/components/schemas/Kind'}
+        fields: {type: object, additionalProperties: {type: string}}
+        status: {type: string, enum: [NEW, PENDING, PROGRESS, OK, DONE, REJECTED]}
+        identification: {type: [string, 'null'], enum: [IDENTIFIED, UNIDENTIFIED, null]}
+        policeNotifiedAt: {type: [string, 'null'], format: date-time}
+        releaseRecordId: {type: [string, 'null'], format: uuid}
+        deathConfirmationRef: {type: [string, 'null'], format: uuid}
+        dailyStorageFee: {type: [integer, 'null']}
+        intakeRecordId: {type: [string, 'null'], format: uuid, description: "V941: the intake a MOVE or RELEASE concerns (from the drawn Name: an intake reference MIN-… or the name of exactly one received intake)."}
+        storagePlace: {type: [string, 'null'], description: Destination of the latest confirmed move of the intake.}
+        daysHeld: {type: [integer, 'null'], description: "RELEASE only: whole days from receipt to authorisation (or now), at least 1."}
+        feesOwed: {type: [integer, 'null'], description: RELEASE only, daysHeld x dailyStorageFee.}
+        createdBy: {type: string, format: uuid}
+        checkedBy: {type: [string, 'null'], format: uuid}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decisionReason: {type: [string, 'null']}
+        version: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    Event:
+      type: object
+      properties:
+        action: {type: string}
+        actorId: {type: string, format: uuid}
+        version: {type: integer}
+        occurredAt: {type: string, format: date-time}

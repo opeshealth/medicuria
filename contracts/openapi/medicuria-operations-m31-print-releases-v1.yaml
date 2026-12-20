@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M31 general print releases and verification (drawing 0-letterhead)
+  version: 1.0.0
+  description: >
+    Any printed document of any module records a release before its paper is printed and receives the copy number written in the
+    letterhead footer (1 = ORIGINAL, then COPY 2, 3...; counted by the database per document kind, reference and version, never chosen by
+    the caller) and a verification code carried by the QR. Releases are never edited or deleted. Every write takes a commandId; a retry
+    returns the same release (200, replayed=true). The public verification needs no sign-in and gives no patient data. M31 governed
+    documents keep their own releases (POST /M31/documents/{id}/print-releases).
+servers:
+  - url: /api/v1/operations
+paths:
+  /M31/print-releases:
+    post:
+      operationId: recordPrintRelease
+      description: Any signed-in workforce member, for what they print. Facility from the grant (row-level security).
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewRelease'}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/Release'}}}}
+        '200': {description: Same commandId again, same release, content: {application/json: {schema: {$ref: '#/components/schemas/Release'}}}}
+        '409': {description: idempotency_collision (same commandId, different request)}
+        '422': {description: invalid_print_release}
+    get:
+      operationId: listPrintReleases
+      parameters:
+        - {name: documentKind, in: query, required: true, schema: {$ref: '#/components/schemas/Kind'}}
+        - {name: documentRef, in: query, required: true, schema: {$ref: '#/components/schemas/Ref'}}
+      responses:
+        '200': {description: Releases of one document, newest first (at most 200), content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Release'}}}}}
+  /public/print-verification/{cellId}/{facilityId}/{code}:
+    get:
+      operationId: verifyPrintedPaper
+      security: []
+      parameters:
+        - {name: cellId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: facilityId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[A-Z2-7]{32}$'}}
+      responses:
+        '200': {description: "valid=false for an unknown code or scope, with nothing else", content: {application/json: {schema: {$ref: '#/components/schemas/Verification'}}}}
+components:
+  schemas:
+    Kind: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,47}$', description: 'Fixed code of what is printed, for example LAB_REPORT, PRESCRIPTION, RECEIPT, LIST.'}
+    Ref: {type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$', description: The printed record's own id or reference (opaque, never a name).}
+    NewRelease:
+      type: object
+      required: [commandId, documentKind, documentRef]
+      properties:
+        commandId: {type: string, format: uuid}
+        documentKind: {$ref: '#/components/schemas/Kind'}
+        documentRef: {$ref: '#/components/schemas/Ref'}
+        documentVersion: {type: integer, minimum: 1, default: 1}
+        documentTitle: {type: [string, 'null'], maxLength: 160}
+        purpose: {type: [string, 'null'], maxLength: 300}
+        contentDigest: {type: [string, 'null'], pattern: '^[a-f0-9]{64}$'}
+    Release:
+      type: object
+      properties:
+        releaseId: {type: string, format: uuid}
+        documentKind: {type: string}
+        documentRef: {type: string}
+        documentVersion: {type: integer}
+        documentTitle: {type: [string, 'null']}
+        copyNumber: {type: integer, minimum: 1}
+        printKind: {type: string, enum: [ORIGINAL, COPY]}
+        purpose: {type: [string, 'null']}
+        verificationCode: {type: string}
+        verificationPath: {type: string, description: 'Path the QR points to, for example /verify/print/{cell}/{facility}/{code}.'}
+        printedBy: {type: string, format: uuid}
+        printedAt: {type: string, format: date-time}
+        replayed: {type: boolean}
+    Verification:
+      type: object
+      properties:
+        valid: {type: boolean}
+        documentKind: {type: [string, 'null']}
+        documentTitle: {type: [string, 'null']}
+        documentVersion: {type: [integer, 'null']}
+        copyNumber: {type: [integer, 'null']}
+        printKind: {type: [string, 'null']}
+        printedAt: {type: [string, 'null'], format: date-time}
+        facilityId: {type: [string, 'null'], format: uuid}
+        copiesReleased: {type: [integer, 'null']}

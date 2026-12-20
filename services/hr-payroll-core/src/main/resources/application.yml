@@ -43,3 +43,6 @@ medicuria:
     facility-zone: ${MEDICURIA_HR_FACILITY_ZONE:}
     # Optional seed for the two-person facility setting min_rest_hours (M24-S03). Empty: roster checks are refused until two people approve a value.
     min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS:}
+    # Installation secret that signs the QR code of printed staff cards (V736). Empty: card issue and verification answer
+    # 503 card_signing_not_configured. At least 32 characters; never commit it (set it in live.env / the secrets volume).
+    card-signing-key: ${MEDICURIA_HR_CARD_SIGNING_KEY:}

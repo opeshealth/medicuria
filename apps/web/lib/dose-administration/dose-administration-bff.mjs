@@ -36,7 +36,12 @@ export const VERBS=Object.freeze({
  // Unused CORRECTION attestations by other people for one dose, picked by the witness's name.
  correctionWitnesses:{method:"GET",subject:"dose",cap:"medication:correct",path:id=>A+"/"+id+"/correction-witnesses"},
  // Identity methods and reason codes of the ACTIVE governed policy, with their reviewed wording.
- pickLists:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-administration-pick-lists"}
+ pickLists:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-administration-pick-lists"},
+ // Drawing 21: unwitnessed corrections nobody has countersigned yet (V1060), and the countersignature of one by a different person.
+ countersignQueue:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/medication-correction-countersigns"},
+ countersign:{method:"POST",upstreamMethod:"POST",subject:"correction",cap:"medication:witness",path:id=>P+"/medication-correction-countersigns/"+id},
+ // Drawing 3-nurse Reports: doses recorded in one hospital day, counted by outcome and route. Only from and to (UTC instants) cross.
+ daySummary:{method:"GET",subject:"none",cap:"medication:read",window:true,path:()=>P+"/medication-administration-day-summary"}
 });
 
 const OUTCOMES=["OMITTED","REFUSED","HELD"],ENTRY_MODES=["REALTIME","LATE","DOWNTIME"],PURPOSES=["ADMINISTRATION","CORRECTION"],KINDS=["AMEND","ENTERED_IN_ERROR"];
@@ -94,6 +99,11 @@ export function parseBody(verb,v){
    if((b.kind==="AMEND")!==values)return null;
    return Object.freeze({...b});
   }
+  case "countersign":{
+   const b=closed(v,["commandId"],["note"]);
+   if(!b||!id(b.commandId)||!opt(b,"note",x=>typeof x==="string"&&x.trim().length>0&&x.length<=512))return null;
+   return Object.freeze({...b});
+  }
   default:return null;
  }
 }
@@ -103,6 +113,15 @@ export function pagedQuery(url){
  for(const k of url.searchParams.keys())if(!["page","size"].includes(k)||url.searchParams.getAll(k).length!==1)return null;
  const page=url.searchParams.get("page")??"0",size=url.searchParams.get("size")??"25";
  return /^(?:0|[1-9][0-9]{0,3})$/.test(page)&&/^(?:[1-9][0-9]?|100)$/.test(size)?"page="+page+"&size="+size:null;
+}
+/** from and to only, each once: UTC instants at most 48 hours apart, to after from (the M09 handler checks again). */
+export function windowQuery(url){
+ for(const k of url.searchParams.keys())if(!["from","to"].includes(k)||url.searchParams.getAll(k).length!==1)return null;
+ const from=url.searchParams.get("from")??"",to=url.searchParams.get("to")??"";
+ const I=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+ if(!I.test(from)||!I.test(to))return null;
+ const a=Date.parse(from),b=Date.parse(to);
+ return Number.isFinite(a)&&Number.isFinite(b)&&b>a&&b-a<=48*3600e3?"from="+from+"&to="+to:null;
 }
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
@@ -142,6 +161,7 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
  const url=new URL(request.url);
  let query="";
  if(spec.paged){const q=pagedQuery(url);if(q===null)return problem(400,"invalid_request");query="?"+q;}
+ else if(spec.window){const q=windowQuery(url);if(q===null)return problem(400,"invalid_request");query="?"+q;}
  else if(url.search!=="")return problem(400,"invalid_request");
  let body;
  if(spec.method==="POST"){

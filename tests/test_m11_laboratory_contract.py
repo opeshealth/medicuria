@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 61)
+        self.assertEqual(len(got), 72)  # +10 send-out routes (V620), +1 orders/{id}/return (V860)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():
@@ -82,10 +82,12 @@ class Parity(unittest.TestCase):
 
     def test_declared_outbox_events_are_emitted_by_the_services_and_allowed_by_the_runtime_policy(self):
         # R483 adds the patient-call event (lab.patient.called) in its own outbox policy beside the R093 list.
-        policy = "\n".join((RA / f).read_text(encoding="utf-8") for f in ("R093__m11_lab_critical_reports_runtime_scope.sql", "R483__m11_lab_patient_calls_runtime_scope.sql", "R512__m11_lab_qc_equipment_settings_runtime_scope.sql"))
+        policy = "\n".join((RA / f).read_text(encoding="utf-8") for f in ("R093__m11_lab_critical_reports_runtime_scope.sql", "R483__m11_lab_patient_calls_runtime_scope.sql", "R512__m11_lab_qc_equipment_settings_runtime_scope.sql", "R620__m11_lab_sendouts_runtime_scope.sql", "R860__m11_lab_order_return_runtime_scope.sql"))
         allowed = set(re.findall(r"'(lab\.[a-z_]+\.[a-z_]+)'", policy))
+        # send-out steps name their event as the last string argument of LabSendoutService.step(...) (R620)
         event_lines = [ln for ln in ALL_JAVA.splitlines() if "outbox(" in ln or re.search(r'-> "lab[.]', ln)]
         emitted = set(re.findall(r'"(lab[.][a-z_]+[.][a-z_]+)"', "\n".join(event_lines)))
+        emitted |= {re.findall(r'"(lab[.][a-z_]+[.][a-z_]+)"', ln)[-1] for ln in ALL_JAVA.splitlines() if "return step(a, command" in ln}
         declared = {e for _, _, op in ops() for e in op["x-outbox-events"]}
         self.assertTrue(declared <= emitted, declared - emitted)
         self.assertTrue(emitted <= allowed, emitted - allowed)
@@ -117,7 +119,8 @@ class NoClinicalContent(unittest.TestCase):
                 self.assertEqual(name, "LabConfigService", "only the maker-checker proposal path may write configuration")
 
     def test_no_vocabulary_threshold_or_timeout_literals_in_the_services(self):
-        code = re.sub(r"//[^\n]*|/\*.*?\*/", "", ALL_JAVA, flags=re.S)
+        # Strip comments file by file: a "*/*" media type in one file must not open a comment that swallows the next file.
+        code = "\n".join(re.sub(r"//[^\n]*|/\*.*?\*/", "", t, flags=re.S) for t in SERVICES.values())
         for word in ("mmol", "mg/dL", "g/L", "mEq", "potassium", "glucose", "haemoglobin", "hemoglobin", "creatinine", "sodium", "LOINC", "10*3/uL"):
             self.assertNotIn(word.lower(), code.lower(), word)
         # LabNotificationRelay and LabProgrammeRelay hold only outbox delivery lease and retry delays, not a clinical timer.

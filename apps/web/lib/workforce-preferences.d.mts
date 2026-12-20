@@ -5,7 +5,7 @@ export type UiPreferences = {
   contrast: "standard" | "high";
   motion: "system" | "reduced";
   theme: "light" | "dark";
-  textSize: "standard" | "large";
+  textSize: "standard" | "large";startPage:"work"|"queue";
 };
 
 export declare const PREFERENCE_KEY: string;

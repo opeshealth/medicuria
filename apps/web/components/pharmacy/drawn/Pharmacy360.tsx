@@ -14,6 +14,8 @@ import {showTime} from "../../../lib/facility-profile";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
+import {readBatchCost,showMoney,type BatchCost} from "../../../lib/pharmacy/batch-cost";
+import {supplierHref} from "../detail-links";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;
@@ -40,34 +42,64 @@ const gap=(lang:Lang,parts:Pair[])=><NotConnected lang={lang} parts={parts} reas
 const dash=(lang:Lang)=><span className={css.g} title={lang==="fr"?"Non connecté":"Not connected"}>—</span>;
 
 const BUY_HEAD:Pair[]=[["Purchase order","Bon de commande"],["Goods received note","Bon de réception"],["Batch","Lot"],["Supplier","Fournisseur"],["Received","Reçu"],["Quantity","Quantité"]];
-/** Purchase orders and goods received: the approved receipts the service records for these batches; order, note and supplier are not connected. */
-function Buys({lang,receipts}:{lang:Lang;receipts:Row[]}){
- return <><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistrée"]} rows={receipts.map(m=>[dash(lang),dash(lang),s(m.batchNo)||"—",dash(lang),day(m.decidedAt??m.proposedAt),s(m.quantity)||"—"])}/>
-  {gap(lang,[["Purchase order","Bon de commande"],["Goods received note","Bon de réception"],["Supplier","Fournisseur"]])}</>;
+/** Purchase orders and goods received: the approved receipts the service records for these batches. The goods-received note and
+ * supplier come from the server's batch-cost read (the goods-received line that delivered the batch; head of pharmacy only); the
+ * purchase order is not yet linked to a batch by procurement. */
+function Buys({lang,receipts,productCode=""}:{lang:Lang;receipts:Row[];productCode?:string}){
+ const costs=useBatchCosts([...new Set(receipts.map(m=>s(m.batchNo)).filter(Boolean))],productCode);
+ const by=new Map(costs.map(c=>[s(c.batchNo),c]));
+ const rows=receipts.map(m=>{const c=by.get(s(m.batchNo));return [dash(lang),s(c?.receiptRef)||dash(lang),s(m.batchNo)||"\u2014",s(c?.supplierRef)||dash(lang),day(m.decidedAt??m.proposedAt),s(m.quantity)||"\u2014"];});
+ const linked=costs.some(c=>c.receiptRef||c.supplierRef);
+ return <><Table lang={lang} head={BUY_HEAD} none={["No order recorded","Aucune commande enregistr\u00e9e"]} rows={rows}/>
+  {gap(lang,linked?[["Purchase order","Bon de commande"]]:[["Purchase order","Bon de commande"],["Goods received note","Bon de r\u00e9ception"],["Supplier","Fournisseur"]])}</>;
 }
-function Price({lang}:{lang:Lang}){
+/** Cost and margin of each batch, read from the goods-received line that delivered it (operations M21 batch-cost). A refused or
+ * failed read (the cost is for the head of pharmacy only, enforced by the server) leaves the row out. */
+function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
+ const key=batchNos.join("|");const [rows,setRows]=useState<BatchCost[]>([]);
+ useEffect(()=>{let live=true;const nos=key?key.split("|").filter(Boolean):[];setRows([]);if(!nos.length)return;
+  Promise.all(nos.map(n=>readBatchCost(n,productCode).catch(()=>null))).then(r=>{if(live)setRows(r.filter((c):c is BatchCost=>Boolean(c&&c.received)));});
+  return()=>{live=false;};},[key,productCode]);
+ return rows;
+}
+function Price({lang,batchNos=[],productCode="",onHand=""}:{lang:Lang;batchNos?:string[];productCode?:string;onHand?:string}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
- return <><Card title={say("Price","Prix")}><div className={css.line}><span className={css.g}>{say("Selling price","Prix de vente")}</span><b>—</b></div><div className={css.line}><span className={css.g}>{say("Value at selling price","Valeur au prix de vente")}</span><b>—</b></div></Card>
-  <Card title={say("Purchase cost by batch","Coût d’achat par lot")}><Table lang={lang} head={[["Batch","Lot"],["Supplier","Fournisseur"],["Cost each","Coût unitaire"],["Margin each","Marge unitaire"]]} none={["No cost recorded","Aucun coût enregistré"]} rows={[]}/>
+ const costs=useBatchCosts(batchNos,productCode);
+ const priced=costs.find(c=>typeof c.tariffPriceMinor==="number");
+ const sell=priced&&typeof priced.tariffPriceMinor==="number"?showMoney(priced.tariffPriceMinor,s(priced.tariffCurrency)):null;
+ const value=priced&&typeof priced.tariffPriceMinor==="number"&&/^[0-9]+(\.[0-9]+)?$/.test(onHand)?showMoney(Math.round(Number(onHand)*priced.tariffPriceMinor),s(priced.tariffCurrency)):null;
+ const rows=costs.filter(c=>!c.ambiguous).map(c=>[s(c.batchNo)||"—",s(c.supplierRef)||"—",typeof c.unitCostMinor==="number"?showMoney(c.unitCostMinor,s(c.currency)):"—",
+  typeof c.marginMinor==="number"?showMoney(c.marginMinor,s(c.currency)):"—"]);
+ return <><Card title={say("Price","Prix")}><div className={css.line}><span className={css.g}>{say("Selling price","Prix de vente")}</span><b>{sell??"—"}</b></div><div className={css.line}><span className={css.g}>{say("Value at selling price","Valeur au prix de vente")}</span><b>{value??"—"}</b></div></Card>
+  <Card title={say("Purchase cost by batch","Coût d’achat par lot")}><Table lang={lang} head={[["Batch","Lot"],["Supplier","Fournisseur"],["Cost each","Coût unitaire"],["Margin each","Marge unitaire"]]} none={["No cost recorded","Aucun coût enregistré"]} rows={rows}/>
    <div className={css.w+" "+css.n}><Lock aria-hidden="true"/><span>{say("Purchase cost is shown to the head of pharmacy only.","Le coût d’achat n’est montré qu’au chef de la pharmacie.")}</span></div></Card>
-  {gap(lang,[["Selling price","Prix de vente"],["Purchase cost","Coût d’achat"]])}</>;
+  {!sell&&!rows.length&&gap(lang,[["Selling price","Prix de vente"],["Purchase cost","Coût d’achat"]])}</>;
+}
+/** Suppliers of a medicine: the supplier of each batch's goods-received line (same server read as the Price tab), one row per supplier with its batches and Open supplier. */
+function MedicineSuppliers({lang,batchNos,productCode}:{lang:Lang;batchNos:string[];productCode:string}){
+ const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const costs=useBatchCosts(batchNos,productCode);
+ const by=new Map<string,string[]>();
+ for(const c of costs){const sup=s(c.supplierRef);if(sup)by.set(sup,[...(by.get(sup)??[]),s(c.batchNo)]);}
+ const rows=[...by].map(([sup,nos])=>{const href=supplierHref(sup);return [sup,nos.join(", "),dash(lang),href?<Link key="o" className={css.b+" "+css.row} href={href}><Building2 aria-hidden="true"/><span>{say("Open supplier","Ouvrir le fournisseur")}</span></Link>:"—"];});
+ return <><Card title={say("Suppliers","Fournisseurs")}><Table lang={lang} head={[["Supplier","Fournisseur"],["Batches","Lots"],["Contact","Contact"],["",""]]} none={["No supplier","Aucun fournisseur"]} rows={rows}/></Card>{!rows.length&&gap(lang,[["Suppliers","Fournisseurs"]])}</>;
 }
 const receiptsOf=(moves:unknown,batchIds:Set<string>)=>list(moves).filter(m=>s(m.movementType)==="RECEIPT"&&s(m.status)==="APPROVED"&&batchIds.has(s(m.batchId).toLowerCase()));
 
 /** The medicine page's Suppliers, Orders and receipts and Price panels (drawing: Drug detail, tabs sup, buy, price), shown as tabs of the medicine page. */
-export function MedicineSupplyPanel({lang,tab,batchIds,moves}:{lang:Lang;tab:"sup"|"buy"|"price";batchIds:string[];moves:unknown}){
+export function MedicineSupplyPanel({lang,tab,batchIds,moves,batchNos,productCode,onHand}:{lang:Lang;tab:"sup"|"buy"|"price";batchIds:string[];moves:unknown;batchNos?:string[];productCode?:string;onHand?:string}){
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;const ids=new Set(batchIds.map(b=>b.toLowerCase()));
- if(tab==="sup")return <><Card title={say("Suppliers","Fournisseurs")}><Table lang={lang} head={[["Supplier","Fournisseur"],["Batches","Lots"],["Contact","Contact"],["",""]]} none={["No supplier","Aucun fournisseur"]} rows={[]}/></Card>{gap(lang,[["Suppliers","Fournisseurs"]])}</>;
- if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions")}><Buys lang={lang} receipts={receiptsOf(moves,ids)}/></Card>;
- return <Price lang={lang}/>;
+ if(tab==="sup")return <MedicineSuppliers lang={lang} batchNos={batchNos??[]} productCode={productCode??""}/>;
+ if(tab==="buy")return <Card title={say("Purchase orders and goods received","Commandes et réceptions")}><Buys lang={lang} receipts={receiptsOf(moves,ids)} productCode={productCode}/></Card>;
+ return <Price lang={lang} batchNos={batchNos} productCode={productCode} onHand={onHand}/>;
 }
 /** The batch page's Supplier and receipt and Price tabs (drawing: Batch detail, tabs buy, price). */
-export function BatchSupplyTabs({lang,batchId,moves}:{lang:Lang;batchId:string;moves:unknown}){
+export function BatchSupplyTabs({lang,batchId,moves,batchNo,productCode,onHand}:{lang:Lang;batchId:string;moves:unknown;batchNo?:string;productCode?:string;onHand?:string}){
  type K="buy"|"price";const [t,setT]=useState<K>("buy");const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  return <div data-pharmacy-360="batch">
   <TabBar360<K> lang={lang} label={["Supply","Approvisionnement"]} active={t} onChange={setT} tabs={[["buy",FileText,["Supplier and receipt","Fournisseur et réception"]],["price",Coins,["Price","Prix"]]]}/>
-  {t==="buy"&&<Card title={say("Supplier and receipt","Fournisseur et réception")}><Buys lang={lang} receipts={receiptsOf(moves,new Set([batchId.toLowerCase()]))}/></Card>}
-  {t==="price"&&<Price lang={lang}/>}
+  {t==="buy"&&<Card title={say("Supplier and receipt","Fournisseur et réception")}><Buys lang={lang} receipts={receiptsOf(moves,new Set([batchId.toLowerCase()]))} productCode={productCode}/></Card>}
+  {t==="price"&&<Price lang={lang} batchNos={batchNo?[batchNo]:[]} productCode={productCode} onHand={onHand}/>}
  </div>;
 }
 

@@ -20,6 +20,8 @@ import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
 import {STOCK_EXISTING,STOCK_SPEC} from "./stock-office-text";
 import {STOCK_ICON} from "./StockOfficePages";
+import {useStockFilters} from "./StockFilterBar";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 
 export type LivePage="reorder"|"batches-and-expiry"|"adjustments"|"stock-counts";
 type Row=Record<string,unknown>;
@@ -103,6 +105,10 @@ export function StockLivePage({page}:{page:LivePage}){
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  const [problem,setProblem]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
+ /** Selected count or adjustment: its drawn record forms (Count, Approve count, Approve, Reject) act on this row from the service. */
+ const [sel,setSel]=useState<Row|null>(null);
+ const selectable=page==="stock-counts"||page==="adjustments";
+ const selId=(r:Row)=>str(r.adjustmentId)||str(r.countId);
  const [heldCount,setHeldCount]=useState<number|null>(null);
  const load=useCallback(()=>{void read(ROUTE[page]).then(setData);
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
@@ -121,10 +127,11 @@ export function StockLivePage({page}:{page:LivePage}){
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const rows=useMemo(()=>data.state==="ok"?(page==="reorder"?data.rows.filter(r=>r.belowReorderPoint===true):data.rows):[],[data,page]);
+ const flt=useStockFilters({labels:spec.filters??[],enLabels:STOCK_SPEC[page].en.filters??[],rows,lang,partial:w.partial,onChange:()=>setPg(1)});
  const chips=(spec.chips??[]).map((label,i)=>({key:String(i),label,count:data.state==="ok"&&KNOWN[page].includes(i)?(i===0?rows.length:rows.filter(r=>chipOf(page,r).includes(i)).length):undefined}));
  const known=chip===0||KNOWN[page].includes(chip);
  const n=q.trim().toLowerCase();
- const shown=known?rows.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
+ const shown=known?flt.shown.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];
@@ -142,12 +149,12 @@ export function StockLivePage({page}:{page:LivePage}){
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
-  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {buckets&&<p className={css.line} role="status">{buckets}</p>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={w.search}/>
-    {spec.filters?.map(f=><label key={f} className={css.filter}>{f}<select className={css.select} disabled title={w.partial} value=""><option value="">{lang==="fr"?"Tout":"All"}</option></select></label>)}
+    {flt.controls}
     {data.state==="ok"&&<span className={css.count} aria-live="polite">{lang==="fr"?`${shown.length} sur ${rows.length}`:`${shown.length} of ${rows.length}`}</span>}
    </div>
    {chips.length>0&&<Chips label={spec.title} items={chips} active={String(chip)} onChange={k=>{setChip(+k);setPg(1);}}/>}
@@ -156,7 +163,10 @@ export function StockLivePage({page}:{page:LivePage}){
       message={failed.status===401?w.login:failed.code==="module_not_authorized"?w.off:failed.status===403?w.denied:w.noRead} onRetry={failed.status===401||failed.status===403?undefined:load}/>
     :!known?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{w.partial}</Empty></>
     :shown.length===0?<><Table caption={spec.title} cols={cols} rows={[]}/><Empty>{spec.empty??(lang==="fr"?"Rien ne correspond.":"Nothing matches.")}</Empty></>
-    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>({key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),cells:cells(page,r,w,href,rowActs)}))}/>}
+    :<Table caption={spec.title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((r,i)=>{const c=cells(page,r,w,href,rowActs);
+     const picked=!!sel&&selId(sel)===selId(r);
+     return {key:str(r.adjustmentId)||str(r.countId)||(str(r.itemId)+str(r.lot)+str(r.bin))||String(i),
+      cells:selectable?[...c.slice(0,-1),<span key="sel" className={css.actions}>{c[c.length-1]}<button type="button" className={cx("button-secondary",css.rowBtn)} aria-pressed={picked} onClick={()=>setSel(picked?null:r)}>{lang==="fr"?"Formulaires":"Forms"}</button></span>]:c};})}/>}
    {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" aria-current={at===i+1?"page":undefined} onClick={()=>setPg(i+1)}>{i+1}</button>)}</div>}
   </section>
   {page==="stock-counts"&&<><FreezePanel lang={lang}/><CountPlanPanel lang={lang}/></>}
@@ -164,7 +174,8 @@ export function StockLivePage({page}:{page:LivePage}){
    {l.title&&<div className={css.bar}><h2 className={css.cardTitle}>{l.title}</h2></div>}
    <Table caption={l.title??spec.title} cols={l.cols} rows={[]}/><Empty>{w.partial}</Empty></section>)}
   {existing&&<p className={css.line}><Link className={css.link} href={href}>{w.today+screenLabel(existing,lang)}<ArrowRight aria-hidden="true"/></Link></p>}
-  <StockFormBar page={page} lang={lang}/><StockFormBar page={page} lang={lang} record/>
+  <StockFormBar page={page} lang={lang} row={sel??undefined}/>
+  <StockFormBar page={page} lang={lang} record row={sel??undefined} refText={sel?selId(sel).slice(0,8).toUpperCase():undefined}/>
  </StockShell>;
 }
 
@@ -179,7 +190,7 @@ function FreezePanel({lang}:{lang:Lang}){
  const run=async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);try{await fn();setReason("");await load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}};
  return <section className={cx(css.card,css.flush)} aria-label={L.title}>
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
-  {problem&&<p className={css.crit} role="alert">{problem}</p>}
+  {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {rows===null?<StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>
    :active?<><p className={css.line} role="status">{L.active} {L.by} {str(active.startedBy).slice(0,8)} {L.at} {showTime(str(active.startedAt))} — {str(active.reason)}</p>
     <div className={css.bar}><button type="button" className={cx("button-primary",css.rowBtn)} disabled={busy} onClick={()=>void run(async()=>{await call(OFFICE+"count-freezes/"+str(active.freezeId)+"/end",{method:"POST",body:{commandId:uuidV4()}});})}>{L.end}</button></div></>

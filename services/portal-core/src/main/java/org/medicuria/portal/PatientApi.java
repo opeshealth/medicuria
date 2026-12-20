@@ -28,6 +28,8 @@ public class PatientApi {
   catch(Problem p){throw p;}
   catch(RuntimeException e){throw new Problem("patient_identity_unverified");}
   if(s==null)throw new Problem("patient_identity_unverified");
+  // Drawing 20 Open sessions (V331): every served session is recorded, and one the patient signed out is refused.
+  patient.touchSession(s,PatientStore.sessionHash(jwt),PatientStore.deviceOf(userAgent()));
   return s;
  }
  private Actor staff(Jwt jwt){return PortalPlatform.actor(jwt,clock.instant());}
@@ -86,6 +88,18 @@ public class PatientApi {
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PatientPost body){
   return reply(patient.post(session(jwt),key(key),subject,id,body));}
+ // Files of the patient's own thread, kept in the operations document store (V1140) through the portal's service client (V350).
+ @GetMapping("/me/threads/{id}/files") public ResponseEntity<Map<String,Object>> threadFiles(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject){return ok(patient.threadFiles(session(jwt),subject,id));}
+ @PostMapping("/me/threads/{id}/files") public ResponseEntity<Object> attachFile(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PatientStore.ThreadFile body){
+  return reply(patient.attachToThread(session(jwt),key(key),subject,id,body));}
+ @GetMapping("/me/threads/{id}/files/{document}") public ResponseEntity<byte[]> threadFile(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@PathVariable UUID document,@RequestParam(required=false)UUID subject){
+  var f=patient.threadFile(session(jwt),subject,id,document);
+  return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff")
+   .header("Content-Disposition",f.contentDisposition()).contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(f.content());}
  @PostMapping("/me/threads/{id}/read") public ResponseEntity<Object> read(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
    @RequestHeader(value="Idempotency-Key",required=false)String key){
@@ -120,7 +134,60 @@ public class PatientApi {
  @GetMapping("/me/family") public ResponseEntity<List<Object>> family(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.family(session(jwt),subject));}
 
+ @PostMapping("/me/care/seen") public ResponseEntity<Object> careSeen(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody CareSeen body){
+  return reply(patient.markSeen(session(jwt),key(key),body));}
+ @GetMapping("/me/family/requests") public ResponseEntity<List<Object>> proxyRequests(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.proxyRequests(session(jwt)));}
+ @PostMapping("/me/family/requests") public ResponseEntity<Object> requestProxy(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyRequest body){
+  return reply(patient.requestProxy(session(jwt),key(key),body));}
+ @PostMapping("/me/family/requests/{id}/withdraw") public ResponseEntity<Object> withdrawProxy(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.withdrawProxy(session(jwt),key(key),id,body.expectedVersion()));}
+ @GetMapping("/me/appointments/history") public ResponseEntity<List<Object>> appointmentHistory(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.appointmentHistory(session(jwt),subject));}
+
+ @PostMapping("/me/family/{id}/remove") public ResponseEntity<Object> removeAccess(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Reasoned body){
+  return reply(patient.removeAccess(session(jwt),key(key),id,body));}
+
+ @GetMapping("/me/profile") public ResponseEntity<Map<String,Object>> profile(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.profile(session(jwt)));}
+ @GetMapping("/me/sessions") public ResponseEntity<List<Object>> sessions(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.sessions(session(jwt),PatientStore.sessionHash(jwt)));}
+ @PostMapping("/me/sessions/{id}/end") public ResponseEntity<Object> endSession(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(patient.endSession(session(jwt),key(key),id,PatientStore.sessionHash(jwt)));}
+ private static String userAgent(){
+  var r=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+  return r instanceof org.springframework.web.context.request.ServletRequestAttributes sra?sra.getRequest().getHeader("User-Agent"):null;
+ }
+ @GetMapping("/me/consents") public ResponseEntity<List<Object>> consents(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.consents(session(jwt)));}
+ @PostMapping("/me/consents") public ResponseEntity<Object> consentChoice(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PatientStore.ConsentChoice body){
+  return reply(patient.chooseConsent(session(jwt),key(key),body));}
+ @GetMapping("/me/profile/requests") public ResponseEntity<List<Object>> profileRequests(@AuthenticationPrincipal Jwt jwt){
+  return ok(patient.profileRequests(session(jwt)));}
+ @PostMapping("/me/profile/requests") public ResponseEntity<Object> profileChange(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProfileChange body){
+  return reply(patient.requestProfileChange(session(jwt),key(key),body));}
+ @PostMapping("/me/profile/requests/{id}/cancel") public ResponseEntity<Object> profileCancel(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.cancelProfileChange(session(jwt),key(key),id,body.expectedVersion()));}
+
  // ---- staff counterparts
+ @GetMapping("/profile-requests") public ResponseEntity<List<Object>> staffProfileRequests(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"profile_requests",limit));}
+ @PostMapping("/profile-requests/{id}/decide") public ResponseEntity<Object> decideProfile(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyDecision body){
+  return reply(patient.decideProfileChange(staff(jwt),key(key),id,body));}
+ @GetMapping("/proxy-requests") public ResponseEntity<List<Object>> staffProxyRequests(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"proxy_requests",limit));}
+ @PostMapping("/proxy-requests/{id}/decide") public ResponseEntity<Object> decideProxy(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ProxyDecision body){
+  return reply(patient.decideProxy(staff(jwt),key(key),id,body));}
  @GetMapping("/appointments") public ResponseEntity<List<Object>> staffAppointments(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"appointment_requests",limit));}
  @GetMapping("/threads") public ResponseEntity<List<Object>> staffThreads(@AuthenticationPrincipal Jwt jwt,

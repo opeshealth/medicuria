@@ -41,3 +41,8 @@ test("own work totals: GET only, exactly from, to and zone", () => {
  assert.equal(scopedQuery("GET","my-work-totals",new URLSearchParams("from=yesterday")),null);
  assert.equal(scopedQuery("GET","my-work-totals",new URLSearchParams("zone=x;drop")),null);
 });
+
+test("19 Dec: care-plan-counts is a read only, with no query", () => {
+ assert.equal(policy("GET","care-plan-counts"),true);
+ assert.equal(policy("POST","care-plan-counts"),false);
+});

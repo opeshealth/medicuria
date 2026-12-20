@@ -26,11 +26,11 @@ try{
   });
   if(info.overflow||info.glow||info.overlap||js.length)report.failures.push({width,problem:"layout-runtime",info,js});
   assert.equal(await page.locator(".syn-unified-card").count(),30,"First page should have 30 cards");
-  await page.getByRole("combobox",{name:"Template family"}).selectOption("pdf-sample");
+  await page.getByRole("combobox",{name:"Layout"}).selectOption("pdf-sample");
   await page.locator(".syn-unified-results").getByText("307",{exact:true}).waitFor();
-  await page.getByRole("combobox",{name:"Template family"}).selectOption("structured-form");
+  await page.getByRole("combobox",{name:"Layout"}).selectOption("structured-form");
   await page.locator(".syn-unified-results").getByText("376",{exact:true}).waitFor();
-  await page.getByRole("combobox",{name:"Hospital module"}).selectOption("M40");
+  await page.getByRole("combobox",{name:"Hospital area"}).selectOption("M40");
   assert.ok((await page.locator(".syn-unified-card").count())>0,"M40 must have a form");
   await page.getByRole("button",{name:"Clear all filters"}).click();
   await page.locator('input[type=search]').fill("laboratory");
@@ -41,9 +41,10 @@ try{
   await page.close();
  }
  const sample=await browser.newPage();
- await sample.goto(base+"/ui/catalog/reliability/service-health-and-capacity",{waitUntil:"domcontentloaded"});
+ const sampleResponse=await sample.goto(base+"/ui/catalog/reliability/service-health-and-capacity",{waitUntil:"load"});
+ await sample.locator('a[href^="/documents/"]').first().waitFor({timeout:15000}).catch(()=>{});
  const links=await sample.locator('a[href^="/documents/"]').count();
- if(links<1)report.failures.push({problem:"M40 screen has no linked PDF forms",links});
+ if(links<1)report.failures.push({problem:"M40 screen has no linked PDF forms",links,status:sampleResponse?.status(),url:sample.url(),heading:(await sample.locator("h1").first().textContent().catch(()=>""))?.slice(0,120)});
  await sample.close();
 }finally{await browser.close();}
 writeFileSync(out+"/audit.json",JSON.stringify(report,null,2)+"\n");

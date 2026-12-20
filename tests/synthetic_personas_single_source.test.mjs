@@ -87,10 +87,12 @@ test("every persona has a sign-in card, or is named as one without",()=>{
 test("the menu follows the confirmed persona, and the granted permissions lead to the same menu",()=>{
  // The shared clinician account has three cards; the issuer-signed demo role picks the emergency and specialty menus.
  const SHARED=new Set(["emergency-physician","specialty-physician"]);
+ const CLAIM_ONLY=new Set(["midwife"]);
  const first=new Map();for(const r of DEMO_ROLES)if(!r.portal&&!first.has(r.persona))first.set(r.persona,r);
  for(const [persona,card] of first){
   assert.equal(profileFromPersona({medicuria_persona:persona}),card.menu,persona+" by persona claim");
-  assert.equal(profileFromPermissions([...personas.get(persona).permissions]),card.menu,persona+" by granted permissions");
+  // The midwife holds the same permissions as the ward nurse (drawing 3); only the confirmed persona sends her to the drawn maternity menu (drawing 14).
+  if(!CLAIM_ONLY.has(persona))assert.equal(profileFromPermissions([...personas.get(persona).permissions]),card.menu,persona+" by granted permissions");
  }
  for(const r of DEMO_ROLES)if(SHARED.has(r.id))assert.notEqual(r.menu,first.get(r.persona).menu,r.id+" has its own menu");
 });

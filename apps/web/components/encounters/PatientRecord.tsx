@@ -43,12 +43,12 @@ const T={
   date:"Date",stage:"State",time:"Time",temp:"Temp °C",bp:"Blood pressure",pulse:"Pulse",spo2:"SpO₂",weight:"Weight",test:"Test",status:"State",requested:"Requested",study:"Study",
   medicine:"Medicine",prescribedAt:"Ordered",problem:"Problem",allergy:"Allergy",reaction:"Reaction",title:"Title",urgency:"Urgency",side:"Side",updated:"Updated",ward:"Ward",bed:"Bed",
   summaryFacts:"Allergies, active problems and the latest visit are shown here; the other tabs hold the rest.",allergies:"Allergies",noKnown:"No known allergy recorded.",activeDx:"Active problems",
-  latest:"Latest visit",noVisit:"This patient has no visit on record.",triageWhy:"triage is read per queue entry, not per patient: no read returns the triage answers of a visit",
+  latest:"Latest visit",noVisit:"This patient has no visit on record.",triageWhy:"your role cannot read this visit's triage record",
   billsWhy:"no read lists a patient's bills and payments for the doctor's role",docsWhy:"no read lists the documents issued to a patient for the doctor's role",
   notAdmitted:"Not admitted: this visit has no bed.",checkCode:"Check code",checkWhy:"no service issues a patient-record check code yet",
   actions:"Record actions",vitalsAct:"Record vitals",lab:"Order lab",img:"Order imaging",rx:"Prescribe",refer:"Refer",follow:"Follow-up",admit:"Admit",
   more:"More for this patient",completeRecord:"Complete patient record",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read.",
-  triageAnswers:"Triage answers",question:"Question asked at triage",answer:"Answer",addDx:"Add diagnosis",addAllergy:"Add allergy",signSend:"Sign and send to pharmacy",addAmend:"Add amendment"},
+  triageAnswers:"Triage answers",qReason:"Why did you come today?",qAssessment:"Triage assessment",qAddendum:"Added later",question:"Question asked at triage",answer:"Answer",addDx:"Add diagnosis",addAllergy:"Add allergy",signSend:"Sign and send to pharmacy",addAmend:"Add amendment"},
  fr:{tabs:{summary:"Résumé",triage:"Triage",consultations:"Consultations",vitals:"Constantes",results:"Résultats",orders:"Demandes et prescriptions",problems:"Problèmes et allergies",notes:"Notes",
    visits:"Visites",documents:"Documents et orientations",admission:"Admission",bills:"Factures et paiements"},
   record:"Dossier du patient",tablist:"Sections du dossier du patient",print:"Imprimer le résumé",view:"Voir",consult:"Consulter",wardRound:"Tournée",transfer:"Transfert",
@@ -56,12 +56,12 @@ const T={
   date:"Date",stage:"État",time:"Heure",temp:"Temp °C",bp:"Tension",pulse:"Pouls",spo2:"SpO₂",weight:"Poids",test:"Analyse",status:"État",requested:"Demandé",study:"Examen",
   medicine:"Médicament",prescribedAt:"Prescrit",problem:"Problème",allergy:"Allergie",reaction:"Réaction",title:"Titre",urgency:"Urgence",side:"Sens",updated:"Mis à jour",ward:"Service",bed:"Lit",
   summaryFacts:"Les allergies, les problèmes actifs et la dernière visite sont ici ; les autres onglets contiennent le reste.",allergies:"Allergies",noKnown:"Aucune allergie connue enregistrée.",activeDx:"Problèmes actifs",
-  latest:"Dernière visite",noVisit:"Ce patient n’a aucune visite enregistrée.",triageWhy:"le triage est lu par entrée de file, pas par patient : aucune lecture ne renvoie les réponses de triage d’une visite",
+  latest:"Dernière visite",noVisit:"Ce patient n’a aucune visite enregistrée.",triageWhy:"votre rôle ne peut pas lire le dossier de triage de cette visite",
   billsWhy:"aucune lecture ne liste les factures et paiements d’un patient pour le rôle du médecin",docsWhy:"aucune lecture ne liste les documents délivrés à un patient pour le rôle du médecin",
   notAdmitted:"Non hospitalisé : cette visite n’a pas de lit.",checkCode:"Code de contrôle",checkWhy:"aucun service ne délivre encore de code de contrôle du dossier patient",
   actions:"Actions du dossier",vitalsAct:"Enregistrer les constantes",lab:"Demander une analyse",img:"Demander une imagerie",rx:"Prescrire",refer:"Orienter",follow:"Suivi",admit:"Hospitaliser",
   more:"Plus pour ce patient",completeRecord:"Dossier complet du patient",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu.",
-  triageAnswers:"Réponses du triage",question:"Question posée au triage",answer:"Réponse",addDx:"Ajouter un diagnostic",addAllergy:"Ajouter une allergie",signSend:"Signer et envoyer à la pharmacie",addAmend:"Ajouter un amendement"},
+  triageAnswers:"Réponses du triage",qReason:"Pourquoi venez-vous aujourd’hui ?",qAssessment:"Évaluation du triage",qAddendum:"Ajout ultérieur",question:"Question posée au triage",answer:"Réponse",addDx:"Ajouter un diagnostic",addAllergy:"Ajouter une allergie",signSend:"Signer et envoyer à la pharmacie",addAmend:"Ajouter un amendement"},
 } as const;
 
 /** The drawn names of the "More for this patient" screens (2-doctor.html G.Consultations), where they differ from the catalog. */
@@ -88,7 +88,17 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const base=e?`/api/clinical/longitudinal/${p}/${e}/`:null;
  const NI=base&&base+"note-index",DX=e&&`/api/diagnoses/proxy/lineage/${e}`,PL=e&&`/api/beds/proxy/placement/${e}`;
  const obsUrls=base?VITALS.map(([code])=>`${base}observations?code=${code}&limit=20`):[];
- const visit=useReads([NI||null,DX||null,PL||null,...obsUrls]);
+ const TR=e?`/api/clinical/triage/consultation/queue/encounter/${e}/triage`:null;
+ const visit=useReads([NI||null,DX||null,PL||null,TR,...obsUrls]);
+ // The triage record of this visit (same per-visit read as QueueTriageRecord): why the patient came, the assessment and addenda as question and answer.
+ const triage=useParsed(visit,TR,b=>{const v=b as {patientId?:unknown;arrivalReason?:unknown;narrative?:unknown;addenda?:unknown}|null;
+  if(!v||typeof v!=="object")return null;
+  if(typeof v.patientId==="string"&&v.patientId.toLowerCase()!==p)return null;
+  const rows:[string,string][]=[];
+  if(typeof v.arrivalReason==="string"&&v.arrivalReason)rows.push([t.qReason,v.arrivalReason]);
+  if(typeof v.narrative==="string"&&v.narrative)rows.push([t.qAssessment,v.narrative]);
+  if(Array.isArray(v.addenda))v.addenda.filter((a):a is string=>typeof a==="string"&&!!a).forEach(a=>rows.push([t.qAddendum,a]));
+  return rows;});
  const meds=useParsed(base1,MED,parseMeds),labs=useParsed(base1,LAB,parseLabOrders),notes=useParsed(visit,NI||null,parseNoteIndex),dx=useParsed(visit,DX||null,parseDiagnoses);
  const imaging=(()=>{const a=base1[IR],b=base1[IS];return a?.phase==="ready"||b?.phase==="ready"?parseImaging(a?.body,b?.body,p):null;})();
  const referrals=useParsed(base1,REF,b=>{const l=listOf(b,["items","referrals"]);return l?l.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===p):null;});
@@ -150,7 +160,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <div className={m.moreGrid}>{moreCols.map(({g,ids})=><div key={g.en}><h3>{lang==="fr"?g.fr:g.en}</h3>
      <ul>{ids.map(id=><li key={id}><PatientTaskLink {...go(id)} className={m.otherLink}><ChevronRight aria-hidden="true"/>{DRAWN_LABEL[id]?.[lang]??screenLabel(id,lang)}</PatientTaskLink></li>)}</ul></div>)}</div>
    </details>}</>,
-  triage:()=><><h2>{t.triageAnswers}</h2><div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.question}</th><th>{t.answer}</th></tr></thead><tbody><tr><td colSpan={2}>—</td></tr></tbody></table></div>{nc(t.triageWhy)}</>,
+  triage:()=><><h2>{t.triageAnswers}</h2><div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.question}</th><th>{t.answer}</th></tr></thead><tbody>{triage.phase==="ready"&&triage.data?.length?triage.data.map(([q,a],i)=><tr key={i}><td>{q}</td><td>{a}</td></tr>):<tr><td colSpan={2}>—</td></tr>}</tbody></table></div>{triage.phase==="ready"?(triage.data?.length?null:<p className={r.state}>{t.none}</p>):triage.phase==="off"?<p className={r.state}>{t.noVisit}</p>:triage.phase==="denied"?nc(t.triageWhy):<p className={r.state}>{ph(triage.phase)}</p>}</>,
   consultations:()=>visitsTable(true),
   vitals:()=>e?guard(vitalsPhase,()=>table([t.time,t.temp,t.bp,t.pulse,t.spo2,t.weight],vitals.map((v:Record<string,string>)=><tr key={v.at}><td>{showTime(v.at)}</td><td>{v.temp||"—"}</td>
    <td>{v.sys||v.dia?(v.sys||"—")+"/"+(v.dia||"—"):"—"}</td><td>{v.pulse||"—"}</td><td>{v.spo2||"—"}</td><td>{v.weight||"—"}</td></tr>),!vitals.length)):<p className={r.state}>{t.noVisit}</p>,

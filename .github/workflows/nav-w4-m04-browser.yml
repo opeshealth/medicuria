@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'tests/nav_w4_m04_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
+      - 'tests/helpers/shell-controls.cjs'
       - '.github/workflows/nav-w4-m04-browser.yml'
       - 'apps/web/components/encounters/**'
       - 'apps/web/components/beds/**'
@@ -17,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
+    # The drawn job menus need the pilot role grants (as on the demo, AGENTS.md section 7): without them the drawn items of the ward manager (R07) stay hidden.
+    env:
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -26,7 +32,7 @@ jobs:
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
-      - name: M04 navigation cases (click, deep link, refresh, Back/Forward, EN/FR, mobile, denial, expiry)
+      - name: M04 navigation cases on the drawn ward manager menu (click, deep link, refresh, Back/Forward, EN/FR, mobile, denial, expiry)
         env:
           CHROME_PATH: /usr/bin/google-chrome
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core

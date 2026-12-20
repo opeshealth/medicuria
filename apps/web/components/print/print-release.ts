@@ -1,0 +1,107 @@
+/**
+ * Records a print release before a paper is printed (M31 general print releases, V960; contract
+ * contracts/openapi/medicuria-operations-m31-print-releases-v1.yaml). The service counts the copy number (1 = ORIGINAL, then COPY) and
+ * gives the verification code the QR in the letterhead footer carries. Use it from a print button: await it, render the footer with
+ * copyNumber and verifyUrl, then call window.print(). One command id per print intent: a retry after a lost reply gets the same number.
+ * Nothing is invented: when the service does not answer, the footer keeps "Not connected".
+ */
+import {uuidV4} from "../../lib/uuid.ts";
+import {LETTERHEAD_TEXT,qrDataUrl} from "./letterhead-model.ts";
+
+export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
+export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null};
+
+const CSRF="__Host-synq_ops_csrf=";
+function csrf():string{
+ if(typeof document==="undefined")return "";
+ const v=document.cookie.split("; ").find(x=>x.startsWith(CSRF));
+ return v?decodeURIComponent(v.slice(CSRF.length)):"";
+}
+
+export async function recordPrintRelease(req:PrintReleaseRequest,commandId:string=uuidV4()):Promise<PrintRelease|null>{
+ try{
+  const r=await fetch("/api/operations/proxy/M31/print-releases",{method:"POST",credentials:"same-origin",cache:"no-store",
+   headers:{"Content-Type":"application/json",Accept:"application/json","Idempotency-Key":commandId,"x-synq-ops-csrf":csrf()},
+   body:JSON.stringify({commandId,documentKind:req.documentKind,documentRef:req.documentRef,documentVersion:req.documentVersion??1,
+    documentTitle:req.documentTitle??null,purpose:req.purpose??null})});
+  if(!r.ok)return null;
+  const d=await r.json() as Partial<PrintRelease>;
+  return typeof d.copyNumber==="number"&&typeof d.verificationPath==="string"?d as PrintRelease:null;
+ }catch{return null;}
+}
+
+/** The full address the QR carries (the public check page of this web app). */
+export function verifyUrlOf(release:PrintRelease|null):string|null{
+ if(!release||typeof window==="undefined")return null;
+ return window.location.origin+release.verificationPath;
+}
+
+/** The release of the paper being printed now, shared with every PrintFooter on the page (they show its copy number and QR). */
+let current:PrintRelease|null=null;
+const listeners=new Set<()=>void>();
+export function subscribePrintRelease(f:()=>void){listeners.add(f);return ()=>{listeners.delete(f);};}
+export function currentPrintRelease():PrintRelease|null{return current;}
+function publish(r:PrintRelease|null){current=r;for(const f of listeners)f();}
+const KIND=/^[A-Z][A-Z0-9_]{1,47}$/,REF=/^[A-Za-z0-9._:-]{1,120}$/;
+/** A reference the release service accepts: the record's own id, or, for a list or a sheet without one, its kind and the day. Never a name. */
+export function releaseRef(ref:string|null|undefined,kind:string):string{
+ const r=(ref??"").trim();
+ return REF.test(r)?r:(kind+"-"+new Date().toISOString().slice(0,10)).slice(0,120);
+}
+/**
+ * The print button of every lettered document: records the release (the service counts the copy number), lets the footers show it, then
+ * opens the browser print. When the service does not answer, the paper still prints and the footer keeps "Not connected".
+ */
+export async function printWithRelease(req:PrintReleaseRequest,commandId?:string):Promise<PrintRelease|null>{
+ const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
+ const rel=await recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)},commandId);
+ publish(rel);
+ if(typeof window!=="undefined"){
+  await new Promise<void>(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>res())));
+  const clear=()=>{window.removeEventListener("afterprint",clear);publish(null);};
+  window.addEventListener("afterprint",clear);
+  (nativePrint??window.print).call(window);
+ }
+ return rel;
+}
+
+/**
+ * A paper printed from a frame or a new window: records the release, writes its copy number and QR into the letterhead footer of that
+ * document (the .mc-lh-pages and .mc-lh-qr slots footNode draws), then prints it. A document without a lettered footer is still recorded.
+ */
+export async function printFrameWithRelease(win:Window|null|undefined,req:PrintReleaseRequest):Promise<PrintRelease|null>{
+ if(!win)return null;
+ const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
+ const rel=await recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)});
+ if(rel)stampFooter(win.document,rel);
+ win.focus();win.print();
+ return rel;
+}
+/** Writes the release into every lettered footer of a document. Text only, never markup from the service. */
+export function stampFooter(doc:Document,rel:PrintRelease){
+ const t=LETTERHEAD_TEXT[(doc.documentElement.lang||"").startsWith("fr")?"fr":"en"];
+ doc.querySelectorAll(".mc-lh-pages").forEach(b=>{b.textContent=t.copyNumber+" "+rel.copyNumber;b.setAttribute("data-copy-number",String(rel.copyNumber));b.removeAttribute("data-awaiting-setting");});
+ const url=typeof window!=="undefined"?window.location.origin+rel.verificationPath:null;
+ const src=url?qrDataUrl(url):null;
+ doc.querySelectorAll(".mc-lh-qr").forEach(q=>{
+  q.textContent="";q.removeAttribute("data-not-connected");q.removeAttribute("data-awaiting-setting");q.setAttribute("data-verification-code",rel.verificationCode);
+  if(src){const img=doc.createElement("img");img.className="mc-lh-qr-img";img.src=src;img.alt=t.scan;img.width=58;img.height=58;q.appendChild(img);}
+  else{const box=doc.createElement("span");box.className="mc-lh-qr-box";box.textContent=rel.verificationCode;q.appendChild(box);}
+  const cap=doc.createElement("span");cap.className="mc-lh-qr-cap";cap.textContent=t.scan;q.appendChild(cap);
+ });
+}
+
+/**
+ * Every other browser print of a page (PageLetterhead puts the letterhead and footer on it): window.print() is wrapped once so the
+ * page's own print buttons record a release first. Ctrl+P cannot wait for the service, so that path still prints "Not connected".
+ */
+let nativePrint:(()=>void)|null=null;
+export function installPagePrintReleases(){
+ if(typeof window==="undefined"||nativePrint)return;
+ nativePrint=window.print;
+ window.print=()=>{
+  if(current){nativePrint!.call(window);return;}
+  const ref=window.location.pathname.replace(/[^A-Za-z0-9._:-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"page";
+  void printWithRelease({documentKind:"PAGE",documentRef:ref,documentTitle:document.title.slice(0,160)||null});
+ };
+}

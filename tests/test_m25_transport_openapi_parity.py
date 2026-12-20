@@ -29,7 +29,7 @@ class M25TransportContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controllers(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(java_routes(self.api) | java_routes(self.board_api) | java_routes(self.tracking_api), contract)
-        self.assertEqual(12, len(contract))
+        self.assertEqual(13, len(contract))  # V921 vehicle availability (TransportTrackingApi) added in round 2
 
     def test_telemetry_seam_is_documented_hmac_only_and_fail_closed(self):
         cb = self.doc["paths"]["/api/v1/operations/provider-callbacks/M25/{provider}/{cell}/{facility}"]["post"]
@@ -73,6 +73,7 @@ class M25TransportContractTest(unittest.TestCase):
             "ExceptionRequest": (self.svc, ("kind", "delayMinutes", "detail", "idempotencyKey")),
             "DispatchResponse": (self.api, ("accept", "reason")),
             "ExceptionResolution": (self.api, ("outcome", "note")),
+            "AvailabilityRequest": (self.tracking, ("commandId", "availability", "reason")),
         }
         for name, (src, fields) in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, src)

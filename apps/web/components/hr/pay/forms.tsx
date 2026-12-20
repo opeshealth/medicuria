@@ -12,7 +12,9 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
  |"finalSettle"|"bankAdd"|"answer"|"ask"|"attach"|"check"|"putInUse"|"advanceAsk";
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
-export function NcForm({kind,onClose,code,staffId,onSend}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>}){
+export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
+ /** approved salary grades (value = grade id), for "Change grade or step" (V737) */
+ gradeOptions?:[string,string][]}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
@@ -30,7 +32,7 @@ export function NcForm({kind,onClose,code,staffId,onSend}:{kind:NcKind;onClose:(
   gradeNew:{title:l("Propose a grade","Proposer un grade"),submit:send,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
    n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"))],reason:t("nc.grades")},
   gradeChange:{title:`${l("Change grade ","Modifier le grade ")}${code??""}`,submit:send,fields:[n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"))],reason:t("nc.grades")},
-  stepChange:{title:l("Change grade or step","Changer grade ou échelon"),submit:send,fields:[sel("grade","Grade",[]),n("step",l("Step (0 to 12)","Échelon (0 à 12)"),{max:12})],reason:t("nc.grades")},
+  stepChange:{title:l("Change grade or step","Changer grade ou échelon"),submit:send,fields:[sel("grade","Grade",gradeOptions??[]),n("step",l("Step (0 to 12)","Échelon (0 à 12)"),{max:12})],reason:t("nc.grades")},
   typeNew:{title:l("New allowance type","Nouveau type"),submit:save,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
    n("amount",l("Usual amount","Montant usuel")),{name:"taxable",label:l("Taxable","Imposable"),type:"check"}],reason:t("nc.allowances")},
   allowanceGive:{title:l("Give an allowance","Attribuer une prime"),submit:send,fields:[who,sel("code",l("Allowance","Prime"),[]),n("amount",l("Monthly amount","Montant mensuel"))],reason:t("nc.allowances")},

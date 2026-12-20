@@ -3,20 +3,25 @@
  * the "Staff member", "Entrance kiosk" and "Administrator" people): My tasks, Alerts, Rounds and notes, My staff card,
  * Clock in and out, My leave, Results I ordered, My certificates, Staff directory, My profile and settings, Offline
  * entries on this phone, Waiting room display and the Family access approval. Labels are the drawing's own text in
- * English and French. No sample rows are shipped: the list says "Not connected". Every action that needs a service says
- * "Not connected — nothing was sent" and keeps what was typed. Changing the lock code of this phone is local and real.
+ * English and French. No sample rows are shipped: each list is read from its service (register20-api.ts, the same calls the
+ * native screens make) and each action sends a real, idempotent command; without network the write waits on this phone with
+ * the same key and is sent once. An action whose server route does not exist says so and sends nothing. Changing the lock
+ * code of this phone is local and real.
  */
-import React, { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Icon } from '../components';
 import type { IconName } from '../components/Icon';
 import { useA11y } from '../a11y/A11yProvider';
 import { space } from '../theme';
 import { checkLockPin, isValidPin, setLockPin } from '../security/pin';
-import { ButtonGrid, Card, NotConnected, PageHead, R, Vb } from './ui';
+import { ButtonGrid, Card, PageHead, R, Vb } from './ui';
 import { setLocked } from '../shell/IdleLock';
 import { useAllowedRoutes } from './links';
+import { colleagues, loadRows, runAction, runCreate, type Outcome, type Row } from './register20-api';
+import { idempotencyKey } from '../medicuria/gateway';
+import { ApiError } from '../api/client';
 
 type Lang = 'en' | 'fr';
 const t = (s: string, l: Lang) => { const [en, fr] = s.split('|'); return l === 'fr' && fr ? fr : en; };
@@ -36,7 +41,7 @@ export const REG20: Record<string, Reg> = {
   'r20-gate': { icon: 'clock', title: 'Clock in and out|Pointage', sub: 'At the gate or on the ward.|À l’entrée ou au service.', cols: ['Day|Jour', 'In|Arrivée', 'Out|Départ', 'Where|Lieu'], acts: [['Clock out|Pointer le départ', 'c'], ['Ask a correction|Demander une correction', 'r']], create: 'Clock in|Pointer', createFields: [['Where|Lieu', 'text']], route: '/gate-attendance', service: 'check-ins come from the attendance service', svcFr: 'les pointages viennent du service de présence' },
   'r20-leave': { icon: 'calendar', title: 'My leave|Mes congés', sub: 'Ask and follow. Someone else decides.|Demander et suivre.', cols: ['Kind|Type', 'From|Du', 'To|Au', 'Cover by|Remplaçant'], acts: [['Withdraw|Retirer', 'r']], create: 'Ask for leave|Demander', createFields: [['Kind|Type', 'select', ['Annual|Annuel', 'Sick|Maladie', 'Family|Familial']], ['From|Du', 'date'], ['To|Au', 'date'], ['Cover by|Remplaçant', 'text', undefined, true]], note: 'Someone else decides: nobody approves their own leave.|Une autre personne décide : personne n’approuve son propre congé.', route: '/my-leave', service: 'leave requests go to the leave service', svcFr: 'les demandes de congé vont au service des congés' },
   'r20-myresults': { icon: 'flask', title: 'Results I ordered|Mes résultats', sub: 'Waiting for my review.|À revoir.', cols: [P, 'Test|Examen', 'Result|Résultat'], acts: [['Mark reviewed|Revu', 'c']], route: '/my-results', service: 'results come from the laboratory and imaging services', svcFr: 'les résultats viennent des services de laboratoire et d’imagerie' },
-  'r20-certs': { icon: 'award', title: 'My certificates|Mes attestations', sub: 'Licences and training, with expiry.|Licences et formations.', cols: ['Name|Intitulé', 'Number|Numéro', 'Expires|Expire'], acts: [['Send the renewal|Envoyer le renouvellement', 'c']], create: 'Add|Ajouter', createFields: [['Name|Intitulé', 'text'], ['Number|Numéro', 'text'], ['Expires|Expire', 'date'], ['Scan|Copie', 'text', undefined, true]], route: '/certifications', service: 'licences such as the nursing licence come from the certificates service', svcFr: 'les licences, dont la licence infirmière, viennent du service des attestations' },
+  'r20-certs': { icon: 'award', title: 'My certificates|Mes attestations', sub: 'Licences and training, with expiry.|Licences et formations.', cols: ['Name|Intitulé', 'Number|Numéro', 'Expires|Expire'], acts: [['Send the renewal|Envoyer le renouvellement', 'c']], create: 'Add|Ajouter', createFields: [['Name|Intitulé', 'text'], ['Number|Numéro', 'text'], ['Expires|Expire', 'date'], ['Issued by|Délivré par', 'text'], ['Scan|Copie', 'text', undefined, true]], route: '/certifications', service: 'licences such as the nursing licence come from the certificates service', svcFr: 'les licences, dont la licence infirmière, viennent du service des attestations' },
   'r20-directory': { icon: 'users', title: 'Staff directory|Annuaire', sub: 'Who to call.|Qui appeler.', cols: ['Name|Nom', 'Job|Poste', 'Service|Service', 'Extension|Poste téléphonique'], acts: [], route: '/directory', service: 'names and extensions come from the staff directory service', svcFr: 'les noms et postes viennent du service de l’annuaire' },
   'r20-profile': { icon: 'profile', title: 'My profile and settings|Mon profil', sub: 'Contact, language, text size and PIN.|Contact, langue, texte, code.', cols: ['Telephone|Téléphone', 'Language|Langue', 'Text size|Taille du texte'], acts: [['Change|Modifier', 'r']], route: '/profile', service: 'your telephone number comes from the staff profile service', svcFr: 'votre téléphone vient du service du profil' },
   'r20-devsync': { icon: 'refresh', title: 'Offline entries on this phone|Saisies hors ligne', sub: 'Kept on the phone and sent once.|Gardées puis envoyées une fois.', cols: ['Entry|Saisie', 'Entered at|À', 'State|État'], acts: [['Send now|Envoyer', ''], ['Discard|Abandonner', 'r']], route: '/offline-sync', service: 'entries such as observations kept on this phone are listed on the offline screen', svcFr: 'les saisies gardées sur le téléphone, dont les constantes, sont sur l’écran hors ligne' },
@@ -49,6 +54,15 @@ export const REG20_STAFF = ['r20-tasks', 'r20-alerts', 'r20-rounds', 'r20-card',
 export const REG20_ADMIN = ['r20-proxies', 'r20-queuedisplay'];
 export const reg20Title = (id: string, l: Lang) => t(REG20[id].title, l);
 export const reg20Icon = (id: string) => REG20[id].icon;
+
+/** What the person reads after pressing a drawn action: sent, waiting on the phone, or why nothing was sent. */
+function outcomeText(o: Outcome, fr: boolean): string {
+  if (o.kind === 'sent') return fr ? 'Envoyé.' : 'Sent.';
+  if (o.kind === 'queued') return fr ? 'Pas de réseau : gardé sur ce téléphone, envoyé une seule fois au retour du réseau.' : 'No network: kept on this phone and sent once when the network is back.';
+  if (o.kind === 'unavailable') return `${fr ? 'Rien n’a été envoyé.' : 'Nothing was sent.'} ${o.why}`;
+  return fr ? 'Ouverture de l’écran connecté…' : 'Opening the connected screen…';
+}
+const errText = (e: unknown, fr: boolean) => (e instanceof Error && e.message ? e.message : fr ? 'Échec de l’envoi.' : 'Sending failed.');
 
 function Warn({ text }: { text: string }) {
   const { palette } = useA11y();
@@ -106,19 +120,41 @@ function Tick({ label, on, onChange }: { label: string; on: boolean; onChange: (
 }
 
 /** One drawn action: its reason box and "I have checked this" tick when drawn; pressing it never fakes success. */
-function ActionBlock({ a, lang, svc }: { a: A; lang: Lang; svc: string }) {
+function ActionBlock({ a, lang, id, row, onDone }: { a: A; lang: Lang; id: string; row: Row | null; onDone: () => void }) {
   const fr = lang === 'fr';
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // One key per intended action: a retry after a lost reply reuses it, so the server never applies it twice.
+  const [key, setKey] = useState(idempotencyKey);
+  const [mates, setMates] = useState<{ userRef: string; name: string }[] | null>(null);
+  const [mate, setMate] = useState(-1);
+  const router = useRouter();
+  const handOff = (id === 'r20-tasks' && a[0].startsWith('Hand to')) || (id === 'r20-alerts' && a[0].startsWith('Not my patient'));
   const label = t(a[0], lang);
   const needR = a[1].includes('r'), needC = a[1].includes('c'), second = a[1].includes('2');
   const danger = /refus|withdraw|discard|lost|remove/i.test(a[0]);
-  const send = () => {
+  useEffect(() => {
+    if (!open || !handOff || mates) return;
+    colleagues().then((l) => setMates(l.map((e) => ({ userRef: String(e.userRef), name: String((e as { displayName?: string | null }).displayName ?? e.userRef) })))).catch((e) => setMsg(errText(e, fr)));
+  }, [open, handOff, mates, fr]);
+  const send = async () => {
     if (needR && !reason.trim()) { setMsg(fr ? 'Donnez une raison.' : 'Give a reason.'); return; }
     if (needC && !checked) { setMsg(fr ? 'Cochez « J’ai vérifié ».' : 'Tick “I have checked this”.'); return; }
-    setMsg(`${fr ? 'Non connecté — rien n’a été envoyé.' : 'Not connected — nothing was sent.'} ${svc}. ${fr ? 'Vos saisies sont gardées.' : 'What you typed is kept.'}`);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const o = await runAction(id, a[0], row, { reason, key, lang, colleague: mate >= 0 && mates ? mates[mate].userRef : null });
+      setMsg(outcomeText(o, fr));
+      if (o.kind === 'open') router.push(o.route as never);
+      if (o.kind === 'sent' || o.kind === 'queued') { setKey(idempotencyKey()); setReason(''); setChecked(false); onDone(); }
+    } catch (e) {
+      // 409/422: the row changed or the request is refused; a fresh key lets the person try again after reloading.
+      if (e instanceof ApiError && (e.status === 409 || e.status === 422)) { setKey(idempotencyKey()); onDone(); }
+      setMsg(errText(e, fr));
+    } finally { setBusy(false); }
   };
   return (
     <View style={{ gap: space(2) }}>
@@ -126,26 +162,41 @@ function ActionBlock({ a, lang, svc }: { a: A; lang: Lang; svc: string }) {
       {open ? (
         <Card>
           {second ? <Warn text={fr ? 'Règle : une deuxième personne approuve. Personne n’approuve sa propre demande ; la demande d’un proche faite par vous-même vous est refusée.' : 'Rule: a second person approves. Nobody approves their own request; a request you made yourself is refused to you.'} /> : null}
+          {handOff ? (mates ? <Pick label={fr ? 'Collègue' : 'Colleague'} options={mates.map((m) => m.name)} value={mate} lang={lang} onChange={(k) => { setMate(k); setMsg(null); }} /> : <ActivityIndicator />) : null}
           {needR ? <Input label={fr ? 'Raison' : 'Reason'} multiline value={reason} onChange={(v) => { setReason(v); setMsg(null); }} /> : null}
           {needC ? <Tick label={fr ? 'J’ai vérifié' : 'I have checked this'} on={checked} onChange={(v) => { setChecked(v); setMsg(null); }} /> : null}
           {msg ? <Warn text={msg} /> : null}
-          <Vb go icon="send" label={label} onPress={send} />
+          <Vb go icon="send" label={label} disabled={busy} onPress={() => { void send(); }} />
         </Card>
       ) : null}
     </View>
   );
 }
 
-function CreateForm({ r, lang, svc }: { r: Reg; lang: Lang; svc: string }) {
+function CreateForm({ r, id, lang, onDone }: { r: Reg; id: string; lang: Lang; onDone: () => void }) {
   const fr = lang === 'fr';
   const fields = r.createFields ?? [];
   const [v, setV] = useState<string[]>(() => fields.map(() => ''));
   const [pick, setPick] = useState<number[]>(() => fields.map(() => -1));
   const [msg, setMsg] = useState<string | null>(null);
-  const send = () => {
+  const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState(idempotencyKey);
+  const router = useRouter();
+  const send = async () => {
     const missing = fields.some((f, i) => !f[3] && (f[1] === 'select' ? pick[i] < 0 : !v[i].trim()));
-    setMsg(missing ? (fr ? 'Renseignez les champs obligatoires.' : 'Fill in the required fields.')
-      : `${fr ? 'Non connecté — rien n’a été envoyé.' : 'Not connected — nothing was sent.'} ${svc}. ${fr ? 'Vos saisies sont gardées.' : 'What you typed is kept.'}`);
+    if (missing) { setMsg(fr ? 'Renseignez les champs obligatoires.' : 'Fill in the required fields.'); return; }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const o = await runCreate(id, v, pick, key, lang);
+      setMsg(outcomeText(o, fr));
+      if (o.kind === 'open') router.push(o.route as never);
+      // Sent or kept: the form is cleared and the next entry gets a new key. Otherwise what was typed is kept.
+      if (o.kind === 'sent' || o.kind === 'queued') { setKey(idempotencyKey()); setV(fields.map(() => '')); setPick(fields.map(() => -1)); onDone(); }
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 409 || e.status === 422)) setKey(idempotencyKey());
+      setMsg(errText(e, fr));
+    } finally { setBusy(false); }
   };
   return (
     <Card>
@@ -157,7 +208,7 @@ function CreateForm({ r, lang, svc }: { r: Reg; lang: Lang; svc: string }) {
           : <Input key={i} label={label} multiline={f[1] === 'area'} value={v[i]} onChange={(x) => { setV((o) => o.map((y, j) => (j === i ? x : y))); setMsg(null); }} />;
       })}
       {msg ? <Warn text={msg} /> : null}
-      <Vb go icon="send" label={t(r.create!, lang)} onPress={send} />
+      <Vb go icon="send" label={t(r.create!, lang)} disabled={busy} onPress={() => { void send(); }} />
     </Card>
   );
 }
@@ -201,23 +252,46 @@ export function Register20Page({ id }: { id: string }) {
   const lang: Lang = language === 'fr' ? 'fr' : 'en';
   const fr = lang === 'fr';
   const r = REG20[id];
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const reload = useCallback(() => {
+    setErr(null);
+    if (!REG20[id]) { setRows(null); return; }
+    loadRows(id, lang).then((l) => { setRows(l); setSel((s) => (s && l.some((x) => x.key === s) ? s : l.length === 1 ? l[0].key : s)); })
+      .catch((e) => { setRows(null); setErr(errText(e, fr)); });
+  }, [id, lang, fr]);
+  useEffect(() => { reload(); }, [reload]);
   if (!r) return null;
   const svc = fr ? r.svcFr : r.service;
+  const chosen = rows?.find((x) => x.key === sel) ?? null;
   return (
     <>
       <PageHead icon={r.icon} title={t(r.title, lang)} sub={t(r.sub, lang)} />
       {r.note ? <AppText variant="secondary" color={palette.slate}>{t(r.note, lang)}</AppText> : null}
       <Card>
         <AppText variant="caption" weight="bold" color={palette.slate}>{r.cols.map((c) => t(c, lang)).join(' · ')}</AppText>
-        <NotConnected reason={svc} />
+        {err ? <Warn text={err} /> : null}
+        {!err && rows === null ? <ActivityIndicator accessibilityLabel={fr ? 'Chargement' : 'Loading'} /> : null}
+        {rows && rows.length === 0 ? <AppText variant="secondary" color={palette.slate}>{fr ? 'Rien pour le moment.' : 'Nothing for now.'}</AppText> : null}
+        {rows?.map((row) => {
+          const on = row.key === sel;
+          return (
+            <Pressable key={row.key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={row.cells.join(', ')}
+              onPress={() => setSel(on ? null : row.key)}
+              style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: space(3), paddingVertical: space(2), borderRadius: R.button, borderWidth: 1, borderColor: on ? palette.techBlue : palette.silverMist, backgroundColor: on ? palette.primaryBg : palette.white }}>
+              <AppText weight={on ? 'semibold' : 'regular'} color={on ? palette.techBlue : palette.nightNavy}>{row.cells.join(' · ')}</AppText>
+            </Pressable>
+          );
+        })}
       </Card>
-      {r.create ? <CreateForm r={r} lang={lang} svc={svc} /> : null}
+      {r.create ? <CreateForm r={r} id={id} lang={lang} onDone={reload} /> : null}
       {r.acts.length ? (
         <View style={{ gap: space(2) }}>
           <AppText weight="bold" color={palette.slate} style={{ fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase' }}>{fr ? 'Sur une ligne choisie' : 'On a chosen row'}</AppText>
           {id === 'r20-profile' ? <ChangePin lang={lang} /> : null}
           {id === 'r20-profile' ? <Vb icon="lock" label={fr ? 'Verrouiller' : 'Lock the app now'} onPress={() => { setLocked(true); router.push('/lock' as never); }} /> : null}
-          {r.acts.map((a) => <ActionBlock key={a[0]} a={a} lang={lang} svc={svc} />)}
+          {r.acts.map((a) => <ActionBlock key={a[0]} a={a} lang={lang} id={id} row={chosen} onDone={reload} />)}
         </View>
       ) : null}
       {r.route && allowed(r.route) ? <ButtonGrid items={[{ label: fr ? 'Ouvrir l’écran connecté' : 'Open the connected screen', icon: 'chevronRight', onPress: () => router.push(r.route as never) }]} /> : null}

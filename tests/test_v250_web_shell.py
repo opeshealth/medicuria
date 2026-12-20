@@ -36,7 +36,7 @@ with sync_playwright() as p:
    ok(page.evaluate('document.activeElement.id')=='more','focus not restored')
    ok(page.locator('#action').is_disabled(),'clinical action enabled')
   elif batch=='P02-B0085':
-   ok('mobile-more-panel' in css and 'max-height:min(60vh,500px)' in css,'source responsive More policy')
+   ok('mobile-more-panel' in css and 'max-height:min(55dvh,calc(100dvh - 112px))' in css,'source responsive More policy')
    page.locator('#more').click();page.locator('#more-fr').click()
    for width in [320,360,390,412,768,1024,1280,1440,1920]:
     page.set_viewport_size({'width':width,'height':900})

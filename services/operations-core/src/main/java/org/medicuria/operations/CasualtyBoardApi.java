@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
  *   GET  /api/v1/operations/M29/casualties?incident=          casualties of a declaration (default: active), m29:casualty_read|casualty_record|emergency_declare
  *   POST /api/v1/operations/M29/casualties                    {triageTag,sex,estimatedAge,description,commandId}, m29:casualty_record
  *        sex is MALE or FEMALE, or absent/null while not yet recorded (quick entry); anything else is invalid_casualty.
+ *   GET  /api/v1/operations/M29/casualties/{id}/events        one casualty's recorded steps, oldest first (same read permissions as the list)
  *   POST /api/v1/operations/M29/casualties/{id}/commands      {action,expectedVersion,triageTag|patientId|disposition,dispositionDetail|description,commandId}, m29:casualty_record
  */
 @RestController
@@ -26,6 +27,10 @@ public final class CasualtyBoardApi {
  @PostMapping
  public Map<String,Object> register(@RequestBody CasualtyBoard.Register body,@AuthenticationPrincipal Jwt jwt){
   return board.register(admission.requireAuthoritativeGrant(jwt),body);
+ }
+ @GetMapping("/{casualtyId}/events")
+ public ResponseEntity<Map<String,Object>> history(@PathVariable UUID casualtyId,@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(board.history(admission.requireAuthoritativeGrant(jwt),casualtyId));
  }
  @PostMapping("/{casualtyId}/commands")
  public Map<String,Object> command(@PathVariable UUID casualtyId,@RequestBody CasualtyBoard.Command body,@AuthenticationPrincipal Jwt jwt){

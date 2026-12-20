@@ -23,6 +23,8 @@ public class PayRegisters {
  public record MethodRequest(String method,String accountToken,String accountMask,UUID bankLayoutId){}
  public record GradeRequest(String code,String nameEn,String nameFr,String baseAmount,String stepAmount,String reason){}
  public record GradeChange(long expectedVersion,String baseAmount,String stepAmount,String reason){}
+ /** V737: a person's grade and step from a date, proposed by one person and decided by another. */
+ public record GradeAssignmentRequest(UUID gradeId,int step,java.time.LocalDate effectiveFrom,String reason){}
 
  static final List<String> LAYOUT_COLUMNS=List.of("STAFF_NUMBER","NAME","ACCOUNT","AMOUNT","CURRENCY","REFERENCE","PERIOD");
  static final Set<String> SEPARATORS=Set.of("SEMICOLON","COMMA","FIXED");
@@ -260,6 +262,76 @@ public class PayRegisters {
    db.jdbc.update("UPDATE medicuria_hr.pay_grades SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
    db.audit(a,cmd,"PAYGRADE",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
    return new Reply(200,grade(id));
+  });
+ }
+
+ /* ------------------------------------------------------------ a person's grade and step (V737) */
+ private static final String GA_COLS="a.id,a.staff_id,a.grade_id,g.code AS grade_code,g.name_en AS grade_name_en,g.name_fr AS grade_name_fr,a.step,"+
+  "g.base_amount+g.step_amount*a.step AS monthly_base,a.effective_from,a.reason,a.supersedes_id,a.status,a.requested_by,a.decided_by,a.decided_at,a.decision_note,a.version,a.created_at";
+ private Map<String,Object> assignment(UUID id){
+  List<Map<String,Object>> r=db.rows("SELECT "+GA_COLS+" FROM medicuria_hr.staff_grade_assignments a JOIN medicuria_hr.pay_grades g ON g.id=a.grade_id WHERE a.id=?",id);
+  if(r.isEmpty())throw new Violation("not_found");
+  return new LinkedHashMap<>(r.getFirst());
+ }
+ /** A person's current grade, any open proposal and the full history (HR sees everything about staff: staff_read or payroll_read). */
+ public Map<String,Object> gradeAssignments(Actor a,UUID staffId){
+  if(!a.has(Perm.STAFF_READ)&&!a.has(Perm.PAYROLL_READ))throw new Violation("permission_denied");
+  return db.scoped(a,()->{
+   if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",staffId).isEmpty())throw new Violation("not_found");
+   List<Map<String,Object>> all=db.rows("SELECT "+GA_COLS+" FROM medicuria_hr.staff_grade_assignments a JOIN medicuria_hr.pay_grades g ON g.id=a.grade_id WHERE a.staff_id=? ORDER BY a.created_at DESC,a.id",staffId);
+   Map<String,Object> current=all.stream().filter(x->"APPROVED".equals(x.get("status"))).findFirst().orElse(null);
+   Map<String,Object> open=all.stream().filter(x->"PROPOSED".equals(x.get("status"))).findFirst().orElse(null);
+   return m("current",current,"proposed",open,"items",all);
+  });
+ }
+ public Reply proposeGradeAssignment(Actor a,UUID cmd,UUID staffId,GradeAssignmentRequest r){
+  a.require(Perm.PAYROLL_PREPARE);
+  if(r==null||r.gradeId()==null)throw new Violation("invalid_field",List.of("gradeId"));
+  java.time.LocalDate from=r.effectiveFrom()!=null?r.effectiveFrom():java.time.LocalDate.ofInstant(db.clock.instant(),db.zone(a));
+  if(r.step()<0)throw new Violation("invalid_field",List.of("step"));
+  String why=note(r.reason(),false);
+  return db.command(a,cmd,"GRADE_ASSIGN|"+staffId,r,()->{
+   List<Map<String,Object>> person=db.rows("SELECT status,user_ref FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   if(person.isEmpty())throw new Violation("not_found");
+   if(a.id().equals(person.getFirst().get("userRef")))throw new Violation("editor_must_be_independent");
+   if("TERMINATED".equals(person.getFirst().get("status")))throw new Violation("invalid_transition");
+   List<Map<String,Object>> g=db.rows("SELECT status,max_step FROM medicuria_hr.pay_grades WHERE id=?",r.gradeId());
+   if(g.isEmpty()||!"APPROVED".equals(g.getFirst().get("status")))throw new Violation("invalid_field",List.of("gradeId"));
+   if(r.step()>((Number)g.getFirst().get("maxStep")).intValue())throw new Violation("invalid_field",List.of("step"));
+   if(!db.rows("SELECT 1 FROM medicuria_hr.staff_grade_assignments WHERE staff_id=? AND status='PROPOSED'",staffId).isEmpty())throw new Violation("duplicate_record");
+   List<Map<String,Object>> cur=db.rows("SELECT id FROM medicuria_hr.staff_grade_assignments WHERE staff_id=? AND status='APPROVED'",staffId);
+   UUID supersedes=cur.isEmpty()?null:(UUID)cur.getFirst().get("id");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_grade_assignments(id,cell_id,facility_id,staff_id,grade_id,step,effective_from,reason,supersedes_id,status,requested_by,version) "+
+    "VALUES (?,?,?,?,?,?,?,?,?,'PROPOSED',?,1)",id,a.cell(),a.facility(),staffId,r.gradeId(),r.step(),from,why,supersedes,a.id());
+   db.audit(a,cmd,"GRADE_ASSIGNMENT",id,"PROPOSE",null,"PROPOSED",1,m("staffId",staffId.toString(),"gradeId",r.gradeId().toString(),"step",r.step(),"effectiveFrom",from.toString()));
+   return new Reply(201,assignment(id));
+  });
+ }
+ public Reply decideGradeAssignment(Actor a,UUID cmd,UUID id,Decision d){
+  a.require(Perm.PAYROLL_APPROVE);
+  if(d==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"GRADE_ASSIGN_DECIDE|"+id,d,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT a.*,s.user_ref FROM medicuria_hr.staff_grade_assignments a JOIN medicuria_hr.staff s ON s.id=a.staff_id WHERE a.id=? FOR UPDATE OF a",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> g=rows.getFirst();
+   if(((Number)g.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"PROPOSED".equals(g.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(g.get("requestedBy"))||a.id().equals(g.get("userRef")))throw new Violation("approver_must_be_independent");
+   String n=note(d.note(),!d.approve());
+   String to=d.approve()?"APPROVED":"REJECTED";
+   if(d.approve()){
+    List<Map<String,Object>> prev=db.rows("SELECT id,version FROM medicuria_hr.staff_grade_assignments WHERE staff_id=? AND status='APPROVED' FOR UPDATE",g.get("staffId"));
+    if(!prev.isEmpty()){
+     Object pid=prev.getFirst().get("id");
+     if(!pid.equals(g.get("supersedesId")))throw new Violation("invalid_transition",List.of("CURRENT_GRADE_CHANGED"));
+     db.jdbc.update("UPDATE medicuria_hr.staff_grade_assignments SET status='SUPERSEDED',version=version+1 WHERE id=?",pid);
+     db.audit(a,cmd,"GRADE_ASSIGNMENT",(UUID)pid,"SUPERSEDE","APPROVED","SUPERSEDED",((Number)prev.getFirst().get("version")).longValue()+1,m("by",id.toString()));
+    }
+   }
+   db.jdbc.update("UPDATE medicuria_hr.staff_grade_assignments SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
+   db.audit(a,cmd,"GRADE_ASSIGNMENT",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
+   return new Reply(200,assignment(id));
   });
  }
 }

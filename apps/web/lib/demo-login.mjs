@@ -9,6 +9,8 @@ export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,menu,en,fr,portal=false)=>Object.freeze({id,persona,home,menu,portal,en,fr});
 // The hospital jobs (docs/specs/SPEC-job-roles.md): one sign-in per job and a second person for approvals; built by tools/build_job_menus.mjs.
 import jobCards from "./job-cards.json" with {type:"json"};
+// The drawn dashboards (docs/drawings/*.html) and the roles that open each; the sign-in page lists only these (owner 2026-12-19).
+import drawnSignIn from "./demo-signin-drawn-roles.json" with {type:"json"};
 // Staff land on the role home (G-S04); the area orders that role's own work first.
 import {homePath as home} from "./app-shell/workforce-routes.mjs";
 export const DEMO_ROLES=Object.freeze([
@@ -231,7 +233,7 @@ export const DEMO_ROLES=Object.freeze([
  role("community-agent","communityagent",home("programmes"),"R51C","Community health agent","Agent de santé communautaire"),
  role("staff-phone","portalstaffphone",home("M18"),"R18S","Staff member (phone app)","Membre du personnel (application mobile)"),
  role("self-check-in","selfcheckin",home("M18"),"R18K","Self check-in and public screens","Enregistrement libre-service et écrans publics"),
- role("midwife","midwife",home("M10"),"R06","Midwife","Sage-femme"),
+ role("midwife","midwife",home("M10"),"R57","Midwife","Sage-femme"),
  role("recovery-nurse","recoverynurse",home("M14"),"R22R","Recovery nurse","Infirmier ou infirmière de salle de réveil"),
  role("sterilisation-technician","sterilisationtech",home("M14"),"R22S","Sterilisation technician","Technicien de stérilisation"),
  role("imaging-reception","imagingreception",home("M12"),"R18","Imaging reception clerk","Agent d’accueil de l’imagerie"),
@@ -243,10 +245,17 @@ export const JOB_ROLES=Object.freeze(jobCards.map(card=>Object.freeze({id:card.i
 export const SIGN_IN_ROLES=Object.freeze([...JOB_ROLES,...DEMO_ROLES]);
 /** The patient portal entry: the patient sign-in, not a staff account type. */
 export const PORTAL_ROLE=DEMO_ROLES.find(r=>r.portal&&r.id==="patient");
-/** What the sign-in page offers (owner 12-18): the primary job cards and the patient portal, nothing else. */
-export const PICKER_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE]);
-/** What the server accepts: the page's roles plus each job's second person (approvals need one), never shown on the page. Single-step accounts stay for the OIDC preview only. */
-export const DEMO_SIGN_IN_ROLES=Object.freeze([...PICKER_ROLES,...JOB_ROLES.filter(r=>r.second)]);
+/** The primary job cards and the patient portal (owner 12-18). They all still sign in on the server; the page lists only the drawn ones below. */
+const PRIMARY_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE]);
+const byId=id=>SIGN_IN_ROLES.find(r=>r.id===id)??null;
+/** The sign-in page's list, grouped by drawing (owner 2026-12-19): only roles whose dashboard was drawn. */
+export const DRAWN_SIGN_IN_GROUPS=Object.freeze(drawnSignIn.drawings.map(d=>Object.freeze({drawing:d.drawing,en:d.en,fr:d.fr,roles:Object.freeze(d.roles.map(byId).filter(Boolean))})));
+/** Roles kept as accounts but not listed on the sign-in page, with the reason. */
+export const HIDDEN_SIGN_IN=Object.freeze({...drawnSignIn.hidden});
+/** What the sign-in page offers, in drawing order. */
+export const PICKER_ROLES=Object.freeze(DRAWN_SIGN_IN_GROUPS.flatMap(g=>g.roles));
+/** What the server accepts: the primary jobs and the drawn roles, plus each job's second person (approvals need one), never shown on the page. Other single-step accounts stay for the OIDC preview only. */
+export const DEMO_SIGN_IN_ROLES=Object.freeze([...new Set([...PRIMARY_ROLES,...PICKER_ROLES,...JOB_ROLES.filter(r=>r.second)])]);
 /**
  * Personas with no sign-in, and why. Refusal test accounts prove a denial and would only confuse a demo; the legacy
  * configuration personas hold both halves of a maker-checker pair and are kept only for the browser test lanes.

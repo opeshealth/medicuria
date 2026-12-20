@@ -135,4 +135,26 @@ class AccountRecoveryPgTest {
     store.adminUnlock(cell, p.staffId(), supervisor, "identity checked at the desk");
     assertEquals(RecoverResult.OK, store.recover(cell, p.staffId(), second, "739204".toCharArray(), t0.plusSeconds(70)));
   }
+
+  /** Drawing 22 done step: a recovery signs out the person's other sessions, stamped in the same transaction as its audit row (V405). */
+  @Test void aRecoveryStampsSessionsValidAfterWithItsAuditRowAndAFailedOneDoesNot() throws Exception {
+    var p = person("old password 1", "481926");
+    var other = person("old password 2", "552918");
+    assertTrue(store.sessionsValidAfter(cell, p.ref()).isEmpty(), "never recovered");
+    assertTrue(store.sessionsValidAfter(cell, UUID.randomUUID()).isEmpty(), "no account here");
+    String code = issue(p, t0);
+    assertEquals(RecoverResult.REFUSED, store.recover(cell, p.staffId(), "WRNG-CODE", "739204".toCharArray(), t0.plusSeconds(30)));
+    assertTrue(store.sessionsValidAfter(cell, p.ref()).isEmpty(), "a refused recovery ends nothing");
+    assertEquals(RecoverResult.OK, store.recover(cell, p.staffId(), code, "739204".toCharArray(), t0.plusSeconds(60)));
+    assertEquals(java.util.Optional.of(t0.plusSeconds(60)), store.sessionsValidAfter(cell, p.ref()));
+    assertTrue(store.sessionsValidAfter(cell, other.ref()).isEmpty(), "only the recovered person");
+    try (var c = connect(); var s = c.createStatement()) {
+      s.execute("SELECT set_config('medicuria.signin_cell','" + cell + "',false)");
+      try (var r = s.executeQuery("SELECT c.sessions_valid_after = a.occurred_at FROM medicuria_signin.credentials c JOIN medicuria_signin.audit a"
+          + " ON a.cell_id=c.cell_id AND a.staff_id=c.staff_id AND a.kind='CREDENTIAL_RECOVERED' WHERE c.staff_id='" + p.staffId() + "'")) {
+        assertTrue(r.next(), "audit row written");
+        assertTrue(r.getBoolean(1), "stamp and audit carry the same instant");
+      }
+    }
+  }
 }

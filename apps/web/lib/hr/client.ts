@@ -17,7 +17,7 @@ export function classify(status: number): FailureKind {
 }
 
 const CSRF_COOKIE = "__Host-synq_ops_csrf";
-function csrf(): string {
+export function csrf(): string {
  if (typeof document === "undefined") return "";
  const pair = document.cookie.split("; ").find(x => x.startsWith(CSRF_COOKIE + "="));
  return pair ? decodeURIComponent(pair.slice(CSRF_COOKIE.length + 1)) : "";

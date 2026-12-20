@@ -416,6 +416,55 @@ public final class MedicationJdbc extends MedicationSupport {
    return out;
   });
  }
+ // ---------------------------------------------------------------- review due (drawing 21, Medication reassessment; V961)
+ /** The hospital's review-due setting in force: enabled, hours after authorisation or last reassessment, version (0 = default). */
+ private static Map<String,Object> reviewSetting(Connection c,TrustedAccessContext a) throws SQLException{
+  return SafetySql.one(c,"SELECT enabled,review_after_hours,version,changed_at FROM medication_review_settings WHERE tenant_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",
+    r->map("enabled",r.getBoolean(1),"reviewAfterHours",(long)r.getInt(2),"version",r.getLong(3),"changedAt",r.getTimestamp(4).toInstant().toString()),a.tenantId(),a.facilityId())
+   .orElseGet(()->{try{return map("enabled",true,"reviewAfterHours",SafetySql.one(c,"SELECT medication_review_default_hours()",r->r.getLong(1)).orElseThrow(),"version",0L,"changedAt",null);}
+    catch(SQLException e){throw new IllegalStateException(e);}});
+ }
+ public Map<String,Object> reviewSettings(TrustedAccessContext a){
+  gate.authorizationRef();need(a,"medication:read");
+  return tx(c->reviewSetting(c,a));
+ }
+ /** A new version of the setting (clinical:workflow_rules, the hospital-settings capability). Same command id: same answer. */
+ public Map<String,Object> changeReviewSettings(TrustedAccessContext a,UUID command,Long seenVersion,boolean enabled,int hours,String reasonCode,Instant now){
+  gate.authorizationRef();need(a,"clinical:workflow_rules");
+  if(command==null||hours<12||hours>720||reasonCode==null||!reasonCode.matches("[A-Z][A-Z0-9_]{2,63}")||(seenVersion!=null&&seenVersion<0))throw new SafetyRefused("invalid_settings");
+  return tx(c->{
+   SafetySql.query(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))",r->r.getObject(1),"medication-review|"+a.tenantId()+"|"+a.facilityId());
+   var prior=SafetySql.one(c,"SELECT version,enabled,review_after_hours,changed_by,reason_code FROM medication_review_settings WHERE tenant_id=? AND facility_id=? AND command_id=?",
+    r->new Object[]{r.getLong(1),r.getBoolean(2),r.getInt(3),r.getObject(4,UUID.class),r.getString(5)},a.tenantId(),a.facilityId(),command);
+   if(prior.isPresent()){
+    Object[] p=prior.get();
+    if((Boolean)p[1]!=enabled||(Integer)p[2]!=hours||!a.actorId().equals(p[3])||!reasonCode.equals(p[4]))throw new SafetyRefused("command_id_reused");
+    var m=reviewSetting(c,a);m.put("replay",true);return m;
+   }
+   long inForce=SafetySql.one(c,"SELECT COALESCE(max(version),0) FROM medication_review_settings WHERE tenant_id=? AND facility_id=?",r->r.getLong(1),a.tenantId(),a.facilityId()).orElse(0L);
+   if(seenVersion!=null&&inForce!=seenVersion)throw new SafetyRefused("stale_version");
+   long version=inForce+1;
+   SafetySql.exec(c,"INSERT INTO medication_review_settings(tenant_id,facility_id,version,command_id,enabled,review_after_hours,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,enabled,hours,reasonCode,a.actorId(),java.sql.Timestamp.from(now));
+   event(c,a,"medication_review_setting",a.facilityId(),version,"medication.review_setting.changed",command,map("facilityId",a.facilityId().toString(),"version",version,"enabled",enabled,"reviewAfterHours",(long)hours));
+   var m=reviewSetting(c,a);m.put("replay",false);return m;
+  });
+ }
+ /** Authorised orders in the caller's care scope whose review is due: authorised or last reassessed more than the setting's hours ago. Read-only. */
+ public List<Map<String,Object>> reviewDue(TrustedAccessContext a,Instant now){
+  gate.authorizationRef();need(a,"medication:read");
+  return tx(c->{
+   var setting=reviewSetting(c,a);
+   if(!Boolean.TRUE.equals(setting.get("enabled")))return List.<Map<String,Object>>of();
+   long hours=(Long)setting.get("reviewAfterHours");
+   var cutoff=java.sql.Timestamp.from(now.minusSeconds(hours*3600L));
+   return SafetySql.query(c,"SELECT "+WORK_COLS+",(SELECT min(x.recorded_at) FROM medication_order_versions x WHERE x.tenant_id=o.tenant_id AND x.order_id=o.order_id AND x.status='AUTHORIZED')"
+     +WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status='AUTHORIZED' AND o.updated_at<? ORDER BY o.updated_at LIMIT 200",
+    r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));var started=r.getTimestamp(13);m.put("startedAt",started==null?null:started.toInstant().toString());
+     m.put("reviewDueAt",r.getTimestamp(6).toInstant().plusSeconds(hours*3600L).toString());return m;},
+    a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a),cutoff);
+  });
+ }
  public Map<String,Object> detail(TrustedAccessContext a,UUID order){
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{

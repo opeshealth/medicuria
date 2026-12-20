@@ -12,6 +12,14 @@ final class M14CssdRulesTest {
  private static final LocalDate TODAY=LocalDate.of(2026,12,19);
  private static String code(Runnable r){return assertThrows(WorkflowViolation.class,r::run).getMessage();}
 
+ @Test void registerOffsetIsBounded(){
+  assertEquals(0,M14CssdRules.offset(null));
+  assertEquals(200,M14CssdRules.offset(200));
+  assertEquals("invalid_offset",code(()->M14CssdRules.offset(-1)));
+  assertEquals("invalid_offset",code(()->M14CssdRules.offset(1_000_001)));
+  assertEquals(HttpStatus.BAD_REQUEST,M14CssdApi.status("invalid_offset"));
+ }
+
  @Test void aSetFollowsOnlyTheDrawnOrder(){
   assertEquals("CLEANED",M14CssdRules.advanceAction("DIRTY","CLEAN",null,TODAY,null));
   assertEquals("PACKED",M14CssdRules.advanceAction("CLEAN","PACKED",null,TODAY,true));
@@ -31,7 +39,7 @@ final class M14CssdRulesTest {
  }
  @Test void anExpiredSetIsNeverIssuedAndGoesBackToCleaning(){
   LocalDate yesterday=TODAY.minusDays(1);
-  assertEquals("m14_cssd_set_not_sterile",code(()->M14CssdRules.advanceAction("STERILE","ISSUED",yesterday,TODAY,null)));
+  assertEquals("m14_cssd_set_expired",code(()->M14CssdRules.advanceAction("STERILE","ISSUED",yesterday,TODAY,null)));
   assertEquals("m14_cssd_set_not_sterile",code(()->M14CssdRules.advanceAction("STERILE","ISSUED",null,TODAY,null)));
   assertEquals("RETURNED",M14CssdRules.advanceAction("STERILE","DIRTY",yesterday,TODAY,null));
  }
@@ -65,6 +73,7 @@ final class M14CssdRulesTest {
   assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_second_person_required"));
   assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_daily_test_missing"));
   assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_set_not_sterile"));
+  assertEquals(HttpStatus.UNPROCESSABLE_ENTITY,M14CssdApi.status("m14_cssd_set_expired"));
   assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("m14_cssd_invalid_cycle_transition"));
   assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("m14_cssd_set_already_reserved"));
   assertEquals(HttpStatus.CONFLICT,M14CssdApi.status("stale_version"));
@@ -76,8 +85,11 @@ final class M14CssdRulesTest {
   var specs=FacilitySettings.SPECS.get("M14");
   assertNotNull(specs);
   var keys=specs.stream().map(SettingSpec::key).toList();
-  assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_incident_kinds"),keys);
-  assertTrue(specs.get(3).locked().contains("OTHER"));
+  // The drawn theatre settings (V781, V1070, V1072/V1073) were added after the CSSD three; the incident kinds stay last.
+  assertEquals(List.of("cssd_programmes","cssd_sterile_shelf_life_days","cssd_daily_test_required","theatre_list_start_minutes",
+   "cssd_set_max_pieces","settings_second_person","theatre_turnover_minutes","theatre_recovery_score_to_leave",
+   "theatre_consent_exception_confirm_hours","theatre_team_roles","m14_consent_valid_days","theatre_incident_kinds"),keys);
+  assertTrue(specs.get(keys.indexOf("theatre_incident_kinds")).locked().contains("OTHER"));
   assertEquals(30L,((Number)specs.get(1).fallback()).longValue());
   assertEquals(1L,((Number)specs.get(2).fallback()).longValue());
   assertEquals(Set.of("PREVAC_134","PREVAC_121","GRAVITY_121"),SettingSpec.codesOf(specs.get(0).fallback()));

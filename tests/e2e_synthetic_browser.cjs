@@ -11,6 +11,7 @@ const crypto = require("node:crypto");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
@@ -57,13 +58,13 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Error("sign-in did not reach the workforce area: " + page.url());
 }
 async function setLang(page, lang) {
-  // The shared shell owns the language switch on every workforce page.
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  // The top bar's language menu or the account menu switches the shell language (tests/helpers/shell-lang.cjs).
+  await setShellLanguage(page, lang);
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
 }
 async function openWithShellLanguage(page, screen, lang) {
   await page.goto(WEB + "/workforce/clinical/" + screen, { waitUntil: "domcontentloaded" });
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  await setShellLanguage(page, lang);
   await page.waitForFunction(l => document.documentElement.lang === l && document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {

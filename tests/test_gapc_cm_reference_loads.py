@@ -53,7 +53,9 @@ class ReferenceLoadsStayOutOfTheMigrator(unittest.TestCase):
         migrate = MIGRATE.read_text(encoding="utf-8")
         init = (ROOT / "deploy/synthetic/init/db-init.sh").read_text(encoding="utf-8")
         self.assertIn('for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do', migrate)
-        self.assertIn('for f in /services/"$svc"/db/migration/V[0-9]*.sql /services/"$svc"/db/runtime-authority/R[0-9]*.sql; do', init)
+        # Numeric version order (sort -V), the same order the production migrator plans: V140 before V1060.
+        self.assertIn("for f in $(printf '%s\\n' /services/\"$svc\"/db/migration/V[0-9]*.sql | sort -V) "
+                      "$(printf '%s\\n' /services/\"$svc\"/db/runtime-authority/R[0-9]*.sql | sort -V); do", init)
         for source in (migrate, init):
             self.assertNotIn("db/reference", source)
             self.assertNotIn("/reference/", source)

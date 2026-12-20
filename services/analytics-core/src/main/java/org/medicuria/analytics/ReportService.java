@@ -74,6 +74,46 @@ public class ReportService {
    return new Reply(200,report(id));
   });
  }
+ /** Drawing 18 (Report catalogue, Stop offering): an approved report is no longer offered; its schedule stops with it. Runs already made stay. */
+ public record Retirement(long expectedVersion,String reason){}
+ public Reply retireReport(Actor a,UUID cmd,UUID id,Retirement r){
+  a.require(Perm.REPORT_MANAGE);
+  return db.command(a,cmd,"REPORT_RETIRE|"+id,r,()->{
+   if(r==null||r.reason()==null||r.reason().isBlank()||r.reason().length()>500)throw new Violation("reason_required");
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_analytics.report_definitions WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(x.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_analytics.report_definitions SET status='RETIRED',version=version+1 WHERE id=?",id);
+   db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=false WHERE report_id=?",id);
+   db.audit(a,cmd,"REPORT",id,"RETIRE","APPROVED","RETIRED",r.expectedVersion()+1,m("reason",r.reason().strip()));
+   return new Reply(200,report(id));
+  });
+ }
+ /** Drawing 18 (Report schedules, Stop / Start again). Stopping needs a reason; starting again runs one interval from now, on an approved report only. */
+ public record ScheduleSwitch(boolean enabled,String reason){}
+ public Reply switchSchedule(Actor a,UUID cmd,UUID scheduleId,ScheduleSwitch r){
+  a.require(Perm.SCHEDULE_MANAGE);
+  return db.command(a,cmd,"SCHEDULE_SWITCH|"+scheduleId,r,()->{
+   if(r==null)throw new Violation("invalid_schedule");
+   String reason=r.reason()==null?"":r.reason().strip();
+   if(!r.enabled()&&(reason.isEmpty()||reason.length()>500))throw new Violation("reason_required");
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_analytics.schedules WHERE id=? FOR UPDATE",scheduleId);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> s=rows.getFirst();
+   Map<String,Object> rep=report((UUID)s.get("reportId"));
+   a.require((String)rep.get("requiredPermission"));
+   boolean on=Boolean.TRUE.equals(s.get("enabled"));
+   if(on==r.enabled())throw new Violation("invalid_transition");
+   if(r.enabled()&&!"APPROVED".equals(rep.get("status")))throw new Violation("report_not_approved");
+   if(r.enabled())db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=true,next_run_at=? WHERE id=?",
+    Timestamp.from(db.clock.instant().plus(Duration.ofMinutes(((Number)s.get("everyMinutes")).longValue()))),scheduleId);
+   else db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=false WHERE id=?",scheduleId);
+   db.audit(a,cmd,"SCHEDULE",scheduleId,r.enabled()?"START":"STOP",on?"ENABLED":"DISABLED",r.enabled()?"ENABLED":"DISABLED",1,m("reason",reason,"reportId",s.get("reportId").toString()));
+   return new Reply(200,m("id",scheduleId.toString(),"enabled",r.enabled()));
+  });
+ }
  public Map<String,Object> listReports(Actor a,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");

@@ -1,0 +1,26 @@
+[
+ {
+  "key": "m33.emergencyAccess.pinRecheck",
+  "module": "M33",
+  "labelEn": "Ask for the PIN again before emergency access",
+  "labelFr": "Redemander le code PIN avant un accès d'urgence",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "staff-signin",
+  "readApi": "GET /internal/screen-lock-settings",
+  "writeApi": "",
+  "screenId": "M33-S07",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "Setting emergency_access_pin_recheck, owner instruction 19 December 2026: the emergency access (break-glass) request needs the person's own PIN, checked by the sign-in service (POST /internal/step-up) with the same wrong-PIN lockout. Industry default on (step-up authentication before privileged access). Every step-up is audited.",
+  "table": "medicuria_signin.settings.emergency_access_pin_recheck",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Stored in the sign-in service (default on, V432). No settings screen or write API yet; an administrator changes it in the sign-in settings with a reason.",
+  "gapFr": "Enregistré dans le service de connexion (activé par défaut, V432). Pas encore d'écran ni d'API d'écriture ; un administrateur le modifie dans les paramètres de connexion avec un motif.",
+  "web": {
+   "read": ""
+  }
+ }
+]

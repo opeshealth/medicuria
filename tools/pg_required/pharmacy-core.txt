@@ -5,3 +5,5 @@ PharmacyPgIntegrationTest
 ReleaseAuthorityRealM08PgIntegrationTest
 StatisticsHttpPgIntegrationTest
 StatisticsPgIntegrationTest
+AdminRequestPgIntegrationTest
+MedicineReferencePgIntegrationTest

@@ -5,11 +5,13 @@
  * but its Save stays off. Nothing is shown that was not read.
  */
 import {useRouter} from "next/navigation";
-import {useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {usePreview} from "../../drawn-support/DualPreview";
-import {BINDINGS,UNCONNECTED} from "../../../lib/identity-and-access/admin-it/bindings";
+import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
+import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
+import {showTime} from "../../../lib/facility-profile";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {actLabel,actsFor,bi,canCreate,csvText,fieldLabel,registerText,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
@@ -30,17 +32,21 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const why=bi(binding?.why??UNCONNECTED[page],lang)||(lang==="fr"?"Aucun service n’enregistre encore cette étape.":"No service records this step yet.");
  const say=(m:string)=>{setToast(m);window.setTimeout(()=>setToast(""),3000);};
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
- const create=()=>setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:s.f}));
- const act=(a:ActDef,row:Row)=>setDlg(base(actLabel(a,lang),actLabel(a,lang),{
-  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:a.second?t.secondPerson:undefined}));
- const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row}));
- const attach=(row:Row)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
-  why:lang==="fr"?"Le service des pièces jointes n’est pas encore relié à cette page.":"The attachments service is not connected to this page yet."}));
+ const create=()=>{const make=binding?.create;setDlg(base(lang==="fr"?s.create!.fr:s.create!.en,t.save,{fields:[...s.f,...(make?.add??[])],
+  create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:t.done}:{ok:false as const,code:r.code};}:undefined}));};
+ const act=(a:ActDef,row:Row)=>setDlg(base(actLabel(a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),actLabel(a,lang),{
+  subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
+ /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. */
+ const [trailVersion,setTrailVersion]=useState(0);
+ const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row,
+  wire:{run:async(r,v)=>{const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
+ const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
+  wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const tool=(x:ToolDef)=>{
   const run=binding?.tools?.[x.id];
-  setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:x.fields,
-   create:run?async()=>{
-    const r=await run(items,ctx);
+  setDlg(base(lang==="fr"?x.fr:x.en,x.id==="verify"?t.confirm:t.confirm,{fields:[...x.fields,...(binding?.toolAdd?.[x.id]??[])],
+   create:run?async(values)=>{
+    const r=await run(items,ctx,values as Values);
     if(!r.ok)return {ok:false as const,code:r.code};
     if(x.id==="verify"){if(r.text==="none")return {ok:true as const,text:t.verifyNone};const [bad,n]=r.text.split("/").map(Number);return {ok:true as const,text:t.verifyResult(n-bad,bad,n)};}
     return {ok:true as const,text:t.done};
@@ -51,7 +57,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   <Toast message={toast}/>
  </>;
  void role;
- return {create,act,correct,attach,tool,node,say};
+ return {create,act,correct,attach,tool,node,say,trailVersion};
 }
 
 export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode}){
@@ -123,7 +129,7 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={actLabel(first,lang)} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
+       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>
     :<Empty text={ready?t.nothing:t.notConnectedList}/>}
@@ -140,23 +146,31 @@ function RecordView({s,page,role,row,data,forms,preview,onBack}:{s:ScreenDef;pag
  const name=bi(s.n,lang);
  const acts=actsFor(s,row,role);
  const title=row.title||row.v[s.f[0].k]||"—";
+ const [trail,setTrail]=useState<Trail|null>(null);
+ useEffect(()=>{let live=true;void readTrail(page,row.key).then(r=>{if(live)setTrail(r.ok?r.trail:null);});return ()=>{live=false;};},[page,row.key,forms.trailVersion]);
+ const label=(k:string)=>{const f=s.f.find(x=>x.k===k);return f?fieldLabel(f,lang):k;};
+ const added=trail?trailLines(trail,lang,data.ctx.who,x=>showTime(x),label):[];
+ const log=[...added,...row.log];
+ const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
  const print=()=>preview.open({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
-  {heading:t.history,rows:row.log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
+  {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
  return <>
   <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)} icon={a.icon} haspopup onClick={()=>forms.act(a,row)}/>)}
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup onClick={()=>forms.act(a,row)}/>)}
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
    </>}/>
   <Card title={t.details}><Kv rows={details} missing="—"/></Card>
-  <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row)}/>}>
-   {row.files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>{row.files.map(f=><tr key={f}><td><div>{f}</div></td></tr>)}</tbody></table></div>:<Empty text={t.noFile}/>}
+  <Card title={t.attachments} extra={<Btn label={t.attach} icon="paperclip" haspopup onClick={()=>forms.attach(row,trail?.maxBytes)}/>}>
+   {row.files.length||files.length?<div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{t.file}</th></tr></thead><tbody>
+    {files.map(f=><tr key={f.id}><td><div><a href={fileHref(page,row.key,f.id)} download={f.name}>{f.name}</a> · {data.ctx.who(f.by)} · {showTime(f.at)}</div></td></tr>)}
+    {row.files.map(f=><tr key={f}><td><div>{f}</div></td></tr>)}</tbody></table></div>:<Empty text={t.noFile}/>}
   </Card>
-  <Card title={t.history}><Timeline lines={row.log} empty={t.nothingRecorded}/></Card>
+  <Card title={t.history}><Timeline lines={log} empty={t.nothingRecorded}/></Card>
  </>;
 }

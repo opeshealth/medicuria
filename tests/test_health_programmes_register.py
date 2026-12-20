@@ -27,7 +27,8 @@ class HealthProgrammesRegister(unittest.TestCase):
         self.refused(lambda r: r["pages"][2]["tables"].append("second_lab_results"), "was not found")
         self.refused(lambda r: r["pages"][2]["apis"].append("GET /api/v1/clinical/lab/invented-path"), "was not found")
         self.refused(lambda r: r["pages"][2]["existingScreens"].append("M11-S99"), "unknown canonical screen")
-        self.refused(lambda r: r["pages"][2].update(route="/workforce/clinical/M11-S02"), "route or missing")
+        self.refused(lambda r: r["pages"][2].update(route="/workforce/clinical/M11-S02"), "route /workforce/clinical/M11-S02 is not under /workforce/programmes/malaria/")
+        self.refused(lambda r: r["pages"][2].update(missing=""), "the missing text is empty")
         self.refused(lambda r: r["workflows"].pop(), "once, in order")
 
 

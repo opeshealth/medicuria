@@ -16,7 +16,9 @@ const POST_ROUTES = [
  "batches", `batches/${uuid}/(?:release|prepared|dispatch-approval|cancel)`,
  "substitutions", `substitutions/${uuid}/decision`,
  "trays", `trays/${uuid}/(?:dispatch|deliver|acknowledge|return|exceptions)`,
- `incidents/${uuid}/(?:escalate|resolve)`
+ `incidents/${uuid}/(?:escalate|resolve)`,
+ // Drawing 18: a ward fasting entry, its update and closing a discharged patient's diet record (m26:order_prescribe, checked by the service).
+ "fasting", `fasting/${uuid}/update`, `patients/${uuid}/diet-closure`
 ].map(re);
 
 /** The browser never reaches the feed endpoints: those belong to the integration principal only. */

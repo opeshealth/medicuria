@@ -227,12 +227,13 @@ public final class ConsultationHttpHandler implements HttpHandler {
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
   // The day's arrival number (V484), so staff and the calling screen use the number the patient holds.
   var numbers=db.arrivalNumbers(shown);
+  var sentIn=db.sentIn(shown);
   var rows=shown.stream().map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
     "source",e.source(),"state",e.state(),"revision",e.revision(),"triageCaseId",e.triageCaseId(),"encounterId",e.encounterId(),"priorityCode",e.priorityCode(),
     "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
     "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
     "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt(),"startedBy",e.startedBy(),"queueNumber",numbers.get(e.entryId()),
-    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt())).toList();
+    "reasonForVisit",e.reasonForVisit(),"triagedAt",e.triagedAt(),"pausedReason",e.pausedReason(),"pausedAt",e.pausedAt(),"sentInAt",sentIn.get(e.entryId()))).toList();
   addPatientBasics(a,rows,now);
   return rows;
  }
@@ -296,7 +297,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
  }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("action","expectedRevision"),"reason","commandId");
-  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME");
+  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE|PAUSE|RESUME|SENT_IN");
   // Starting and finishing a consultation is the receiving clinician's act, at a point they are assigned to. Running the waiting room
   // (call, no answer, remove) is also open to whoever manages the queue.
   boolean clinicians=action.equals("START")||action.equals("COMPLETE")||action.equals("PAUSE")||action.equals("RESUME");

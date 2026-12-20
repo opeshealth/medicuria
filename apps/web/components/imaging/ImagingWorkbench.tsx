@@ -684,7 +684,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang} requestId={detail.requestId} acquired={!!detail.acquisition} saved={(detail as unknown as {measurements?:StoredMeasurement[]}).measurements} onSaved={()=>void open(detail.requestId,true)}/>:null;})()}
    <DrawnSection legend={t.findings}><DrawnField full label={t.findings} lang={lang} required error={need("sign",!!f.findings.trim())}><textarea id="im-fi" rows={8} maxLength={20000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></DrawnField></DrawnSection>
    <DrawnSection legend={t.impression}><DrawnField full label={t.impression} lang={lang} required error={need("sign",!!f.impression.trim())}><textarea id="im-im" rows={4} maxLength={4000} value={f.impression} onChange={e=>set("impression")(e.target.value)}/></DrawnField></DrawnSection>
-   <AttachImages lang={lang}/>
+   <AttachImages lang={lang} requestId={detail.requestId}/>
    <DrawnSection legend={t.criticalShort} note={t.criticalNote}>
     <DrawnCheck id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
     <NcField lang={lang} kind="check" label={["Sign and send for verification (leave unticked to keep a draft)","Signer et envoyer pour vérification (laisser décoché pour garder un brouillon)"]} why={["use the Sign and send for verification button below","utilisez le bouton Signer et envoyer pour vérification ci-dessous"]}/>

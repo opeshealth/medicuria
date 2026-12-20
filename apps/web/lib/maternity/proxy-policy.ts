@@ -6,11 +6,15 @@
 import {moduleAuthorized} from "../nursing/proxy-policy.ts";
 export {moduleAuthorized};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LISTS=new Set(["settings","pregnancies","labours","births","newborns"]);
+const LISTS=new Set(["settings","birth-alert-settings","newborn-settings","pregnancies","labours","births","newborns"]);
 const PAIRS:Record<string,{get:boolean;post:boolean}>={
  "pregnancies/background":{get:false,post:true},"pregnancies/visits":{get:true,post:true},
  "labours/readings":{get:true,post:true},"labours/birth":{get:false,post:true},
- "births/notification":{get:false,post:true},"newborns/tag-check":{get:false,post:true}};
+ "births/notification":{get:false,post:true},"newborns/tag-check":{get:false,post:true},
+ // V900: call for caesarean, check after birth, newborn care.
+ "labours/caesarean":{get:false,post:true},"births/checks":{get:true,post:true},"births/care":{get:true,post:true},
+ // V902: the clerk confirms the issued newborn record number.
+ "newborns/confirmation":{get:false,post:true}};
 export function validSegments(parts: unknown): parts is string[] {
   return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
     parts.every(x => typeof x === "string" && x.length > 0 && x.length <= 80 && /^[a-z0-9-]+$/.test(x));

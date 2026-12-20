@@ -1,7 +1,6 @@
 package org.medicuria.wardlist;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Clock;
@@ -22,7 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/adt/ward-task-rules/{ruleId}/retire      {commandId,version,reason}
  * Writes need clinical:workflow_rules.
  */
-public final class WardTaskRulesHttpHandler implements HttpHandler {
+public final class WardTaskRulesHttpHandler {
  public static final String PATH="/api/v1/clinical/adt/ward-task-rules";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ACTION=Pattern.compile("^/api/v1/clinical/adt/ward-task-rules/("+U+")/(decision|retire)$");
@@ -48,13 +47,13 @@ public final class WardTaskRulesHttpHandler implements HttpHandler {
    catch(java.sql.SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String str(Object o){return o instanceof String s?s:null;}
  private static UUID uuid(Object o){if(!(o instanceof String s)||!s.matches(U))throw new IllegalArgumentException("id");return UUID.fromString(s);}
  private static int integer(Object o){if(!(o instanceof Number n)||n.doubleValue()!=Math.rint(n.doubleValue()))throw new IllegalArgumentException("int");return (int)Math.max(-1,Math.min(1_000_000,n.longValue()));}
  private static boolean bool(Object o){if(!(o instanceof Boolean b))throw new IllegalArgumentException("bool");return b;}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();

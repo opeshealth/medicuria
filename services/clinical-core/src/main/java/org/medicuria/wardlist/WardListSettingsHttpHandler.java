@@ -1,7 +1,11 @@
 package org.medicuria.wardlist;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.sql.Connection;
 import java.time.Clock;
@@ -19,17 +23,40 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/adt/ward-list-settings   value in force (leftListDays), default, bounds, version, last change (bed:read)
  *   POST /api/v1/clinical/adt/ward-list-settings   {commandId,leftListDays,reasonCode,version?}  a new version, applied at once (clinical:workflow_rules)
  */
-public final class WardListSettingsHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/adt/ward-list-settings","/api/v1/clinical/adt/ward-task-rules","/api/v1/clinical/adt/ward-task-rules/{ruleId}/{action}","/api/v1/clinical/adt/fluid-balance/totals","/api/v1/clinical/adt/encounters/{encounterId}/fluid-balance","/api/v1/clinical/adt/encounters/{encounterId}/stay-details","/api/v1/clinical/adt/encounters/{encounterId}/discharge-plan","/api/v1/clinical/adt/encounters/{encounterId}/transfer-details","/api/v1/clinical/adt/ward-observation-settings","/api/v1/clinical/adt/ward-observation-settings/{version}/decision","/api/v1/clinical/adt/ward-register-counts"})
+public final class WardListSettingsHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  public static final String PATH="/api/v1/clinical/adt/ward-list-settings";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  /** True when this handler owns the path; the routers dispatch on it. */
- public static boolean handles(String rawPath){return PATH.equals(rawPath)||WardTaskRulesHttpHandler.handles(rawPath);}
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||WardTaskRulesHttpHandler.handles(rawPath)||FluidBalanceHttpHandler.handles(rawPath)||StayDetailsHttpHandler.handles(rawPath)||WardObservationSettingsHttpHandler.handles(rawPath)||TransferDetailsHttpHandler.handles(rawPath)||DischargePlanHttpHandler.handles(rawPath)||WardRegisterCountsHttpHandler.handles(rawPath);}
 
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
  public WardListSettingsHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
   this.taskRules=new WardTaskRulesHttpHandler(bearer,connections,clock);
+  this.fluids=new FluidBalanceHttpHandler(bearer,connections,clock);
+  this.stay=new StayDetailsHttpHandler(bearer,connections,clock);
+  this.observationSettings=new WardObservationSettingsHttpHandler(bearer,connections,clock);
+  this.dischargePlan=new DischargePlanHttpHandler(bearer,connections,clock);
+  this.registerCounts=new WardRegisterCountsHttpHandler(bearer,connections,clock);
+  this.transferDetails=new TransferDetailsHttpHandler(bearer,connections,clock);
  }
+ /** V700 ward fluid balance shares this mount. */
+ private final FluidBalanceHttpHandler fluids;
+ private final StayDetailsHttpHandler stay;
+ private final WardObservationSettingsHttpHandler observationSettings;
+ private final DischargePlanHttpHandler dischargePlan;
+ private final WardRegisterCountsHttpHandler registerCounts;
+ /** V801 transfer request details share this mount. */
+ private final TransferDetailsHttpHandler transferDetails;
  /** V661 ward task rules share this mount (same routes in both composition roots). */
  private final WardTaskRulesHttpHandler taskRules;
  static int statusFor(String code){
@@ -48,10 +75,16 @@ public final class WardListSettingsHttpHandler implements HttpHandler {
    catch(java.sql.SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   if(WardTaskRulesHttpHandler.handles(x.getRequestURI().getRawPath())){taskRules.handle(x);return;}
+  if(FluidBalanceHttpHandler.handles(x.getRequestURI().getRawPath())){fluids.handle(x);return;}
+  if(StayDetailsHttpHandler.handles(x.getRequestURI().getRawPath())){stay.handle(x);return;}
+  if(WardObservationSettingsHttpHandler.handles(x.getRequestURI().getRawPath())){observationSettings.handle(x);return;}
+  if(DischargePlanHttpHandler.handles(x.getRequestURI().getRawPath())){dischargePlan.handle(x);return;}
+  if(WardRegisterCountsHttpHandler.handles(x.getRequestURI().getRawPath())){registerCounts.handle(x);return;}
+  if(TransferDetailsHttpHandler.handles(x.getRequestURI().getRawPath())){transferDetails.handle(x);return;}
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();String path=uri.getRawPath();String method=x.getRequestMethod();

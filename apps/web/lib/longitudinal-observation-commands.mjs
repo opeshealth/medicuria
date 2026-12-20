@@ -8,9 +8,10 @@ import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization
 import {readBoundedJson,mutationPreflight,mapRefusal} from "./observation-bff-common.mjs";
 import {OBSERVATION_REASON_CODES} from "./observations/source-reasons.mjs";
 export const OBSERVATION_COMMANDS=Object.freeze({
- "observation.capture_numeric":{in:["observationId","code","unit","value","measuredAt"]},
- "observation.capture_text":{in:["observationId","code","unit","value","measuredAt"]},
- "observation.capture_categorical":{in:["observationId","code","unit","value","measuredAt"]},
+ // opt "device": the device the reading came from (V1061/V1063 hold when the facility says device readings must be verified).
+ "observation.capture_numeric":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
+ "observation.capture_text":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
+ "observation.capture_categorical":{in:["observationId","code","unit","value","measuredAt"],opt:["device"]},
  "observation.attach_device":{in:["observationId","device"]},
  "observation.record_context":{in:["observationId","context"]},
  "observation.attach_source":{in:["observationId","source"]},
@@ -25,9 +26,11 @@ export function parseObservationCommand(v){
  const spec=typeof v.operation==="string"&&Object.hasOwn(OBSERVATION_COMMANDS,v.operation)?OBSERVATION_COMMANDS[v.operation]:null;
  if(!spec||!validUuid(v.commandId)||!Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<0||v.expectedRevision>2147483647)return null;
  const i=v.inputs;
- if(!i||typeof i!=="object"||Array.isArray(i)||Object.keys(i).sort().join(",")!==[...spec.in].sort().join(","))return null;
+ if(!i||typeof i!=="object"||Array.isArray(i))return null;
+ const keys=[...spec.in,...(spec.opt??[]).filter(k=>Object.hasOwn(i,k))];
+ if(Object.keys(i).sort().join(",")!==[...keys].sort().join(","))return null;
  const out={};
- for(const k of spec.in){
+ for(const k of keys){
   const x=i[k];
   if(typeof x!=="string"||x.length===0||x.includes("\u0000"))return null;
   if(k==="observationId"){if(!validUuid(x)||x!==x.toLowerCase())return null;}

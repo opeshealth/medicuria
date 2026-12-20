@@ -1,0 +1,174 @@
+# Prebuilt-image overlay: every service built from source runs the image published by CI for one commit, and nothing is compiled here.
+# Add it LAST:  docker compose ... -f compose.images.yaml   with MEDICURIA_IMAGE_TAG=<full git sha>   (deploy/release/deploy.sh does this).
+# Images: ghcr.io/opeshealth/medicuria-<image>:<sha>, published by the release workflow (registers/published-images.json).
+# Not covered: the failover nodes (compose.ha.yaml, image medicuria-synthetic/pg-ha). Databases are never swapped by a release.
+
+services:
+  oidc-issuer:
+    image: ghcr.io/opeshealth/medicuria-oidc-issuer:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  clinical-core:
+    image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  analytics-core:
+    image: ghcr.io/opeshealth/medicuria-analytics-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  audit-core:
+    image: ghcr.io/opeshealth/medicuria-audit-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  cell-lifecycle-core:
+    image: ghcr.io/opeshealth/medicuria-cell-lifecycle-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  clinical-content-core:
+    image: ghcr.io/opeshealth/medicuria-clinical-content-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  hr-payroll-core:
+    image: ghcr.io/opeshealth/medicuria-hr-payroll-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  nutrition-core:
+    image: ghcr.io/opeshealth/medicuria-nutrition-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  integration-management-core:
+    image: ghcr.io/opeshealth/medicuria-integration-management-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  offline-sync-core:
+    image: ghcr.io/opeshealth/medicuria-offline-sync-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  programmes-core:
+    image: ghcr.io/opeshealth/medicuria-programmes-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  operations-core:
+    image: ghcr.io/opeshealth/medicuria-operations-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  pharmacy-core:
+    image: ghcr.io/opeshealth/medicuria-pharmacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  portal-core:
+    image: ghcr.io/opeshealth/medicuria-portal-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  privacy-core:
+    image: ghcr.io/opeshealth/medicuria-privacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  referrals-core:
+    image: ghcr.io/opeshealth/medicuria-referrals-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  reliability-core:
+    image: ghcr.io/opeshealth/medicuria-reliability-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  scheduling-core:
+    image: ghcr.io/opeshealth/medicuria-scheduling-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  insurance-core:
+    image: ghcr.io/opeshealth/medicuria-insurance-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  specialty-core:
+    image: ghcr.io/opeshealth/medicuria-specialty-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  audit-relay:
+    image: ghcr.io/opeshealth/medicuria-audit-relay:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  analytics-feed:
+    image: ghcr.io/opeshealth/medicuria-analytics-feed:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  web:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  # Services that run an image built for another service.
+  secrets-init:
+    image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  clinical-probe:
+    image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  m13-feed-authority:
+    image: ghcr.io/opeshealth/medicuria-pharmacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  audit-relay-authority:
+    image: ghcr.io/opeshealth/medicuria-audit-relay:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  analytics-feed-authority:
+    image: ghcr.io/opeshealth/medicuria-analytics-feed:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  m07-nutrition-delivery:
+    image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  m13-feed-relay:
+    image: ghcr.io/opeshealth/medicuria-pharmacy-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  clinical-seed:
+    image: ghcr.io/opeshealth/medicuria-clinical-core:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  clinical-peer-tokens:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  m37-roster-token:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  m37-seed:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  tls-edge:
+    image: ghcr.io/opeshealth/medicuria-web:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  # compose.staff-signin.yaml (loaded on the demo and on live).
+  staff-signin:
+    image: ghcr.io/opeshealth/medicuria-staff-signin:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: always
+  staff-signin-seed:
+    image: ghcr.io/opeshealth/medicuria-staff-signin:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  staff-signin-handout:
+    image: ghcr.io/opeshealth/medicuria-staff-signin:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    build: !reset null
+    pull_policy: missing
+  # One-shot migration runner (deploy/production/images/migrator). Applies one service's migrations with a ledger and refuses out-of-order
+  # files. deploy/release/deploy.sh runs it per service database: docker compose ... run --rm --no-deps -e ... migrator -c "sh /opt/medicuria/migrate.sh"
+  migrator:
+    image: ghcr.io/opeshealth/medicuria-migrator:${MEDICURIA_IMAGE_TAG:?set MEDICURIA_IMAGE_TAG}
+    pull_policy: always
+    profiles: [release]
+    user: postgres
+    networks: [backend]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      MEDICURIA_MIGRATOR_PASSWORD_FILE: /run/medicuria/postgres_password
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }

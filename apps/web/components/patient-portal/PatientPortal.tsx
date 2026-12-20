@@ -17,11 +17,13 @@ import {usePreview} from "../drawn-support/DualPreview";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/patient-portal/words";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {LogOut,Search,CalendarDays,MailOpen,FileText,Settings,type LucideIcon} from "lucide-react";
-import {Bars,Btn,Card,CheckBox,DrawnForm,Empty,FormField,Head,Ico,Kpis,ListCard,Pill,Rule,Timeline,NotConnected,type Tone} from "./portal-kit";
+import {Bars,Btn,Card,CheckBox,DrawnForm,Empty,FormField,Head,Ico,Kpis,ListCard,Pill,Rule,Timeline,type Tone} from "./portal-kit";
 import {ScopeLossContext,StateView,dayTime,useLoad,usePortalDraft,csv,type Ctx,type Errors,type RescheduleDraft} from "./portal-core";
 import {RecordFrame} from "./portal-record";
 import {NEW_SCREEN_NAMES,MENU_ICON,PATIENT_MENU,PROXY_MENU,X,screenName,screenSub,type Screen} from "./portal-text";
 import {SCareScreen,SFamilyScreen,SHelpScreen,SNoticesScreen,SReportsScreen} from "./PortalMore";
+import {SProfileScreen} from "./PortalProfile";
+import {PortalThreadFiles} from "./PortalThreadFiles";
 
 export type {Screen};
 const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09","care","family","reports","notices","help"];
@@ -297,7 +299,7 @@ function S03({c}:{c:Ctx}){
 }
 
 /* ---------- S04 ---------- */
-type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windowStart?:string|null;windowEnd?:string|null;version:number;locationRef?:string|null;
+type Appt={id:string;status:string;createdAt?:string|null;updatedAt?:string|null;serviceCode:string;startsAt:string|null;windowStart?:string|null;windowEnd?:string|null;version:number;locationRef?:string|null;
  preparationRef?:string|null;cancellationPolicyRef?:string|null;declineReason?:string|null;checkinEligible?:boolean};
 const UPCOMING=["REQUESTED","CONFIRMED","CHECKED_IN"],CHANGEABLE=["REQUESTED","CONFIRMED"];
 function S04({c}:{c:Ctx}){
@@ -330,7 +332,8 @@ function S04({c}:{c:Ctx}){
       {CHANGEABLE.includes(d.status)&&<Btn icon="calendar-plus" label={x.askMove} disabled={c.busy||c.offline} onClick={()=>{c.setReschedule({serviceCode:d.serviceCode,locationRef:d.locationRef??"",startsAt:d.startsAt});c.go("S03");}}/>}
       {CHANGEABLE.includes(d.status)&&<Btn icon="x" label={x.cancel} disabled={c.busy||c.offline} onClick={()=>setDialog("cancel")}/>}</>}
      details={details} extra={d.declineReason?<p className="cx-note urg" role="status">{humanize(d.declineReason)}</p>:undefined}
-     history={<NotConnected title={x.notConnected}>{x.apptNoHistory}</NotConnected>}/>
+     history={<Timeline empty={x.nothingRecorded} events={[...(d.createdAt?[{key:"c",what:statusWord("REQUESTED",lang),small:portalTime(d.createdAt,lang,c.zone)}]:[]),
+      ...(d.updatedAt&&d.version>1?[{key:"u",what:statusWord(d.status,lang),small:portalTime(d.updatedAt,lang,c.zone)}]:[])]}/>}/>
     <FormDialog c={c} open={dialog==="checkin"} onClose={closeDialog} title={x.checkIn} icon={CalendarDays}>
      <DrawnForm okLabel={x.checkIn} busy={c.busy} disabled={c.offline||!ticked} onSubmit={async()=>{if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined})){closeDialog();reloadAll();}}}>
       <CheckBox label={x.checkedThis} checked={ticked} onChange={setTicked}/></DrawnForm></FormDialog>
@@ -381,7 +384,8 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
       <Btn icon="x" label={x.closeThread} disabled why={x.messageClosedNo}/><Btn icon="pencil" label={x.correctDetails} disabled why={x.messageClosedNo}/></>}
      details={[[x.to,humanize(d.teamCode)],[x.subject,d.subjectLine],[x.status,statusWord(d.status,lang)],[x.lastMessage,portalTime(all.find(a=>a.id===d.id)?.lastMessageAt,lang,c.zone)]]}
      extra={<Card title={x.message}><ol className={styles.threadList}>{d.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong> <small>{portalTime(m.createdAt,lang,c.zone)}</small><p>{m.body}</p>
-      {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol></Card>}
+      {m.attachmentRefs?.length?<small>{t.attached}: {m.attachmentRefs.join(", ")}</small>:null}</li>)}</ol>
+      <PortalThreadFiles thread={d.id} subject={c.subject||undefined} lang={lang} canAttach={d.status==="OPEN"} offline={c.offline}/></Card>}
      history={<Timeline empty={x.nothingRecorded} events={d.messages.map(m=>({key:m.id,what:statusWord(m.senderKind,lang),small:portalTime(m.createdAt,lang,c.zone)}))}/>}/>
     <FormDialog c={c} open={replying} onClose={()=>setReplying(false)} title={x.reply} icon={MailOpen} dirty={!!text}>
      <DrawnForm okLabel={x.reply} okIcon="send" busy={c.busy} disabled={c.offline||!text.trim()} intro={t.emergency} onSubmit={async()=>{
@@ -406,9 +410,12 @@ function S05({c,compose}:{c:Ctx;compose?:boolean}){
   </FormDialog>
  </>;
 }
-function S06({c,onSent}:{c:Ctx;onSent:()=>void}){
- const {t,x}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
+function S06({c,onSent,preset}:{c:Ctx;onSent:()=>void;preset?:{teamHint:RegExp;subject:string}}){
+ const {t,x}=c;const [f,setF]=useState({team:"",subject:preset?.subject||"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
  const teams=useLoad<string[]>("threads/teams",c.subject);
+ // "Ask about this bill" (drawing 20, bills): the question goes to the cashier team as a portal message; the team list is the hospital's own.
+ useEffect(()=>{if(!preset||f.team||!Array.isArray(teams.data))return;const hit=teams.data.find(code=>preset.teamHint.test(code));if(hit)setF(y=>({...y,team:hit}));// eslint-disable-next-line react-hooks/exhaustive-deps
+ },[teams.data]);
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(y=>({...y,[k]:v}));
  return <DrawnForm okLabel={x.save} okIcon="send" busy={c.busy} disabled={c.offline} intro={t.emergency} onSubmit={async()=>{
@@ -424,8 +431,8 @@ function S06({c,onSent}:{c:Ctx;onSent:()=>void}){
   <FormField label={x.subject} required error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></FormField>
   <FormField label={x.message} required error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></FormField>
   <FormField label={x.fileRef+" ("+t.attachments+")"} error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></FormField>
-  <FormField label={c.lang==="fr"?"Joindre un fichier":"Attach a file"}><input type="file" disabled aria-disabled="true" aria-describedby="pp-msg-file-nc" data-not-connected="document-store"/></FormField>
-  <p id="pp-msg-file-nc" className="fnote">{c.lang==="fr"?"Non connecté : stockage des documents":"Not connected: document store"}</p>
+  <FormField label={c.lang==="fr"?"Joindre un fichier":"Attach a file"}><input type="file" disabled aria-disabled="true" aria-describedby="pp-msg-file-nc" data-attach-after-send="document-store"/></FormField>
+  <p id="pp-msg-file-nc" className="fnote">{c.lang==="fr"?"Envoyez d’abord le message, puis joignez vos fichiers depuis la conversation.":"Send the message first, then attach your files from the conversation."}</p>
  </DrawnForm>;
 }
 
@@ -435,7 +442,7 @@ type Invoice={ref:string;description?:string;amount?:string;payerShare?:string;p
 type Bills={invoices?:Invoice[]};
 type CurrencyNames={currencyDisplayNames?:CurrencyName[]};
 function S08({c}:{c:Ctx}){
- const {t,x,lang}=c;const w=WORDS[lang];const b=useLoad<Bills>("bills",c.subject);const [paidRef,setPaidRef]=useState("");const [sel,setSel]=useState(()=>c.takeKey("S08"));
+ const {t,x,lang}=c;const w=WORDS[lang];const b=useLoad<Bills>("bills",c.subject);const [paidRef,setPaidRef]=useState("");const [asking,setAsking]=useState("");const [sel,setSel]=useState(()=>c.takeKey("S08"));
  // The hospital's currency names (M19 setting, read through the portal); while unknown or unavailable, the ISO code is shown.
  // A failed read only means codes are shown: it never signs the patient out or hides the bills.
  const [names,setNames]=useState<CurrencyName[]|undefined>(undefined);
@@ -456,10 +463,13 @@ function S08({c}:{c:Ctx}){
    ...(inv.status==="PAID"&&inv.receiptRef?[[x.receipt,inv.receiptRef] as [string,string]]:[])];
   return <>
    <RecordFrame c={c} backLabel={screenName("S08",lang)} onBack={()=>setSel("")} id={inv.ref} title={inv.ref} icon="receipt" status={<Pill tone={toneOfStatus(inv.status)}>{stateOf(inv)}</Pill>}
-    actions={<><Btn icon="messages" label={x.ask} disabled why={x.askNo}/>
+    actions={<><Btn icon="messages" label={x.ask} disabled={c.offline} onClick={()=>setAsking(inv.ref)}/>
      {inv.status!=="PAID"&&<Btn primary icon="receipt" label={t.startPayment} disabled={c.busy||c.offline} onClick={async()=>{if(await c.act("bills/pay",{},{invoice:inv.ref,subject:c.subject||undefined})){setPaidRef(inv.ref);void b.reload(true);}}}/>}</>}
     details={details} extra={<>{inv.status==="PAID"&&inv.receiptRef&&<p className="fnote">{w.receiptDesk}</p>}{paidRef===inv.ref&&<p role="status" className="cx-note">{w.paymentStarted.replace("{ref}",paidRef)}</p>}</>}
     history={<Timeline empty={x.nothingRecorded} events={inv.issuedAt?[{key:"i",what:x.invoice,small:portalTime(inv.issuedAt,lang,c.zone)}]:[]}/>}/>
+   <FormDialog c={c} open={asking===inv.ref} onClose={()=>setAsking("")} title={x.ask} icon={MailOpen}>
+    <S06 c={c} preset={{teamHint:/CASH|BILL|FACT/i,subject:x.invoice+" "+inv.ref}} onSent={()=>setAsking("")}/>
+   </FormDialog>
   </>;
  }
  return <>
@@ -710,6 +720,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const body=shown==="S01"?<S01 c={c}/>:shown==="S02"?<S02 c={c}/>:shown==="S03"?<S03 c={c}/>:
   shown==="S04"?<S04 c={c}/>:shown==="S05"?<S05 c={c} compose={screen==="S06"}/>:
   shown==="S08"?<S08 c={c}/>:shown==="S09"?<S09 c={c}/>:shown==="care"?<SCareScreen c={c}/>:shown==="family"?<SFamilyScreen c={c} proxies={proxyList.map(p=>({id:p.patientId,name:proxyName(p),relationship:p.relationship?humanize(p.relationship):""}))} onAct={applySubject}/>:
+  shown==="profile"?<SProfileScreen c={c} proxies={proxyList.map(p=>({id:p.patientId,name:proxyName(p),relationship:p.relationship?humanize(p.relationship):""}))}/>:
   shown==="reports"?<SReportsScreen c={c}/>:shown==="notices"?<SNoticesScreen c={c}/>:<SHelpScreen c={c}/>;
  const [findText,setFindText]=useState("");
  const find=()=>{
@@ -729,7 +740,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
      <div className={styles.lang}><select aria-label={t.language} value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
       <option value="en">English</option><option value="fr">Français</option></select></div>
      <button type="button" id="bell" className={styles.bell} aria-label={screenName("notices",lang)} onClick={()=>navigate("notices")}><Ico name="bell"/></button>
-     <div id="who" className={styles.whoBox}><span className="cx-av" aria-hidden="true"><Ico name="user"/></span><span><b>{role==="proxy"?(activeProxy?proxyName(activeProxy):w.otherPerson):x.roleName}</b><small>{role==="proxy"?x.roleProxy:t.title}</small></span></div>
+     <div id="who" className={styles.whoBox} role="button" tabIndex={0} aria-label={screenName("profile",lang)} onClick={()=>navigate("profile")} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();navigate("profile");}}}><span className="cx-av" aria-hidden="true"><Ico name="user"/></span><span><b>{role==="proxy"?(activeProxy?proxyName(activeProxy):w.otherPerson):x.roleName}</b><small>{role==="proxy"?x.roleProxy:t.title}</small></span></div>
      <button type="button" data-action="patient-sign-out" disabled={busy||leaving} onClick={signOut}><LogOut aria-hidden="true"/>{t.signOut}</button>
     </div>
    </div>

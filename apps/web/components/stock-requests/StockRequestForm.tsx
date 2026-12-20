@@ -7,11 +7,11 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
-import {ArrowLeft,ClipboardList,Plus,Save,Search,Send,X} from "lucide-react";
+import {ArrowLeft,BriefcaseMedical,ClipboardList,Layers,Plus,Save,Search,Send,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {facilityToday} from "../../lib/facility-profile";
-import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,saveDraft,submitRequest,PRIORITIES,
- type CatalogueEntry,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
+import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,getUnitHelpers,saveDraft,submitRequest,PRIORITIES,
+ type CatalogueEntry,type UnitHelpers,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
 import {PRIORITY} from "../../lib/stock-requests/labels";
 import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
@@ -36,6 +36,12 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
  const [cat,setCat]=useState("ALL");
  const [catalogue,setCatalogue]=useState<Loaded<CatalogueEntry[]>>({state:"loading"});
  const [local,setLocal]=useState<string|null>(null);
+ // Drawn "Add a kit", "Add items below par", "In your cupboard" and "Store has" (round 3): read for the chosen department.
+ const [helpers,setHelpers]=useState<UnitHelpers|null>(null);
+ const [kitId,setKitId]=useState(""),[kitCount,setKitCount]=useState("1");
+ useEffect(()=>{setHelpers(null);if(!unitCode)return;let live=true;
+  getUnitHelpers(unitCode).then(h=>{if(live)setHelpers(h);},()=>{if(live)setHelpers(null);});
+  return ()=>{live=false;};},[unitCode]);
 
  useEffect(()=>{getRequestUnits().then(value=>{setUnits({state:"ok",value});if(value.length===1)setUnitCode(u=>u||value[0].unitCode);},
   e=>setUnits({state:"failed",f:failure(e)}));},[]);
@@ -60,6 +66,19 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
  const chosen=new Set(lines.map(l=>l.stockItemId));
  const visible=entries.filter(e=>cat==="ALL"||e.stockClass===cat);
  const add=(e:CatalogueEntry)=>setLines(ls=>ls.some(l=>l.stockItemId===e.stockItemId)?ls:[...ls,{stockItemId:e.stockItemId,sku:e.sku,title:e.title,unit:e.unit,quantity:1}]);
+ const addMany=(items:{stockItemId:string;sku:string;title:string;unit:string|null;quantity:number}[])=>setLines(ls=>{
+  const out=[...ls];for(const it of items){if(it.quantity<=0)continue;const at=out.findIndex(l=>l.stockItemId===it.stockItemId);
+   if(at>=0)out[at]={...out[at],quantity:out[at].quantity+it.quantity};else out.push({stockItemId:it.stockItemId,sku:it.sku,title:it.title,unit:it.unit,quantity:it.quantity});}
+  return out;});
+ const cupboardOf=(id:string)=>helpers?.cupboard.find(c=>c.stockItemId===id);
+ const storeHas=(id:string)=>entries.find(e=>e.stockItemId===id)?.available??helpers?.cupboard.find(c=>c.stockItemId===id)?.available
+  ??helpers?.kits.flatMap(k=>k.lines).find(l=>l.stockItemId===id)?.available;
+ const addBelowPar=()=>{const below=(helpers?.cupboard??[]).filter(c=>c.belowPar>0);
+  if(!below.length){setLocal(lang==="fr"?"Rien n’est sous le niveau dans votre armoire.":"Nothing in your cupboard is below par.");return;}
+  setLocal(null);addMany(below.map(c=>({...c,quantity:c.belowPar})));};
+ const addKit=()=>{const k=helpers?.kits.find(x=>x.kitId===kitId),n=Math.trunc(Number(kitCount));
+  if(!k||!(n>=1)){setLocal(lang==="fr"?"Choisissez un kit et combien.":"Choose a kit and how many.");return;}
+  setLocal(null);addMany(k.lines.map(l=>({...l,quantity:l.quantity*n})));};
  const setQty=(i:number,v:string)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,quantity:Math.max(0,Math.trunc(Number(v)||0))}:l));
 
  async function save(submit:boolean){
@@ -116,8 +135,18 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
      <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required>
       <option value="">—</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
      </select></label>}
+    {helpers&&<div className={css.bar}>
+     <button type="button" className={cx("button-secondary",css.btn)} onClick={addBelowPar}><Layers aria-hidden="true"/>{lang==="fr"?"Ajouter ce qui est sous le niveau":"Add items below par"}</button>
+     {helpers.kits.length>0&&<>
+      <label className={css.field}>Kit<select className={cx(css.input,css.select)} value={kitId} onChange={e=>setKitId(e.target.value)}>
+       <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>{helpers.kits.map(k=><option key={k.kitId} value={k.kitId}>{lang==="fr"?k.nameFr:k.nameEn}</option>)}</select></label>
+      <label className={css.field}>{lang==="fr"?"Combien de kits":"How many kits"}<input className={cx(css.input,css.qty)} type="number" min={1} step={1} inputMode="numeric" value={kitCount} onChange={e=>setKitCount(e.target.value)}/></label>
+      <button type="button" className={cx("button-secondary",css.btn)} onClick={addKit}><BriefcaseMedical aria-hidden="true"/>{lang==="fr"?"Ajouter un kit":"Add a kit"}</button></>}
+    </div>}
     {lines.length?lines.map((l,i)=><div key={l.stockItemId} className={css.item}>
-     <span className={css.itemMain}><b>{l.title}</b><span className={css.cellSub}>{l.sku}{l.unit?" · "+l.unit:""}</span></span>
+     <span className={css.itemMain}><b>{l.title}</b><span className={css.cellSub}>{l.sku}{l.unit?" · "+l.unit:""}
+      {" · "}{(lang==="fr"?"Dans votre armoire : ":"In your cupboard: ")+(cupboardOf(l.stockItemId)?.cupboardQuantity??(lang==="fr"?"non compté":"not counted"))}
+      {storeHas(l.stockItemId)!==undefined&&<>{" · "}{(lang==="fr"?"Le magasin a : ":"Store has: ")+storeHas(l.stockItemId)}</>}</span></span>
      <input className={cx(css.input,css.qty)} type="number" min={1} step={1} inputMode="numeric" value={l.quantity||""} onChange={e=>setQty(i,e.target.value)} aria-label={t.quantityOf(l.title)}/>
      <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>setLines(ls=>ls.filter((_,n)=>n!==i))} aria-label={t.remove(l.title)}><X aria-hidden="true"/></button>
     </div>):<div className={css.empty}>{t.addFromList}</div>}

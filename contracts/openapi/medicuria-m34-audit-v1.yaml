@@ -174,6 +174,37 @@ paths:
       operationId: inspectEvidenceManifest
       parameters: [{$ref: '#/components/parameters/EntityId'}]
       responses: {'200': {description: Metadata digest manifest, not a clinical export}}
+  /api/v1/audit/provenance:
+    get:
+      operationId: listProvenanceSubjects
+      summary: List the audited records of the facility, newest change first
+      description: One row per subject with how many audit events it has, its first and last event time, and the last action, outcome and actor. Filters by cell and facility. Ordered by last event time descending, then subject.
+      x-permission: m34:search
+      parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}]
+      responses:
+        '200':
+          description: A page of audited subjects.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [subject_ref, events, first_at, last_at, last_action, last_outcome, last_actor]
+                  properties:
+                    subject_ref: {type: string, format: uuid}
+                    events: {type: integer, minimum: 1}
+                    first_at: {type: string, format: date-time}
+                    last_at: {type: string, format: date-time}
+                    last_action: {type: string}
+                    last_outcome: {type: string}
+                    last_actor: {type: string, format: uuid}
+                    last_source_id: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/audit/subjects/{id}/provenance:
     get:
       operationId: listSubjectProvenance

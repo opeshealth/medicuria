@@ -66,10 +66,12 @@ public final class M14CaseRecordsService {
    return Map.of("incidentId",id.toString(),"caseId",caseId.toString(),"kind",kind);
   });
  }
- public Map<String,Object> incidentRegister(Actor a,Integer limit){
-  a.require("m14:read");int n=M14CssdRules.limit(limit);
-  return store.scoped(a,()->Map.of("items",rows("SELECT "+INCIDENT_COLS+CASE_COLS+" FROM "+S+"m14_case_incidents i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.reported_at DESC,i.incident_id LIMIT ?",
-   a.cell(),a.facility(),n),"kinds",kinds(a)));
+ public Map<String,Object> incidentRegister(Actor a,Integer limit){return incidentRegister(a,limit,null);}
+ /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
+ public Map<String,Object> incidentRegister(Actor a,Integer limit,Integer offset){
+  a.require("m14:read");int n=M14CssdRules.limit(limit);int o=M14CssdRules.offset(offset);
+  return store.scoped(a,()->Map.of("items",rows("SELECT "+INCIDENT_COLS+CASE_COLS+" FROM "+S+"m14_case_incidents i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.reported_at DESC,i.incident_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),n,o),"kinds",kinds(a)));
  }
 
  // ---------------------------------------------------------------- implants
@@ -98,9 +100,50 @@ public final class M14CaseRecordsService {
    return out;
   });
  }
- public Map<String,Object> implantRegister(Actor a,Integer limit){
-  a.require("m14:read");int n=M14CssdRules.limit(limit);
-  return store.scoped(a,()->Map.of("items",rows("SELECT "+IMPLANT_COLS+CASE_COLS+" FROM "+S+"m14_case_implants i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.recorded_at DESC,i.implant_id LIMIT ?",
-   a.cell(),a.facility(),n)));
+ public Map<String,Object> implantRegister(Actor a,Integer limit){return implantRegister(a,limit,null);}
+ /** offset pages past the first page (0..1 000 000, invalid_offset otherwise). */
+ public Map<String,Object> implantRegister(Actor a,Integer limit,Integer offset){
+  a.require("m14:read");int n=M14CssdRules.limit(limit);int o=M14CssdRules.offset(offset);
+  return store.scoped(a,()->Map.of("items",rows("SELECT "+IMPLANT_COLS+CASE_COLS+" FROM "+S+"m14_case_implants i"+REGISTER_JOIN+" WHERE i.cell_id=? AND i.facility_id=? ORDER BY i.recorded_at DESC,i.implant_id LIMIT ? OFFSET ?",
+   a.cell(),a.facility(),n,o)));
  }
+
+ // ---------------------------------------------------------------- times (V1069, drawing card "Times", form "Record times")
+ private static final String TIMES_COLS="t.times_id AS \"timesId\",t.anaesthesia_start AS \"anaesthesiaStart\",t.incision,t.closure,t.anaesthesia_end AS \"anaesthesiaEnd\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\"";
+ public Map<String,Object> caseTimes(Actor a,UUID caseId){
+  a.require("m14:read");
+  return store.scoped(a,()->{
+   theatre.lockCase(a,caseId,false);
+   var all=rows("SELECT "+TIMES_COLS+" FROM "+S+"m14_case_times t WHERE t.cell_id=? AND t.facility_id=? AND t.case_id=? ORDER BY t.recorded_at DESC,t.times_id LIMIT 50",a.cell(),a.facility(),caseId);
+   var m=new LinkedHashMap<String,Object>();m.put("current",all.isEmpty()?null:all.get(0));m.put("history",all);
+   return m;
+  });
+ }
+ /** Parses an ISO instant, or null when absent; invalid_&lt;field&gt; otherwise. */
+ static java.time.Instant instant(Object v,String field,boolean required){
+  if(v==null||(v instanceof String x&&x.isBlank())){if(required)throw new WorkflowViolation("invalid_"+field);return null;}
+  try{return java.time.Instant.parse(v.toString());}catch(RuntimeException e){throw new WorkflowViolation("invalid_"+field);}
+ }
+ /** Anaesthesia start, incision, closure and anaesthesia end must follow each other (absent ones are skipped). */
+ static void requireInOrder(java.time.Instant...times){
+  java.time.Instant last=null;
+  for(var t:times){if(t==null)continue;if(last!=null&&t.isBefore(last))throw new WorkflowViolation("m14_times_out_of_order");last=t;}
+ }
+ public Map<String,Object> recordTimes(Actor a,UUID caseId,Map<String,Object> b){
+  a.require("m14:anaesthesia");
+  var start=instant(b.get("anaesthesiaStart"),"anaesthesia_start",true);var cut=instant(b.get("incision"),"incision",false);
+  var close=instant(b.get("closure"),"closure",false);var end=instant(b.get("anaesthesiaEnd"),"anaesthesia_end",false);
+  requireInOrder(start,cut,close,end);
+  var req=new TreeMap<String,Object>(Map.of("case",caseId.toString(),"start",start.toString(),"cut",String.valueOf(cut),"close",String.valueOf(close),"end",String.valueOf(end)));
+  UUID id=UUID.randomUUID();
+  return theatre.cmd(a,b.get("commandId"),"CASE_TIMES",req,()->{
+   var c=theatre.lockCase(a,caseId,true);
+   if(!Set.of("IN_PROCEDURE","RECOVERY","COMPLETED").contains(c.get("state")))throw new WorkflowViolation("m14_times_wrong_case_state");
+   jdbc.update("INSERT INTO "+S+"m14_case_times(cell_id,facility_id,times_id,case_id,anaesthesia_start,incision,closure,anaesthesia_end,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,caseId,ts(start),ts(cut),ts(close),ts(end),a.actor());
+   theatre.audit(a,b.get("commandId"),caseId,"times:"+id,"CASE_TIMES_RECORDED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),req);
+   return Map.of("timesId",id.toString(),"caseId",caseId.toString());
+  });
+ }
+ private static java.sql.Timestamp ts(java.time.Instant i){return i==null?null:java.sql.Timestamp.from(i);}
 }

@@ -1,10 +1,10 @@
 "use client";
 /** Staff pay files (11-payroll.html): the list with gross and net, and one person's pay file. Read from the staff register and the payroll runs. */
-import {DoorOpen,Eye,FileBadge,IdCard,Layers,Plus,Users,CircleUser,Printer} from "lucide-react";
+import {Check,DoorOpen,Eye,FileBadge,IdCard,Layers,Plus,Users,CircleUser,Printer,X} from "lucide-react";
 import Link from "next/link";
 import {useState} from "react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
-import {showMoney} from "../../../lib/hr/client";
+import {call,showMoney} from "../../../lib/hr/client";
 import {enumLabel} from "../../../lib/hr/i18n";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwEmpty,DwKv,DwPill,DwWho} from "../dw/Dw";
@@ -15,6 +15,7 @@ import {NcForm,type NcKind} from "./forms";
 import {useRunLines} from "./hooks";
 import {Acts,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
 import {payHref} from "./routes";
+import {certDoc} from "./printouts";
 
 type Contract={id:string;contractVersion:number;employerCode:string;countryCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo?:string|null;status:string};
 type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
@@ -60,6 +61,15 @@ export function StaffRecord({id}:{id:string}){
  const lines=useRunLines(id,6);
  const prev=usePreview(lang);
  const [form,setForm]=useState<NcKind|null>(null);
+ // V737: approved grades for "Change grade or step"; the proposal is approved by another person (never the proposer or the person)
+ const grades=useApi<Page<{id:string;code:string;nameEn:string;nameFr:string}>>(form==="stepChange"?"pay-grades":null,{status:"APPROVED",size:100},[form]);
+ const gradeOptions=(grades.data?.items??[]).map(g=>[g.id,`${g.code} · ${lang==="fr"?g.nameFr:g.nameEn}`] as [string,string]);
+ const proposeGrade=async(v:Record<string,string>)=>{const r=await call("POST",`staff/${id}/grade-assignments`,{body:{gradeId:v.grade,step:Number(v.step)}});
+  if(r.ok){setForm(null);assign.reload();return null;}return r.code;};
+ // the open grade proposal, decided by a second person (never the proposer or the person; refused by the service otherwise)
+ const assign=useApi<{proposed:{id:string;version:number;gradeCode:string;step:number}|null}>(`staff/${id}/grade-assignments`,undefined,[]);
+ const open=assign.data?.proposed??null;
+ const decideGrade=async(approve:boolean)=>{if(!open)return;const r=await call("POST",`grade-assignments/${open.id}/decision`,{body:{expectedVersion:open.version,approve,note:approve?undefined:(lang==="fr"?"Refusé à la revue de paie":"Refused at pay review")}});if(r.ok)assign.reload();};
  if(s.phase==="loading"&&!s.data)return <Loading/>;
  if(s.phase==="failed"&&s.failure&&!s.data)return <Failed failure={s.failure} onRetry={s.reload}/>;
  const d=s.data;
@@ -76,9 +86,13 @@ export function StaffRecord({id}:{id:string}){
   <Crumb label={t("staff.title")} href={payHref("staff")} id={d.staffNumber}/>
   <PayHead title={name} sub={`${d.positionTitle} · ${d.departmentCode}`} icon={CircleUser} acts={<>
    <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.contractManage} onClick={()=>setForm("stepChange")}/>
+   {open&&<PayBtn kind="p" label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>}
+   {open&&<PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/>}
    <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.contractManage} onClick={()=>setForm("allowanceGive")}/>
    <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.contractManage} onClick={()=>setForm("finalSettle")}/>
-   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={t("nc.certificate")}/></>}/>
+   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={lines.items.some(x=>paid(x.run))?null:t("staff.noRun")}
+    onClick={()=>prev.open(certDoc(lang,{name,number:d.staffNumber,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
+     lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/></>}/>
   <div className="stack"><div>
    <DwCard title={t("staff.calc")}>
     {lines.phase==="loading"&&!latest?<Loading/>:lines.phase==="failed"&&lines.failure?<Failed failure={lines.failure} onRetry={lines.reload}/>:!latest?<DwEmpty>{t("staff.noRun")}</DwEmpty>:<>
@@ -110,7 +124,7 @@ export function StaffRecord({id}:{id:string}){
    <DwCard title={t("advances.title")}><NotConnected reason={t("nc.advances")}/></DwCard>
    <DwCard title={t("c.history")}><Timeline empty={t("run.nothingRecorded")} items={[...(d.history??[])].reverse().map(h=>({what:h.toStatus?`${h.action} → ${enumLabel(lang,"staff",h.toStatus)}`:h.action,when:fmtTime(lang,h.occurredAt),by:who(h.actorId)}))}/></DwCard>
   </div></div>
-  {form&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)}/>}
+  {form&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)} gradeOptions={form==="stepChange"?gradeOptions:undefined} onSend={form==="stepChange"?proposeGrade:undefined}/>}
   {prev.node}
  </>;
 }

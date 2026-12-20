@@ -1,6 +1,8 @@
 package org.medicuria.boot;
 
 import com.sun.net.httpserver.HttpHandler;
+import jakarta.servlet.Servlet;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -9,6 +11,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Hands every request to the one existing {@code HttpHandler} (the router), exactly as the JDK server's single "/" context does. Mapped to "/*", so nothing else
@@ -24,26 +27,44 @@ public final class LegacyHandlerServlet extends HttpServlet {
   * The two things the adapter needs that the servlet API cannot do. The host puts one on every request under {@link #CONNECTION}
   * (see {@link ClinicalCoreApplication}).
   */
- public interface Connection {
+ public interface Connection extends org.medicuria.http.ClinicalExchange.Connection {
   /** Sends this Content-Type value exactly as the handler wrote it. Through the servlet API the container rewrites it ("; charset" loses its space). */
-  void contentType(String value);
+  @Override void contentType(String value);
   /**
    * Closes the connection and sends nothing more, not even an error page. The JDK server does this when a handler fails before answering or leaves
    * its answer incomplete.
    */
-  void drop();
+  @Override void drop();
  }
- /** Request attribute holding the {@link Connection} of the request. */
- public static final String CONNECTION="org.medicuria.boot.connection";
+ /** Request attribute holding the {@link Connection} of the request. Shared with the endpoints served by Spring MVC. */
+ public static final String CONNECTION=org.medicuria.http.ClinicalExchange.CONNECTION;
  private static final System.Logger LOG=System.getLogger("org.medicuria.boot");
  private final transient HttpHandler handler;
+ private final transient Predicate<String> mvcOwns;
+ private final transient Servlet mvc;
 
- public LegacyHandlerServlet(HttpHandler handler){this.handler=Objects.requireNonNull(handler);}
+ public LegacyHandlerServlet(HttpHandler handler){this(handler,path->false,null);}
+ /**
+  * @param mvcOwns true for a raw request path served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19); such a request is handed to {@code mvc}
+  * @param mvc the Spring MVC dispatcher, or null when nothing has been ported
+  */
+ public LegacyHandlerServlet(HttpHandler handler,Predicate<String> mvcOwns,Servlet mvc){
+  this.handler=Objects.requireNonNull(handler);this.mvcOwns=Objects.requireNonNull(mvcOwns);this.mvc=mvc;
+ }
 
  @Override protected void service(HttpServletRequest request,HttpServletResponse response)throws IOException{
   URI uri=requestTarget(request);
   if(uri==null){refuseTarget(response);return;}
   Connection connection=request.getAttribute(CONNECTION) instanceof Connection held?held:null;
+  if(mvc!=null&&uri.getRawPath()!=null&&mvcOwns.test(uri.getRawPath())){
+   // Ported endpoint: Spring MVC answers it, with the same rules (org.medicuria.http.ClinicalExchange).
+   try{mvc.service(request,response);}
+   catch(ServletException|RuntimeException e){
+    LOG.log(System.Logger.Level.WARNING,"clinical MVC dispatch failed without answering: {0}",e.getClass().getName());
+    if(connection!=null)connection.drop();
+   }
+   return;
+  }
   ServletHttpExchange exchange=new ServletHttpExchange(request,response,uri,connection);
   try{handler.handle(exchange);}
   // The handlers answer their own failures (503). What still escapes is a broken connection or a defect; neither message is logged, it could carry request data.

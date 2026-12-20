@@ -11,7 +11,7 @@ type Words={
  helpSub:string;commonTasks:string;
  loading:string;offline:string;offlineNote:string;signedOut:string;signedOutNote:string;denied:string;deniedNote:string;failed:string;failedNote:string;retry:string;backToWork:string;
  notConnected:string;notConnectedWhy:string;notConnectedStep:string;notConnectedList:string;notConnectedCreate:string;notRead:string;someNotRead:(n:number)=>string;
- fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;saved:string;refused:string;done:string;
+ fillIn:string;fillNumber:string;fillDate:string;fillTime:string;tickConfirm:string;secondPerson:string;recordOnly:string;recordOnlyWhy:string;saved:string;refused:string;done:string;
  required:string;optional:string;chooseOne:string;sending:string;
  showing:(a:number,b:number)=>string;records:(n:number)=>string;
  printPreviewTitle:string;paperList:string;
@@ -37,7 +37,7 @@ const EN:Words={
  notConnected:"Not connected",notConnectedWhy:"Why: ",notConnectedStep:"Not connected: this step is not sent to a service yet, so it cannot be saved here.",
  notConnectedList:"Not connected: no list is read for this page yet, so none is shown.",notConnectedCreate:"Not connected: nothing is saved from this form yet.",
  notRead:"Not read",someNotRead:n=>n===1?"1 list could not be read, so it is not counted.":n+" lists could not be read, so they are not counted.",
- fillIn:"Fill in: ",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
+ fillIn:"Fill in: ",recordOnly:"Record only — not carried out by the system",recordOnlyWhy:"Record only — not carried out by the system. This step is written in the record’s history with who, when and why; the system does not perform it. Carry it out by the hospital’s own procedure.",fillNumber:"Zero or more: ",fillDate:"Give a date: ",fillTime:"Give a time (hh:mm): ",tickConfirm:"Tick the confirmation.",secondPerson:"A second person decides this: the service refuses your own request.",
  saved:"Saved",refused:"The action was refused. Check the details, then try again.",done:"Done.",
  required:"required",optional:"optional",chooseOne:"—",sending:"Sending…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 record":n+" records",
@@ -65,7 +65,7 @@ const FR:Words={
  notConnected:"Non connecté",notConnectedWhy:"Pourquoi : ",notConnectedStep:"Non connecté : cette étape n’est pas encore envoyée à un service, elle ne peut donc pas être enregistrée ici.",
  notConnectedList:"Non connecté : aucune liste n’est encore lue pour cette page, donc aucune n’est affichée.",notConnectedCreate:"Non connecté : rien n’est enregistré à partir de ce formulaire pour le moment.",
  notRead:"Non lu",someNotRead:n=>n===1?"1 liste n’a pas pu être lue ; elle n’est pas comptée.":n+" listes n’ont pas pu être lues ; elles ne sont pas comptées.",
- fillIn:"Renseignez : ",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
+ fillIn:"Renseignez : ",recordOnly:"Enregistrement seulement — non exécuté par le système",recordOnlyWhy:"Enregistrement seulement — non exécuté par le système. Cette étape est inscrite dans l’historique avec qui, quand et pourquoi ; le système ne l’exécute pas. Réalisez-la selon la procédure de l’hôpital.",fillNumber:"Zéro ou plus : ",fillDate:"Indiquez une date : ",fillTime:"Indiquez une heure (hh:mm) : ",tickConfirm:"Cochez la confirmation.",secondPerson:"Une seconde personne décide : le service refuse votre propre demande.",
  saved:"Enregistré",refused:"L’action a été refusée. Vérifiez les informations, puis réessayez.",done:"Terminé.",
  required:"obligatoire",optional:"facultatif",chooseOne:"—",sending:"Envoi…",
  showing:(a,b)=>a+" / "+b,records:n=>n===1?"1 enregistrement":n+" enregistrements",

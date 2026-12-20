@@ -1,0 +1,137 @@
+[
+ {
+  "id": "lh-seal",
+  "kind": "part",
+  "drawn": "Hospital seal (uploaded or generated, blue + white)",
+  "screen": "apps/web/components/print/letterhead-model.ts:64",
+  "status": "built",
+  "backend": "M31 print-branding sealBase64; M29 profile",
+  "note": "Setting, never hardcoded; generated seal from hospital name/city when none uploaded."
+ },
+ {
+  "id": "lh-name",
+  "kind": "part",
+  "drawn": "Hospital name, English and French",
+  "screen": "apps/web/components/print/letterhead-model.ts:58",
+  "status": "built",
+  "backend": "M29 hospital profile / M31 print-branding nameEn/nameFr",
+  "note": "Setting."
+ },
+ {
+  "id": "lh-logo",
+  "kind": "part",
+  "drawn": "Hospital logo",
+  "screen": "apps/web/components/print/letterhead-model.ts:62",
+  "status": "built",
+  "backend": "M29 logoBase64",
+  "note": ""
+ },
+ {
+  "id": "lh-address",
+  "kind": "part",
+  "drawn": "Address with pin icon",
+  "screen": "apps/web/components/print/letterhead-model.ts:65",
+  "status": "built",
+  "backend": "M29 address / branding.address",
+  "note": "Setting."
+ },
+ {
+  "id": "lh-contact",
+  "kind": "part",
+  "drawn": "Telephone, email, opening hours with icons",
+  "screen": "apps/web/components/print/letterhead-model.ts:65",
+  "status": "built",
+  "backend": "M29 profile",
+  "note": ""
+ },
+ {
+  "id": "lh-ids",
+  "kind": "part",
+  "drawn": "Tax number, authorisation (licence) number",
+  "screen": "apps/web/components/print/letterhead-model.ts:66",
+  "status": "built",
+  "backend": "M29 profile",
+  "note": ""
+ },
+ {
+  "id": "lh-confidentiality",
+  "kind": "part",
+  "drawn": "Confidentiality line",
+  "screen": "apps/web/components/print/letterhead-model.ts:66",
+  "status": "built",
+  "backend": "M29 confidentialityLine",
+  "note": ""
+ },
+ {
+  "id": "lh-watermark",
+  "kind": "part",
+  "drawn": "Seal watermark behind paper",
+  "screen": "apps/web/components/print/Letterhead.tsx:34",
+  "status": "built",
+  "backend": "M29 sealWatermark setting",
+  "note": ""
+ },
+ {
+  "id": "lh-title",
+  "kind": "part",
+  "drawn": "Document title block with reference/date meta",
+  "screen": "apps/web/components/print/Letterhead.tsx:38",
+  "status": "built",
+  "backend": "caller",
+  "note": ""
+ },
+ {
+  "id": "lh-patient",
+  "kind": "part",
+  "drawn": "Patient identity block",
+  "screen": "apps/web/components/print/Letterhead.tsx:41",
+  "status": "built",
+  "backend": "caller",
+  "note": ""
+ },
+ {
+  "id": "lh-signs",
+  "kind": "part",
+  "drawn": "Signature lines",
+  "screen": "apps/web/components/print/Letterhead.tsx:42",
+  "status": "built",
+  "backend": "caller",
+  "note": ""
+ },
+ {
+  "id": "lh-footer",
+  "kind": "part",
+  "drawn": "Footer: printed at, printed by, footer text, Medicuria",
+  "screen": "apps/web/components/print/Letterhead.tsx:43",
+  "status": "built",
+  "backend": "branding footerEn/footerFr",
+  "note": ""
+ },
+ {
+  "id": "lh-copy-number",
+  "kind": "part",
+  "drawn": "Copy number on every print",
+  "screen": "apps/web/components/print/letterhead-model.ts:143",
+  "status": "partial",
+  "backend": "POST /api/v1/operations/M31/print-releases (V960, any document) and M31 documents/{id}/print-releases",
+  "note": "Copy numbers through M31 print-releases: printWithRelease (9 lettered print buttons), printFrameWithRelease stamps the copy number and QR into frame/window documents (register preview, clinical documents, nursing sheets, consultation documents, office documents), and PageLetterhead wraps window.print() so page print buttons record a release. Ctrl+P cannot wait for the service and still shows Not connected; blank samples get no number by design. Not yet proven in a signed-in browser."
+ },
+ {
+  "id": "lh-verification",
+  "kind": "part",
+  "drawn": "QR / verification code, 'Scan to verify'",
+  "screen": "apps/web/components/print/letterhead-model.ts (qrDataUrl, footNode verifyUrl); apps/web/app/verify/print/[cell]/[facility]/[code]/page.tsx",
+  "status": "built",
+  "backend": "GET /api/v1/operations/public/print-verification/{cell}/{facility}/{code} (public, no patient data)",
+  "note": "QR drawn when the caller passes verifyUrl from a recorded release."
+ },
+ {
+  "id": "lh-paper-sizes",
+  "kind": "variant",
+  "drawn": "A4, A5, 80 mm receipt",
+  "screen": "apps/web/components/print/letterhead-model.ts:1",
+  "status": "built",
+  "backend": "",
+  "note": ""
+ }
+]

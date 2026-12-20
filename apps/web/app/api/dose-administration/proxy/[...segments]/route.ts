@@ -13,7 +13,7 @@ async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<
  // The role-home worklist is the one verb without a subject: /api/dose-administration/proxy/worklist.
  if(segments.length===1&&segments[0]==="worklist"&&method==="GET")return handleDoseAdministrationRequest(request,"worklist",null,null);
  // The witness worklist and the governed pick lists also take no subject.
- if(segments.length===1&&(segments[0]==="witnessRequests"||segments[0]==="pickLists")&&method==="GET")return handleDoseAdministrationRequest(request,segments[0],null,null);
+ if(segments.length===1&&(segments[0]==="witnessRequests"||segments[0]==="pickLists"||segments[0]==="countersignQueue"||segments[0]==="daySummary")&&method==="GET")return handleDoseAdministrationRequest(request,segments[0],null,null);
  if(segments.length!==2)return fail(404,"not_found");
  let body:string|null=null;
  if(method==="POST"){

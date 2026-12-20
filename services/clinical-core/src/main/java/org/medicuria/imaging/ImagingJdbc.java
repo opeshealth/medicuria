@@ -42,12 +42,19 @@ public final class ImagingJdbc {
  /** V509 vetting decision: ACCEPT with a protocol (priority/contrast may be corrected), or RETURN to the doctor with a reason. */
  public record VetInput(String decision,String protocol,String priority,Boolean contrastRequired,String reasonCode){}
  /** V509 arrival and identity check at the department door. */
- public record CheckInInput(boolean nameConfirmed,boolean dobConfirmed,boolean examConfirmed,String preparation){}
+ public record CheckInInput(boolean nameConfirmed,boolean dobConfirmed,boolean examConfirmed,String preparation,String paymentReceiptRef){
+  public CheckInInput(boolean nameConfirmed,boolean dobConfirmed,boolean examConfirmed,String preparation){this(nameConfirmed,dobConfirmed,examConfirmed,preparation,null);}
+ }
+ static final java.util.regex.Pattern RECEIPT=java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9 ./_-]{0,63}");
  /** V509 release of a verified result: to the ordering doctor, optionally onward to the patient or a representative. */
  public record ReleaseInput(String releasedToCode,String collectorName,boolean identityChecked){}
  /** V509 imaging settings in force (imaging_settings, V509). Defaults are the facility catalogue: 30 minutes, no escalation role, vetting off. */
- public record ImagingSettings(long version,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,UUID changedBy,Instant changedAt,String reasonCode){
-  public static final ImagingSettings DEFAULT=new ImagingSettings(0,30,null,false,null,null,null);
+ public record ImagingSettings(long version,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,UUID changedBy,Instant changedAt,String reasonCode,WorkflowRules rules){
+  public static final ImagingSettings DEFAULT=new ImagingSettings(0,30,null,false,null,null,null,WorkflowRules.DEFAULT);
+ }
+ /** V870: the four drawn workflow rules (registers/facility-settings.d/imaging-workflow.json), defaults from that catalogue. */
+ public record WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports){
+  public static final WorkflowRules DEFAULT=new WorkflowRules(true,false,false,true);
  }
  static final Set<String> ATTEMPT_METHODS=Set.of("PHONE","PAGER","IN_PERSON","SECURE_MESSAGE");
  static final Set<String> ATTEMPT_OUTCOMES=Set.of("REACHED","NO_ANSWER","LEFT_MESSAGE","WRONG_CONTACT");
@@ -331,7 +338,8 @@ public final class ImagingJdbc {
    if(seen(c,a,command,"SCREENING_REVIEWED",requestId)!=null)return new Result(requestId,true);
    liveRequest(r);
    if(!"PENDING_REVIEW".equals(r.screening()))throw new ImagingRefusal("illegal_state");
-   if(a.actorId().equals(r.requesterId()))throw new ImagingRefusal("separation_of_duties");
+   // V870/V871 setting (default on): a risky screening is reviewed by someone other than the requester; the V871 guard checks it again.
+   if(a.actorId().equals(r.requesterId())&&settingsCurrent(c).rules().riskyScreeningSecondPerson())throw new ImagingRefusal("separation_of_duties");
    exec(c,"INSERT INTO imaging_screening_reviews (tenant_id,facility_id,review_id,command_id,request_id,reviewer_id,decision,reason_code,reviewed_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,requestId,a.actorId(),decision,reasonCode,now,ref);
    String state="APPROVED".equals(decision)?"REVIEW_APPROVED":"REVIEW_DECLINED";
@@ -473,6 +481,10 @@ public final class ImagingJdbc {
    }
    liveRequest(r);
    if(!Set.of("ACQUIRED","REPORTED","VERIFIED").contains(r.lifecycle()))throw new ImagingRefusal("illegal_state");
+   // V870 setting "Sonographer writes preliminary echography reports" (default on): when off, an ultrasound report is drafted only by a
+   // reporting radiologist (imaging:verify). A capability rule, so Java only; verification by a second person is unchanged.
+   if("US".equals(r.modality())&&!a.capabilities().contains("imaging:verify")&&!settingsCurrent(c).rules().sonographerPreliminaryReports())
+    throw new ImagingRefusal("permission_denied");
    var tpl=one(c,"SELECT config_id FROM imaging_config_items WHERE config_kind='REPORT_TEMPLATE' AND config_key=? AND status='ACTIVE'",r.modality());
    if(tpl==null)throw new ImagingRefusal("report_template_not_configured");
    var next=one(c,"SELECT COALESCE(max(version_no),0)+1 AS n FROM imaging_report_versions WHERE request_id=?",requestId);
@@ -749,10 +761,12 @@ public final class ImagingJdbc {
    throw new ImagingRefusal("invalid_settings");
  }
  private static ImagingSettings settingsCurrent(Connection c)throws SQLException{
-  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code FROM imaging_settings ORDER BY version DESC LIMIT 1");
+  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports FROM imaging_settings ORDER BY version DESC LIMIT 1");
   if(r==null)return ImagingSettings.DEFAULT;
   return new ImagingSettings(((Number)r.get("version")).longValue(),((Number)r.get("ackMinutes")).intValue(),str(r.get("escalateToRoleCode")),
-   Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")));
+   Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")),
+   new WorkflowRules(Boolean.TRUE.equals(r.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(r.get("onlyOrderingDoctorAcknowledges")),
+    Boolean.TRUE.equals(r.get("paymentBeforeScan")),Boolean.TRUE.equals(r.get("sonographerPreliminaryReports"))));
  }
  public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
   need(a,"imaging:read");
@@ -763,24 +777,36 @@ public final class ImagingJdbc {
    out.put("vettingRequired",s.vettingRequired());out.put("changedBy",s.changedBy()==null?null:s.changedBy().toString());
    out.put("changedAt",s.changedAt()==null?null:s.changedAt().toString());out.put("reasonCode",s.reasonCode());
    out.put("imagingWalkIn",org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn());
+   WorkflowRules w=s.rules();
+   out.put("riskyScreeningSecondPerson",w.riskyScreeningSecondPerson());out.put("onlyOrderingDoctorAcknowledges",w.onlyOrderingDoctorAcknowledges());
+   out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());
    return out;
   });
  }
  /** Stores one new settings version. The same command with the same values is a replay; with other values it is command_id_reused. */
  public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,Instant now){
+  return changeImagingSettings(a,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,null,now);
+ }
+ /** As above with the V870 workflow rules; null rules keep the rules in force (an older client never resets them). */
+ public Map<String,Object> changeImagingSettings(TrustedAccessContext a,UUID command,int ackMinutes,String escalateToRoleCode,boolean vettingRequired,String reasonCode,WorkflowRules rulesIn,Instant now){
   need(a,"imaging:config-approve");validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
   return tx((c,ref)->{
+   final WorkflowRules rules=rulesIn!=null?rulesIn:settingsCurrent(c).rules();
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
-   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required FROM imaging_settings WHERE command_id=?",command);
+   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports FROM imaging_settings WHERE command_id=?",command);
    if(done!=null){
-    if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired")))
+    if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired"))
+     ||(rulesIn!=null&&!rulesIn.equals(new WorkflowRules(Boolean.TRUE.equals(done.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(done.get("onlyOrderingDoctorAcknowledges")),
+       Boolean.TRUE.equals(done.get("paymentBeforeScan")),Boolean.TRUE.equals(done.get("sonographerPreliminaryReports"))))))
      throw new ImagingRefusal("command_id_reused");
     return m("version",done.get("version"),"replayed",true);
    }
    var next=one(c,"SELECT COALESCE(max(version),0)+1 AS v FROM imaging_settings");
    long v=((Number)next.get("v")).longValue();
-   exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now);
+   exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at,"
+     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now,
+    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports());
    audit(c,a,null,"m12.settings.change",command,ref);
    return m("version",v,"replayed",false);
   });
@@ -832,6 +858,7 @@ public final class ImagingJdbc {
  /** The alerts of one request as the detail and the critical list show them, attempts grouped per alert. */
  private List<Map<String,Object>> alertRows(Connection c,List<Map<String,Object>> alerts,TrustedAccessContext a)throws SQLException{
   if(alerts.isEmpty())return alerts;
+  boolean onlyDoctor=settingsCurrent(c).rules().onlyOrderingDoctorAcknowledges();
   Object[] ids=alerts.stream().map(r->uid(r.get("alertId"))).toArray();
   var attempts=rows(c,"SELECT attempt_id,alert_id,method_code,outcome_code,attempted_by,attempted_at,reached_staff_id FROM imaging_critical_attempts WHERE alert_id=ANY(?) ORDER BY attempted_at,attempt_id",c.createArrayOf("uuid",ids));
   Map<String,List<Map<String,Object>>> byAlert=new LinkedHashMap<>();
@@ -840,7 +867,7 @@ public final class ImagingJdbc {
    boolean escalated=r.get("escalatedAt")!=null;
    r.put("escalateToRole",str(r.get("escalateToRoleCode"))==null?"":str(r.get("escalateToRoleCode")));
    r.put("recipientIsMe",a.actorId().equals(uid(r.get("recipientId"))));
-   r.put("canAcknowledge",alertCanAcknowledge(a,uid(r.get("recipientId")),escalated));
+   r.put("canAcknowledge",alertCanAcknowledge(a,uid(r.get("recipientId")),escalated)&&(!onlyDoctor||a.actorId().equals(uid(r.get("recipientId")))));
    r.put("attempts",byAlert.getOrDefault(str(r.get("alertId")),List.of()));
   }
   return alerts;
@@ -878,6 +905,8 @@ public final class ImagingJdbc {
    if(!alertVisible(a,uid(al.get("patientId")),uid(al.get("recipientId")),escalated))throw new ImagingRefusal("not_found");
    if(!"OPEN".equals(al.get("status")))throw new ImagingRefusal("alert_closed");
    if(!alertCanAcknowledge(a,uid(al.get("recipientId")),escalated))throw new ImagingRefusal("not_recipient");
+   // V870 setting: when on, only the ordering doctor (the recipient) acknowledges, even after escalation. The V870 trigger checks it again.
+   if(settingsCurrent(c).rules().onlyOrderingDoctorAcknowledges()&&!a.actorId().equals(uid(al.get("recipientId"))))throw new ImagingRefusal("not_recipient");
    if(expectedVersion!=((Number)al.get("version")).intValue())throw new ImagingRefusal("stale_version");
    if(exec(c,"UPDATE imaging_critical_alerts SET status='ACKNOWLEDGED',version=?,acknowledged_by=?,acknowledged_at=?,read_back_confirmed=true,ack_note=? WHERE alert_id=? AND status='OPEN' AND version=?",
      expectedVersion+1,a.actorId(),java.sql.Timestamp.from(now),note,alertId,expectedVersion)!=1)throw new ImagingRefusal("alert_closed");
@@ -956,7 +985,8 @@ public final class ImagingJdbc {
  /** Arrival and identity check at the door: the patient states their full name, date of birth or age matches, examination and side confirmed. */
  public Result checkIn(TrustedAccessContext a,UUID command,UUID requestId,Integer expectedVersion,CheckInInput in,Instant now){
   need(a,"imaging:schedule");
-  if(in==null||!in.nameConfirmed()||!in.dobConfirmed()||!in.examConfirmed()||!PREPARATIONS.contains(in.preparation()))throw new ImagingRefusal("invalid_check_in");
+  if(in==null||!in.nameConfirmed()||!in.dobConfirmed()||!in.examConfirmed()||!PREPARATIONS.contains(in.preparation())
+   ||(in.paymentReceiptRef()!=null&&!RECEIPT.matcher(in.paymentReceiptRef()).matches()))throw new ImagingRefusal("invalid_check_in");
   return tx((c,ref)->{
    Req r=lockRequest(c,requestId);
    if(seen(c,a,command,"ARRIVED",requestId)!=null)return new Result(requestId,true);
@@ -964,9 +994,14 @@ public final class ImagingJdbc {
    if(r.arrived())throw new ImagingRefusal("already_arrived");
     if(r.noShow())throw new ImagingRefusal("illegal_state");
    if(!"SCHEDULED".equals(r.lifecycle())&&!("REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())))throw new ImagingRefusal("illegal_state");
+   // V870/V871 setting: payment before the scan, never for an emergency (STAT). The V871 trigger checks it again.
+   if(in.paymentReceiptRef()==null&&settingsCurrent(c).rules().paymentBeforeScan()){
+    var pr=one(c,"SELECT priority FROM imaging_requests WHERE request_id=?",requestId);
+    if(pr!=null&&!"STAT".equals(pr.get("priority")))throw new ImagingRefusal("payment_required");
+   }
    String checks=ImagingJson.render(m("nameConfirmed",true,"dobConfirmed",true,"examConfirmed",true));
-   if(exec(c,"UPDATE imaging_requests SET arrived_at=?,arrived_by=?,identity_checks=?::jsonb,preparation_code=?,version=?,updated_at=? WHERE request_id=? AND version=?",
-     java.sql.Timestamp.from(now),a.actorId(),checks,in.preparation(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
+   if(exec(c,"UPDATE imaging_requests SET arrived_at=?,arrived_by=?,identity_checks=?::jsonb,preparation_code=?,payment_receipt_ref=COALESCE(payment_receipt_ref,?),version=?,updated_at=? WHERE request_id=? AND version=?",
+     java.sql.Timestamp.from(now),a.actorId(),checks,in.preparation(),in.paymentReceiptRef(),r.version()+1,java.sql.Timestamp.from(now),requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
    event(c,a,ref,requestId,command,"ARRIVED",now,m("preparation",in.preparation()));
    outbox(c,a,ref,requestId,r.version()+1,"imaging.arrived",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString()));
    return new Result(requestId,false);

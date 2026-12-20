@@ -337,6 +337,20 @@ public class AuditStore{
     "validUntil",((Timestamp)x.get("expires_at")).toInstant().toString());
   });
  }
+ /** Every audited record of the facility, one row per subject, newest change first (cross-record history list). */
+ public List<Map<String,Object>> provenanceSubjects(Actor actor,int limit,int offset){
+  actor.require("m34:search");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  return scoped(actor,()->jdbc.queryForList("SELECT s.subject_ref,s.events,s.first_at,s.last_at,l.action AS last_action,"+
+   "l.outcome AS last_outcome,l.source_actor AS last_actor,l.source_id AS last_source_id FROM ("+
+   "SELECT subject_ref,count(*) AS events,min(occurred_at) AS first_at,max(occurred_at) AS last_at FROM medicuria_audit.evidence_events "+
+   "WHERE cell_id=? AND facility_id=? AND subject_ref IS NOT NULL GROUP BY subject_ref) s "+
+   "CROSS JOIN LATERAL (SELECT action,outcome,source_actor,source_id FROM medicuria_audit.evidence_events e "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.subject_ref=s.subject_ref ORDER BY occurred_at DESC,id DESC LIMIT 1) l "+
+   "ORDER BY s.last_at DESC,s.subject_ref LIMIT ? OFFSET ?",
+   actor.cell(),actor.facility(),actor.cell(),actor.facility(),limit,offset));
+ }
  public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit){return provenance(actor,subjectRef,limit,0);}
  public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit,int offset){
   actor.require("m34:search");

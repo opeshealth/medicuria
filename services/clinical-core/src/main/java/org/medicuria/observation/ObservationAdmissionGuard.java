@@ -47,9 +47,13 @@ public final class ObservationAdmissionGuard {
  private final TerminologySource terminology;
  private final PolicySource policies;
  private final DeviceSourceRegistry devices;
- public ObservationAdmissionGuard(TerminologySource terminology,PolicySource policies,DeviceSourceRegistry devices){
-  this.terminology=terminology;this.policies=policies;this.devices=devices;
+ private final DeviceVerificationSource deviceRule;
+ public ObservationAdmissionGuard(TerminologySource terminology,PolicySource policies,DeviceSourceRegistry devices){this(terminology,policies,devices,null);}
+ /** @param deviceRule the facility setting "Device readings must be verified"; null: never held for it (setting not wired) */
+ public ObservationAdmissionGuard(TerminologySource terminology,PolicySource policies,DeviceSourceRegistry devices,DeviceVerificationSource deviceRule){
+  this.terminology=terminology;this.policies=policies;this.devices=devices;this.deviceRule=deviceRule;
  }
+ public static final String DEVICE_READING_UNVERIFIED="DEVICE_READING_UNVERIFIED";
  /** Captures without a governed policy remain available. Device verification still requires a registry. */
  public static ObservationAdmissionGuard unconfigured(){return new ObservationAdmissionGuard(null,null,null);}
 
@@ -59,7 +63,7 @@ public final class ObservationAdmissionGuard {
  public boolean isDeviceClaim(String operation){return DEVICE_CLAIMS.contains(operation);}
  /** True when a configured source decides this operation, so the gateway must ask it before the patient record is locked. */
  public boolean consults(String operation){
-  return CAPTURES.contains(operation)?terminology!=null||policies!=null:devices!=null&&(operation.equals("observation.attach_device")||DEVICE_CLAIMS.contains(operation));
+  return CAPTURES.contains(operation)?terminology!=null||policies!=null||deviceRule!=null:devices!=null&&(operation.equals("observation.attach_device")||DEVICE_CLAIMS.contains(operation));
  }
 
  public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now){return evaluate(tenant,facility,operation,in,now,false);}
@@ -73,6 +77,13 @@ public final class ObservationAdmissionGuard {
   Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(operation);Objects.requireNonNull(in);Objects.requireNonNull(now);
   if(operation.equals("observation.attach_device"))return devices==null?Decision.ADMIT:checkDevice(tenant,facility,in.get("device"));
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
+  // A reading that names the device it came from waits for a second person when the facility says so (V1061). A released item is that review.
+  String device=in.get("device");
+  if(!reviewedRelease&&deviceRule!=null&&device!=null&&!device.isBlank()){
+   boolean hold;
+   try{hold=deviceRule.required(tenant,facility);}catch(RuntimeException e){return Decision.reject("DEVICE_SETTING_UNAVAILABLE");}
+   if(hold)return new Decision(Outcome.QUARANTINE,DEVICE_READING_UNVERIFIED,null,null);
+  }
   String code=in.get("code"),unit=in.get("unit"),value=in.get("value"),measured=in.get("measuredAt");
   if(code==null||unit==null||value==null||measured==null)return Decision.ADMIT; // the aggregate rejects malformed inputs itself
   String reference=null,down=null;

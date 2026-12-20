@@ -4,3 +4,6 @@ ExchangePgIntegrationTest
 IndicatorsPgIntegrationTest
 UhcAdaptersPgTest
 ProgrammeStatisticsPgIntegrationTest
+DrawnStepsParityPgTest
+DrawnStepsPgTest
+RegistersPgTest

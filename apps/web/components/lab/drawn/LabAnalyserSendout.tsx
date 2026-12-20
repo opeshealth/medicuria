@@ -97,15 +97,16 @@ function Steps({lang,list,open,label}:{lang:"en"|"fr";list:Record<string,Dlg>;op
  return <div className={css.bar} role="group" aria-label={label}>{Object.entries(list).map(([k,d])=><button key={k} type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>open(k)}><Eye aria-hidden="true"/>{d.title[i]}</button>)}</div>;
 }
 
-/** One analyser result waiting for review; Review opens Verify and release (M11-S07) for its order, where the verification is recorded. */
-function AnalyserRow({r,lang,review}:{r:Row;lang:"en"|"fr";review:string}){
+/** One analyser result waiting for review; Review opens the drawn analyser-result dialog (Accept / Run again / Reject), which records the
+ * verification through POST results/{id}/verifications (VERIFIED, or RETURNED with the reason). The database refuses a verifier who entered it. */
+function AnalyserRow({r,lang,review,onReview}:{r:Row;lang:"en"|"fr";review:string;onReview:(r:Row)=>void}){
  const who=usePatientLabel(r.patientId);
  const value=str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
  return <tr>
   <td>{when(r.enteredAt)}</td><td>{str(r.sourceSystem)||"—"}</td><td><b>{str(r.accessionNo)||"—"}</b></td><td>{who||"—"}</td>
   <td>{plainCode(str(r.analyteCode),lang)}: {value||"—"}</td><td>{str(r.interpretation)&&str(r.interpretation)!=="NOT_EVALUATED"?plainCode(str(r.interpretation),lang):"—"}</td>
   <td>{lang==="fr"?"À vérifier":"To review"}</td>
-  <td><TaskLink screen="M11-S07" context={{order:str(r.orderId)}} icon={Eye}>{review}</TaskLink></td>
+  <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onReview(r)}><Eye aria-hidden="true"/>{review}</button></td>
  </tr>;
 }
 
@@ -114,18 +115,46 @@ export function AnalyserResults(){
  const [log,setLog]=useState(false),[dlg,setDlg]=useState(""),[pv,setPv]=useState<PreviewContent|null>(null);
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
+ const {post,busy}=useLab();const i=l==="fr"?1:0;
+ const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:""}),[err,setErr]=useState("");
+ const valueOf=(r:Row)=>str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
+ const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:""});};
+ const decide=async()=>{
+  if(!cur)return;
+  const why=AN_DLG.reject!.fields![0]!.options!.find(o=>o[0]===af.why);
+  if(mode!=="accept"&&mode!=="rerun"&&!why){setErr(i?"Choisissez un motif.":"Choose a reason.");return;}
+  const note=mode==="accept"?af.c.trim():mode==="rerun"?((i?"Repasser":"Run again")+(af.c.trim()?" : "+af.c.trim():"")):(why![0]+(af.c.trim()?" : "+af.c.trim():""));
+  const body:Record<string,unknown>={decision:mode==="accept"?"VERIFIED":"RETURNED",...(note?{note:note.slice(0,300)}:{})};
+  if(await post("results/"+str(cur.resultId)+"/verifications",body)){closeAn();void list.load();}
+ };
+ const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",str(r.patientId).slice(0,8),plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
  return <div className={css.page}>
+  {cur&&!mode&&<LiveDialog lang={l} title={AN_DLG.review!.title[i]+" · "+(str(cur.sourceSystem)||"—")} busy={busy} onClose={closeAn}>
+   <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceRange)||"—"}</td>
+    <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>—</td></tr></DrawnTable>
+   <div className={f.acts}>
+    <TaskLink screen="M11-S07" context={{order:str(cur.orderId)}} icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>setMode("accept")}><Check aria-hidden="true"/>{AN_DLG.review!.acts![1]![i]}</button>
+    <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("rerun")}><RefreshCw aria-hidden="true"/>{AN_DLG.review!.acts![2]![i]}</button>
+    <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("reject")}><X aria-hidden="true"/>{AN_DLG.review!.acts![3]![i]}</button>
+   </div>
+  </LiveDialog>}
+  {cur&&mode&&<LiveDialog lang={l} title={AN_DLG[mode]!.title[i]} save={AN_DLG[mode]!.save![i]} busy={busy} onSave={()=>void decide()} onClose={()=>{setMode("");setErr("");}}>
+   {mode==="reject"&&<Fld id="an-why" label={i?"Motif":"Reason"}><select id="an-why" className={f.in} value={af.why} onChange={e=>setAf({...af,why:e.target.value})}><option value="">—</option>{AN_DLG.reject!.fields![0]!.options!.map(o=><option key={o[0]} value={o[0]}>{o[i]}</option>)}</select></Fld>}
+   <Fld id="an-c" label={i?"Commentaire":"Comment"}><input id="an-c" className={f.in} maxLength={250} value={af.c} onChange={e=>setAf({...af,c:e.target.value})}/></Fld>
+   {err&&<p role="alert">{err}</p>}
+  </LiveDialog>}
   {dlg&&<StepDialog d={AN_DLG[dlg]!} lang={l} why={w.anNone} onClose={()=>setDlg("")}/>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
   {log&&<DrawnDialog lang={l} title={w.log} why={w.logNone} onClose={()=>setLog(false)}><DrawnTable label={w.log} head={w.logCols}>{null}</DrawnTable></DrawnDialog>}
-  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review}/>)}</DrawnTable>
+  <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
   {list.failed&&!list.rows?<NotConnected lang={l} title={w.anLabel} reason={w.anFailed}/>:list.rows&&!list.rows.length?<EmptyLine>{w.anEmpty}</EmptyLine>:null}
   {/* Drawn order: the table, then Connection log and Print worklist under it. */}
   <div className={css.bar}>
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setLog(true)}><List aria-hidden="true"/>{w.log}</button>
-   <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setPv(paper("an",l,w.anNone))}><Printer aria-hidden="true"/>{w.printList}</button>
+   <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setPv(anPaper())}><Printer aria-hidden="true"/>{w.printList}</button>
   </div>
-  <Steps lang={l} list={AN_DLG} open={setDlg} label={w.steps}/>
+  <Steps lang={l} list={{match:AN_DLG.match!}} open={setDlg} label={w.steps}/>
  </div>;
 }
 

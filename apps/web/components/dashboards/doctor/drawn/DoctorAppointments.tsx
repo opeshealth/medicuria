@@ -5,7 +5,7 @@
  * the purpose and the state, or "Free — book this time"); a patient opens the appointment detail (drawn generic screen).
  *
  * Read: the scheduling service's appointments over the seven drawn days (/api/scheduling/proxy/appointments/day, at most 100). Free times and
- * the purpose of a visit are not sent by the service: drawn with the reason. Booking from here has no service yet: drawn, disabled.
+ * the purpose of a visit are not sent by the service: drawn with the reason. Book appointment books through the scheduling service (resource, free slot, checked patient identity; one key per intent).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,MoveRight,User,Ban} from "lucide-react";
@@ -52,7 +52,7 @@ const TEXT={
 const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
 export const APPOINTMENT_SCREENS:readonly GenericScreen[]=[
  {en:"Appointment calendar",fr:"Agenda des rendez-vous",lineEn:"Your clinic today",lineFr:"Votre consultation du jour",icon:CalendarDays},
- {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays},
+ {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays},// the form is AppointmentDetailDrawn below
 ];
 function stateOf(status:string,t:(typeof TEXT)[Lang]):{word:string;tone:Tone}{
  if(status==="ARRIVED")return {word:t.arrived,tone:"rou"};
@@ -81,7 +81,7 @@ export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initial
  const n=(f:(a:Appt)=>boolean)=>ready?onDay.filter(f).length:null;
  const label=(d:{date:Date})=>DAYS[lang][d.date.getDay()]+" "+dayWords(facilityDay(d.date,zone),lang,false);
  const shown=view==="day"?onDay:all;
- if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}/><div className={cx.end}/></Page>;
+ if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}><AppointmentDetailDrawn lang={lang} zone={zone} appts={all.filter(a=>appointmentActions(a.status).length>0)} who={who}/></GenericDrawn><div className={cx.end}/></Page>;
  return <Page data-drawn-doctor="appointments">
   <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn>}/>
   {bookMsg&&<p role="status">{bookMsg}</p>}
@@ -138,3 +138,59 @@ function BookAppointment({lang,zone,onClose,onDone}:{lang:Lang;zone:string|null;
  </Drawer>;
 }
 export default DoctorAppointments;
+
+const DT={
+ en:{patient:"Patient",choose:"Choose an appointment",date:"Date",time:"Time",purpose:"Purpose",purposeWhy:"The scheduling service does not keep the purpose of a visit.",action:"Action",keep:"Keep",move:"Move",cancel:"Cancel",
+  reason:"Reason",save:"Save",kept:"Nothing changed: the appointment is kept.",moved:"The appointment was moved.",cancelled:"The appointment was cancelled.",needAppt:"Choose an appointment first.",
+  needReason:"Choose why it is cancelled.",needWhen:"Give the new date and time.",noSlot:"No free time of this clinic at that date and time.",stale:"Someone changed this appointment: choose it again.",refused:"Refused: ",reading:"Reading the appointment…"},
+ fr:{patient:"Patient",choose:"Choisir un rendez-vous",date:"Date",time:"Heure",purpose:"Motif",purposeWhy:"Le service des rendez-vous ne garde pas le motif de la visite.",action:"Action",keep:"Garder",move:"Déplacer",cancel:"Annuler",
+  reason:"Motif",save:"Enregistrer",kept:"Rien n’a changé : le rendez-vous est gardé.",moved:"Le rendez-vous a été déplacé.",cancelled:"Le rendez-vous a été annulé.",needAppt:"Choisissez d’abord un rendez-vous.",
+  needReason:"Choisissez pourquoi il est annulé.",needWhen:"Donnez la nouvelle date et l’heure.",noSlot:"Aucun créneau libre de cette consultation à cette date et heure.",stale:"Quelqu’un a modifié ce rendez-vous : choisissez-le à nouveau.",refused:"Refusé : ",reading:"Lecture du rendez-vous…"},
+} as const;
+/** "Appointment detail", as drawn: Patient, Date, Time, Purpose, Action (Keep, Move, Cancel), Reason; Save. Move and Cancel are the scheduling
+ *  service's own reschedule and cancel commands (one key per intent, the appointment's version); the cancel reason is the governed closure code. */
+function AppointmentDetailDrawn({lang,zone,appts,who}:{lang:Lang;zone:string|null;appts:Appt[];who:ReturnType<typeof usePatientIdentities>}){
+ const t=DT[lang];
+ const [id,setId]=useState(""),[action,setAction]=useState<"keep"|"move"|"cancel">("keep"),[date,setDate]=useState(""),[time,setTime]=useState(""),[reason,setReason]=useState("");
+ const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState("");
+ const keys=useRef<Record<string,string>>({});
+ const a=appts.find(x=>x.id===id);
+ const pick=(v:string)=>{setId(v);setMsg("");setError("");const x=appts.find(y=>y.id===v);setDate(x?facilityDay(x.startsAt,zone):"");setTime(x?showTime(x.startsAt,{part:"time"}):"");};
+ const send=async(route:string,body:object)=>{const k=route+"|"+JSON.stringify(body);const key=(keys.current[k]??=uuidV4());
+  const r=await api<unknown>("POST",route,{body,idempotencyKey:key});if(r.ok||(r.status>=400&&r.status<500))delete keys.current[k];return r;};
+ const save=async()=>{
+  setMsg("");setError("");
+  if(!a){setError(t.needAppt);return;}
+  if(action==="keep"){setMsg(t.kept);return;}
+  if(action==="cancel"&&!reason){setError(t.needReason);return;}
+  if(action==="move"&&(!date||!time)){setError(t.needWhen);return;}
+  setBusy(true);
+  try{
+   if(action==="cancel"){const r=await send("appointments/"+a.id+"/cancel",{expectedVersion:a.version,reasonCode:reason});
+    if(!r.ok){setError(r.status===409||r.status===412?t.stale:t.refused+serverMessage(r.error,lang));return;}setMsg(t.cancelled);return;}
+   const one=await api<{resourceId?:string}>("GET","appointments/"+a.id);
+   const res=one.ok?one.data?.resourceId:null;if(!res||!uuidRe.test(res)){setError(t.refused+serverMessage(one.ok?"not_found":one.error,lang));return;}
+   const base=Date.parse(date+"T00:00:00Z");
+   const av=await api<{slots?:{slotId:string;startsAt:string}[]}>("GET","resources/"+res+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
+   const slot=av.ok?(av.data?.slots??[]).find(x=>facilityDay(x.startsAt,zone)===date&&showTime(x.startsAt,{part:"time"})===time)?.slotId:null;
+   if(!slot){setError(t.noSlot);return;}
+   const r=await send("appointments/"+a.id+"/reschedule",{expectedVersion:a.version,slotId:slot});
+   if(!r.ok){setError(r.status===409||r.status===412?t.stale:t.refused+serverMessage(r.error,lang));return;}setMsg(t.moved);
+  }finally{setBusy(false);}
+ };
+ return <form className={cx.card} onSubmit={e=>{e.preventDefault();void save();}} data-drawn-form="appointment-detail">
+  <div className={cx.formGrid}>
+   <div><label htmlFor="ad-p">{t.patient}</label><select id="ad-p" className={cx.in} value={id} onChange={e=>pick(e.target.value)}><option value="">{t.choose}</option>
+    {appts.map(x=><option key={x.id} value={x.id}>{showTime(x.startsAt)+" · "+(x.patientId?(who[x.patientId]?.name??"…"):"—")}</option>)}</select></div>
+   <div><label htmlFor="ad-d">{t.date}</label><input id="ad-d" type="date" className={cx.in} value={date} disabled={action!=="move"} onChange={e=>setDate(e.target.value)}/></div>
+   <div><label htmlFor="ad-t">{t.time}</label><input id="ad-t" type="time" className={cx.in} value={time} disabled={action!=="move"} onChange={e=>setTime(e.target.value)}/></div>
+   <div><label htmlFor="ad-u">{t.purpose}</label><input id="ad-u" className={cx.in} value="" disabled aria-describedby="ad-u-why"/><small id="ad-u-why" className={cx.why}>{t.purposeWhy}</small></div>
+   <div><label htmlFor="ad-a">{t.action}</label><select id="ad-a" className={cx.in} value={action} onChange={e=>{setAction(e.target.value as "keep"|"move"|"cancel");setMsg("");setError("");}}>
+    <option value="keep">{t.keep}</option><option value="move">{t.move}</option><option value="cancel">{t.cancel}</option></select></div>
+   <div className={cx.full}><label htmlFor="ad-r">{t.reason}</label><select id="ad-r" className={cx.in} value={reason} disabled={action!=="cancel"} onChange={e=>setReason(e.target.value)}>
+    <option value="">—</option>{CLOSURE_REASONS.filter(x=>x.code!=="PATIENT_DID_NOT_ATTEND"&&x.code!=="RESCHEDULED").map(x=><option key={x.code} value={x.code}>{reasonLabel(CLOSURE_REASONS,x.code,lang)}</option>)}</select></div>
+  </div>
+  <div className={cx.formActs}><Btn primary icon={Check} type="submit" busy={busy}>{t.save}</Btn></div>
+  <p role="status" aria-live="polite">{msg}</p>{error&&<p role="alert" className={cx.why}>{error}</p>}
+ </form>;
+}

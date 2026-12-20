@@ -82,8 +82,13 @@ try {
   passed++;
   await page.getByRole("button",{name:"Installation",exact:true}).click();
   await page.getByRole("button",{name:"2. Hardware discovery",exact:true}).click();
+  // The region now shows the discovery as labelled facts (not raw JSON), so the values are read from the server's own reply and the region must show them.
+  const discoveryReply=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/discovery");
   await page.getByRole("button",{name:"Discover this server",exact:true}).click();
-  const discovered=JSON.parse(await page.getByRole("region",{name:"Hardware discovery",exact:true}).innerText());
+  const discovered=await (await discoveryReply).json();
+  const discoveryRegion=page.getByRole("region",{name:"Hardware discovery",exact:true});
+  await discoveryRegion.waitFor();
+  assert.ok((await discoveryRegion.innerText()).trim().length>0,"the hardware discovery region shows the reply");
   assert.equal(discovered.capacityQualified,false);
   assert.ok(discovered.logicalCPUs>=1);
   passed++;
@@ -94,8 +99,13 @@ try {
   await openAdvanced(page);
   await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).fill(configuration);
   await page.getByRole("button",{name:"3. System prerequisites",exact:true}).click();
+  // Regions show labelled facts, not raw JSON: read the values from the server's own reply and check the region shows it.
+  const preflightReply=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/preflight");
   await page.getByRole("button",{name:"Run prerequisite checks",exact:true}).click();
-  const preflight=JSON.parse(await page.getByRole("region",{name:"Validation results",exact:true}).innerText());
+  const preflight=await (await preflightReply).json();
+  const preflightRegion=page.getByRole("region",{name:"Validation results",exact:true});
+  await preflightRegion.waitFor();
+  assert.ok((await preflightRegion.innerText()).trim().length>0,"the validation results region shows the reply");
   assert.ok(preflight.checks.some(check=>check.id==="configuration"&&check.status==="PASS"));
   assert.equal(preflight.acceptance.productionAuthorized,false);
   await page.getByRole("button",{name:"15. Installation review",exact:true}).click();
@@ -161,15 +171,18 @@ try {
   await page.getByRole("button",{name:"Save configuration draft",exact:true}).click();
   await page.getByRole("status").filter({hasText:"A newer draft exists on the server"}).waitFor();
   assert.ok((await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).inputValue()).includes("Local Unsaved"));
-  page.once("dialog",dialog=>dialog.accept());
+  // Unsaved edits: the page asks in its own modal dialog (not window.confirm) before replacing them.
   await page.getByRole("button",{name:"Reload saved draft",exact:true}).click();
+  await page.getByRole("dialog",{name:"Discard unsaved configuration edits?"}).getByRole("button",{name:"Reload saved draft",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#deployment-json").value.includes("Concurrent Draft"));
   assert.equal(await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).inputValue(),configuration);
   passed++;
+  const planReply=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/plan");
   await page.getByRole("button",{name:"Save execution plan",exact:true}).click();
+  const operation=await (await planReply).json();
   await page.getByRole("status").filter({hasText:"Plan saved by the server"}).waitFor();
   await page.getByRole("button",{name:"16. Execute reviewed operation",exact:true}).click();
-  const operation=JSON.parse(await page.getByRole("region",{name:"Operation data",exact:true}).innerText());
+  assert.ok((await page.getByRole("region",{name:"Operation data",exact:true}).innerText()).includes(operation.id),"the operation region shows the saved plan");
   assert.equal(operation.state,"PLANNED");
   assert.ok(operation.id);
   const persisted=JSON.parse(await readFile(path.join(state,operation.id+".json"),"utf8"));
@@ -209,7 +222,11 @@ try {
     await page.setViewportSize({width:1440,height:1000});
     await page.getByRole("button",{name:"Application services",exact:true}).click();
     await page.getByRole("region",{name:"Application services",exact:true}).waitFor();
-    assert.ok((await page.getByRole("region",{name:"Application services",exact:true}).innerText()).includes("deployableServices"));
+    // The region shows labelled facts, not the raw JSON key: it must show the services the server reported.
+    const servicesText=await page.getByRole("region",{name:"Application services",exact:true}).innerText();
+    const serviceNames=payload.deployableServices.map(item=>item&&item.name).filter(name=>typeof name==="string"&&name);
+    if(serviceNames.length) assert.ok(serviceNames.some(name=>servicesText.includes(name)),"the application services region shows a reported service");
+    else assert.ok(servicesText.trim().length>0,"the application services region shows the reply");
     await page.getByRole("button",{name:"Installation",exact:true}).click();
     passed++;
   }
@@ -227,9 +244,12 @@ try {
   context=await browser.newContext({viewport:{width:1440,height:1000}});
   page=await context.newPage();
   page.on("pageerror",error=>errors.push(error.message));
+  const operationsReply=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/operations"&&response.request().method()==="GET"&&response.status()===200);
   await signIn(page);
+  const listed=await (await operationsReply).json();
+  const restored=(Array.isArray(listed)?listed:listed.operations||[]).find(item=>item.id===operation.id)||{};
   await page.getByRole("button",{name:"Inspect operation",exact:true}).click();
-  const restored=JSON.parse(await page.getByRole("region",{name:"Operation data",exact:true}).innerText());
+  assert.ok((await page.getByRole("region",{name:"Operation data",exact:true}).innerText()).includes(operation.id),"the restored operation is shown");
   assert.equal(restored.id,operation.id);
   assert.equal(restored.state,"PLANNED");
   await page.getByRole("button",{name:"15. Installation review",exact:true}).click();

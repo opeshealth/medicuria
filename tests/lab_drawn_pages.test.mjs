@@ -80,17 +80,21 @@ test("the drawn toolbars: Register sample opens the request, Scan is not faked, 
  assert.match(bench,/href=\{screenPath\("M11-S02"\)\}><Plus aria-hidden="true"\/>\{t\.bar\.register\}/);
  assert.match(bench,/disabled title=\{t\.bar\.scanNotBuilt\}/);
  assert.match(steps,/<PrintWorklist list=\{list\}\/>/);
- for(const part of ["usePrintLetterhead(lang)","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","window.print()","createPortal("])assert.ok(print.includes(part),part);
+ for(const part of ["usePrintLetterhead(lang)","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","createPortal(","<LabPaperPreview "])assert.ok(print.includes(part),part);
+ // Record before print: the release is recorded (copy number, QR) and printWithRelease then opens the browser print; no bare window.print().
+ assert.match(print,/printWithRelease\(\{documentKind:"LAB_WORKLIST"/);assert.doesNotMatch(print,/window\.print\(\)/);
+ assert.match(read(web+"components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?publish\(rel\)[\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);
  assert.ok(text.includes('print:"Print worklist"')&&text.includes('print:"Imprimer la file"'));
  assert.doesNotMatch(read(web+"components/lab/lab-print.css").replace(/\/\*[\s\S]*?\*\//g,""),/shadow|gradient/);
 });
 
 test("the home ring and KPI use the drawn words only where the data matches them",()=>{
  const home=read(web+"components/dashboards/diagnostics/DiagnosticsDashboard.tsx");
- assert.match(home,/\{key:"validated",en:"Released",fr:"Libérés",from:\[\]\}/,"Released has no source yet and shows a dash");
+ assert.match(home,/\{key:"validated",en:"Released",fr:"Libérés",from:\[\]\}/,"Released is counted from releasedAt, not from a status");
+ assert.match(home,/const released=\(\)=>known\(verified\?\.phase\?\?"loading"\)\?ordersOf\("VERIFIED"\)\.filter\(r=>typeof r\.releasedAt==="string"&&r\.releasedAt!==""\)\.length:null/,"Released: verified orders whose report is released; a dash while unknown");
  assert.match(home,/\{key:"validate",en:"Validated",fr:"Validés",from:\["VERIFIED"\]\}/);
  assert.match(home,/\{key:"progress",en:"In progress",fr:"En cours",from:\["RECEIVED","PROCESSED"\]\}/);
- assert.match(home,/const n=x\.from\.length\?count\(x\.from\):null/);
+ assert.match(home,/const n=x\.key==="validated"\?released\(\):x\.from\.length\?count\(x\.from\):null/);
 });
 
 // Updated 2026-12-13 (owner: "do exactly as I asked"): the words, chips and toolbars of every drawn laboratory page, and the drawn wordmark.

@@ -85,6 +85,8 @@ public final class TriageCommandCoordinator {
   // Joined work needs the command's own connection; a command without any runs as it always has.
   return joined==null?database.transaction(tx->work.apply(null,tx)):database.transactionWithConnection(work);
  }
+ /** The M01 active-patient gate, for the known-patient emergency intake that composes its own transaction (EmergencyIntakeService.intakeKnown). */
+ void requireActivePatient(TrustedAccessContext identity,UUID patient){gate.requireActive(identity,patient);}
  /** Intake creation has a separate idempotent transaction and must not infer clinical priority. */
  public Result arrive(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,TriagePersistencePort.Scope scope,TriageCommand command,UUID appointment){
   if(identity==null||scope==null||command==null||command.expectedRevision()!=0||!identity.actorId().equals(command.actor())||!identity.tenantId().equals(scope.tenant())||!identity.facilityId().equals(scope.facility()))throw new SecurityException("triage intake unavailable");

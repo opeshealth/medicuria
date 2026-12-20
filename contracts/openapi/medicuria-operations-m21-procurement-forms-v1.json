@@ -1,0 +1,2256 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M21 drawn procurement forms",
+  "version": "1.0.0",
+  "description": "Drawn procurement forms of the stock office (docs/drawings/7-stock-office.html), V980 register procurement_office_forms. Approvals by a second person (setting procurement_forms_single_person_allowed, stamped on each row and enforced by the database); money never edited; nothing deleted; audit and outbox in the same transaction; commandId makes a retry safe. Amounts are in the currency's minor unit. UNAPPROVED: no financial or regulatory approval is implied. V981: cancelling an order writes an append-only budget release (procurement_budget_releases) and raises procurement_budgets.released_minor, so the amount is available again (office/budgets returns releasedMinor and remainingMinor = limit - committed + released). New requisition: cost centre from the requester's stores request unit; submitted at once when the requester holds m21:submit; the supplier is chosen at the quotation stage (ORDER takes the latest choice when it names none)."
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  },
+  "schemas": {
+   "SupplierRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "kind": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "categoryId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "contact": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "address": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "taxNumber": {
+      "type": "string",
+      "maxLength": 60
+     },
+     "registrationValidUntil": {
+      "type": "string",
+      "format": "date"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "name",
+     "commandId"
+    ]
+   },
+   "SupplierEditRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "categoryId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "contact": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 40
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "address": {
+      "type": "string",
+      "maxLength": 240
+     },
+     "taxNumber": {
+      "type": "string",
+      "maxLength": 60
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "commandId"
+    ]
+   },
+   "ApprovalRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "checked": {
+      "type": "boolean",
+      "const": true
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "checked",
+     "commandId"
+    ]
+   },
+   "DecisionRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "accept": {
+      "type": "boolean"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "accept",
+     "commandId"
+    ]
+   },
+   "StatementTotalRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "totalMinor": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "maximum": 1000000000000
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "totalMinor",
+     "currency",
+     "commandId"
+    ]
+   },
+   "CategoryEditRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 160
+     },
+     "covers": {
+      "type": "string",
+      "maxLength": 1000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "commandId"
+    ]
+   },
+   "ContractExtendRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "newEnd": {
+      "type": "string",
+      "format": "date"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "newEnd",
+     "reason",
+     "commandId"
+    ]
+   },
+   "ReasonRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "reason",
+     "commandId"
+    ]
+   },
+   "MatchRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "note": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "commandId"
+    ]
+   },
+   "QuotationRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "supplierId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "totalMinor": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "maximum": 1000000000000
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "deliveryDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+     },
+     "noInterest": {
+      "type": "boolean",
+      "const": true
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "supplierId",
+     "totalMinor",
+     "currency",
+     "deliveryDays",
+     "noInterest",
+     "commandId"
+    ]
+   },
+   "ChoiceRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "supplierId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "paymentTerms": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "taxPercent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "supplierId",
+     "reason",
+     "commandId"
+    ]
+   },
+   "RequisitionRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "stockItemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "packs": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "maximum": 1000000
+     },
+     "pricePerPackMinor": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "maximum": 1000000000000
+     },
+     "stockItemId2": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "packs2": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "maximum": 1000000
+     },
+     "pricePerPack2Minor": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "maximum": 1000000000000
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "required": [
+     "stockItemId",
+     "packs",
+     "pricePerPackMinor",
+     "reason",
+     "currency",
+     "commandId"
+    ]
+   },
+   "ProcurementForm": {
+    "type": "object",
+    "properties": {
+     "formId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "SUPPLIER_REGISTRATION",
+       "SUPPLIER_EDIT",
+       "STATEMENT_TOTAL",
+       "CATEGORY_EDIT",
+       "CONTRACT_EXTEND",
+       "CONTRACT_END",
+       "INVOICE_MATCH",
+       "QUOTATION_TERMS",
+       "QUOTATION_CHOICE",
+       "ORDER_APPROVAL",
+       "ORDER_REJECTION",
+       "ORDER_CANCEL"
+      ]
+     },
+     "subjectId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "counterpartId": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "fields": {
+      "type": "string",
+      "description": "JSON object of the drawn fields as entered"
+     },
+     "amountMinor": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "currency": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "RECORDED",
+       "PENDING",
+       "SIGNED",
+       "REFUSED"
+      ]
+     },
+     "recordedBy": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "recordedAt": {
+      "type": "string"
+     },
+     "signedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "signedAt": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "signNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Requisition": {
+    "type": "object",
+    "properties": {
+     "itemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "status": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "amountMinor": {
+      "type": "integer"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "lines": {
+      "type": "integer"
+     }
+    }
+   },
+   "Problem": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/operations/M21/procurement/forms": {
+   "get": {
+    "operationId": "ProcurementFormsApi_list",
+    "summary": "Drawn procurement forms recorded in this facility",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "200": {
+      "description": "Forms, newest first.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ProcurementForm"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "subjectId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 100
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/item-categories": {
+   "get": {
+    "operationId": "ProcurementFormsApi_itemCategories",
+    "summary": "Item categories a supplier category may cover (stores items)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "200": {
+      "description": "Distinct categories.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "category": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers": {
+   "post": {
+    "operationId": "ProcurementFormsApi_registerSupplier",
+    "summary": "Register supplier (drawn newsup); waits for a second person's approval",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SupplierRequest"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/edit": {
+   "post": {
+    "operationId": "ProcurementFormsApi_editSupplier",
+    "summary": "Edit supplier details (drawn supedit); waits for confirmation when supplier_change_confirmation=1",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SupplierEditRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/approve": {
+   "post": {
+    "operationId": "ProcurementFormsApi_approveSupplier",
+    "summary": "Approve supplier (drawn supapp); second person unless procurement_forms_single_person_allowed",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:qualify",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "200": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApprovalRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/change-decision": {
+   "post": {
+    "operationId": "ProcurementFormsApi_decideSupplierChange",
+    "summary": "Confirm or refuse the waiting supplier change (drawn supok / supno)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:qualify",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "200": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/statement-totals": {
+   "post": {
+    "operationId": "ProcurementFormsApi_statementTotal",
+    "summary": "Enter supplier statement total (drawn rcenter); a new figure is a new row",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:match",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatementTotalRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/supplier-categories/{categoryId}/edit": {
+   "post": {
+    "operationId": "ProcurementFormsApi_editCategory",
+    "summary": "Edit supplier category (drawn scedit)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CategoryEditRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "categoryId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/contracts/{contractId}/extend": {
+   "post": {
+    "operationId": "ProcurementFormsApi_extendContract",
+    "summary": "Extend contract (drawn ctext)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ContractExtendRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "contractId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/contracts/{contractId}/end": {
+   "post": {
+    "operationId": "ProcurementFormsApi_endContract",
+    "summary": "End contract (drawn ctend)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:configure",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "contractId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/orders/{itemId}/match": {
+   "post": {
+    "operationId": "ProcurementFormsApi_match",
+    "summary": "Three-way match decision: order, goods accepted, invoice within match_tolerance_percent (drawn match)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:match",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MatchRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/orders/{itemId}/decision": {
+   "post": {
+    "operationId": "ProcurementFormsApi_decideOrder",
+    "summary": "Approve or reject a purchase order (drawn pook / pono)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:approve",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/orders/{itemId}/cancel": {
+   "post": {
+    "operationId": "ProcurementFormsApi_cancelOrder",
+    "summary": "Cancel a purchase order before any receipt (drawn pocancel)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:order",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/requisitions": {
+   "post": {
+    "operationId": "ProcurementFormsApi_newRequisition",
+    "summary": "New purchase requisition with one or two stores items (drawn newpr)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Requisition"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RequisitionRequest"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/requisitions/{itemId}/quotations": {
+   "post": {
+    "operationId": "ProcurementFormsApi_addQuotation",
+    "summary": "Add quotation with delivery days (drawn addq)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QuotationRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M21/procurement/forms/requisitions/{itemId}/choice": {
+   "post": {
+    "operationId": "ProcurementFormsApi_chooseQuotation",
+    "summary": "Choose quotation with reason, payment terms and tax (drawn choose)",
+    "tags": [
+     "ProcurementFormsApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementFormsApi",
+    "x-required-permission": "m21:order",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility FORCE RLS; scope never read from the request",
+    "responses": {
+     "201": {
+      "description": "Recorded (or the first result of a repeated commandId).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProcurementForm"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or refused field (for example reason_required, confirm_required).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "capability_denied.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in this facility (RLS).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "invalid_transition, second_person_required, idempotency_collision, already recorded.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Business rule refused (match_segregation_denied, order_received, contract_ended...).",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChoiceRequest"
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  }
+ }
+}

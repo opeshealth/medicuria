@@ -18,5 +18,5 @@ export default async function WardViewRoute({params,searchParams}:{params:Promis
  if(view==="record")return <InpatientRecord patient={one("patient")} bed={one("bed")} patientId={one("patientId")} encounter={one("encounter")}/>;
  if(view==="transfers"||view==="discharges")return <WardStayList kind={view}/>;
  if(view==="settings")return <WardSettings/>;
- return <WardViewScreen view={view as "handover"|"orders"|"registers"|"newborn"|"stock"}/>;
+ return <WardViewScreen view={view as "patients"|"handover"|"orders"|"registers"|"newborn"|"stock"}/>;
 }

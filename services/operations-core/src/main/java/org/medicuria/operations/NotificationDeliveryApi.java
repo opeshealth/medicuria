@@ -66,6 +66,14 @@ public final class NotificationDeliveryApi {
  @PostMapping("/api/v1/operations/connectors/M37/{itemId}/acknowledge")
  public ResponseEntity<Void> acknowledge(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){
   service.acknowledge(actor(jwt),itemId);return ResponseEntity.noContent().build();}
+ /** Drawing 20 "Not my patient: forward" {commandId, toStaffId, reason}. */
+ @PostMapping("/api/v1/operations/connectors/M37/{itemId}/forward")
+ public Map<String,Object> forward(@PathVariable UUID itemId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){
+  UUID cmd,to;
+  try{cmd=UUID.fromString(String.valueOf(body.get("commandId")));to=UUID.fromString(String.valueOf(body.get("toStaffId")));}
+  catch(RuntimeException e){throw new WorkflowViolation("invalid_forward");}
+  Object r=body.get("reason");
+  return service.forward(actor(jwt),itemId,cmd,to,r instanceof String s?s:null);}
  @PostMapping("/api/v1/operations/connectors/M37/escalations/sweep")
  public Map<String,Integer> escalate(@RequestParam(defaultValue="25")int limit,@AuthenticationPrincipal Jwt jwt){
   return Map.of("escalated",service.escalateOverdue(actor(jwt),limit));}
@@ -93,6 +101,21 @@ public final class NotificationDeliveryApi {
  @PostMapping("/api/v1/operations/connectors/M37/role-routes/activate")
  public ResponseEntity<Void> activateRoleRoute(@RequestBody RoleRouteActivateRequest r,@AuthenticationPrincipal Jwt jwt){
   service.activateRoleRoute(actor(jwt),r.roleKey(),r.version());return ResponseEntity.noContent().build();}
+ public record RoleRouteDecisionRequest(String roleKey,int version,String reason,UUID commandId){}
+ /** Second person refuses a proposed route (never the proposer). */
+ @PostMapping("/api/v1/operations/connectors/M37/role-routes/reject")
+ public ResponseEntity<Void> rejectRoleRoute(@RequestBody RoleRouteDecisionRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.decideRoleRoute(actor(jwt),r.roleKey(),r.version(),"REJECT",r.reason(),r.commandId());return ResponseEntity.noContent().build();}
+ /** Stops an active route (status only, never deleted). */
+ @PostMapping("/api/v1/operations/connectors/M37/role-routes/retire")
+ public ResponseEntity<Void> retireRoleRoute(@RequestBody RoleRouteDecisionRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.decideRoleRoute(actor(jwt),r.roleKey(),r.version(),"RETIRE",r.reason(),r.commandId());return ResponseEntity.noContent().build();}
+ public record ToldAnotherWayRequest(String how,UUID commandId){}
+ @PostMapping("/api/v1/operations/connectors/M37/{itemId}/told-another-way")
+ public ResponseEntity<Void> toldAnotherWay(@PathVariable UUID itemId,@RequestBody ToldAnotherWayRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.toldAnotherWay(actor(jwt),itemId,r.how(),r.commandId());return ResponseEntity.noContent().build();}
+ @GetMapping("/api/v1/operations/connectors/M37/told-another-way")
+ public List<Map<String,Object>> toldAnotherWayList(@AuthenticationPrincipal Jwt jwt){return service.toldAnotherWayList(actor(jwt));}
 
 
  public record RedriveRequest(String reason){}
@@ -109,6 +132,12 @@ public final class NotificationDeliveryApi {
  /** Receipt (callback) keys live in the secret store; the administrator sees only whether they are set (M37-S03). */
  @GetMapping("/api/v1/operations/connectors/M37/receipt-keys")
  public Map<String,Object> receiptKeys(@AuthenticationPrincipal Jwt jwt){var a=actor(jwt);a.require("m37:approve");return signature.status();}
+ public record EmergencyAlertRoleRequest(String roleKey,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
+ public NotificationDeliveryService.EmergencyAlertRole emergencyAlertRole(@AuthenticationPrincipal Jwt jwt){return service.getEmergencyAlertRole(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings/emergency-alert-role")
+ public Map<String,Long> putEmergencyAlertRole(@RequestBody EmergencyAlertRoleRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putEmergencyAlertRole(actor(jwt),r.roleKey(),r.expectedRevision()));}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

@@ -4,7 +4,7 @@
  * place", the cards On duty and Still open, the Today timeline (time, activity, where, Open), Ask for leave or a swap, and My day so far.
  *
  * Reads: the doctor's published shifts today (/api/hr/proxy/me/workday), the tasks given to the doctor, the handovers waiting, the results to
- * review, the consultation queue and the doctor's own recent actions (V614 my-activity: "Seen" counts the patients acted on today). The day's plan (ward round, clinic, break…), and the on-call doctor have no read:
+ * review, the consultation queue and the doctor's own recent actions (V614 my-activity: "Seen" counts the patients acted on today). The plan of the day is the shift (me/workday), the day's appointments and the tasks due today, in time order. The on-call doctor has no read:
  * drawn with the reason. Leave and swaps have no service for the doctor: drawn, disabled.
  */
 import {useMemo} from "react";
@@ -42,11 +42,11 @@ const WEEKDAY={en:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","
 const TEXT={
  en:{back:"Back",title:"My workday",line:"Your day in one place",duty:"On duty",open:"Still open",openLine:"{t} tasks · {r} results · {h} handover",today:"Today",leave:"Ask for leave or a swap",
   soFar:"My day so far",seen:"Seen",waiting:"Still waiting",patients:"patients",notOnDuty:"No published shift today.",what:"your shifts",
-  noPlan:"Not connected yet: the plan of your day (ward round, clinic, breaks) has no read.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
+  noPlan:"Nothing is planned for you today: no shift, appointment or task due.",noLeave:"Not connected yet: leave and swap requests have no service for the doctor.",noSeen:"Your recent actions could not be read.",seenWhy:"Patients you recorded an action for today.",
   timelineNote:"Your day from today's reads: published shifts, today's appointments and tasks due today.",openAction:"Open",taskWord:"Task",apptWord:"Appointment",shiftWord:"Shift"},
  fr:{back:"Retour",title:"Ma journée",line:"Votre journée en un seul endroit",duty:"De garde",open:"Encore ouvert",openLine:"{t} tâches · {r} résultats · {h} transmission",today:"Aujourd’hui",leave:"Demander un congé ou un échange",
   soFar:"Ma journée jusqu’ici",seen:"Vus",waiting:"Encore en attente",patients:"patients",notOnDuty:"Aucune garde publiée aujourd’hui.",what:"vos gardes",
-  noPlan:"Pas encore relié : le plan de votre journée (tournée, consultation, pauses) n’a pas de lecture.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
+  noPlan:"Rien n’est prévu pour vous aujourd’hui : ni garde, ni rendez-vous, ni tâche à faire.",noLeave:"Pas encore relié : les demandes de congé et d’échange n’ont pas de service pour le médecin.",noSeen:"Vos actions récentes n’ont pas pu être lues.",seenWhy:"Patients pour lesquels vous avez enregistré une action aujourd’hui.",
   timelineNote:"Votre journée d’après les lectures du jour : gardes publiées, rendez-vous du jour et tâches dues aujourd’hui.",openAction:"Ouvrir",taskWord:"Tâche",apptWord:"Rendez-vous",shiftWord:"Garde"},
 } as const;
 

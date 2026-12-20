@@ -1,7 +1,7 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
-import {PICKER_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
+import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
@@ -32,7 +32,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  if(!verifiedStaff){
   try{await opsDiscovery(opsConfig());available=true;}catch{/* Show retry control when issuer is unreachable. */}
  }
- const roleEntries=PICKER_ROLES.map(({id,en,fr,portal,job,second,like})=>({id,en,fr,portal,job,second,like}));
+ const roleGroups=DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:roles.map(({id,en,fr})=>({id,en,fr}))}));
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
@@ -113,7 +113,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     <h2 id="demo-h">{t.demo}</h2>
     <p>{t.demoIntro}</p>
    </div>
-   <LoginRolePicker roles={roleEntries} locale={locale} available={available} signInAsLabel={t.as}/>
+   <LoginRolePicker groups={roleGroups} locale={locale} available={available} labels={{select:t.demoSelect,hint:t.demoHint,submit:t.demoSubmit}}/>
   </section>}
  </main>;
 }

@@ -59,7 +59,7 @@ public class Platform {
   @Bean SecurityFilterChain hrChain(HttpSecurity http)throws Exception{
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-    .authorizeHttpRequests(a->a.anyRequest().authenticated())
+    .authorizeHttpRequests(a->a.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/hr/public/card-verification").permitAll().anyRequest().authenticated())
     .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
    return http.build();
   }
@@ -89,7 +89,7 @@ public class Platform {
     case "stale_version","setting_not_approved","idempotency_collision","duplicate_record","invalid_transition","period_locked","run_already_live","attendance_overlap","payment_exists",
      "double_payment","roster_conflict","coverage_gap","rest_violation","insufficient_leave","effective_date_conflict","reversal_requires_correction",
      "evidence_mismatch","staff_record_not_linked","rules_not_approved","contract_missing","negative_net"->HttpStatus.CONFLICT;
-    case "database_role_denied","gate_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "database_role_denied","gate_not_configured","card_signing_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","approver_must_be_independent","reviewer_must_be_independent","confirmer_must_be_independent",
      "decider_must_be_independent","gate_proof_denied"->HttpStatus.FORBIDDEN;

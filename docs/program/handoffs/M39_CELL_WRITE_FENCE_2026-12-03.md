@@ -49,6 +49,7 @@ The fence of each service lives in its own schema, `<data schema>_fence`, so ser
 - **cell-lifecycle-core:** it is the management plane that performs the move. It holds no hospital data.
 - **reliability-core:** incident and recovery evidence must stay recordable while a cell is fenced.
 - **identity:** sign-out, grant revocation and emergency access must keep working in a fenced cell. Its schema is applied by a database administrator. Changes made there after the copy are not carried over by the fence. Repeat grant and revocation changes in the target before the switch.
+- **staff-signin:** staff sign-in, sign-out, screen lock and device blocks must keep working in a fenced cell, like identity. Credential changes made after the copy are not carried over by the fence; repeat them in the target before the switch.
 
 A table created by any other migration, whichever order it is merged in, is covered when a placement is provisioned, when an order is delivered, and at the end of every production migrator run. Until then a fleet process refuses to start.
 

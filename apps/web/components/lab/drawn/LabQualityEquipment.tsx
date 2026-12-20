@@ -22,8 +22,8 @@ function OutcomePill({t,o}:{t:LabPageText;o:string}){
 }
 
 // ---------------- Quality control ----------------
-type QcForm={analyzer:string;level:string;lot:string;measured:string;target:string;tolerance:string;unit:string;outcome:string;at:string;note:string};
-const qcEmptyForm=(analyzer=""):QcForm=>({analyzer,level:"LEVEL_1",lot:"",measured:"",target:"",tolerance:"",unit:"",outcome:"",at:nowLocal(),note:""});
+type QcForm={analyzer:string;level:string;lot:string;measured:string;target:string;tolerance:string;unit:string;outcome:string;at:string;note:string;action:string};
+const qcEmptyForm=(analyzer=""):QcForm=>({analyzer,level:"LEVEL_1",lot:"",measured:"",target:"",tolerance:"",unit:"",outcome:"",at:nowLocal(),note:"",action:""});
 
 export function QualityControl({t}:{t:LabPageText}){
  const {lang,get,post,busy,t:lt}=useLab();
@@ -70,7 +70,7 @@ export function QualityControl({t}:{t:LabPageText}){
    ...(form.lot.trim()?{controlLot:form.lot.trim()}:{}),
    ...(measured?{measuredValue:measured}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),
    ...(form.unit.trim()?{unit:form.unit.trim()}:{}),...(trio||form.outcome?{qcOutcome:form.outcome||undefined}:{}),
-   observedAt:fromLocal(form.at),...(form.note.trim()?{note:form.note.trim()}:{}),
+   observedAt:fromLocal(form.at),...(form.note.trim()?{note:form.note.trim()}:{}),...(form.action.trim()?{actionTaken:form.action.trim()}:{}),
   }).then(ok=>{if(ok){setSaved(true);setForm(null);void load();}});
  };
  const set=(k:keyof QcForm)=>(e:{target:{value:string}})=>setForm(f=>f?{...f,[k]:e.target.value}:f);
@@ -131,6 +131,7 @@ export function QualityControl({t}:{t:LabPageText}){
       <option value="">{t.qcOutcomeAuto}</option><option value="PASSED">{t.qcPassed}</option><option value="WARNING">{t.qcWarning}</option><option value="FAILED">{t.qcFailed}</option></select>)}
     {field("qc-at",t.qcObservedAt,input("qc-at",form.at,set("at"),{type:"datetime-local"}))}
     {field("qc-note",t.qcNote,input("qc-note",form.note,set("note")))}
+    {field("qc-action",lang==="fr"?"Action menée":"Action taken",input("qc-action",form.action,set("action")))}
    </div>
    <p className={css.hint}>{t.qcStopNote}</p>
    {err&&<p className={css.err} role="alert">{err}</p>}

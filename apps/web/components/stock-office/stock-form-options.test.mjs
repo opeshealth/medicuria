@@ -1,0 +1,16 @@
+// Run: node --test apps/web/components/stock-office/stock-form-options.test.mjs
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {OPTION_SOURCES,toOptions} from "./stock-form-options.ts";
+
+test("options come from service rows, unique, never invented",()=>{
+ const I="33333333-3333-4333-8333-333333333333";
+ assert.deepEqual(toOptions("batches",[{itemId:I,bin:"B1",sku:"G1",lot:"L1",expiryDate:"2027-01-01"},{itemId:I,bin:"B1",lot:"L1"},{lot:"L2"}]),[[I+"|B1|L1","G1 · L1 · B1 · 2027-01-01"]]);
+ assert.deepEqual(toOptions("departments",[{unitCode:"WARD-A",en:"Ward A"}]),[["WARD-A","Ward A"]]);
+ assert.deepEqual(toOptions("staff",[{actorId:"a-1",label:"STAFF-1"}]),[["a-1","STAFF-1"]]);
+ assert.deepEqual(toOptions("stores",[{formId:"f1",fields:"{\"n\":\"Main store\"}"},{formId:"f2",fields:"bad"}]),[["f1","Main store"]]);
+ assert.deepEqual(toOptions("departments",[{x:1}]),[]);
+ assert.deepEqual(toOptions("nowhere",[{x:1}]),[]);
+ assert.deepEqual(toOptions("items","nope"),[]);
+ for(const s of Object.values(OPTION_SOURCES))assert.ok(/^M2[12]\//.test(s.path));
+});

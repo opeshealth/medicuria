@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
-// SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
+// SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Since 13 Dec 2026 staff see the drawn job menus (role-nav.json drawn.<role>;
+// no breadcrumbs, undrawn pages hidden): navigation is walked on the drawn items that hold M02 pages (scheduler R09: "Doctor and room
+// availability", "Waiting list and moves"; reception R08: "Appointments", which replaces the old M02 pages; doctor R01: "Appointments",
+// "Follow-ups") through tests/helpers/drawn-module-nav.cjs. The record journeys below still run on the M02 pages by address. Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
 // Every case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing here is a clinical, security or production acceptance.
 // Usage: node tests/e2e_nav_m02_browser.cjs [--lang en|fr|both]
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
@@ -8,17 +11,20 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
+const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const drawnNav = require("./helpers/drawn-module-nav.cjs");
+const shellControls = require("./helpers/shell-controls.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
-const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
+let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
 const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
 const SCREENS = ["M02-S01", "M02-S02", "M02-S03", "M02-S04", "M02-S05"];
+// The plain address of each screen (coded /workforce/clinical/M02-Sxx paths are redirected there by apps/web/proxy.ts).
+const ROUTE = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, "../apps/web/lib/app-shell/catalog.json"), "utf8")).groups
+  .flatMap(g => g.modules).flatMap(m => m.screens).filter(s => SCREENS.includes(s.id)).map(s => [s.id, s.route.split("#")[0]]));
 
 function sql(db, query) {
   // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
@@ -46,10 +52,9 @@ const T = {
     role: "Votre rôle", signin: "Connexion", findSlots: "Chercher les créneaux ouverts de cette ressource", createWait: "Ajouter à la liste d'attente" },
 };
 
-class Blocked extends Error {}
-class NotVerified extends Error {}
-const results = [];
-function record(lang, screen, id, status, detail) { results.push({ lang, screen, id, status, detail }); console.log(`[${lang}] ${screen} ${id}: ${status}${detail ? " - " + detail : ""}`); }
+const { Blocked, NotVerified } = drawnNav;
+let report = () => {};
+function record(lang, screen, id, status, detail) { report(screen, lang, id, status, detail); }
 async function step(page, lang, screen, id, fn) {
   try { await fn(); record(lang, screen, id, "PASS", ""); }
   catch (e) {
@@ -69,22 +74,16 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  // The shared shell owns the language switch on every workforce page.
-  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  // The language switch lives in the top bar's language menu or the account menu (tests/helpers/shell-lang.cjs).
+  await setShellLanguage(page, lang);
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {
-  await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
+  await page.goto(WEB + ROUTE[screen], { waitUntil: "domcontentloaded" });
   await setLang(page, lang);
 }
 async function expectH1(page, lang, screen) {
   await page.locator("main h1", { hasText: T[lang].h1[screen] }).first().waitFor({ timeout: 15000 });
-}
-async function singleActive(page, screen) {
-  const side = await page.locator('#app-sidebar a[aria-current="page"]').evaluateAll(as => as.map(a => a.getAttribute("href")));
-  if (side.length !== 1 || !side[0].endsWith("/" + screen)) throw new Error(`sidebar active items ${JSON.stringify(side)}`);
-  const crumbs = await page.locator('nav[aria-label] ol [aria-current="page"]').count();
-  if (crumbs !== 1) throw new Error(`breadcrumb active items ${crumbs}`);
 }
 async function liveRecords(page) {
   // The real task: a hospital-scoped list or an honest empty state from the service, never a refusal or service-unavailable placeholder.
@@ -95,33 +94,13 @@ async function liveRecords(page) {
 const uniq = Date.now().toString(36);
 const ctxState = {};
 
-async function navigation(page, lang, screen) {
-  await page.goto(WEB + "/workforce", {waitUntil:"domcontentloaded"});
-  const entry="/workforce/appointments/appointment-calendar";
-  const link=page.locator('#app-content a[href="'+entry+'"]').first();
-  await link.waitFor({state:"attached"});
-  const disclosure=link.locator("xpath=ancestor::details[not(@open)][1]");
-  if(await disclosure.count())await disclosure.locator(":scope > summary").click();
-  await Promise.all([page.waitForURL(u=>u.pathname===entry),link.click()]);
-  if(screen!=="M02-S01"){
-    const route="/workforce/clinical/"+screen;
-    await Promise.all([page.waitForURL(u=>u.pathname===route),page.locator('main nav a[href="'+route+'"]').click()]);
-  }
-  await setLang(page, lang);
-  await expectH1(page, lang, screen);
-  await singleActive(page, screen);
-  await liveRecords(page);
-}
-async function deepLink(page, lang, screen) {
-  await open(page, screen, lang); await expectH1(page, lang, screen); await singleActive(page, screen);
-  await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang); await expectH1(page, lang, screen); await singleActive(page, screen);
-  const other = screen === "M02-S01" ? "M02-S02" : "M02-S01";
-  await page.locator(`main nav a[href="/workforce/clinical/${other}"]`).click();
-  await page.waitForURL(u => u.pathname.endsWith(other), { timeout: 15000 });
-  await page.goBack({ waitUntil: "domcontentloaded" }); await page.waitForURL(u => u.pathname.endsWith(screen), { timeout: 15000 }); await singleActive(page, screen);
-  await page.goForward({ waitUntil: "domcontentloaded" }); await page.waitForURL(u => u.pathname.endsWith(other), { timeout: 15000 }); await singleActive(page, other);
+// A coded bookmark of a scheduling screen (/workforce/scheduling/M02-Sxx) leads to the screen's plain address (workforce-routes.mjs screenPath).
+async function legacyAddress(page, screen) {
+  const { screenPath } = await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+  const target = screenPath(screen).split("#")[0];
   const legacy = await page.goto(WEB + `/workforce/scheduling/${screen}`, { waitUntil: "domcontentloaded" });
-  if (!page.url().endsWith(`/workforce/clinical/${screen}`)) throw new Error("legacy URL did not redirect to the canonical route, status " + legacy?.status());
+  await page.waitForURL(u => u.pathname === target, { timeout: 15000 })
+    .catch(() => { throw new Error("legacy URL did not lead to the screen's address, status " + legacy?.status()); });
 }
 async function mobile(page, lang, screen) {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -137,15 +116,19 @@ async function mobile(page, lang, screen) {
 
 async function registerPatient(page, lang) {
   await signIn(page, "registrar");
-  await page.goto(WEB + "/workforce/patients/new-patient-registration", { waitUntil: "domcontentloaded" });
-  await page.locator("#rg-name").fill(`SYNTHETIC-E2E nav ${lang} ${uniq}`);
-  await page.locator("#rg-dob").fill("1980-01-01"); // synthetic
-  await page.locator("#rg-cleared").check();
-  const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
-  await page.getByRole("button", { name: /^(Register provisional patient|Enregistrer un patient provisoire)$/ }).click();
-  const resp = await post;
-  if (!resp || resp.status() !== 201) throw new Blocked(`M01 registration unavailable (${resp?.status()})`);
-  return (await resp.json()).patientId;
+  // Reception registers through its drawn desk (R08 replaces the old registration page; M01 lanes drive that page), so this M02 journey
+  // registers its synthetic patient through the same registry BFF the desk calls, as the signed-in receptionist.
+  await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+  const resp = await page.evaluate(async body => {
+    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=").slice(1).join("=");
+    const r = await fetch("/api/registry/proxy/register", { method: "POST", cache: "no-store", body: JSON.stringify(body),
+      headers: { accept: "application/json", "Content-Type": "application/json", "x-synq-ops-csrf": csrf, "Idempotency-Key": body.commandId } });
+    let json = null; try { json = await r.json(); } catch { json = null; }
+    return { status: r.status, patientId: json?.patientId ?? null };
+  }, { commandId: newUuid(), legalName: `SYNTHETIC-E2E nav ${lang} ${uniq}`, dateOfBirth: "1980-01-01", estimatedAgeYears: null, birthInformation: "KNOWN",
+    language: lang, administrativeSex: "female", duplicateReviewCleared: true });
+  if (resp.status !== 201 || !resp.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
+  return resp.patientId;
 }
 
 // S05 -> S02 -> S03 -> S01: resource, slot, open-slot hand-off, booking, detail with context carried, confirm, return.
@@ -180,7 +163,7 @@ async function journey(page, lang) {
   if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
   await page.getByLabel(t.resource).last().fill(resourceId);
   await page.getByRole("button", { name: t.showOpen }).click();
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S02"), { timeout: 15000 }),
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S02"], { timeout: 15000 }),
     page.getByRole("link", { name: new RegExp(t.bookSlot + " " + slotId.slice(0, 8)) }).click()]);
   await setLang(page, lang);
   if ((await page.getByLabel(t.slot).first().inputValue()) !== slotId) throw new Error("slot context was not carried from M02-S05 to M02-S02");
@@ -193,7 +176,7 @@ async function journey(page, lang) {
   const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
   const appointmentId = (await br.json()).id;
   if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S03"), { timeout: 15000 }),
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S03"], { timeout: 15000 }),
     page.getByRole("link", { name: new RegExp(t.openDetail) }).click()]);
   await setLang(page, lang);
   await page.locator(`main button[aria-pressed="true"]`, { hasText: appointmentId.slice(0, 8) }).waitFor({ timeout: 15000 });
@@ -202,7 +185,7 @@ async function journey(page, lang) {
   const cr = await conf; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
   const status = sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${appointmentId}'`);
   if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
-  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S01"), { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
+  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S01"], { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
   ctxState[lang] = { resourceId, slotId, appointmentId, proof, patient };
 }
 async function waitlistContext(page, lang) {
@@ -225,7 +208,9 @@ async function waitlistContext(page, lang) {
 async function denied(page, lang, screen) {
   await signIn(page, "dietitian");
   await open(page, screen, lang);
-  await page.locator("main [role=alert]").first().waitFor({ timeout: 15000 });
+  // Refused in the screen (an alert) or sent away from it by the other role's drawn menu; either way no appointment rows.
+  await Promise.race([page.locator("main [role=alert]").first().waitFor({ timeout: 15000 }),
+    page.waitForURL(u => !u.pathname.startsWith("/workforce/appointments/"), { timeout: 15000 })]).catch(() => {});
   if (await page.locator("main table").count()) throw new Error("records rendered for a persona without m02 permissions");
   const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
   if (![401, 403].includes(net)) throw new Error(`BFF answered ${net} to a persona without m02 permissions`);
@@ -234,19 +219,30 @@ async function expired(page, lang, screen) {
   await signIn(page, "scheduler");
   await open(page, screen, lang); await liveRecords(page);
   await page.context().clearCookies();
-  await page.locator("main").getByRole("button", { name: T[lang].refresh }).click();
-  await page.locator("main [role=alert] a[href='/login']").waitFor({ timeout: 15000 });
+  // The screen's own Refresh shows a sign-in link when it is still drawn; otherwise a reload must sign the visitor out.
+  const refresh = page.locator("main").getByRole("button", { name: T[lang].refresh });
+  if (await refresh.count()) {
+    await refresh.first().click();
+    await page.locator("main [role=alert] a[href='/login']").waitFor({ timeout: 15000 });
+  } else {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await shellControls.waitSignedOut(page, 10000);
+  }
+  const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
+  if (net !== 401) throw new Error(`BFF answered ${net} after the session cookie was cleared`);
 }
 async function offlineDirty(page, lang) {
   const t = T[lang];
   await signIn(page, "scheduler");
   await open(page, "M02-S02", lang); await liveRecords(page);
+  if (!(await page.getByLabel(t.proof).first().isVisible().catch(() => false)))
+    await page.locator("summary", { hasText: lang === "fr" ? "J'ai déjà une preuve" : "I already have a proof" }).first().click();
   await page.getByLabel(t.proof).first().fill(newUuid());
   let asked = false;
   page.once("dialog", d => { asked = true; void d.dismiss(); });
   await page.locator('main nav a[href="/workforce/appointments/appointment-calendar"]').click();
   await page.waitForTimeout(800);
-  if (!asked || !page.url().endsWith("M02-S02")) throw new Error("leaving with unsaved entries did not ask or did not stay");
+  if (!asked || new URL(page.url()).pathname !== ROUTE["M02-S02"]) throw new Error("leaving with unsaved entries did not ask or did not stay");
   await page.context().setOffline(true);
   try {
     await page.getByText(t.offline).first().waitFor({ timeout: 10000 });
@@ -254,36 +250,36 @@ async function offlineDirty(page, lang) {
   } finally { await page.context().setOffline(false); }
 }
 
-(async () => {
-  fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ headless: true, executablePath: CHROME,
-    args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
-  for (const lang of LANGS) {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport: { width: 1280, height: 900 } });
-    const page = await ctx.newPage();
-    page.on("pageerror", e => console.log(`[${lang}] pageerror: ${String(e).slice(0, 200)}`));
-    let signed = true;
-    try { await signIn(page, "scheduler"); } catch (e) { signed = false; for (const s of SCREENS) record(lang, s, "all", "BLOCKED", e.message); }
-    if (signed) {
-      for (const s of SCREENS) {
-        await step(page, lang, s, "click-through", () => navigation(page, lang, s));
-        await step(page, lang, s, "deep-link-refresh-back-forward", () => deepLink(page, lang, s));
-        await step(page, lang, s, "mobile-keyboard", () => mobile(page, lang, s));
+drawnNav.run({
+  module: "M02", out: "e2e-nav-m02-results", failOnBlocked: true,
+  api: "/api/scheduling/proxy/appointments/page?limit=1", deniedPersona: "dietitian",
+  roles: [
+    { role: "R09", persona: "scheduler", items: ["Doctor and room availability", "Waiting list and moves"], screens: true },
+    { role: "R08", persona: "registrar", items: ["Appointments"], screens: true },
+    { role: "R01", persona: "clinician", items: ["Appointments", "Follow-ups"] },
+  ],
+  async extra({ browser, record: rec, OUT: out }) {
+    report = rec; OUT = out;
+    for (const lang of LANGS) {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport: { width: 1280, height: 900 } });
+      const page = await ctx.newPage();
+      page.on("pageerror", e => console.log(`[${lang}] pageerror: ${String(e).slice(0, 200)}`));
+      let signed = true;
+      try { await signIn(page, "scheduler"); } catch (e) { signed = false; for (const s of SCREENS) record(lang, s, "all", "BLOCKED", e.message); }
+      if (signed) {
+        for (const s of SCREENS) {
+          await step(page, lang, s, "legacy-coded-address", () => legacyAddress(page, s));
+          await step(page, lang, s, "mobile-keyboard", () => mobile(page, lang, s));
+        }
+        await step(page, lang, "M02-S05>S02>S03>S01", "journey-save-readback", () => journey(page, lang));
+        await step(page, lang, "M02-S04", "waitlist-write", () => waitlistContext(page, lang));
+        await step(page, lang, "M02-S02", "unsaved-and-offline", () => offlineDirty(page, lang));
+        for (const s of SCREENS) {
+          await step(page, lang, s, "denied", () => denied(page, lang, s));
+          await step(page, lang, s, "session-expired", () => expired(page, lang, s));
+        }
       }
-      await step(page, lang, "M02-S05>S02>S03>S01", "journey-save-readback", () => journey(page, lang));
-      await step(page, lang, "M02-S04", "waitlist-write", () => waitlistContext(page, lang));
-      await step(page, lang, "M02-S02", "unsaved-and-offline", () => offlineDirty(page, lang));
-      for (const s of SCREENS) {
-        await step(page, lang, s, "denied", () => denied(page, lang, s));
-        await step(page, lang, s, "session-expired", () => expired(page, lang, s));
-      }
+      await ctx.close();
     }
-    await ctx.close();
-  }
-  await browser.close();
-  const count = s => results.filter(r => r.status === s).length;
-  const summary = { module: "M02", steps: results.length, PASS: count("PASS"), NOT_VERIFIED: count("NOT_VERIFIED"), BROKEN: count("BROKEN"), BLOCKED: count("BLOCKED"), results };
-  fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
-  console.log(`SUMMARY pass=${summary.PASS} not_verified=${summary.NOT_VERIFIED} broken=${summary.BROKEN} blocked=${summary.BLOCKED} of ${summary.steps}`);
-  process.exitCode = summary.BROKEN || summary.BLOCKED ? 1 : 0;
-})().catch(e => { console.error(e); process.exit(2); });
+  },
+}).catch(e => { console.error(e); process.exit(2); });

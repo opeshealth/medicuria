@@ -21,6 +21,13 @@ public final class DocumentPrintApi {
    @RequestParam(defaultValue="0") int offset,@AuthenticationPrincipal Jwt jwt){
   return service.archive(admission.requireAuthoritativeGrant(jwt),status,limit,offset);
  }
+ /** Prints in the caller's day window, counts only (V640 band: no table needed; reads the V040 print audit). */
+ @GetMapping("/prints/summary")
+ public ResponseEntity<Map<String,Object>> printSummary(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
+  java.time.Instant f,t;
+  try{f=java.time.Instant.parse(from);t=java.time.Instant.parse(to);}catch(RuntimeException e){throw new org.medicuria.operations.domain.WorkflowViolation("invalid_window");}
+  return noStore(service.printSummary(admission.requireAuthoritativeGrant(jwt),f,t));
+ }
  @GetMapping("/{itemId}")
  public Map<String,Object> document(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){
   return service.document(admission.requireAuthoritativeGrant(jwt),itemId);

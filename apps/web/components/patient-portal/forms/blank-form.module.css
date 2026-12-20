@@ -1,0 +1,4 @@
+/* Blank form body helpers: a block that spans the whole row of the form grid. */
+.full{grid-column:1/-1;min-width:0}
+.scroll{grid-column:1/-1;min-width:0;overflow-x:auto}
+.note{grid-column:1/-1;margin:0;font-size:var(--type-helper);line-height:var(--lh-helper)}

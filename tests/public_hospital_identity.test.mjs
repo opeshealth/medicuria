@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {NONE,publicIdentity} from "../apps/web/lib/patient-portal/public-identity.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+
+test("only the public letterhead fields pass; anything else of the profile is dropped",()=>{
+ const out=publicIdentity({configured:true,hospitalName:" Synthetic Hospital ",city:"Synthetic-City",address:"Road 1",phone:"+000",email:"a@example.invalid",
+  sealMediaType:"image/png",sealBase64:"c2VhbA==",taxNumber:"T",logoBase64:"x",values:{hospitalName:"other"},changedBy:"someone"});
+ assert.deepEqual(out,{configured:true,hospitalName:"Synthetic Hospital",city:"Synthetic-City",address:"Road 1",phone:"+000",email:"a@example.invalid",sealMediaType:"image/png",sealBase64:"c2VhbA=="});
+});
+test("not configured, malformed or unsafe answers give nothing",()=>{
+ for(const bad of [null,"x",{},{configured:false,hospitalName:"X"},{configured:"true",hospitalName:"X"}])assert.deepEqual(publicIdentity(bad),NONE);
+ const svg=publicIdentity({configured:true,hospitalName:"X",sealMediaType:"image/svg+xml",sealBase64:"PHN2Zz4="});
+ assert.equal(svg.sealMediaType,null);assert.equal(svg.sealBase64,null);
+ assert.equal(publicIdentity({configured:true,hospitalName:"x".repeat(161)}).hospitalName,null);
+});
+test("the public route forwards no cookie or header of the visitor and is cached for 5 minutes",()=>{
+ const r=read("apps/web/app/api/public/hospital-identity/route.ts");
+ assert.ok(r.includes('"/api/v1/operations/public/hospital-identity"')&&r.includes("max-age=300")&&r.includes("publicIdentity("));
+ assert.ok(!/cookies\(|request\.headers|Authorization|searchParams/.test(r),"nothing of the request is forwarded");
+ const s=read("services/operations-core/src/main/java/org/medicuria/operations/PublicHospitalIdentityApi.java");
+ assert.ok(!/@RequestParam|@PathVariable|@RequestHeader/.test(s),"the facility never comes from the request");
+ const sec=read("services/operations-core/src/main/java/org/medicuria/operations/OperationsSecurity.java");
+ assert.ok(sec.includes('HttpMethod.GET,"/api/v1/operations/public/hospital-identity").permitAll()'),"GET only is public");
+ const lh=read("apps/web/components/patient-portal/forms/FormLetterhead.tsx");
+ assert.ok(lh.includes('"/api/public/hospital-identity"')&&lh.includes('credentials:"omit"'));
+});

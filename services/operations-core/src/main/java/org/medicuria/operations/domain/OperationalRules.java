@@ -8,7 +8,9 @@ public final class OperationalRules {
  public static void requireFields(String module,String type,String action,Map<String,Object> values){
   String key=module+":"+type+":"+action;
   String[] required=switch(key){
-   case "M21:REQUISITION:SUBMIT" -> new String[]{"supplierRef","currency","amountMinor","costCentre"};
+   // The supplier is chosen at the quotation stage (owner decision 2026-12-19): a requisition is submitted without one; ORDER takes it
+   // from the transition fields or from the recorded quotation choice (ProcurementGuards.chosenSupplier).
+   case "M21:REQUISITION:SUBMIT" -> new String[]{"currency","amountMinor","costCentre"};
    case "M21:REQUISITION:ORDER" -> new String[]{"purchaseRef"};
    case "M21:REQUISITION:RECEIVE" -> new String[]{"receiptRef"};
    case "M21:REQUISITION:MATCH" -> new String[]{"invoiceRef"};
@@ -29,6 +31,8 @@ public final class OperationalRules {
    case "M23:WORK_ORDER:ASSIGN_WORK" -> new String[]{"technicianRef"};
    case "M23:WORK_ORDER:COMPLETE_WORK" -> new String[]{"inspectionRef"};
    case "M23:WORK_ORDER:VERIFY_WORK" -> new String[]{"workOrderRef"};
+   case "M23:WORK_ORDER:HOLD_FOR_PARTS","M23:WORK_ORDER:ESCALATE_WORK","M23:ASSET:REJECT_COMMISSIONING" -> new String[]{"stepReason"};
+   case "M23:WORK_ORDER:RESUME_WORK" -> new String[]{"technicianRef"};
    case "M25:TRIP:ASSIGN","M25:TRIP:DISPATCH" ->
       new String[]{"vehicleRef","driverRef","originRef","destinationRef"};
    case "M25:TRIP:HANDOVER" -> new String[]{"handoverRef"};

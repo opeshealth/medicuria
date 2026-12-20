@@ -70,8 +70,8 @@ Every staff account (not patient portal accounts) also holds the HR audience sel
 | M17 | `specialtyconfigmaker` | M17 configuration maker | specialty | m17:read, m17:configure |
 | M17 | `specialtyconfigchecker` | M17 configuration checker | specialty | m17:read, m17:approve_config |
 | M18 | `portalsupport` | M18 portal support officer | portal | m18:read, m18:account_invite, m18:account_manage, m18:proxy_create, m18:appointment_decide, m18:correction_open, m18:message_reply, m18:access_evaluate, m18:release_request, m18:release_withdraw |
-| M18 | `portalverifier` | M18 identity and release verifier | portal | m18:read, m18:account_verify, m18:account_activate, m18:proxy_verify, m18:proxy_activate, m18:proxy_revoke, m18:release_approve, m18:correction_resolve |
-| M18 | `portaladmin` | M18 portal configuration admin | portal | m18:read, m18:config_manage |
+| M18 | `portalverifier` | M18 identity and release verifier | portal | m18:read, m18:account_verify, m18:account_activate, m18:proxy_verify, m18:proxy_activate, m18:proxy_revoke, m18:release_approve, m18:correction_resolve, m18:portal_settings_approve |
+| M18 | `portaladmin` | M18 portal configuration admin | portal | m18:read, m18:config_manage, m18:portal_settings, m18:installer_record |
 | M18 | `portalactivator` | M18 account activator (third person) | portal | m18:read, m18:account_activate |
 | M19 | `cashier` | M19 cashier | existing | m19:read, m19:capture, m19:invoice, m19:issue, m19:post, m19:cashier, m19:print, m19:dispute, m19:refund_request, m19:reverse_charge, m19:config, m19:coverage_request |
 | M19 | `billingsupervisor` | M19 billing supervisor | operations | m19:read, m19:shift_approve, m19:discount_approve, m19:refund_approve, m19:reverse_charge, m19:dispute_resolve, m19:coverage_approve, m19:payment_verify |

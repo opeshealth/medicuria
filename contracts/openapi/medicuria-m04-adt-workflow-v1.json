@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria M04 ADT workflow (ward privilege, admission consent, encounter outcomes, census/throughput/length-of-stay)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Engineering contract for AdtWorkflowHttpHandler (mount at /api/v1/clinical/adt). Tenant, facility and actor come only from the verified bearer. Outcomes bind to the encrypted case aggregate through EncounterAdmissionGateway; with no gateway wired every outcome/consent call fails closed. No hospital or clinical acceptance is implied."
  },
  "components": {
@@ -346,13 +346,27 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Not signed in"
      },
      "403": {
       "description": "Missing bed:read"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "unavailable (fail closed)"
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/outcomes": {
@@ -890,6 +904,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Problem",
       "content": {
@@ -910,6 +927,9 @@
        }
       }
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Problem",
       "content": {
@@ -920,7 +940,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "changeWardListSettings",
@@ -962,6 +987,9 @@
      }
     },
     "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
      "201": {
       "description": "Stored",
       "content": {
@@ -987,9 +1015,6 @@
         }
        }
       }
-     },
-     "200": {
-      "description": "Replay of the same command"
      },
      "400": {
       "description": "Problem",
@@ -1020,6 +1045,9 @@
         }
        }
       }
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
      },
      "409": {
       "description": "Problem",
@@ -1061,7 +1089,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules": {
@@ -1168,6 +1201,9 @@
        }
       }
      },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
      "401": {
       "description": "Problem",
       "content": {
@@ -1188,6 +1224,9 @@
        }
       }
      },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
      "503": {
       "description": "Problem",
       "content": {
@@ -1198,7 +1237,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    },
    "post": {
     "operationId": "proposeWardTaskRule",
@@ -1258,7 +1302,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1295,7 +1339,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1412,7 +1456,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules/{ruleId}/decision": {
@@ -1464,7 +1513,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1501,7 +1550,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1618,7 +1667,12 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   },
   "/api/v1/clinical/adt/ward-task-rules/{ruleId}/retire": {
@@ -1668,7 +1722,7 @@
      }
     },
     "responses": {
-     "201": {
+     "200": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1705,7 +1759,7 @@
        }
       }
      },
-     "200": {
+     "201": {
       "description": "Stored (201) or replay (200)",
       "content": {
        "application/json": {
@@ -1822,7 +1876,1641 @@
        }
       }
      }
-    }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/encounters/{encounterId}/fluid-balance": {
+   "get": {
+    "operationId": "getWardFluidBalance",
+    "summary": "V700 fluid balance (intake and output chart) of a stay that holds a bed: entries newest first (at most 500) and totals of entries not marked entered in error (nursing_task:read and bed:read; RLS).",
+    "responses": {
+     "200": {
+      "description": "Chart",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "encounterId",
+          "patientId",
+          "inMl",
+          "outMl",
+          "balanceMl",
+          "truncated",
+          "entries"
+         ],
+         "properties": {
+          "encounterId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "inMl": {
+           "type": "integer"
+          },
+          "outMl": {
+           "type": "integer"
+          },
+          "balanceMl": {
+           "type": "integer"
+          },
+          "truncated": {
+           "type": "boolean"
+          },
+          "entries": {
+           "type": "array",
+           "maxItems": 500,
+           "items": {
+            "type": "object",
+            "required": [
+             "entryId",
+             "direction",
+             "description",
+             "volumeMl",
+             "measuredAt",
+             "recordedBy",
+             "recordedAt",
+             "enteredInError"
+            ],
+            "properties": {
+             "entryId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "direction": {
+              "type": "string",
+              "enum": [
+               "IN",
+               "OUT"
+              ]
+             },
+             "description": {
+              "type": "string",
+              "maxLength": 120
+             },
+             "volumeMl": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20000
+             },
+             "measuredAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "recordedBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "enteredInError": {
+              "type": "boolean"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "encounter_not_in_bed",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "recordWardFluidBalanceEntry",
+    "summary": "V700 records one intake or output, or marks an earlier entry entered in error (direction ERROR with correctsEntryId, no volume). Append-only; same commandId and values replays (200) (nursing_task:perform and bed:read).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "direction",
+         "description",
+         "measuredAt"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "direction": {
+          "type": "string",
+          "enum": [
+           "IN",
+           "OUT",
+           "ERROR"
+          ]
+         },
+         "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+         },
+         "volumeMl": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+         },
+         "measuredAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "correctsEntryId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "entryId",
+          "replayed"
+         ],
+         "properties": {
+          "entryId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "entryId",
+          "replayed"
+         ],
+         "properties": {
+          "entryId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_request",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "encounter_not_in_bed or not_found",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "command_id_reused or invalid_state (already marked in error)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_entry",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/encounters/{encounterId}/stay-details": {
+   "get": {
+    "operationId": "getStayDetails",
+    "summary": "V820 stay details of a stay that holds a bed (admission reason, responsible doctor, diet, allergies, resuscitation status) and the stay history newest first, at most 200 (nursing_task:read, nursing_task:perform or medication:prescribe, and bed:read; RLS). A stay without a bed yet is found through its open encounter (planned, active or discharge planned); its patient must be in the caller's care scope.",
+    "responses": {
+     "200": {
+      "description": "Summary and history",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "encounterId",
+          "patientId",
+          "revision",
+          "details",
+          "history",
+          "historyTruncated"
+         ],
+         "properties": {
+          "encounterId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "details": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "required": [
+            "revision",
+            "admissionReason",
+            "responsibleDoctorId",
+            "diet",
+            "allergies",
+            "resuscitationStatus",
+            "recordedBy",
+            "recordedAt"
+           ],
+           "properties": {
+            "revision": {
+             "type": "integer",
+             "minimum": 1
+            },
+            "admissionReason": {
+             "type": "string",
+             "maxLength": 500
+            },
+            "responsibleDoctorId": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "uuid"
+            },
+            "diet": {
+             "type": "string",
+             "maxLength": 200
+            },
+            "allergies": {
+             "type": "string",
+             "maxLength": 300
+            },
+            "resuscitationStatus": {
+             "type": "string",
+             "enum": [
+              "FULL_TREATMENT",
+              "LIMITED_TREATMENT"
+             ]
+            },
+            "recordedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "recordedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          },
+          "history": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "required": [
+             "at",
+             "kind",
+             "by",
+             "detail"
+            ],
+            "properties": {
+             "at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "DETAILS_CHANGED",
+               "BED_ASSIGNED",
+               "BED_RELEASED",
+               "ROUND_RECORDED",
+               "OUTCOME_PROPOSED",
+               "OUTCOME_CONFIRMED",
+               "OUTCOME_WITHDRAWN"
+              ]
+             },
+             "by": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "detail": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            }
+           }
+          },
+          "historyTruncated": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "Role may not; or only a prescriber changes the resuscitation status (prescriber_required)"
+     },
+     "404": {
+      "description": "No bed and no open encounter"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "recordStayDetails",
+    "summary": "Append a new revision of the stay details (nursing_task:perform or medication:prescribe, and bed:read). Only a prescriber changes the resuscitation status (Java and the V820 guard). Same commandId and values replays; writes outbox stay.details_changed in the same transaction. A stay without a bed yet is found through its open encounter (planned, active or discharge planned); its patient must be in the caller's care scope.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedRevision",
+         "admissionReason",
+         "diet",
+         "allergies",
+         "resuscitationStatus"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "admissionReason": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "responsibleDoctorId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "diet": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "allergies": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "resuscitationStatus": {
+          "type": "string",
+          "enum": [
+           "FULL_TREATMENT",
+           "LIMITED_TREATMENT"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replayed"
+     },
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "revision",
+          "replayed"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "Role may not; or only a prescriber changes the resuscitation status (prescriber_required)"
+     },
+     "404": {
+      "description": "Stay holds no bed"
+     },
+     "409": {
+      "description": "command_id_reused or stale_revision"
+     },
+     "422": {
+      "description": "invalid_input"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/ward-observation-settings": {
+   "get": {
+    "operationId": "getWardObservationSettings",
+    "summary": "V821 ward settings in force (approved version or install defaults), defaults, bounds and an open proposal (bed:read or clinical:workflow_rules).",
+    "responses": {
+     "200": {
+      "description": "Settings",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "values",
+          "defaults",
+          "bounds",
+          "version",
+          "approvedBy",
+          "approvedAt",
+          "pending"
+         ],
+         "properties": {
+          "values": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "roundHours",
+            "taskLateMinutes",
+            "feverTenthsC",
+            "lowSpo2",
+            "slowPulse",
+            "fastPulse",
+            "fastBreathing",
+            "cleanBeforeReuse",
+            "isolationWarning"
+           ],
+           "properties": {
+            "roundHours": {
+             "type": "integer"
+            },
+            "taskLateMinutes": {
+             "type": "integer"
+            },
+            "feverTenthsC": {
+             "type": "integer"
+            },
+            "lowSpo2": {
+             "type": "integer"
+            },
+            "slowPulse": {
+             "type": "integer"
+            },
+            "fastPulse": {
+             "type": "integer"
+            },
+            "fastBreathing": {
+             "type": "integer"
+            },
+            "cleanBeforeReuse": {
+             "type": "boolean"
+            },
+            "isolationWarning": {
+             "type": "boolean"
+            }
+           }
+          },
+          "defaults": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "roundHours",
+            "taskLateMinutes",
+            "feverTenthsC",
+            "lowSpo2",
+            "slowPulse",
+            "fastPulse",
+            "fastBreathing",
+            "cleanBeforeReuse",
+            "isolationWarning"
+           ],
+           "properties": {
+            "roundHours": {
+             "type": "integer"
+            },
+            "taskLateMinutes": {
+             "type": "integer"
+            },
+            "feverTenthsC": {
+             "type": "integer"
+            },
+            "lowSpo2": {
+             "type": "integer"
+            },
+            "slowPulse": {
+             "type": "integer"
+            },
+            "fastPulse": {
+             "type": "integer"
+            },
+            "fastBreathing": {
+             "type": "integer"
+            },
+            "cleanBeforeReuse": {
+             "type": "boolean"
+            },
+            "isolationWarning": {
+             "type": "boolean"
+            }
+           }
+          },
+          "bounds": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "name",
+             "min",
+             "max"
+            ],
+            "properties": {
+             "name": {
+              "type": "string"
+             },
+             "min": {
+              "type": "integer"
+             },
+             "max": {
+              "type": "integer"
+             }
+            }
+           }
+          },
+          "version": {
+           "type": "integer"
+          },
+          "approvedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "approvedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "required": [
+            "version",
+            "values",
+            "reasonCode",
+            "proposedBy",
+            "proposedAt"
+           ],
+           "properties": {
+            "version": {
+             "type": "integer"
+            },
+            "values": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "roundHours",
+              "taskLateMinutes",
+              "feverTenthsC",
+              "lowSpo2",
+              "slowPulse",
+              "fastPulse",
+              "fastBreathing",
+              "cleanBeforeReuse",
+              "isolationWarning"
+             ],
+             "properties": {
+              "roundHours": {
+               "type": "integer"
+              },
+              "taskLateMinutes": {
+               "type": "integer"
+              },
+              "feverTenthsC": {
+               "type": "integer"
+              },
+              "lowSpo2": {
+               "type": "integer"
+              },
+              "slowPulse": {
+               "type": "integer"
+              },
+              "fastPulse": {
+               "type": "integer"
+              },
+              "fastBreathing": {
+               "type": "integer"
+              },
+              "cleanBeforeReuse": {
+               "type": "boolean"
+              },
+              "isolationWarning": {
+               "type": "boolean"
+              }
+             }
+            },
+            "reasonCode": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied or self_approval"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "proposeWardObservationSettings",
+    "summary": "Propose a new version (clinical:workflow_rules); another person approves it. One open proposal at a time. Outbox ward.settings_proposed.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "values",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "values": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "roundHours",
+           "taskLateMinutes",
+           "feverTenthsC",
+           "lowSpo2",
+           "slowPulse",
+           "fastPulse",
+           "fastBreathing",
+           "cleanBeforeReuse",
+           "isolationWarning"
+          ],
+          "properties": {
+           "roundHours": {
+            "type": "integer"
+           },
+           "taskLateMinutes": {
+            "type": "integer"
+           },
+           "feverTenthsC": {
+            "type": "integer"
+           },
+           "lowSpo2": {
+            "type": "integer"
+           },
+           "slowPulse": {
+            "type": "integer"
+           },
+           "fastPulse": {
+            "type": "integer"
+           },
+           "fastBreathing": {
+            "type": "integer"
+           },
+           "cleanBeforeReuse": {
+            "type": "boolean"
+           },
+           "isolationWarning": {
+            "type": "boolean"
+           }
+          }
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replayed"
+     },
+     "201": {
+      "description": "Stored",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied or self_approval"
+     },
+     "404": {
+      "description": "No such proposal"
+     },
+     "409": {
+      "description": "proposal_open, stale_revision or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_settings"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/ward-observation-settings/{version}/decision": {
+   "post": {
+    "operationId": "decideWardObservationSettings",
+    "summary": "Another person approves or declines the open proposal (clinical:workflow_rules; the proposer is refused: self_approval). Outbox ward.settings_approved / ward.settings_declined.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "decision",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "decision": {
+          "type": "string",
+          "enum": [
+           "APPROVE",
+           "DECLINE"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replayed"
+     },
+     "201": {
+      "description": "Stored",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "version",
+          "replayed"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied or self_approval"
+     },
+     "404": {
+      "description": "No such proposal"
+     },
+     "409": {
+      "description": "proposal_open, stale_revision or command_id_reused"
+     },
+     "422": {
+      "description": "invalid_settings"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/encounters/{encounterId}/discharge-plan": {
+   "get": {
+    "operationId": "getDischargePlan",
+    "summary": "V822 latest discharge plan lines of a stay holding a bed (nursing_task:read, nursing_task:perform or medication:prescribe; bed:read; RLS).",
+    "responses": {
+     "200": {
+      "description": "Plan",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "encounterId",
+          "patientId",
+          "revision",
+          "plan"
+         ],
+         "properties": {
+          "encounterId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "patientId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "revision": {
+           "type": "integer"
+          },
+          "plan": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "required": [
+            "plannedDate",
+            "goingTo",
+            "medicines",
+            "followUp",
+            "awaitedResults",
+            "recordedBy",
+            "recordedAt"
+           ],
+           "properties": {
+            "plannedDate": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "date"
+            },
+            "goingTo": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "medicines": {
+             "type": "string",
+             "maxLength": 2000
+            },
+            "followUp": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "awaitedResults": {
+             "type": "string",
+             "maxLength": 1000
+            },
+            "recordedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "recordedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "Stay holds no bed"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "recordDischargePlan",
+    "summary": "Append a discharge plan revision (nursing_task:perform or medication:prescribe; bed:read). Same commandId and values replays. Outbox discharge.plan_recorded. The outcome itself is proposed and confirmed by another person through the outcome commands.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedRevision",
+         "goingTo",
+         "medicines",
+         "followUp",
+         "awaitedResults"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "plannedDate": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date"
+         },
+         "goingTo": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "medicines": {
+          "type": "string",
+          "maxLength": 2000
+         },
+         "followUp": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "awaitedResults": {
+          "type": "string",
+          "maxLength": 1000
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replayed"
+     },
+     "201": {
+      "description": "Recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "revision",
+          "replayed"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer"
+          },
+          "replayed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or forged scope header"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "Stay holds no bed"
+     },
+     "409": {
+      "description": "command_id_reused or stale_revision"
+     },
+     "422": {
+      "description": "invalid_input"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/ward-register-counts": {
+   "get": {
+    "operationId": "getWardRegisterCounts",
+    "summary": "Counts for the ward Registers and reports cards: beds and occupied per active ward, bed states, stays by admission stage and outcomes confirmed in the last days (default 30, 1-90). No patient identifiers (bed:read; RLS).",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 90,
+       "default": 30
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Counts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "byWard",
+          "bedStates",
+          "admissionStates",
+          "outcomes",
+          "days",
+          "asOf"
+         ],
+         "properties": {
+          "byWard": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "required": [
+             "wardId",
+             "ward",
+             "beds",
+             "occupied"
+            ],
+            "properties": {
+             "wardId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "ward": {
+              "type": "string"
+             },
+             "beds": {
+              "type": "integer"
+             },
+             "occupied": {
+              "type": "integer"
+             }
+            }
+           }
+          },
+          "bedStates": {
+           "type": "object",
+           "required": [
+            "free",
+            "occupied",
+            "outOfService"
+           ],
+           "properties": {
+            "free": {
+             "type": "integer"
+            },
+            "occupied": {
+             "type": "integer"
+            },
+            "outOfService": {
+             "type": "integer"
+            }
+           }
+          },
+          "admissionStates": {
+           "type": "object",
+           "required": [
+            "PLANNED",
+            "ACTIVE",
+            "DISCHARGE_PLANNED",
+            "DISCHARGED"
+           ],
+           "properties": {
+            "PLANNED": {
+             "type": "integer"
+            },
+            "ACTIVE": {
+             "type": "integer"
+            },
+            "DISCHARGE_PLANNED": {
+             "type": "integer"
+            },
+            "DISCHARGED": {
+             "type": "integer"
+            }
+           }
+          },
+          "outcomes": {
+           "type": "object",
+           "required": [
+            "DISCHARGED",
+            "LEFT_AGAINST_ADVICE",
+            "DECEASED",
+            "ADMISSION_CANCELLED"
+           ],
+           "properties": {
+            "DISCHARGED": {
+             "type": "integer"
+            },
+            "LEFT_AGAINST_ADVICE": {
+             "type": "integer"
+            },
+            "DECEASED": {
+             "type": "integer"
+            },
+            "ADMISSION_CANCELLED": {
+             "type": "integer"
+            }
+           }
+          },
+          "days": {
+           "type": "integer"
+          },
+          "asOf": {
+           "type": "string",
+           "format": "date-time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad days"
+     },
+     "401": {
+      "description": "Not signed in"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/adt/fluid-balance/totals": {
+   "get": {
+    "operationId": "getWardFluidBalanceTotals",
+    "summary": "Facility fluid totals for a period (for the nurse Reports 'Fluids in, mL' chart): sums of IN and OUT entries not marked entered in error, measured in [from,to), with one bucket per hour. The caller computes the facility-day bounds in the facility time zone. Read only (nursing_task:read or nursing_task:perform; RLS by tenant and facility).",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "After from, at most 48 hours later.",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Totals",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "from",
+          "to",
+          "inMl",
+          "outMl",
+          "balanceMl",
+          "hours"
+         ],
+         "properties": {
+          "from": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "to": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "inMl": {
+           "type": "integer"
+          },
+          "outMl": {
+           "type": "integer"
+          },
+          "balanceMl": {
+           "type": "integer"
+          },
+          "hours": {
+           "type": "array",
+           "maxItems": 48,
+           "items": {
+            "type": "object",
+            "required": [
+             "hourStart",
+             "inMl",
+             "outMl"
+            ],
+            "properties": {
+             "hourStart": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "inMl": {
+              "type": "integer"
+             },
+             "outMl": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad period"
+     },
+     "401": {
+      "description": "No bearer"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
    }
   }
  }

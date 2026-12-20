@@ -37,7 +37,7 @@ class M31DocumentsContractTest(unittest.TestCase):
                 self.assertNotIn((method.lower(), BASE + suffix), java)
                 java[(method.lower(), BASE + suffix)] = name
         self.assertEqual(java, {(m, p): op["x-java-controller"] for p, m, op in self.operations()})
-        self.assertEqual(10, len(java))
+        self.assertEqual(11, len(java))  # round 2 added GET /prints/summary
 
     def test_every_operation_is_bearer_secured_gated_and_scoped(self):
         for source in self.apis.values():

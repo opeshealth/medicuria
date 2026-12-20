@@ -1,6 +1,6 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
-import {safeSegments,isAllowed,safeQuery,patientCookieName,sameOrigin}
+import {safeSegments,isAllowed,safeQuery,patientCookieName,sameOrigin,threadFileUpload,threadFileDownload}
  from "../../../../../lib/patient-portal/patient-policy";
 
 type Context={params:Promise<{segments:string[]}>};
@@ -41,10 +41,11 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   const key=request.headers.get("idempotency-key")||"";
   if(!/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/.test(key))
    return send("idempotency_key_required",422);
+  const bound=threadFileUpload(path)?20*1048576:32768;
   const len=Number(request.headers.get("content-length")||"0");
-  if(!Number.isFinite(len)||len>32768)return send("payload_too_large",413);
+  if(!Number.isFinite(len)||len>bound)return send("payload_too_large",413);
   body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  if(body.length>bound)return send("payload_too_large",413);
   try{
    const data=JSON.parse(body);
    if(data===null||Array.isArray(data)||typeof data!=="object")throw Error();
@@ -52,8 +53,14 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
  }
  try{
+  if(method==="GET"&&threadFileDownload(path))headers["Accept"]="application/octet-stream, application/json";
   const response=await fetch(endpoint,{method,headers,body,redirect:"error",
-   cache:"no-store",signal:AbortSignal.timeout(9000)});
+   cache:"no-store",signal:AbortSignal.timeout(threadFileUpload(path)||threadFileDownload(path)?40000:9000)});
+  if(method==="GET"&&threadFileDownload(path)&&response.status===200){
+   const bytes=await response.arrayBuffer();
+   return new NextResponse(bytes,{status:200,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/octet-stream",
+    "Content-Disposition":response.headers.get("content-disposition")??"attachment"}});
+  }
   if(![200,201,400,401,403,404,409,415,422,503].includes(response.status))
    return send("portal_upstream_unavailable",503);
   const raw=await response.text();

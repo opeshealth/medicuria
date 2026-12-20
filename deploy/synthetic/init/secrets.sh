@@ -769,5 +769,7 @@ if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog; fi
 # The staff phone app reaches the services through the web mobile gateway (init/mobile-gateway.sh).
 sh /init/mobile-gateway.sh "$OUT" "$ISSUER"
+# Round 2 and 3 service links (portal consent and scheduling clients, HR card key, public identity, M20/M16 reminder relays and their M37 routes).
+sh /init/round3-links.sh "$OUT"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

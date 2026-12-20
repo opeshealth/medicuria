@@ -1,0 +1,331 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria encounter worklist (clinical-core, M04-S01)",
+  "version": "1.1.0",
+  "description": "Engineering contract for org.medicuria.longitudinal.EncounterWorklistHttpHandler. Requires encounter.worklist; returns only encounters of patients in the caller's verified care scope (an empty scope is an empty list). Tenant, facility and actor come only from the bearer. 1.1.0 (19 Dec 2026, doctor X009) adds recordNumber, read through the M01 api package (never its tables). Latest vital signs are not in the index: observations live in the audited encounter record and are read per stay through the M06 observation read (observation.read). Read only."
+ },
+ "paths": {
+  "/api/v1/clinical/encounters/worklist": {
+   "get": {
+    "operationId": "listEncounterWorklist",
+    "summary": "Encounters in the caller's care scope, keyset-paged by encounterId.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "EncounterWorklistHttpHandler",
+    "x-required-permission": "encounter.worklist",
+    "parameters": [
+     {
+      "name": "stage",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "PLANNED",
+        "ACTIVE",
+        "DISCHARGE_PLANNED",
+        "DISCHARGED"
+       ]
+      }
+     },
+     {
+      "name": "awaiting",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "ADMISSION_APPROVAL",
+        "TRANSFER_ACCEPTANCE"
+       ]
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "description": "Keyset cursor: the last encounterId of the previous page.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "patient",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     },
+     {
+      "name": "assigned",
+      "in": "query",
+      "required": false,
+      "description": "me: only visits whose responsible clinician or care team is the verified caller (V492).",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "me"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A page of the worklist",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items",
+          "nextAfter"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "patientId",
+             "recordNumber",
+             "encounterId",
+             "stage",
+             "revision",
+             "startedAt",
+             "updatedAt",
+             "admissionAwaitingApproval",
+             "transferAwaitingAcceptance",
+             "responsibleIsMe",
+             "onMyCareTeam"
+            ],
+            "properties": {
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "recordNumber": {
+              "type": "string",
+              "pattern": "^[0-9A-F]{8}$",
+              "description": "The patient's short record number from org.medicuria.registration.api.PatientRecordNumbers (first block of the patient reference, upper case), as printed at reception."
+             },
+             "encounterId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "stage": {
+              "type": "string",
+              "enum": [
+               "PLANNED",
+               "ACTIVE",
+               "DISCHARGE_PLANNED",
+               "DISCHARGED"
+              ]
+             },
+             "revision": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "startedAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "admissionAwaitingApproval": {
+              "type": "boolean"
+             },
+             "transferAwaitingAcceptance": {
+              "type": "boolean"
+             },
+             "responsibleIsMe": {
+              "type": "boolean"
+             },
+             "onMyCareTeam": {
+              "type": "boolean"
+             }
+            }
+           }
+          },
+          "nextAfter": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "405": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Problem",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "status",
+          "code"
+         ],
+         "properties": {
+          "status": {
+           "type": "integer"
+          },
+          "code": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

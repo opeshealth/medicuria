@@ -14,7 +14,7 @@ import org.medicuria.safety.SafetyRefused;
 public final class DoseAdministrationModel {
  private DoseAdministrationModel(){}
  public static final String MODULE="M09",INPUT_ID="m09.dose_event",ENTITY_TYPE="medication_dose",AGGREGATE="medication_dose";
- public static final String EVENT_GIVEN="MedicationAdministered",EVENT_NOT_GIVEN="MedicationDoseNotAdministered",EVENT_CORRECTED="MedicationAdministrationCorrected";
+ public static final String EVENT_GIVEN="MedicationAdministered",EVENT_NOT_GIVEN="MedicationDoseNotAdministered",EVENT_CORRECTED="MedicationAdministrationCorrected",EVENT_COUNTERSIGNED="MedicationAdministrationCorrectionCountersigned";
  public static final Set<String> NOT_GIVEN=Set.of("OMITTED","REFUSED","HELD"),ENTRY_MODES=Set.of("REALTIME","LATE","DOWNTIME"),PURPOSES=Set.of("ADMINISTRATION","CORRECTION"),CORRECTION_KINDS=Set.of("AMEND","ENTERED_IN_ERROR");
  public static final String CAP_READ="medication:read",CAP_CHECK="medication:check",CAP_ADMINISTER="medication:administer",CAP_OUTCOME="medication:dose:outcome",CAP_WITNESS="medication:witness",CAP_CORRECT="medication:correct",CAP_PROPOSE="medication:policy:propose",CAP_APPROVE="medication:policy:approve";
  static final Pattern SYSTEM=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{0,199}$"),CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}$"),REF=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"),TOKEN=Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");

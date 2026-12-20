@@ -15,13 +15,60 @@
   "permission": "clinical:workflow_rules",
   "effect": "next_reading",
   "table": "maternity_settings (V524)",
-  "state": "gap",
+  "state": "form_here",
   "clinical": true,
-  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
-  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
   "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
-  "helpEn": "A labour reading with a fetal heart rate below this value is flagged and alerts the doctor.",
-  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal est inférieur à cette valeur est signalé et alerte le médecin."
+  "helpEn": "A labour reading with a fetal heart rate below this value is flagged and alerts the doctor. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal est inférieur à cette valeur est signalé et alerte le médecin. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/settings",
+   "valuePath": "fetalHeartLow",
+   "write": {
+    "path": "/api/maternity/proxy/settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "fetalHeartLow",
+      "labelEn": "Lowest normal fetal heart rate (60 to 200)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus bas (60 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 200
+     },
+     {
+      "name": "fetalHeartHigh",
+      "labelEn": "Highest normal fetal heart rate (60 to 240)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus haut (60 à 240)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 240
+     },
+     {
+      "name": "maxContractionsPer10Min",
+      "labelEn": "Most contractions in 10 minutes (1 to 10)",
+      "labelFr": "Contractions maximales en 10 minutes (1 à 10)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 10
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  },
  {
   "key": "maternity.partograph.fetal_heart_high",
@@ -39,13 +86,60 @@
   "permission": "clinical:workflow_rules",
   "effect": "next_reading",
   "table": "maternity_settings (V524)",
-  "state": "gap",
+  "state": "form_here",
   "clinical": true,
-  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
-  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
   "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
-  "helpEn": "A labour reading with a fetal heart rate above this value is flagged and alerts the doctor.",
-  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal dépasse cette valeur est signalé et alerte le médecin."
+  "helpEn": "A labour reading with a fetal heart rate above this value is flagged and alerts the doctor. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Un relevé du travail dont le rythme cardiaque fœtal dépasse cette valeur est signalé et alerte le médecin. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/settings",
+   "valuePath": "fetalHeartHigh",
+   "write": {
+    "path": "/api/maternity/proxy/settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "fetalHeartLow",
+      "labelEn": "Lowest normal fetal heart rate (60 to 200)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus bas (60 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 200
+     },
+     {
+      "name": "fetalHeartHigh",
+      "labelEn": "Highest normal fetal heart rate (60 to 240)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus haut (60 à 240)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 240
+     },
+     {
+      "name": "maxContractionsPer10Min",
+      "labelEn": "Most contractions in 10 minutes (1 to 10)",
+      "labelFr": "Contractions maximales en 10 minutes (1 à 10)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 10
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  },
  {
   "key": "maternity.partograph.max_contractions_per_10_min",
@@ -63,12 +157,162 @@
   "permission": "clinical:workflow_rules",
   "effect": "next_reading",
   "table": "maternity_settings (V524)",
-  "state": "gap",
+  "state": "form_here",
   "clinical": true,
-  "gapEn": "Set through the API by an administrator (clinical:workflow_rules); each change is a new version with author, time and reason. No form in the settings area yet.",
-  "gapFr": "Modifiable par un administrateur via l'API (clinical:workflow_rules) ; chaque modification est une nouvelle version avec auteur, date et motif. Pas encore de formulaire dans l'espace des paramètres.",
   "basis": "WHO recommendations on intrapartum care (2018) and the WHO Labour Care Guide (2020): normal fetal heart rate 110 to 160 beats per minute; more than 5 contractions in 10 minutes is tachysystole. A reading outside these limits is flagged on the partograph and an alert event goes to the doctor. Defaults live in V524 maternity_default_*(); the version in force is stamped on each reading and the database recomputes the flag from it.",
-  "helpEn": "A labour reading with more contractions in 10 minutes than this is flagged and alerts the doctor.",
-  "helpFr": "Un relevé du travail avec plus de contractions en 10 minutes que cette valeur est signalé et alerte le médecin."
+  "helpEn": "A labour reading with more contractions in 10 minutes than this is flagged and alerts the doctor. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Un relevé du travail avec plus de contractions en 10 minutes que cette valeur est signalé et alerte le médecin. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/settings",
+   "valuePath": "maxContractionsPer10Min",
+   "write": {
+    "path": "/api/maternity/proxy/settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "fetalHeartLow",
+      "labelEn": "Lowest normal fetal heart rate (60 to 200)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus bas (60 à 200)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 200
+     },
+     {
+      "name": "fetalHeartHigh",
+      "labelEn": "Highest normal fetal heart rate (60 to 240)",
+      "labelFr": "Rythme cardiaque fœtal normal le plus haut (60 à 240)",
+      "type": "integer",
+      "required": true,
+      "min": 60,
+      "max": 240
+     },
+     {
+      "name": "maxContractionsPer10Min",
+      "labelEn": "Most contractions in 10 minutes (1 to 10)",
+      "labelFr": "Contractions maximales en 10 minutes (1 à 10)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 10
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.birth.blood_loss_alert_ml",
+  "module": "M10",
+  "labelEn": "After birth: blood loss that alerts 'Check the mother now' (mL)",
+  "labelFr": "Après la naissance : pertes sanguines qui déclenchent « Voir la mère maintenant » (mL)",
+  "type": "integer",
+  "default": 500,
+  "allowed": "Integer 100 to 5000",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/birth-alert-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/birth-alert-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_birth",
+  "table": "maternity_birth_alert_settings (V901)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "WHO definition of postpartum haemorrhage: blood loss of 500 mL or more within 24 hours after birth. An incomplete placenta always alerts. Default lives in V901 maternity_default_blood_loss_alert_ml(); the version in force is stamped on each birth alert and the database recomputes the flag.",
+  "helpEn": "A birth with blood loss at or above this value, or an incomplete placenta, shows 'Check the mother now' and alerts the doctor and the midwife. Changed in the settings area with a reason; each change is a new version.",
+  "helpFr": "Une naissance avec des pertes sanguines égales ou supérieures à cette valeur, ou un placenta incomplet, affiche « Voir la mère maintenant » et alerte le médecin et la sage-femme. Modifiable dans l'espace des paramètres avec un motif ; chaque modification est une nouvelle version.",
+  "web": {
+   "read": "/api/maternity/proxy/birth-alert-settings",
+   "valuePath": "bloodLossAlertMl",
+   "write": {
+    "path": "/api/maternity/proxy/birth-alert-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "bloodLossAlertMl",
+      "labelEn": "Blood loss that alerts (mL, 100 to 5000)",
+      "labelFr": "Pertes sanguines qui alertent (mL, de 100 à 5000)",
+      "type": "integer",
+      "required": true,
+      "min": 100,
+      "max": 5000
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "maternity.newborn.confirm_single_person_allowed",
+  "module": "M10",
+  "labelEn": "Newborn record number: the midwife who checked the tag may also confirm it",
+  "labelFr": "Numéro de dossier du nouveau-né : la sage-femme qui a vérifié le bracelet peut aussi le confirmer",
+  "type": "boolean",
+  "default": false,
+  "allowed": "true or false",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/maternity/newborn-settings",
+  "writeApi": "POST /api/v1/clinical/maternity/newborn-settings",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "next_confirmation",
+  "table": "maternity_newborn_settings (V902)",
+  "state": "form_here",
+  "clinical": true,
+  "basis": "Drawn newborn register (14-wards-maternity): 'Issue the record number' is a second-person step by the clerk or manager after the midwife's 'Check mother and tag'. Default off (two people, a common identification safeguard). A small hospital with one person on duty may switch it on; the value in force is stamped on each confirmation and the table CHECK reads it.",
+  "helpEn": "Off: a second person (clerk or manager) confirms the baby's record number after the midwife checks the mother and the tag.",
+  "helpFr": "Désactivé : une deuxième personne (agent ou responsable) confirme le numéro du bébé après la vérification de la mère et du bracelet par la sage-femme.",
+  "web": {
+   "read": "/api/maternity/proxy/newborn-settings",
+   "valuePath": "singlePersonAllowed",
+   "write": {
+    "path": "/api/maternity/proxy/newborn-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "singlePersonAllowed",
+      "labelEn": "Allow one person to check the tag and confirm the number (tick = allowed)",
+      "labelFr": "Autoriser une seule personne à vérifier le bracelet et confirmer le numéro (coché = autorisé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
  }
 ]

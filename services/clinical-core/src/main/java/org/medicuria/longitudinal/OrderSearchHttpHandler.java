@@ -1,7 +1,11 @@
 package org.medicuria.longitudinal;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +29,16 @@ import org.medicuria.security.TrustedAccessContext;
  * that module's read capability; a kind that is not read is named in "unavailable" with its reason, never shown as no orders.
  * Contract: contracts/openapi/medicuria-clinical-order-search-v1.json. Read only: no audit row (reads of these lists are not audited by their owners either).
  */
-public final class OrderSearchHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/orders/search"})
+public final class OrderSearchHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return handles(rawPath);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  public static final String PATH="/api/v1/clinical/orders/search";
  private static final Pattern QUERY=Pattern.compile("^(?:(?:q=[^&]{0,300}|patient=[0-9a-f-]{36}|kind=(?:medication|lab|imaging)|from=[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.]{8,15}Z)?|limit=[0-9]{1,3})(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
@@ -45,7 +58,7 @@ public final class OrderSearchHttpHandler implements HttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.gates=Objects.requireNonNull(gates);this.clock=Objects.requireNonNull(clock);
  }
  public static boolean handles(String rawPath){return PATH.equals(rawPath);}
- private static void problem(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  /** Escapes ILIKE wildcards so the search text is matched literally. */
  static String like(String q){return "%"+q.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";}
  private static String json(String s){
@@ -58,7 +71,7 @@ public final class OrderSearchHttpHandler implements HttpHandler {
   return b.append('"').toString();
  }
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

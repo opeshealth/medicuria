@@ -8,8 +8,8 @@ export const WARD_ROUTES={
 } as const;
 export type MaternityView="anc"|"labour"|"births"|"newborn";
 export const MATERNITY_VIEWS:MaternityView[]=["anc","labour","births","newborn"];
-export type WardView="home"|"handover"|"orders"|"registers"|"newborn"|"record"|"transfers"|"discharges"|"settings"|"stock";
-export const WARD_VIEWS:WardView[]=["home","handover","orders","registers","newborn","record","transfers","discharges","settings","stock"];
+export type WardView="home"|"patients"|"handover"|"orders"|"registers"|"newborn"|"record"|"transfers"|"discharges"|"settings"|"stock";
+export const WARD_VIEWS:WardView[]=["home","patients","handover","orders","registers","newborn","record","transfers","discharges","settings","stock"];
 export const wardViewPath=(v:WardView)=>WARD_ROUTES.views+"/"+v;
 
 /** Kept here, outside the client component, so the server page /workforce/wards/views/home can call it (a server component cannot call a function exported by a "use client" module). */

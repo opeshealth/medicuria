@@ -106,6 +106,8 @@
 @media print{
  html,body{margin:0!important;padding:0!important;background:white!important;color:#172b4d!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .syn-doc-toolbar,.syn-doc-screen-warning,.syn-doc-after-note{display:none!important}
+ /* The drawn wrapper around the screen-only action bar: left as an empty box it starts the sheet's named page on page 2. */
+ .syn-doc-view>.dw-1{display:none!important}
  .syn-doc-paper-wrap{padding:0!important;margin:0!important;border:0!important;display:block!important;overflow:visible!important;background:white!important}
  .syn-doc-sheet{border:0!important;border-radius:0!important;width:auto!important;max-width:none!important;min-height:0!important;padding:0!important;margin:0!important;page:syn-doc-a4;font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:10pt;gap:0!important}
  .syn-doc-sheet[data-media=a4-landscape]{page:syn-doc-landscape}

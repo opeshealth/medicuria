@@ -27,11 +27,12 @@ export function parseAudit(body:unknown):AuditRow[]|null{
  if(!rows)return null;
  return rows.map(r=>({revision:Number(r.revision)||0,operation:str(r.operation),at:str(r.at),actor:actorOf(r,["actor","actorId"])})).filter(r=>r.operation&&r.at);
 }
-export type StepKey="arrival"|"start"|"vitals"|"note"|"signoff"|"admission"|"discharge";
+export type StepKey="arrival"|"start"|"vitals"|"note"|"signoff"|"admission"|"discharge"|"triage";
 /** Which drawn step an operation of the encounter's audit chain belongs to. */
 export function stepOf(op:string):StepKey|null{
  if(op==="encounter.checkin")return "arrival";
  if(/^encounter\.(assign_clinician|change_responsible|activate|join_team)$/.test(op))return "start";
+ if(/^triage\.(record|assess|complete|assessment\.record|record_assessment)/.test(op))return "triage";
  if(op.startsWith("observation"))return "vitals";
  if(/^note\.(create_draft|write_draft)$/.test(op))return "note";
  if(/^note\.(sign|sign_amendment|cosign)$/.test(op))return "signoff";
@@ -91,7 +92,7 @@ export function parseLabResults(body:unknown):LabResult[]|null{
   by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status)})).filter(r=>r.status==="VERIFIED"):null;
 }
 
-export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;by:string|null;at:string|null;critical:boolean};
+export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;requestedBy:string|null;requestedAt:string|null;by:string|null;at:string|null;critical:boolean};
 export function parseImaging(requests:unknown,results:unknown,patient:string):Imaging[]|null{
  const req=listOf(requests,["items","requests"]),res=listOf(results,["items","results"]);
  if(!req&&!res)return null;
@@ -99,6 +100,7 @@ export function parseImaging(requests:unknown,results:unknown,patient:string):Im
  const done=new Map<string,Row>();for(const r of (res??[]).filter(mine))done.set(str(r.requestId)||str(r.request_id),r);
  return (req??[]).filter(mine).map(r=>{const id=str(r.requestId)||str(r.request_id),v=done.get(id);return {requestId:id,encounterId:(str(r.encounterId)||str(r.encounter_id)).toLowerCase(),patientId:patient,
   study:str(r.procedureDisplay)||str(r.procedure_display)||str(r.procedureCode)||"—",state:str(r.lifecycleState)||str(r.lifecycle_state)||str(r.status),
+  requestedBy:actorOf(r,["requesterId","requester_id","requestedBy"]),requestedAt:timeOf(r,["createdAt","created_at","requestedAt"]),
   by:v?actorOf(v,["verifiedBy","authorId","reportedBy"]):null,at:v?timeOf(v,["verifiedAt","verified_at"]):null,critical:v?(v.criticalFinding===true||v.critical_finding===true):false};});
 }
 

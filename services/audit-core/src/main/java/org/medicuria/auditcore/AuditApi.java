@@ -69,6 +69,11 @@ public class AuditApi{
  public ResponseEntity<Map<String,Object>> manifest(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ok(store.manifest(actor(jwt),id));
  }
+ @GetMapping("/provenance")
+ public ResponseEntity<List<Map<String,Object>>> provenanceSubjects(@AuthenticationPrincipal Jwt jwt,
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.provenanceSubjects(actor(jwt),limit,offset));
+ }
  @GetMapping("/subjects/{id}/provenance")
  public ResponseEntity<List<Map<String,Object>>> provenance(@AuthenticationPrincipal Jwt jwt,
     @PathVariable UUID id,@RequestParam(defaultValue="25")int limit,

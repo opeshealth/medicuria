@@ -59,7 +59,9 @@ export const KIND_LABEL:Record<string,Record<Lang,string>>={
 const STATUS:Record<string,Record<Lang,string>>={
  PENDING:{en:"Pending verification",fr:"En attente de vérification"},VERIFIED:{en:"Verified",fr:"Vérifié"},REJECTED:{en:"Rejected",fr:"Refusé"},
  WITHDRAWN:{en:"Withdrawn",fr:"Retiré"},ONBOARDING:{en:"Onboarding",fr:"En cours d’intégration"},ACTIVE:{en:"Active",fr:"Actif"},
- SUSPENDED:{en:"Suspended",fr:"Suspendu"},TERMINATED:{en:"Ended",fr:"Terminé"},MONTHLY:{en:"Monthly",fr:"Mensuel"},HOURLY:{en:"Hourly",fr:"Horaire"}};
+ SUSPENDED:{en:"Suspended",fr:"Suspendu"},TERMINATED:{en:"Ended",fr:"Terminé"},MONTHLY:{en:"Monthly",fr:"Mensuel"},HOURLY:{en:"Hourly",fr:"Horaire"},
+ ISSUED:{en:"Issued",fr:"Délivré"},SERVING:{en:"Signed, in force",fr:"Signé, en vigueur"},ACK:{en:"Acknowledged",fr:"Pris en compte"},DONE:{en:"Done",fr:"Effectué"},
+ CLEARED:{en:"Cleared",fr:"Soldé"},RECOVERING:{en:"Being recovered",fr:"En recouvrement"},ARCHIVED:{en:"Archived",fr:"Archivé"},SUPERSEDED:{en:"Replaced",fr:"Remplacé"},ENDED:{en:"Ended",fr:"Terminé"},CLOSED:{en:"Closed",fr:"Clôturé"}};
 export const label=(value:string,lang:Lang)=>STATUS[value]?.[lang]??value;
 const TONE:Record<string,Tone>={PENDING:"warning",VERIFIED:"good",REJECTED:"urgent"};
 export function StatusBadge({status,lang}:{status:string;lang:Lang}){return <Badge tone={TONE[status]??"info"}>{label(status,lang)}</Badge>;}

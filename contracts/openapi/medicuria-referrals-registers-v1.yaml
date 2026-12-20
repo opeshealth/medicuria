@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M16 drawn referral registers (drawing 17)
+  version: 1.0.0
+  description: >-
+    Referral worklist, Referral preparation, Acceptance, Transition handover, Follow-up and closure as recorded cases (referrals-core V500). A case keeps the drawn fields as written (f0..f9), the drawn state and every step. The drawn steps, their permission, the second
+    person and the reason are read from the register transition table that the database also checks. A second-person step is refused for
+    the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it.
+    Every write is idempotent (Idempotency-Key header) and writes its step, audit and outbox rows in one transaction; FORCE row-level security per cell
+    and facility. Send (to another hospital) only writes an outbox row m16.register.outward_held (held, transmit false); nothing is transmitted.
+servers:
+  - url: https://referrals.invalid
+security:
+  - bearer: []
+paths:
+  /api/v1/referrals/registers/{screen}:
+    get:
+      operationId: m16ListRegisterCases
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [rworklist, rprep, raccept, rhandover, rfollow]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: Cases of the screen, newest change first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Case'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/cases:
+    post:
+      operationId: m16CreateRegisterCase
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateRequest'}}}}
+      responses:
+        '201': {description: Recorded, or the first answer replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/cases/{id}/step:
+    post:
+      operationId: m16TakeRegisterStep
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StepRequest'}}}}
+      responses:
+        '200': {description: The case after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
+        '403': {description: Permission missing or the same person took a second-person step, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: Stale version or a step not drawn from this state, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/cases/{id}/steps:
+    get:
+      operationId: m16ListRegisterSteps
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Steps in order, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Step'}}}}}
+  /api/v1/referrals/registers/settings:
+    get:
+      operationId: refRegisterSettings
+      summary: register_single_person_allowed and urgent_referral_answer_hours in force (settings list), (newest approved change, else the deployment seed), whether the caller may propose, and the last 20 proposals.
+      responses:
+        '200': {description: Setting and proposals, content: {application/json: {schema: {type: object}}}}
+  /api/v1/referrals/registers/settings/proposals:
+    post:
+      operationId: refProposeRegisterSetting
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], description: 'Drawing 17. Without key, or with key register_single_person_allowed, value (boolean) is required. With key urgent_referral_answer_hours, number (1-168) is required.', properties: {key: {type: string, enum: [register_single_person_allowed, urgent_referral_answer_hours]}, value: {type: boolean}, number: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 500}}}}}}
+      responses:
+        '201': {description: Proposed, content: {application/json: {schema: {type: object}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/referrals/registers/settings/proposals/{id}/decision:
+    post:
+      operationId: refDecideRegisterSetting
+      summary: Approve or reject; the proposer is refused (403 independent_checker_required), also by the database.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [approve], properties: {approve: {type: boolean}, note: {type: [string, 'null'], maxLength: 500}}}}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {type: object}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: Refused
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  schemas:
+    Error: {type: object, required: [error], properties: {error: {type: string}}}
+    Fields:
+      type: object
+      propertyNames: {pattern: '^f[0-9]$'}
+      additionalProperties: {type: string, maxLength: 2000}
+    CreateRequest:
+      type: object
+      required: [screen, fields]
+      properties:
+        screen: {type: string, enum: [rworklist, rprep, raccept, rhandover, rfollow]}
+        fields: {$ref: '#/components/schemas/Fields'}
+        patientRef: {type: [string, 'null'], format: uuid}
+        amountMinor: {type: [integer, 'null'], minimum: 0}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$', description: The hospital currency from its profile; required with an amount.}
+    StepRequest:
+      type: object
+      required: [expectedVersion, step]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        step: {type: string, pattern: '^a[0-9]$'}
+        note: {type: [string, 'null'], maxLength: 500}
+    Case:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        screen: {type: string}
+        status: {type: string}
+        fields: {$ref: '#/components/schemas/Fields'}
+        patient_ref: {type: [string, 'null'], format: uuid}
+        version: {type: integer}
+        created_by: {type: string, format: uuid}
+        last_actor: {type: string, format: uuid}
+        source: {type: string, const: REGISTER}
+    Step:
+      type: object
+      properties:
+        step: {type: string}
+        from_status: {type: string}
+        to_status: {type: string}
+        actor_id: {type: string, format: uuid}
+        note: {type: [string, 'null']}
+        second_person: {type: boolean}
+        version: {type: integer}
+        occurred_at: {type: string, format: date-time}

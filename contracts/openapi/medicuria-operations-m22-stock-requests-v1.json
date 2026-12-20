@@ -250,6 +250,13 @@
      "version": {
       "type": "integer",
       "format": "int64"
+     },
+     "stockClasses": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Distinct stock classes of the request's lines (item stockClass, GENERAL_SUPPLIES when unset); feeds the drawn Category filter."
      }
     }
    },
@@ -2906,6 +2913,100 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/operations/M22/stores/request-units/{unitCode}/helpers": {
+   "get": {
+    "operationId": "StockRequestApi_get_unitHelpers",
+    "tags": [
+     "StockRequestApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockRequestApi",
+    "x-required-permission": "m22:request",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "unitCode",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{2,32}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Helpers",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "unitCode",
+          "cupboard",
+          "kits"
+         ],
+         "properties": {
+          "unitCode": {
+           "type": "string"
+          },
+          "cupboard": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "kits": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthenticated.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Forbidden.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found or deliberately concealed.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "summary": "New request helpers of one department",
+    "description": "Cupboard per item from active par levels (parQuantity, cupboardQuantity, belowPar, sku, title, unit, available) and active kits with their lines (stockItemId, quantity per kit). Stores classes only; medicines are refused in M22. Department members read their own unit; the stock office any unit. Read only."
    }
   }
  }

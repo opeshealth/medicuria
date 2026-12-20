@@ -47,7 +47,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const office=view==="request"||view==="picking";
  const [rows,setRows]=useState<Loaded<StockRequestSummary[]>>({state:"loading"});
  const [chip,setChip]=useState<string>("ALL");
- const [q,setQ]=useState(""),[unit,setUnit]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState("");
+ const [q,setQ]=useState(""),[unit,setUnit]=useState(""),[cat,setCat]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState("");
  const [page,setPage]=useState(1);
  const load=useCallback(()=>{
   setRows(r=>r.state==="ok"?r:{state:"loading"});
@@ -60,12 +60,13 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const read=rows.state==="ok"?rows.value:[];
  const base=useMemo(()=>view==="picking"?read.filter(r=>r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):view==="deliveries"?read.filter(r=>r.status==="ISSUED"||r.status==="PART_ISSUED"):read,[read,view]);
  const units=useMemo(()=>[...new Set(base.map(r=>r.unitCode))].sort(),[base]);
+ const cats=useMemo(()=>[...new Set(base.flatMap(r=>r.stockClasses??[]))].sort(),[base]);
  const test=(r:StockRequestSummary,c:string)=>view==="picking"?inPick(r,c as PickChip):inChip(r,c as OfficeChip);
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();
-  return base.filter(r=>test(r,chip)&&(!unit||r.unitCode===unit)&&(!from||(r.submittedAt??r.createdAt).slice(0,10)>=from)&&(!to||(r.submittedAt??r.createdAt).slice(0,10)<=to)
+  return base.filter(r=>test(r,chip)&&(!unit||r.unitCode===unit)&&(!cat||(r.stockClasses??[]).includes(cat))&&(!from||(r.submittedAt??r.createdAt).slice(0,10)>=from)&&(!to||(r.submittedAt??r.createdAt).slice(0,10)<=to)
    &&(!n||[r.requestNo,r.unitCode,r.requestedByName??""].join(" ").toLowerCase().includes(n)));
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[base,chip,q,unit,from,to,view]);
+ },[base,chip,q,unit,cat,from,to,view]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const href=(r:StockRequestSummary)=>(office?OFFICE_BASE:DEPT_BASE)+"/"+r.requestNo;
  const next=(r:StockRequestSummary):[string,boolean]=>!office?(view==="deliveries"?[w.confirm,true]:[t.open,false])
@@ -85,7 +86,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
-    <label className={css.filter}>{w.category}<select className={css.select} disabled title={w.categoryMissing} value=""><option value="">{w.all}</option></select></label>
+    <label className={css.filter}>{w.category}<select className={css.select} value={cat} onChange={e=>{setCat(e.target.value);setPage(1);}}><option value="">{w.all}</option>{cats.map(c=>{const l=c.replace(/_/g," ").toLowerCase();return <option key={c} value={c}>{l.charAt(0).toUpperCase()+l.slice(1)}</option>;})}</select></label>
     {office&&<label className={css.filter}>{w.department}<select className={css.select} value={unit} onChange={e=>{setUnit(e.target.value);setPage(1);}}><option value="">{w.all}</option>{units.map(u=><option key={u} value={u}>{u}</option>)}</select></label>}
     <label className={css.filter}>{w.from}<input className={css.select} type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1);}}/></label>
     <label className={css.filter}>{w.to}<input className={css.select} type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1);}}/></label>

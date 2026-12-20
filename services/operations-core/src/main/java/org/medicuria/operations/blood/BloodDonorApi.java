@@ -22,6 +22,11 @@ public final class BloodDonorApi {
  public BloodDonorStore.DonorView register(@RequestBody BloodDonorStore.NewDonor r,@AuthenticationPrincipal Jwt jwt){
   return store.register(admission.requireAuthoritativeGrant(jwt),r);
  }
+ /** Correct details (V780): append-only, with a reason. */
+ @PostMapping("/{id}/corrections")
+ public BloodDonorStore.DonorView correct(@PathVariable UUID id,@RequestBody BloodDonorStore.Correction c,@AuthenticationPrincipal Jwt jwt){
+  return store.correct(admission.requireAuthoritativeGrant(jwt),id,c);
+ }
  @PostMapping("/{id}/step")
  public BloodDonorStore.DonorView step(@PathVariable UUID id,@RequestBody BloodDonorStore.Step s,@AuthenticationPrincipal Jwt jwt){
   return store.step(admission.requireAuthoritativeGrant(jwt),id,s);

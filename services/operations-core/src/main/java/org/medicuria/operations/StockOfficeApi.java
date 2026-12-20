@@ -40,6 +40,8 @@ public final class StockOfficeApi {
  public List<Map<String, Object>> batchReconciliation(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.batchReconciliation(actor(jwt), limit);
  }
+ @GetMapping("/bin-stores")
+ public List<Map<String, Object>> binStores(@AuthenticationPrincipal Jwt jwt) { return service.binStores(actor(jwt)); }
  @GetMapping("/transfers")
  public List<Map<String, Object>> transfers(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.transfers(actor(jwt), limit);
@@ -246,7 +248,8 @@ public final class StockOfficeApi {
  }
  @PostMapping("/counts/{countId}/sign")
  public Map<String, Object> signCount(@PathVariable UUID countId, @RequestBody Map<String, Object> body, @AuthenticationPrincipal Jwt jwt) {
-  return service.signCount(actor(jwt), countId, command(body));
+  return service.signCount(actor(jwt), countId, body != null && body.get("reasonCode") instanceof String rc ? rc : null,
+   body != null && body.get("reason") instanceof String rs ? rs : null, command(body));
  }
  @GetMapping("/count-freezes")
  public List<Map<String, Object>> freezes(@RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

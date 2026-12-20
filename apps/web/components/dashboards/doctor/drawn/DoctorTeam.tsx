@@ -5,7 +5,7 @@
  * the week grid with Print roster; My swap requests with Ask for a swap) and "Who is on this week".
  *
  * Reads (HR, M24): the staff directory (/api/hr/proxy/staff-directory), the published rosters and the shifts of the roster covering today.
- * Area and phone are not sent: "—" with the reason. Cover & swaps: the doctor's own staff record (me/profile), the swap requests that name it
+ * Area is the department; Phone is the WORK phone only, when the hospital setting staff_work_phone_in_directory is on (never a personal number). Cover & swaps: the doctor's own staff record (me/profile), the swap requests that name it
  * (GET roster-swaps?staffId=) and Ask for a swap (POST roster-swaps, one idempotency key per request; the server checks it is the caller's own
  * shift and a roster reviewer decides).
  */
@@ -22,12 +22,12 @@ import {NewTask} from "./DoctorTasks";
 import {call,newKey} from "../../../../lib/hr/client";
 
 
-type Staff={id:string;name:string;role:string;department:string};
+type Staff={id:string;name:string;role:string;department:string;phone:string};
 type Roster={id:string;start:string;end:string};
 type Shift={id:string;staffId:string|null;startsAt:string;endsAt:string|null};
 const items=(body:unknown)=>body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?((body as {items:unknown[]}).items.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]):null;
 const str=(v:unknown)=>typeof v==="string"?v:"";
-function parseStaff(body:unknown):Staff[]|null{const l=items(body);return l?l.map(x=>({id:str(x.id),name:str(x.displayName),role:str(x.role),department:str(x.department)})).filter(x=>x.id&&x.name):null;}
+function parseStaff(body:unknown):Staff[]|null{const l=items(body);return l?l.map(x=>({id:str(x.id),name:str(x.displayName),role:str(x.role),department:str(x.department),phone:str(x.workPhone)})).filter(x=>x.id&&x.name):null;}
 function parseRosters(body:unknown):Roster[]|null{const l=items(body);return l?l.map(x=>({id:str(x.id),start:str(x.periodStart).slice(0,10),end:str(x.periodEnd).slice(0,10)})).filter(x=>x.id):null;}
 type Tab="duty"|"week"|"all"|"cover";
 type Swap={id:string;startsAt:string;endsAt:string|null;status:string;colleague:string};
@@ -35,11 +35,11 @@ const SWAP_STATE={en:{REQUESTED:"Waiting",APPROVED:"Approved",REJECTED:"Refused"
 const TEXT={
  en:{title:"Team & roster",dept:"{d} department.",messages:"Messages",tabs:"Team lists",duty:"On duty now",week:"Week roster",all:"All staff",cover:"Cover & swaps",staff:"Staff",area:"Area",shift:"Shift today",
   phone:"Phone",action:"Action",assign:"Assign task",off:"Off",weekOf:"Week of {d}",print:"Print roster",mySwaps:"My swap requests",askSwap:"Ask for a swap",date:"Date",myShift:"My shift",coverBy:"Cover by",state:"State",
-  chart:"Who is on this week",people:"people",what:"the staff and the roster",noArea:"Not connected yet: the staff directory sends no area or phone number.",noTask:"Not connected yet: a doctor's task to a colleague has no service.",
+  chart:"Who is on this week",people:"people",what:"the staff and the roster",noArea:"No department is recorded for this person in the staff directory.",noTask:"Not connected yet: a doctor's task to a colleague has no service.",
   noSwap:"Your swap requests could not be read. This does not mean there are none.",noSwaps:"No swap request.",swapShift:"Shift to give",swapTo:"Colleague who covers",swapWhy:"Reason (at least 5 characters)",swapSend:"Send the request",swapSent:"Swap request sent. A roster reviewer decides.",swapFailed:"Not sent: ",noOwn:"Your account is not linked to a staff record, so no swap can be asked.",noShift:"You have no shift on the current published roster.",noMsg:"Not connected yet: messages have no service.",noRoster:"No published roster covers today.",roster:"Department roster",printNow:"Print"},
  fr:{title:"Équipe et planning",dept:"Service de {d}.",messages:"Messages",tabs:"Listes de l’équipe",duty:"De garde maintenant",week:"Planning de la semaine",all:"Tout le personnel",cover:"Remplacements et échanges",staff:"Personnel",area:"Lieu",shift:"Garde du jour",
   phone:"Téléphone",action:"Action",assign:"Confier une tâche",off:"Repos",weekOf:"Semaine du {d}",print:"Imprimer le planning",mySwaps:"Mes demandes d’échange",askSwap:"Demander un échange",date:"Date",myShift:"Ma garde",coverBy:"Remplacé par",state:"État",
-  chart:"Qui travaille cette semaine",people:"personnes",what:"le personnel et le planning",noArea:"Pas encore relié : l’annuaire du personnel n’envoie ni lieu ni téléphone.",noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",
+  chart:"Qui travaille cette semaine",people:"personnes",what:"le personnel et le planning",noArea:"Aucun service n’est enregistré pour cette personne dans l’annuaire du personnel.",noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",
   noSwap:"Vos demandes d’échange n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a aucune.",noSwaps:"Aucune demande d’échange.",swapShift:"Garde à céder",swapTo:"Collègue qui remplace",swapWhy:"Motif (au moins 5 caractères)",swapSend:"Envoyer la demande",swapSent:"Demande d’échange envoyée. Un responsable du planning décide.",swapFailed:"Non envoyée : ",noOwn:"Votre compte n’est pas lié à une fiche du personnel : aucun échange ne peut être demandé.",noShift:"Vous n’avez aucune garde sur le planning publié en cours.",noMsg:"Pas encore relié : la messagerie n’a pas de service.",noRoster:"Aucun planning publié ne couvre aujourd’hui.",roster:"Planning du service",printNow:"Imprimer"},
 } as const;
 const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
@@ -84,8 +84,8 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
  const ready=staff.phase==="ready";
  const rows=(tab==="duty"?onDuty:people).filter(p=>matches(q,p.name,p.role));
  const staffTable=<Table lang={lang} caption={tab==="duty"?t.duty:t.all} empty={rows.length===0} cols={[{icon:User,label:t.staff},{icon:MapPin,label:t.area},{icon:Clock,label:t.shift},{icon:Phone,label:t.phone},{icon:MousePointerClick,label:t.action}]}>
-  {rows.map(p=>{const s=todayShift(p.id);return <tr key={p.id}><td><Who name={p.name} line={p.role}/></td><td><span aria-hidden="true">—</span><span className={cx.why}>{t.noArea}</span></td>
-   <td>{s?span(s):t.off}</td><td><span aria-hidden="true">—</span></td><td><span data-row-actions=""><Btn primary icon={ListChecks} onClick={()=>{const ref=directory.find(p.id)?.userRef??null;setAssignTo(ref?{ref,name:p.name}:null);}}>{t.assign}</Btn></span></td></tr>;})}
+  {rows.map(p=>{const s=todayShift(p.id);return <tr key={p.id}><td><Who name={p.name} line={p.role}/></td><td>{p.department||<><span aria-hidden="true">—</span><span className={cx.why}>{t.noArea}</span></>}</td>
+   <td>{s?span(s):t.off}</td><td>{p.phone?<a href={"tel:"+p.phone.replace(/[^0-9+]/g,"")} className="tabular">{p.phone}</a>:<span aria-hidden="true">—</span>}</td><td><span data-row-actions=""><Btn primary icon={ListChecks} onClick={()=>{const ref=directory.find(p.id)?.userRef??null;setAssignTo(ref?{ref,name:p.name}:null);}}>{t.assign}</Btn></span></td></tr>;})}
  </Table>;
  const weekTable=<Table lang={lang} caption={t.week} empty={people.length===0} cols={[{icon:User,label:t.staff},...week.map(d=>({icon:CalendarDays,label:DAYS[lang][d.date.getDay()]+" "+d.date.getDate()}))]}>
   {people.filter(p=>matches(q,p.name,p.role)).map(p=><tr key={p.id}><td><Who name={p.name} line={p.role}/></td>{week.map(d=>{const s=list.find(x=>x.staffId===p.id&&facilityDay(x.startsAt,zone)===d.key);return <td key={d.key}>{s?span(s):t.off}</td>;})}</tr>)}

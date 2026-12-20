@@ -19,6 +19,7 @@ import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
+import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,type ActivePoint,type Arrival,type Col,type DayState} from "./reception-kit";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {toCode} from "../../privacy/people";
@@ -189,8 +190,28 @@ const why=(t:T,phase:string)=>phase==="loading"?t.loading:phase==="denied"||phas
 const grid=(...c:ReactNode[])=><div className="cx-grid2">{c}</div>;
 const time=(v:unknown)=>typeof v==="string"&&v?showTime(v,{part:"time"}):"—";
 const fill=(s:string,v:Record<string,string>)=>s.replace(/\{(\w)\}/g,(_,k:string)=>v[k]??"");
-function NotYetChart({title,sub,icon,t}:{title:string;sub:string;icon:LucideIcon;t:T}){
- return <Chart title={title} sub={sub}><div className="rc-cols-empty" data-not-available><Empty icon={icon} title={t.notYet}/></div></Chart>;
+/** "Documents printed today, from this desk": the signed-in person's own prints today by document title (M31 print audit, counts only). */
+type PrintSummary={mineByTitle:Record<string,number>;mineTotal:number};
+const isPrintSummary=(v:unknown):v is PrintSummary=>!!v&&typeof v==="object"&&typeof (v as PrintSummary).mineByTitle==="object"&&(v as PrintSummary).mineByTitle!==null;
+function PrintedToday({t}:{t:T}){
+ const [url]=useState(()=>{const w=dayWindow(new Date());return "/api/operations/proxy/M31/documents/prints/summary?from="+encodeURIComponent(w.from)+"&to="+encodeURIComponent(w.to);});
+ const {state,read}=useRead<PrintSummary>(url,60000,isPrintSummary);
+ return <Chart title={t.printedToday} sub={t.fromDesk}>{state.phase==="ready"?<HBars rows={Object.entries(state.data.mineByTitle).filter(([,n])=>typeof n==="number"&&n>0) as [string,number][]} t={t}/>
+  :state.phase==="loading"?<p className="g" role="status">{t.loading}</p>:<Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/>}</Chart>;
+}
+/** Records by state (M01 counts) and Health ID link (programmes OHN link counts; not linked = records minus linked and proposed). Counts only. */
+type RecordCounts={total:number;byState:Record<string,number>};
+const isRecordCounts=(v:unknown):v is RecordCounts=>!!v&&typeof v==="object"&&typeof (v as RecordCounts).total==="number"&&!!(v as RecordCounts).byState;
+const isLinkCounts=(v:unknown):v is {linked:number;proposed:number}=>!!v&&typeof v==="object"&&typeof (v as {linked?:unknown}).linked==="number";
+function RecordCharts({t}:{t:T}){
+ const rec=useRead<RecordCounts>("/api/registry/proxy/counts",0,isRecordCounts),ohn=useRead<{linked:number;proposed:number}>("/api/programmes/proxy/identity-links/counts",0,isLinkCounts);
+ const r=rec.state,o=ohn.state;
+ const states=r.phase==="ready"?Object.entries(r.data.byState).filter(([,n])=>typeof n==="number"&&n>0).map(([k,n])=>[STATUS_WORD(t,k),n] as [string,number]):[];
+ const links:[string,number][]=r.phase==="ready"&&o.phase==="ready"?([[t.linkedOhn,o.data.linked],[t.proposed,o.data.proposed],[t.notLinkedOhn,Math.max(0,r.data.total-o.data.linked-o.data.proposed)]] as [string,number][]).filter(x=>x[1]>0):[];
+ return <>
+  <Chart title={t.byRecordState} sub={t.everyRecord}>{r.phase==="ready"?<Donut rows={states} label={t.byRecordState} t={t}/>:<Problem text={why(t,r.phase)} retry={r.phase==="failed"?()=>void rec.read():undefined} t={t}/>}</Chart>
+  <Chart title={t.linkOhn} sub={t.fromOhn}>{r.phase==="ready"&&o.phase==="ready"?<Donut rows={links} label={t.linkOhn} t={t}/>:<Problem text={why(t,o.phase!=="ready"?o.phase:r.phase)} t={t}/>}</Chart>
+ </>;
 }
 /** A drawn list with no service behind it yet: the search, the chips and the columns as drawn, and the empty state saying so. */
 function NotYetList({cols,chips,empty,lang,data}:{cols:string[];chips:string[];empty:string;lang:Lang;data:string}){
@@ -226,7 +247,7 @@ function PlaceText({pointId,points,lang}:{pointId:string;points:PointsState;lang
 }
 
 /* ---------------- the consultation queue behind the drawn Call, Call again and Remove (M03) ---------------- */
-type Entry={entryId:string;patientId:string;pointId:string;state:string;revision:number;paymentState:string|null};
+type Entry={entryId:string;patientId:string;pointId:string;state:string;revision:number;paymentState:string|null;sentInAt?:string|null};
 const isQueue=(v:unknown):v is {entries:Entry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries);
 /** The queue ticket of one arrival: same patient at the same point. Only identified arrivals the session may see carry a patient. */
 const entryOf=(a:Arrival,entries:Entry[]|null)=>a.patientId&&entries?entries.find(e=>e.patientId===a.patientId&&e.pointId===a.pointId)??null:null;
@@ -286,7 +307,7 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
     :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
    :s==="atCashier"?<CashierState paymentState={e?.paymentState} t={t}/>
    :s==="waiting"?<>{qb("CALL",t.call,Bell,true)}<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button></>
-   :s==="called"?<>{qb("CALL",t.callAgain,Bell)}<NotYet icon={Check} label={t.goneIn} t={t} primary/></>
+   :s==="called"?<>{qb("CALL",t.callAgain,Bell)}{e?.sentInAt?<Pill tone="ok">{t.goneIn}</Pill>:qb("SENT_IN",t.goneIn,Check,true)}</>
    :<SheetButton label={t.ticket} make={ticketSheet(a)} lang={ctx.lang} paper="80mm"/>}
  </div>;
 }
@@ -426,6 +447,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const [linked,setLinked]=useState<string|null>(ctx.params.get("patient")),[other,setOther]=useState(false),[picked,setPicked]=useState("");
   // Step 2 as drawn (V521): the visit type defaults to the drawing's first choice; the payment intent is chosen at the desk.
   const [visitType,setVisitType]=useState(VISIT_CODES[0]),[paymentIntent,setPaymentIntent]=useState(""),[payLater,setPayLater]=useState("");
+  const [pointPick,setPointPick]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false);
  const name=a?.declaredName?.trim()??"";
  useEffect(()=>{let live=true;
@@ -443,7 +465,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!linked)return;
   setBusy(true);setError("");
   if(paymentIntent==="EMERGENCY_PAY_LATER"&&!payLater.trim()){setError(t.payLaterNeed);return;}
-   const r=await call("/"+arrival.arrivalId+"/identify",{expectedRevision:arrival.revision,patientId:linked,...(visitType?{visitType}:{}),
+   const r=await call("/"+arrival.arrivalId+"/identify",{expectedRevision:arrival.revision,patientId:linked,...(visitType?{visitType}:{}),...(pointPick&&pointPick!==arrival.pointId?{pointId:pointPick}:{}),
     ...(paymentIntent?{paymentIntent}:{}),...(paymentIntent==="EMERGENCY_PAY_LATER"?{payLaterReason:payLater.trim()}:{})});
   setBusy(false);
   if(r.ok){setDone(true);await ctx.read();return;}
@@ -479,7 +501,9 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
    <Note icon={Check} tone="ok" role="status">{t.record} {recordNumber(linked)}</Note>
    {done?<Note icon={CircleCheck} tone="ok" role="status">{t.joined}</Note>:<>
     <div className="cx-fields">
-     <Field label={t.service}><select className="in" disabled value={pointName} title={t.notYet} data-not-available><option>{pointName}</option></select></Field>
+     <Field label={t.service}><select className="in" value={pointPick||arrival.pointId} onChange={e=>setPointPick(e.target.value)} data-reception-service-point>
+      {!pointsOf(ctx).some(p=>p.pointId===arrival.pointId)&&<option value={arrival.pointId}>{pointName}</option>}
+      {pointsOf(ctx).map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></Field>
      <Field label={t.visitType}><select className="in" value={visitType} onChange={e=>setVisitType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
      <Field label={t.payment}><select className="in" value={paymentIntent} onChange={e=>setPaymentIntent(e.target.value)} data-reception-payment-intent><option value="">{t.choose}</option>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
      <Field label={t.payLater}><input className="in" value={payLater} disabled={paymentIntent!=="EMERGENCY_PAY_LATER"} onChange={e=>setPayLater(e.target.value)} autoComplete="off" data-reception-pay-later/></Field>
@@ -899,7 +923,7 @@ function DocumentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <List rows={rows} cols={cols} rowKey={p=>p.patientId} lang={lang} per={6} data="documents" onSearch={search} search={()=>""}
    empty={state===null?t.searchFirst:state==="loading"?t.loading:state==="failed"?t.searchFailed:t.noPatient}/>
   <DocTable docs={docRows(["card","regform","slip","ticket"])} t={t} lang={lang}/>
-  {grid(<NotYetChart key="p" title={t.printedToday} sub={t.fromDesk} icon={Printer} t={t}/>,<div key="h">{ctx.charts.byHow}</div>)}
+  {grid(<PrintedToday key="p" t={t}/>,<div key="h">{ctx.charts.byHow}</div>)}
   {pv&&<PrintPreview title={pv.title} paper="A5" src={pv.src} t={w} onClose={()=>setPv(null)}/>}
   {form&&<SheetDialog make={form} lang={lang} paper="A4" onClose={()=>setForm(null)}/>}
  </>;
@@ -1286,7 +1310,8 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {state.phase!=="ready"?<Card><Problem text={why(t,state.phase)} retry={state.phase==="failed"?()=>void read():undefined} t={t}/></Card>
    :shifts===null?<Card><p className="g" role="status">{t.loading}</p></Card>
    :<List rows={shifts} cols={cols} rowKey={s=>s.id} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.familyName,s.dept].join(" ")} chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>on(s)?"on":"off"}/>}
-  {grid(<NotYetChart key="j" title={t.teamToday} sub={t.byJob} icon={UsersRound} t={t}/>)}
+  {grid(<Chart key="j" title={t.teamToday} sub={t.byDepartment}>{state.phase!=="ready"?<Problem text={why(t,state.phase)} t={t}/>:shifts===null?<p className="g" role="status">{t.loading}</p>
+   :<HBars rows={countBy(shifts.filter(s=>s.staffId),s=>s.dept)} t={t}/>}</Chart>)}
  </>;
 }
 
@@ -1299,6 +1324,8 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const prov=ctx.loaded?.provisional,provN=prov?.phase==="ready"&&Array.isArray((prov.body as {items?:unknown})?.items)?(prov.body as {items:unknown[]}).items.length:null;
  const kpi=(n:number,icon:LucideIcon,label:string,v:number|null,sub:string,href:string,tone?:"ok"|"warn"|"urg")=>{const I=icon;return <Link key={n} href={href} className={"cx-kpi"+(tone?" "+tone:"")} data-tone={tone} onClick={e=>workspaceNavigationIntent(e,href)}>
   <span aria-hidden="true"><I/></span><div><small>{label}</small><b>{v===null?"—":v}</b><small>{sub}</small></div></Link>;};
+ const bookedRaw=day?.phase==="ready"?(day.body as {bookedByService?:Record<string,number>})?.bookedByService:undefined;
+ const booked=bookedRaw&&typeof bookedRaw==="object"?Object.entries(bookedRaw).filter(([,v])=>typeof v==="number"&&v>0) as [string,number][]:null;
  const apptChart=<Chart key="ap" title={t.apptsToday} sub={t.byState}>{counts?<Donut rows={Object.entries(counts).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[k.charAt(0)+k.slice(1).toLowerCase().replace(/_/g," "),v] as [string,number])} label={t.apptsToday} t={t}/>:<Problem text={t.failed} t={t}/>}</Chart>;
  const tabs:["a"|"q"|"p"|"r",string][]=[["a",t.arrivals],["q",t.tQueue],["p",t.appointments],["r",t.tReg]];
  const daily=(l:Lang):Sheet=>{const x=P[l] as T;return {title:x.reports,file:slug("daily-report"),head:[x.state,x.number],
@@ -1316,8 +1343,8 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <div role="tabpanel">
    {tab==="a"&&<>{grid(<div key="w">{ctx.charts.byWeek}</div>,<div key="h">{ctx.charts.byHour}</div>,<div key="c">{ctx.charts.byHow}</div>,<StateChart key="s" ctx={ctx} t={t}/>)}<DocTable docs={docRows(["register","daily"])} t={t} lang={lang}/></>}
    {tab==="q"&&<>{grid(<div key="p">{ctx.charts.byPoint}</div>,<StateChart key="s" ctx={ctx} t={t}/>)}<DocTable docs={docRows(["queuelist","ticket","poster","doorcard"])} t={t} lang={lang}/></>}
-   {tab==="p"&&<>{grid(apptChart,<NotYetChart key="b" title={t.bookings} sub={t.allDates} icon={ChartColumn} t={t}/>)}<DocTable docs={docRows(["apptlist","slip"])} t={t} lang={lang}/></>}
-   {tab==="r"&&<>{grid(<NotYetChart key="r1" title={t.byRecordState} sub={t.everyRecord} icon={Folders} t={t}/>,<NotYetChart key="r2" title={t.linkOhn} sub={t.fromOhn} icon={IdCard} t={t}/>)}<DocTable docs={docRows(["regform","card"])} t={t} lang={lang}/></>}
+   {tab==="p"&&<>{grid(apptChart,<Chart key="b" title={t.bookings} sub={t.allDates}>{booked?<HBars rows={booked} t={t}/>:<Problem text={t.failed} t={t}/>}</Chart>)}<DocTable docs={docRows(["apptlist","slip"])} t={t} lang={lang}/></>}
+   {tab==="r"&&<>{grid(<RecordCharts key="r" t={t}/>)}<DocTable docs={docRows(["regform","card"])} t={t} lang={lang}/></>}
   </div>
  </>;
 }

@@ -65,6 +65,59 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The screen lock is not configured (no unlock secret).
+  /internal/step-up:
+    post:
+      operationId: pinStepUp
+      summary: Re-check a signed-in person's own PIN before a sensitive action and return a short-lived signed proof
+      description: >-
+        Called only by the Medicuria web server with its unlock secret, for the user_ref (sub) of the session it has verified. The PIN is
+        checked exactly as at the lock screen: wrong PINs count in the same failure counter and lock the account as sign-in does. Every
+        attempt is audited (PIN_STEP_UP_GRANTED / PIN_STEP_UP_DENIED, purpose in the reason, never the PIN). The proof is
+        base64url(payload) "." base64url(HMAC-SHA256(key, payload)), payload "v1|user_ref|purpose|request_hash|expires_epoch_seconds|nonce",
+        key = HMAC-SHA256(unlock secret, "medicuria-pin-step-up-v1"); it lives 120 seconds and is bound to the person, the purpose and the
+        hash of the request it authorises.
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [user_ref, pin, purpose, request_hash]
+              properties:
+                user_ref: {type: string, format: uuid}
+                pin: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
+                purpose: {type: string, enum: [EMERGENCY_ACCESS]}
+                request_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hex of the canonical request the proof authorises.}
+      responses:
+        '200':
+          description: The PIN is the person's own.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, proof, expiresAt]
+                properties:
+                  result: {type: string, const: ok}
+                  proof: {type: string}
+                  expiresAt: {type: integer, description: Epoch seconds.}
+        '403':
+          description: Refused. signOut true means the account may no longer use its PIN here (locked or too many wrong PINs).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result, signOut]
+                properties:
+                  result: {type: string, const: refused}
+                  signOut: {type: boolean}
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No unlock secret configured.
   /internal/screen-lock-settings:
     get:
       operationId: screenLockSettings
@@ -82,6 +135,7 @@ paths:
                 properties:
                   unlockTries: {type: integer, minimum: 1, maximum: 10, default: 3}
                   idleMinutes: {type: integer, minimum: 1, maximum: 120, default: 5}
+                  emergencyAccessPinRecheck: {type: boolean, default: true, description: 'Hospital setting emergency_access_pin_recheck: the M33 emergency access request needs a PIN step-up proof.'}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -127,7 +181,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Refused: the issuer is the account holder, or the hospital does not let that kind of issuer give codes.
+          description: 'Refused: the issuer is the account holder, or the hospital does not let that kind of issuer give codes.'
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -136,6 +190,79 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /internal/sign-ins:
+    get:
+      operationId: signIns
+      summary: The person's own last 30 sign-in attempts (V430; 2-doctor My profile > Security, last sign-in and devices)
+      description: 'Called only by the Medicuria web server with its back-channel unlock secret, for the user_ref of the staff session it has
+        verified (the browser never names the user_ref), so a person reads only their own history. Each attempt on a known account is
+        recorded at sign-in: time, success, a short device label (browser and system only) and the client address. Newest first, at most 30.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - name: user_ref
+        in: query
+        required: true
+        description: The sub of the verified session.
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Sign-in attempts, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 30
+                    items:
+                      type: object
+                      required: [at, succeeded, device, address]
+                      properties:
+                        at: {type: string, format: date-time}
+                        succeeded: {type: boolean}
+                        device: {type: string, maxLength: 60}
+                        address: {type: [string, 'null'], maxLength: 45}
+        '400':
+          description: user_ref is not a UUID.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The back channel is not configured.
+  /internal/sessions-valid-after:
+    get:
+      operationId: sessionsValidAfter
+      summary: The instant before which a person's sessions are no longer valid (set by account recovery, drawing 22)
+      description: 'Called only by the Medicuria web server with its back-channel unlock secret on each staff session check. A successful
+        account recovery stamps this instant in the same transaction as its CREDENTIAL_RECOVERED audit row; the web server refuses every
+        session issued before it, so the person''s other sessions are signed out. validAfter is null when the person never recovered or has
+        no sign-in account in this cell (for example a one-click demo persona). Answers carry Cache-Control: no-store.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - name: user_ref
+        in: query
+        required: true
+        description: The sub of the session being checked; equals the account's user_ref.
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The instant, in milliseconds since the epoch, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [validAfter]
+                properties:
+                  validAfter: {type: [integer, 'null'], format: int64}
+        '400':
+          description: user_ref is not a UUID.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No unlock secret is configured.
   /internal/redeem:
     post:
       operationId: redeemSignInCode
@@ -169,6 +296,251 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /internal/emergency-access-overview:
+    get:
+      operationId: emergencyAccessOverview
+      summary: Emergency (break-glass) accesses of a facility and their review status, for the director's Emergency access card. Read-only.
+      description: 'Called only by the Medicuria web server with its back-channel secret, after it checked the viewer''s session and the
+        identity:emergency_access_overview permission. The identity database checks the viewer again (bg_authorities.can_view_overview or
+        can_review; services/identity/db/break_glass_review_overview_v1.sql). People are 8-character reference prefixes; reasons and review
+        notes are never returned. Answers carry Cache-Control: no-store.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: viewer_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The accesses, newest first, with counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pendingReview, overdue, active]
+                properties:
+                  pendingReview: {type: integer}
+                  overdue: {type: integer}
+                  active: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [grantId, actorRef, permissions, grantedAt, expiresAt, currentlyActive, reviewStatus, overdue]
+                      properties:
+                        grantId: {type: string, format: uuid}
+                        actorRef: {type: string, maxLength: 8}
+                        permissions: {type: array, items: {type: string}}
+                        resourceRef: {type: [string, 'null']}
+                        grantedAt: {type: string, format: date-time}
+                        expiresAt: {type: string, format: date-time}
+                        revokedAt: {type: [string, 'null'], format: date-time}
+                        currentlyActive: {type: boolean}
+                        reviewStatus: {enum: [PENDING, ACCEPTED, ESCALATED]}
+                        reviewerRef: {type: [string, 'null']}
+                        reviewedAt: {type: [string, 'null'], format: date-time}
+                        reviewDeadline: {type: [string, 'null'], format: date-time}
+                        overdue: {type: boolean}
+                        noReviewShiftConfigured: {type: boolean}
+              example: {pendingReview: 1, overdue: 0, active: 0, items: [{grantId: 3f1d2c4e-0b7a-4e8e-9d55-1c2b3a4d5e6f, actorRef: 9a8b7c6d, permissions: ['clinical:emergency-patient-access'], resourceRef: null, grantedAt: '2026-12-19T08:00:00Z', expiresAt: '2026-12-19T08:30:00Z', revokedAt: null, currentlyActive: false, reviewStatus: PENDING, reviewerRef: null, reviewedAt: null, reviewDeadline: '2026-12-19T20:00:00Z', overdue: false, noReviewShiftConfigured: false}]}
+        '400': {description: A reference is not a UUID or the limit is out of range.}
+        '401': {description: Missing or wrong back-channel secret.}
+        '403': {description: 'authority_denied: the viewer has no overview or review authority in the identity database.'}
+        '503': {description: 'not_configured (no identity database login set) or unavailable.'}
+  /internal/workforce/accounts/{accountId}/changes:
+    post:
+      operationId: changeWorkforceAccount
+      summary: 'Drawing 15 Staff accounts: SUSPEND or CLOSE apply at once; REACTIVATE or CHANGE_JOB are proposed for a second person. Never on your own account. Audit and outbox in the same transaction (services/identity/db/m33_account_lifecycle_v1.sql).'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: accountId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, kind, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                kind: {type: string, enum: [SUSPEND, CLOSE, REACTIVATE, CHANGE_JOB]}
+                reason: {type: string, minLength: 5, maxLength: 500}
+                roles: {type: array, maxItems: 20, items: {type: string, pattern: '^[a-z][a-z0-9_.:-]{1,63}$'}}
+                organization: {type: string, maxLength: 120}
+      responses:
+        '200': {description: 'The change status (APPLIED, PROPOSED, REJECTED, SUBMITTED, ACTIVE or RETIRED); the same command_id replays it.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: Malformed request}
+        '401': {description: No back-channel secret}
+        '403': {description: 'authority_denied (no M33 authority) or maker_checker_required (own account, own proposal)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition or idempotency_conflict'}
+        '422': {description: 'reason_required, unknown_role or invalid_request'}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/account-changes/{changeId}/decision:
+    post:
+      operationId: decideWorkforceAccountChange
+      summary: 'Second person approves or refuses a proposed reactivation or job change (never the proposer or the account holder); a refusal needs a note.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                approve: {type: boolean}
+                note: {type: string, maxLength: 500}
+      responses:
+        '200': {description: 'The change status (APPLIED, PROPOSED, REJECTED, SUBMITTED, ACTIVE or RETIRED); the same command_id replays it.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: Malformed request}
+        '401': {description: No back-channel secret}
+        '403': {description: 'authority_denied (no M33 authority) or maker_checker_required (own account, own proposal)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition or idempotency_conflict'}
+        '422': {description: 'reason_required, unknown_role or invalid_request'}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/roles:
+    post:
+      operationId: proposeWorkforceRole
+      summary: 'Drawing 15 Roles and permissions: a new role, or the next version of one, for a second person to approve.'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, role_code, name, permissions, scope]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                role_code: {type: string, pattern: '^[a-z][a-z0-9_.:-]{1,63}$'}
+                name: {type: string, maxLength: 120}
+                permissions: {type: string, maxLength: 2000}
+                scope: {type: string, maxLength: 40}
+                limits: {type: string, maxLength: 2000}
+                reason: {type: string, maxLength: 500}
+      responses:
+        '200': {description: 'The change status (APPLIED, PROPOSED, REJECTED, SUBMITTED, ACTIVE or RETIRED); the same command_id replays it.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: Malformed request}
+        '401': {description: No back-channel secret}
+        '403': {description: 'authority_denied (no M33 authority) or maker_checker_required (own account, own proposal)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition or idempotency_conflict'}
+        '422': {description: 'reason_required, unknown_role or invalid_request'}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/roles/{definitionId}/decision:
+    post:
+      operationId: decideWorkforceRole
+      summary: 'Second person approves (role enters the catalogue, the previous version is superseded) or refuses (note required).'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: definitionId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, approve]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                approve: {type: boolean}
+                note: {type: string, maxLength: 500}
+      responses:
+        '200': {description: 'The change status (APPLIED, PROPOSED, REJECTED, SUBMITTED, ACTIVE or RETIRED); the same command_id replays it.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: Malformed request}
+        '401': {description: No back-channel secret}
+        '403': {description: 'authority_denied (no M33 authority) or maker_checker_required (own account, own proposal)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition or idempotency_conflict'}
+        '422': {description: 'reason_required, unknown_role or invalid_request'}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/roles/{definitionId}/retirement:
+    post:
+      operationId: retireWorkforceRole
+      summary: 'Retire an active role (status only, never deleted); no new account or job change may use it.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: definitionId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200': {description: 'The change status (APPLIED, PROPOSED, REJECTED, SUBMITTED, ACTIVE or RETIRED); the same command_id replays it.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: Malformed request}
+        '401': {description: No back-channel secret}
+        '403': {description: 'authority_denied (no M33 authority) or maker_checker_required (own account, own proposal)'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition or idempotency_conflict'}
+        '422': {description: 'reason_required, unknown_role or invalid_request'}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/lifecycle:
+    get:
+      operationId: workforceLifecycle
+      summary: 'The facility''s role definitions and account changes (latest 500 each), for the drawn registers.'
+      security:
+      - unlockSecret: []
+      parameters:
+      - {name: actor_ref, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: facility_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Lists, content: {application/json: {schema: {type: object, required: [roles, accountChanges], properties: {roles: {type: array, items: {type: object, additionalProperties: true}}, accountChanges: {type: array, items: {type: object, additionalProperties: true}}}}}}}
+        '401': {description: No back-channel secret}
+        '503': {description: 'not_configured or unavailable'}
+  /internal/workforce/devices/block:
+    post:
+      operationId: blockWorkforceDevice
+      summary: 'Drawing 15 "Device lost: block it" and "Unblock" (V431). The device is the one the person last signed in from (its id cookie, stored only as SHA-256). The caller needs M33 ONBOARD authority (identity database); nobody blocks or unblocks their own device. A block ends the person''s sessions and refuses later sign-ins from that device (audited DEVICE_BLOCKED_REFUSED).'
+      security:
+      - unlockSecret: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [actor_ref, facility_id, command_id, owner_ref, kind, reason]
+              properties:
+                actor_ref: {type: string, format: uuid}
+                facility_id: {type: string, format: uuid}
+                command_id: {type: string, format: uuid}
+                owner_ref: {type: string, format: uuid, description: The person whose device it is}
+                kind: {type: string, enum: [BLOCK, UNBLOCK]}
+                reason: {type: string, minLength: 5, maxLength: 300}
+      responses:
+        '200': {description: 'BLOCKED, UNBLOCKED, or REPLAYED for the same command_id.', content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: unauthorized (back-channel secret)}
+        '403': {description: authority_denied or maker_checker_required (own device)}
+        '404': {description: no_device_recorded (the person has no sign-in with a device id yet)}
+        '409': {description: invalid_transition (already blocked, or not blocked)}
+        '503': {description: not_configured or unavailable}
 components:
   securitySchemes:
     unlockSecret:

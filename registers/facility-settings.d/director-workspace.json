@@ -1,0 +1,121 @@
+[
+ {
+  "key": "director_announcement_audiences",
+  "module": "M19",
+  "labelEn": "Audiences an announcement to staff can be sent to",
+  "labelFr": "Destinataires possibles d'une annonce au personnel",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "ALL_STAFF",
+    "en": "All staff",
+    "fr": "Tout le personnel"
+   },
+   {
+    "code": "OPD",
+    "en": "Outpatients",
+    "fr": "Consultations externes"
+   },
+   {
+    "code": "ED",
+    "en": "Emergency",
+    "fr": "Urgences"
+   },
+   {
+    "code": "WRD",
+    "en": "Wards",
+    "fr": "Hospitalisation"
+   },
+   {
+    "code": "THR",
+    "en": "Theatre",
+    "fr": "Bloc opératoire"
+   },
+   {
+    "code": "MAT",
+    "en": "Maternity",
+    "fr": "Maternité"
+   },
+   {
+    "code": "LAB",
+    "en": "Laboratory",
+    "fr": "Laboratoire"
+   },
+   {
+    "code": "IMG",
+    "en": "Imaging",
+    "fr": "Imagerie"
+   },
+   {
+    "code": "PHA",
+    "en": "Pharmacy",
+    "fr": "Pharmacie"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The audiences drawn on New announcement > To (drawing 12-director): all staff and the main departments. Read by DirectorGovernance.announce (V1220); a hospital lists its own groups.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_announcement_audiences.value"
+  },
+  "allowed": "Codes of 2 to 40 capital letters, digits or _"
+ },
+ {
+  "key": "director_account_second_person",
+  "module": "M19",
+  "labelEn": "An entry of the director's own account waits for a second person's confirmation (1 = yes, 0 = no)",
+  "labelFr": "Une écriture du compte propre du directeur attend la confirmation d'une seconde personne (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Extra approvals are off by default (shortest real path, AGENTS §4). When on, the value is stamped on each entry (V1220 second_person_required) and the database refuses a confirmation by the person who recorded it.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_account_second_person.value"
+  },
+  "allowed": "0 or 1"
+ },
+ {
+  "key": "director_info_request_days",
+  "module": "M19",
+  "labelEn": "Days the requester has to answer the director's request for more information",
+  "labelFr": "Jours dont dispose le demandeur pour répondre à une demande de complément du directeur",
+  "type": "INTEGER",
+  "default": 3,
+  "min": 1,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Due date of the follow-up action created by Ask for more (V1222, DirectorGovernance.requestInfo); three working days is a common administrative reply time.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=director_info_request_days.value"
+  },
+  "allowed": "1 to 60 days"
+ }
+]

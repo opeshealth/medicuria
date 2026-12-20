@@ -1,0 +1,343 @@
+{
+  "description": "Every service image the demo and live compose stacks build. GitHub Actions (publish-images.yml) builds each once per change on main and publishes it to GHCR; demo, live and hospitals only pull. tools/check_published_images.py fails when a compose build: entry is missing here.",
+  "composeFiles": "deploy/synthetic/compose*.yaml",
+  "buildArgs": {
+    "MEDICURIA_REVISION": "<git sha>"
+  },
+  "tags": [
+    "<full git sha>",
+    "main"
+  ],
+  "globalPaths": [
+    ".github/workflows/publish-images.yml",
+    "tools/check_published_images.py"
+  ],
+  "images": [
+    {
+      "service": "clinical-core",
+      "composeImage": "medicuria-synthetic/clinical-core",
+      "context": "services/clinical-core",
+      "dockerfile": "services/clinical-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-clinical-core",
+      "paths": [
+        "services/clinical-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "analytics-core",
+      "composeImage": "medicuria-synthetic/analytics-core",
+      "context": "services/analytics-core",
+      "dockerfile": "services/analytics-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-analytics-core",
+      "paths": [
+        "services/analytics-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "audit-core",
+      "composeImage": "medicuria-synthetic/audit-core",
+      "context": "services/audit-core",
+      "dockerfile": "services/audit-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-audit-core",
+      "paths": [
+        "services/audit-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "cell-lifecycle-core",
+      "composeImage": "medicuria-synthetic/cell-lifecycle-core",
+      "context": "services/cell-lifecycle-core",
+      "dockerfile": "services/cell-lifecycle-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-cell-lifecycle-core",
+      "paths": [
+        "services/cell-lifecycle-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "clinical-content-core",
+      "composeImage": "medicuria-synthetic/clinical-content-core",
+      "context": "services/clinical-content-core",
+      "dockerfile": "services/clinical-content-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-clinical-content-core",
+      "paths": [
+        "services/clinical-content-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "hr-payroll-core",
+      "composeImage": "medicuria-synthetic/hr-payroll-core",
+      "context": "services/hr-payroll-core",
+      "dockerfile": "services/hr-payroll-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-hr-payroll-core",
+      "paths": [
+        "services/hr-payroll-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "integration-management-core",
+      "composeImage": "medicuria-synthetic/integration-management-core",
+      "context": "services/integration-management-core",
+      "dockerfile": "services/integration-management-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-integration-management-core",
+      "paths": [
+        "services/integration-management-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "offline-sync-core",
+      "composeImage": "medicuria-synthetic/offline-sync-core",
+      "context": "services/offline-sync-core",
+      "dockerfile": "services/offline-sync-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-offline-sync-core",
+      "paths": [
+        "services/offline-sync-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "programmes-core",
+      "composeImage": "medicuria-synthetic/programmes-core",
+      "context": "services/programmes-core",
+      "dockerfile": "services/programmes-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-programmes-core",
+      "paths": [
+        "services/programmes-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "operations-core",
+      "composeImage": "medicuria-synthetic/operations-core",
+      "context": "services/operations-core",
+      "dockerfile": "services/operations-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-operations-core",
+      "paths": [
+        "services/operations-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "pharmacy-core",
+      "composeImage": "medicuria-synthetic/pharmacy-core",
+      "context": "services/pharmacy-core",
+      "dockerfile": "services/pharmacy-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-pharmacy-core",
+      "paths": [
+        "services/pharmacy-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "portal-core",
+      "composeImage": "medicuria-synthetic/portal-core",
+      "context": "services/portal-core",
+      "dockerfile": "services/portal-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-portal-core",
+      "paths": [
+        "services/portal-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "privacy-core",
+      "composeImage": "medicuria-synthetic/privacy-core",
+      "context": "services/privacy-core",
+      "dockerfile": "services/privacy-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-privacy-core",
+      "paths": [
+        "services/privacy-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "reliability-core",
+      "composeImage": "medicuria-synthetic/reliability-core",
+      "context": "services/reliability-core",
+      "dockerfile": "services/reliability-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-reliability-core",
+      "paths": [
+        "services/reliability-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "scheduling-core",
+      "composeImage": "medicuria-synthetic/scheduling-core",
+      "context": "services/scheduling-core",
+      "dockerfile": "services/scheduling-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-scheduling-core",
+      "paths": [
+        "services/scheduling-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "insurance-core",
+      "composeImage": "medicuria-synthetic/insurance-core",
+      "context": "services/insurance-core",
+      "dockerfile": "services/insurance-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-insurance-core",
+      "paths": [
+        "services/insurance-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "specialty-core",
+      "composeImage": "medicuria-synthetic/specialty-core",
+      "context": "services/specialty-core",
+      "dockerfile": "services/specialty-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-specialty-core",
+      "paths": [
+        "services/specialty-core/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "audit-relay",
+      "composeImage": "medicuria-synthetic/audit-relay",
+      "context": "services/audit-relay",
+      "dockerfile": "services/audit-relay/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-audit-relay",
+      "paths": [
+        "services/audit-relay/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "analytics-feed",
+      "composeImage": "medicuria-synthetic/analytics-feed",
+      "context": "services/analytics-feed",
+      "dockerfile": "services/analytics-feed/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-analytics-feed",
+      "paths": [
+        "services/analytics-feed/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "staff-signin",
+      "composeImage": "medicuria-synthetic/staff-signin",
+      "context": "services/staff-signin",
+      "dockerfile": "services/staff-signin/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-staff-signin",
+      "paths": [
+        "services/staff-signin/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "nutrition-core",
+      "composeImage": "medicuria-synthetic/nutrition-core",
+      "context": "services",
+      "dockerfile": "services/nutrition-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-nutrition-core",
+      "paths": [
+        "services/nutrition-core/",
+        "services/privacy-client/",
+        "services/.dockerignore",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "referrals-core",
+      "composeImage": "medicuria-synthetic/referrals-core",
+      "context": "services",
+      "dockerfile": "services/referrals-core/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-referrals-core",
+      "paths": [
+        "services/referrals-core/",
+        "services/privacy-client/",
+        "services/.dockerignore",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "oidc-issuer",
+      "composeImage": "medicuria-synthetic/oidc-issuer",
+      "context": "deploy/synthetic/oidc-issuer",
+      "dockerfile": "deploy/synthetic/oidc-issuer/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-oidc-issuer",
+      "paths": [
+        "deploy/synthetic/oidc-issuer/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "pg-ha",
+      "composeImage": "medicuria-synthetic/pg-ha",
+      "context": "deploy/synthetic/ha",
+      "dockerfile": "deploy/synthetic/ha/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-pg-ha",
+      "paths": [
+        "deploy/synthetic/ha/",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "web",
+      "composeImage": "medicuria-synthetic/web",
+      "context": ".",
+      "dockerfile": "apps/web/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-web",
+      "paths": [
+        "apps/web/",
+        "apps/staff-mobile/package.json",
+        "apps/patient-mobile/package.json",
+        "packages/",
+        "registers/",
+        "services/identity/sync/",
+        "package.json",
+        "package-lock.json",
+        ".dockerignore",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    },
+    {
+      "service": "migrator",
+      "composeImage": null,
+      "usedBy": "deploy/production (chart migrations job and deploy script); not a compose build",
+      "context": ".",
+      "dockerfile": "deploy/production/images/migrator/Dockerfile",
+      "image": "ghcr.io/opeshealth/medicuria-migrator",
+      "paths": [
+        "deploy/production/images/migrator/",
+        "services/*/db/*",
+        "registers/published-images.json",
+        ".github/workflows/publish-images.yml"
+      ]
+    }
+  ]
+}

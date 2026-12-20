@@ -8,7 +8,7 @@ ALERTS = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/
 JDBC = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java'
 
 def handler_routes(java):
-    m = re.search(r'ROUTE=Pattern\.compile\("\^"\+BASE\+"\(\?:\(observation-policies\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-quarantine\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-alerts\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-settings\)\)\$"\)', java)
+    m = re.search(r'ROUTE=Pattern\.compile\("\^"\+BASE\+"\(\?:\(observation-policies\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-quarantine\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-alerts\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-settings\)\|\(observation-corrections\)\|\(observation-device-verification\)\(\?:/\((mode)\)\|/proposals/\("\+U\+"\)/\(([a-z|]+)\)\)\?\)\$"\)', java)
     assert m, 'route pattern changed; update the parity test'
     out = {'/api/v1/clinical/observation-policies': {'get', 'post'}, '/api/v1/clinical/observation-quarantine': {'get'}, '/api/v1/clinical/observation-alerts': {'get'}, '/api/v1/clinical/observation-settings': {'get', 'post'}}
     for a in m.group(1).split('|'):
@@ -17,6 +17,11 @@ def handler_routes(java):
         out['/api/v1/clinical/observation-quarantine/{quarantineId}/' + a] = {'post'}
     for a in m.group(3).split('|'):
         out['/api/v1/clinical/observation-alerts/{alertId}/' + a] = {'post'}
+    out['/api/v1/clinical/observation-corrections'] = {'get'}
+    out['/api/v1/clinical/observation-device-verification'] = {'get', 'post'}
+    out['/api/v1/clinical/observation-device-verification/' + m.group(4)] = {'post'}
+    for a in m.group(5).split('|'):
+        out['/api/v1/clinical/observation-device-verification/proposals/{proposalId}/' + a] = {'post'}
     return out
 
 class Parity(unittest.TestCase):

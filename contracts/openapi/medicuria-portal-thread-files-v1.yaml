@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: Medicuria patient portal - files of the patient's own message thread
+  version: 1.0.0
+  description: >
+    A patient (or a live proxy with the messages scope) attaches files to their own message thread. portal-core checks that the thread
+    belongs to the session's subject, then stores the file module to module in the one document store (operations-core,
+    medicuria-operations-document-store-v1.yaml, owner portal-message, subject = thread id) with the portal's own service client, which
+    holds documents:read and documents:attach only. The link (thread, subject, document, sender, sha256) is kept in portal V350, add-only,
+    with an audit and outbox event in the same transaction. A patient sees only the files of their own threads. The Idempotency-Key makes
+    a retry after a lost reply the same stored document.
+servers:
+  - url: /api/v1/portal
+paths:
+  /me/threads/{id}/files:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: subject, in: query, required: false, schema: {type: string, format: uuid}, description: For a proxy, the patient acted for.}
+    get:
+      operationId: listMyThreadFiles
+      responses:
+        '200': {description: The document store list for this thread (documents, maxBytes, mediaTypes, storeReady)}
+        '403': {description: scope_not_granted}
+        '404': {description: not_found (not the patient's thread)}
+        '503': {description: document_store_not_configured or document_store_unavailable}
+    post:
+      operationId: attachFileToMyThread
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fileName, mediaType, contentBase64]
+              properties:
+                fileName: {type: string, maxLength: 200}
+                mediaType: {type: string, maxLength: 100}
+                contentBase64: {type: string, contentEncoding: base64}
+                contentSha256: {type: [string, 'null'], pattern: '^[a-fA-F0-9]{64}$'}
+      responses:
+        '201': {description: Stored (the same reply again for the same Idempotency-Key)}
+        '404': {description: not_found}
+        '409': {description: thread_closed or idempotency_collision}
+        '422': {description: invalid_document, document_too_large, document_type_refused or content_digest_mismatch}
+        '503': {description: document_store_not_configured or document_store_unavailable}
+  /me/threads/{id}/files/{document}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: document, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: subject, in: query, required: false, schema: {type: string, format: uuid}}
+    get:
+      operationId: downloadMyThreadFile
+      responses:
+        '200': {description: The file (hash re-checked by the store), content: {application/octet-stream: {schema: {type: string, contentEncoding: binary}}}}
+        '404': {description: not_found (not a file of this thread)}
+        '409': {description: document_integrity_failed}
+        '503': {description: document_store_not_configured or document_store_unavailable}

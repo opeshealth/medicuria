@@ -140,7 +140,7 @@ summary{min-block-size:var(--control-height);cursor:pointer}
    ========================================================================== */
 button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-control);border:1px solid var(--control-border);gap:var(--space-2);white-space:normal;overflow-wrap:break-word;min-width:0}
 /* Secondary by default (zero specificity: any component style still wins). */
-:where(button:not([class],[hidden]),input[type="submit"]:not([class])){display:inline-flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
+:where(button:not([class],[hidden]),input[type="submit"]:not([class])){display:inline-flex;align-items:center;justify-content:center;max-inline-size:100%;font-weight:600;cursor:pointer}
 :where(button:not(:disabled),input[type="submit"]:not(:disabled)){background-color:var(--surface);color:var(--navy);border-color:var(--control-border)}
 :where(button:not([class]):not(:disabled):hover){background-color:var(--surface-hover);border-color:var(--navy)}
 :where(button:not([class])[aria-pressed="true"]:not(:disabled)){background-color:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg)}
@@ -210,7 +210,7 @@ button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="tru
 .icon-sm{width:var(--icon-sm);height:var(--icon-sm)}.icon-md{width:var(--icon-md);height:var(--icon-md)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:1199px){.shell{grid-template-columns:200px minmax(0,1fr)}}
-@media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:var(--layer-bar)}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
+@media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%;overflow-wrap:anywhere}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:var(--layer-bar)}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
 /* P02-B0002: bilingual controls and text scaling without layout clipping. */
 .visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}
 /* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
@@ -225,7 +225,7 @@ html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-paddi
 @media(max-width:359px){.topbar{grid-template-columns:minmax(0,1fr)}.locale-switch{grid-column:1;grid-row:2;margin:4px 0}.topbar-context{grid-column:1;grid-row:3}}
 
 /* Prototype registration form: preview/registration-intake.html and tests/test_v120_registration_*.py only. */
-.intake-page{width:min(100%,1000px);margin-inline:auto;padding:clamp(16px,3vw,40px);min-width:0}
+.intake-page{width:min(100%,1000px);margin-inline:auto;padding:clamp(16px,3vw,40px);min-width:0;overflow-wrap:anywhere}
 .intake-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px;margin-top:18px}
 .intake-head>div:first-child{flex:1 1 240px;min-width:0}
 .intake-language{display:flex;gap:8px;flex-wrap:wrap}.intake-language button{min-width:48px;min-height:48px;background:var(--surface);color:var(--text)}
@@ -238,6 +238,7 @@ html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-paddi
 .intake-grid fieldset{border:1px solid var(--border);border-radius:8px;min-width:0;padding:12px;display:flex;flex-wrap:wrap;gap:12px}
 .intake-grid legend{font-size:14px;font-weight:600}.intake-grid .intake-option{display:flex;align-items:center;flex-direction:row;gap:8px;min-height:44px;flex-wrap:wrap}
 .intake-grid input[type="radio"]{width:18px;height:18px;accent-color:var(--action)}
+.intake-card button{max-width:100%;overflow-wrap:anywhere}
 .intake-card button:focus-visible,.intake-grid input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:600px){.intake-grid{grid-template-columns:minmax(0,1fr)}.intake-page{padding:16px}}
 /* French breadcrumb must wrap at 320px even at large text scaling. */

@@ -3552,7 +3552,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "print.printReceipt",
-    "x-required-permission": "m19:print",
+    "x-required-permission-any": [
+     "m19:cashier",
+     "m19:print"
+    ],
     "parameters": [
      {
       "name": "id",
@@ -4327,7 +4330,10 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": false,
     "x-java-service-method": "print.printReceipt",
-    "x-required-permission": "m19:print",
+    "x-required-permission-any": [
+     "m19:cashier",
+     "m19:print"
+    ],
     "parameters": [
      {
       "name": "paymentId",
@@ -5060,8 +5066,26 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "cashier.shifts",
-    "x-required-permission": "m19:read",
-    "parameters": [],
+    "x-required-permission-any": [
+     "m19:closings_read",
+     "m19:read"
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "OPEN",
+        "SUBMITTED",
+        "CLOSED"
+       ]
+      },
+      "description": "Holders of m19:closings_read only (without m19:read) must send status=CLOSED."
+     }
+    ],
     "responses": {
      "200": {
       "description": "Authorized response (JSON)."
@@ -5084,6 +5108,10 @@
      "422": {
       "description": "Workflow rule or missing facility configuration."
      }
+    },
+    "x-alternative-permission": {
+     "permission": "m19:closings_read",
+     "condition": "status=CLOSED only; read-only till closings for the director overview (drawing 12-director); no patient data"
     }
    }
   },
@@ -7161,7 +7189,8 @@
         "type": "object",
         "properties": {
          "basisRef": {},
-         "discountMinor": {}
+         "discountMinor": {},
+         "reasonCode": {}
         },
         "additionalProperties": false
        }
@@ -9071,7 +9100,8 @@
          "kind": {},
          "reference": {},
          "shiftId": {},
-         "toAccountCode": {}
+         "toAccountCode": {},
+         "feeMinor": {}
         },
         "additionalProperties": false
        }
@@ -9730,6 +9760,540 @@
       "description": "Workflow rule or missing facility configuration."
      }
     }
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/stores-journal": {
+   "get": {
+    "operationId": "StoresJournalImportApi_get_ledger_stores_journal",
+    "tags": [
+     "StoresJournalImportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StoresJournalImportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.pending",
+    "x-required-permission": "m19:read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Stores journal postings from M22 waiting for the ledger (with the reason each waits) and the last 100 imported.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/stores-journal/import": {
+   "post": {
+    "operationId": "StoresJournalImportApi_post_ledger_stores_journal_import",
+    "tags": [
+     "StoresJournalImportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StoresJournalImportApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": false,
+    "x-java-service-method": "service.importPending",
+    "x-required-permission": "m19:post",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Imported postings (one STORES_JOURNAL ledger journal each) and those still waiting, with their reason.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M19/billing/lab-test-prices": {
+   "get": {
+    "operationId": "listLabTestPrices",
+    "summary": "Price of each laboratory test: ACTIVE LAB_TEST service tariff joined to its ACTIVE, currently effective tariff price. Read-only; open to lab:read or m19:read (drawing 6-laboratory.html Test Catalog Price).",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Prices",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "testCode": {
+            "type": "string"
+           },
+           "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+           },
+           "chargeCode": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.labTestPrices",
+    "x-required-permission-any": [
+     "m19:lab_price_read",
+     "m19:read"
+    ]
+   }
+  },
+  "/api/v1/operations/M19/billing/lab-money": {
+   "get": {
+    "operationId": "labMoneyReport",
+    "summary": "Laboratory money report for a window (at most 366 days): per LAB_TEST charge code, tests billed, billed amount, amount on SETTLED invoices and tests charged at zero. Read-only; m19:lab_price_read or m19:read (drawing 6-laboratory.html Reports > Money).",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Rows",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "chargeCode": {
+            "type": "string"
+           },
+           "description": {
+            "type": "string"
+           },
+           "currency": {
+            "type": "string"
+           },
+           "testsBilled": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "billedMinor": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "paidMinor": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "freeTests": {
+            "type": "integer",
+            "minimum": 0
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "invalid_window"
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.labMoney",
+    "x-required-permission-any": [
+     "m19:lab_price_read",
+     "m19:read"
+    ],
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M19/billing/ledger/cash-and-bank": {
+   "get": {
+    "operationId": "BillingApi_get_ledger_cash_and_bank",
+    "tags": [
+     "BillingApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "billing.cashAndBank",
+    "x-required-permission-any": [
+     "m19:cash_bank_read",
+     "m19:read"
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response (JSON)."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "parameters": [],
+    "x-alternative-permission": {
+     "permission": "m19:cash_bank_read",
+     "condition": "read only; balances of the cash_bank_account_prefixes setting accounts (default SYSCOHADA 52, 57); no patient data"
+    },
+    "summary": "Cash and bank balances per ledger account and currency"
+   }
+  },
+  "/api/v1/operations/M19/billing/tariff-prices": {
+   "get": {
+    "operationId": "listTariffPrices",
+    "summary": "The price list in force: each ACTIVE charge code with its ACTIVE, currently effective tariff price. Read-only; open to m19:config_read (a configuration viewer such as the hospital director) or m19:read.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Prices",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "chargeCode",
+           "description",
+           "amountMinor",
+           "currency"
+          ],
+          "properties": {
+           "chargeCode": {
+            "type": "string"
+           },
+           "description": {
+            "type": "string"
+           },
+           "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+           },
+           "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+           }
+          }
+         }
+        },
+        "example": [
+         {
+          "chargeCode": "CONS-GEN",
+          "description": "General consultation",
+          "amountMinor": 5000,
+          "currency": "XAF",
+          "effectiveFrom": "2026-12-01T00:00:00Z"
+         }
+        ]
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Not signed in."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-permission-any": [
+     "m19:config_read",
+     "m19:read"
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.tariffPrices"
+   }
+  },
+  "/api/v1/operations/M19/billing/director-fees": {
+   "get": {
+    "operationId": "listDirectorFees",
+    "summary": "The director's three drawn fee rows (general consultation, specialist consultation, delivery): the charge code each row is set to (M19 settings director_fee_*, empty by default) and its active price. chargeCode null means not set; amountMinor null means set but no active price. Read-only; m19:config_read or m19:read.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Rows",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "row",
+           "chargeCode",
+           "amountMinor",
+           "currency"
+          ],
+          "properties": {
+           "row": {
+            "enum": [
+             "GENERAL_CONSULTATION",
+             "SPECIALIST_CONSULTATION",
+             "DELIVERY"
+            ]
+           },
+           "chargeCode": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "description": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "amountMinor": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "minimum": 0
+           },
+           "currency": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          }
+         }
+        },
+        "example": [
+         {
+          "row": "GENERAL_CONSULTATION",
+          "chargeCode": "CONS_GEN",
+          "description": "General consultation",
+          "amountMinor": 5000,
+          "currency": "XAF"
+         },
+         {
+          "row": "SPECIALIST_CONSULTATION",
+          "chargeCode": null,
+          "description": null,
+          "amountMinor": null,
+          "currency": null
+         },
+         {
+          "row": "DELIVERY",
+          "chargeCode": null,
+          "description": null,
+          "amountMinor": null,
+          "currency": null
+         }
+        ]
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Not signed in."
+     },
+     "403": {
+      "description": "capability_denied"
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule or missing facility configuration."
+     }
+    },
+    "x-required-permission-any": [
+     "m19:config_read",
+     "m19:read"
+    ],
+    "x-java-controller": "BillingApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
+    "x-browser-reachable": true,
+    "x-java-service-method": "config.directorFees"
    }
   }
  }

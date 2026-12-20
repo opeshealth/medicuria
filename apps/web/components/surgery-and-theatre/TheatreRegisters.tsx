@@ -3,10 +3,11 @@
  * "Registers and reports" of 13-theatre.html: Documents first (Theatre list, Operation register, Sterilisation register, Implant register,
  * Incident register), then Procedures, Case states and Cycle results. The theatre list prints from the real cases (Print preview first, then On
  * screen); case figures come from the M14 reads. The sterilisation register and the cycle results come from the M14 sterilisation service
- * (cssd/cycles). The operation, implant and incident registers have no service yet and say so, once.
+ * (cssd/cycles). The operation register prints the M14 cases that reached the operating table (in procedure, recovery, completed), from the
+ * same case read as the theatre list; implants and incidents come from the M14 registers reads.
  */
 import {Printer,ChartBar} from "lucide-react";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
@@ -14,22 +15,25 @@ import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Bars,Card,Empty,Head} from "../drawn-work/DrawnWork";
-import {Grid3,NotConnected,pick,type L} from "../drawn-work/DrawnKit";
+import {Grid3,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
-import {dash,useTheatreCases} from "./theatre-data";
-import {useCssd,type CssdCycle,type Programme} from "./cssd-data";
+import {dash,getAllCases,useTheatreCases,type CaseRow} from "./theatre-data";
+import {useCssd,useCssdPaged,type CssdCycle,type Programme} from "./cssd-data";
 import {kindWord,type Implant,type Incident} from "./CaseIncidentsImplants";
 
 export function TheatreRegisters(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
  const {phase,open,cases,config}=useTheatreCases();
  const sheet=useNurseSheet(l);
- const cycles=useCssd<{items:CssdCycle[]}>("cssd/cycles?limit=100");
- const [paper,setPaper]=useState<"list"|"cycles"|"implants"|"incidents">("list");
- const implants=useCssd<{items:Implant[]}>("registers/implants?limit=100");
- const incidents=useCssd<{items:Incident[];kinds:Programme[]}>("registers/incidents?limit=100");
- const identities=usePatientIdentities([...open.map(c=>c.patientRef),...(implants.data?.items??[]).map(i=>i.patientRef??""),...(incidents.data?.items??[]).map(i=>i.patientRef??"")].filter(Boolean));
+ const cycles=useCssdPaged<{items:CssdCycle[]}>("cssd/cycles");
+ const [paper,setPaper]=useState<"list"|"cycles"|"implants"|"incidents"|"operations">("list");
+ const implants=useCssdPaged<{items:Implant[]}>("registers/implants");
+ const incidents=useCssdPaged<{items:Incident[];kinds:Programme[]}>("registers/incidents");
+ const [operated,setOperated]=useState<CaseRow[]|null>(null);
+ // The operation register reads every operated case, page by page (not the first 100 of the theatre list).
+ useEffect(()=>{const ctl=new AbortController();void getAllCases(["IN_PROCEDURE","RECOVERY","COMPLETED"],ctl.signal).then(r=>{if(!ctl.signal.aborted)setOperated(r.ok?r.data:null);});return()=>ctl.abort();},[]);
+ const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...(operated??[]).map(c=>c.patientRef),...(implants.data?.items??[]).map(i=>i.patientRef??""),...(incidents.data?.items??[]).map(i=>i.patientRef??"")].filter(Boolean));
  const proc=(code:string)=>{const r=config.find(x=>x.kind==="PROCEDURE"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
  const room=(code:string|null)=>{const r=config.find(x=>x.kind==="ROOM"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
  const rows=useMemo(()=>open.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",patientLabel(identities[c.patientRef],l),proc(c.procedureCode),c.roomCode?room(c.roomCode):"—",stateLabel(c.state,l)]),
@@ -37,12 +41,16 @@ export function TheatreRegisters(){
   [open,identities,config,l]);
  const count=(key:(c:typeof cases[number])=>string)=>{const m=new Map<string,number>();for(const c of cases)m.set(key(c),(m.get(key(c))??0)+1);return [...m.entries()] as [string,number][];};
  const why=(en:string,fr:string)=>pick(l,en,fr);
- const noSvc=why("no service stores the operation register yet.","aucun service n'enregistre encore le registre opératoire.");
+ const OPERATED=["IN_PROCEDURE","RECOVERY","COMPLETED"];
+ const side=(v:string)=>v==="LEFT"?why("Left","Gauche"):v==="RIGHT"?why("Right","Droit"):v==="BILATERAL"?why("Both sides","Bilatéral"):v==="MIDLINE"?why("Midline","Ligne médiane"):"—";
+ const prio=(v:string)=>v==="EMERGENCY"?why("Emergency","Urgence vitale"):v==="URGENT"?why("Urgent","Urgent"):v==="ELECTIVE"?why("Planned","Programmé"):dash(v);
+ const opRows=()=>(operated??cases).filter(c=>OPERATED.includes(c.state)).sort((a,b)=>(a.scheduledStart??"").localeCompare(b.scheduledStart??"")).map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",ref(c.patientRef),proc(c.procedureCode),side(c.laterality),prio(c.priority),c.roomCode?room(c.roomCode):"—",stateLabel(c.state,l)]);
  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):why("Waiting for release","En attente de libération");
  const cycleRows=(cycles.data?.items??[]).map(c=>[c.code,c.sterilizerName,c.programme,showTime(c.startedAt),String(c.setIds.length),c.indicator==="PASS"?w("Pass"):c.indicator==="FAIL"?w("Fail"):"—",cycleWord(c.state)]);
  const table=(head:string[],body:string[][])=><table><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{body.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
  const ref=(v?:string)=>v?patientLabel(identities[v],l):"—";
- const sheetNode=paper==="implants"?sheet.sheet(w("Implant register"),table([w("Time"),w("Patient"),w("Procedure"),w("Implant"),w("Lot or serial number")],
+ const sheetNode=paper==="operations"?sheet.sheet(w("Operation register"),table([w("Time"),w("Patient"),w("Procedure"),why("Side","Côté"),why("Priority","Priorité"),w("Room"),w("State")],opRows()))
+  :paper==="implants"?sheet.sheet(w("Implant register"),table([w("Time"),w("Patient"),w("Procedure"),w("Implant"),w("Lot or serial number")],
    (implants.data?.items??[]).map(i=>[showTime(i.recordedAt),ref(i.patientRef),proc(i.procedureCode??""),i.description+(i.corrected?" ("+why("corrected","corrigé")+")":""),i.lotOrSerial])))
   :paper==="incidents"?sheet.sheet(w("Incident register"),table([w("Time"),w("Patient"),w("Procedure"),w("Kind"),w("What happened and what was done")],
    (incidents.data?.items??[]).map(i=>[showTime(i.reportedAt),ref(i.patientRef),proc(i.procedureCode??""),kindWord(incidents.data?.kinds,i.kind,l),i.narrative])))
@@ -58,11 +66,13 @@ export function TheatreRegisters(){
     <div className="cx-row">
      <button type="button" className="button-secondary b" onClick={()=>{setPaper("list");sheet.print(w("Theatre list"));}}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
      <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>{setPaper("cycles");sheet.print(w("Sterilisation register"));}}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
-     <button type="button" className="button-secondary b" disabled title={why("Not connected: ","Non connecté : ")+noSvc}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
+     <button type="button" className="button-secondary b" onClick={()=>{setPaper("operations");sheet.print(w("Operation register"));}}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
+    </div>
+    <h3>{w("More registers")}</h3>
+    <div className="cx-row">
      <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>{setPaper("implants");sheet.print(w("Implant register"));}}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
      <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>{setPaper("incidents");sheet.print(w("Incident register"));}}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
     </div>
-    <NotConnected lang={l} why={noSvc}/>
    </Card>
    <Grid3>
     <Card id="tr-proc" title={w("Procedures")}>{cases.length===0?<Empty>{w("Nothing yet.")}</Empty>:<Bars label={w("Procedures")} data={count(c=>proc(c.procedureCode))}/>}</Card>

@@ -30,3 +30,5 @@ sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog
 sh /init/portal-activation-env.sh "$OUT"
 # The staff phone app reaches the services through the web mobile gateway. Last, so job accounts built above get it too.
 sh /init/mobile-gateway.sh "$OUT" "$(cat "$OUT/issuer/issuer_url")"
+# Round 2 and 3 service links; adds only what this volume lacks, after the job accounts it routes reminders to.
+sh /init/round3-links.sh "$OUT"

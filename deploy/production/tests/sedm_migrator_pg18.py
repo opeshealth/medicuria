@@ -31,7 +31,9 @@ def command(arguments, *, input_text=None, allowed_failure=False):
     result = subprocess.run(arguments, input=input_text, capture_output=True, text=True, timeout=180)
     if result.returncode and not allowed_failure:
         # The invocation can include ephemeral credentials. Never print its argv.
-        raise RuntimeError("disposable integration command failed: " + result.stderr[-1500:])
+        # psql echoes the whole failing file after its ERROR line, so name the ERROR lines first, then the tail.
+        errors = "\n".join(line for line in result.stderr.splitlines() if line.lstrip().startswith(("ERROR", "psql:", "REFUSED")))[:1500]
+        raise RuntimeError("disposable integration command failed: " + errors + "\n...\n" + result.stderr[-1000:])
     return result
 
 
@@ -106,6 +108,9 @@ def probe(all_services=False) -> dict:
         execute(provision, provision_environment)
         if all_services:
             execute(provision, provision_environment)
+            # provision.sh creates helper roles NOLOGIN; a deployment that commissions an evidence issuer makes it a login
+            # separately, and the issuer R-files (operations R002, privacy R001, referrals R001) require that. Same here, without a password.
+            sql(" ".join("ALTER ROLE " + role + " LOGIN NOINHERIT;" for role in helpers.split() if role.endswith("_evidence_issuer")))
         migration_environment = {
             "PGHOST": "127.0.0.1", "PGUSER": "medicuria_analytics_migrator", "PGDATABASE": "medicuria_analytics",
             "MEDICURIA_SERVICE_DIR": "analytics-core", "MEDICURIA_RUNTIME_ROLE": "medicuria_analytics_runtime",

@@ -46,7 +46,7 @@ def exercise(args, work, port, admin):
         for name, password in roles.items():
             connection.execute(sql.SQL("CREATE ROLE {} LOGIN NOINHERIT PASSWORD {}").format(sql.Identifier(name), sql.Literal(password)))
         for service in ("privacy-core", "audit-relay"):
-            for migration in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql")):
+            for migration in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql"), key=lambda f: int(f.name[1:].split("__")[0])):
                 connection.execute(migration.read_text(encoding="utf-8-sig"), prepare=False)
 
     def secret(name, value):

@@ -104,7 +104,22 @@ public class ProfileService {
  }
  public Reply saveMyProfile(Actor a,UUID cmd,ProfileRequest r){
   a.require(Perm.SELF_PROFILE);
-  return db.command(a,cmd,"SELF_PROFILE",r,()->{
+  return db.command(a,cmd,"SELF_PROFILE",r,()->writeProfile(a,cmd,requireOwn().get("id"),r,"PROFILE"));
+ }
+ /** HR edits another person's contact details (owner decision 2026-12-19: HR sees and keeps everything about staff). Versioned like
+  *  the person's own edit; nobody uses it on their own record (they use /me/profile); the audit names no personal values. */
+ public Reply saveStaffProfile(Actor a,UUID cmd,UUID staffId,ProfileRequest r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"STAFF_PROFILE|"+staffId,r,()->{
+   List<Map<String,Object>> s=db.rows("SELECT user_ref FROM medicuria_hr.staff WHERE id=?",staffId);
+   if(s.isEmpty())throw new Violation("not_found");
+   if(a.id().equals(s.getFirst().get("userRef")))throw new Violation("editor_must_be_independent");
+   return writeProfile(a,cmd,staffId,r,"PROFILE_BY_HR");
+  });
+ }
+ private Reply writeProfile(Actor a,UUID cmd,Object staffId,ProfileRequest r,String auditType){
+  {
    String preferred=text(r.preferredName(),120,"preferredName");
    String workPhone=match(r.workPhone(),PHONE,30,"workPhone"),personalPhone=match(r.personalPhone(),PHONE,30,"personalPhone");
    String workEmail=match(r.workEmail(),EMAIL,160,"workEmail"),personalEmail=match(r.personalEmail(),EMAIL,160,"personalEmail");
@@ -112,8 +127,6 @@ public class ProfileService {
    String emergencyName=text(r.emergencyName(),120,"emergencyName"),relationship=text(r.emergencyRelationship(),60,"emergencyRelationship");
    String emergencyPhone=match(r.emergencyPhone(),PHONE,30,"emergencyPhone");
    String[] languages=list(r.languages(),40,"languages"),points=list(r.consultationPoints(),120,"consultationPoints");
-   Map<String,Object> s=requireOwn();
-   Object staffId=s.get("id");
    db.jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))",Object.class,"profile|"+staffId);
    Map<String,Object> current=contacts(staffId);
    long version=current==null?0:((Number)current.get("version")).longValue();
@@ -130,9 +143,9 @@ public class ProfileService {
     p.setArray(16,c.createArrayOf("text",languages));p.setArray(17,c.createArrayOf("text",points));p.setObject(18,a.id());
     return p;
    });
-   db.audit(a,cmd,"PROFILE",(UUID)staffId,current==null?"CREATE":"UPDATE",null,"SAVED",version+1,m());   // no personal values in audit or outbox
+   db.audit(a,cmd,auditType,(UUID)staffId,current==null?"CREATE":"UPDATE",null,"SAVED",version+1,m());   // no personal values in audit or outbox
    return new Reply(200,contacts(staffId));
-  });
+  }
  }
  public Reply addMyCredential(Actor a,UUID cmd,CredentialRequest r){
   a.require(Perm.SELF_PROFILE);
@@ -252,8 +265,67 @@ public class ProfileService {
  /** Names for screens that otherwise show a short reference: id, account reference, display name, position and department. Nothing else. */
  public Map<String,Object> directory(Actor a){
   if(!a.has(Perm.STAFF_READ))a.require(Perm.SELF_PROFILE);
-  return db.scoped(a,()->m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department "+
-   "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
-   "ORDER BY s.family_name,s.given_name,s.id LIMIT 2000")));
+  // Setting staff_work_phone_in_directory (default 1): the WORK phone from the staff profile; never the personal phone.
+  return db.scoped(a,()->{
+   boolean phone=FacilitySettings.number(FacilitySettings.current(db),"staff_work_phone_in_directory")==1;
+   return m("items",db.rows("SELECT s.id,s.user_ref,concat_ws(' ',s.given_name,s.family_name) AS display_name,p.title AS role,d.name AS department,"+
+    (phone?"sp.work_phone":"NULL::text")+" AS work_phone "+
+    "FROM medicuria_hr.staff s JOIN medicuria_hr.departments d ON d.id=s.department_id JOIN medicuria_hr.positions p ON p.id=s.position_id "+
+    "LEFT JOIN medicuria_hr.staff_profiles sp ON sp.cell_id=s.cell_id AND sp.facility_id=s.facility_id AND sp.staff_id=s.id "+
+    "ORDER BY s.family_name,s.given_name,s.id LIMIT 2000"),"workPhoneShown",phone);
+  });
+ }
+
+ // ---------------------------------------------------------------- "Choose where you are working" (22-account-recovery-and-role.html, V738)
+ public record WorkspaceChoice(UUID facilityId,UUID positionId,UUID shiftTemplateId){}
+ /** What the signed-in person may choose: their own facility (from the token), their own job and this facility's shifts; and the last choice. */
+ public Map<String,Object> myWorkspace(Actor a){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   Map<String,Object> s=requireOwn();
+   List<Map<String,Object>> job=db.rows("SELECT p.id,p.title,d.name AS department_name FROM medicuria_hr.positions p JOIN medicuria_hr.departments d ON d.id=p.department_id WHERE p.id=?",s.get("positionId"));
+   List<Map<String,Object>> shifts=db.rows("SELECT id,code,start_time::text AS start_time,(start_time+make_interval(mins=>duration_minutes))::time::text AS end_time,duration_minutes FROM medicuria_hr.shift_templates ORDER BY start_time,code LIMIT 50");
+   List<Map<String,Object>> last=db.rows("SELECT position_id,shift_template_id,chosen_at FROM medicuria_hr.staff_workspace_choices WHERE staff_id=? ORDER BY chosen_at DESC,id LIMIT 1",s.get("id"));
+   return m("facilities",List.of(m("id",a.facility())),"jobs",job,"shifts",shifts,"current",last.isEmpty()?null:last.getFirst());
+  });
+ }
+ /** Records the choice. Only the person's own facility, own job and a shift of that facility are accepted; each choice is a new row. */
+ public Reply chooseWorkspace(Actor a,UUID cmd,WorkspaceChoice r){
+  a.require(Perm.SELF_PROFILE);
+  if(r==null||r.facilityId()==null||r.positionId()==null||r.shiftTemplateId()==null)throw new Violation("invalid_field",List.of("facilityId","positionId","shiftTemplateId"));
+  return db.command(a,cmd,"WORKSPACE_CHOICE",r,()->{
+   Map<String,Object> s=requireOwn();
+   if(!a.facility().equals(r.facilityId()))throw new Violation("invalid_field",List.of("facilityId"));
+   if(!r.positionId().equals(s.get("positionId")))throw new Violation("invalid_field",List.of("positionId"));
+   if(db.rows("SELECT 1 FROM medicuria_hr.shift_templates WHERE id=?",r.shiftTemplateId()).isEmpty())throw new Violation("invalid_field",List.of("shiftTemplateId"));
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_workspace_choices(id,cell_id,facility_id,staff_id,position_id,shift_template_id,chosen_by) VALUES (?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),s.get("id"),r.positionId(),r.shiftTemplateId(),a.id());
+   db.audit(a,cmd,"WORKSPACE_CHOICE",id,"CHOOSE",null,"RECORDED",1,m("shiftTemplateId",r.shiftTemplateId().toString()));
+   return new Reply(201,m("id",id,"status","RECORDED"));
+  });
+ }
+
+ // ---------------------------------------------------------------- V801 licence / registration renew (9-hr.html: EXPIRING/EXPIRED -> PENDING)
+ public record RenewCredential(String number,LocalDate issuedOn,LocalDate expiresOn,String documentRef){}
+ /** HR enters the renewed licence for the person as a new PENDING credential (the old one stays as history); another person verifies it. */
+ public Reply renewCredential(Actor a,UUID cmd,UUID credentialId,RenewCredential r){
+  a.require(Perm.STAFF_MANAGE);
+  if(r==null||r.expiresOn()==null)throw new Violation("invalid_credential",List.of("expiresOn"));
+  return db.command(a,cmd,"CREDENTIAL_RENEW|"+credentialId,r,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT c.*,s.user_ref FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id WHERE c.id=?",credentialId);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> c=rows.getFirst();
+   if(!"VERIFIED".equals(c.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(c.get("userRef")))throw new Violation("editor_must_be_independent");
+   if(c.get("expiresOn")!=null&&!r.expiresOn().isAfter(LocalDate.parse(String.valueOf(c.get("expiresOn")))))throw new Violation("invalid_credential",List.of("expiresOn"));
+   String number=r.number()!=null&&!r.number().isBlank()?text(r.number(),80,"number"):(String)c.get("number");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO medicuria_hr.staff_credentials(id,cell_id,facility_id,staff_id,kind,title,number,issuer,issued_on,expires_on,document_ref,status,entered_by,version) VALUES (?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,1)",
+    id,a.cell(),a.facility(),c.get("staffId"),c.get("kind"),c.get("title"),number,c.get("issuer"),r.issuedOn()==null?null:java.sql.Date.valueOf(r.issuedOn()),
+    java.sql.Date.valueOf(r.expiresOn()),text(r.documentRef(),120,"documentRef"),a.id());
+   db.audit(a,cmd,"CREDENTIAL",id,"RENEW",null,"PENDING",1,m("renews",credentialId.toString()));
+   return new Reply(201,db.one("SELECT "+CREDENTIAL_COLUMNS+" FROM medicuria_hr.staff_credentials WHERE id=?",id));
+  });
  }
 }

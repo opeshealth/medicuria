@@ -2,7 +2,7 @@
  * patient messages and booking requests. Patient self-service goes through /api/patient-portal/patient with the patient session. */
 const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 /** Lists staff may read (GET, only ?limit=). */
-const COLLECTIONS=["config","accounts","proxy-grants","releases","corrections","threads","appointments"];
+const COLLECTIONS=["config","accounts","proxy-grants","releases","corrections","threads","appointments","proxy-requests","profile-requests"];
 /** Lists that also take a new record (POST). Threads and booking requests are opened by patients only. */
 const CREATE=["config","accounts","proxy-grants","releases","corrections"];
 const ACTIONS:Record<string,string[]>={
@@ -11,18 +11,25 @@ const ACTIONS:Record<string,string[]>={
  releases:["approve","withdraw"],
  corrections:["resolve"],
  threads:["reply"],
- appointments:["decide"]
+ appointments:["decide"],
+ // Drawing 20: a patient's own family-access request, accepted or refused by staff (never by the requester).
+ "proxy-requests":["decide"],
+ "profile-requests":["decide"]
 };
 const record=new RegExp("^("+Object.keys(ACTIONS).join("|")+")/"+id+"/([a-z]+)$");
 /** One conversation with its messages (staff read; the service also requires the reply permission). */
 const thread=new RegExp("^threads/"+id+"$");
+/** Portal settings (two-person change) and the installer step log (contracts/openapi/medicuria-m18-portal-admin-v1.yaml). */
+const ADMIN_READ=["admin/settings","admin/installer-steps"];
+const ADMIN_CREATE=["admin/settings/changes","admin/installer-steps"];
+const adminDecision=new RegExp("^admin/settings/changes/"+id+"/(approve|reject)$");
 export function safeSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=5&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function isAllowed(method:"GET"|"POST",path:string){
- if(method==="GET")return COLLECTIONS.includes(path)||thread.test(path);
- if(CREATE.includes(path))return true;
+ if(method==="GET")return COLLECTIONS.includes(path)||thread.test(path)||ADMIN_READ.includes(path);
+ if(CREATE.includes(path)||ADMIN_CREATE.includes(path)||adminDecision.test(path))return true;
  const m=record.exec(path);
  return !!m&&ACTIONS[m[1]].includes(m[2]);
 }

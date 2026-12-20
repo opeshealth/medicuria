@@ -2,54 +2,259 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria patient-safety incident reports (clinical-core, M10 gate)",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Engineering contract for org.medicuria.incidents.IncidentHttpHandler (services/clinical-core). Reports are append-only: a report is never edited or deleted. Tenant, facility and actor come only from the verified bearer. The handler rides the M10 release gate (MEDICURIA_M10_ENABLED=true AND MEDICURIA_M10_AUTHORIZATION_REF configured), like the V507 ward-round incident entries; otherwise every route answers 503 module_not_authorized. Capabilities: incident:report to report, incident:read to list one's own reports, incident:read_unit to list the facility (unit) scope, clinical:workflow_rules to change the incident settings."
   },
   "components": {
-    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer" } },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
     "schemas": {
       "IncidentReportRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["commandId", "category", "severity", "description"],
+        "required": [
+          "commandId",
+          "category",
+          "severity",
+          "description"
+        ],
         "properties": {
-          "commandId": { "type": "string", "format": "uuid", "description": "Idempotency key: a retry with the same commandId and the same content replays the same report; the same commandId with different content is refused (409 command_id_reused)" },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Idempotency key: a retry with the same commandId and the same content replays the same report; the same commandId with different content is refused (409 command_id_reused)"
+          },
           "category": {
             "type": "string",
-            "enum": ["MEDICATION_ERROR", "PATIENT_FALL", "WRONG_PATIENT_OR_RECORD", "NEEDLESTICK_INJURY", "EQUIPMENT_FAILURE", "MISSED_OR_DELAYED_CARE", "VIOLENCE_OR_ABUSE", "NEAR_MISS", "OTHER"],
+            "enum": [
+              "MEDICATION_ERROR",
+              "PATIENT_FALL",
+              "WRONG_PATIENT_OR_RECORD",
+              "NEEDLESTICK_INJURY",
+              "EQUIPMENT_FAILURE",
+              "MISSED_OR_DELAYED_CARE",
+              "VIOLENCE_OR_ABUSE",
+              "NEAR_MISS",
+              "OTHER"
+            ],
             "description": "The drawing's incident kinds (Medication error, Patient fall, Wrong patient or record, Needlestick injury, Equipment failure, Missed or delayed care, Violence or abuse, Near miss, Other). The display labels are also accepted and normalised to these codes."
           },
           "severity": {
             "type": "string",
-            "enum": ["NO_HARM", "MINOR", "MODERATE", "SEVERE", "DEATH"],
+            "enum": [
+              "NO_HARM",
+              "MINOR",
+              "MODERATE",
+              "SEVERE",
+              "DEATH"
+            ],
             "description": "Level of harm, as drawn (No harm, Minor, Moderate, Severe, Death). Display labels are also accepted and normalised."
           },
-          "description": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "What happened, facts only" },
-          "encounterId": { "type": "string", "format": "uuid", "description": "Optional stay reference" },
-          "patientId": { "type": "string", "format": "uuid", "description": "Optional patient reference (must exist and not be merged)" },
-          "patientRef": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Optional opaque patient reference when no patientId is linked; if both are sent they must agree (patientRef equal to patientId)" },
-          "occurredAt": { "type": "string", "format": "date-time", "description": "When it happened; defaults to the report time; at most 2 minutes in the future" },
-          "place": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Where it happened, free text as drawn (Medical A, Outpatient room 3, Pharmacy, ...)" },
-          "unitId": { "type": "string", "format": "uuid", "description": "Optional ward the report belongs to (must exist in the caller's facility); stored as data, never used to widen the caller's read scope" },
-          "immediateAction": { "type": "string", "maxLength": 1000, "description": "What you did straight away" }, "whyItHappened": { "type": ["string", "null"], "maxLength": 1000, "description": "Why it happened, in the reporter words (optional)" },
-          "witness": { "type": "string", "maxLength": 200, "description": "Who saw it (optional)" },
-          "hideReporter": { "type": "boolean", "default": false, "description": "Hide the reporter's name from other readers (the report row still records the actor for audit; list reads return reportedById=null and reportedByMe for the reporter)" }
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What happened, facts only"
+          },
+          "encounterId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional stay reference"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional patient reference (must exist and not be merged)"
+          },
+          "patientRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Optional opaque patient reference when no patientId is linked; if both are sent they must agree (patientRef equal to patientId)"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened; defaults to the report time; at most 2 minutes in the future"
+          },
+          "place": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Where it happened, free text as drawn (Medical A, Outpatient room 3, Pharmacy, ...)"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional ward the report belongs to (must exist in the caller's facility); stored as data, never used to widen the caller's read scope"
+          },
+          "immediateAction": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "What you did straight away"
+          },
+          "whyItHappened": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000,
+            "description": "Why it happened, in the reporter words (optional)"
+          },
+          "witness": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Who saw it (optional)"
+          },
+          "affectedPerson": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Who was affected (V920, optional)"
+          },
+          "sequenceOfEvents": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The order of events, one line (V920, optional)"
+          },
+          "injuryAfter": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Injury found after the event (V920, optional)"
+          },
+          "vitalsAfter": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Vital signs after the event (V920, optional)"
+          },
+          "examinedBy": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Who examined the person (V920, optional)"
+          },
+          "whoWasTold": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Who was told: doctor, family, manager (V920, optional)"
+          },
+          "contributingFactors": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Factors that contributed (V920, optional)"
+          },
+          "prevention": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "How it could be prevented (V920, optional)"
+          },
+          "hideReporter": {
+            "type": "boolean",
+            "default": false,
+            "description": "Hide the reporter's name from other readers (the report row still records the actor for audit; list reads return reportedById=null and reportedByMe for the reporter)"
+          }
         }
       },
       "IncidentSettingsRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["commandId", "expectedVersion", "reviewDueHours", "immediateAlertSeverities", "reasonCode"],
+        "required": [
+          "commandId",
+          "expectedVersion",
+          "reviewDueHours",
+          "immediateAlertSeverities",
+          "reasonCode"
+        ],
         "properties": {
-          "commandId": { "type": "string", "format": "uuid" },
-          "expectedVersion": { "type": "integer", "minimum": 0, "description": "Settings version seen (0 = install defaults); a change made meanwhile is refused (409 version_conflict)" },
-          "reviewDueHours": { "type": "integer", "minimum": 1, "maximum": 720, "description": "Hours from report to first review due (install default 24)" },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Settings version seen (0 = install defaults); a change made meanwhile is refused (409 version_conflict)"
+          },
+          "reviewDueHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "Hours from report to first review due (install default 24)"
+          },
           "immediateAlertSeverities": {
-            "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true,
-            "items": { "type": "string", "enum": ["NO_HARM", "MINOR", "MODERATE", "SEVERE", "DEATH"] },
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "NO_HARM",
+                "MINOR",
+                "MODERATE",
+                "SEVERE",
+                "DEATH"
+              ]
+            },
             "description": "Severities whose report alerts the head of department at once (install default [SEVERE, DEATH])"
           },
-          "reasonCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" }
+          "reasonCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          }
+        }
+      },
+      "IncidentAssignRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedVersion",
+          "assigneeId"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "IncidentCloseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "expectedVersion",
+          "note"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
         }
       }
     }
@@ -59,36 +264,98 @@
       "post": {
         "operationId": "reportIncident",
         "summary": "Report a patient-safety incident (append-only, idempotent by commandId, audited and outboxed in the same transaction). Needs incident:report.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IncidentReportRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentReportRequest"
+              }
+            }
+          }
         },
         "responses": {
-          "200": { "description": "Replay of the same commandId with the same content (replay=true)" },
-          "201": { "description": "Created: {incidentId, category, severity, harm, status, reportedAt, occurredAt, reviewDueAt, immediateAlert, settingsVersion, replay}" },
-          "400": { "description": "Malformed request, unknown field or caller-supplied scope header" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Permission denied (incident:report needed)" },
-          "409": { "description": "command_id_reused: same commandId, different content" },
-          "422": { "description": "Validation refused (unknown category/severity, empty description, unknown or merged patient, unknown unit, occurredAt in the future)" },
-          "503": { "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)" }
+          "200": {
+            "description": "Replay of the same commandId with the same content (replay=true)"
+          },
+          "201": {
+            "description": "Created: {incidentId, category, severity, harm, status, reportedAt, occurredAt, reviewDueAt, immediateAlert, settingsVersion, replay}"
+          },
+          "400": {
+            "description": "Malformed request, unknown field or caller-supplied scope header"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied (incident:report needed)"
+          },
+          "409": {
+            "description": "command_id_reused: same commandId, different content"
+          },
+          "422": {
+            "description": "Validation refused (unknown category/severity, empty description, unknown or merged patient, unknown unit, occurredAt in the future)"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)"
+          }
         }
       },
       "get": {
         "operationId": "listIncidents",
         "summary": "List incident reports. ?scope=mine (default; reports by the caller; needs incident:read or incident:report) or ?scope=unit (every report of the caller's facility; needs incident:read_unit). ?limit=1..100 (default 50). Newest first.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "scope", "in": "query", "required": false, "schema": { "type": "string", "enum": ["mine", "unit"], "default": "mine" } },
-          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } }
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "unit"
+              ],
+              "default": "mine"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "{scope, incidents:[{incidentId, category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion}]}" },
-          "400": { "description": "Malformed request or invalid scope/limit" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Permission denied (unit scope needs incident:read_unit; mine needs incident:read or incident:report)" },
-          "503": { "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)" }
+          "200": {
+            "description": "{scope, incidents:[{incidentId, category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention}]}"
+          },
+          "400": {
+            "description": "Malformed request or invalid scope/limit"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied (unit scope needs incident:read_unit; mine needs incident:read or incident:report)"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)"
+          }
         }
       }
     },
@@ -96,32 +363,194 @@
       "get": {
         "operationId": "getIncidentSettings",
         "summary": "Incident settings in force (version 0 = install defaults). Needs incident:read, incident:report or clinical:workflow_rules.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "{version, reviewDueHours, immediateAlertSeverities, changedBy, changedAt, reasonCode}" },
-          "400": { "description": "Malformed request" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Permission denied" },
-          "503": { "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)" }
+          "200": {
+            "description": "{version, reviewDueHours, immediateAlertSeverities, changedBy, changedAt, reasonCode}"
+          },
+          "400": {
+            "description": "Malformed request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)"
+          }
         }
       },
       "post": {
         "operationId": "changeIncidentSettings",
         "summary": "Change the incident settings (new append-only version). Needs clinical:workflow_rules.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IncidentSettingsRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentSettingsRequest"
+              }
+            }
+          }
         },
         "responses": {
-          "200": { "description": "OK / replay: the settings in force" },
-          "201": { "description": "New version applied: the settings in force" },
-          "400": { "description": "Malformed request" },
-          "401": { "description": "Authentication required" },
-          "403": { "description": "Permission denied (clinical:workflow_rules needed)" },
-          "409": { "description": "version_conflict or command_id_reused" },
-          "422": { "description": "Validation refused" },
-          "503": { "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)" }
+          "200": {
+            "description": "OK / replay: the settings in force"
+          },
+          "201": {
+            "description": "New version applied: the settings in force"
+          },
+          "400": {
+            "description": "Malformed request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied (clinical:workflow_rules needed)"
+          },
+          "409": {
+            "description": "version_conflict or command_id_reused"
+          },
+          "422": {
+            "description": "Validation refused"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/incidents/{incidentId}/assign": {
+      "post": {
+        "operationId": "assignIncident",
+        "summary": "Name who follows an incident up (V1120). Append-only event, versioned by the incident revision (the report is 1), idempotent by commandId, audit chain and outbox in the same transaction. Needs incident:manage.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incidentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentAssignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of the same commandId with the same content (replay=true)"
+          },
+          "201": {
+            "description": "Recorded: the incident with status (REPORTED, ASSIGNED or CLOSED), version, assigneeId and replay"
+          },
+          "400": {
+            "description": "Malformed request or unknown field"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "permission_denied (incident:manage needed) or self_close_refused (nobody closes an incident they reported)"
+          },
+          "404": {
+            "description": "Incident not found in the caller's facility"
+          },
+          "409": {
+            "description": "version_conflict (expectedVersion is not the incident's revision), already_decided (incident closed) or command_id_reused"
+          },
+          "422": {
+            "description": "invalid_note"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/incidents/{incidentId}/close": {
+      "post": {
+        "operationId": "closeIncident",
+        "summary": "Close an incident with a note (V1120). Never by the person who reported it (Java and database guard). Versioned, idempotent, audited and outboxed in the same transaction; nothing is added after closing. Needs incident:manage.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incidentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCloseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of the same commandId with the same content (replay=true)"
+          },
+          "201": {
+            "description": "Recorded: the incident with status (REPORTED, ASSIGNED or CLOSED), version, assigneeId and replay"
+          },
+          "400": {
+            "description": "Malformed request or unknown field"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "permission_denied (incident:manage needed) or self_close_refused (nobody closes an incident they reported)"
+          },
+          "404": {
+            "description": "Incident not found in the caller's facility"
+          },
+          "409": {
+            "description": "version_conflict (expectedVersion is not the incident's revision), already_decided (incident closed) or command_id_reused"
+          },
+          "422": {
+            "description": "invalid_note"
+          },
+          "503": {
+            "description": "module_not_authorized (M10 gate closed) or unavailable"
+          }
         }
       }
     }

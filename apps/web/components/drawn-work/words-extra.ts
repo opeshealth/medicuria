@@ -6,6 +6,7 @@ export const X13:Record<string,string>={
  "Emergency":"Urgence","Pass":"Réussi","Fail":"Échec","Today’s theatre list":"Programme du jour",
 };
 export const X14:Record<string,string>={
+ "Request":"Demande","Tests, imaging and blood":"Examens, imagerie et sang","New order":"Nouvelle demande",
  "Stillbirth":"Mort-né","Newborn records":"Dossiers des nouveau-nés","A record number for each baby, checked against the mother.":"Un numéro de dossier par bébé, vérifié avec la mère.",
  "HIV":"VIH","Apgar 1 min":"Apgar à 1 min","Apgar 5 min":"Apgar à 5 min","Register a birth":"Enregistrer une naissance","Birth date":"Date de naissance",
  "Baby name":"Nom du bébé","Baby record number":"Numéro de dossier du bébé","Check mother and tag":"Vérifier la mère et poser le bracelet",

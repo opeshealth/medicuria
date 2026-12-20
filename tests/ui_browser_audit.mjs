@@ -77,7 +77,7 @@ try{
  assert.equal(await page.locator(".syn-gallery-button").count(),12);
  await page.locator(".syn-gallery-button").first().click();
  assert.equal(await page.locator("dialog[open]").count(),1);
- await page.locator("dialog button:not([disabled])").first().click();
+ await page.locator("dialog[open] button:not([disabled])").first().click();
  assert.equal(await page.locator("dialog[open]").count(),0);
  await page.getByRole("button",{name:"18 print outputs"}).click();
  assert.equal(await page.locator(".syn-preview-paper").count(),18);

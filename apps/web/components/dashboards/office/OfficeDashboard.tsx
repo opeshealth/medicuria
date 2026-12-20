@@ -29,6 +29,7 @@ import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
 import {HOME_TEXT,HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
+import {printFrameWithRelease} from "../../print/print-release";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
@@ -482,7 +483,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       {doc.signature&&<span style={{marginInlineStart:"0.75rem",fontSize:"0.8rem",opacity:0.8}}>SIG: <code>{doc.signature}</code></span>}
      </div>
      <div className={styles.rowActions}>
-      <button type="button" className={styles.chipPrimary} onClick={()=>frameRef.current?.contentWindow?.print()}>
+      <button type="button" className={styles.chipPrimary} onClick={()=>void printFrameWithRelease(frameRef.current?.contentWindow,{documentKind:"OFFICE_DOCUMENT",documentRef:doc.docNumber??"",documentTitle:docTitle})}>
        <Printer size={14} aria-hidden="true"/>{fr?"Imprimer A4":"Print A4"}
       </button>
       {verifyHref&&<Link className={styles.chipAction} href={verifyHref} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,verifyHref)}>

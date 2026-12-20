@@ -38,7 +38,7 @@ final class CellWriteFencePgIntegrationTest {
   database=name;
   try(Connection c=admin();Statement s=c.createStatement()){
    for(String dir:List.of("db/migration","db/runtime-authority"))try(var files=Files.list(Path.of(dir))){
-    for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+    for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt((Path p)->Integer.parseInt(p.getFileName().toString().replaceFirst("^[A-Za-z](\\d+)__.*$","$1")))).toList())s.execute(Files.readString(f));
    }
   }
   admin("INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);

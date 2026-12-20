@@ -33,7 +33,7 @@ test("programmes: the Health ID search and code labels know no intersex or unkno
  const codes=read("apps/web/lib/programmes/codes.ts");
  assert.doesNotMatch(codes,/intersex/i);
  const api=read("contracts/openapi/medicuria-programmes-v1.yaml");
- assert.match(api,/sexAtBirth:\n\s+type: string\n\s+enum: \[female, male\]/);
+ assert.match(api,/sexAtBirth:\r?\n\s+type: string\r?\n\s+enum:(?: \[female, male\]|\r?\n\s+- female\r?\n\s+- male)/);
  const java=read("services/programmes-core/src/main/java/org/medicuria/programmes/HealthIds.java");
  assert.match(java,/oneOf\(q\.sexAtBirth\(\),"sexAtBirth","female","male"\);/);
 });

@@ -10,7 +10,7 @@
     "scope": "facility",
     "ownerService": "clinical-core",
     "readApi": "GET /api/v1/imaging/settings",
-    "writeApi": "PUT /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"
@@ -26,7 +26,7 @@
     "scope": "facility",
     "ownerService": "clinical-core",
     "readApi": "GET /api/v1/imaging/settings",
-    "writeApi": "PUT /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"
@@ -42,7 +42,7 @@
     "scope": "facility",
     "ownerService": "clinical-core",
     "readApi": "GET /api/v1/imaging/settings",
-    "writeApi": "PUT /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"
@@ -58,7 +58,7 @@
     "scope": "facility",
     "ownerService": "clinical-core",
     "readApi": "GET /api/v1/imaging/settings",
-    "writeApi": "PUT /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"

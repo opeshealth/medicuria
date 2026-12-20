@@ -17,9 +17,12 @@ const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas 
 const SESSION=p("The session check failed. Reload the page and try again.","Le contrôle de session a échoué. Rechargez la page et réessayez.");
 
 const KNOWN:Record<string,Pair>={
+ consent_withdrawn:p("This person has withdrawn sharing with family members in their portal, so you can no longer see their information here. Nothing was changed.","Cette personne a retiré le partage avec ses proches dans son portail : vous ne pouvez plus voir ses informations ici. Rien n’a été modifié."),
  offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
  aborted:p("The request was stopped before an answer arrived. Check the record before trying again.","La demande a été interrompue avant la réponse. Vérifiez le dossier avant de réessayer."),
  request_failed:p("The request was refused.","La demande a été refusée."),
+ transfusion_consent_required:p("This hospital requires recorded transfusion consent before blood is requested. Tick “Transfusion consent obtained” once the patient has consented. Nothing was saved.","Cet hôpital exige un consentement transfusionnel enregistré avant toute demande de sang. Cochez « Consentement à la transfusion obtenu » une fois le consentement du patient recueilli. Rien n’a été enregistré."),
+ patient_not_found_exactly:p("No single patient matches this record number or reference. Check it and try again. Nothing was saved.","Aucun patient unique ne correspond à ce numéro de dossier ou à cette référence. Vérifiez-le et réessayez. Rien n’a été enregistré."),
  administrative_sex_required:p("Select the patient’s sex: male or female. Nothing was saved.","Choisissez le sexe du patient : masculin ou féminin. Rien n’a été enregistré."),
  invalid_request:NOT_UNDERSTOOD,malformed_request:NOT_UNDERSTOOD,json_required:NOT_UNDERSTOOD,invalid_json:NOT_UNDERSTOOD,
  unsupported_media_type:NOT_UNDERSTOOD,idempotency_key_required:NOT_UNDERSTOOD,

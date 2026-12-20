@@ -5,12 +5,13 @@
  *
  * Every hospital value comes from the administration settings (M29 hospital profile, M31 print branding); nothing about a hospital is
  * typed here. The tax number (NIU) and the authorisation number come from the facility profile (taxNumber, authorisationNumber). The confidentiality line (confidentialityLine) and the faint seal behind the sheet (sealWatermark, off by default)
- * are facility profile settings too. The verification code and the copy number have no service yet: their drawn slots keep their size and show
- * "Not connected" (the copy number on screen only, never on paper); no value is ever invented. Page numbers come from the browser at print time (CSS page counter).
+ * are facility profile settings too. The copy number and the verification QR come from a recorded print release (M31 print-releases, V960); without one
+ * their drawn slots keep their size and show "Not connected" (the copy number on screen only, never on paper); no value is ever invented. Page numbers come from the browser at print time (CSS page counter).
  *
  * The parts are built once as a small node tree, so the same markup is rendered by React (Letterhead.tsx) and as an HTML string for the
  * documents printed from a frame (blood bank slips, consultation print). Pure and dependency-free, so it is unit-tested without a browser.
  */
+import qrcode from "qrcode-generator";
 import {BRAND,sealSvg,uploadedSealUrl} from "../../lib/brand/marks.mjs";
 
 export type PrintLang="en"|"fr";
@@ -122,17 +123,24 @@ export function signsNode(paper:Paper,lang:PrintLang):LhElement{
  const t=LETTERHEAD_TEXT[lang];
  return el("div",{class:root("signs",paper)},el("div",{},el("b",{},t.prepared),el("span",{},t.nameSignDate)),el("div",{},el("b",{},t.stamp),el("span",{},t.nameSignDate)));
 }
+/** The QR picture (GIF data address) of a verification address; null when it cannot be drawn. */
+export function qrDataUrl(text:string):string|null{
+ try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createDataURL(2,0);}catch{return null;}
+}
 /** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
 /** copyNumber: the copy number the M31 print release recorded (POST M31/documents/{id}/print-releases); checkCode: the identifier of the
  * evidence issued for the record (GET {module}/items/{id}/evidence-requests, state ISSUED). Absent: the slot says "Not connected" on screen. */
-export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null}={}):LhElement{
+export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null}={}):LhElement{
  const t=LETTERHEAD_TEXT[lang];
  const printed=[o.printedBy?t.printedBy+" "+o.printedBy:null,o.printedAt?(o.printedBy?o.printedAt:t.printed+" "+o.printedAt):null].filter(Boolean).join(" · ");
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
   el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
    // Verification code: drawn "Scan to verify" block. No verification service exists: the block says so; no picture of a code is drawn.
-   o.checkCode?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode},
+   // A recorded print release (POST M31/print-releases) gives the public verification address: the QR carries it.
+   o.verifyUrl&&qrDataUrl(o.verifyUrl)?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode??""},
+    el("img",{class:"mc-lh-qr-img",src:qrDataUrl(o.verifyUrl)!,alt:t.scan,width:"58",height:"58"}),el("span",{class:"mc-lh-qr-cap"},t.scan))
+   :o.checkCode?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode},
     el("span",{class:"mc-lh-qr-box"},o.checkCode),el("span",{class:"mc-lh-qr-cap"},t.verificationCode))
    :el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
     el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode),el("span",{class:"mc-lh-qr-cap"},t.scan)),
@@ -191,7 +199,7 @@ export const LETTERHEAD_CSS=[
  ".mc-lh-signs b{color:var(--navy,#073656);font-weight:600;font-size:var(--lh-f4)}.mc-lh-signs span{color:var(--print-muted,#52606D);border-top:1px solid var(--border,#D9E0E7);padding-top:4px}",
  ".mc-lh-bottom{margin-top:18px;break-inside:avoid}",
  ".mc-lh-foot{border:0;border-top:1px solid var(--navy,#073656);margin:0;padding:9px 0 0;display:flex;justify-content:flex-start;gap:12px;align-items:center;font-size:var(--lh-f4);color:var(--print-muted,#52606D)}",
- ".mc-lh-qr{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc-lh-qr-box{width:58px;height:58px;border:1px dashed var(--border,#D9E0E7);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.2;color:var(--print-muted,#52606D);padding:2px;overflow-wrap:anywhere}.mc-lh-qr-cap{font-size:11px;color:var(--print-muted,#52606D)}.mc-lh-conf{font-weight:600}",
+ ".mc-lh-qr{width:72px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.mc-lh-qr-box{width:58px;height:58px;border:1px dashed var(--border,#D9E0E7);display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1.2;color:var(--print-muted,#52606D);padding:2px;overflow-wrap:anywhere}.mc-lh-qr-cap{font-size:11px;color:var(--print-muted,#52606D)}.mc-lh-conf{font-weight:600}.mc-lh-qr-img{width:58px;height:58px;image-rendering:pixelated}",
  ".mc-lh-screen{font-size:11px;font-weight:400;color:var(--print-muted,#52606D)}",
  ".mc-lh-m{flex:1;min-width:0}.mc-lh-line{margin:0;min-height:1.5em}.mc-lh-pre{white-space:pre-wrap}",
  ".mc-lh-foot b{color:var(--navy,#073656);font-weight:600}.mc-lh-pg{text-align:right;white-space:nowrap;display:flex;flex-direction:column}.mc-lh-pg b{font-size:var(--lh-f3);min-height:1.5em}",

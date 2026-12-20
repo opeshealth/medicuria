@@ -19,13 +19,12 @@ test("M18 patient policy exposes only /me patient routes and never staff, evalua
 });
 
 test("M18 patient policy behaviour",async()=>{
- const src=read(root+"lib/patient-portal/patient-policy.ts").replace(/export /g,"exports.");
- const ts=await import("node:module");
- // compile-free evaluation: strip type annotations used in the file
- const js=src
-  .replace(/exports\.function (\w+)\(([^)]*)\)(:[^{]+)?\{/g,(m,n,a)=>`exports.${n}=function ${n}(${a.replace(/:[^,)]+/g,"")}){`)
-  .replace(/const QUERY:Record<string,RegExp>=/,"const QUERY=")
-  .replace(/:string\|null/g,"");
+ const {stripTypeScriptTypes}=await import("node:module");
+ // compile-free evaluation: Node strips the type annotations, then each export becomes a property of the exports object
+ const js=stripTypeScriptTypes(read(root+"lib/patient-portal/patient-policy.ts"))
+  .replace(/^export function (\w+)/gm,"exports.$1=function $1")
+  .replace(/^export const (\w+)/gm,"exports.$1")
+  .replace(/^export /gm,"");
  const exportsObj={};
  new Function("exports","process",js)(exportsObj,{env:{MEDICURIA_PATIENT_SESSION_COOKIE:"p03_session"}});
  const id="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -41,7 +40,12 @@ test("M18 patient policy behaviour",async()=>{
  assert.ok(exportsObj.sameOrigin("https://a.test","a.test"));
  assert.ok(!exportsObj.sameOrigin("https://evil.test","a.test"));
  assert.ok(!exportsObj.sameOrigin(null,"a.test"));
- void ts;
+ const f="11111111-2222-4333-8444-555555555555";
+ assert.ok(exportsObj.threadFileUpload("threads/"+id+"/files"));
+ assert.ok(!exportsObj.threadFileUpload("threads/"+id+"/files/"+f));
+ assert.ok(!exportsObj.threadFileUpload("threads/nope/files"));
+ assert.ok(exportsObj.threadFileDownload("threads/"+id+"/files/"+f));
+ assert.ok(!exportsObj.threadFileDownload("threads/"+id+"/files"));
 });
 
 test("M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confirm cancellation, no mock data",()=>{

@@ -1,0 +1,79 @@
+#!/bin/sh
+# SYNTHETIC test stack only. Per-stack values for the service links added in rounds 2 and 3 (2026-12-19). Random per stack, never committed:
+#   portal-core   M32 consent check before a release to the patient (MEDICURIA_PORTAL_PRIVACY_*, client with m32:policy_evaluate) and
+#                 M02 facility zone and appointment history (MEDICURIA_PORTAL_SCHEDULING_*, client with m02:read, m02:read_patient);
+#   hr-payroll-core  the staff card QR signing key (MEDICURIA_HR_CARD_SIGNING_KEY);
+#   operations-core  the deployment facility of the public letterhead (MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL/FACILITY);
+#   insurance-core and referrals-core  M37 reminder relays (MEDICURIA_INSURANCE_REMINDERS_*, MEDICURIA_REFERRALS_REMINDERS_*): one service
+#                 principal each with m37:create (issuer client plus operations workforce grant), and the role routes their reminders go to
+#                 (m37-seed/role-routes.json, applied by init/seed-m37-routing.mjs).
+# The static halves (addresses, client ids, audiences, timings) are in compose.e2e.yaml; only secrets and stack ids are written here.
+# Usage: round3-links.sh [secrets-root]. Idempotent. Run by secrets.sh on a new stack and by refresh-personas.sh on an existing one; then restart
+# oidc-issuer (it reads service_clients at start), run refresh-ops-grants.sh in the seed container, m37-seed, and recreate the five services.
+set -eu
+umask 077
+OUT=${1:-/secrets}
+[ -f "$OUT/issuer/service_clients" ] && [ -f "$OUT/issuer/personas.txt" ] || { echo "no synthetic secrets in $OUT" >&2; exit 1; }
+hex() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+uuid() { cat /proc/sys/kernel/random/uuid; }
+nl() { [ ! -s "$1" ] || [ -z "$(tail -c1 "$1")" ] || echo >> "$1"; }
+LINE=$(grep '^medicuria-synthetic-m11-alerts|' "$OUT/issuer/service_clients" | head -n1)
+CELL=$(printf '%s' "$LINE" | cut -d'|' -f4); FACILITY=$(printf '%s' "$LINE" | cut -d'|' -f5)
+[ -n "$CELL" ] && [ -n "$FACILITY" ] || { echo "cell and facility not found" >&2; exit 1; }
+mkdir -p "$OUT/portal-core" "$OUT/hr-payroll-core" "$OUT/operations-core" "$OUT/insurance-core" "$OUT/referrals-core" "$OUT/m37-seed" "$OUT/seed"
+for f in portal-core hr-payroll-core operations-core insurance-core referrals-core; do touch "$OUT/$f/service.env"; nl "$OUT/$f/service.env"; done
+nl "$OUT/issuer/service_clients"; touch "$OUT/seed/ops_grants.txt"; nl "$OUT/seed/ops_grants.txt"
+
+# Portal: two clients, secrets in service.env (portal-core reads MEDICURIA_PORTAL_*_CLIENT_SECRET from its environment).
+if ! grep -q '^medicuria-synthetic-m18-privacy|' "$OUT/issuer/service_clients"; then
+  S=$(hex)
+  printf 'medicuria-synthetic-m18-privacy|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$S" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
+  printf '[ -z "${MEDICURIA_PORTAL_PRIVACY_BASE_URL:-}" ] || export MEDICURIA_PORTAL_PRIVACY_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
+fi
+if ! grep -q '^medicuria-synthetic-m18-scheduling|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid)
+  printf 'medicuria-synthetic-m18-scheduling|%s|medicuria-synthetic-scheduling|%s|%s|m02:read,m02:read_patient|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '[ -z "${MEDICURIA_PORTAL_SCHEDULING_BASE_URL:-}" ] || export MEDICURIA_PORTAL_SCHEDULING_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
+fi
+
+# Portal patient files (portal V350 -> operations document store V1140): a service principal with documents:read and documents:attach only
+# (issuer client plus operations workforce grant). portal-core checks the thread is the patient's own before every call.
+if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid)
+  printf 'medicuria-synthetic-m18-documents|%s|medicuria-synthetic-operations|%s|%s|documents:read,documents:attach|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '[ -z "${MEDICURIA_PORTAL_DOCUMENTS_BASE_URL:-}" ] || export MEDICURIA_PORTAL_DOCUMENTS_CLIENT_SECRET=\047%s\047\n' "$S" >> "$OUT/portal-core/service.env"
+  printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+
+# HR staff card signing key (at least 32 characters).
+grep -q 'MEDICURIA_HR_CARD_SIGNING_KEY=' "$OUT/hr-payroll-core/service.env" ||
+  printf "export MEDICURIA_HR_CARD_SIGNING_KEY='%s'\n" "$(hex)" >> "$OUT/hr-payroll-core/service.env"
+
+# Public hospital identity: the stack's one facility (a stack made before the M19 capture values has no fallback).
+grep -q 'MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL=' "$OUT/operations-core/service.env" ||
+  printf "export MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_CELL='%s' MEDICURIA_OPERATIONS_PUBLIC_IDENTITY_FACILITY='%s'\n" "$CELL" "$FACILITY" >> "$OUT/operations-core/service.env"
+
+# Reminder relays: client id|service dir|env prefix.
+for spec in medicuria-synthetic-m20-reminders:insurance-core:MEDICURIA_INSURANCE_REMINDERS medicuria-synthetic-m16-reminders:referrals-core:MEDICURIA_REFERRALS_REMINDERS; do
+  ID=${spec%%:*}; rest=${spec#*:}; DIR=${rest%%:*}; PFX=${rest#*:}
+  grep -q "^$ID|" "$OUT/issuer/service_clients" && continue
+  S=$(hex); A=$(uuid)
+  printf '%s|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/$DIR/reminders_client_secret"
+  printf "export %s_SERVICE_ACTOR_ID='%s' %s_SCOPES='%s:%s'\n" "$PFX" "$A" "$PFX" "$CELL" "$FACILITY" >> "$OUT/$DIR/service.env"
+  printf '%s|m37:create\n' "$A" >> "$OUT/seed/ops_grants.txt"
+done
+
+# Who the reminders reach: role:INSURANCE_OFFICER -> the insurance officer job, role:REFERRAL_COORDINATOR -> the receptionist job (the referral
+# desk, referralclerk). A job missing from this stack (pilot roles off) is left out; seed-m37-routing.mjs skips a role with nobody.
+sub() { grep "^$1|" "$OUT/issuer/personas.txt" | head -n1 | cut -d'|' -f3; }
+INS=$(sub jobinsuranceofficer); INS2=$(sub jobinsuranceofficer2); REF=$(sub jobreceptionist); REF2=$(sub jobreceptionist2)
+list() { out=""; for v in "$@"; do [ -n "$v" ] && out="$out${out:+,}\"$v\""; done; printf '[%s]' "$out"; }
+printf '[{"role":"INSURANCE_OFFICER","resourceCode":"SYN_INSURANCE_OFFICER","template":"M20_PAYER_CHASE","staff":%s,"bodies":{"en":"A payer is waiting to be chased ({{reference}}). Open the insurance register.","fr":"Un assureur doit etre relance ({{reference}}). Ouvrez le registre des assurances."}},{"role":"REFERRAL_COORDINATOR","resourceCode":"SYN_REFERRAL_COORDINATOR","template":"M16_REFERRAL_ANSWER","staff":%s,"bodies":{"en":"An urgent referral is waiting for an answer ({{reference}}). Open the referral register.","fr":"Une reference urgente attend une reponse ({{reference}}). Ouvrez le registre des references."}}]\n' \
+  "$(list "$INS" "$INS2")" "$(list "$REF" "$REF2")" > "$OUT/m37-seed/role-routes.json"
+
+# Ownership as secrets.sh sets it: services uid 10001, the seed (postgres image) 999, the m37 seed 1000.
+chown -R 10001:10001 "$OUT/portal-core" "$OUT/hr-payroll-core" "$OUT/operations-core" "$OUT/insurance-core" "$OUT/referrals-core" "$OUT/issuer/service_clients" 2>/dev/null || true
+chown 999:999 "$OUT/seed/ops_grants.txt" 2>/dev/null || true
+chown 1000:1000 "$OUT/m37-seed/role-routes.json" 2>/dev/null || true
+echo "round 3 service links configured (restart oidc-issuer to read the new clients)"

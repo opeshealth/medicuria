@@ -39,6 +39,10 @@ public final class ObservationPorts {
  public interface PolicySource {
   List<ActivePolicy> active(UUID tenant,UUID facility,String code,String unit) throws SourceUnavailableException;
  }
+ /** The facility setting "Device readings must be verified" (V1061, default off). Throws SourceUnavailableException when it cannot be read. */
+ public interface DeviceVerificationSource {
+  boolean required(UUID tenant,UUID facility) throws SourceUnavailableException;
+ }
 
  // ---- M36 device source references (contract only) ----
  public enum DeviceStatus { REGISTERED_ACTIVE, UNKNOWN, REVOKED, UNMAPPED, NOT_ASSOCIATED }

@@ -41,8 +41,10 @@ test("English and French strings exist for every printed label",()=>{
  assert.match(prints,/printList:"Print restock list"/);
  assert.match(prints,/printList:"Imprimer la liste de réapprovisionnement"/);
 });
-test("printing reuses the browser print mechanism with print rules; nothing is sent anywhere",()=>{
- assert.match(prints,/window\.print\(\)/);
+test("printing records the release first, then uses the browser print with print rules; the view itself sends nothing",()=>{
+ // Record before print: printWithRelease records the M31 print release (copy number, QR) and then opens the browser print.
+ assert.match(prints,/onClick=\{\(\)=>void printWithRelease\(\{documentKind:\("PHARMACY_"\+kind\)/);assert.doesNotMatch(stripped,/window\.print\(\)/);
+ assert.match(read("apps/web/components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);
  assert.match(prints,/document\.body\.dataset\.pharmacyPrint=kind/);
  assert.match(prints,/delete document\.body\.dataset\.pharmacyPrint/);
  assert.match(css,/@media print\{/);

@@ -1,0 +1,154 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations M15 blood units, intake and unit actions
+  version: 1.1.0
+  description: >-
+    Blood units through their lifecycle RECEIVED -> QUARANTINED / AVAILABLE -> RESERVED -> ISSUED -> ADMINISTERED, RETURNED or DISCARDED.
+    A unit is received by m15:intake and quarantined until the hospital's required screening tests are recorded and a second person
+    releases it to an approved storage place. Reservation needs verified patient grouping and, when the compatibility policy requires
+    it, a verified compatible crossmatch; issue and the start of administration re-check grouping, crossmatch and policy at that moment,
+    issue needs an independent custody receiver on shift, and administration needs two passed bedside checks by two different people.
+    Records are add-only: every change appends an audit event and, where another service must act, an outbox row in the same
+    transaction. Every write carries a commandId for exactly-once retry after a lost reply. Storage: operations-core V090 onward.
+    1.1.0 (V1260, drawn registers of drawing 16): on receive, unitRef, expiresAt, originRef and storageCode may be omitted. A missing
+    unitRef gets a local unit number from the service; a missing expiresAt is collectedAt plus the facility's shelf life for the product
+    (M15 settings blood_shelf_life_days_*); a missing originRef is stored as NOT_RECORDED; storageCode, when given, must be an approved
+    storage place and is kept as the intended place (intakeStorageCode) until release. A unit action may carry a free-text note
+    (RECORD_OBSERVATION and REPORT_REACTION), kept on the transfusion event. Engineering contract, not clinical acceptance.
+servers:
+  - url: https://operations.invalid
+security:
+  - hospitalWorkforceBearer: []
+paths:
+  /api/v1/operations/M15/units:
+    get:
+      operationId: listBloodUnits
+      summary: Units of the facility (m15:read), optionally of one state.
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [RECEIVED, QUARANTINED, AVAILABLE, RESERVED, ISSUED, ADMINISTERED, RETURNED, DISCARDED]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Units, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodUnit'}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: receiveBloodUnit
+      summary: Receive a unit (m15:intake). It starts RECEIVED (quarantine). A repeated commandId returns the same unit; changed content is 409.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Intake'}}}
+      responses:
+        '201': {description: Received or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/BloodUnit'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/operations/M15/units/{id}/actions:
+    post:
+      operationId: changeBloodUnit
+      summary: One step of a unit. The permission depends on the action; the expected version must be the current one.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}
+      responses:
+        '200': {description: The unit after the step, content: {application/json: {schema: {$ref: '#/components/schemas/BloodUnit'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {description: 'Refused by a safety check or a stale version (crossmatch_incompatible, patient_grouping_conflict, bedside_identity_mismatch, bedside_checks_incomplete, custody_receiver_must_be_independent, stale_version, ...)', content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}}
+components:
+  securitySchemes:
+    hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    Error:
+      description: Refused
+      content: {application/json: {schema: {type: object, required: [error], properties: {error: {type: string}}}}}
+  schemas:
+    Code: {type: string, pattern: '^[A-Za-z0-9_.:/-]{1,160}$'}
+    Result:
+      type: object
+      required: [testCode, resultCode]
+      properties: {testCode: {$ref: '#/components/schemas/Code'}, resultCode: {$ref: '#/components/schemas/Code'}}
+    Intake:
+      type: object
+      additionalProperties: false
+      required: [commandId, productCode, groupCode]
+      properties:
+        commandId: {type: string, format: uuid}
+        unitRef: {oneOf: [{$ref: '#/components/schemas/Code'}, {type: 'null'}], description: Bag number; omitted = local unit number assigned by the service}
+        productCode: {type: string, enum: [WHOLE_BLOOD, PACKED_RED_CELLS, PLASMA, PLATELETS]}
+        groupCode: {type: string, pattern: '^[A-Za-z0-9_.:/+-]{1,40}$'}
+        originRef: {oneOf: [{$ref: '#/components/schemas/Code'}, {type: 'null'}], description: Omitted = NOT_RECORDED}
+        collectedAt: {type: [string, 'null'], format: date-time, description: Not in the future; required when expiresAt is omitted}
+        expiresAt: {type: [string, 'null'], format: date-time, description: In the future; omitted = collectedAt + facility shelf life}
+        storageCode: {oneOf: [{$ref: '#/components/schemas/Code'}, {type: 'null'}], description: Approved storage place intended for release}
+        results: {type: [array, 'null'], maxItems: 64, items: {$ref: '#/components/schemas/Result'}}
+    Change:
+      type: object
+      required: [action, expectedVersion, commandId]
+      properties:
+        action: {type: string, enum: [RECORD_SCREENING, SCREEN_REVIEW, QUARANTINE, DISCARD, RESERVE, RELEASE_RESERVATION, ISSUE, RETURN, RETURN_REVIEW, BEDSIDE_CHECK, ADMINISTER, RECORD_OBSERVATION, REPORT_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION]}
+        expectedVersion: {type: integer, minimum: 1}
+        commandId: {type: string, format: uuid}
+        reasonCode: {$ref: '#/components/schemas/Code'}
+        storageCode: {$ref: '#/components/schemas/Code'}
+        results: {type: array, items: {$ref: '#/components/schemas/Result'}}
+        patientRef: {type: string, format: uuid}
+        requestRef: {$ref: '#/components/schemas/Code'}
+        receiverId: {type: string, format: uuid}
+        transportRef: {$ref: '#/components/schemas/Code'}
+        conditionCode: {$ref: '#/components/schemas/Code'}
+        disposition: {type: string, enum: [AVAILABLE, DISCARD]}
+        scannedUnitRef: {$ref: '#/components/schemas/Code'}
+        scannedPatientRef: {type: string, format: uuid}
+        observationCode: {$ref: '#/components/schemas/Code'}
+        observationRef: {$ref: '#/components/schemas/Code'}
+        reaction:
+          type: object
+          required: [category, severity, onsetAt, transfusionStopped]
+          properties:
+            category: {type: string}
+            severity: {type: string, enum: [NON_SEVERE, SEVERE, LIFE_THREATENING, DEATH, NOT_YET_GRADED], description: 'NOT_YET_GRADED (V1260): graded by the physician at review'}
+            signs: {type: array, maxItems: 24, items: {type: string, pattern: '^[A-Z0-9_]{2,40}$'}}
+            onsetAt: {type: string, format: date-time}
+            transfusionStopped: {type: boolean}
+            note: {type: [string, 'null'], maxLength: 500}
+        review:
+          type: object
+          required: [imputability]
+          properties:
+            imputability: {type: string, enum: [DEFINITE, PROBABLE, POSSIBLE, UNLIKELY, EXCLUDED, NOT_ASSESSABLE]}
+            category: {type: [string, 'null']}
+            severity: {type: [string, 'null']}
+            note: {type: [string, 'null'], maxLength: 500}
+        volumeMl: {type: [integer, 'null'], minimum: 1, maximum: 2000, description: COMPLETE_TRANSFUSION only}
+        note: {type: [string, 'null'], maxLength: 500, description: 'V1260: free text kept on a RECORD_OBSERVATION event (for example observations before the transfusion)'}
+    Reservation:
+      type: object
+      properties:
+        reservationId: {type: string, format: uuid}
+        patientRef: {type: string, format: uuid}
+        requestRef: {type: string}
+        status: {type: string}
+        reactionOpen: {type: boolean}
+        bedsideChecksPassed: {type: integer}
+        issueReceiver: {type: [string, 'null'], format: uuid}
+        issuedAt: {type: [string, 'null'], format: date-time}
+        holdUntil: {type: [string, 'null'], format: date-time}
+    BloodUnit:
+      type: object
+      required: [unitId, unitRef, productCode, groupCode, state, version, receivedAt, expiresAt, expired]
+      properties:
+        unitId: {type: string, format: uuid}
+        unitRef: {type: string}
+        productCode: {type: string}
+        groupCode: {type: string}
+        state: {type: string, enum: [RECEIVED, QUARANTINED, AVAILABLE, RESERVED, ISSUED, ADMINISTERED, RETURNED, DISCARDED]}
+        version: {type: integer}
+        storageCode: {type: [string, 'null']}
+        receivedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        expired: {type: boolean}
+        expiringSoon: {type: boolean}
+        originRef: {type: [string, 'null'], description: 'V1260: where the unit came from; NOT_RECORDED when added without one'}
+        intakeStorageCode: {type: [string, 'null'], description: 'V1260: storage place intended at intake, used at release'}
+        reservation: {oneOf: [{$ref: '#/components/schemas/Reservation'}, {type: 'null'}]}

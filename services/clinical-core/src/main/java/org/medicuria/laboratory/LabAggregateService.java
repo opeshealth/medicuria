@@ -56,6 +56,10 @@ public final class LabAggregateService {
     LabRows.map("requested", "released", "rejected", "medianReceiptToReleaseMinutes"),
     from, to, from, to, from, to, from, to);
    out.put("totals", totals);
+   // Where the request came from (V862): orders of the window by requesting unit; orders without one are counted as unit null.
+   out.put("byRequestingUnit", query(c,
+    "SELECT requesting_unit, count(*) AS orders, count(*) FILTER (WHERE status='VERIFIED') AS verified FROM lab_orders WHERE requested_at>=? AND requested_at<? GROUP BY requesting_unit ORDER BY orders DESC LIMIT 50",
+    LabRows.map("requestingUnit", "orders", "verified"), from, to));
 
    out.put("bySpecimenType", query(c,
     "SELECT s.specimen_type_code AS specimen_type, count(*) AS requested," +
@@ -70,7 +74,7 @@ public final class LabAggregateService {
    Map<String, Map<String, Object>> tests = new LinkedHashMap<>();
    var putTest = (java.util.function.Consumer<Map<String, Object>>) row -> tests.computeIfAbsent(String.valueOf(row.get("testCode")), x -> {
     Map<String, Object> m = new LinkedHashMap<>(); m.put("testCode", x);
-    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L);
+    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L); m.put("notDone", 0L);
     return m; });
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.requested_at>=? AND o.requested_at<? GROUP BY i.test_code LIMIT 200",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("ordered", row.get("n")); }
@@ -82,6 +86,12 @@ public final class LabAggregateService {
     m.put("verified", row.get("verified")); m.put("abnormal", row.get("abnormal")); m.put("critical", row.get("critical")); }
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.status='CANCELLED' AND o.requested_at>=? AND o.requested_at<? GROUP BY i.test_code LIMIT 200",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("cancelled", row.get("n")); }
+   // Not done (drawn Tests done report): items of orders in the window that were cancelled, or whose specimen was rejected
+   // and no replacement specimen was collected. One count per order item.
+   for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.requested_at>=? AND o.requested_at<? AND ("
+    + "o.status='CANCELLED' OR (EXISTS (SELECT 1 FROM lab_specimens s WHERE s.order_id=o.order_id AND s.status='REJECTED') AND NOT EXISTS (SELECT 1 FROM lab_specimens s2 WHERE s2.order_id=o.order_id AND s2.replaces_specimen_id IS NOT NULL AND s2.collected_at IS NOT NULL))"
+    + ") GROUP BY i.test_code LIMIT 200",
+    LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("notDone", row.get("n")); }
    var byTest = new ArrayList<>(tests.values());
    byTest.sort((x, y) -> {
     long vx = ((Number) x.get("verified")).longValue(), vy = ((Number) y.get("verified")).longValue();
@@ -150,8 +160,8 @@ public final class LabAggregateService {
    out.put("staff", staffRows);
 
    out.put("qc", query(c,
-    "SELECT analyzer_code, count(*) AS runs, count(*) FILTER (WHERE outcome='PASSED') AS passed, count(*) FILTER (WHERE outcome='WARNING') AS warnings, count(*) FILTER (WHERE outcome='FAILED') AS failed FROM lab_qc_runs WHERE recorded_at>=? AND recorded_at<? GROUP BY analyzer_code ORDER BY analyzer_code LIMIT 100",
-    LabRows.map("analyzerCode", "runs", "passed", "warnings", "failed"), from, to));
+    "SELECT analyzer_code, count(*) AS runs, count(*) FILTER (WHERE outcome='PASSED') AS passed, count(*) FILTER (WHERE outcome='WARNING') AS warnings, count(*) FILTER (WHERE outcome='FAILED') AS failed, string_agg(DISTINCT action_taken, '; ') FILTER (WHERE action_taken IS NOT NULL) AS action_taken FROM lab_qc_runs WHERE recorded_at>=? AND recorded_at<? GROUP BY analyzer_code ORDER BY analyzer_code LIMIT 100",
+    LabRows.map("analyzerCode", "runs", "passed", "warnings", "failed", "actionTaken"), from, to));
 
    Map<String, Object> money = new LinkedHashMap<>();
    money.put("available", false);

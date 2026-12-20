@@ -1,0 +1,210 @@
+# Hand-written parts of contracts/openapi/medicuria-programmes-v1.yaml that the controller cannot express (descriptions, enums, bounds, response
+# shapes). tools/gen_programmes_openapi.py lays each operation and schema named here over the generated one, so regenerating keeps them.
+paths:
+  /fin/receivables:
+    get:
+      operationId: finReceivables
+      summary: Fin receivables
+      description: Requires programmes:finance:read. Each payer also carries billedMinor (its open and settled allocations on issued invoices) and receivedMinor (its
+        settled allocations); only open allocations are aged.
+      x-permission:
+      - programmes:finance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: &id001
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/overview/breakdown:
+    get:
+      operationId: malOverviewBreakdown
+      summary: malOverviewBreakdown
+      description: Requires programmes:surveillance:read. Malaria cases by month, newest first - items[period, unit (always null, no ward is kept), feverCases, tested,
+        positive, deaths].
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: months
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 24
+          default: 12
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/outcomes:
+    get:
+      operationId: malAllOutcomes
+      summary: Mal all outcomes
+      description: Requires programmes:surveillance:read. Every recorded case outcome of the facility, newest first (at most 200), with episodeRef, patientRef and
+        conditionCode of its case.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PROPOSED
+          - REVIEWED
+          - REJECTED
+          - SUPERSEDED
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/preauthorisations:
+    get:
+      operationId: uhcPreauthorisations
+      summary: uhcPreauthorisations
+      description: Requires programmes:coverage:read. Pre-authorisations read live from insurance M20 (/api/v1/insurance/authorizations); state READ|UNAVAILABLE|INCOMPLETE|UNREADABLE,
+        items only when READ. Nothing is stored in programmes.
+      x-permission:
+      - programmes:coverage:read
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /identity-links/counts:
+    get:
+      operationId: linkCounts
+      summary: Link counts
+      description: Requires programmes:identity:read. Counts only, facility scoped by the grant and FORCE RLS - distinct local patients with an active OHN Health
+        ID link (LINKED or UNLINK_PROPOSED), and those with only a PROPOSED link. No identifiers.
+      x-permission:
+      - programmes:identity:read
+      responses:
+        '200':
+          description: Counts
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - linked
+                - proposed
+                properties:
+                  linked:
+                    type: integer
+                    minimum: 0
+                  proposed:
+                    type: integer
+                    minimum: 0
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied
+          content: *id001
+  /sur/weekly:
+    get:
+      operationId: surWeekly
+      summary: surWeekly
+      description: Requires programmes:surveillance:read. Cases per ACTIVE condition this week and last week (weeks start Monday UTC) - items[conditionCode, labelEn,
+        labelFr, thisWeek, lastWeek, threshold, status OPEN|ALERT]; threshold is the facility setting surveillance_weekly_threshold.
+      x-permission:
+      - programmes:surveillance:read
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+schemas:
+  Demographics:
+    type: object
+    additionalProperties: false
+    properties:
+      givenName:
+        type: string
+      familyName:
+        type: string
+      birthDate:
+        type: string
+        format: date
+      sexAtBirth:
+        type: string
+        enum:
+        - female
+        - male
+        description: Biological sex, male or female only. Leave it out when it is not known; there is no third value.
+      localIdentifier:
+        type: string

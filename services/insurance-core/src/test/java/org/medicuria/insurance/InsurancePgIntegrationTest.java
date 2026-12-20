@@ -257,7 +257,9 @@ class InsurancePgIntegrationTest{
   assertTrue(store.payers(foreign,50).isEmpty());
   assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
   assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM medicuria_insurance.payers",Integer.class));
-  assertEquals(17,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V138/V139 (transition reasons, payer term proposals) and V537-V540 (drawn register screens, transitions, cases, steps, setting
+  // changes, reminders) added FORCE RLS tables.
+  assertEquals(25,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.claim_versions','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.audit_events','DELETE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_insurance_runtime','medicuria_insurance.payers','DELETE')",Boolean.class));
@@ -300,5 +302,54 @@ class InsurancePgIntegrationTest{
   store.closeAuthorization(who(PEER),key(),au,3,"expire");
   assertEquals("EXPIRED",store.authorization(who(CLERK),au).get("status"));
   assertEquals("invalid_transition",code(()->store.closeAuthorization(who(CLERK),key(),au,4,"cancel")));
+ }
+
+ @Test void payerTermsAreKeptAndFrozenAndOnlyAnIndependentPersonRefusesAProposal(){
+  UUID key=key();
+  var terms=new PayerTerms("CNPS","Salaried","Consultation, laboratory",new java.math.BigDecimal("20.00"),90,"Cosmetic surgery");
+  UUID payer=id(store.createPayer(who(ADMIN),key,"Terms Payer",terms));
+  assertEquals(payer,id(store.createPayer(who(ADMIN),key,"Terms Payer",terms)),"a retry with the same key makes no duplicate");
+  Map<String,Object> row=admin.queryForMap("SELECT payer_code,claim_days,patient_share_percent FROM medicuria_insurance.payers WHERE id=?",payer);
+  assertEquals("CNPS",row.get("payer_code"));assertEquals(90,((Number)row.get("claim_days")).intValue());
+  assertEquals(0,new java.math.BigDecimal("20.00").compareTo((java.math.BigDecimal)row.get("patient_share_percent")));
+  assertEquals("invalid_percent",code(()->store.createPayer(who(ADMIN),key(),"Bad",new PayerTerms(null,null,null,new java.math.BigDecimal("101"),null,null))));
+  assertEquals("invalid_days",code(()->store.createPayer(who(ADMIN),key(),"Bad",new PayerTerms(null,null,null,null,0,null))));
+  assertEquals("independent_checker_required",code(()->store.refusePayer(who(ADMIN),key(),payer,1,"Not contracted")),"nobody refuses their own proposal");
+  assertEquals("reason_required",code(()->store.refusePayer(who(CHECKER),key(),payer,1," ")));
+  store.refusePayer(who(CHECKER),key(),payer,1,"Not contracted");
+  assertEquals("REFUSED",admin.queryForObject("SELECT status FROM medicuria_insurance.payers WHERE id=?",String.class,payer));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='payer.refused'",Integer.class,payer));
+  assertEquals("invalid_transition",code(()->store.setPayerStatus(who(CHECKER),key(),payer,2,"ACTIVE")),"refused is final");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.payers SET plan_name='x',version=version+1 WHERE id=?",payer),"terms are frozen");
+ }
+
+ @Test void proposedRulesNeedASecondPersonAndReasonsAndCardAreKept(){
+  UUID payer=id(store.createPayer(who(ADMIN),key(),"Review Payer"));
+  UUID rule=id(store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","CONSULT",null,null));
+  assertEquals("PROPOSED",admin.queryForObject("SELECT review_status FROM medicuria_insurance.payer_rules WHERE id=?",String.class,rule));
+  assertEquals("independent_checker_required",code(()->store.reviewRule(who(ADMIN),key(),rule,"APPROVED",null)),"nobody approves their own rule");
+  assertEquals("reason_required",code(()->store.reviewRule(who(CHECKER),key(),rule,"REFUSED",null)));
+  store.reviewRule(who(CHECKER),key(),rule,"APPROVED",null);
+  assertEquals("invalid_transition",code(()->store.reviewRule(who(CHECKER),key(),rule,"REFUSED","late")));
+  UUID scan=id(store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","SCAN",null,null));
+  store.reviewRule(who(CHECKER),key(),scan,"REFUSED","Not in the contract");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.transition_reasons WHERE aggregate_id=? AND reason='Not in the contract'",Integer.class,payer));
+  store.addRule(who(ADMIN),key(),payer,"CODE","CURRENCY",CUR,null,null);
+  store.setPayerStatus(who(CHECKER),key(),payer,1,"ACTIVE");
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.payer_rules WHERE payer_id=? AND review_status='PROPOSED'",Integer.class,payer),"activation approves what is still proposed");
+  store.setPayerStatus(who(CHECKER),key(),payer,2,"SUSPENDED","Contract paused");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.transition_reasons WHERE aggregate_id=? AND reason='Contract paused'",Integer.class,payer));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.transition_reasons SET reason='x'"),"reasons are append-only");
+ }
+
+ @Test void payerTermsChangeOnlyThroughAnApprovedProposalBySomeoneElse(){
+  UUID payer=activePayer(true);
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_insurance.payers SET claim_days=30,version=version+1 WHERE id=?",payer),"no direct change of terms");
+  UUID prop=id(store.proposeTerms(who(ADMIN),key(),payer,new java.math.BigDecimal("10"),60,"Scans","New contract"));
+  assertEquals("duplicate_entry",code(()->store.proposeTerms(who(ADMIN),key(),payer,null,30,null,"Again")),"one open proposal per payer");
+  assertEquals("independent_checker_required",code(()->store.decideTerms(who(ADMIN),key(),prop,"APPROVED",null)));
+  store.decideTerms(who(CHECKER),key(),prop,"APPROVED",null);
+  assertEquals(60,admin.queryForObject("SELECT claim_days FROM medicuria_insurance.payers WHERE id=?",Integer.class,payer));
+  assertEquals("invalid_transition",code(()->store.decideTerms(who(CHECKER),key(),prop,"REFUSED","late")));
  }
 }

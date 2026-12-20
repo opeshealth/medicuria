@@ -1,0 +1,254 @@
+[
+ {
+  "id": "m.nav",
+  "kind": "sidebar",
+  "drawn": "Antenatal care, Labour ward, Births and newborns (+ Newborn records register) in the wards sidebar",
+  "screen": "apps/web/components/wards-maternity/ward-routes.ts",
+  "status": "built",
+  "backend": "n/a",
+  "note": ""
+ },
+ {
+  "id": "m.home.midwife",
+  "kind": "page",
+  "drawn": "Midwife My work: Labour ward first action, Antenatal clinic, In labour KPI and table",
+  "screen": "docs/drawings/14-wards-maternity.html:589-592",
+  "status": "built",
+  "backend": "GET labours?state=ACTIVE (maternity), beds occupancy",
+  "note": "BUILT: midwife My work lists women in labour with out-of-range / sent-to-theatre chips and the In labour count"
+ },
+ {
+  "id": "m.anc.list",
+  "kind": "page+table",
+  "drawn": "Antenatal care list: search, Register a pregnancy, Print, Export",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~255",
+  "status": "built",
+  "backend": "M17 OBGYN episodes + GET maternity pregnancies",
+  "note": ""
+ },
+ {
+  "id": "m.anc.register",
+  "kind": "form",
+  "drawn": "Register a pregnancy: record, age, gravida, para, due date, blood group; refuse para>=gravida, one open pregnancy",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:12",
+  "status": "built",
+  "backend": "POST pregnancies (V524)",
+  "note": "male patient refused (patient_not_female)"
+ },
+ {
+  "id": "m.anc.page",
+  "kind": "page",
+  "drawn": "Pregnancy page: crumb, G/P/due header, Admit in labour, Open labour, Antenatal card, risk alert",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~280",
+  "status": "done",
+  "backend": "GET pregnancies, visits",
+  "note": "Antenatal card printout built: Background card > Antenatal card prints the pregnancy on the letterhead (MaternityDrawn.tsx:270). Re-checked 19 Dec."
+ },
+ {
+  "id": "m.anc.background",
+  "kind": "form+card",
+  "drawn": "Background: HIV, Risk (versioned)",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:16",
+  "status": "built",
+  "backend": "POST pregnancies/{id}/background",
+  "note": ""
+ },
+ {
+  "id": "m.anc.visit",
+  "kind": "form+table",
+  "drawn": "Antenatal visit: weeks, BP, weight, fundal height, fetal heart, note, next visit; Visits table",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:18",
+  "status": "built",
+  "backend": "POST/GET pregnancies/{id}/visits",
+  "note": ""
+ },
+ {
+  "id": "m.anc.card.print",
+  "kind": "printout",
+  "drawn": "Antenatal card (CARNET PRÉNATAL)",
+  "screen": "docs/drawings/14-wards-maternity.html:653",
+  "status": "built",
+  "backend": "GET pregnancies + visits, letterhead (useNurseSheet)",
+  "note": "BUILT V901 pass: Antenatal card printout on the letterhead"
+ },
+ {
+  "id": "m.labour.list",
+  "kind": "page+table",
+  "drawn": "Labour ward: Woman, Since, Dilation, Fetal heart, Out of limits chip, State chip (In labour/Delivered/Sent to theatre), Open",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~300",
+  "status": "built",
+  "backend": "GET labours (theatreCalledAt added V900)",
+  "note": "Sent to theatre chip BUILT THIS PASS"
+ },
+ {
+  "id": "m.labour.start",
+  "kind": "form",
+  "drawn": "Admit in labour: bed, membranes",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:34",
+  "status": "built",
+  "backend": "POST labours",
+  "note": ""
+ },
+ {
+  "id": "m.labour.reading",
+  "kind": "form",
+  "drawn": "Labour reading: time, dilation, fetal heart, contractions, BP, note; alert to doctor+midwife outside limits",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:22",
+  "status": "built",
+  "backend": "POST labours/{id}/readings (alert recomputed by DB from settings)",
+  "note": ""
+ },
+ {
+  "id": "m.labour.partograph",
+  "kind": "chart+table",
+  "drawn": "Partograph graph and Readings table",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~310",
+  "status": "built",
+  "backend": "GET labours/{id}/readings",
+  "note": ""
+ },
+ {
+  "id": "m.labour.caesarean",
+  "kind": "form+workflow",
+  "drawn": "Call for caesarean: Indication -> Send to theatre; doctor alerted; labour shows Sent to theatre",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:30",
+  "status": "built",
+  "backend": "POST labours/{id}/caesarean (V900), outbox nursing_maternity.caesarean_called",
+  "note": "BUILT THIS PASS; theatre booking itself is owned by theatre module"
+ },
+ {
+  "id": "m.labour.parto.print",
+  "kind": "printout",
+  "drawn": "Partograph printout (PARTOGRAMME)",
+  "screen": "docs/drawings/14-wards-maternity.html:654",
+  "status": "built",
+  "backend": "GET readings, letterhead",
+  "note": "BUILT: filled partograph (chart + readings) on the letterhead"
+ },
+ {
+  "id": "m.labour.settings",
+  "kind": "settings",
+  "drawn": "Partograph limits (fetal heart low/high, max contractions)",
+  "screen": "registers/facility-settings.d/maternity.json",
+  "status": "built",
+  "backend": "GET/POST settings, birth-alert-settings, newborn-settings",
+  "note": "BUILT: settings-area forms (register web blocks, state form_here) for partograph limits, blood-loss limit and newborn second person"
+ },
+ {
+  "id": "m.birth.record",
+  "kind": "form",
+  "drawn": "Record the birth: time, how, outcome, sex (Male/Female only), weight, Apgar 1/5, blood loss, placenta, perineum",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:25",
+  "status": "built",
+  "backend": "POST labours/{id}/birth + V901 mother alert",
+  "note": "Check the mother now: CriticalAlert when blood loss >= facility setting maternity.birth.blood_loss_alert_ml (default 500) or placenta incomplete; DB recomputes; outbox mother_alert_raised"
+ },
+ {
+  "id": "m.births.list",
+  "kind": "page+table",
+  "drawn": "Births and newborns: Mother, Time, Baby, Notified, Open; Birth register button",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~330",
+  "status": "built",
+  "backend": "GET births",
+  "note": "Open BUILT THIS PASS"
+ },
+ {
+  "id": "m.birth.page",
+  "kind": "page",
+  "drawn": "Birth record: Delivery card (how, blood loss, placenta, perineum, by), Newborn card",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~340",
+  "status": "built",
+  "backend": "GET births (bloodLossMl, placentaComplete, perineum, Apgar)",
+  "note": "BUILT: delivery card shows blood loss, placenta, perineum, Apgar"
+ },
+ {
+  "id": "m.birth.ncare",
+  "kind": "table+buttons",
+  "drawn": "Newborn care: Vitamin K, Eye care, Breastfeeding started, BCG, Polio 0, Hepatitis B; To do / Record",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~careCard",
+  "status": "built",
+  "backend": "GET/POST births/{id}/care (V900)",
+  "note": "BUILT THIS PASS"
+ },
+ {
+  "id": "m.birth.pncheck",
+  "kind": "form+table",
+  "drawn": "Mother and baby after birth: Check after birth (mother, baby); Time/Mother/Baby/By table",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:38",
+  "status": "built",
+  "backend": "GET/POST births/{id}/checks (V900)",
+  "note": "BUILT THIS PASS; By column shows ids only so omitted"
+ },
+ {
+  "id": "m.birth.notify",
+  "kind": "button",
+  "drawn": "Send birth notification",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx",
+  "status": "built",
+  "backend": "POST births/{id}/notification",
+  "note": ""
+ },
+ {
+  "id": "m.birth.notice.print",
+  "kind": "printout",
+  "drawn": "Birth notification printout (not a birth certificate)",
+  "screen": "docs/drawings/14-wards-maternity.html:655",
+  "status": "built",
+  "backend": "GET births, letterhead",
+  "note": "BUILT: filled birth notification, 'not a birth certificate' line, midwife + parent signatures"
+ },
+ {
+  "id": "m.birth.babyband",
+  "kind": "printout",
+  "drawn": "Baby wristband",
+  "screen": "docs/drawings/14-wards-maternity.html:655",
+  "status": "built",
+  "backend": "GET births (record number)",
+  "note": "BUILT: baby wristband printout"
+ },
+ {
+  "id": "m.birthreg.print",
+  "kind": "printout",
+  "drawn": "Birth register (REGISTRE DES NAISSANCES)",
+  "screen": "docs/drawings/14-wards-maternity.html:650",
+  "status": "built",
+  "backend": "GET births, letterhead",
+  "note": "BUILT: filled birth register, midwife + director signatures"
+ },
+ {
+  "id": "m.newborn.reg",
+  "kind": "page+table",
+  "drawn": "Newborn records: record number per baby linked to mother",
+  "screen": "apps/web/components/wards-maternity/MaternityDrawn.tsx:~350",
+  "status": "built",
+  "backend": "GET newborns (MAT-<year>-<n> issued by service)",
+  "note": ""
+ },
+ {
+  "id": "m.newborn.tag",
+  "kind": "form+workflow",
+  "drawn": "Check mother and tag (midwife) then record number (clerk/manager, second step)",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:44",
+  "status": "built",
+  "backend": "POST newborns/{id}/tag-check then POST newborns/{id}/confirmation (V902)",
+  "note": "BUILT: midwife checks mother and tag; clerk confirms the issued number (second person, setting maternity.newborn.confirm_single_person_allowed default off, reason)"
+ },
+ {
+  "id": "m.newborn.register.form",
+  "kind": "form",
+  "drawn": "Register a birth (date, time, sex, weight, baby name, record number)",
+  "screen": "apps/web/components/wards-maternity/maternity-forms.ts:31",
+  "status": "built",
+  "backend": "POST newborns/{id}/confirmation (V902)",
+  "note": "BUILT: drawn 'Register a birth' is the clerk's confirm step: details prefilled, confirm or correct, record number shown read-only, never typed"
+ },
+ {
+  "id": "m.workflow.birth",
+  "kind": "workflow",
+  "drawn": "A birth: antenatal file, labour, partograph, birth, newborn care, notification",
+  "screen": "docs/drawings/14-wards-maternity.html:643",
+  "status": "built",
+  "backend": "V524+V900",
+  "note": "end to end on the service; not proven in signed-in browser this pass"
+ }
+]

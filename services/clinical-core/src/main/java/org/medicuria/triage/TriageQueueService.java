@@ -13,7 +13,7 @@ public final class TriageQueueService {
  }
  /** Emergency intake, an emergency first look or an open manual escalation: care is never held for payment. */
  static boolean emergency(TriageCase c){
-  return "EMERGENCY_PROVISIONAL".equals(c.metadata().get("intakeKind"))||"EMERGENCY".equals(c.metadata().get("firstLook"))||c.escalationReason()!=null;
+  return TriageIntakeService.emergencyIntake(c.metadata().get("intakeKind"))||"EMERGENCY".equals(c.metadata().get("firstLook"))||c.escalationReason()!=null;
  }
  /** Routine call in the decided order: emergency bypass, then the first look, then the payment. The payment facts used are part of the audited case. */
  public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment){

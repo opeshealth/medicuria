@@ -6,6 +6,7 @@ on:
       - 'apps/web/components/scheduling/**'
       - 'apps/web/lib/scheduling/**'
       - 'tests/e2e_nav_m02_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
       - '.github/workflows/nav-m02-browser.yml'
 permissions:
   contents: read
@@ -16,6 +17,10 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    # The drawn job menus need the pilot role grants (as on the demo, AGENTS.md section 7): without them the drawn items of the receptionist (R08) and the doctor (R01) stay hidden.
+    env:
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

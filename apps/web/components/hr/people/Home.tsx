@@ -4,7 +4,7 @@ import {CalendarPlus,History,Inbox,LogIn,Play,Search} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
 import {call} from "../../../lib/hr/client";
-import {AREAS,ROLE_TITLE,col,pick,statusOf} from "../../../lib/hr/people/model";
+import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS} from "../../../lib/hr/people/catalogue";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {EXPIRY_FALLBACK_DAYS,isConnected,loadExpiring,loadStaffPage,setExpiryWindow,type Expiring as ExpiringCounts,type StaffRow} from "../../../lib/hr/people/source";
@@ -14,6 +14,7 @@ import {Bars,Btn,Kpi,Kpis,NotConnected,Pill} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
+import {DecisionsCard,MyRequestsCard} from "./Decisions";
 import {useOrg,useWaiting,fmtDate,type Waiting} from "./lists";
 
 export const RESUME_KEY="hrp:resume";
@@ -33,7 +34,7 @@ function WaitingTable({items,limit}:{items:Waiting[];limit?:number}){
 
 function UnconnectedLists({role}:{role:ReturnType<typeof usePeople>["role"]}){
  const {t,lang}=usePeople();
- const list=COLLECTIONS.filter(c=>!isConnected(c.key)&&c.view.includes(role));
+ const list=COLLECTIONS.filter(c=>!isConnected(c.key)&&listed(c,role));
  if(!list.length)return null;
  return <details className="cx-card">
   <summary>{t(`${list.length} lists you can see are not connected to a service yet`,`${list.length} listes visibles ne sont pas encore reliées à un service`)}</summary>
@@ -91,6 +92,7 @@ export function WorkHome(){
      {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
+    {mine?<MyRequestsCard/>:<DecisionsCard/>}
     <DwCard title={t("Latest activity","Activité récente")}><NotConnected reason={t("The HR service has no activity feed yet (see contracts-needed/9-hr.yaml).","Le service RH n’a pas encore de fil d’activité (voir contracts-needed/9-hr.yaml).")}/></DwCard>
    </div>
    <div>

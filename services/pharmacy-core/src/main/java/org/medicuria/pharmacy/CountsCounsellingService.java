@@ -20,7 +20,10 @@ import org.medicuria.pharmacy.Domain.*;
  */
 @Service
 public class CountsCounsellingService {
- public record StartCount(String productCode){}
+ /** Scope: one medicine, one shelf (location), or all stock when both are empty. */
+ public record StartCount(String productCode,String locationCode){
+  public StartCount(String productCode){this(productCode,null);}
+ }
  public record CountLineInput(UUID batchId,String locationCode,String countedQuantity,String reasonCode,String reasonNote){}
  public record SubmitCount(List<CountLineInput> lines){}
  public record CountReasons(List<CountLineInput> lines){}
@@ -59,13 +62,17 @@ public class CountsCounsellingService {
  public Reply startCount(Actor a,UUID key,StartCount b){
   a.require(Perm.STOCK_PROPOSE);
   String product=b.productCode()==null||b.productCode().isBlank()?null:Domain.code(b.productCode(),"invalid_code");
+  String location=b.locationCode()==null||b.locationCode().isBlank()?null:Domain.code(b.locationCode(),"invalid_code");
   return db.command(a,key,"count.start",b,()->{
-   List<Map<String,Object>> snap=db.rows(product==null
+   String base="SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id";
+   List<Map<String,Object>> snap=location!=null
+    ?db.rows(base+" WHERE s.location_code=?"+(product==null?"":" AND b.product_code=?")+" ORDER BY b.product_code,b.expiry_date",product==null?new Object[]{location}:new Object[]{location,product})
+    :db.rows(product==null
     ?"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id ORDER BY b.product_code,b.expiry_date,s.location_code LIMIT 2000"
     :"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id WHERE b.product_code=? ORDER BY b.expiry_date,s.location_code LIMIT 2000",product==null?new Object[0]:new Object[]{product});
    if(snap.isEmpty())throw new Violation("no_stock_to_count");
    UUID id=UUID.randomUUID();
-   String label=product==null?"All stock":product;
+   String label=location!=null?"Shelf: "+location+(product==null?"":" · "+product):product==null?"All stock":product;
    db.jdbc.update("INSERT INTO "+S+"stock_counts(count_id,cell_id,facility_id,product_code,scope_label,status,started_by) VALUES (?,?,?,?,?, 'COUNTING',?)",
     id,a.cell(),a.facility(),product,label,a.id());
    for(Map<String,Object> r:snap)

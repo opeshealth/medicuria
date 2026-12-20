@@ -11,7 +11,12 @@ export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR
 export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
 export type IncidentScope="open"|"mine"|"closed";
 export type IncidentRow={id:string;category:string;severity:string;description:string;encounterId:string|null;status:string;createdAt:string|null;patientId:string|null;
- immediateAction:string|null;place:string|null;occurredAt:string|null;witness:string|null;whyItHappened:string|null;hideReporter:boolean;reportedById:string|null;reportedByMe:boolean;reviewDueAt:string|null;immediateAlert:boolean};
+ immediateAction:string|null;place:string|null;occurredAt:string|null;witness:string|null;whyItHappened:string|null;hideReporter:boolean;reportedById:string|null;reportedByMe:boolean;reviewDueAt:string|null;immediateAlert:boolean}&IncidentDetails;
+/** The rest of the drawn report (V920), every part optional. */
+export const INCIDENT_DETAIL_KEYS=["affectedPerson","sequenceOfEvents","injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"] as const;
+export type IncidentDetailKey=typeof INCIDENT_DETAIL_KEYS[number];
+export type IncidentDetails={[K in IncidentDetailKey]:string|null};
+const DETAIL_MAX:Record<IncidentDetailKey,number>={affectedPerson:200,sequenceOfEvents:2000,injuryAfter:1000,vitalsAfter:500,examinedBy:200,whoWasTold:300,contributingFactors:1000,prevention:1000};
 export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
@@ -36,12 +41,14 @@ export const isIncidentCategory=(v:string):v is IncidentCategory=>INCIDENT_CATEG
 export const isIncidentSeverity=(v:string):v is IncidentSeverity=>INCIDENT_SEVERITIES.some(c=>c.code===v);
 
 /** The create payload, or the first problem as a field name. Pure, so the screen and its test share it. */
-export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean},commandId:string):
+export function incidentBody(input:{encounterId?:string|null;category:string;severity:string;description:string;immediateAction?:string|null;place?:string|null;occurredAt?:string|null;witness?:string|null;whyItHappened?:string|null;hideReporter?:boolean;details?:Partial<Record<IncidentDetailKey,string|null>>},commandId:string):
  {ok:true;body:Record<string,unknown>}|{ok:false;field:"category"|"severity"|"description"} {
  if(!isIncidentCategory(input.category))return {ok:false,field:"category"};
  if(!isIncidentSeverity(input.severity))return {ok:false,field:"severity"};
  const description=input.description.trim().slice(0,2000);
  if(description.length<10)return {ok:false,field:"description"};
+ // the service refuses control characters, so a multi-line answer is sent as one line
+ const line=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.replace(/\s*[\r\n]+\s*/g,"; ").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max):undefined;
  const opt=(v:string|null|undefined,max:number)=>typeof v==="string"&&v.trim()?v.trim().slice(0,max):undefined;
  return {ok:true,body:{commandId,...(input.encounterId?{encounterId:input.encounterId.toLowerCase()}:{}),category:input.category,severity:input.severity,description,
   ...(opt(input.immediateAction,1000)?{immediateAction:opt(input.immediateAction,1000)}:{}),
@@ -49,6 +56,7 @@ export function incidentBody(input:{encounterId?:string|null;category:string;sev
   ...(input.occurredAt&&Number.isFinite(Date.parse(input.occurredAt))?{occurredAt:input.occurredAt}:{}),
   ...(opt(input.witness,200)?{witness:opt(input.witness,200)}:{}),
    ...(opt(input.whyItHappened,1000)?{whyItHappened:opt(input.whyItHappened,1000)}:{}),
+  ...Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,line(input.details?.[k],DETAIL_MAX[k])]).filter(([,v])=>v)),
   ...(input.hideReporter?{hideReporter:true}:{})}};
 }
 
@@ -84,7 +92,8 @@ export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentR
    immediateAction:typeof x.immediateAction==="string"?x.immediateAction:null,whyItHappened:typeof x.whyItHappened==="string"?x.whyItHappened:null,place:typeof x.place==="string"?x.place:null,
    occurredAt:typeof x.occurredAt==="string"?x.occurredAt:null,witness:typeof x.witness==="string"?x.witness:null,
    hideReporter:x.hideReporter===true,reportedById:typeof x.reportedById==="string"?x.reportedById:null,reportedByMe:x.reportedByMe===true,
-   reviewDueAt:typeof x.reviewDueAt==="string"?x.reviewDueAt:null,immediateAlert:x.immediateAlert===true})).filter(x=>x.id);
+   reviewDueAt:typeof x.reviewDueAt==="string"?x.reviewDueAt:null,immediateAlert:x.immediateAlert===true,
+   ...Object.fromEntries(INCIDENT_DETAIL_KEYS.map(k=>[k,typeof x[k]==="string"?x[k] as string:null])) as IncidentDetails})).filter(x=>x.id);
  const rows=scope==="open"?mapped.filter(x=>x.status==="REPORTED"):scope==="closed"?mapped.filter(x=>x.status!=="REPORTED"):mapped;
  return {rows,failed:false};
 }

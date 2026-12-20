@@ -31,6 +31,7 @@ import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../../../li
 import {showTime} from "../../../../lib/facility-profile";
 import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
+import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
 
 type Mine={linked:boolean;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 type Tab="overview"|"card"|"schedule"|"leave"|"contract"|"pay"|"licence"|"privileges"|"signature"|"activity"|"contact"|"preferences"|"security";
@@ -54,8 +55,8 @@ const T={
   activityWhy:"Your own recent actions, newest first. Nobody else's actions are shown.",when:"When",what:"What",noActivity:"No action recorded yet.",
   prefsTitle:"Preferences",language:"Language",startPage:"Start page",myWork:"My work",queue:"Patient queue",textSize:"Text size",standard:"Standard",large:"Large",
   notify:"Notify me of results",all:"All",critical:"Critical only",save:"Save",
-  prefsWhy:"Not connected yet: the start page must be kept with your account, and no service keeps it. Language and text size change at once and are kept on this device; notification choices below are saved with your account.",
-  securityTitle:"Security",signin:"Sign-in",signinValue:"Staff ID and PIN",sessionsWhy:"Not connected yet: your last sign-in and signed-in devices have no read.",
+  prefsWhy:"Language, text size and start page are kept on this device and apply at once (the start page from your next sign-in); notification choices below are saved with your account.",
+  securityTitle:"Security",signin:"Sign-in",signinValue:"Staff ID and PIN",sessionsWhy:"Your last sign-ins and devices could not be read.",lastSignins:"Last sign-ins and devices",siWhen:"When",siDevice:"Device",siAddress:"Address",siResult:"Result",siOk:"Signed in",siRefused:"Refused",siNone:"No sign-in is recorded yet.",siReading:"Reading…",siCheck:"If you see a sign-in that was not you, change your PIN and tell IT.",
   notLinked:"Your account is not yet linked to a staff record. Human resources link it; My profile shows the request.",reading:"Reading your staff record…",
   editTitle:"My contact details",saved:"Saved."},
  fr:{tabs:{overview:"Vue d’ensemble",card:"Carte professionnelle",schedule:"Planning",leave:"Congés",contract:"Contrat de travail",pay:"Ma paie",licence:"Autorisation et diplômes",
@@ -74,8 +75,8 @@ const T={
   activityWhy:"Vos propres actions récentes, les plus récentes d’abord. Les actions des autres ne sont pas affichées.",when:"Quand",what:"Quoi",noActivity:"Aucune action enregistrée pour l’instant.",
   prefsTitle:"Préférences",language:"Langue",startPage:"Page d’accueil",myWork:"Mon travail",queue:"File des patients",textSize:"Taille du texte",standard:"Normale",large:"Grande",
   notify:"Me signaler les résultats",all:"Tous",critical:"Critiques seulement",save:"Enregistrer",
-  prefsWhy:"Pas encore relié : la page d’accueil doit être gardée avec votre compte, et aucun service ne la garde. La langue et la taille du texte changent aussitôt et sont gardées sur cet appareil ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
-  securityTitle:"Sécurité",signin:"Connexion",signinValue:"Matricule et code PIN",sessionsWhy:"Pas encore relié : votre dernière connexion et les appareils connectés n’ont pas de lecture.",
+  prefsWhy:"La langue, la taille du texte et la page d’accueil sont gardées sur cet appareil et s’appliquent aussitôt (la page d’accueil dès votre prochaine connexion) ; les choix de notifications ci-dessous sont enregistrés avec votre compte.",
+  securityTitle:"Sécurité",signin:"Connexion",signinValue:"Matricule et code PIN",sessionsWhy:"Vos dernières connexions et appareils n’ont pas pu être lus.",lastSignins:"Dernières connexions et appareils",siWhen:"Quand",siDevice:"Appareil",siAddress:"Adresse",siResult:"Résultat",siOk:"Connecté",siRefused:"Refusé",siNone:"Aucune connexion n’est encore enregistrée.",siReading:"Lecture…",siCheck:"Si une connexion ne vient pas de vous, changez votre code PIN et prévenez l’informatique.",
   notLinked:"Votre compte n’est pas encore associé à un dossier du personnel. Les ressources humaines l’associent ; Mon profil montre la demande.",reading:"Lecture de votre dossier du personnel…",
   editTitle:"Mes coordonnées",saved:"Enregistré."}
 } as const;
@@ -108,6 +109,20 @@ function Facts({rows,t}:{rows:[string,ReactNode|null|undefined][];t:W}){
  return <dl className={p.facts}>{rows.map(([k,v])=><div key={k} className={p.pair}><dt>{k}</dt><dd>{v??<><span aria-hidden="true">—</span><span className={cx.why}>{t.notSent}</span></>}</dd></div>)}</dl>;
 }
 function Missing({why}:{why:string}){return <p className={p.note}>{why}</p>;}
+/** The person's own last 30 sign-ins (GET /api/operations/auth/sign-ins; staff-signin V430), read only when the Security tab is open. */
+function SignInHistory({t,active}:{t:{sessionsWhy:string;lastSignins:string;siWhen:string;siDevice:string;siAddress:string;siResult:string;siOk:string;siRefused:string;siNone:string;siReading:string;siCheck:string};active:boolean}){
+ const read=useJsonRead(active?"/api/operations/auth/sign-ins":null,parseSignIns);
+ if(read.phase==="reading"||read.phase==="off")return <p className={p.note}>{t.siReading}</p>;
+ if(read.phase!=="ready"||!read.data)return <Missing why={t.sessionsWhy}/>;
+ return <>
+  <table className="list-rows"><caption className={p.note}>{t.lastSignins}</caption>
+   <thead><tr><th scope="col">{t.siWhen}</th><th scope="col">{t.siDevice}</th><th scope="col">{t.siAddress}</th><th scope="col">{t.siResult}</th></tr></thead>
+   <tbody>{read.data.length===0?<tr><td colSpan={4}>{t.siNone}</td></tr>:read.data.map((x,i)=><tr key={x.at+i}>
+    <td className="tabular">{showTime(x.at)}</td><td>{x.device}</td><td className="tabular">{x.address??"—"}</td>
+    <td><Pill tone={x.succeeded?"ok":"urg"}>{x.succeeded?t.siOk:t.siRefused}</Pill></td></tr>)}</tbody></table>
+  <p className={p.note}>{t.siCheck}</p>
+ </>;
+}
 
 export function DoctorProfile(){
  const [lang,setLang]=useShellLanguage();
@@ -143,6 +158,9 @@ export function DoctorProfile(){
  const caps=useJsonRead(tab==="privileges"?"/api/clinical/my-capabilities":null,parseCaps);
  const activity=useJsonRead(tab==="activity"?OWN_ACTIVITY_URL+"?limit=50":null,parseOwnActivity);
  const [textSize,setSize]=useState<"standard"|"large">("standard");
+ const [startPage,setStart]=useState<"work"|"queue">("work");
+ useEffect(()=>{try{setStart(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).startPage==="queue"?"queue":"work");}catch{/* storage unavailable */}},[]);
+ const keepStart=(v:"work"|"queue")=>{setStart(v);try{const cur=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));window.localStorage.setItem(PREFERENCE_KEY,encodePreferences({...cur,startPage:v}));}catch{/* storage unavailable */}};
  useEffect(()=>{try{setSize(decodePreferences(window.localStorage.getItem(PREFERENCE_KEY)).textSize==="large"?"large":"standard");}catch{/* storage unavailable */}},[]);
  const choose=(on:boolean,label:string,onClick?:()=>void,why?:string)=><button type="button" aria-pressed={on} onClick={onClick} disabled={!onClick} aria-describedby={why?"dp-prefs-why":undefined}>{label}</button>;
 
@@ -197,7 +215,7 @@ export function DoctorProfile(){
   preferences:<Sheet icon={ArrowLeftRight} title={t.prefsTitle} id="dp-prefs">
    <div className={p.prefs}>
     <span id="dp-lang">{t.language}</span><div className={p.choice} role="group" aria-labelledby="dp-lang">{choose(L==="en","English",()=>setLang("en"))}{choose(L==="fr","Français",()=>setLang("fr"))}</div>
-    <span id="dp-start">{t.startPage}</span><div className={p.choice} role="group" aria-labelledby="dp-start">{choose(false,t.myWork,undefined,t.prefsWhy)}{choose(false,t.queue,undefined,t.prefsWhy)}</div>
+    <span id="dp-start">{t.startPage}</span><div className={p.choice} role="group" aria-labelledby="dp-start">{choose(startPage==="work",t.myWork,()=>keepStart("work"))}{choose(startPage==="queue",t.queue,()=>keepStart("queue"))}</div>
     <span id="dp-size">{t.textSize}</span><div className={p.choice} role="group" aria-labelledby="dp-size">{choose(textSize==="standard",t.standard,()=>{setSize("standard");setTextSize("standard");})}{choose(textSize==="large",t.large,()=>{setSize("large");setTextSize("large");})}</div>
    </div>
    <p className={p.note} id="dp-prefs-why">{t.prefsWhy}</p>
@@ -207,7 +225,7 @@ export function DoctorProfile(){
   security:<Sheet icon={KeyRound} title={t.securityTitle} id="dp-security">
    <Facts t={t} rows={[[t.signin,t.signinValue]]}/>
    <p><Btn icon={KeyRound} href="/staff-signin/change-pin">{t.changePin}</Btn></p>
-   <Missing why={t.sessionsWhy}/>
+   <SignInHistory t={t} active={tab==="security"}/>
   </Sheet>};
  const move=(i:number)=>{const k=TAB_ORDER[(i+TAB_ORDER.length)%TAB_ORDER.length];setTab(k);document.getElementById("dp-tab-"+k)?.focus();};
  return <Page data-drawn-doctor="profile">

@@ -301,7 +301,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   // The active points to register at: names only, so the gate can choose without the consultation-point administration rights.
   var points=queue.apply(a).points().stream().filter(ConsultationJdbc.Point::active)
    .map(p->map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department())).toList();
-  send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,
+  send(x,200,map("serviceDay",day.toString(),"arrivals",out,"truncated",truncated,"points",points,"lastSevenDays",store.week(day,point),
    "canRegister",any(a,ARRIVAL,"triage:intake"),"canIdentify",any(a,"triage:intake","patient:register")),rid);
  }
  private String channel(TrustedAccessContext a){
@@ -341,9 +341,15 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  }
  /** The drawn step 2 codes (V521), closed on the server: anything else is refused, never stored. */
  private static final Set<String> VISIT_TYPES=Set.of("NEW_PROBLEM","FOLLOW_UP","EMERGENCY"),PAYMENT_INTENTS=Set.of("SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER");
+ /** V842: the optional service point chosen at identification; a canonical lower-case uuid or absent. */
+ static UUID pointIdOf(Map<String,Object> b){
+  Object v=b.get("pointId");if(v==null)return null;
+  if(!(v instanceof String t)||!t.matches(U))throw new IllegalArgumentException("pointId");
+  return UUID.fromString(t);
+ }
  private void identify(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,"triage:intake","patient:register");
-  fields(b,Set.of("expectedRevision","patientId"),"visitType","paymentIntent","payLaterReason");
+  fields(b,Set.of("expectedRevision","patientId"),"visitType","paymentIntent","payLaterReason","pointId");
   UUID patient=id(b,"patientId");
    String visitType=optional(b,"visitType",40),paymentIntent=optional(b,"paymentIntent",40),payLaterReason=optional(b,"payLaterReason",200);
    if(visitType!=null&&!VISIT_TYPES.contains(visitType))throw new IllegalArgumentException("visitType");
@@ -353,7 +359,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(!covered(a,patient,now))throw new ConsultationJdbc.Refused("not_found");
   patients.requireActive(a,patient);
   var current=store.find(arrival);
-  int revision=store.identify(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),patient,visitType,paymentIntent,payLaterReason,now);
+  int revision=store.identify(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),patient,visitType,paymentIntent,payLaterReason,pointIdOf(b),now);
   var out=map("arrivalId",arrival,"queueNumber",current.queueNumber(),"state","REGISTERED","revision",revision);
   out.putAll(admit(a,store,arrival,patient,current.pointId(),current.channel(),now));
   send(x,200,out,rid);

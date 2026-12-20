@@ -171,7 +171,8 @@ test("bedside and monitoring screens show the request reference, who recorded ea
  assert.match(ui,/\{key:"by",label:t\.by,render:x=>staffName\(staffList,x\.actorId,lang\)\}/);
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
  assert.match(java,/req\.volumeMl\(\)!=null&&\(action!=Action\.COMPLETE_TRANSFUSION/);
- assert.match(java,/final String hash=req\.volumeMl\(\)==null\?base:hashParts\(base,"VOLUME",req\.volumeMl\(\)\)/);
+ assert.match(java,/final String hash1=req\.volumeMl\(\)==null\?base:hashParts\(base,"VOLUME",req\.volumeMl\(\)\)/);
+ assert.match(java,/final String hash=obsNote==null\?hash1:hashParts\(hash1,"NOTE",obsNote\)/);
  const sql=read("services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql");
  assert.match(sql,/ADD COLUMN volume_ml integer CHECK\(volume_ml IS NULL OR \(volume_ml BETWEEN 1 AND 2000 AND kind='COMPLETE'\)\)/);
 });

@@ -16,6 +16,7 @@ import {api as schedulingApi} from "../../lib/scheduling/client";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Badge,Button,ConfirmDialog,Field,FormError,FormSection,Panel,StateMessage,TabList,TabPanel,WorklistTable,type Column,type Tone} from "../dashboards/kit";
 import {DetailPanel} from "../ui/DetailPanel";
+import {StoredDocuments} from "../document-store/StoredDocuments";
 import styles from "./portal-support-desk.module.css";
 
 type Lang="en"|"fr";
@@ -263,6 +264,8 @@ function MessagesDesk(s:Shared){
       {m.attachmentRefs&&m.attachmentRefs.length>0&&<p className={styles.messageMeta}>{t.attachments}: {m.attachmentRefs.length}</p>}
      </li>)}
     </ol>
+    {/* Files of this conversation, kept in the document store on the hospital backup server or drive (operations V1140). */}
+    <FormSection legend={t.attachments}><StoredDocuments owner="portal-message" subject={open.id} lang={lang} readOnly={open.status!=="OPEN"}/></FormSection>
     {open.status!=="OPEN"?<StateMessage kind="empty" message={t.closed}/>:
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void send();}}>
       <FormSection legend={t.reply}>

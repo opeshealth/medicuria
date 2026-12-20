@@ -48,7 +48,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final ConsultationFeeService fees;
  private ScheduledExecutorService exec;
  private volatile boolean running;
- public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees){this.core=core;this.capture=capture;this.fees=fees;}
+ // M39: the source connections declare the cell placement like every other connection of this service.
+ private final org.medicuria.operations.CellPlacements placements;
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.placements=placements;}
 
  record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
@@ -91,7 +93,7 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  }
 
  private Connection source(Settings s,boolean pharmacy)throws SQLException{
-  Connection c=DriverManager.getConnection(pharmacy?s.pharmacyUrl():s.clinicalUrl(),s.user(),s.password());
+  Connection c=DriverManager.getConnection(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()));
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){

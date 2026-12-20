@@ -6,6 +6,8 @@
  */
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
 import type {ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+import {currencyCodeNow} from "../../../lib/facility-currency";
+import {withCases,patientUuid,type CaseAnswer,type CaseIO} from "./connect-cases";
 
 const base="/api/operations/proxy/M25/transport/";
 const classic="/workforce/transport/transport-dispatch-board";
@@ -33,8 +35,8 @@ const board_:Connector={reasonAct:b("a vehicle's state follows its trips and its
  classic,
  read:()=>board(d=>(d.vehicles??[]).map(r=>{
   const s=upper(r.vehicle_status);
-  return {id:str(r.plate)||short(r.vehicle_id),key:str(r.vehicle_id),st:["OUT_OF_SERVICE","UNAVAILABLE","OFFLINE"].includes(s)?"OFF":["BUSY","ON_TRIP","ASSIGNED"].includes(s)||r.on_trip===true?"PROGRESS":"OK",raw:r,at:str(r.recorded_at)||null,log:[],
-   v:{f0:str(r.plate),f1:"",f2:str(r.freshness)==="NO_FIX"?"":[str(r.latitude),str(r.longitude)].filter(Boolean).join(", "),f3:str(r.freshness)==="NO_FIX"?"":str(r.recorded_at).slice(11,16)}};
+  return {id:str(r.plate)||short(r.vehicle_id),key:str(r.vehicle_id),st:["OUT_OF_SERVICE","UNAVAILABLE","OFFLINE"].includes(s)?"OFF":upper(r.manual_availability)==="BUSY"?"PROGRESS":upper(r.manual_availability)==="FREE"?"OK":["BUSY","ON_TRIP","ASSIGNED"].includes(s)||r.on_trip===true?"PROGRESS":"OK",raw:r,at:str(r.recorded_at)||null,log:[],
+   v:{f0:str(r.plate),f1:str(r.crew),f2:str(r.freshness)==="NO_FIX"?"":[str(r.latitude),str(r.longitude)].filter(Boolean).join(", "),f3:str(r.freshness)==="NO_FIX"?"":str(r.recorded_at).slice(11,16)}};
  }))};
 const trequest:Connector={reasonAct:WHY,reasonCreate:WHY,classic,
  read:()=>board(d=>(d.trips??[]).map(r=>tripRow(r,TRIP_NEW.includes(upper(r.status))?"NEW":"PROGRESS",{f0:"",f1:str(r.origin_ref),f2:str(r.destination_ref),f3:"",f4:"",f5:""})))};
@@ -103,6 +105,75 @@ const tripcost:Connector={classic,
   v:{f0:short(r.tripId),f1:words(str(r.costCentreRef)),f2:String(Number(r.amountMinor)||0),f3:str(r.noteRef)==="-"?"":str(r.noteRef)}})),
  act:{a0:async(row,input)=>send("costs/"+row.key+"/decision",{decision:"APPROVED",note:note(input)}),
   a1:async(row,input)=>send("costs/"+row.key+"/decision",{decision:"REFUSED",note:note(input)})},
- reasonCreate:b("costs are added to one trip by its identifier (amount, currency, cost centre) from the trip on the working screen.","les coûts s’ajoutent à une course par son identifiant (montant, devise, centre de coût) depuis la course sur l’écran de travail.")};
+ /** The trip is found by the reference the trip registers show (its first 8 characters) on the dispatch board; the cost centre is the drawn
+  * kind (FUEL, TOLL, REPAIR, OTHER); the currency is the hospital's (facility profile) and the amount is turned into minor units for it.
+  * A retry of the same cost is refused by the service (one cost per trip, centre and receipt), so a lost reply makes no duplicate. */
+ create:async input=>{
+  const ref=str(input.f0).trim().toUpperCase();
+  const currency=currencyCodeNow()?.trim().toUpperCase()??"";
+  if(!/^[A-Z]{3}$/.test(currency))return {ok:false,error:"currency_not_configured",status:0};
+  const amount=Number(str(input.f2).replace(",","."));
+  if(!ref||!Number.isFinite(amount)||amount<0)return {ok:false,error:"invalid_amount",status:400};
+  const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;
+  const list=await board(d=>(d.trips??[]).map(r=>tripRow(r,"PROGRESS",{})));
+  if(list.phase!=="ready")return {ok:false,error:"trips_unavailable",status:0};
+  const hits=list.rows.filter(x=>x.id===ref||x.key.toUpperCase()===ref);
+  if(hits.length!==1)return {ok:false,error:hits.length?"trip_reference_ambiguous":"trip_not_found",status:404};
+  const kind=upper(input.f1);
+  const centre=["FUEL","TOLL","REPAIR","OTHER"].includes(kind)?kind:"";
+  if(!centre)return {ok:false,error:"invalid_reference",status:400};
+  const receipt=str(input.f3).trim();
+  return send("trips/"+hits[0].key+"/costs",{amountMinor:Math.round(amount*10**digits),currency,costCentreRef:centre,noteRef:receipt||null});
+ },
+ reasonCreate:b("the trip is found by its reference on the dispatch board; the hospital currency must be set in the hospital profile.","la course est retrouvée par sa référence sur le tableau de répartition ; la devise de l’hôpital doit être réglée dans le profil.")};
 
-export const TRANSPORT:Connectors={board:board_,trequest,assign,trips,exceptions,fleet,checks,tripcost};
+/** Drawn register cases (V920): what the drawn forms record when the trip workflow needs a trip identifier and coded values. */
+async function caseCall(path:string,payload?:Record<string,unknown>):Promise<CaseAnswer>{
+ try{
+  const res=await fetch(base+"registers/"+path,payload?{method:"POST",credentials:"same-origin",cache:"no-store",
+   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify(payload)}
+   :{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  if(res.ok)return {ok:true,data:body};
+  return {ok:false,error:body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed",status:res.status};
+ }catch{return {ok:false,error:"operations_unavailable",status:0};}
+}
+/** One command key per drawn write, kept until the service answers, so a retry after a lost reply makes no duplicate. */
+const pending=new Map<string,string>();
+const keyed=async(path:string,body:Record<string,unknown>)=>{
+ const intent=path+"|"+JSON.stringify(body);
+ const commandId=pending.get(intent)??crypto.randomUUID();
+ pending.set(intent,commandId);
+ const r=await caseCall(path,{commandId,...body});
+ if(r.ok||(r.status>=400&&r.status<500))pending.delete(intent);
+ return r;
+};
+const io:CaseIO={
+ list:screen=>caseCall(screen+"?limit=100"),
+ steps:id=>caseCall("cases/"+id+"/steps"),
+ create:body=>keyed("cases",{screen:body.screen,fields:body.fields,patientRef:body.patientRef}),
+ step:(id,body)=>keyed("cases/"+id+"/step",body),
+};
+/**
+ * Out of service and Return to service on the board are the fleet's own steps (V622), with the vehicle's current version. The board's vehicle
+ * (telemetry item) and the fleet register's vehicle have different identifiers, so the fleet vehicle is found by its registration (the plate).
+ */
+const plate=(x:string)=>x.trim().toUpperCase().replace(/\s+/g," ");
+const fleetStep=(action:"OUT"|"BACK")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>{
+ const list=await rows("vehicles?limit=100",vehicleRow);
+ if(list.phase!=="ready")return {ok:false,error:"vehicles_unavailable",status:0};
+ const p=plate(row.v.f0??"");
+ const v=p?list.rows.find(x=>plate(x.v.f0)===p):undefined;
+ if(!v)return {ok:false,error:"vehicle_not_registered",status:404};
+ return send("vehicles/"+v.key+"/step",{expectedVersion:v.version,action,note:note(input)});
+};
+/** Mark busy / Back and free: a manual availability (V921), with a reason when one is typed, shown on the board until the vehicle's next trip event. */
+const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,string|boolean>):Promise<ActResult>=>
+ send("vehicles/"+row.key+"/availability",{availability:value,reason:note(input)});
+const boardWired:Connector={...board_,act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:fleetStep("BACK")}};
+export const TRANSPORT:Connectors={board:boardWired,
+ trequest:withCases(trequest,"trequest",io,{patient:patientUuid("f0")}),
+ assign:withCases(assign,"assign",io),
+ trips:withCases(trips,"trips",io),
+ exceptions:withCases(exceptions,"exceptions",io),
+ fleet,checks,tripcost};

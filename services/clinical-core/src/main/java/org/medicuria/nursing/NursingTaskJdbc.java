@@ -143,7 +143,7 @@ public final class NursingTaskJdbc {
     }
    }
    UUID id=UUID.randomUUID();
-   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?)",
+   NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,in.patient(),in.encounter(),in.carePlanId(),in.category().system(),in.category().code(),in.category().display().strip(),in.description().strip(),in.priority(),due,
     pol.policyId(),pol.version(),pol.graceSeconds(),pol.critical(),pol.requiresVerification(),pol.escalateAfterSeconds(),authRef,a.actorId(),now,in.ward(),instructions,repeating?id:null,repeating?in.repeatInterval():null,repeating?in.repeatTotal():null,1);
    UUID created=UUID.randomUUID();event(c,a,id,created,"CREATED",now,null,null,null);
@@ -303,14 +303,14 @@ public final class NursingTaskJdbc {
   }
   java.sql.Timestamp dueTs;UUID patient=null,encounter=null,carePlan=null,policy=null,ward=null,assignedTo=null,assignedBy=null,assignShift=null;
   String catSys=null,catCode=null,catDisp=null,description=null,priority=null,instructions=null;
-  long polVer=0,grace=0,escAfter=0;boolean critical=false,requiresVerification=false;java.sql.Timestamp assignedAt=null;
+  long polVer=0,grace=0;Long escAfter=null;boolean critical=false,requiresVerification=false;java.sql.Timestamp assignedAt=null;
   try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,instructions,ward_id,assigned_to,assigned_by,assigned_at,assignment_shift_id FROM nursing_tasks WHERE task_id=?")){
    s.setQueryTimeout(5);s.setObject(1,taskId);
    try(ResultSet r=s.executeQuery()){
     if(!r.next())return;
     patient=r.getObject(1,UUID.class);encounter=r.getObject(2,UUID.class);carePlan=r.getObject(3,UUID.class);
     catSys=r.getString(4);catCode=r.getString(5);catDisp=r.getString(6);description=r.getString(7);priority=r.getString(8);
-    policy=r.getObject(9,UUID.class);polVer=r.getLong(10);grace=r.getLong(11);critical=r.getBoolean(12);requiresVerification=r.getBoolean(13);escAfter=r.getLong(14);
+    policy=r.getObject(9,UUID.class);polVer=r.getLong(10);grace=r.getLong(11);critical=r.getBoolean(12);requiresVerification=r.getBoolean(13);escAfter=r.getObject(14)==null?null:r.getLong(14);
     instructions=r.getString(15);ward=r.getObject(16,UUID.class);assignedTo=r.getObject(17,UUID.class);assignedBy=r.getObject(18,UUID.class);assignedAt=r.getTimestamp(19);assignShift=r.getObject(20,UUID.class);
    }
   }
@@ -318,10 +318,12 @@ public final class NursingTaskJdbc {
   UUID nextCommand=UUID.nameUUIDFromBytes((command+"|repeat|"+(t.repeatIndex+1)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
   Instant nextDue=t.dueAt.plus(repeatGap(t.repeatInterval));
   boolean assigned=assignedTo!=null;
-  NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'"+(assigned?"ASSIGNED":"PLANNED")+"',?,?,?,?,?,?,?,"+(assigned?"2":"1")+",?,?,?,?,?,?,?,?,?,?,?,?)",
+  NursingDb.exec(c,"INSERT INTO nursing_tasks (tenant_id,facility_id,task_id,command_id,patient_id,encounter_id,care_plan_id,category_system,category_code,category_display,description,priority,status,due_at,policy_id,policy_version,grace_seconds,is_critical,requires_verification,escalate_after_seconds,version,authorization_ref,created_by,created_at,ward_id,instructions,series_id,repeat_interval_code,repeat_total,repeat_index,assigned_to,assigned_by,assigned_at,assignment_shift_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'PLANNED',?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),nextId,nextCommand,patient,encounter,carePlan,catSys,catCode,catDisp,description,priority,nextDue,
-   policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,assignedTo,assignedBy,assignedAt,assignShift);
+   policy,polVer,grace,critical,requiresVerification,escAfter,authRef,a.actorId(),now,ward,instructions,series,t.repeatInterval,t.repeatTotal,t.repeatIndex+1,null,null,null,null);
   event(c,a,nextId,nextCommand,"CREATED",now,null,null,null);
+  // inserted PLANNED (R082 m10_task_insert admits only PLANNED rows) and assigned in the same transaction, as create() does
+  if(assigned)bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?",1,nextId,assignedTo,assignedBy,assignedAt,assignShift);
   NursingDb.outbox(c,a,"nursing_task",nextId,1,"nursing_task.created",nextCommand,authRef,"\"categoryCode\":"+NursingJson.quote(catCode));
   if(assigned){
    event(c,a,nextId,UUID.randomUUID(),"ASSIGNED",now,assignShift,assignedTo,null);

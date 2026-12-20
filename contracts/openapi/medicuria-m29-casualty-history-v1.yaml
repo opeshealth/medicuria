@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: M29 casualty history
+  version: 1.0.0
+  description: >-
+    Drawing 10-emergency.html, Mass casualty > one casualty > "History". Reads the append-only V505 event store
+    (medicuria_operations.m29_casualty_events): every recorded step (REGISTER, TRIAGE, IDENTIFY, DISPOSITION, DESCRIBE) oldest first, with the
+    snapshot of the casualty after that step, its author and time. Cell and facility come from the verified token. Same read permissions as the
+    casualty list (m29:casualty_read, m29:casualty_record or m29:emergency_declare). No write.
+servers:
+  - url: /api/v1/operations
+paths:
+  /M29/casualties/{casualtyId}/events:
+    get:
+      operationId: listCasualtyHistory
+      x-module: M29
+      x-permission: [m29:casualty_read, m29:casualty_record, m29:emergency_declare]
+      parameters:
+        - {name: casualtyId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [casualtyId, events]
+                properties:
+                  casualtyId: {type: string, format: uuid}
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required: [version, action, snapshot, actorId, at]
+                      properties:
+                        version: {type: integer, minimum: 1}
+                        action: {type: string, enum: [REGISTER, TRIAGE, IDENTIFY, DISPOSITION, DESCRIBE]}
+                        snapshot: {type: object}
+                        actorId: {type: string, format: uuid}
+                        at: {type: string, format: date-time}
+        "403": {description: Permission denied}
+        "404": {description: Not found in the caller's facility}

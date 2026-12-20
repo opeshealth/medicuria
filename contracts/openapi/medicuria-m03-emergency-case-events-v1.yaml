@@ -1,0 +1,214 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M03 emergency case events
+  version: 1.0.0
+  description: >-
+    The steps of an emergency case drawn in 10-emergency.html: arrival mode, list stage (Treatment, Observation, Leaving), observation bed,
+    observation review, outcome and documents, the per-casualty timeline, and the department board (observation beds in use, arrivals by mode,
+    outcomes by sex, today's deaths). Served by clinical-core EmergencyCaseEventHttpHandler over V710 (append-only table emergency_case_events,
+    FORCE row-level security, R710 grants). Tenant, facility and actor come only from the verified bearer. Every write is idempotent by commandId
+    and writes its consultation_audit row and a references-only outbox event in the same transaction. A write needs an open emergency case of a
+    patient the writer has evidence for; once a case has its outcome only documents and a corrected outcome are added. Readers see only patients
+    they have evidence for; the rest are counted. Arrival mode codes and observation bed labels are the hospital's settings
+    (emergency.arrival_modes, emergency.observation_beds). Permissions reuse M03 capabilities triage:read and triage:assess. No clinical approval
+    is implied.
+  license: {name: Proprietary}
+servers:
+  - url: https://{cellHost}/api/v1
+    variables:
+      cellHost: {default: hospital.example.invalid}
+security:
+  - bearerAuth: []
+tags:
+  - name: Emergency case events
+paths:
+  /triage/emergency/board:
+    get:
+      operationId: readEmergencyBoard
+      tags: [Emergency case events]
+      summary: The department since the hospital's midnight, with cases still without an outcome from the last 7 days
+      description: Requires triage:read. Counts include every patient; cases and deaths list only patients the reader has evidence for.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [since, cases, casesNotShown, arrivalsByMode, outcomesBySex, observationBedsInUse, deaths, deathsNotShown]
+                properties:
+                  since: {type: string, format: date-time}
+                  cases: {type: array, items: {$ref: "#/components/schemas/CaseState"}}
+                  casesNotShown: {type: integer, minimum: 0}
+                  arrivalsByMode: {type: object, additionalProperties: {type: integer, minimum: 0}, description: Arrival mode code to count of today's arrivals}
+                  outcomesBySex:
+                    type: object
+                    description: Outcome code to counts by sex (MALE, FEMALE, NOT_RECORDED) of today's outcomes
+                    additionalProperties: {type: object, additionalProperties: {type: integer, minimum: 0}}
+                  observationBedsInUse: {type: integer, minimum: 0}
+                  deaths: {type: array, items: {$ref: "#/components/schemas/Event"}}
+                  deathsNotShown: {type: integer, minimum: 0}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/cases/{caseId}/events:
+    parameters:
+      - {name: caseId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listEmergencyCaseEvents
+      tags: [Emergency case events]
+      summary: The per-casualty history, oldest first (at most 500)
+      description: Requires triage:read.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [events, eventsNotShown]
+                properties:
+                  events: {type: array, maxItems: 500, items: {$ref: "#/components/schemas/Event"}}
+                  eventsNotShown: {type: integer, minimum: 0}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: recordEmergencyCaseEvent
+      tags: [Emergency case events]
+      summary: Record one step of an open emergency case
+      description: >-
+        Requires triage:assess. A replay of the same commandId answers 200 with the stored event; the same id with other content answers 409
+        command_id_reused. After the outcome, anything but DOCUMENT or OUTCOME answers 409 case_closed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, patientId, kind]
+              properties:
+                commandId: {type: string, format: uuid}
+                patientId: {type: string, format: uuid}
+                kind: {$ref: "#/components/schemas/Kind"}
+                code: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9 _./-]{0,39}$", description: "STAGE: TREATMENT | OBSERVATION | LEAVING; OUTCOME: DISCHARGED | ADMITTED | TRANSFERRED | DECEASED | LEFT_AGAINST_ADVICE | LEFT_UNSEEN | ABSCONDED; ARRIVAL_MODE and OBS_BED: the hospital's code"}
+                note: {type: string, minLength: 1, maxLength: 2000, description: Required for OBS_REVIEW, DOCUMENT, CARE_NOTE, ESCALATION (code DOCTOR or CHARGE) and SECOND_OPINION (code = proposed triage level). V840.}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+        "201": {$ref: "#/components/responses/One"}
+        "400": {$ref: "#/components/responses/Problem"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "404": {$ref: "#/components/responses/Problem"}
+        "409": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/settings/proposals:
+    get:
+      operationId: listEmergencySettingsProposals
+      summary: V844 settings changes waiting for a second person (emergency.settings_two_person on), newest first
+      x-module: M03
+      x-permission: triage:read
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, required: [proposals], properties: {proposals: {type: array, items: {$ref: "#/components/schemas/EmergencySettingsProposal"}}}}}}}
+        "403": {description: Permission denied}
+  /triage/emergency/settings/proposals/{proposalId}/decision:
+    post:
+      operationId: decideEmergencySettingsProposal
+      summary: V844 approve or reject a proposed change; never by its author (own_proposal). An approval applies it as the next version.
+      x-module: M03
+      x-permission: clinical:workflow_rules
+      x-audit-event: emergency.settings.approved | emergency.settings.rejected
+      parameters:
+        - {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commandId, decision]
+              properties:
+                commandId: {type: string, format: uuid}
+                decision: {type: string, enum: [APPROVED, REJECTED]}
+      responses:
+        "200": {description: "Decided; settings (when approved) and proposal", content: {application/json: {schema: {type: object, properties: {settings: {type: object}, proposal: {$ref: "#/components/schemas/EmergencySettingsProposal"}}}}}}
+        "403": {description: Permission denied or own_proposal}
+        "404": {description: Not found in the caller's facility}
+        "409": {description: "already_decided, stale_version or command_id_reused"}
+
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  responses:
+    One:
+      description: The event
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [event]
+            properties:
+              event: {$ref: "#/components/schemas/Event"}
+    Problem:
+      description: Refused
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code]
+            properties:
+              status: {type: integer}
+              code: {type: string}
+  schemas:
+    EmergencySettingsProposal:
+      type: object
+      description: "V844. POST /triage/emergency/settings also takes optional preAlertMaxMinutes (1-1440, setting emergency.pre_alert_max_minutes) and twoPerson (setting emergency.settings_two_person); while two-person is on it answers 202 with {proposal} instead of {settings}."
+      required: [proposalId, expectedVersion, observationBeds, arrivalModes, commonConcerns, preAlertMaxMinutes, twoPerson, reason, proposedBy, proposedAt, decision]
+      properties:
+        proposalId: {type: string, format: uuid}
+        expectedVersion: {type: integer}
+        observationBeds: {type: array, items: {type: string}}
+        arrivalModes: {type: array, items: {type: string}}
+        commonConcerns: {type: array, items: {type: string}}
+        preAlertMaxMinutes: {type: integer, minimum: 1, maximum: 1440}
+        twoPerson: {type: boolean}
+        reason: {type: string}
+        proposedBy: {type: string, format: uuid}
+        proposedAt: {type: string, format: date-time}
+        decision: {type: [string, "null"], enum: [APPROVED, REJECTED, null]}
+        decidedBy: {type: [string, "null"], format: uuid}
+        decidedAt: {type: [string, "null"], format: date-time}
+    Kind:
+      type: string
+      enum: [ARRIVAL_MODE, STAGE, OBS_BED, OBS_REVIEW, OUTCOME, DOCUMENT, CARE_NOTE, ESCALATION, SECOND_OPINION, OUTCOME_CONFIRMED]
+    Event:
+      type: object
+      additionalProperties: false
+      required: [eventId, caseId, patientId, kind, code, note, recordedBy, recordedAt]
+      properties:
+        eventId: {type: string, format: uuid}
+        caseId: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        kind: {$ref: "#/components/schemas/Kind"}
+        code: {type: [string, "null"]}
+        note: {type: [string, "null"]}
+        recordedBy: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+    CaseState:
+      type: object
+      additionalProperties: false
+      required: [caseId, patientId, arrivalMode, stage, observationBed, outcome, outcomeAt, lastAt]
+      properties:
+        caseId: {type: string, format: uuid}
+        patientId: {type: string, format: uuid}
+        arrivalMode: {type: [string, "null"]}
+        stage: {type: [string, "null"], enum: [TREATMENT, OBSERVATION, LEAVING, null]}
+        observationBed: {type: [string, "null"]}
+        outcome: {type: [string, "null"], enum: [DISCHARGED, ADMITTED, TRANSFERRED, DECEASED, LEFT_AGAINST_ADVICE, LEFT_UNSEEN, ABSCONDED, null]}
+        outcomeAt: {type: [string, "null"], format: date-time}
+        lastAt: {type: string, format: date-time}

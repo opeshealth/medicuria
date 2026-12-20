@@ -13,16 +13,17 @@ import {showTime} from "../../lib/facility-profile";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {Card,Empty,Head,Pill,Table,cx,type Chip,type PillTone} from "../drawn-work/DrawnWork";
-import {Crumb,FormDialog,Grid2,ListShell,Stack,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {Crumb,FormDialog,Grid2,Kv,ListShell,Stack,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {useStaffNames} from "../notes/use-staff-names";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
-import {csv,dash,type Phase} from "./theatre-data";
+import {csv,dash,useTheatreCases,type Phase} from "./theatre-data";
 import {cssdError,newCommand,post,useCssd,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type Machines,type Programme,type SetDetails} from "./cssd-data";
 
 export type CssdView="sets"|"cycles"|"sterilisers";
 
-type FormKey="newSet"|"startCycle"|"dailyTest"|"outOfService"|"bioTest"|"recall"|"values"|"decide"|"pack"|"addMachine";
+type FormKey="newSet"|"startCycle"|"dailyTest"|"outOfService"|"bioTest"|"recall"|"values"|"decide"|"pack"|"clean"|"issue"|"return"|"addMachine";
 
 /** The drawn chip words and the service state each one shows. */
 const SET_CHIPS:[string,string][]=[["Issued to theatre","ISSUED"],["Sterile: ready","STERILE"],["Used: to clean","DIRTY"],["Packed: to sterilise","PACKED"],["Cleaned: to pack","CLEAN"],["In steriliser","LOADED"]];
@@ -51,6 +52,9 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
  const refs=[...(setDetail.data?.usedFor??[]),...(cycleDetail.data?.patients??[])].map(u=>u.patientRef);
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
+ const openCases=useTheatreCases();
+ const staffNames=useStaffNames();
+ const staffName=(id:string|null)=>id?staffNames.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??"—":"—";
 
  const stateWord=(s:string)=>{const c=SET_CHIPS.find(x=>x[1]===s);return c?w(c[0]):s==="QUARANTINE"?pick(l,"Quarantined","En quarantaine"):s;};
  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):s==="CHECK"?pick(l,"Waiting for release","En attente de libération"):s;
@@ -80,7 +84,7 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
      {name:"programme",label:w("Programme"),type:"select",required:true,options:programmes.map(p=>[p.code,l==="fr"?p.fr:p.en])},
      ...packed.map(s=>({name:"set:"+s.setId,label:s.code+" · "+s.name,type:"checkbox" as const}))],
      onSubmit:submit("cssd/cycles",v=>{const ids=Object.keys(v).filter(x=>x.startsWith("set:")&&v[x]).map(x=>x.slice(4));
-      return ids.length?{sterilizerId:v.steriliser,programmeCode:v.programme,setIds:ids}:pick(l,"Choose at least one packed set to load.","Choisissez au moins une boîte emballée à charger.");})};
+      return ids.length?{sterilizerId:v.steriliser,programmeCode:v.programme,setIds:ids}:w("Choose at least one packed set.");})};
    }
    case "dailyTest":return {title:w("Daily test"),ok:w("Save"),fields:[{name:"steriliser",label:w("Steriliser"),type:"select",required:true,options:machineOptions},{name:"result",label:w("Result"),type:"select",required:true,options:[["PASS",w("Pass")],["FAIL",w("Fail")]]}],
     onSubmit:async v=>submit("cssd/sterilisers/"+v.steriliser+"/daily-test",x=>({result:x.result}))(v)};
@@ -96,13 +100,31 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
     onSubmit:submit("cssd/sterilisers",v=>({name:v.name,maintenanceDue:v.due}))};
    case "recall":return {title:w("Recall this load"),ok:w("Recall"),fields:[{name:"reason",label:w("Reason"),type:"textarea",required:true}],
     onSubmit:submit("cssd/cycles/"+t+"/recall",v=>v.reason.length>=8?{reason:v.reason}:pick(l,"Give the reason in at least 8 characters.","Indiquez le motif en 8 caractères au moins."))};
-   case "values":return {title:w("Record end of cycle"),ok:w("Save"),fields:[{name:"t",label:w("Temperature")+" (°C)",type:"number",required:true},{name:"p",label:pick(l,"Pressure (bar)","Pression (bar)"),type:"number",required:true},
-     {name:"h",label:pick(l,"Holding time (minutes)","Temps de plateau (minutes)"),type:"number",required:true},{name:"ind",label:w("Chemical indicator"),type:"select",required:true,options:[["PASS",w("Pass")],["FAIL",w("Fail")]]}],
+   case "values":return {title:w("End of cycle"),ok:w("Save"),fields:[{name:"t",label:w("Temperature reached (°C)"),type:"number",required:true},{name:"p",label:pick(l,"Pressure (bar)","Pression (bar)"),type:"number",required:true},
+     {name:"h",label:w("Holding time (min)"),type:"number",required:true},{name:"ind",label:w("Chemical indicator"),type:"select",required:true,options:[["PASS",w("Pass")],["FAIL",w("Fail")]]}],
     onSubmit:submit("cssd/cycles/"+t+"/values",v=>{const n=[v.t,v.p,v.h].map(Number);return n.every(Number.isFinite)?{temperatureC:n[0],pressureBar:n[1],holdingMinutes:n[2],indicator:v.ind}:pick(l,"Enter the values as numbers.","Saisissez les valeurs en chiffres.");})};
-   case "decide":return {title:w("Release or fail"),ok:w("Save"),fields:[{name:"decision",label:pick(l,"Decision","Décision"),type:"select",required:true,options:[["RELEASE",w("Release")],["FAIL",w("Fail")]]},{name:"note",label:w("Note"),type:"textarea"}],
+   case "decide":return {title:w("Release or fail"),ok:w("Save"),fields:[{name:"decision",label:pick(l,"Decision","Décision"),type:"select",required:true,options:[["RELEASE",w("Release")],["FAIL",w("Fail the load")]]},{name:"note",label:w("Note"),type:"textarea"}],
     onSubmit:submit("cssd/cycles/"+t+"/release",v=>v.decision==="FAIL"&&v.note.length<3?pick(l,"Say why the cycle failed.","Indiquez pourquoi le cycle a échoué."):{decision:v.decision,...(v.note?{note:v.note}:{})})};
-   case "pack":return {title:pick(l,"Record packing and count","Enregistrer l'emballage et le comptage"),ok:w("Save"),fields:[{name:"count",label:pick(l,"Every piece is counted and present","Toutes les pièces sont comptées et présentes"),type:"checkbox"}],
-    onSubmit:submit("cssd/sets/"+t+"/advance",v=>v.count?{to:"PACKED",countOk:true,expectedVersion:setDetail.data?.set.version??0}:pick(l,"Confirm the count before packing.","Confirmez le comptage avant l'emballage."))};
+   case "pack":return {title:pick(l,"Record packing and count","Enregistrer l'emballage et le comptage"),ok:w("Save"),fields:[{name:"pieces",label:w("Pieces counted while packing"),type:"number",required:true,min:0},
+     {name:"ind",label:w("Indicator placed inside"),type:"checkbox"}],
+    // The count must match the set list and the indicator must be inside (V1075: the service and the database check both).
+    onSubmit:submit("cssd/sets/"+t+"/advance",v=>v.ind!=="1"?w("Place the indicator.")
+     :Number(v.pieces)!==setDetail.data?.set.pieces?w("The count does not match the set list: ")+v.pieces+" / "+(setDetail.data?.set.pieces??"—")
+     :{to:"PACKED",countOk:true,piecesCounted:Number(v.pieces),indicatorPlaced:true,expectedVersion:setDetail.data?.set.version??0})};
+   // "For case" (V1077): the set goes to one open case; the reserved case is chosen first.
+   case "issue":return {title:w("Issue to theatre"),ok:w("Save"),fields:[{name:"c",label:w("For case"),type:"select",required:true,
+     options:openCases.cases.filter(c=>["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE"].includes(c.state)).map(c=>[c.caseId,(c.scheduledStart?showTime(c.scheduledStart)+" · ":"")+who(c.patientRef)+" · "+c.procedureCode] as [string,string]),
+     value:setDetail.data?.set.reservedCaseId??""}],
+    onSubmit:submit("cssd/sets/"+t+"/advance",v=>({to:"ISSUED",caseId:v.c,expectedVersion:setDetail.data?.set.version??0}))};
+   // "Condition" on return; a missing or damaged piece needs "Say which piece." (V1077).
+   case "return":return {title:pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),ok:w("Save"),fields:[
+     {name:"cond",label:w("Condition"),type:"select",required:true,options:[["COMPLETE",pick(l,"Complete","Complète")],["PIECE_MISSING",pick(l,"Piece missing","Pièce manquante")],["PIECE_DAMAGED",pick(l,"Piece damaged","Pièce endommagée")]]},
+     {name:"note",label:w("Note"),type:"textarea"}],
+    onSubmit:submit("cssd/sets/"+t+"/advance",v=>v.cond!=="COMPLETE"&&v.note.length<3?w("Say which piece."):{to:"DIRTY",condition:v.cond,...(v.note?{note:v.note}:{}),expectedVersion:setDetail.data?.set.version??0})};
+   case "clean":return {title:pick(l,"Record cleaning","Enregistrer le nettoyage"),ok:w("Save"),fields:[
+     {name:"method",label:w("Method"),type:"select",required:true,options:[["MANUAL",pick(l,"Manual wash","Lavage manuel")],["WASHER_DISINFECTOR",pick(l,"Washer-disinfector","Laveur-désinfecteur")],["ULTRASONIC",pick(l,"Ultrasonic","Ultrasons")]]},
+     {name:"dry",label:w("Visibly clean and dry"),type:"checkbox"}],
+    onSubmit:submit("cssd/sets/"+t+"/advance",v=>v.dry!=="1"?w("Confirm it is clean and dry."):{to:"CLEAN",method:v.method,cleanDry:true,expectedVersion:setDetail.data?.set.version??0})};
   }
  };
  const dialog=form&&(()=>{const s=formSpec(form.key);return <FormDialog title={s.title} ok={s.ok} fields={s.fields} lang={l} close={w("Close")} onSubmit={s.onSubmit} onClose={()=>setForm(null)}/>;})();
@@ -157,8 +179,9 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
    <Head variant="stock" icon={Wrench} title={w("Sterilisers")} sub={w("Daily test before use; maintenance on date.")}/>
    {gate(machines.phase,()=>void machines.reload())??<>
    <Card id="th-machines" title={w("Machines")} actions={<div className="cx-row">{open("dailyTest",w("Daily test"),Activity,false,undefined,list.length?undefined:pick(l,"No steriliser yet.","Aucun stérilisateur."))}{open("outOfService",w("Take out of service"),Wrench,false,undefined,list.length?undefined:pick(l,"No steriliser yet.","Aucun stérilisateur."))}{open("addMachine",pick(l,"Add a steriliser","Ajouter un stérilisateur"),Plus)}</div>}>
-    {machines.phase==="loading"?loading:list.length===0?nothing:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today,cells:[
-     <b key="n">{m.name}</b>,m.dailyTestOn===today?resultWord(m.dailyTestResult):pick(l,"Not done today","Pas fait aujourd'hui"),m.maintenanceDue,
+    {machines.phase==="loading"?loading:list.length===0?nothing:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Last cycle"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today,cells:[
+     <b key="n">{m.name}</b>,m.dailyTestOn===today?(m.dailyTestResult==="PASS"?w("Passed today"):resultWord(m.dailyTestResult)):pick(l,"Not done today","Pas fait aujourd'hui"),
+     (()=>{const last=(cycles.data?.items??[]).filter(c=>c.sterilizerId===m.sterilizerId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return last?last.code+" · "+showTime(last.startedAt):w("No cycle.");})(),m.maintenanceDue,
      <Pill key="s" tone={m.state==="IN_SERVICE"?"done":"critical"}>{m.state==="IN_SERVICE"?pick(l,"In service","En service"):pick(l,"Out of service","Hors service")}</Pill>,
      open("outOfService",m.state==="IN_SERVICE"?w("Take out of service"):w("Return to service"),Wrench,false,m.sterilizerId)]}))}/>}
    </Card>
@@ -183,8 +206,8 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
   return frame(<>
    <Crumb label={w("Instrument sets")} here={s?s.code:(id??"—")} href={THEATRE_ROUTES.sets}/>
    <Head variant="stock" icon={Box} title={s?s.code+" · "+s.name:w("Instrument sets")} sub={s?stateWord(s.state)+(s.sterileUntil?" · "+w("Sterile until")+" "+s.sterileUntil:""):""}
-    actions={<>{s?.state==="DIRTY"&&act(pick(l,"Record cleaning","Enregistrer le nettoyage"),Droplets,()=>void adv("CLEAN"))}{s?.state==="CLEAN"&&open("pack",pick(l,"Record packing and count","Enregistrer l'emballage et le comptage"),Package,true,s.setId)}
-     {s?.state==="STERILE"&&!expired&&act(w("Issue to theatre"),Send,()=>void adv("ISSUED"))}{(s?.state==="ISSUED"||s?.state==="QUARANTINE"||expired)&&act(pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),Undo2,()=>void adv("DIRTY"))}
+    actions={<>{s?.state==="DIRTY"&&open("clean",pick(l,"Record cleaning","Enregistrer le nettoyage"),Droplets,true,s.setId)}{s?.state==="CLEAN"&&open("pack",pick(l,"Record packing and count","Enregistrer l'emballage et le comptage"),Package,true,s.setId)}
+     {s?.state==="STERILE"&&!expired&&open("issue",w("Issue to theatre"),Send,true,s.setId)}{(s?.state==="ISSUED"||s?.state==="QUARANTINE"||expired)&&open("return",pick(l,"Receive back from theatre","Réceptionner au retour du bloc"),Undo2,true,s.setId)}
      <button type="button" className="button-secondary b" disabled={!s} onClick={()=>window.print()}><Printer aria-hidden="true"/><span>{w("Print set label")}</span></button></>}/>
    <p className="fnote" role="alert" aria-live="polite">{stepErr}</p>
    {gate(setDetail.phase,()=>void setDetail.reload())??<Stack>
@@ -203,8 +226,9 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
     {open("recall",w("Recall this load"),TriangleAlert,false,c?.cycleId,c?.state==="RELEASED"?undefined:pick(l,"Only a released load can be recalled.","Seule une charge libérée peut être rappelée."))}
     <button type="button" className="button-secondary b" disabled={!c} onClick={()=>window.print()}><Printer aria-hidden="true"/><span>{w("Cycle record")}</span></button></>}/>
   {gate(cycleDetail.phase,()=>void cycleDetail.reload())??<Stack>
+   {c&&<Card id="th-who" title={w("Cycle")}><Kv rows={[[w("Started by"),staffName(c.startedBy)+" · "+showTime(c.startedAt)],...(c.state==="RELEASED"||c.state==="RECALLED"?[[w("Released by"),staffName(c.decidedBy)+(c.decidedAt?" · "+showTime(c.decidedAt):"")] as [string,string]]:[])]}/></Card>}
    <Card id="th-values" title={w("Values and indicators")}>{cycleDetail.phase==="loading"?loading:!c||!c.indicator?nothing:
-    <Table caption={w("Values and indicators")} cols={[w("Temperature")+" (°C)",pick(l,"Pressure (bar)","Pression (bar)"),pick(l,"Holding time (minutes)","Temps de plateau (minutes)"),w("Chemical indicator")]} rows={[{key:"v",urgent:c.indicator==="FAIL",cells:[dash(c.temperatureC),dash(c.pressureBar),dash(c.holdingMinutes),<Pill key="i" tone={c.indicator==="PASS"?"done":"critical"}>{resultWord(c.indicator)}</Pill>]}]}/>}
+    <Table caption={w("Values and indicators")} cols={[w("Temperature (°C)"),pick(l,"Pressure (bar)","Pression (bar)"),w("Holding time (min)"),w("Chemical indicator")]} rows={[{key:"v",urgent:c.indicator==="FAIL",cells:[dash(c.temperatureC),dash(c.pressureBar),dash(c.holdingMinutes),<Pill key="i" tone={c.indicator==="PASS"?"done":"critical"}>{resultWord(c.indicator)}</Pill>]}]}/>}
     {c?.decisionNote?<p className="fnote">{c.decisionNote}</p>:null}{c?.recallReason?<p className="fnote"><XCircle aria-hidden="true"/> {c.recallReason}</p>:null}</Card>
    <Grid2>
     <Card id="th-load" title={w("Load")}>{cycleDetail.phase==="loading"?loading:(d?.load.length??0)===0?nothing:<Table caption={w("Load")} cols={[w("Set"),w("State now"),""]} rows={d!.load.map(x=>({key:x.setId,cells:[<b key="n">{x.code} · {x.name}</b>,<Pill key="s" tone={setTone(x.state)}>{stateWord(x.state)}</Pill>,<Link key="o" className="button-secondary b" href={setPath(x.setId)}><Box aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}</Card>

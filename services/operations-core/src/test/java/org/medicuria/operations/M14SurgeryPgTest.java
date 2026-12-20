@@ -88,7 +88,7 @@ final class M14SurgeryPgTest {
   /** A case in recovery whose criteria are met, with p2 and p4 on the roster as receivers. */
   final UUID p4=UUID.randomUUID();
   UUID readyForHandover(){
-   fullConfig();UUID id=toRecovery();s.assessRecovery(A(),id,cmd("criterionCode","RC1","met",true));
+   fullConfig();UUID id=toRecovery();s.assessRecovery(A(),id,cmd("criterionCode","RC1","met",true,"aldreteScore",10));
    roster(p2,-1,1,"m14:receive");roster(p4,-1,1,"m14:receive");return id;
   }
   long count(String table,String where,Object...args){return admin().queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id='"+cell+"' AND "+where,Long.class,args);}
@@ -205,6 +205,20 @@ final class M14SurgeryPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_cases SET state='IN_PROCEDURE',version=version+1 WHERE case_id=?",id));
   admin().update("UPDATE medicuria_operations.m14_consent_proofs SET revoked_at=clock_timestamp() WHERE proof_id=?",pid);
   assertEquals("m14_consent_proof_invalid",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","LEFT","consentProofId",pid.toString(),"expectedVersion",2))));
+ }
+
+ @Test void recordConsentMakesAProofTheReadinessCheckAcceptsAndReplaysOnRetry(){
+  ready();var e=new Env();e.fullConfig();
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");
+  var body=cmd("formRef","CONSENT-FORM-001","expectedVersion",1);
+  var first=e.s.recordConsent(e.A(),id,body);
+  assertEquals(first.get("proofId"),e.s.recordConsent(e.A(),id,body).get("proofId"),"retry replays");
+  assertEquals("invalid_consent",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","","expectedVersion",1))));
+  assertEquals("stale_version",code(()->e.s.recordConsent(e.A(),id,cmd("formRef","X","expectedVersion",9))));
+  assertEquals("capability_denied",code(()->e.s.recordConsent(e.a(e.p1,"m14:read"),id,cmd("formRef","X","expectedVersion",1))));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_consent_proofs WHERE case_id=? AND recorded_by IS NOT NULL",Long.class,id));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m14_audit_events WHERE case_id=? AND action='CONSENT_RECORDED'",Long.class,id));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m14_consent_proofs SET external_ref='changed' WHERE case_id=?",id));
  }
 
  @Test void receivingSessionMustAuthenticateAndKeepItsCurrentGrant()throws Exception{
@@ -348,7 +362,8 @@ final class M14SurgeryPgTest {
   assertEquals("IN_PROCEDURE",e.state(id));
   assertEquals("invalid_case_state",code(()->e.s.cancel(e.A(),id,cmd("reason","r","expectedVersion",4))));
   e.s.recordAnaesthesia(e.A(),id,cmd("entryKind","RECORD","fieldCode","F1","value","during","observedAt",Instant.now().toString()));
-  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","role-x"));
+  e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","ASSISTANT"));
+  assertEquals("m14_team_role_not_configured",code(()->e.s.recordIntraop(e.A(),id,cmd("eventKind","TEAM_MEMBER","staffId",e.p3.toString(),"value","role-x"))));
   e.s.recordIntraop(e.A(),id,cmd("eventKind","SPECIMEN","value","specimen label","note","to lab"));
   // counts: none yet, then a discrepancy needs a note, then fine
   assertEquals("m14_counts_incomplete",code(()->e.s.recordOutcome(e.A(),id,cmd("completedAt",Instant.now().toString(),"summary","s","expectedVersion",4))));
@@ -361,6 +376,11 @@ final class M14SurgeryPgTest {
   assertEquals("RECOVERY",e.state(id));
   // recovery: handover needs every configured criterion met and a configured destination
   e.roster(e.p2,-1,1,"m14:receive");
+  // V1072: the handover also needs the latest Aldrete score at or above theatre_recovery_score_to_leave (default 9)
+  assertEquals("m14_recovery_score_missing",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2))));
+  e.s.assessRecovery(e.A(),id,cmd("criterionCode","ALDRETE","met",false,"aldreteScore",8));
+  assertEquals("m14_recovery_score_too_low",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2))));
+  e.s.assessRecovery(e.A(),id,cmd("criterionCode","ALDRETE","met",true,"aldreteScore",9));
   assertEquals("m14_recovery_criteria_not_met",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2,"destinationCode","DEST1"))));
   assertEquals("m14_recovery_criterion_not_configured",code(()->e.s.assessRecovery(e.A(),id,cmd("criterionCode","NOPE","met",true))));
   e.s.assessRecovery(e.A(),id,cmd("criterionCode","RC1","met",false,"observation","not yet"));
@@ -420,8 +440,10 @@ final class M14SurgeryPgTest {
   // unapproved exception cannot be used
   assertEquals("m14_consent_exception_not_approved",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","NOT_APPLICABLE","consentExceptionId",xid.toString(),"expectedVersion",2))));
   assertEquals("maker_checker_denied",code(()->e.s.approveException(e.A(),id,xid,cmd())));
-  e.s.approveException(e.B(),id,xid,cmd());
-  assertEquals("decision_already_made",code(()->e.s.approveException(e.B(),id,xid,cmd())));
+  // V1072: confirming a consent exception needs the second person's note ("Your confirmation")
+  assertEquals("m14_consent_confirmation_note_required",code(()->e.s.approveException(e.B(),id,xid,cmd())));
+  e.s.approveException(e.B(),id,xid,cmd("note","synthetic confirmation"));
+  assertEquals("decision_already_made",code(()->e.s.approveException(e.B(),id,xid,cmd("note","synthetic confirmation"))));
   // consent waived but the checklist is NOT: sign-in still blocks until its own exception is approved or the items are done
   assertEquals("m14_sign_in_not_complete",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","NOT_APPLICABLE","consentExceptionId",xid.toString(),"expectedVersion",2))));
   @SuppressWarnings("unchecked") String cx=((List<Map<String,Object>>)e.s.details(e.A(),id).get("exceptions")).stream().filter(x->"CHECKLIST".equals(x.get("scope"))).findFirst().get().get("exceptionId").toString();
@@ -433,11 +455,13 @@ final class M14SurgeryPgTest {
 
  @Test void cancellationPreservesPreparationAndRoomsCannotDoubleBook(){
   ready();var e=new Env();e.fullConfig();
-  var when=Instant.now().plus(2,ChronoUnit.DAYS);
+  var when=Instant.now().plus(2,ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
   UUID one=e.book("PROC2","NOT_APPLICABLE","ELECTIVE"),two=e.book("PROC2","NOT_APPLICABLE","ELECTIVE");
   e.sched(one,"R1",when,1);
-  assertEquals("m14_room_conflict",code(()->e.sched(two,"R1",when.plus(1,ChronoUnit.HOURS),1)));
-  e.sched(two,"R1",when.plus(2,ChronoUnit.HOURS),1); // adjacent is fine
+  assertEquals("m14_room_turnover_conflict",code(()->e.sched(two,"R1",when.plus(1,ChronoUnit.HOURS),1)));
+  // V1072 "Time between two cases" (theatre_turnover_minutes, default 30): back-to-back is refused, after the gap is fine
+  assertEquals("m14_room_turnover_conflict",code(()->e.sched(two,"R1",when.plus(2,ChronoUnit.HOURS),1)));
+  e.sched(two,"R1",when.plus(150,ChronoUnit.MINUTES),1);
   e.check(one,"SIGN_IN","SI1");
   e.s.cancel(e.A(),one,cmd("reason","patient unwell (synthetic)","expectedVersion",2));
   assertEquals("CANCELLED",e.state(one));
@@ -466,6 +490,11 @@ final class M14SurgeryPgTest {
   assertEquals("not_found",code(()->e.s.cancel(stranger,UUID.fromString((String)first.get("caseId")),cmd("reason","x","expectedVersion",1))));
   assertEquals(1,e.s.listCases(e.A(),"PROPOSED",null,null,50).size());
   assertEquals("invalid_state",code(()->e.s.listCases(e.A(),"BOGUS",null,null,50)));
+  // paging past the first page (operation register reads every case): offset skips, bad offsets refused
+  assertEquals(1,e.s.listCases(e.A(),"PROPOSED",null,null,50,0).size());
+  assertTrue(e.s.listCases(e.A(),"PROPOSED",null,null,50,1).isEmpty());
+  assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,-1)));
+  assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,1_000_001)));
  }
 
  @Test void statusMappingFailsClosed(){

@@ -45,7 +45,7 @@ orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat
 # Hospital administrator (facility-admin): proposes prices, payers, staff records, login accounts, wards and beds, templates and catalogue
 # changes, and reads the audit trail. Every one of these is the maker half: billing approval, payer activation, HR approval, account
 # verification, formulary approval and template approval stay with other people.
-orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox
+orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox,m15:read,m15:configure
 orgeditor|insurance||m20:read,m20:configure
 orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage
@@ -71,17 +71,20 @@ itadmin|reliability||m40:incident_manage,m40:recovery_plan,m40:posture_evaluate,
 # maker/checker overlap; these permissions only open the M33 pages and name each half. Platform administrator = maker half: reads accounts, onboards
 # accounts, requests privileges and grants, revokes sessions. Access approver (identityreviewer, a different person) = checker half: verifies accounts,
 # approves privileges and grants, keeps the role profiles. Neither persona holds the other's half and neither holds clinical access.
-itadmin|operations||m33:read,m33:account_onboard,m33:privilege_request,m33:grant_request,m33:session_revoke,m36:read
+itadmin|operations||m33:read,m33:account_onboard,m33:privilege_request,m33:grant_request,m33:session_revoke,m36:read,m31:read,m31:create,m31:amend,m36:gateway
 # Platform administrator: watches the hospital systems its menu lists (partner integrations, devices and gateways, offline work, hospital sites and
 # systems). Read only: m35:read, m36:read (above, operations), m38:sync_read and m38:history_read, m39:fleet_read and m39:route_read. Every change on
 # those screens stays with the integration, device, offline and fleet operators and their approvers, so the administrator neither makes nor checks them.
-itadmin|integration||m35:read
+itadmin|integration||m35:read,m35:replay_request,m35:replay_review,m35:app_review
 itadmin|offline||m38:sync_read,m38:history_read
 itadmin|fleet||m39:fleet_read,m39:route_read
+# IT administrator job (round 3 admin screens, added 2026-12-19; adds only, nobody loses a permission): hospital admin records (M31 read, create,
+# amend; approving, signing and publishing stay with others), integration replays and app reviews (M35; the integration service still refuses
+# the same person reviewing their own replay request), and the M36 gateway console. Merged into the itadmin operations and integration rows above.
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record
-wardmanager|operations||m37:inbox
+wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach
+wardmanager|operations||m37:inbox,documents:read,documents:attach
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -104,10 +107,10 @@ driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox,m23
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
 mortuary|operations||m27:intake,m37:inbox,m31:read,m31:print
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
-transfusionnurse|operations||m15:custody_receive
+transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
 # Own notification inbox (read only, addressed to the signed-in person).
-imagingtech|operations||m37:inbox,m23:read
-imagingreporter|operations||m37:inbox
+imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach
+imagingreporter|operations||m37:inbox,documents:read,documents:attach
 registrar|operations||m37:inbox,m31:read,m31:print
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 pharmacist|pharmacy||pharmacy.reserve
@@ -121,7 +124,7 @@ identityadmin|clinical||patient:identity-verify,patient:merge-decide,patient:att
 labtech|clinical||lab:amend,nursing_task:read
 # Portal staff sign in through the workforce session and exchange it for the portal audience. m37:inbox is only the smallest workforce grant that opens a session (own inbox).
 # Account activation needs three different people: portalsupport invites, portalverifier verifies, portalactivator activates (the database refuses the same person twice).
-portalsupport|operations||m37:inbox
+portalsupport|operations||m37:inbox,documents:read,documents:attach
 # Portal support confirms a patient's booking request by picking the appointment from Scheduling (read only; booking itself stays with Scheduling).
 portalsupport|scheduling||m02:read,m02:read_patient
 portalverifier|operations||m37:inbox
@@ -154,14 +157,14 @@ analyticschecker|specialty||m17:statistics_read
 # statistician), never an approval, export or settings grant.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules
-hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage
+hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 contentclinicalreviewer|operations||m29:emergency_declare
 # Mass-casualty board (M29, V504): doctors and nurses register each casualty under a tag number, set and change the triage tag, link the
 # patient once identified and record where the casualty went. The declarers read the board through m29:emergency_declare.
-triagenurse|operations||m29:casualty_record,m37:inbox
+triagenurse|operations||m29:casualty_record,m37:inbox,documents:read,documents:attach
 hospitaldirector|pharmacy||pharmacy.statistics_read
 hospitaldirector|scheduling||m02:statistics_read
 hospitaldirector|referrals||m16:statistics_read
@@ -239,7 +242,7 @@ labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,la
 # Doctor: reads the appointment calendar and appointment detail (booking stays with reception).
 clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
-clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m37:create
+clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print
 # Triage nurse: records vital signs at triage; verification stays with another person.
@@ -263,7 +266,7 @@ dietitian|clinical|care|patient:read,allergy:read,encounter.read
 # Medical records officer: finds the patient a document is for (identity changes and merges stay with reception and the identity verifier).
 docauthor|clinical|care|patient:read,patient:search
 # Hospital director: reads staff rosters.
-hospitaldirector|hr||m24:roster_read
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
 # Deployment operator: reads service health.
@@ -289,7 +292,7 @@ itadmin|privacy||m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m37:inbox
 gateattendant|operations||m37:inbox
-labtech|operations||m37:inbox,m22:read
+labtech|operations||m37:inbox,m22:read,m19:lab_price_read
 pharmacist|operations||m37:inbox,m21:read,m22:read
 pharmacist|clinical||m22:request
 # Drawn role menus of 18 December 2026: what each new demo sign-in needs to open the entries of its drawn menu (read only unless the menu's own step).
@@ -300,15 +303,43 @@ occhealth|operations||m33:read
 payrollaccountant|hr||m24:staff_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
-actingdirector|hr||m24:roster_read
-actingdirector|operations||m29:read,m23:read
+actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage
+actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach
 deputydirector|hr||m24:roster_read
-deputydirector|operations||m29:read,m23:read
+deputydirector|operations||m29:read,m23:read,gov:read,documents:read,documents:attach
 portalstaffphone|portal||m18:read
 portalstaffphone|clinical|aggregate|patient:read
 selfcheckin|portal||m18:read
 selfcheckin|clinical|aggregate|patient:read
-midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
+# Midwife: gives medicines and looks after inpatients, as the ward nurse does: M09 administration (read, check, administer, dose outcome; never
+# medication:witness, so a controlled drug still needs a second person) and M04 inpatient read (encounter, worklist, bed). Added 2026-12-19.
+midwife|clinical|care|triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
 # 19 Dec (V613/V614): doctors give a task to a doctor or nurse colleague, follow what they gave, record what was given to them; reminders reach them in the M37 inbox.
+# Director overview (drawing 12-director, Quality and safety + Action follow-up): the director job reads the facility audit log (read only,
+# no export, review or hold) and runs the governance registers (complaints, follow-up actions, budgets). Acting director the same; the deputy
+# (second signature) reads only. Emergency-access review stays with the access reviewer: the director never reviews or grants access.
+hospitaldirector|audit||m34:read,m34:search
+actingdirector|audit||m34:read,m34:search
+deputydirector|audit||m34:read,m34:search
+# Director cards (drawing 12-director): daily till closings (M19 shifts), items below the agreed level (M22 par levels) and staff on leave today.
+# 19 Dec: laboratory test prices on the Test Catalog (drawing 6-laboratory.html) through the narrow billing read GET lab-test-prices.
+labverifier|operations||m19:lab_price_read
+labreceiver|operations||m19:lab_price_read
+# 19 Dec: approved leave of the laboratory team in the drawn Team & Tasks timetable (HR GET leave-requests).
+labverifier|hr||m24:leave_read
+# Director "On duty now": a count only (hr-payroll-core GET /on-duty/now), never names or clock times.
+# Director "Cash and bank": read-only ledger balances of the cash and bank accounts (M19 GET /ledger/cash-and-bank).
+# Support requests (owner 2026-12-19): every job may send a problem to IT from Help; it lands in the IT incidents queue (reliability V609).
+clinician|reliability||m40:support_request
+wardnurse|reliability||m40:support_request
+registrar|reliability||m40:support_request
+billing|reliability||m40:support_request
+# Document store (operations V1140): images and attachments kept on the hospital backup drive or server.
+midwife|operations||documents:read,documents:attach
+bloodbankreview|operations||documents:read,documents:attach
+bloodbanktech|operations||documents:read,documents:attach
+bloodscreenreviewer|operations||documents:read,documents:attach
+bloodtech|operations||documents:read,documents:attach
+transfusionphysician|operations||documents:read,documents:attach

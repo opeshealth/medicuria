@@ -10,6 +10,7 @@ import {Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} from "../../print/Letterhead";
 import {docMeta,docTable,shelfLines,type DocData,type DocId} from "./prints-data";
 import {css} from "./kit";
+import {printWithRelease} from "../../print/print-release";
 
 const copies=new Map<string,number>();
 const sizeOf=(paper:string)=>paper==="A4"?"A4":paper==="A5"?"A5":paper==="80mm"?"r80":"label";
@@ -30,7 +31,7 @@ export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr"
  const shelf=docId==="shelf"?shelfLines(data):null;
  const num=`${meta.code}-${data.today.replaceAll("-","")}-${String(1).padStart(3,"0")}`;
  const dupKey=docId+(data.batch?String(data.batch.batchId??""):"");
- const doPrint=()=>{const n=(copies.get(dupKey)??0)+1;copies.set(dupKey,n);setPrinted(n);setTimeout(()=>window.print(),60);};
+ const doPrint=()=>{const n=(copies.get(dupKey)??0)+1;copies.set(dupKey,n);setPrinted(n);setTimeout(()=>void printWithRelease({documentKind:("PHARMACY_"+docId).toUpperCase().replace(/[^A-Z0-9_]/g,"_"),documentRef:num}),60);};
  const body:ReactNode=<>
   {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
   <p><b>{meta.fr.toUpperCase()}</b><br/>{meta.en}</p>

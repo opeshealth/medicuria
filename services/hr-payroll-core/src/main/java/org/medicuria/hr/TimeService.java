@@ -618,6 +618,39 @@ public class TimeService {
   });
  }
  /** Approved records that overlap, which can only predate V005. They are never rewritten: payroll counts the shared time once and a reviewer checks periods already paid. */
+ /** Distinct staff with a clock-in in the last 24 hours and no clock-out: a count only (m24:on_duty_read), never names or times. */
+ public Map<String,Object> onDutyNow(Actor a){
+  a.require(Perm.ON_DUTY_READ);
+  return db.scoped(a,()->{
+   Long n=db.jdbc.queryForObject("SELECT count(DISTINCT r.staff_id) FROM medicuria_hr.attendance_records r"+
+    " WHERE r.clock_out IS NULL AND r.clock_in<=clock_timestamp() AND r.clock_in>clock_timestamp()-interval '24 hours'"+
+    " AND NOT EXISTS(SELECT 1 FROM medicuria_hr.attendance_records c WHERE c.corrects_id=r.id)",Long.class);
+   Map<String,Object> m=new java.util.LinkedHashMap<>();m.put("onDuty",n==null?0L:n);m.put("asOf",java.time.Instant.now().toString());
+   return m;
+  });
+ }
+ /**
+  * Staff figures for the director overview (drawing 12): active staff by department, verified credentials expiring within withinDays
+  * (1 to 365; the drawn card asks 90), and approved leave overlapping the current month. Counts only, no names; m24:on_duty_read.
+  * The read itself is audited (STAFF_FIGURES / READ) in the same transaction.
+  */
+ public Map<String,Object> staffFigures(Actor a,int withinDays){
+  a.require(Perm.ON_DUTY_READ);
+  if(withinDays<1||withinDays>365)throw new Violation("invalid_range");
+  return db.scoped(a,()->{
+   Map<String,Object> m=new java.util.LinkedHashMap<>();
+   m.put("byDepartment",db.jdbc.queryForList("SELECT d.code,d.name,count(s.id) AS active FROM medicuria_hr.departments d LEFT JOIN medicuria_hr.staff s ON s.department_id=d.id AND s.status='ACTIVE' "+
+    "GROUP BY d.code,d.name ORDER BY d.code"));
+   m.put("withinDays",withinDays);
+   m.put("expiring",db.jdbc.queryForList("SELECT c.kind,count(*) AS count,min(c.expires_on) AS \"firstOn\" FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id AND s.status='ACTIVE' "+
+    "WHERE c.status='VERIFIED' AND c.expires_on IS NOT NULL AND c.expires_on>=current_date AND c.expires_on<current_date+? GROUP BY c.kind ORDER BY c.kind",withinDays));
+   m.put("absenceThisMonth",db.jdbc.queryForMap("SELECT count(DISTINCT l.staff_id) AS staff,COALESCE(sum((LEAST(l.to_date,(date_trunc('month',current_date)+interval '1 month -1 day')::date)-GREATEST(l.from_date,date_trunc('month',current_date)::date))+1),0) AS days "+
+    "FROM medicuria_hr.leave_requests l WHERE l.status='APPROVED' AND l.from_date<=(date_trunc('month',current_date)+interval '1 month -1 day')::date AND l.to_date>=date_trunc('month',current_date)::date"));
+   m.put("asOf",java.time.Instant.now().toString());
+   db.audit(a,UUID.randomUUID(),"STAFF_FIGURES",a.facility(),"READ",null,"READ",1,Map.of("withinDays",withinDays));
+   return m;
+  });
+ }
  public Map<String,Object> attendanceOverlaps(Actor a){
   a.require(Perm.ATTENDANCE_REVIEW);
   return db.scoped(a,()->{
@@ -694,6 +727,24 @@ public class TimeService {
    return insertLeave(a,cmd,new LeaveRequestIn(UUID.fromString(String.valueOf(own.getFirst().get("id"))),r.leaveTypeId(),r.fromDate(),r.toDate()));
   });
  }
+ public record SelfLeaveWithdrawIn(long expectedVersion,String reason){}
+ /** The caller withdraws their own SUBMITTED leave request (phone "My leave", drawing 20). Never someone else's; never once decided. */
+ public Reply withdrawMyLeave(Actor a,UUID cmd,UUID id,SelfLeaveWithdrawIn w){
+  a.require(Perm.SELF_PROFILE);
+  return db.command(a,cmd,"LEAVE_WITHDRAW_SELF|"+id,w,()->{
+   if(w==null||w.reason()==null||w.reason().isBlank()||w.reason().strip().length()>300)throw new Violation("reason_required");
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty())throw new Violation("staff_record_not_linked");
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.leave_requests WHERE id=? AND staff_id=? FOR UPDATE",id,UUID.fromString(String.valueOf(own.getFirst().get("id"))));
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=w.expectedVersion())throw new Violation("stale_version");
+   if(!"SUBMITTED".equals(x.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_hr.leave_requests SET status='CANCELLED',decision_note=?,version=version+1 WHERE id=?",w.reason().strip(),id);
+   db.audit(a,cmd,"LEAVE",id,"WITHDRAW","SUBMITTED","CANCELLED",w.expectedVersion()+1,m());
+   return new Reply(200,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
+  });
+ }
  public Map<String,Object> myLeave(Actor a){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
@@ -707,7 +758,7 @@ public class TimeService {
    return m("linked",true,
     "leaveTypes",db.rows("SELECT id,code,paid FROM medicuria_hr.leave_types ORDER BY code"),
     "balances",bal,
-    "requests",db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decision_note FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? ORDER BY l.from_date DESC LIMIT 50",staff));
+    "requests",db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decision_note,l.version FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? ORDER BY l.from_date DESC LIMIT 50",staff));
   });
  }
  private Reply insertLeave(Actor a,UUID cmd,LeaveRequestIn r){
@@ -834,6 +885,68 @@ public class TimeService {
     "CASE WHEN sh.overtime_authorized_by IS NULL THEN 'REQUESTED' ELSE 'AUTHORIZED' END AS status,sh.overtime_authorized_by,sh.overtime_authorized_at,"+
     "EXISTS(SELECT 1 FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=sh.staff_id AND ar.status='APPROVED' AND ar.clock_in<sh.ends_at "+
     "AND coalesce(ar.clock_out,ar.clock_in)>sh.starts_at) AS worked"+f+w+" ORDER BY sh.starts_at DESC,sh.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
+
+ // ---------------------------------------------------------------- V800 drawn shift-template steps (9-hr.html): activate / retire
+ public record TemplateStep(String reason){}
+ /** A retired template is offered for no new shift; shifts already planned keep it. Direct step as drawn, audited. */
+ public Reply setTemplateRetired(Actor a,UUID cmd,UUID id,boolean retired,TemplateStep r){
+  a.require(Perm.ROSTER_MANAGE);
+  return db.command(a,cmd,(retired?"TEMPLATE_RETIRE|":"TEMPLATE_ACTIVATE|")+id,r,()->{
+   List<Map<String,Object>> t=db.rows("SELECT retired FROM medicuria_hr.shift_templates WHERE id=? FOR UPDATE",id);
+   if(t.isEmpty())throw new Violation("not_found");
+   if(Boolean.TRUE.equals(t.getFirst().get("retired"))==retired)throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_hr.shift_templates SET retired=? WHERE id=?",retired,id);
+   db.audit(a,cmd,"SHIFT_TEMPLATE",id,retired?"RETIRE":"ACTIVATE",retired?"ACTIVE":"RETIRED",retired?"RETIRED":"ACTIVE",1,m());
+   return new Reply(200,m("id",id,"status",retired?"RETIRED":"ACTIVE"));
+  });
+ }
+
+ // ---------------------------------------------------------------- V801 swap acceptance and overtime worked / paid (9-hr.html)
+ public record SwapAccept(long expectedVersion){}
+ /** The colleague accepts the swap themselves (the drawn COLLEAGUE step); the roster reviewer still decides it. */
+ public Reply acceptSwap(Actor a,UUID cmd,UUID id,SwapAccept r){
+  a.require(Perm.SELF_PROFILE);
+  if(r==null)throw new Violation("malformed_request");
+  return db.command(a,cmd,"ROSTER_SWAP_ACCEPT|"+id,r,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"REQUESTED".equals(x.get("status"))||x.get("colleagueAcceptedAt")!=null)throw new Violation("invalid_transition");
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty()||!String.valueOf(own.getFirst().get("id")).equals(String.valueOf(x.get("colleagueStaffId"))))throw new Violation("permission_denied");
+   db.jdbc.update("UPDATE medicuria_hr.roster_swap_requests SET colleague_accepted_at=clock_timestamp(),colleague_accepted_by=?,version=version+1 WHERE id=?",a.id(),id);
+   db.audit(a,cmd,"ROSTERSWAP",id,"COLLEAGUE_ACCEPT","REQUESTED","REQUESTED",r.expectedVersion()+1,m());
+   return new Reply(200,db.one("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=?",id));
+  });
+ }
+ /** Authorised overtime marked worked (attendance capture), then marked paid by someone other than the authoriser (payroll). */
+ public Reply overtimeWorked(Actor a,UUID cmd,UUID shiftId){
+  a.require(Perm.ATTENDANCE_CAPTURE);
+  return db.command(a,cmd,"OVERTIME_WORKED|"+shiftId,m("id",shiftId.toString()),()->{
+   List<Map<String,Object>> s=db.rows("SELECT overtime,overtime_authorized_at,overtime_worked_at,ends_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   if(s.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=s.getFirst();
+   if(!Boolean.TRUE.equals(x.get("overtime"))||x.get("overtimeAuthorizedAt")==null||x.get("overtimeWorkedAt")!=null)throw new Violation("invalid_transition");
+   if(Instant.parse((String)x.get("endsAt")).isAfter(db.clock.instant()))throw new Violation("invalid_transition",List.of("SHIFT_NOT_ENDED"));
+   db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_worked_at=clock_timestamp(),overtime_worked_by=? WHERE id=?",a.id(),shiftId);
+   db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_WORKED","AUTHORISED","WORKED",1,m());
+   return new Reply(200,m("id",shiftId,"status","WORKED"));
+  });
+ }
+ public Reply overtimePaid(Actor a,UUID cmd,UUID shiftId){
+  a.require(Perm.PAYROLL_PREPARE);
+  return db.command(a,cmd,"OVERTIME_PAID|"+shiftId,m("id",shiftId.toString()),()->{
+   List<Map<String,Object>> s=db.rows("SELECT overtime_authorized_by,overtime_worked_at,overtime_paid_at FROM medicuria_hr.roster_shifts WHERE id=? FOR UPDATE",shiftId);
+   if(s.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=s.getFirst();
+   if(x.get("overtimeWorkedAt")==null||x.get("overtimePaidAt")!=null)throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("overtimeAuthorizedBy")))throw new Violation("approver_must_be_independent");
+   db.jdbc.update("UPDATE medicuria_hr.roster_shifts SET overtime_paid_at=clock_timestamp(),overtime_paid_by=? WHERE id=?",a.id(),shiftId);
+   db.audit(a,cmd,"SHIFT",shiftId,"OVERTIME_PAID","WORKED","PAID",1,m());
+   return new Reply(200,m("id",shiftId,"status","PAID"));
   });
  }
 }

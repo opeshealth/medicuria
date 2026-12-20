@@ -42,6 +42,11 @@ public final class ObservationActions {
                    Map<String,String> args,SourceProof proof,Consumer<Map<String,String>> admission){
   if(!OPERATIONS.contains(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
    throw new IllegalArgumentException("write operation unavailable");
+  // A capture may name the device the reading came from (optional; a staff-entered reference, as attach_device; not a registry claim).
+  String device=null;
+  if(CAPTURE_WITH_DEVICE.contains(action)&&args!=null&&args.containsKey("device")){
+   var rest=new java.util.HashMap<>(args);device=rest.remove("device");args=rest;
+  }
   Map<String,String> in=switch(action) {
             case "observation.capture_numeric" -> validateExact(args,"observationId","code","unit","value","measuredAt");
             case "observation.capture_text" -> validateExact(args,"observationId","code","unit","value","measuredAt");
@@ -63,8 +68,11 @@ public final class ObservationActions {
             case "observation.complete_set" -> validateExact(args,"setId");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in,proof);},tx->proof.commitWith(tx.connection()));
+  if(device!=null){var all=new java.util.LinkedHashMap<>(in);all.put("device",device);in=validateExact(all,"observationId","code","unit","value","measuredAt","device");}
+  final Map<String,String> input=in;
+  return core.execute(scope,actor,cmd,"observation.write",action,canonical(input),s->{admission.accept(input);apply(s,actor,cmd,action,input,proof);},tx->proof.commitWith(tx.connection()));
  }
+ private static final Set<String> CAPTURE_WITH_DEVICE=Set.of("observation.capture_numeric","observation.capture_text","observation.capture_categorical");
  public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
  /** The typed source of a recorded source string, or UNTYPED for legacy free text. */
  public static String sourceTypeOf(String source){
@@ -94,6 +102,7 @@ public final class ObservationActions {
   if(prior!=null){var previous=observation(s,prior);require(previous.status==Observation.Status.VERIFIED||
       previous.status==Observation.Status.REJECTED||previous.status==Observation.Status.INVALIDATED);
       require(previous.code.equals(o.code));previous.status=Observation.Status.CORRECTED;}
+  if(in.containsKey("device"))o.device=required(in,"device",128);
   o.metadata.putAll(proof.captured());
   s.observations.put(id,o);
  }

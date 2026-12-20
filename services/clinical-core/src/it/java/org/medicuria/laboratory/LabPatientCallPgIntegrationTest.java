@@ -61,6 +61,8 @@ final class LabPatientCallPgIntegrationTest {
   Map<String, Object> listed = svc.listOrders(ta, "ACCEPTED", null).stream().filter(o -> order.toString().equals(o.get("orderId"))).findFirst().orElseThrow();
   assertEquals("CALLED", listed.get("lastCallOutcome"));
   assertNotNull(listed.get("testCodes"), "the list keeps its test codes after the call columns");
+  assertTrue(listed.containsKey("releasedAt"), "the list says when a report was released");
+  assertNull(listed.get("releasedAt"), "no report is released for an accepted order");
   assertEquals(2L, count("SELECT count(*) FROM lab_patient_calls WHERE order_id=?", order));
   assertEquals(1L, count("SELECT count(*) FROM lab_command_audit WHERE result_id=? AND operation='lab.patient.call' AND actor_id=?", call, tech));
   assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND aggregate_type='lab_patient_call' AND event_type='lab.patient.called'", call));

@@ -1,0 +1,695 @@
+[
+ {
+  "id": "1.page.my-work",
+  "kind": "page",
+  "drawn": "My work (sidebar, icon home)",
+  "screen": "apps/web/components/dashboards/cashier/CashierHome.tsx",
+  "status": "built",
+  "backend": "n/a (reads own queues)",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.cashier-desk",
+  "kind": "page",
+  "drawn": "Cashier desk (sidebar, icon cash-register)",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx:23",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.receipts-refunds",
+  "kind": "page",
+  "drawn": "Receipts & refunds (sidebar, icon receipt)",
+  "screen": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx:31",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.my-shift",
+  "kind": "page",
+  "drawn": "My shift (sidebar, icon clock-dollar)",
+  "screen": "apps/web/components/billing-and-cashier/cx/MyShift.tsx:22",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.check-a-document",
+  "kind": "page",
+  "drawn": "Check a document (sidebar, icon qrcode)",
+  "screen": "apps/web/components/billing-and-cashier/cx/CheckDocument.tsx:20",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.patient-accounts",
+  "kind": "page",
+  "drawn": "Patient accounts (sidebar, icon folders)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:31",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.charges",
+  "kind": "page",
+  "drawn": "Charges (sidebar, icon list-check)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:128",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.invoices",
+  "kind": "page",
+  "drawn": "Invoices (sidebar, icon file-invoice)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:173",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.price-list",
+  "kind": "page",
+  "drawn": "Price list (sidebar, icon tags)",
+  "screen": "apps/web/components/billing-and-cashier/cx/PriceListPage.tsx:21",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.cover-permission",
+  "kind": "page",
+  "drawn": "Cover & permission (sidebar, icon shield-check)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:52",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.claims",
+  "kind": "page",
+  "drawn": "Claims (sidebar, icon file-certificate)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:151",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.insurers-rules",
+  "kind": "page",
+  "drawn": "Insurers & rules (sidebar, icon building-community)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:228",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.approvals",
+  "kind": "page",
+  "drawn": "Approvals (sidebar, icon checks)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Approvals.tsx:24",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.ledger",
+  "kind": "page",
+  "drawn": "Ledger (sidebar, icon book)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:31",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.expenses",
+  "kind": "page",
+  "drawn": "Expenses (sidebar, icon wallet)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:183",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.bank-reconciliation",
+  "kind": "page",
+  "drawn": "Bank reconciliation (sidebar, icon building-bank)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:226",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.reports",
+  "kind": "page",
+  "drawn": "Reports (sidebar, icon chart-bar)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Reports.tsx:35",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.billing-setup",
+  "kind": "page",
+  "drawn": "Billing setup (sidebar, icon settings)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Setup.tsx:39",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.page.help",
+  "kind": "page",
+  "drawn": "Help (sidebar, icon help-circle)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Help.tsx:10",
+  "status": "built",
+  "backend": "n/a (reads own queues)",
+  "note": "Rendered with drawn heads, lists and charts; writes go to the service. Not re-verified in a browser in this pass."
+ },
+ {
+  "id": "1.act.pay.cashierdesk",
+  "kind": "row-action",
+  "drawn": "Take payment",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx:83",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.dep2.cashierdesk",
+  "kind": "row-action",
+  "drawn": "Take a deposit",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx:111",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.cred.cashierdesk",
+  "kind": "row-action",
+  "drawn": "Credit or exemption",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx:126",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.direct.cashierdesk",
+  "kind": "row-action",
+  "drawn": "Direct payment",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx:178",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.refund.receiptsrefunds",
+  "kind": "row-action",
+  "drawn": "Ask for a refund",
+  "screen": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx:72",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.settle.receiptsrefunds",
+  "kind": "row-action",
+  "drawn": "Pay back (refund approved)",
+  "screen": "apps/web/components/billing-and-cashier/cx/ReceiptsRefunds.tsx:77",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.open.myshift",
+  "kind": "row-action",
+  "drawn": "Open shift",
+  "screen": "apps/web/components/billing-and-cashier/cx/MyShift.tsx:38",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.hand.myshift",
+  "kind": "row-action",
+  "drawn": "Hand over for count",
+  "screen": "apps/web/components/billing-and-cashier/cx/MyShift.tsx:45",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.closecount.myshift",
+  "kind": "row-action",
+  "drawn": "Count and close (not the cashier, second person)",
+  "screen": "apps/web/components/billing-and-cashier/cx/MyShift.tsx:49",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.newac.accounts",
+  "kind": "row-action",
+  "drawn": "Open account",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:48",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.census.accounts",
+  "kind": "row-action",
+  "drawn": "Charge ward days",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:55",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.chg.accounts",
+  "kind": "row-action",
+  "drawn": "Add charge",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:85",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.dep.accounts",
+  "kind": "row-action",
+  "drawn": "Deposit",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:92",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.interim.accounts",
+  "kind": "row-action",
+  "drawn": "Interim bill",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:99",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.closeac.accounts",
+  "kind": "row-action",
+  "drawn": "Close account",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:104",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.cdisc.accounts",
+  "kind": "row-action",
+  "drawn": "Discount",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:161",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.alloc.accounts",
+  "kind": "row-action",
+  "drawn": "Allocate to payer",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:204",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.dispute.accounts",
+  "kind": "row-action",
+  "drawn": "Dispute",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:226",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.credit.accounts",
+  "kind": "row-action",
+  "drawn": "Credit note",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:233",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.clear.accounts",
+  "kind": "row-action",
+  "drawn": "Credit or exemption (account)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:271",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.funds.accounts",
+  "kind": "row-action",
+  "drawn": "Verify funds",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:278",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.newp.pricelistpage",
+  "kind": "row-action",
+  "drawn": "New price item",
+  "screen": "apps/web/components/billing-and-cashier/cx/PriceListPage.tsx:34",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.price.pricelistpage",
+  "kind": "row-action",
+  "drawn": "Change price (second person approves)",
+  "screen": "apps/web/components/billing-and-cashier/cx/PriceListPage.tsx:49",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.retire.pricelistpage",
+  "kind": "row-action",
+  "drawn": "Retire price",
+  "screen": "apps/web/components/billing-and-cashier/cx/PriceListPage.tsx:53",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.elig.insurance",
+  "kind": "row-action",
+  "drawn": "Record eligibility",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:90",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.end.insurance",
+  "kind": "row-action",
+  "drawn": "End cover",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:96",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.adj.insurance",
+  "kind": "row-action",
+  "drawn": "Record adjudication",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:179",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.confirm2.insurance",
+  "kind": "row-action",
+  "drawn": "Confirm adjudication (second person)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:185",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.settle.insurance",
+  "kind": "row-action",
+  "drawn": "Record money (claim settlement)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:188",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.appeal.insurance",
+  "kind": "row-action",
+  "drawn": "Appeal",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:192",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.appres.insurance",
+  "kind": "row-action",
+  "drawn": "Appeal outcome",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:197",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.ccancel.insurance",
+  "kind": "row-action",
+  "drawn": "Cancel claim",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:175",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.newpay.insurance",
+  "kind": "row-action",
+  "drawn": "New insurer (code, pays %, days to claim)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:234",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Built in this pass: M20 V137 payer terms + POST /payers/{id}/refuse (independent person, reason, audit+outbox, idempotent)."
+ },
+ {
+  "id": "1.act.activate.insurance",
+  "kind": "row-action",
+  "drawn": "Second person: activate insurer",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:254",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.rejectpayer.insurance",
+  "kind": "row-action",
+  "drawn": "Refuse proposed insurer",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:244",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Built in this pass: M20 V137 payer terms + POST /payers/{id}/refuse (independent person, reason, audit+outbox, idempotent)."
+ },
+ {
+  "id": "1.act.reactivate.insurance",
+  "kind": "row-action",
+  "drawn": "Reactivate insurer",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:256",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.addrule.insurance",
+  "kind": "row-action",
+  "drawn": "Add payer rule",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:257",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": ""
+ },
+ {
+  "id": "1.act.dec.approvals",
+  "kind": "row-action",
+  "drawn": "Decide (discount/credit/refund/cancellation)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Approvals.tsx:49",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.act.entry.books",
+  "kind": "row-action",
+  "drawn": "Manual journal entry",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:55",
+  "status": "built",
+  "backend": "services/operations-core billing-and-cashier (M19) via /api/operations/billing-and-cashier",
+  "note": ""
+ },
+ {
+  "id": "1.gap.approverule",
+  "kind": "row-action",
+  "drawn": "Insurers & rules: Approve a proposed payer rule (second person)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:283",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "V138 PROPOSED rule state; POST /rules/{id}/review (second person, reason on refusal); payer activation approves what is still proposed."
+ },
+ {
+  "id": "1.gap.rejectrule",
+  "kind": "row-action",
+  "drawn": "Insurers & rules: Refuse a proposed rule",
+  "screen": "services/insurance-core InsuranceStore.reviewRule",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Drawing shows only Approve on a proposed rule; Refuse is in the service (REFUSED needs a reason) and not drawn, so not shown."
+ },
+ {
+  "id": "1.gap.permfor",
+  "kind": "row-action",
+  "drawn": "Insurers & rules: 'Permission needed for' column",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Summarised from each insurer's AUTH_REQUIRED rules (not refused, not retired) in list column and panel."
+ },
+ {
+  "id": "1.gap.card",
+  "kind": "row-action",
+  "drawn": "Cover & permission: Card number field",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "V138 coverages.card_ref, written once; shown in list, panel and eligibility history."
+ },
+ {
+  "id": "1.gap.why-end",
+  "kind": "row-action",
+  "drawn": "End cover / Suspend / Cancel claim: Why field",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "V138 transition_reasons (append-only, RLS) for end cover, suspend insurer, cancel claim, refuse insurer/rule; shown in history reads."
+ },
+ {
+  "id": "1.gap.checked",
+  "kind": "row-action",
+  "drawn": "Approvals: 'Checked on the statement' for mobile money/card/bank payments",
+  "screen": "apps/web/components/billing-and-cashier/cx/Approvals.tsx",
+  "status": "built",
+  "backend": "services/insurance-core (M20) via /api/insurance/proxy",
+  "note": "Was wired to POST payments/{id}/verification (creator refused). Now drawn columns Receipt, Patient, How, Reference, Amount and label \"Checked on the statement\"; payment read gains patientRef."
+ },
+ {
+  "id": "1.item.claim-approved-permission",
+  "kind": "field",
+  "drawn": "New claim: Approved permission (select)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Built this pass: links one APPROVED authorization (authorizationIds)."
+ },
+ {
+  "id": "1.item.change-rules-form",
+  "kind": "form",
+  "drawn": "Change the rules: Insurer pays (%), Needs permission for, Days to send a claim (send for approval)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "V139 payer_term_proposals: GET/POST /payers/{id}/terms, POST /term-proposals/{id}/decision (second person, applied in same tx; DB guard allows terms only from an APPROVED proposal)."
+ },
+ {
+  "id": "1.item.transfer-fee",
+  "kind": "field",
+  "drawn": "Move money: Fee",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "V1010 fee_minor/fee_account_code; fee posted Dr M19 setting bank_charges_account (631) in the transfer journal."
+ },
+ {
+  "id": "1.item.capital-source",
+  "kind": "form",
+  "drawn": "Capital entry: Account, Amount, Source document",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx",
+  "status": "partial",
+  "backend": "M19/M20",
+  "note": "Drawn capital entry (Account, Amount, Source document; other side class 10 capital) posts to ledger/journals; wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
+ },
+ {
+  "id": "1.item.new-ledger-account",
+  "kind": "form",
+  "drawn": "New account: Number (SYSCOHADA class first), Name, Kind",
+  "screen": "apps/web/components/billing-and-cashier/cx/Setup.tsx",
+  "status": "partial",
+  "backend": "M19/M20",
+  "note": "Drawn New account form (Number, Name, Kind) sends a ledger-account proposal; wired 2026-12-19 end to end in code; not yet proven in a signed-in browser"
+ },
+ {
+  "id": "1.item.trial-balance-6col",
+  "kind": "table",
+  "drawn": "Six-column trial balance (Opening/Period/Closing debit & credit)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:96",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Rendered with 'Debit/Credit' for the period columns."
+ },
+ {
+  "id": "1.item.ageing",
+  "kind": "table",
+  "drawn": "What patients and insurers owe, by age (0-30, 31-60, 61-90, Over 90)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Reports.tsx:100",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": ""
+ },
+ {
+  "id": "1.item.vat-position",
+  "kind": "card",
+  "drawn": "VAT position (VAT collected 4432, VAT on purchases)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "VAT position card from GET ledger/statements vatSummary (4432 collected, 445 deductible, net)."
+ },
+ {
+  "id": "1.item.balance-sheet",
+  "kind": "printout",
+  "drawn": "Bilan · Balance sheet / Compte de résultat",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Official SYSCOHADA Bilan and Compte de résultat lines from M19 settings (SyscohadaStatements) on screen and in DOC-M19-28/29 printouts; unmapped accounts listed. Cash-flow table and notes (DSF) still not built."
+ },
+ {
+  "id": "1.item.month-close-check",
+  "kind": "field",
+  "drawn": "Close month: 'Trial balance checked and reconciliations closed' tick",
+  "screen": "apps/web/components/billing-and-cashier/cx/Books.tsx:152",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Drawn tick added (required by the form)."
+ },
+ {
+  "id": "1.item.census-check",
+  "kind": "field",
+  "drawn": "Charge ward days: 'Charge all inpatients for <day>' tick",
+  "screen": "apps/web/components/billing-and-cashier/cx/Accounts.tsx:58",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Tick \"Charge all inpatients for today\" (drawing names the date)."
+ },
+ {
+  "id": "1.item.adj-confirm-decision",
+  "kind": "field",
+  "drawn": "Record adjudication: Confirm the decision (Paid/Partial/Denied)",
+  "screen": "apps/web/components/billing-and-cashier/cx/Insurance.tsx:185",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Second-person Confirm step instead of a repeated select."
+ },
+ {
+  "id": "1.item.discount-support",
+  "kind": "field",
+  "drawn": "Discount: Reason (Social case/Hospital staff/Billing error/Other) + What supports it",
+  "screen": "apps/web/components/billing-and-cashier/cx/CashierDesk.tsx",
+  "status": "built",
+  "backend": "M19/M20",
+  "note": "Reason select from M19 setting discount_reasons (reasonCode, checked by the service) + What supports it."
+ }
+]

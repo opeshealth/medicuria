@@ -11,8 +11,9 @@
  * Fields the ADT commands do not carry are written into the text they do carry, under their own
  * words (the same folding the nurse handover uses): the condition on admission and the plan go into
  * the admission reason; the expected date, needs at home, follow-up and medicines to take home go
- * into the discharge plan. The transfer reason and escort have no ADT field and are drawn disabled
- * with that reason. The discharge summary is written as a note draft on the visit (M05) before the
+ * into the discharge plan. The transfer reason, care during the move and escort are saved after the request to clinical-core
+ * transfer-details (V801, through /api/beds/proxy/transfer-details/{encounter}).
+ * The discharge summary is written as a note draft on the visit (M05) before the
  * discharge is authorised.
  */
 import {useEffect,useRef,useState} from "react";
@@ -20,6 +21,7 @@ import {BedDouble,Check,ClipboardPlus,LogOut,Send,ShieldCheck,X} from "lucide-re
 import {confirmAccessible} from "../../kit";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
+import {csrfHeader} from "../../../../lib/clinical-bff";
 import {adtCommand,commandLedger,createNoteDraft,readEncounterSummary,refusedWords,type EncounterSummary} from "./encounter-commands";
 
 const TEXT={
@@ -27,6 +29,7 @@ const TEXT={
   patient:"Patient",encounter:"Visit",choosePatient:"Choose a patient first.",reason:"Reason for admission *",breathing:"Breathing /min",oxygen:"Oxygen %",temperature:"Temperature °C",consented:"The patient or family consented to admission",needConsent:"Tick that the patient or family consented to admission.",condNow:"Condition now and care during the move *",ward:"Ward",condition:"Condition on admission",stable:"Stable",unstable:"Unstable",plan:"Plan",
   admit:"Admit",approve:"Approve admission",proposeBed:"Propose bed",bed:"Bed",chooseBed:"Choose a free bed in this ward.",
   from:"From",to:"To",transferReason:"Reason for transfer *",escort:"Escort needed",escortNo:"No",escortYes:"Yes",transferWhy:"Not connected: the transfer service keeps only the destination ward; the reason, the condition and care during the move, and an escort cannot be sent with the request.",
+  trfNeedReason:"Write the reason for the transfer and the care during the move.",trfDetailsSaved:"Transfer requested; reason, care and escort saved.",trfDetailsFailed:"Transfer requested, but the reason, care and escort were not saved. Save them again.",trfDetailsUnread:"The saved reason, care and escort could not be read.",
   requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record completed transfer",
   expectedDate:"Expected date",needsHome:"Needs at home",followVisit:"Follow-up visit",medsHome:"Medicines to take home",savePlan:"Save plan",
   dischargeCondition:"Condition at discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",summary:"Summary",authority:"Authorised by (name and title)",
@@ -44,6 +47,7 @@ const TEXT={
   patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",needConsent:"Cochez que le patient ou la famille a consenti à l’admission.",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
   admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
   from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non connecté : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",
+  trfNeedReason:"Écrivez le motif du transfert et les soins pendant le déplacement.",trfDetailsSaved:"Transfert demandé ; motif, soins et escorte enregistrés.",trfDetailsFailed:"Transfert demandé, mais le motif, les soins et l’escorte n’ont pas été enregistrés. Enregistrez-les de nouveau.",trfDetailsUnread:"Le motif, les soins et l’escorte enregistrés n’ont pas pu être lus.",
   requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert effectué",
   expectedDate:"Date prévue",needsHome:"Besoins à la maison",followVisit:"Visite de suivi",medsHome:"Médicaments à emporter",savePlan:"Enregistrer le plan",
   dischargeCondition:"État à la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",summary:"Résumé",authority:"Autorisée par (nom et fonction)",
@@ -76,17 +80,19 @@ function useEncounterForms(lang:Lang){
   return()=>{live=false;};},[patient,encounter,lang]);
  const pickPatient=(v:string)=>{setPatient(v);setEncounter("");};
  const pickEncounter=(v:string)=>setEncounter(v);
- const run=async(operation:string,inputs:Record<string,string>,okWords:string,confirm?:string)=>{
-  if(!patient||!encounter){setError(t.choosePatient);return;}
-  if(busy)return;
-  if(confirm&&!(await confirmAccessible(confirm,lang,{title:okWords,confirmLabel:okWords})))return;
+ /** Runs one ADT command; true when it was accepted, false otherwise. */
+ const run=async(operation:string,inputs:Record<string,string>,okWords:string,confirm?:string):Promise<boolean>=>{
+  if(!patient||!encounter){setError(t.choosePatient);return false;}
+  if(busy)return false;
+  if(confirm&&!(await confirmAccessible(confirm,lang,{title:okWords,confirmLabel:okWords})))return false;
   setBusy(true);setError("");setMessage("");
   const r=await adtCommand(patient,encounter,operation,inputs,ledger);
   setBusy(false);
-  if(!r.ok){setError(refusedWords(r.code,lang));return;}
+  if(!r.ok){setError(refusedWords(r.code,lang));return false;}
   setMessage(okWords);
   const fresh=await readEncounterSummary(patient,encounter);
   if("revision" in fresh)setSummary(fresh);
+  return true;
  };
  const status=summary?.adt?.admissionRequested?(summary.adt.admissionApproved?t.approvedAdmission:t.pendingAdmission):
   summary?.adt?.transferRequested?(summary.adt.transferAccepted?t.acceptedTransfer:t.pendingTransfer):"";
@@ -147,6 +153,32 @@ type Placement={ward:string|null;bed:string|null}|null|"unread";
 export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),e=useEncounterForms(lang),t=e.t;
  const [ward,setWard]=useState(""),[place,setPlace]=useState<Placement>(null);
+ const [reason,setReason]=useState(""),[care,setCare]=useState(""),[escort,setEscort]=useState(false),[detailsNote,setDetailsNote]=useState<string|null>(null);
+ const detailsCmd=useRef<{key:string;id:string}|null>(null);
+ const detailsUrl=(enc:string)=>"/api/beds/proxy/transfer-details/"+encodeURIComponent(enc);
+ // The saved reason, care during the move and escort of this visit (clinical-core V801), so a reopened form shows what was written.
+ useEffect(()=>{
+  setReason("");setCare("");setEscort(false);setDetailsNote(null);
+  if(!e.encounter)return;
+  let live=true;
+  void fetch(detailsUrl(e.encounter),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"})
+   .then(async r=>{if(!live)return;if(r.status===404)return;if(r.status!==200){setDetailsNote(t.trfDetailsUnread);return;}
+    const b=await r.json() as {details?:{reason?:unknown;careDuringMove?:unknown;escortNeeded?:unknown}|null};const d=b?.details;
+    if(d){if(typeof d.reason==="string")setReason(d.reason);if(typeof d.careDuringMove==="string")setCare(d.careDuringMove);setEscort(d.escortNeeded===true);}})
+   .catch(()=>{if(live)setDetailsNote(t.trfDetailsUnread);});
+  return()=>{live=false;};},[e.encounter,t.trfDetailsUnread]);
+ /** Saves the reason, care and escort; one command id per distinct content, so a retry after a lost reply makes no second revision. */
+ const saveDetails=async()=>{
+  if(!e.encounter)return;
+  const body={reason:reason.trim(),careDuringMove:care.trim(),escortNeeded:escort,...(ward?{destinationWardId:ward}:{})};
+  const key=e.encounter+"|"+JSON.stringify(body);
+  if(detailsCmd.current?.key!==key)detailsCmd.current={key,id:crypto.randomUUID()};
+  try{
+   const r=await fetch(detailsUrl(e.encounter),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},credentials:"same-origin",cache:"no-store",redirect:"error",
+    body:JSON.stringify({commandId:detailsCmd.current.id,...body})});
+   setDetailsNote(r.status===200||r.status===201?t.trfDetailsSaved:t.trfDetailsFailed);
+  }catch{setDetailsNote(t.trfDetailsFailed);}
+ };
  useEffect(()=>{
   if(!e.encounter){setPlace(null);return;}
   let live=true;setPlace("unread");
@@ -156,16 +188,17 @@ export function TransferCoordinationDrawn({lang:asked}:{lang?:Lang}){
    .catch(()=>{if(live)setPlace("unread");});
   return()=>{live=false;};},[e.encounter]);
  const from=place==="unread"?"…":place&&typeof place==="object"?[place.ward,place.bed].filter(Boolean).join(" · ")||"—":"—";
- return <form className={cx.card} aria-label={t.transferTitle} onSubmit={ev=>{ev.preventDefault();if(!ward){e.setError(t.needWard);return;}void e.run("encounter.request_transfer",{destinationId:ward},t.transferRequested);}}>
+ return <form className={cx.card} aria-label={t.transferTitle} onSubmit={ev=>{ev.preventDefault();if(!ward){e.setError(t.needWard);return;}if(!reason.trim()||!care.trim()){e.setError(t.trfNeedReason);return;}
+  void (async()=>{const ok=await e.run("encounter.request_transfer",{destinationId:ward},t.transferRequested);if(ok)await saveDetails();})();}}>
   {e.pickers}
   <div className={cx.formGrid}>
-   <Field id="trf-from" label={t.from}><input id="trf-from" className={cx.in} value={from} readOnly aria-describedby="trf-why"/></Field>
+   <Field id="trf-from" label={t.from}><input id="trf-from" className={cx.in} value={from} readOnly/></Field>
    <div><WardPicker id="trf-to" lang={lang} label={t.to} value={ward} onChange={setWard}/></div>
-   <div className={cx.full}><Field id="trf-reason" label={t.transferReason}><textarea id="trf-reason" className={cx.in} disabled aria-describedby="trf-why"/></Field></div>
-   <div className={cx.full}><Field id="trf-cond" label={t.condNow}><textarea id="trf-cond" className={cx.in} disabled aria-describedby="trf-why"/></Field></div>
-   <Field id="trf-escort" label={t.escort}><select id="trf-escort" className={cx.in} disabled aria-describedby="trf-why"><option>{t.escortNo}</option><option>{t.escortYes}</option></select></Field>
+   <div className={cx.full}><Field id="trf-reason" label={t.transferReason}><textarea id="trf-reason" className={cx.in} required maxLength={500} value={reason} onChange={ev=>setReason(ev.target.value)}/></Field></div>
+   <div className={cx.full}><Field id="trf-cond" label={t.condNow}><textarea id="trf-cond" className={cx.in} required maxLength={1000} value={care} onChange={ev=>setCare(ev.target.value)}/></Field></div>
+   <Field id="trf-escort" label={t.escort}><select id="trf-escort" className={cx.in} value={escort?"yes":"no"} onChange={ev=>setEscort(ev.target.value==="yes")}><option value="no">{t.escortNo}</option><option value="yes">{t.escortYes}</option></select></Field>
   </div>
-  <span id="trf-why" className={cx.why}>{t.transferWhy}</span>
+  {detailsNote&&<p role="status">{detailsNote}</p>}
   {e.error&&<p role="alert">{e.error}</p>}{e.message&&<p role="status">{e.message}</p>}
   <Acts>
    <Btn primary icon={Send} type="submit" busy={e.busy} why={!ward?t.needWard:e.summary?.adt?.transferRequested?t.pendingTransfer:null}>{t.requestTransfer}</Btn>

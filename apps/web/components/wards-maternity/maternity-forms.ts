@@ -1,8 +1,8 @@
 /**
  * The drawn maternity forms of 14-wards-maternity.html (field names, order and choices as drawn; English and French from the drawing's own pairs).
- * No service stores a pregnancy visit, a labour reading, a birth or a newborn record yet, so each form is shown with its fields and cannot be saved.
+ * Each form saves through the maternity service (V524 and V900) from MaternityDrawn.tsx.
  */
-import type {FieldSpec,L} from "../drawn-work/DrawnKit";
+import {pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 
 export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify";
@@ -30,11 +30,13 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
    {name:"weight",label:w("Weight (g)"),type:"number",required:true},{name:"a1",label:w("Apgar 1 min"),type:"number",required:true,min:0,max:10},
    {name:"a5",label:w("Apgar 5 min"),type:"number",required:true,min:0,max:10},{name:"loss",label:w("Blood loss (mL)"),type:"number",required:true},
    {name:"placenta",label:w("Placenta complete"),type:"checkbox"},{name:"perineum",label:w("Perineum"),type:"text"}]};
-  case "caesarean":return {title:w("Call for caesarean"),ok:w("Send to theatre"),fields:[]};
+  case "caesarean":return {title:w("Call for caesarean"),ok:w("Send to theatre"),fields:[{name:"why",label:w("Indication"),type:"textarea",required:true}]};
   case "newbornRegister":return {title:w("Register a birth"),ok:w("Save"),fields:[
    {name:"date",label:w("Birth date"),type:"date",required:true},{name:"time",label:w("Time"),type:"time",required:true},
    {name:"sex",label:w("Sex"),type:"select",required:true,options:[["F",w("Female")],["M",w("Male")]]},{name:"weight",label:w("Weight (g)"),type:"number",required:true},
-   {name:"baby",label:w("Baby name"),type:"text"},{name:"babyRecord",label:w("Baby record number"),type:"text"}]};
+   {name:"baby",label:w("Baby name"),type:"text"},
+   // The drawn "Baby record number" is issued by the service at the live birth and shown read-only in the dialog intro; it is never typed.
+   {name:"reason",label:pick(l,"Reason","Motif"),type:"select",required:true,options:[["CONFIRMED",pick(l,"Details confirmed","Détails confirmés")],["CORRECTION",pick(l,"Details corrected","Détails corrigés")]]}]};
   case "labstart":return {title:w("Admit in labour"),ok:w("Save"),fields:[
    {name:"bed",label:w("Bed"),required:true},
    {name:"membranes",label:w("Membranes"),type:"select",required:true,options:opt(l,["Intact","Ruptured, clear","Ruptured, meconium"])}]};

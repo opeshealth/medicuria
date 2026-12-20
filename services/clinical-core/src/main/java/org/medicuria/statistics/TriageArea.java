@@ -1,6 +1,7 @@
 package org.medicuria.statistics;
 
 import java.sql.*;
+import org.medicuria.triage.api.EmergencyArrivalReads;
 import java.util.*;
 
 /**
@@ -102,10 +103,14 @@ public final class TriageArea implements StatArea {
   String sql="SELECT x.mode,x.sex,"+StatDims.ageBandSql("x.dob","x.est","x.ev")+",count(*) FROM ("
    +"SELECT i.arrival_mode AS mode,d.administrative_sex AS sex,d.date_of_birth AS dob,d.estimated_age_years AS est,(i.created_at AT TIME ZONE ?)::date AS ev"
    +" FROM m03_emergency_intakes i LEFT JOIN patient_registration_demographics d ON d.tenant_id=i.tenant_id AND d.patient_id=i.patient_id"
-   +" WHERE i.created_at>=? AND i.created_at<?) x GROUP BY 1,2,3";
+   +" WHERE i.created_at>=? AND i.created_at<?"
+   // V841: emergency arrivals of patients already on file (EMERGENCY_KNOWN) are emergency registrations too.
+   +" UNION ALL SELECT k.arrival_mode,d.administrative_sex,d.date_of_birth,d.estimated_age_years,(k.recorded_at AT TIME ZONE ?)::date"
+   +" FROM "+EmergencyArrivalReads.KNOWN_ARRIVALS+" k LEFT JOIN patient_registration_demographics d ON d.tenant_id=k.tenant_id AND d.patient_id=k.patient_id"
+   +" WHERE k.recorded_at>=? AND k.recorded_at<?) x GROUP BY 1,2,3";
   long total=0,noSex=0;Map<String,Long> mode=new TreeMap<>(),sex=new TreeMap<>(),band=new TreeMap<>();
   try(PreparedStatement s=c.prepareStatement(sql)){
-   s.setQueryTimeout(OutpatientArea.TIMEOUT);OutpatientArea.bind(s,p.zone().getId(),p.start(),p.endExclusive());
+   s.setQueryTimeout(OutpatientArea.TIMEOUT);OutpatientArea.bind(s,p.zone().getId(),p.start(),p.endExclusive(),p.zone().getId(),p.start(),p.endExclusive());
    try(ResultSet q=s.executeQuery()){
     while(q.next()){
      long n=q.getLong(4);total+=n;

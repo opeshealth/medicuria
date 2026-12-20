@@ -35,7 +35,11 @@ const SUMMARY_KEYS=["encounterId","revision","stage","onLeave","notes","observat
 const ADT_KEYS=["admissionRequested","admissionApproved","bedProposed","transferRequested","transferAccepted","transferDestination","recordedTransferWard"];
 const validAdt=b=>["admissionRequested","admissionApproved","bedProposed","transferRequested","transferAccepted"].every(k=>typeof b[k]==="boolean")&&
  (b.transferDestination===null||validUuid(b.transferDestination))&&(b.recordedTransferWard===null||validUuid(b.recordedTransferWard));
-const validSummary=(b,encounter)=>(keys(b,SUMMARY_KEYS)||keys(b,[...SUMMARY_KEYS,...ADT_KEYS])&&validAdt(b))&&
+/** V1140: opening the chart while the patient withdrew CARE_TEAM_READ in the portal is flagged (true), never refused; null = unknown. */
+const PORTAL_KEY="openedAgainstPortalChoice";
+const validPortal=b=>b[PORTAL_KEY]===true||b[PORTAL_KEY]===false||b[PORTAL_KEY]===null;
+const validSummary=(b,encounter)=>(keys(b,SUMMARY_KEYS)||keys(b,[...SUMMARY_KEYS,...ADT_KEYS])&&validAdt(b)||
+ keys(b,[...SUMMARY_KEYS,...ADT_KEYS,PORTAL_KEY])&&validAdt(b)&&validPortal(b))&&
  b.encounterId===encounter&&validNumber(b.revision)&&(b.revision>0||b.stage==="PLANNED")&&
  typeof b.stage==="string"&&/^[A-Z_]{2,40}$/.test(b.stage)&&typeof b.onLeave==="boolean"&&
  validNumber(b.notes)&&validNumber(b.observations)&&sha256.test(b.auditHead);
@@ -58,7 +62,8 @@ const measurementSourceTypes=new Set(["DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_
 const interpretations=new Set(["UNAVAILABLE","NOT_EVALUATED","NO_CRITICAL_LIMIT_BREACHED","CRITICAL_LOW","CRITICAL_HIGH"]);
 const validMeasurement=(x,withLineage)=>interpretations.has(x?.interpretation)&&keys(x,withLineage?
  ["id","code","value","unit","measuredAt","status","replaces","sourceType","verifier","device","interpretation"]:
- ["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation"])&&
+ ("author" in Object(x)?["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation","author"]:["id","code","value","unit","measuredAt","status","replaces","sourceType","interpretation"]))&&
+ (withLineage||!("author" in Object(x))||x.author===null||validUuid(x.author))&&
  validUuid(x.id)&&validText(x.code,128,false)&&validText(x.value,256,false)&&
  validText(x.unit,64,false)&&validTime(x.measuredAt)&&measurementStatuses.has(x.status)&&
  (x.replaces===null||validUuid(x.replaces))&&measurementSourceTypes.has(x.sourceType)&&

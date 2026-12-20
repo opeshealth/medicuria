@@ -1,0 +1,668 @@
+[
+ {
+  "id": "11-001",
+  "kind": "page",
+  "drawn": "My work",
+  "screen": "apps/web/components/hr/pay/Home.tsx",
+  "status": "built",
+  "backend": "GET runs, adjustments, payments",
+  "note": ""
+ },
+ {
+  "id": "11-002",
+  "kind": "page",
+  "drawn": "Monthly payroll",
+  "screen": "apps/web/components/hr/pay/Runs.tsx",
+  "status": "built",
+  "backend": "periods, runs, submit/decision/reversal/export/payments/reconcile",
+  "note": ""
+ },
+ {
+  "id": "11-003",
+  "kind": "page",
+  "drawn": "Approvals",
+  "screen": "apps/web/components/hr/pay/PayApprovals.tsx",
+  "status": "built",
+  "backend": "adjustments, runs, account changes decisions",
+  "note": ""
+ },
+ {
+  "id": "11-004",
+  "kind": "page",
+  "drawn": "Staff pay files",
+  "screen": "apps/web/components/hr/pay/Staff.tsx",
+  "status": "built",
+  "backend": "staff, payment-methods, grade-assignments",
+  "note": ""
+ },
+ {
+  "id": "11-005",
+  "kind": "page",
+  "drawn": "Salary structures",
+  "screen": "apps/web/components/hr/pay/Registers.tsx (structures) + PayRegistersLive.tsx",
+  "status": "built",
+  "backend": "pay-grades V522, grade-assignments V737",
+  "note": ""
+ },
+ {
+  "id": "11-006",
+  "kind": "page",
+  "drawn": "Allowances",
+  "screen": "apps/web/components/hr/pay/Registers.tsx (allowances)",
+  "status": "built",
+  "backend": "allowance-types V761 + adjustments ALLOWANCE",
+  "note": ""
+ },
+ {
+  "id": "11-007",
+  "kind": "page",
+  "drawn": "Overtime",
+  "screen": "apps/web/components/hr/pay/Registers.tsx (overtime)",
+  "status": "built",
+  "backend": "overtime-rates V761 + GET overtime",
+  "note": ""
+ },
+ {
+  "id": "11-008",
+  "kind": "page",
+  "drawn": "Changes this month",
+  "screen": "apps/web/components/hr/pay/Changes.tsx",
+  "status": "built",
+  "backend": "adjustments",
+  "note": ""
+ },
+ {
+  "id": "11-009",
+  "kind": "page",
+  "drawn": "Advances and court",
+  "screen": "apps/web/components/hr/pay/Registers.tsx (advances)",
+  "status": "built",
+  "backend": "advances V525/V526",
+  "note": ""
+ },
+ {
+  "id": "11-010",
+  "kind": "page",
+  "drawn": "Statutory deductions",
+  "screen": "apps/web/components/hr/pay/Deductions.tsx",
+  "status": "built",
+  "backend": "rule-sets",
+  "note": ""
+ },
+ {
+  "id": "11-011",
+  "kind": "page",
+  "drawn": "Payment files",
+  "screen": "apps/web/components/hr/pay/Payments.tsx",
+  "status": "built",
+  "backend": "runs/{id}/payments, confirmation, bank-layouts",
+  "note": ""
+ },
+ {
+  "id": "11-012",
+  "kind": "page",
+  "drawn": "Account changes",
+  "screen": "apps/web/components/hr/pay/Changes.tsx (accounts)",
+  "status": "built",
+  "backend": "payment-account-changes",
+  "note": ""
+ },
+ {
+  "id": "11-013",
+  "kind": "page",
+  "drawn": "Payslips",
+  "screen": "apps/web/components/hr/pay/Misc.tsx Payslips",
+  "status": "built",
+  "backend": "runs lines, me/payslips",
+  "note": ""
+ },
+ {
+  "id": "11-014",
+  "kind": "page",
+  "drawn": "Declarations and entries",
+  "screen": "apps/web/components/hr/pay/Misc.tsx Declarations",
+  "status": "built",
+  "backend": "declarations V761 (CNPS/tax amount + second-person filing); CNPS/tax/journal printouts still off",
+  "note": "declarations V761 (one step by default; setting declaration_filing_two_person); CNPS/DIPE returns and journal printouts from runs/{id}/declaration-return and /journal"
+ },
+ {
+  "id": "11-015",
+  "kind": "page",
+  "drawn": "Reports",
+  "screen": "apps/web/components/hr/pay/Misc.tsx Reports",
+  "status": "built",
+  "backend": "payroll-reports/summary + runs",
+  "note": ""
+ },
+ {
+  "id": "11-016",
+  "kind": "page",
+  "drawn": "Settings",
+  "screen": "apps/web/components/hr/pay/Misc.tsx PaySettings",
+  "status": "built",
+  "backend": "facility-settings: pay day, cut-off, 13th month read; other drawn rows are not registered settings",
+  "note": "every drawn row is an M24 facility setting (payroll-printouts.json); time zone shown from facility config"
+ },
+ {
+  "id": "11-017",
+  "kind": "page",
+  "drawn": "Pay questions",
+  "screen": "apps/web/components/hr/pay/Registers.tsx (questions)",
+  "status": "built",
+  "backend": "pay-questions V529",
+  "note": ""
+ },
+ {
+  "id": "11-018",
+  "kind": "page",
+  "drawn": "Notifications",
+  "screen": "apps/web/components/hr/pay/Misc.tsx",
+  "status": "built",
+  "backend": "M37 notifications",
+  "note": ""
+ },
+ {
+  "id": "11-019",
+  "kind": "page",
+  "drawn": "Help",
+  "screen": "apps/web/components/hr/pay/Misc.tsx",
+  "status": "built",
+  "backend": "static",
+  "note": ""
+ },
+ {
+  "id": "11-020",
+  "kind": "card",
+  "drawn": "My work › Cost by department",
+  "screen": "apps/web/components/hr/pay/Home.tsx DeptChart",
+  "status": "built",
+  "backend": "payroll-reports/summary",
+  "note": ""
+ },
+ {
+  "id": "11-021",
+  "kind": "card",
+  "drawn": "Reports › Net by department",
+  "screen": "apps/web/components/hr/pay/Catalogue.tsx DeptChart",
+  "status": "built",
+  "backend": "payroll-reports/summary",
+  "note": ""
+ },
+ {
+  "id": "11-022",
+  "kind": "card",
+  "drawn": "Reports › Where the cost goes",
+  "screen": "apps/web/components/hr/pay/Catalogue.tsx MonthChart",
+  "status": "built",
+  "backend": "drawn split base/allowances/overtime/employer charges; built shows gross by month (breakdown codes not aggregated server-side yet)",
+  "note": "payroll-reports/summary costSplit: base, allowances, overtime, employer charges"
+ },
+ {
+  "id": "11-023",
+  "kind": "card",
+  "drawn": "Reports › Payment methods",
+  "screen": "apps/web/components/hr/pay/Catalogue.tsx MethodChart",
+  "status": "built",
+  "backend": "payroll-reports/summary",
+  "note": ""
+ },
+ {
+  "id": "11-024",
+  "kind": "card",
+  "drawn": "Allowances › Allowance types table",
+  "screen": "apps/web/components/hr/pay/Catalogue.tsx CatalogueCard",
+  "status": "built",
+  "backend": "allowance-types",
+  "note": ""
+ },
+ {
+  "id": "11-025",
+  "kind": "card",
+  "drawn": "Overtime › Rates table",
+  "screen": "apps/web/components/hr/pay/Catalogue.tsx CatalogueCard",
+  "status": "built",
+  "backend": "overtime-rates",
+  "note": ""
+ },
+ {
+  "id": "11-026",
+  "kind": "dialog",
+  "drawn": "ACT.runnew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-027",
+  "kind": "dialog",
+  "drawn": "ACT.rundel",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-028",
+  "kind": "dialog",
+  "drawn": "ACT.step",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-029",
+  "kind": "dialog",
+  "drawn": "ACT.recalc",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-030",
+  "kind": "dialog",
+  "drawn": "ACT.reverse",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-031",
+  "kind": "dialog",
+  "drawn": "ACT.payfile",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-032",
+  "kind": "dialog",
+  "drawn": "ACT.confirm",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-033",
+  "kind": "dialog",
+  "drawn": "ACT.fail",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-034",
+  "kind": "dialog",
+  "drawn": "ACT.reconcile",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-035",
+  "kind": "dialog",
+  "drawn": "ACT.ok",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-036",
+  "kind": "dialog",
+  "drawn": "ACT.no",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-037",
+  "kind": "dialog",
+  "drawn": "ACT.back",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-038",
+  "kind": "dialog",
+  "drawn": "ACT.accnew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-039",
+  "kind": "dialog",
+  "drawn": "ACT.adjnew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-040",
+  "kind": "dialog",
+  "drawn": "ACT.alnew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-041",
+  "kind": "dialog",
+  "drawn": "ACT.alend",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": "stop = DEDUCTION correction row in the same month, approved by a second person"
+ },
+ {
+  "id": "11-042",
+  "kind": "dialog",
+  "drawn": "ACT.otnew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-043",
+  "kind": "dialog",
+  "drawn": "ACT.loannew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-044",
+  "kind": "dialog",
+  "drawn": "ACT.loanstop",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-045",
+  "kind": "dialog",
+  "drawn": "ACT.gradenew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-046",
+  "kind": "dialog",
+  "drawn": "ACT.gradechange",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-047",
+  "kind": "dialog",
+  "drawn": "ACT.stepchange",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-048",
+  "kind": "dialog",
+  "drawn": "ACT.typenew",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": "allowance type proposal V761"
+ },
+ {
+  "id": "11-049",
+  "kind": "dialog",
+  "drawn": "ACT.rates",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": "drawn fields mapped onto the rule-set document (ratesDoc.ts); single OVERTIME component OT1, other overtime rates in overtime-rates register"
+ },
+ {
+  "id": "11-050",
+  "kind": "dialog",
+  "drawn": "ACT.filed",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": "one person, one step by default; two-person is the setting declaration_filing_two_person, stamped and enforced in PostgreSQL"
+ },
+ {
+  "id": "11-051",
+  "kind": "dialog",
+  "drawn": "ACT.final",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-052",
+  "kind": "dialog",
+  "drawn": "ACT.pok",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-053",
+  "kind": "dialog",
+  "drawn": "ACT.answer",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-054",
+  "kind": "dialog",
+  "drawn": "ACT.ask",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-055",
+  "kind": "dialog",
+  "drawn": "ACT.find",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-056",
+  "kind": "dialog",
+  "drawn": "ACT.r_new",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-057",
+  "kind": "dialog",
+  "drawn": "ACT.r_do",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-058",
+  "kind": "dialog",
+  "drawn": "ACT.r_edit",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "partial",
+  "backend": null,
+  "note": "records are never edited; correction is a new row (by design) | 2026-12-19 round 3: unchanged by design (no edit of pay records; print/export client-side). CNPS and CAC rates are now governed facility settings with no shipped value; unset rates print \"to be set by the hospital\"."
+ },
+ {
+  "id": "11-059",
+  "kind": "dialog",
+  "drawn": "ACT.r_attach",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "built",
+  "backend": "V1500 GET/POST /api/v1/hr/pay-attachments/{register}/{ref}, GET .../{id}/file",
+  "note": "add-only; advances, part-month, settlements, pay questions; components/hr/pay/Attachments.tsx"
+ },
+ {
+  "id": "11-060",
+  "kind": "dialog",
+  "drawn": "ACT.r_tool",
+  "screen": "apps/web/components/hr/pay/",
+  "status": "partial",
+  "backend": null,
+  "note": "export/print client-side | 2026-12-19 round 3: unchanged by design (no edit of pay records; print/export client-side). CNPS and CAC rates are now governed facility settings with no shipped value; unset rates print \"to be set by the hospital\"."
+ },
+ {
+  "id": "11-061",
+  "kind": "printout",
+  "drawn": "doc:slip",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-062",
+  "kind": "printout",
+  "drawn": "doc:pay",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-063",
+  "kind": "printout",
+  "drawn": "doc:register",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-064",
+  "kind": "printout",
+  "drawn": "doc:summary",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-065",
+  "kind": "printout",
+  "drawn": "doc:year",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-066",
+  "kind": "printout",
+  "drawn": "doc:list",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-067",
+  "kind": "printout",
+  "drawn": "doc:rq",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-068",
+  "kind": "printout",
+  "drawn": "doc:reg",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": ""
+ },
+ {
+  "id": "11-069",
+  "kind": "printout",
+  "drawn": "doc:grid",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "pay-grades → printouts.ts gridDoc"
+ },
+ {
+  "id": "11-070",
+  "kind": "printout",
+  "drawn": "doc:loans",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "advances → loansDoc"
+ },
+ {
+  "id": "11-071",
+  "kind": "printout",
+  "drawn": "doc:cnps",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "declaration-return kind=CNPS"
+ },
+ {
+  "id": "11-072",
+  "kind": "printout",
+  "drawn": "doc:tax",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "declaration-return kind=TAX (DIPE)"
+ },
+ {
+  "id": "11-073",
+  "kind": "printout",
+  "drawn": "doc:journal",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "runs/{id}/journal, SYSCOHADA accounts as settings"
+ },
+ {
+  "id": "11-074",
+  "kind": "printout",
+  "drawn": "doc:cert",
+  "screen": "apps/web/components/hr/pay/docs.ts",
+  "status": "built",
+  "backend": null,
+  "note": "certDoc from staff file lines and me/payslips"
+ }
+]

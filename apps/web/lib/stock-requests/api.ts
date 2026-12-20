@@ -22,7 +22,8 @@ export type RefusalCode="cancel_after_picking_denied"|"idempotency_collision"|"i
 export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[]};
 export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:string|null;stockClass:string;available:number};
 export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
- requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number};
+ requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number;
+ /** Stock classes of the lines (Category filter); older servers omit it. */ stockClasses?:string[]};
 export type StockRequestLine={lineNo:number;stockItemId:string;sku:string;title:string;unit:string|null;quantityRequested:number;
  quantityApproved:number|null;quantityPicked:number;quantityIssued:number;quantityReceived:number;approvalNote:string|null;
  /** Stock office callers only; null for department callers. */
@@ -59,6 +60,11 @@ export const newCommandId=()=>crypto.randomUUID();
 
 // ---------- reads ----------
 export const getRequestUnits=()=>call<RequestUnit[]>(BASE+"request-units");
+/** New request helpers of one department (round 3): cupboard per item from par levels, and active kits (stores classes only). */
+export type HelperItem={stockItemId:string;sku:string;title:string;unit:string|null;available:number};
+export type UnitHelpers={unitCode:string;cupboard:(HelperItem&{parQuantity:number;cupboardQuantity:number;belowPar:number})[];
+ kits:{kitId:string;nameEn:string;nameFr:string;lines:(HelperItem&{quantity:number})[]}[]};
+export const getUnitHelpers=(unitCode:string)=>call<UnitHelpers>(BASE+"request-units/"+encodeURIComponent(unitCode)+"/helpers");
 export const getCatalogue=(q?:string)=>call<CatalogueEntry[]>(BASE+"request-catalogue"+query({q:q?.trim().slice(0,80),limit:LIST_LIMIT}));
 export const listRequests=(o:{scope:"mine"|"queue";unit?:string|null;status?:RequestStatus|null;q?:string|null})=>
  call<StockRequestSummary[]>(BASE+"requests"+query({scope:o.scope,unit:o.unit,status:o.status,q:o.q?.trim().slice(0,80),limit:LIST_LIMIT}));

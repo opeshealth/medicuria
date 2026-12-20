@@ -1,0 +1,57 @@
+# Release deploy from prebuilt images
+
+A release is one git commit. CI publishes one image per service as `ghcr.io/opeshealth/medicuria-<image>:<full sha>`
+(list: `registers/published-images.json`, written by the release workflow). Demo, live and every hospital **pull** those
+images; nothing is compiled on the server. Expected time: 5–10 minutes (pull 1–4, backup 1–2, migrations under 1, swaps about
+30–60 s per changed service).
+
+Files:
+- `deploy/synthetic/compose.images.yaml` — overlay: every built service uses the published image (`build:` removed,
+  `pull_policy: always`), plus the one-shot `migrator` service (profile `release`). The failover nodes (`pg-ha`) stay local.
+- `deploy/release/deploy.sh <sha> [--target demo|live] [--baseline-ledger]`
+- `deploy/release/rollback.sh --target demo|live [--state <file>]`
+
+## Demo (owner PC, Git Bash)
+
+```bash
+cd /d/Medicuria && git pull --ff-only
+bash deploy/release/deploy.sh "$(git rev-parse HEAD)" --target demo
+```
+
+The script sets the AGENTS.md section 7 environment itself. Backups go to `D:/MedicuriaBackups`.
+
+## Live (Contabo)
+
+```bash
+cd /opt/medicuria/releases/<sha>   # a checkout (or git archive) of exactly <sha>: compose files, init scripts, migrations
+bash deploy/release/deploy.sh <sha> --target live
+```
+
+Reads `/opt/medicuria/live.env`; compose files `compose.yaml compose.e2e.yaml compose.live.yaml compose.staff-signin.yaml
+compose.identity.yaml compose.images.yaml`; backups to `/opt/medicuria/backups`. Set `MEDICURIA_COMPOSE_PROJECT` if the live
+project is not `medicuria-synthetic`. Point `current` at the release folder after success, as before.
+If the GHCR packages are private, the server needs `docker login ghcr.io` once with a read-only token (never stored in the repo).
+
+## What it does, in order
+1. Preflight: checkout is at `<sha>` with no local changes under `deploy/`; compose renders; every image exists (`docker manifest inspect`); ≥10 GB free (`MEDICURIA_DEPLOY_MIN_FREE_GB`). Records the image of every running service in `release-previous-<stamp>.env`.
+2. Backup: `pg_dumpall` (gzipped) and a tar of the secrets volume, `pre-release-<stamp>-<sha12>*` in the backup dir. Files are mode 600 — they hold keys.
+3. `docker compose pull`.
+4. Migrations: the published migrator (`deploy/production/images/migrator/migrate.sh`) per service database, then `identity-init`.
+5. Swaps only services whose image ID changed, one at a time, `--no-build --no-deps --force-recreate`, then `readiness.sh --wait 600 <svc>`.
+6. Refreshes personas (and recreates `oidc-issuer`) only when `init/personas.catalog` or `init/pilot-roles.catalog` changed.
+7. Sign-in page returns 200 (`MEDICURIA_SIGNIN_URL` to override), optional `MEDICURIA_SIGNIN_SMOKE` command, full `readiness.sh`, 0 unhealthy containers.
+8. Any failure after the first swap runs `rollback.sh` (images only). **The database is never rolled back automatically**; the dump path is printed.
+
+## First image-based deploy on an existing stack: `--baseline-ledger`
+Databases created by `db-init.sh` have no migration ledger (`medicuria_migrator.applied`), so the migrator would re-run
+`V001…`. The script refuses until you baseline once: point `MEDICURIA_BASELINE_SERVICES` at the `services/` folder of the
+release that is **running now** (its migrations are already applied), and add `--baseline-ledger`:
+
+```bash
+git -C /d/Medicuria archive <running-sha> services | tar -x -C "$SCRATCH"   # scratch dir, removed afterwards
+MEDICURIA_BASELINE_SERVICES="$SCRATCH/services" bash deploy/release/deploy.sh <new-sha> --target demo --baseline-ledger
+```
+
+Only do this when you are sure the running release's migrations were all applied (live migrations were applied by hand with psql).
+
+Never run `docker compose down -v`. Rollback by hand: `bash deploy/release/rollback.sh --target live`.

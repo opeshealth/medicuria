@@ -33,6 +33,10 @@ medicuria:
     issuer: ${MEDICURIA_OPS_OIDC_ISSUER}
     audience: ${MEDICURIA_OPS_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_OPS_DB_RUNTIME_ROLE:medicuria_operations_runtime}
+    # Document store (V1140): the mounted backup drive or network backup share chosen at installation. No default path: empty means
+    # uploads and downloads answer 503 document_store_not_configured.
+    document-store:
+      root: ${MEDICURIA_DOCUMENT_STORE_ROOT:}
     # M37 escalation sweep (NotificationSweepWorker): on unless MEDICURIA_OPS_M37_SWEEP_ENABLED=false. The relaxed name of this property would be
     # MEDICURIA_OPS_M37SWEEP_ENABLED, so the documented variable is bound here explicitly.
     m37-sweep:

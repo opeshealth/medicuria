@@ -186,6 +186,9 @@ class IntegrationPgTest{
   assertEquals("independent_checker_required",assertThrows(Problem.class,()->
    store.reviewReplay(actor(CREATOR,"m35:replay_review"),key(),replay,
     new Decision(1,true))).code);
+  // The database refuses it too, even for a write that skips the Java check.
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE medicuria_integration.replay_requests SET reviewed_by=requested_by,reviewed_at=clock_timestamp() WHERE id=?",replay));
   var review=store.reviewReplay(actor(CHECKER,"m35:replay_review"),key(),replay,
     new Decision(1,true));
   assertEquals(Boolean.FALSE,body(review).get("dispatched"));

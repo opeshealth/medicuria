@@ -59,5 +59,7 @@ export type Connector={
  one?:(key:string)=>Promise<RegRow|null>;
  /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */
  classic?:string;
+ /** "Correct details" on a record: an append-only correction with the reason (input.why); absent = not connected. */
+ correct?:ActFn;
 };
 export type Connectors=Record<string,Connector>;

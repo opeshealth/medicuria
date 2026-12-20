@@ -520,6 +520,12 @@ public class BillingPrintService {
     if(net!=0){Map<String,Object> rl=new LinkedHashMap<>(Map.of("code","RESULT","name","Net income for the period","amountMinor",net));passif.add(rl);pas+=net;}
     s.put("assets",assets);s.put("liabilitiesAndEquity",passif);s.put("revenues",revenues);s.put("expenses",expenses);
     s.put("totalActifMinor",act);s.put("totalPassifMinor",pas);s.put("totalRevenueMinor",rev);s.put("totalExpenseMinor",exp);s.put("netIncomeMinor",net);
+    // The official SYSCOHADA line structure from the hospital's mapping (M19 settings), printed with the account detail.
+    Map<String,Long> debitBalance=new HashMap<>();
+    for(Map<String,Object> r:rows)debitBalance.merge(String.valueOf(r.get("account_code")),((Number)r.get("debit_minor")).longValue()-((Number)r.get("credit_minor")).longValue(),Long::sum);
+    s.put("syscohada","bilan".equals(v)
+     ?SyscohadaStatements.balanceSheet(SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_balance_sheet_lines")),debitBalance,net)
+     :SyscohadaStatements.incomeStatement(SyscohadaStatements.lines(org.medicuria.operations.FacilitySettings.valueOrDefault(core.jdbc,a.cell(),a.facility(),"M19","syscohada_income_statement_lines")),debitBalance));
     if(!rows.isEmpty()){s.put("currency",rows.getFirst().get("currency"));s.put("minorDigits",digits(a,rows.getFirst().get("currency").toString()));}
    }
    UUID snapId=UUID.nameUUIDFromBytes(("ledger|"+a.facility()+"|"+v+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -1311,6 +1317,16 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table></section>");
     }
     case "DOC-M19-27","DOC-M19-28","DOC-M19-29"->{
+     // Official SYSCOHADA lines (line reference, French and English wording, amount), then the account detail.
+     if(s.get("syscohada") instanceof Map<?,?> sy){
+      for(String side:new String[]{"left","right"}){
+       h.append("<section><h2>").append("DOC-M19-28".equals(code)?("left".equals(side)?"Actif · Assets":"Passif · Equity and debts"):("left".equals(side)?"Produits · Income":"Charges · Charges")).append("</h2><table><thead><tr><th>Réf.</th><th>")
+        .append(l.apply("desc")).append("</th><th>").append(l.apply("amount")).append("</th></tr></thead><tbody>");
+       for(Map<String,Object> r:rows(sy.get(side)))
+        h.append("<tr><td>").append(esc(r.get("ref"))).append("</td><td>").append(esc(r.get("labelFr"))).append(" · ").append(esc(r.get("labelEn"))).append("</td><td>").append(esc(money(r.get("amountMinor"),dg,cur))).append("</td></tr>");
+       h.append("</tbody></table></section>");
+      }
+     }
      h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>Cur.</th>");
      for(String k:new String[]{"accountCode","desc","accountType","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
      h.append("</tr></thead><tbody>");

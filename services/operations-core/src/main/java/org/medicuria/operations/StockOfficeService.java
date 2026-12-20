@@ -139,7 +139,7 @@ public final class StockOfficeService {
   a.require("m22:read"); bounded(limit);
   String lotCode = lot == null || lot.isBlank() ? null : code(lot);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT * FROM (SELECT m.movement_id::text AS \"movementId\",m.occurred_at::text AS \"occurredAt\","
+    "SELECT * FROM (SELECT m.movement_id::text AS \"movementId\",m.occurred_at::text AS \"occurredAt\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,m.lot_code AS lot,m.bin_code AS bin,m.movement,m.quantity,"
     + "m.direction,m.reference_code AS \"referenceCode\",m.actor_id::text AS actor,m.unit_cost_minor AS \"unitCostMinor\","
     + "m.cost_centre AS \"costCentre\","
@@ -155,7 +155,7 @@ public final class StockOfficeService {
  public List<Map<String, Object>> batchReconciliation(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
     + "b.bin_code AS bin,b.on_hand AS \"onShelf\",b.reserved,b.held,"
     + "COALESCE((SELECT sum(" + SIGNED.replace("m.movement", "m.movement") + ") FROM medicuria_operations.stock_movements m"
     + " WHERE m.cell_id=b.cell_id AND m.facility_id=b.facility_id AND m.item_id=b.item_id AND m.lot_code=b.lot_code AND m.bin_code=b.bin_code),0) AS \"ledgerNet\","
@@ -167,11 +167,21 @@ public final class StockOfficeService {
     + " WHERE b.cell_id=? AND b.facility_id=? ORDER BY l.expiry_date NULLS LAST,b.lot_code LIMIT ?",
     a.cell(), a.facility(), limit));
  }
+ /** Which store each bin belongs to: the latest "Add bin" form (V900 stock_office_forms, kind BIN: subject = store, fields.b = bin).
+  *  Read by the drawn Store filters (round 3, 2026-12-19). */
+ public List<Map<String, Object>> binStores(OperationWorkflow.Actor a) {
+  a.require("m22:read");
+  return store.scoped(a, () -> jdbc.queryForList(
+    "SELECT DISTINCT ON (upper(f.fields->>'b')) upper(f.fields->>'b') AS bin,f.subject_ref AS store"
+    + " FROM medicuria_operations.stock_office_forms f WHERE f.cell_id=? AND f.facility_id=? AND f.form_kind='BIN'"
+    + " AND f.subject_ref IS NOT NULL AND f.fields->>'b' IS NOT NULL ORDER BY upper(f.fields->>'b'),f.recorded_at DESC LIMIT 2000",
+    a.cell(), a.facility()));
+ }
  /** Bin-to-bin transfers, newest first. */
  public List<Map<String, Object>> transfers(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT t.transfer_id::text AS \"transferId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
+    "SELECT t.transfer_id::text AS \"transferId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
     + "t.from_bin AS \"fromBin\",t.to_bin AS \"toBin\",t.quantity,t.reference_code AS \"referenceCode\","
     + "t.state,t.dispatched_by::text AS \"dispatchedBy\",t.dispatched_at::text AS \"dispatchedAt\","
     + "t.received_by::text AS \"receivedBy\",t.received_at::text AS \"receivedAt\","
@@ -184,7 +194,7 @@ public final class StockOfficeService {
  public List<Map<String, Object>> heldBatches(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.item_id::text AS \"itemId\",b.lot_code AS lot,"
+    "SELECT i.fields->>'sku' AS sku,i.fields->>'title' AS title,COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",b.item_id::text AS \"itemId\",b.lot_code AS lot,"
     + "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,"
     + "EXISTS(SELECT 1 FROM medicuria_operations.stock_recall_holds rh JOIN medicuria_operations.stock_recalls r"
     + " ON r.recall_id=rh.recall_id AND r.status='OPEN' WHERE rh.item_id=b.item_id AND rh.lot_code=b.lot_code AND rh.bin_code=b.bin_code) AS recalled,"
@@ -350,7 +360,9 @@ public final class StockOfficeService {
   });
  }
  private Map<String, Object> parView(OperationWorkflow.Actor a, String unit, UUID itemId) {
-  return jdbc.queryForMap("SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\","
+  return jdbc.queryForMap("SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
+    + "(SELECT string_agg(DISTINCT b.bin_code,',') FROM medicuria_operations.stock_balances b WHERE b.cell_id=p.cell_id AND b.facility_id=p.facility_id"
+    + " AND b.item_id=p.item_id AND b.on_hand>0) AS bins,"
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.par_quantity AS \"parQuantity\",p.cupboard_quantity AS \"cupboardQuantity\","
     + "GREATEST(p.par_quantity-p.cupboard_quantity,0) AS \"toTopUp\",p.topup_day AS \"topupDay\",p.active,p.updated_at::text AS \"updatedAt\""
     + " FROM medicuria_operations.stock_par_levels p JOIN medicuria_operations.items i"
@@ -360,7 +372,9 @@ public final class StockOfficeService {
  public List<Map<String, Object>> parLevels(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
   return store.scoped(a, () -> jdbc.queryForList(
-    "SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\","
+    "SELECT p.par_id::text AS \"parId\",p.unit_code AS \"unitCode\",p.item_id::text AS \"itemId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\","
+    + "(SELECT string_agg(DISTINCT b.bin_code,',') FROM medicuria_operations.stock_balances b WHERE b.cell_id=p.cell_id AND b.facility_id=p.facility_id"
+    + " AND b.item_id=p.item_id AND b.on_hand>0) AS bins,"
     + "i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.par_quantity AS \"parQuantity\","
     + "p.cupboard_quantity AS \"cupboardQuantity\",GREATEST(p.par_quantity-p.cupboard_quantity,0) AS \"toTopUp\","
     + "p.topup_day AS \"topupDay\",p.active,COALESCE((SELECT sum(b.on_hand-b.reserved-b.held)"
@@ -1143,6 +1157,26 @@ public final class StockOfficeService {
    out.put("balances",jdbc.queryForList("SELECT lot_code AS lot,bin_code AS bin,on_hand AS \"onHand\",reserved,held,"
     +"on_hand-reserved-held AS available,version FROM medicuria_operations.stock_balances "
     +"WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY lot_code,bin_code",a.cell(),a.facility(),itemId));
+   // Item 360 Overview and Price tabs (round 3, 2026-12-19): this item's settings (reorder levels and profile), its batches with
+   // expiry and recorded unit cost (Cost by batch) and its weighted-average cost. Facts from M22 tables only.
+   var settings=jdbc.queryForList("SELECT r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"levelVersion\","
+    +"p.ven_class AS \"venClass\",p.abc_class AS \"abcClass\",p.default_store AS \"defaultStore\",p.default_bin AS \"defaultBin\","
+    +"p.lead_time_days AS \"leadTimeDays\",p.safety_stock AS \"safetyStock\",p.minimum_level AS \"minimumLevel\",p.storage_condition AS \"storageCondition\","
+    +"p.purchase_unit AS \"purchaseUnit\",p.issue_unit AS \"issueUnit\",p.pack_factor AS \"packFactor\","
+    +"c.weighted_avg_minor AS \"weightedAvgMinor\",c.currency AS \"costCurrency\""
+    +" FROM medicuria_operations.items i"
+    +" LEFT JOIN medicuria_operations.stock_reorder_levels r ON r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.item_id=i.id"
+    +" LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
+    +" LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
+    +" WHERE i.cell_id=? AND i.facility_id=? AND i.id=?",a.cell(),a.facility(),itemId);
+   out.put("settings",settings.isEmpty()?Map.of():settings.getFirst());
+   out.put("lots",jdbc.queryForList("SELECT lot_code AS lot,expiry_date::text AS \"expiryDate\",unit_cost_minor AS \"unitCostMinor\",currency"
+    +" FROM medicuria_operations.stock_lots WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY expiry_date NULLS LAST,lot_code LIMIT 200",
+    a.cell(),a.facility(),itemId));
+   // Price tab "Pack prices ordered" (2026-12-19): the M21 order lines of this item through M21's api package, and only for a viewer
+   // who holds the M21 money permission (m21:match), the same rule as the money tabs; anyone else gets no prices, never zeros.
+   if(a.permissions().contains("m21:match"))
+    out.put("orderPrices",org.medicuria.operations.api.ProcurementOrderPrices.forStockItem(jdbc,a.cell(),a.facility(),itemId,50));
    return out;
   });
  }
@@ -1187,8 +1221,14 @@ public final class StockOfficeService {
   });
  }
  /** Signed count report: a second person signs a reviewed count; the counter can never sign. */
- public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,UUID commandId){
+ public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,UUID commandId){return signCount(a,countId,null,null,commandId);}
+ /** Sign-off with the reason drawn on "Approve count" (V900): code from the hospital's adjustment reasons, kept with the signature. */
+ public Map<String,Object> signCount(OperationWorkflow.Actor a,UUID countId,String reasonCode,String reason,UUID commandId){
   a.require("m22:adjust");
+  String rc=reasonCode==null||reasonCode.isBlank()?null:reasonCode.strip();
+  if(rc!=null&&!rc.matches("[A-Z0-9_]{1,40}"))throw new WorkflowViolation("invalid_count_signoff");
+  String rs=reason==null||reason.isBlank()?null:reason.strip();
+  if(rs!=null&&(rs.length()>2000||rs.chars().anyMatch(ch->ch<32&&ch!='\n')))throw new WorkflowViolation("invalid_count_signoff");
   if(countId==null||commandId==null)throw new WorkflowViolation("invalid_count_signoff");
   return store.scoped(a,()->{
    var rows=jdbc.queryForList("SELECT state,requested_by,signed_by FROM medicuria_operations.stock_counts "
@@ -1201,8 +1241,8 @@ public final class StockOfficeService {
    }
    if(!"REVIEWED".equals(c.get("state")))throw new WorkflowViolation("count_review_required");
    if(a.actor().equals(c.get("requested_by")))throw new WorkflowViolation("maker_checker_denied");
-   jdbc.update("UPDATE medicuria_operations.stock_counts SET signed_by=?,signed_at=clock_timestamp() WHERE count_id=?",
-    a.actor(),countId);
+   jdbc.update("UPDATE medicuria_operations.stock_counts SET signed_by=?,signed_at=clock_timestamp(),sign_reason_code=?,sign_reason=? WHERE count_id=?",
+    a.actor(),rc,rs,countId);
    audit(a,"M22",null,"COUNT_SIGNED",commandId,"count-sign|"+countId);
    return countSignView(countId);
   });
@@ -1427,7 +1467,7 @@ public final class StockOfficeService {
      doc.put("recall",recallView(id));
     }
     case "TRANSFER_NOTE"->doc.put("lines",jdbc.queryForList(
-     "SELECT t.transfer_id::text AS \"transferId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
+     "SELECT t.transfer_id::text AS \"transferId\",COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES') AS \"stockClass\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,t.lot_code AS lot,"
      +"t.from_bin AS \"fromBin\",t.to_bin AS \"toBin\",t.quantity,t.reference_code AS \"referenceCode\",t.state,"
      +"t.transferred_at::text AS \"transferredAt\",t.dispatched_by::text AS \"dispatchedBy\",t.received_by::text AS \"receivedBy\" "
      +"FROM medicuria_operations.stock_transfers t JOIN medicuria_operations.items i "

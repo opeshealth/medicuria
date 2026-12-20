@@ -68,7 +68,7 @@ class StatisticsPgIntegrationTest {
   return o;
  }
  UUID releaseRequested(UUID o,String q){
-  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,A,q,UNIT,LOC,null)),"dispenseId");
+  UUID d=id(dispense.reserve(pharm,k(),new DispenseService.Reserve(o,A,q,UNIT,LOC,null,"LOW_STOCK")),"dispenseId");
   dispense.requestRelease(pharm,k(),d);
   return d;
  }

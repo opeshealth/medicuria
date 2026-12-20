@@ -13,8 +13,11 @@ import org.medicuria.operations.domain.OperationWorkflow.Actor;
 @RestController
 @RequestMapping("/api/v1/operations/governance")
 public final class DirectorGovernanceApi {
- private final WorkforceAdmission admission;private final DirectorGovernance service;
- public DirectorGovernanceApi(WorkforceAdmission admission,DirectorGovernance service){this.admission=admission;this.service=service;}
+ private final WorkforceAdmission admission;private final DirectorGovernance service;private final AdminRecordStore records;private final org.medicuria.operations.api.MoneyFigures money;
+ public DirectorGovernanceApi(WorkforceAdmission admission,DirectorGovernance service,AdminRecordStore records,org.medicuria.operations.api.MoneyFigures money){this.admission=admission;this.service=service;this.records=records;this.money=money;}
+ /** The director's record pages that carry Attachments (drawing 12): stored in the V1240 attachment store under these register codes only. */
+ private static final Set<String> REGISTERS=Set.of("director-approvals","director-supplies","director-incidents","director-reports","director-account");
+ private static String register(String r){if(!REGISTERS.contains(r))throw new org.medicuria.operations.domain.WorkflowViolation("not_found");return r;}
  private Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  private static <T> ResponseEntity<T> ok(T body){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);}
 
@@ -28,4 +31,32 @@ public final class DirectorGovernanceApi {
 
  @GetMapping("/budgets") public ResponseEntity<Map<String,Object>> budgets(@RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@AuthenticationPrincipal Jwt jwt){return ok(service.budgets(actor(jwt),from,to));}
  @PostMapping("/budgets") public ResponseEntity<Map<String,Object>> setBudget(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.setBudget(actor(jwt),body));}
+
+ @GetMapping("/announcements") public ResponseEntity<Map<String,Object>> announcements(@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.announcements(actor(jwt),limit));}
+ @PostMapping("/announcements") public ResponseEntity<Map<String,Object>> announce(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.announce(actor(jwt),body));}
+
+ @GetMapping("/delegations") public ResponseEntity<Map<String,Object>> delegations(@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.delegations(actor(jwt),limit));}
+ @PostMapping("/delegations") public ResponseEntity<Map<String,Object>> delegate(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.delegate(actor(jwt),body));}
+ @PostMapping("/delegations/{id}/end") public ResponseEntity<Map<String,Object>> endDelegation(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.endDelegation(actor(jwt),id,body));}
+
+ @GetMapping("/account-entries") public ResponseEntity<Map<String,Object>> entries(@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.accountEntries(actor(jwt),limit));}
+ @PostMapping("/account-entries") public ResponseEntity<Map<String,Object>> record(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordEntry(actor(jwt),body));}
+ @PostMapping("/account-entries/{id}/confirm") public ResponseEntity<Map<String,Object>> confirm(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.confirmEntry(actor(jwt),id,body));}
+
+ @GetMapping("/records/{register}/{ref}") public ResponseEntity<AdminRecordStore.Trail> trail(@PathVariable String register,@PathVariable String ref,@AuthenticationPrincipal Jwt jwt){return ok(records.trail(actor(jwt),register(register),ref,"gov:read"));}
+ @PostMapping("/records/{register}/{ref}/attachments") public ResponseEntity<AdminRecordStore.AttachmentView> attach(@PathVariable String register,@PathVariable String ref,@RequestBody AdminRecordStore.NewAttachment body,@AuthenticationPrincipal Jwt jwt){return ok(records.attach(actor(jwt),register(register),ref,body,"gov:actions_manage"));}
+ @GetMapping("/records/{register}/{ref}/attachments/{attachment}") public ResponseEntity<byte[]> file(@PathVariable String register,@PathVariable String ref,@PathVariable UUID attachment,@AuthenticationPrincipal Jwt jwt){
+  var f=records.file(actor(jwt),register(register),ref,attachment,"gov:read");
+  return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+   .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(f.fileName()).build().toString())
+   .header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(f.content());
+ }
+ @GetMapping("/money-summary") public ResponseEntity<Map<String,Object>> money(@RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@AuthenticationPrincipal Jwt jwt){return ok(Map.of("items",money.summary(actor(jwt),from,to)));}
+
+ @GetMapping("/reports") public ResponseEntity<Map<String,Object>> reports(@RequestParam(required=false)String state,@RequestParam(required=false)Integer limit,@AuthenticationPrincipal Jwt jwt){return ok(service.reports(actor(jwt),state,limit));}
+ @PostMapping("/reports") public ResponseEntity<Map<String,Object>> recordReport(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.recordReport(actor(jwt),body));}
+ @PostMapping("/reports/{id}/{step:approve|refuse|sent}") public ResponseEntity<Map<String,Object>> reportStep(@PathVariable UUID id,@PathVariable String step,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.reportStep(actor(jwt),id,step,body));}
+
+ @PostMapping("/info-requests") public ResponseEntity<Map<String,Object>> askInfo(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.requestInfo(actor(jwt),body));}
+ @GetMapping("/actions/for") public ResponseEntity<Map<String,Object>> actionsFor(@RequestParam String subjectRef,@AuthenticationPrincipal Jwt jwt){return ok(service.actionsFor(actor(jwt),subjectRef));}
 }

@@ -84,6 +84,12 @@ const words=(v:unknown)=>Array.isArray(v)?v.map(s).filter(Boolean):[];
 function useLabTestPrices():Map<string,string>|null|"refused"{
  const [v,setV]=useState<Map<string,string>|null|"refused">(null);
  useEffect(()=>{let live=true;void (async()=>{
+  const fmt=(minor:number,cur:string)=>{let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:cur}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
+   return (minor/10**dp).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp})+" "+cur;};
+  // First the laboratory's own price read (GET lab-test-prices: LAB_TEST prices only, open to lab:read); then the full billing configuration.
+  const own=await billingCall<Row[]>("GET","lab-test-prices");
+  if(!live)return;
+  if(own.ok&&Array.isArray(own.data)){const out=new Map<string,string>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency)));}setV(out);return;}
   const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}

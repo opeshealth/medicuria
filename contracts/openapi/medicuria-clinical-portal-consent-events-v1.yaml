@@ -1,0 +1,44 @@
+openapi: 3.1.0
+info:
+  title: Medicuria clinical-core - portal consent events (CARE_TEAM_READ)
+  version: 1.0.0
+  description: |
+    Receive endpoint of the portal outbox relay (portal-core PortalEventRelay, V340). Only m18.consent_choice events are accepted;
+    CARE_TEAM_READ choices are stored append-only (V1140), others are acknowledged as IGNORED. Idempotent on eventId.
+    Implied consent for treatment: an unset choice means allowed; a withdrawal never blocks the chart, it flags and records the opening.
+    The caller is the relay's service principal: an admitted bearer holding portal.consent.feed in the event's facility.
+servers:
+  - url: /
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  schemas:
+    PortalEvent:
+      type: object
+      required: [eventId, cellId, facilityId, eventType, payload, createdAt]
+      properties:
+        eventId: {type: string, format: uuid}
+        cellId: {type: string, format: uuid}
+        facilityId: {type: string, format: uuid}
+        eventType: {type: string, pattern: '^m18\.consent_choice\.'}
+        createdAt: {type: string, format: date-time}
+        payload:
+          type: object
+          required: [subjectRef, consentCode, given]
+          properties:
+            subjectRef: {type: string, format: uuid}
+            consentCode: {type: string, enum: [CARE_TEAM_READ, SMS_MESSAGES, FAMILY_SHARING]}
+            given: {type: boolean}
+paths:
+  /api/v1/clinical/portal-consent-events:
+    post:
+      summary: Record one portal consent choice (CARE_TEAM_READ only)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PortalEvent'}}}}
+      responses:
+        '200': {description: 'RECORDED, DUPLICATE (redelivery) or IGNORED (another consent)', content: {application/json: {schema: {type: object, properties: {eventId: {type: string}, outcome: {type: string, enum: [RECORDED, DUPLICATE, IGNORED]}}}}}}
+        '400': {description: invalid_request}
+        '401': {description: authentication_required}
+        '403': {description: forbidden (no portal.consent.feed, or another facility)}
+        '503': {description: unavailable (the relay retries)}

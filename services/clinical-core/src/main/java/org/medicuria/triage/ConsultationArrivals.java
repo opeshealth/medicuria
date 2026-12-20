@@ -168,6 +168,15 @@ public final class ConsultationArrivals {
   return tx(c->SafetySql.one(c,ARRIVAL+"WHERE a.command_id=? AND a.channel='SELF'",ConsultationArrivals::arrival,command));
  }
  /** The day's arrivals in number order, optionally for one point. Bounded: the caller says when the bound was reached. */
+ /** Arrivals (not cancelled) per service day for the seven days ending on the given day, oldest first; a day with none counts 0. Counts only. */
+ public List<java.util.Map<String,Object>> week(LocalDate lastDay,UUID point){
+  var counts=tx(c->SafetySql.query(c,"SELECT service_day,count(*) FROM consultation_arrivals WHERE service_day BETWEEN ? AND ? AND state<>'CANCELLED' AND (?::uuid IS NULL OR point_id=?::uuid) GROUP BY service_day",
+   r->java.util.Map.entry(r.getObject(1,LocalDate.class),r.getLong(2)),lastDay.minusDays(6),lastDay,point==null?null:point.toString(),point==null?null:point.toString()));
+  var byDay=new java.util.HashMap<LocalDate,Long>();for(var e:counts)byDay.put(e.getKey(),e.getValue());
+  var out=new java.util.ArrayList<java.util.Map<String,Object>>();
+  for(int i=6;i>=0;i--){LocalDate d=lastDay.minusDays(i);out.add(java.util.Map.of("serviceDay",d.toString(),"arrivals",byDay.getOrDefault(d,0L)));}
+  return out;
+ }
  public List<Arrival> day(LocalDate serviceDay,UUID point,int limit){
   return tx(c->SafetySql.query(c,ARRIVAL+"WHERE a.service_day=? AND (?::uuid IS NULL OR a.point_id=?::uuid) ORDER BY a.queue_number LIMIT ?",ConsultationArrivals::arrival,
    serviceDay,point==null?null:point.toString(),point==null?null:point.toString(),limit));
@@ -175,11 +184,22 @@ public final class ConsultationArrivals {
  /** Staff confirm who a self-registered or gate-registered person is: the arrival now names the M01 patient. The desk also records
   *  this visit's type and payment intent (V521; the handler has already closed the codes and the pay-later pairing). */
  public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,String visitType,String paymentIntent,String payLaterReason,Instant now){
+  return identify(a,arrivalId,expected,patient,visitType,paymentIntent,payLaterReason,null,now);
+ }
+ /** As above; a non-null pointId other than the declared one sends the arrival to that active point of the facility (V842). */
+ public int identify(TrustedAccessContext a,UUID arrivalId,int expected,UUID patient,String visitType,String paymentIntent,String payLaterReason,UUID pointId,Instant now){
   return tx(c->{
    var row=SafetySql.one(c,"SELECT state,revision,point_id,service_day,queue_number FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
     r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,LocalDate.class),r.getInt(5)},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
    if((int)row[1]!=expected)throw new ConsultationJdbc.Refused("stale_revision");
    if(!"AWAITING_IDENTITY".equals(row[0]))throw new ConsultationJdbc.Refused("state_conflict");
+   UUID declared=(UUID)row[2];
+   if(pointId!=null&&!pointId.equals(declared)){
+    boolean active=SafetySql.one(c,"SELECT active FROM consultation_points WHERE point_id=? FOR KEY SHARE",r->r.getBoolean(1),pointId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+    if(!active)throw new ConsultationJdbc.Refused("point_inactive");
+    SafetySql.exec(c,"UPDATE consultation_arrivals SET point_id=?,point_changed_from=? WHERE arrival_id=?",pointId,declared,arrivalId);
+    row[2]=pointId;
+   }
    if(SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND service_day=? AND state<>'CANCELLED' AND arrival_id<>?",r->1,patient,row[2],row[3],arrivalId).isPresent())
     throw new ConsultationJdbc.Refused("already_arrived");
    SafetySql.exec(c,"UPDATE consultation_arrivals SET patient_id=?,state='REGISTERED',visit_type=?,payment_intent=?,pay_later_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",patient,visitType,paymentIntent,payLaterReason,a.actorId(),now,arrivalId);

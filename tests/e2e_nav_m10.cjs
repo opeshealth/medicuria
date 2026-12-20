@@ -8,6 +8,7 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const shellControls = require("./helpers/shell-controls.cjs");
 
 const MODULE = "M10";
 const PERSONA = "nurseplanner";
@@ -29,28 +30,23 @@ function record(screen, lang, check, status, detail) {
 async function check(screen, lang, name, fn) {
   try { await fn(); record(screen, lang, name, "PASS"); }
   catch (e) {
-    record(screen, lang, name, "BROKEN", String(e.message).slice(0, 300));
+    record(screen, lang, name, e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN", String(e.message).slice(0, 300));
   }
 }
+class NotVerified extends Error {}
 
 const staffArea = require("./e2e_staff_work_area.cjs");
 const signIn = (page, persona = PERSONA) => staffArea.signIn(page, WEB, persona);
 const API = "/api/nursing/proxy/my-tasks?limit=1";
-const nursingTasks = {
-  en: ["Back to worklist","Care plan","Care tasks","Handover","Plan review"],
-  fr: ["Retour à la liste de travail","Plan de soins","Tâches de soins","Transmission","Revue du plan"]
-};
-function taskControl(page, screen, lang) {
-  const nav = page.getByRole("navigation", {name: lang === "fr" ? "Espace infirmier" : "Nursing workspace", exact: true});
-  return nav.getByRole("button", {name: nursingTasks[lang][mod.screens.findIndex(s => s.id === screen.id)], exact: true});
-}
-async function setShellLang(page, lang) {
-  const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
-  const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
-  const btn = page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first();
-  await btn.click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
-}
+// Since 13 Dec 2026 the nurse (R06) sees the drawn sidebar (role-nav.json drawn.R06): no breadcrumbs, no in-page nursing task bar.
+// Each M10 screen is lit by the drawn item whose ids hold it (Inpatients, Tasks, Handover); the runner checks that item instead.
+const drawnNav = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "apps/web/lib/app-shell/role-nav.json"), "utf8")).drawn.R06;
+const drawnItems = [...drawnNav.sections.flatMap(s => s.items), ...(drawnNav.after || [])];
+const drawnItemFor = screen => drawnItems.find(i => (i.ids || []).includes(screen.id));
+const drawnLink = (page, item, lang) => page.locator("#app-sidebar").getByRole("link", { name: item[lang], exact: true });
+// The drawn item opens its address (href) or the first of its pages this session may open, so a click may land on any of its M10 pages.
+const itemRoutes = item => item.href ? [item.href.split("?")[0]] : mod.screens.filter(s => (item.ids || []).includes(s.id)).map(s => stripHash(s.route));
+const setShellLang = shellControls.setShellLang;
 async function assertRealScreen(page, screen) {
   const real = page.locator(`[data-real-screen-id="${screen.id}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
@@ -64,15 +60,15 @@ async function assertActive(page, screen, lang) {
   if (url.search) throw new Error("unexpected query string on a canonical route");
   if (url.hash) throw new Error("identifier or fragment left in the URL");
   const active = page.locator('#app-sidebar a[aria-current="page"]');
-  await active.first().waitFor({state: "attached"});
+  const item = drawnItemFor(screen);
+  // A screen no drawn nurse item holds (M10-S01 ward nursing worklist) lights no item, as tests/helpers/drawn-module-nav.cjs expects.
+  if (!item) { await page.waitForTimeout(500); const none = await active.count(); if (none !== 0) throw new Error(`${none} active sidebar items; no drawn item holds this screen`); return; }
+  await active.first().waitFor({ state: "attached" });
   const n = await active.count();
   if (n !== 1) throw new Error(`${n} active sidebar items`);
-  if ((await active.getAttribute("href")) !== screen.route) throw new Error("active sidebar item is a different screen");
-  const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil d’Ariane"] [aria-current="page"]');
-  if ((await crumb.count()) !== 1) throw new Error("breadcrumb does not have exactly one current item");
-  const text = (await crumb.textContent() || "").trim();
-  if (text !== screen[lang]) throw new Error(`breadcrumb current item is "${text}", expected "${screen[lang]}"`);
-  if (await taskControl(page, screen, lang).getAttribute("aria-current") !== "page") throw new Error("incorrect current nursing task");
+  const text = ((await active.textContent()) || "").trim();
+  if (text !== item[lang]) throw new Error(`active drawn item is "${text}", expected "${item[lang]}"`);
+  if (await page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').count()) throw new Error("a breadcrumb is shown; the drawing has none");
 }
 
 // Requests go through the page so they use the browser's host mapping and the page's own cookies.
@@ -89,14 +85,17 @@ async function screenCases(ctx, screen, lang) {
   page.on("pageerror", e => errors.push(String(e).slice(0, 160)));
   try {
     await check(screen.id, lang, "sign-in", () => signIn(page));
-    await check(screen.id, lang, "click group>module>screen", async () => {
+    await check(screen.id, lang, "click drawn sidebar item", async () => {
+      const item = drawnItemFor(screen);
+      if (!item) throw new NotVerified("no drawn nurse item holds this screen (role-nav.json drawn.R06); it is reached by address only");
       await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
-      await staffArea.openWorkArea(page, group, mod, lang);
-      if (new URL(page.url()).pathname !== screen.route) await taskControl(page, screen, lang).click();
-      await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 });
-      await assertRealScreen(page, screen);
-      await assertActive(page, screen, lang);
+      await drawnLink(page, item, lang).click();
+      const routes = itemRoutes(item);
+      await page.waitForURL(u => routes.includes(u.pathname), { timeout: 15000 }).catch(() => { throw new Error(`the drawn item "${item[lang]}" did not open one of its pages`); });
+      const landed = mod.screens.find(s => stripHash(s.route) === new URL(page.url()).pathname);
+      if (landed) { await assertRealScreen(page, landed); await assertActive(page, landed, lang); }
+      else if (((await page.locator('#app-sidebar a[aria-current="page"]').textContent()) || "").trim() !== item[lang]) throw new Error("the opened page does not light its drawn item");
     });
     await check(screen.id, lang, "deep link", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
@@ -110,23 +109,28 @@ async function screenCases(ctx, screen, lang) {
       await assertActive(page, screen, lang);
     });
     await check(screen.id, lang, "back/forward", async () => {
-      const other = mod.screens.find(s => s.id !== screen.id);
-      await taskControl(page, other, lang).click();
-      await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 });
+      // Leave through another drawn item, then return with Back and leave again with Forward.
+      const own = drawnItemFor(screen);
+      const other = drawnItems.find(i => i !== own && (i.ids || []).some(id => id.startsWith("M10-")));
+      await drawnLink(page, other, lang).click();
+      const otherRoutes = itemRoutes(other);
+      await page.waitForURL(u => otherRoutes.includes(u.pathname), { timeout: 15000 });
+      const otherPath = new URL(page.url()).pathname;
       // Same-document history: goBack can settle on the router's own replaceState, so wait for the route itself.
       await page.goBack({ waitUntil: "domcontentloaded" });
       await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 }).catch(() => { throw new Error("Back did not return to the screen"); });
       await assertRealScreen(page, screen);
       await page.goForward({ waitUntil: "domcontentloaded" });
-      await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 }).catch(() => { throw new Error("Forward did not return to the next screen"); });
+      await page.waitForURL(u => u.pathname === otherPath, { timeout: 15000 }).catch(() => { throw new Error("Forward did not return to the next page"); });
       await page.goBack({ waitUntil: "domcontentloaded" });
     });
     await check(screen.id, lang, "locale", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
-      const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil d’Ariane"] [aria-current="page"]');
-      const text = ((await crumb.first().textContent()) || "").trim();
-      if (text !== screen[lang]) throw new Error(`shell label "${text}" not in ${lang}`);
+      await assertRealScreen(page, screen);
+      const active = page.locator('#app-sidebar a[aria-current="page"]');
+      const text = ((await active.first().textContent()) || "").trim();
+      if (text !== drawnItemFor(screen)?.[lang]) throw new Error(`shell label "${text}" not in ${lang}`);
       const screenLang = await page.locator(`[data-real-screen-id="${screen.id}"]`).first().getAttribute("lang");
       if (screenLang !== lang) throw new Error("nursing body language differs from the shell");
     });
@@ -147,7 +151,7 @@ async function screenCases(ctx, screen, lang) {
       await page.goto(WEB + screen.route);
       await ctx.clearCookies();
       await page.reload();
-      await page.locator('header a[href="/login"]').waitFor();
+      await shellControls.waitSignedOut(page);
       const response = await pageGet(page, API);
       if (response.status !== 401) throw new Error("signed-out protected read returned " + response.status);
     });
@@ -168,7 +172,7 @@ async function unsignedCase(browser, screen) {
   const page = await ctx.newPage();
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-    await page.locator('header a[href="/login"]').waitFor();
+    await shellControls.waitSignedOut(page);
     if (await page.locator('main[data-real-screen-id] table tbody tr').count()) throw new Error("unsigned visitor sees nursing rows");
     const api = await pageGet(page, API);
     if (api.status !== 401) throw new Error("unsigned nursing read returned " + api.status);
@@ -185,11 +189,12 @@ async function mobileCase(browser, screen) {
     await assertRealScreen(page, screen);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) throw new Error(`horizontal page scroll of ${overflow}px`);
-    await staffArea.mobileMenu(page, group, "en");
-    const other = mod.screens.find(s => s.id !== screen.id);
-    await taskControl(page, other, "en").click();
-    await page.waitForURL(u => u.pathname === other.route);
-    await assertRealScreen(page, other);
+    await shellControls.openPhoneMenu(page);
+    const item = drawnItemFor(screen);
+    if (!item || !(await drawnLink(page, item, "en").isVisible())) throw new Error("the drawn item of this screen is unreachable from the menu at 375px");
+    await drawnLink(page, item, "en").click();
+    const routes = itemRoutes(item);
+    await page.waitForURL(u => routes.includes(u.pathname), { timeout: 15000 });
   });
   await page.screenshot({ path: path.join(OUT, screenEvidenceName(`mobile-${screen.id}.png`)), fullPage: true }).catch(() => {});
   await ctx.close();

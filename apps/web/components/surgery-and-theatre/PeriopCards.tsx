@@ -1,0 +1,174 @@
+"use client";
+/**
+ * Drawn perioperative cards of 13-theatre.html, read from and written to the M14 service (V1076, contracts/openapi/medicuria-m14-periop-v1.json):
+ *  - Readiness tab: "Anaesthesia assessment" (ASA, Airway, Last food, Planned anaesthesia, Blood reserved, Results seen; button "Assess").
+ *  - Operation tab: "Operation record" (Procedure done, Findings, Blood loss (mL), Orders after the operation, Counted at closing).
+ *  - Anaesthesia tab: "Medicine or fluid given" (Dose and route, Given by) and "Chart over time" from the recorded readings.
+ * All records are add-only: "Correct details" writes a new row naming the one it corrects. Each opened form keeps one commandId,
+ * so a retry after a lost reply replays instead of recording twice. The service checks every permission and case state.
+ */
+import {Activity,ClipboardCheck,FileText,PenLine,Syringe} from "lucide-react";
+import {useState} from "react";
+import {facilityInstant,showTime} from "../../lib/facility-profile";
+import {Empty,Table} from "../drawn-work/DrawnWork";
+import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {w13} from "../drawn-work/words13";
+import {useStaffNames} from "../notes/use-staff-names";
+import {cssdError,newCommand,post,useCssd} from "./cssd-data";
+
+type Assessment={assessmentId:string;asaClass:number;emergency:boolean;airway:string;lastFoodAt:string|null;plannedAnaesthesia:string;bloodReserved:boolean;resultsSeen:boolean;correctsId:string|null;recordedBy:string;recordedAt:string};
+type OpNote={noteId:string;procedureDone:string;findings:string;bloodLossMl:number;postOpOrders:string;countedAtClosing:boolean;correctsId:string|null;correctionReason:string|null;recordedBy:string;recordedAt:string;signedBy?:string|null;signedAt?:string|null};
+type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string};
+
+const PLANS:[string,string,string][]=[["GENERAL","General","Générale"],["SPINAL","Spinal","Rachianesthésie"],["EPIDURAL","Epidural","Péridurale"],["REGIONAL_BLOCK","Regional block","Bloc régional"],["LOCAL","Local","Locale"],["SEDATION","Sedation","Sédation"]];
+const ROUTES=["IV","IM","SC","PO","INHALED","EPIDURAL","SPINAL","INFILTRATION","OTHER"];
+const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
+const path=(caseId:string,leaf:string)=>"cases/"+encodeURIComponent(caseId)+"/"+leaf;
+const refusal=(l:L,code:string)=>code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
+ :code.startsWith("invalid_")?pick(l,"Check the values.","Vérifiez les valeurs."):cssdError(l,code);
+/** The latest row that no later row corrects. */
+function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):T|undefined{
+ const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
+ return rows.find(r=>!corrected.has(id(r)));
+}
+
+export function AssessmentCard({caseId,lang}:{caseId:string;lang:L}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<{items:Assessment[]}>(path(caseId,"preop-assessments"));
+ const [form,setForm]=useState<{command:string;corrects?:Assessment}|null>(null);
+ const a=current(list.data?.items??[],r=>r.assessmentId);
+ const plan=(c:string)=>{const p=PLANS.find(x=>x[0]===c);return p?(lang==="fr"?p[2]:p[1]):c;};
+ const fields:FieldSpec[]=[
+  {name:"asa",label:"ASA",type:"select",required:true,options:["1","2","3","4","5","6"].map(x=>[x,"ASA "+x] as [string,string]),value:a?String(a.asaClass):""},
+  {name:"em",label:pick(lang,"Emergency (E)","Urgence (E)"),type:"checkbox",value:a?.emergency?"1":""},
+  {name:"airway",label:w("Airway"),required:true,value:a?.airway},
+  {name:"foodDay",label:w("Last food"),type:"date"},{name:"foodTime",label:w("Last food")+" · "+w("Time"),type:"time"},
+  {name:"plan",label:w("Planned anaesthesia"),type:"select",required:true,options:PLANS.map(p=>[p[0],lang==="fr"?p[2]:p[1]] as [string,string]),value:a?.plannedAnaesthesia},
+  {name:"blood",label:w("Blood reserved"),type:"checkbox",value:a?.bloodReserved?"1":""},
+  {name:"seen",label:w("Results seen"),type:"checkbox",value:a?.resultsSeen?"1":""},
+ ];
+ return <>
+  {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
+   :list.phase!=="ready"?<Empty>{pick(lang,"The assessment could not be read.","L'évaluation n'a pas pu être lue.")}</Empty>
+   :!a?<Empty>{w("Not assessed.")}</Empty>
+   :<Kv rows={[["ASA",String(a.asaClass)+(a.emergency?"E":"")],[w("Airway"),a.airway],[w("Last food"),a.lastFoodAt?showTime(a.lastFoodAt):"—"],[w("Planned anaesthesia"),plan(a.plannedAnaesthesia)],
+     [w("Blood reserved"),yes(lang,a.bloodReserved)],[w("Results seen"),yes(lang,a.resultsSeen)],[pick(lang,"Recorded","Noté"),showTime(a.recordedAt)]]}/>}
+  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:a})}>
+   {a?<PenLine aria-hidden="true"/>:<ClipboardCheck aria-hidden="true"/>}<span>{a?w("Update assessment"):w("Assess")}</span></button></div>
+  {form&&<FormDialog title={w("Anaesthesia assessment")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)} fields={fields}
+   onSubmit={async v=>{
+    // Hospital clock (M29 time zone); a day without a time, or a time without a day, is refused.
+    if(!!v.foodDay!==!!v.foodTime)return w("Check the values.");
+    const food=v.foodDay?facilityInstant(v.foodDay,v.foodTime):null;
+    if(v.foodDay&&!food)return w("Check the values.");
+    const err=await post(path(caseId,"preop-assessments"),{commandId:form.command,asaClass:Number(v.asa),emergency:v.em==="1",airway:v.airway,lastFoodAt:food,
+     plannedAnaesthesia:v.plan,bloodReserved:v.blood==="1",resultsSeen:v.seen==="1",...(form.corrects?{correctsId:form.corrects.assessmentId}:{})});
+    if(err)return refusal(lang,err);
+    setForm(null);void list.reload();return null;
+   }}/>}
+ </>;
+}
+
+export function OperativeNoteCard({caseId,lang}:{caseId:string;lang:L}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
+ const [form,setForm]=useState<{command:string;corrects?:OpNote}|null>(null);
+ const n=current(list.data?.items??[],r=>r.noteId);
+ const [signing,setSigning]=useState(false),[signMsg,setSignMsg]=useState("");
+ const sign=async(note:OpNote)=>{
+  setSigning(true);setSignMsg("");
+  const err=await post(path(caseId,"operative-notes/"+encodeURIComponent(note.noteId)+"/sign"),{commandId:newCommand()});
+  setSigning(false);
+  if(err)setSignMsg(err==="m14_sign_own_record_only"?pick(lang,"Only the surgeon who wrote this record can sign it.","Seul le chirurgien qui a rédigé ce compte rendu peut le signer.")
+   :err==="m14_record_already_signed"?pick(lang,"This record is already signed.","Ce compte rendu est déjà signé."):refusal(lang,err));
+  void list.reload();
+ };
+ return <>
+  {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
+   :list.phase!=="ready"?<Empty>{pick(lang,"The operation record could not be read.","Le compte rendu n'a pas pu être lu.")}</Empty>
+   :!n?<Empty>{w("Operation record missing.")}</Empty>
+   :<Kv rows={[[w("Procedure done"),n.procedureDone],[w("Findings"),n.findings],[w("Blood loss (mL)"),String(n.bloodLossMl)],[w("Orders after the operation"),n.postOpOrders],
+     [w("Counted at closing"),yes(lang,n.countedAtClosing)],[pick(lang,"Recorded","Noté"),showTime(n.recordedAt)+(n.correctionReason?" · "+n.correctionReason:"")],
+     [w("Sign record"),n.signedAt?pick(lang,"Signed","Signé")+" · "+showTime(n.signedAt):pick(lang,"Not signed","Non signé")]]}/>}
+  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
+   {n?<PenLine aria-hidden="true"/>:<FileText aria-hidden="true"/>}<span>{n?w("Correct details"):w("Write the operation record")}</span></button>
+   {/* "Sign record" (V1077): the surgeon signs their own record, once; the service refuses anyone else. Corrections stay new rows. */}
+   {n&&!n.signedAt&&<button type="button" className="button-primary b" disabled={signing} onClick={()=>void sign(n)}><PenLine aria-hidden="true"/><span>{w("Sign record")}</span></button>}</div>
+  {signMsg&&<p className="fnote" role="status">{signMsg}</p>}
+  {form&&<FormDialog title={w("Operation record")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
+   fields={[{name:"done",label:w("Procedure done"),required:true,value:form.corrects?.procedureDone},{name:"findings",label:w("Findings"),type:"textarea",required:true,value:form.corrects?.findings},
+    {name:"loss",label:w("Blood loss (mL)"),type:"number",required:true,min:0,max:20000,value:form.corrects?String(form.corrects.bloodLossMl):""},
+    {name:"orders",label:w("Orders after the operation"),type:"textarea",required:true,value:form.corrects?.postOpOrders},
+    {name:"counted",label:w("Counted at closing"),type:"checkbox",value:form.corrects?.countedAtClosing?"1":""},
+    ...(form.corrects?[{name:"reason",label:pick(lang,"Reason for the correction","Motif de la correction"),type:"textarea" as const,required:true}]:[])]}
+   onSubmit={async v=>{
+    const loss=Number(v.loss);
+    if(!/^\d{1,5}$/.test(v.loss)||loss>20000)return w("Check the blood loss.");
+    if(form.corrects&&v.reason.length<8)return pick(lang,"Give the reason in at least 8 characters.","Indiquez le motif en 8 caractères au moins.");
+    const err=await post(path(caseId,"operative-notes"),{commandId:form.command,procedureDone:v.done,findings:v.findings,bloodLossMl:loss,postOpOrders:v.orders,countedAtClosing:v.counted==="1",
+     ...(form.corrects?{correctsId:form.corrects.noteId,correctionReason:v.reason}:{})});
+    if(err)return refusal(lang,err);
+    setForm(null);void list.reload();return null;
+   }}/>}
+ </>;
+}
+
+export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
+ const w=(s:string)=>w13(lang,s);
+ const list=useCssd<{items:Medication[]}>(path(caseId,"medications"));
+ const staff=useStaffNames();
+ const [form,setForm]=useState<{command:string;corrects?:Medication}|null>(null);
+ const rows=list.data?.items??[];const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
+ const name=(id:string)=>staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase())?.displayName??"—";
+ return <>
+  {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
+   :list.phase!=="ready"?<Empty>{pick(lang,"The medicines given could not be read.","Les médicaments donnés n'ont pas pu être lus.")}</Empty>
+   :rows.length===0?<Empty>{w("Nothing recorded.")}</Empty>
+   :<Table caption={w("Medicine or fluid given")} cols={[w("Time"),w("Medicine or fluid"),w("Dose and route"),w("Given by"),""]} rows={rows.map(m=>({key:m.entryId,cells:[
+     showTime(m.givenAt),corrected.has(m.entryId)?<s key="n">{m.name}</s>:<b key="n">{m.name}{m.correctsId?" · "+pick(lang,"correction","correction"):""}</b>,m.dose+" · "+m.route,name(m.givenBy),
+     canRecord&&!corrected.has(m.entryId)?<button key="c" type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setForm({command:newCommand(),corrects:m})}><span>{w("Correct details")}</span></button>:(m.correctionReason??"")]}))}/>}
+  {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand()})}><Syringe aria-hidden="true"/><span>{w("Medicine or fluid")}</span></button></div>}
+  {form&&<FormDialog title={w("Medicine or fluid given")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setForm(null)}
+   fields={[{name:"kind",label:pick(lang,"Kind","Type"),type:"select",required:true,options:[["MEDICINE",pick(lang,"Medicine","Médicament")],["FLUID",pick(lang,"Fluid","Soluté")]],value:form.corrects?.kind},
+    {name:"name",label:w("Medicine or fluid"),required:true,value:form.corrects?.name},{name:"dose",label:pick(lang,"Dose","Dose"),required:true,value:form.corrects?.dose},
+    {name:"route",label:pick(lang,"Route","Voie"),type:"select",required:true,options:ROUTES.map(r=>[r,r] as [string,string]),value:form.corrects?.route},
+    {name:"day",label:pick(lang,"Date","Date"),type:"date",required:true},{name:"at",label:w("Time"),type:"time",required:true},
+    {name:"by",label:w("Given by"),type:"select",required:true,options:staff.people.map(p=>[p.practitionerId,p.displayName] as [string,string]),value:form.corrects?.givenBy},
+    ...(form.corrects?[{name:"reason",label:pick(lang,"Reason for the correction","Motif de la correction"),type:"textarea" as const,required:true}]:[])]}
+   onSubmit={async v=>{
+    const at=v.day&&v.at?facilityInstant(v.day,v.at):null;if(!at)return w("Check the values.");
+    if(form.corrects&&v.reason.length<8)return pick(lang,"Give the reason in at least 8 characters.","Indiquez le motif en 8 caractères au moins.");
+    const err=await post(path(caseId,"medications"),{commandId:form.command,kind:v.kind,name:v.name,dose:v.dose,route:v.route,givenAt:at,givenBy:v.by,
+     ...(form.corrects?{correctsId:form.corrects.entryId,correctionReason:v.reason}:{})});
+    if(err)return refusal(lang,err);
+    setForm(null);void list.reload();return null;
+   }}/>}
+ </>;
+}
+
+/** One reading of the anaesthesia record, with the label of its configured field. */
+export type Reading={label:string;value:string;observedAt:string};
+type Series={key:"pulse"|"sys"|"spo2";points:{t:number;v:number}[]};
+/** Pulse, systolic pressure and oxygen from the readings, by the field label (a pressure is written 120/80). */
+export function seriesOf(readings:Reading[]):Series[]{
+ const pick3=(re:RegExp,parse:(v:string)=>number|null)=>readings.filter(r=>re.test(r.label)).map(r=>({t:Date.parse(r.observedAt),v:parse(r.value)})).filter((p):p is {t:number;v:number}=>Number.isFinite(p.t)&&p.v!=null&&Number.isFinite(p.v)).sort((a,b)=>a.t-b.t);
+ const num=(v:string)=>{const n=Number(v.replace(",","."));return Number.isFinite(n)?n:null;};
+ return [{key:"pulse",points:pick3(/pulse|heart|pouls|fréquence card|\bhr\b/i,num)},{key:"sys",points:pick3(/pressure|tension|\bbp\b|\bta\b/i,v=>{const m=/^(\d{2,3})\s*\/\s*\d{2,3}$/.exec(v.trim());return m?Number(m[1]):null;})},
+  {key:"spo2",points:pick3(/spo2|oxygen|saturation|oxyg/i,num)}];
+}
+/** "Chart over time": pulse solid, systolic pressure long dashes, oxygen dots (the drawn legend). No reading: says so. */
+export function VitalsChart({readings,lang}:{readings:Reading[];lang:L}){
+ const w=(s:string)=>w13(lang,s);
+ const s=seriesOf(readings);const all=s.flatMap(x=>x.points);
+ if(all.length<2)return <Empty>{w("Nothing recorded.")}</Empty>;
+ const t0=Math.min(...all.map(p=>p.t)),t1=Math.max(...all.map(p=>p.t)),W=600,H=180,pad=24;
+ const x=(t:number)=>pad+(t1===t0?0:(t-t0)/(t1-t0))*(W-2*pad),y=(v:number)=>H-pad-(Math.min(Math.max(v,0),220)/220)*(H-2*pad);
+ const dash={pulse:undefined,sys:"10 6",spo2:"2 5"} as const;
+ return <figure className="vitals-chart">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={w("Pulse, blood pressure and oxygen over time")} width="100%">
+   <line x1={pad} y1={H-pad} x2={W-pad} y2={H-pad} stroke="currentColor" strokeWidth="1"/>
+   {s.filter(x2=>x2.points.length>0).map(x2=><polyline key={x2.key} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray={dash[x2.key]} points={x2.points.map(p=>x(p.t)+","+y(p.v)).join(" ")}/>)}
+  </svg>
+  <figcaption className="fnote"><Activity aria-hidden="true"/> {w("Solid: pulse. Long dashes: systolic pressure. Dots: oxygen.")} {showTime(new Date(t0))} – {showTime(new Date(t1))}</figcaption>
+ </figure>;
+}

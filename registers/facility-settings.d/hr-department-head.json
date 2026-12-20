@@ -1,0 +1,21 @@
+[
+ {
+  "key": "department_head_two_person",
+  "module": "M24",
+  "labelEn": "A second person must approve a new head of department (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver un nouveau chef de service (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Shortest real path (AGENTS §4): the director names the head and it applies; a hospital that wants a second signature switches it on. Self-approval is refused either way (database check V1520)."
+ }
+]

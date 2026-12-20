@@ -140,7 +140,7 @@ test("language events synchronize screens when preference storage is blocked",()
   const compiled=ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const module={exports:{}};
   new Function("require","module","exports",compiled)(name=>{
-   if(name==="./display-language")return load("apps/web/lib/app-shell/display-language.ts");
+   if(name==="./display-language"||name==="./display-language.ts")return load("apps/web/lib/app-shell/display-language.ts");
    assert.equal(name,"react");
    return {...React,useEffect(effect){cleanup.push(effect());}};
   },module,module.exports);
@@ -168,12 +168,22 @@ test("referral subpages are deep links above the workspace and the sidebar stays
   const tabs=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
   // Updated 2026-12-18: the referral coordinator has a drawing (17-insurance-referrals-transport), so the sidebar lists the drawn items, one level deep.
   assert.ok(aside.includes("Referral worklist")&&aside.includes("Transition handover")&&!aside.includes("sideTasks"));
-  for(const screen of ["M16-S01","M16-S02","M16-S03","M16-S04","M16-S05"])assert.ok(tabs.includes(screenPath(screen)),screen);
-  assert.match(tabs,/aria-current="page"/);
+  // Updated 2026-12-19: a drawn role shows only what its drawing shows. The drawing has no row of page tabs, so the drawn sidebar is the one
+  // way to the referral pages (AppShell: workspace tabs only when the role is not drawn, or on an account page).
+  assert.ok(isDrawnRole("M16"),"the referral coordinator is a drawn role");
+  assert.equal(tabs,"","a drawn role has no page tabs");assert.doesNotMatch(html,/data-workspace-pages/);
   assert.ok(!html.includes(screenPath("M32-S04")));
  }finally{currentPath=screenPath("G-S01");}
 });
 
+/** Mirrors drawnMenu in AppShell.tsx: the area's role key (or its dashboard profile, or the profile it points to with "@") has a drawn menu. */
+const roleNavModule=await import(new URL("../apps/web/lib/app-shell/role-nav.mjs",import.meta.url).href);
+function isDrawnRole(area){
+ const nav=roleNavModule.default,drawn=nav.drawn??{},key=nav.areas?.[area];if(!key)return false;
+ let own=Object.hasOwn(drawn,key)?drawn[key]:drawn[roleNavModule.dashboardProfile(key)??""];
+ if(typeof own==="string"&&own.startsWith("@"))own=drawn[own.slice(1)];
+ return !!own&&typeof own==="object";
+}
 test("all configured workforce roles keep their task links out of the sidebar",()=>{
  const roles=JSON.parse(readFileSync(path.join(repository,"apps/web/lib/app-shell/role-nav.json"),"utf8"));
  const screens=new Map([...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))].map(s=>[s.id,s.route]));
@@ -193,7 +203,9 @@ test("all configured workforce roles keep their task links out of the sidebar",(
     const aside=html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0]??"";
     const nav=html.match(/<nav[^>]*data-workspace-pages[^>]*>([\s\S]*?)<\/nav>/)?.[1]??"";
     assert.ok(!/<li[^>]*>(?:(?!<\/li>)[\s\S])*<ul\b/.test(aside),role.name+" "+group.en);
-    assert.ok(nav.includes(paths[0]),role.name+" "+group.en+" workspace link");
+    // A drawn role (2026-12-19: drawn UI replaces the role's whole UI) has no page tabs; every other role keeps its sibling page links.
+    if(isDrawnRole(area))assert.doesNotMatch(html,/data-workspace-pages/,role.name+" "+group.en+" drawn role shows no page tabs");
+    else assert.ok(nav.includes(paths[0]),role.name+" "+group.en+" workspace link");
     checked++;
    }
   }

@@ -31,13 +31,14 @@ public final class M14Api {
 
  @PostMapping("/cases") public Map<String,Object> book(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.submitBooking(actor(jwt),body);}
  @GetMapping("/cases") public List<Map<String,Object>> cases(@RequestParam(required=false)String state,@RequestParam(required=false)String from,@RequestParam(required=false)String to,
-   @RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+   @RequestParam(defaultValue="100")int limit,@RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
   Instant f,t;
   try{f=from==null?null:Instant.parse(from);t=to==null?null:Instant.parse(to);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
-  return service.listCases(actor(jwt),state,f,t,limit);
+  return service.listCases(actor(jwt),state,f,t,limit,offset);
  }
  @GetMapping("/cases/{id}") public Map<String,Object> details(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.details(actor(jwt),id);}
  @PostMapping("/cases/{id}/schedule") public Map<String,Object> schedule(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.schedule(actor(jwt),id,body);}
+ @PostMapping("/cases/{id}/consent") public Map<String,Object> consent(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordConsent(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/cancel") public Map<String,Object> cancel(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.cancel(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/checklist") public Map<String,Object> checklist(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordChecklist(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/exceptions") public Map<String,Object> exception(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordException(actor(jwt),id,body);}
@@ -65,10 +66,10 @@ public final class M14Api {
  static HttpStatus status(String c){
   if(c.equals("not_found"))return HttpStatus.NOT_FOUND;
   if(Set.of("workforce_grant_source_not_integrated","database_role_denied").contains(c))return HttpStatus.SERVICE_UNAVAILABLE;
-  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","stale_handover_request","m14_stale_handover_request","invalid_config_state","m14_room_conflict","m14_invalid_case_transition").contains(c))return HttpStatus.CONFLICT;
+  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","stale_handover_request","m14_stale_handover_request","invalid_config_state","m14_room_conflict","m14_room_turnover_conflict","m14_invalid_case_transition").contains(c))return HttpStatus.CONFLICT;
   if(c.endsWith("_not_configured")||c.endsWith("_not_complete")||c.endsWith("_not_met")||c.endsWith("_missing")||c.endsWith("_incomplete")||c.endsWith("_wrong_case_state")
      ||c.startsWith("m14_consent_")||c.startsWith("m14_gate_")||c.equals("m14_site_mismatch")||c.equals("consent_basis_required")||c.equals("identity_confirmation_required")
-     ||c.equals("m14_receiver_not_on_shift")||c.equals("m14_laterality_required")||c.startsWith("m14_exception_")||c.equals("m14_sign_in_not_complete")||c.equals("m14_counts_incomplete")||c.startsWith("m14_recovery_"))return HttpStatus.UNPROCESSABLE_ENTITY;
+     ||c.equals("m14_receiver_not_on_shift")||c.equals("m14_laterality_required")||c.startsWith("m14_exception_")||c.equals("m14_sign_in_not_complete")||c.equals("m14_counts_incomplete")||c.startsWith("m14_recovery_")||c.equals("m14_scrub_and_circulating_differ"))return HttpStatus.UNPROCESSABLE_ENTITY;
   if(c.startsWith("invalid_")||c.equals("note_required")||c.equals("count_discrepancy_note_required")||c.equals("idempotency_key_required"))return HttpStatus.BAD_REQUEST;
   return HttpStatus.FORBIDDEN;
  }

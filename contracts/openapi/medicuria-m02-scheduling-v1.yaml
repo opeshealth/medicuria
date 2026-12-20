@@ -277,6 +277,18 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}
+  /api/v1/scheduling/patients/{patientRef}/appointments:
+    get:
+      operationId: listPatientAppointments
+      description: Read-only. One patient's appointments in the caller's facility, every state, newest slot first. Requires m02:read_patient. Used by the patient portal history (M18 AppointmentHistorySource).
+      parameters:
+        - {name: patientRef, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: "{patientRef,items:[{appointmentId,status,version,startsAt,endsAt,resourceCode,resourceType}],hasMore}"}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid limit}
   /api/v1/scheduling/appointments/day:
     get:
       operationId: listAppointmentsInWindow
@@ -286,7 +298,7 @@ paths:
         - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
       responses:
-        '200': {description: "{items:[{appointmentId,status,version,patientRef?,startsAt,endsAt,resourceCode,resourceType}],truncated}"}
+        '200': {description: "{from,to,items:[{appointmentId,status,version,patientRef?,startsAt,endsAt,resourceCode,resourceType}],hasMore,truncated,total,statusCounts:{STATUS:n},bookedByService:{resourceCode:n}}. bookedByService counts open (REQUESTED, CONFIRMED) appointments per resource code on every date from `from` on (top 12); counts only, no patient data."}
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}

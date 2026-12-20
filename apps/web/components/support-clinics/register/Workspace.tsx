@@ -18,7 +18,7 @@ import {icon} from "./icons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
-import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,Tone,Values} from "./types";
+import type {ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone,Values} from "./types";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
@@ -30,6 +30,8 @@ export type WorkspaceProps={
  screen:string;recordId?:string|null;role?:string|null;
  href:(screen:string,record?:string)=>string;
  settingsWhy:readonly [string,string];
+ /** Settings toggles a service stores, by row key (optional). */
+ toggles?:Record<string,SettingToggle>;
 };
 type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[]};
 const empty:Read={phase:"loading",rows:[]};
@@ -146,10 +148,12 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const openCreate=()=>{
   if(!scr.create)return;
   const label=pick([scr.create.en,scr.create.fr],lang);
-  setForm({title:label,fields:scr.f,submit:w.save,off:off(conn?.create),
+  const show=(fields:readonly FieldDef[])=>setForm({title:label,fields,submit:w.save,off:off(conn?.create),
    run:async v=>{const r=await conn!.create!(v,keyFor("create|"+id+"|"+JSON.stringify(v)));
     if(!r.ok)return refusal(r.error,lang);
     keys.current.clear();setForm(null);reload();setToast(w.saved);return null;}});
+  if(!conn?.create||!conn.createFields){show(scr.f);return;}
+  void conn.createFields({}).then(f=>show(f??scr.f),()=>show(scr.f));
  };
  const openAct=(a:ActDef,row:Row)=>{
   const step=conn?.acts?.[a.id];
@@ -360,19 +364,62 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
  const [sec,setSec]=useState(spec.settings[0]?.id);
  const cur=spec.settings.find(s=>s.id===sec)??spec.settings[0];
  const I=icon("settings"),why=pick(p.settingsWhy,lang);
+ const toggles=p.toggles??{};
+ const live=cur.rows.some(r=>r.type==="toggle"&&toggles[r.k]);
+ const [vals,setVals]=useState<Record<string,{on:boolean;version:number;secondPerson?:boolean;pending?:{id:string;on:boolean;reason:string}|null}|"failed">>({});
+ const [draft,setDraft]=useState<Record<string,boolean>>({});
+ const [reason,setReason]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [msg,setMsg]=useState<string|null>(null);
+ const [turn,setTurn]=useState(0);
+ useEffect(()=>{
+  const ac=new AbortController();
+  for(const [k,t] of Object.entries(toggles))void t.read(ac.signal).then(r=>{if(!ac.signal.aborted)setVals(v=>({...v,[k]:r.ok?{on:r.on,version:r.version,secondPerson:r.secondPerson,pending:r.pending}:"failed"}));});
+  return()=>ac.abort();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[turn]);
+ const changed=Object.keys(draft).filter(k=>{const v=vals[k];return typeof v==="object"&&v.on!==draft[k];});
+ const approval=Object.values(vals).some(v=>typeof v==="object"&&v.secondPerson);
+ const proposals=Object.entries(vals).flatMap(([k,v])=>typeof v==="object"&&v.pending&&toggles[k]?.decide?[{k,p:v.pending}]:[]);
+ const decide=async(k:string,id:string,approve:boolean)=>{
+  setBusy(true);setMsg(null);
+  const r=await toggles[k].decide!(id,approve);
+  setBusy(false);if(!r.ok){setMsg(refusal(r.error,lang));return;}
+  setTurn(x=>x+1);
+ };
+ const save=async()=>{
+  if(!changed.length||reason.trim().length<3)return;
+  setBusy(true);setMsg(null);
+  for(const k of changed){const v=vals[k];if(typeof v!=="object")continue;
+   const r=await toggles[k].write(draft[k],v.version,reason.trim(),newKey());
+   if(!r.ok){setMsg(refusal(r.error,lang));setBusy(false);return;}
+  }
+  setBusy(false);setDraft({});setReason("");setTurn(x=>x+1);
+ };
  return <>
   <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{w.settingsWord}</h1><p>{w.settingsSub}</p></div></div></div>
-  <div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{why}</span></div>
+  {!live&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{why}</span></div>}
+  {msg&&<div className="cx-note warn" role="alert"><span>{msg}</span></div>}
+  {proposals.map(({k,p})=>{const row=spec.settings.flatMap(s=>s.rows).find(r=>r.k===k);return <div key={p.id} className="cx-note" role="status">
+   <b>{row?pick(row.label,lang):k}: {p.on?(lang==="fr"?"activer":"switch on"):(lang==="fr"?"désactiver":"switch off")}</b><span>{p.reason}</span>
+   <span className="cx-row"><button type="button" className="button-primary b" disabled={busy} onClick={()=>void decide(k,p.id,true)}><span>{lang==="fr"?"Approuver":"Approve"}</span></button>
+   <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(k,p.id,false)}><span>{lang==="fr"?"Refuser":"Refuse"}</span></button></span></div>;})}
   <div className="su"><nav className="su-nav" aria-label={w.settingsWord}>{spec.settings.map(s=>{const SI=icon(s.icon);return <button key={s.id} type="button" aria-current={s===cur} onClick={()=>setSec(s.id)}><SI aria-hidden="true"/><span>{pick(s.name,lang)}</span></button>;})}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{pick(cur.name,lang)}</h2></header>
-    {cur.rows.map(r=><div key={r.k} className="su-row"><div><b>{pick(r.label,lang)}</b></div>
+    {cur.rows.map(r=><div key={r.k} className="su-row"><div><b>{pick(r.label,lang)}</b>{toggles[r.k]?.note&&<p className="fnote">{pick(toggles[r.k].note!,lang)}</p>}</div>
      {r.type==="lock"?<span className="su-lock">{w.alwaysOn}</span>
+      :r.type==="toggle"&&toggles[r.k]?(()=>{const v=vals[r.k];const on=draft[r.k]??(typeof v==="object"?v.on:false);
+       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy} aria-label={pick(r.label,lang)}
+        onChange={e=>{const x=e.currentTarget.checked;setDraft(d=>({...d,[r.k]:x}));}}/>{v==="failed"?<b>{w.settingsNone}</b>:v===undefined?<b>…</b>:null}</label>;})()
       :r.type==="chips"?<div className="su-chips">{(r.chips??[]).map(c=><span key={c[0]}>{pick(c,lang)}<button type="button" disabled aria-label={(lang==="fr"?"Retirer ":"Remove ")+pick(c,lang)} title={w.chipsOff}>×</button></span>)}</div>
       :<div className="su-in"><input type="text" disabled value="" placeholder={w.settingsNone} aria-label={pick(r.label,lang)}/>{r.unit&&<b>{pick(r.unit,lang)}</b>}</div>}</div>)}
    </section>
-   <div className="su-bar"><span>{w.settingsNone}</span><input disabled placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
+   {live?<div className="su-bar"><span>{changed.length?String(changed.length):w.settingsNone}</span><input value={reason} onChange={e=>setReason(e.currentTarget.value)} maxLength={512} placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
+    <button type="button" className="button-secondary b" disabled={!changed.length||busy} onClick={()=>{setDraft({});setReason("");}}><span>{w.discard}</span></button>
+    <button type="button" className="button-primary b" disabled={!changed.length||reason.trim().length<3||busy} onClick={()=>void save()}><span>{approval?w.sendForApproval:w.save}</span></button></div>
+   :<div className="su-bar"><span>{w.settingsNone}</span><input disabled placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
     <button type="button" className="button-secondary b" disabled><span>{w.discard}</span></button>
-    <button type="button" className="button-primary b" disabled title={why}><span>{w.sendForApproval}</span></button></div></div></div>
+    <button type="button" className="button-primary b" disabled title={why}><span>{w.sendForApproval}</span></button></div>}</div></div>
  </>;
 }
 

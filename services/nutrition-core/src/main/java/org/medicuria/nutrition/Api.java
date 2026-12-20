@@ -48,6 +48,15 @@ public class Api {
  @PutMapping("/feed/patients/{patient}/allergies")
  public ResponseEntity<Object> feedAllergies(@PathVariable UUID patient,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody OrderService.Allergies b,@AuthenticationPrincipal Jwt jwt){return out(orders.feedAllergies(actor(jwt),key(k),patient,req(b)));}
+ @PostMapping("/fasting")
+ public ResponseEntity<Object> recordFasting(@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody OrderService.WardFasting b,@AuthenticationPrincipal Jwt jwt){return out(orders.recordFasting(actor(jwt),key(k),req(b)));}
+ @PostMapping("/fasting/{instruction}/update")
+ public ResponseEntity<Object> updateFasting(@PathVariable UUID instruction,@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody OrderService.WardFastingUpdate b,@AuthenticationPrincipal Jwt jwt){return out(orders.updateFasting(actor(jwt),key(k),instruction,req(b)));}
+ @PostMapping("/patients/{patient}/diet-closure")
+ public ResponseEntity<Object> closeDiet(@PathVariable UUID patient,@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody OrderService.DietClosure b,@AuthenticationPrincipal Jwt jwt){return out(orders.closeDiet(actor(jwt),key(k),patient,req(b)));}
  @PutMapping("/feed/fasting/{instruction}")
  public ResponseEntity<Object> feedFasting(@PathVariable UUID instruction,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody OrderService.FastingFeed b,@AuthenticationPrincipal Jwt jwt){return out(orders.feedFasting(actor(jwt),key(k),instruction,req(b)));}

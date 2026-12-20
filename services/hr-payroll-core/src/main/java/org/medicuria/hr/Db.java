@@ -77,9 +77,19 @@ public class Db {
    jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
    // authenticated actor for the database-level maker-checker triggers (V002); transaction-local like the scope
    jdbc.queryForObject("SELECT set_config('medicuria.actor',?,true)",String.class,actor.id().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.hr_conf',?,true)",String.class,actor.grants().contains("m24:confidential_read")?"on":"off");
+   jdbc.queryForObject("SELECT set_config('medicuria.hr_conf',?,true)",String.class,confidentialAllowed(actor)?"on":"off");
    return op.get();
   }));
+ }
+
+ /** Facility setting hr_occupational_health_visible_to_hr (default 1, owner decision 2026-12-19): when on, HR's staff_read also
+  *  opens confidential staff records and occupational-health entries. Read inside the scoped transaction (facility RLS applies). */
+ boolean hrSeesConfidential(){
+  List<String> v=jdbc.queryForList("SELECT value::text FROM medicuria_hr.facility_settings WHERE setting_key='hr_occupational_health_visible_to_hr'",String.class);
+  return v.isEmpty()||!"0".equals(v.getFirst().replace("\"","").trim());
+ }
+ boolean confidentialAllowed(Actor actor){
+  return actor.grants().contains("m24:confidential_read")||(actor.grants().contains("m24:staff_read")&&hrSeesConfidential());
  }
 
  String encode(Object o){return json.writeValueAsString(o);}

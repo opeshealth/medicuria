@@ -1,0 +1,626 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria M14 perioperative records",
+    "version": "1.0.0",
+    "description": "Drawing 13-theatre.html: anaesthesia assessment, operation record and medicines or fluids given (V1076). Add-only: a correction is a new row naming the one it corrects. Writes take a commandId (idempotent replay) and write their audit record and outbox event in the same transaction. Gated with M14 (Issue #71)."
+  },
+  "paths": {
+    "/api/v1/operations/M14/cases/{caseId}/preop-assessments": {
+      "get": {
+        "operationId": "listM14PreopAssessments",
+        "summary": "Anaesthesia assessments of this case",
+        "description": "Anaesthesia assessments of this case Newest first for records; medicines by time given. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordM14PreopAssessments",
+        "summary": "Anaesthesia assessment",
+        "description": "ASA 1 to 6 (E suffix), airway, last food (not in the future), planned anaesthesia, blood reserved, results seen. Before the operation ends (m14_periop_wrong_case_state). Permission: m14:anaesthesia.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "asaClass",
+                  "airway",
+                  "plannedAnaesthesia",
+                  "bloodReserved",
+                  "resultsSeen"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "asaClass": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "emergency": {
+                    "type": "boolean"
+                  },
+                  "airway": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "lastFoodAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "plannedAnaesthesia": {
+                    "enum": [
+                      "GENERAL",
+                      "SPINAL",
+                      "EPIDURAL",
+                      "REGIONAL_BLOCK",
+                      "LOCAL",
+                      "SEDATION"
+                    ]
+                  },
+                  "bloodReserved": {
+                    "type": "boolean"
+                  },
+                  "resultsSeen": {
+                    "type": "boolean"
+                  },
+                  "correctsId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{caseId}/operative-notes": {
+      "get": {
+        "operationId": "listM14OperativeNotes",
+        "summary": "Operation records of this case",
+        "description": "Operation records of this case Newest first for records; medicines by time given. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordM14OperativeNotes",
+        "summary": "Write the operation record",
+        "description": "Procedure done, findings, blood loss (mL, 0 to 20000), orders after the operation, counted at closing. Once the operation has started. Permission: m14:intraop.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "procedureDone",
+                  "findings",
+                  "bloodLossMl",
+                  "postOpOrders",
+                  "countedAtClosing"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "procedureDone": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "findings": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "bloodLossMl": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20000
+                  },
+                  "postOpOrders": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "countedAtClosing": {
+                    "type": "boolean"
+                  },
+                  "correctsId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The row this one corrects (same case, once)."
+                  },
+                  "correctionReason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{caseId}/medications": {
+      "get": {
+        "operationId": "listM14Medications",
+        "summary": "Medicines and fluids given in this case",
+        "description": "Medicines and fluids given in this case Newest first for records; medicines by time given. Permission: m14:read.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordM14Medications",
+        "summary": "Medicine or fluid given",
+        "description": "Kind, name, dose, route, time given (not in the future) and the staff member who gave it. From ready for theatre to recovery. Permission: m14:anaesthesia or m14:recovery.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "kind",
+                  "name",
+                  "dose",
+                  "route",
+                  "givenAt",
+                  "givenBy"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "enum": [
+                      "MEDICINE",
+                      "FLUID"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "dose": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "route": {
+                    "enum": [
+                      "IV",
+                      "IM",
+                      "SC",
+                      "PO",
+                      "INHALED",
+                      "EPIDURAL",
+                      "SPINAL",
+                      "INFILTRATION",
+                      "OTHER"
+                    ]
+                  },
+                  "givenAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "givenBy": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "correctsId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The row this one corrects (same case, once)."
+                  },
+                  "correctionReason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{caseId}/operative-notes/{noteId}/sign": {
+      "post": {
+        "operationId": "signM14OperativeNote",
+        "summary": "Sign record",
+        "description": "The surgeon signs their own operation record, once (m14_sign_own_record_only 422, m14_record_already_signed 409). It locks that note; a correction stays a new row, signed in its turn. No second signature. Permission: m14:intraop. V1077.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Refusal",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

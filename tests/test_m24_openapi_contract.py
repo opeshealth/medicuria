@@ -12,12 +12,16 @@ api = (ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr/Api.java"
 perm = (ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
+platform = (ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr/Platform.java").read_text(encoding="utf-8")
 assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"
 
 # 1. Route parity ---------------------------------------------------------------------------
 code = set()
-for verb, path in re.findall(r'@(Get|Post|Put)Mapping\("([^"]+)"\)', api):
-    code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
+# Every Spring controller of the HR service (Api.java and the other @RestController classes), relative to /api/v1/hr.
+for src in sorted((ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr").glob("*.java")):
+    for verb, path in re.findall(r'@(Get|Post|Put)Mapping\("([^"]+)"\)', src.read_text(encoding="utf-8")):
+        path = path[len("/api/v1/hr"):] if path.startswith("/api/v1/hr/") else path
+        code.add((verb.lower(), re.sub(r"\{(\w+)\}", "{}", path)))
 doc = set()
 for path, ops in spec["paths"].items():
     for verb in ops:
@@ -34,7 +38,9 @@ for path, ops in spec["paths"].items():
         refs = [p.get("$ref", "") for p in op.get("parameters", [])]
         if verb in ("post", "put") and not path.endswith("/evaluate") and "#/components/parameters/IdempotencyKey" not in refs:
             errors.append(f"{verb} {path} lacks Idempotency-Key")
-        if "401" not in op["responses"] or "403" not in op["responses"]:
+        # A route Spring Security serves without sign-in (permitAll in Platform.java, security: [] here) cannot answer 401/403.
+        public = op.get("security") == [] and f'HttpMethod.{verb.upper()},"/api/v1/hr{path}").permitAll()' in platform
+        if not public and ("401" not in op["responses"] or "403" not in op["responses"]):
             if verb != "get" or "404" not in op["responses"]:
                 errors.append(f"{verb} {path} must document 401/403")
         if "operationId" not in op:

@@ -1,324 +1,254 @@
 #!/usr/bin/env node
-const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
-// SYNTHETIC-DATA ONLY navigation evidence for M03 (Triage and emergency intake), screens M03-S01..M03-S05.
-// Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml), the same stack as tests/e2e_synthetic_browser.cjs.
-// Each case gets exactly one status: PASS, BROKEN (observed behaviour contradicts the navigation contract), BLOCKED (cannot run in
-// this stack, with the reason) or NOT_VERIFIED (not exercised). Nothing here is clinical, security or production acceptance.
-// No patient identifier is written to the log or the summary; screenshots show synthetic data only.
+// SYNTHETIC-DATA ONLY navigation evidence for M03 (triage, queue, consultation) on the drawn screens (owner, 13 Dec 2026: the drawn UI
+// replaces each role's UI). Since then nobody opens M03 through the module catalogue (group > module > screen, header EN/FR, breadcrumb):
+// the pages come from the drawn sidebar of each role (apps/web/lib/app-shell/role-nav.json drawn.<role>), as tests/e2e_nav_drawn.cjs does.
+//   - nurse (R06, wardnurse, 3-nurse.html): "Triage queue" (M03-S01, NurseTriage) and "Inpatients" for back/forward
+//   - doctor (R01, clinician, 2-doctor.html): "Patient queue" (M03-S01, DoctorPatientQueue) and "Consultations" (M05-S01)
+//   - emergency (R05, triagenurse, 10-emergency.html): "New arrival" and "Emergency patients" (the emergency intake of M03)
+// Cases per page: drawn sidebar click (EN), deep link and refresh (the page persists over a reload), back and forward, French from the
+// shell's language menu (and after a reload), keyboard skip link, 375px phone menu without sideways scroll, unsigned deep link (401),
+// the wrong role refused (server 401/403 and no worklist action shown), signed-out session (401). Each case gets exactly one status:
+// PASS, BROKEN, BLOCKED (cannot run in this stack, with the reason) or NOT_VERIFIED. Nothing here is clinical, security or production
+// acceptance. No patient identifier is written to the log or the summary; screenshots show synthetic data only.
+// The intake save, the PostgreSQL read-back and the triage-to-consultation hand-off are proved by tests/m03_triage_to_consultation.browser.cjs.
 // Usage: node tests/nav_m03_triage_browser.cjs
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
-const { execFileSync } = require("node:child_process");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
+const shellControls = require("./helpers/shell-controls.cjs");
+const staffArea = require("./e2e_staff_work_area.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-m03-results");
-const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
-const PERSONA = "triagenurse"; // the only synthetic persona holding any triage capability (grant.3 in deploy/synthetic/init/secrets.sh)
+const DENIED_PERSONA = "cashier"; // R25: no triage or consultation capability in deploy/synthetic/init
 
-function sql(db, query) {
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
-}
-
-// Catalog labels (apps/web/lib/app-shell/catalog.json) and each screen's own task marker and heading.
-const MODULE = { en: "Triage and emergency intake", fr: "Triage et accueil des urgences" };
-const GROUP = { en: "Patient access", fr: "Accueil des patients" };
-const SCREENS = [
-  { id: "M03-S01", en: "Triage queue", fr: "File de triage", marker: '[data-real-screen-id="M03-S01"]', h: { en: "Triage worklist", fr: "File de triage" } },
-  { id: "M03-S02", en: "Emergency intake", fr: "Accueil des urgences", marker: 'main:has-text("M03-S02")', h: { en: "Emergency intake", fr: "Admission en urgence" } },
-  { id: "M03-S03", en: "Triage assessment", fr: "Évaluation de triage", marker: '[data-m03-command-screen="M03-S03"]', h: { en: "Triage assessment", fr: "Évaluation de triage" } },
-  { id: "M03-S04", en: "Triage reassessment", fr: "Réévaluation de triage", marker: '[data-m03-command-screen="M03-S04"]', h: { en: "Triage reassessment", fr: "Réévaluation de triage" } },
-  { id: "M03-S05", en: "Queue assignment and handover", fr: "Affectation de file et transmission", marker: '[data-m03-command-screen="M03-S05"]', h: { en: "Queue assignment and handover", fr: "Affectation et transmission en file" } },
+// Each lane: one drawn role, its persona, the two drawn sidebar items walked (labels as role-nav.json writes them), the drawn page marker
+// for each, the BFF read that page makes (for the unsigned, signed-out and wrong-role cases) and its worklist action (for the refusal case).
+const LANES = [
+  { role: "R06", persona: "wardnurse", lane: "nurse",
+    pages: [
+      { en: "Triage queue", fr: "File de triage", marker: '[data-nurse-triage="queue"]', api: "/api/clinical/triage/facility-queue?view=FACILITY_QUEUE", action: /^(Triage|Trier)$/ },
+      { en: "Inpatients", fr: "Hospitalisés", marker: "#app-content" },
+    ] },
+  { role: "R01", persona: "clinician", lane: "doctor",
+    pages: [
+      { en: "Patient queue", fr: "File des patients", marker: '[data-drawn-doctor="patient-queue"]', api: "/api/clinical/triage/consultation/queue", action: /^(Open|Ouvrir|Attend|Recevoir)$/ },
+      { en: "Consultations", fr: "Consultations", marker: "[data-drawn-consultations]", api: "/api/clinical/triage/consultation/queue?scope=mine-in-consultation" },
+    ] },
+  { role: "R05", persona: "triagenurse", lane: "emergency",
+    pages: [
+      { en: "New arrival", fr: "Nouvelle arrivée", marker: "#app-content" },
+      { en: "Emergency patients", fr: "Patients des urgences", marker: "#app-content" },
+    ] },
 ];
-const route = id => `/workforce/clinical/${id}`;
 
 class Blocked extends Error {}
 class Broken extends Error {}
 const results = [];
-function record(screen, kase, status, detail = "") {
-  results.push({ screen, case: kase, status, detail });
-  console.log(`${screen} ${kase}: ${status}${detail ? " - " + detail : ""}`);
+function record(lane, screen, kase, status, detail = "") {
+  results.push({ lane, screen, case: kase, status, detail });
+  console.log(`${lane} ${screen} ${kase}: ${status}${detail ? " - " + detail : ""}`);
 }
-async function check(screen, kase, fn) {
-  try { const note = await fn(); record(screen, kase, "PASS", note || ""); }
+async function check(lane, screen, kase, fn) {
+  try { const note = await fn(); record(lane, screen, kase, "PASS", note || ""); }
   catch (e) {
-    if (e instanceof Blocked) record(screen, kase, "BLOCKED", e.message);
-    else if (e instanceof Broken) record(screen, kase, "BROKEN", e.message);
-    else record(screen, kase, "BROKEN", "unexpected: " + String(e.message).slice(0, 240));
+    if (e instanceof Blocked) record(lane, screen, kase, "BLOCKED", e.message);
+    else if (e instanceof Broken) record(lane, screen, kase, "BROKEN", e.message);
+    else record(lane, screen, kase, "BROKEN", "unexpected: " + String(e.message).slice(0, 240));
   }
 }
-const notVerified = (screen, kase, why) => record(screen, kase, "NOT_VERIFIED", why);
 
-async function signIn(page) {
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${PERSONA}"]`);
-  await button.waitFor({ timeout: 15000 });
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
-  await page.waitForLoadState("domcontentloaded");
-  if (!page.url().includes("/workforce")) throw new Error("sign-in did not reach the workforce area");
-  await page.waitForTimeout(800);
+const sidebar = page => page.locator("#app-sidebar");
+const target = p => p.route + (p.search || "");
+const here = page => { const u = new URL(page.url()); return u.pathname + u.search; };
+async function pageGet(page, url) {
+  if (!page.url().startsWith(WEB)) await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+  return page.evaluate(async u => { const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "same-origin" }); return r.status; }, url);
 }
-async function shellLang(page, lang) {
-  await page.locator(`header button[aria-pressed]`, { hasText: lang.toUpperCase() }).first().click();
-  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 5000 });
-  await page.waitForTimeout(300);
+// The URL a drawn item opens: its href, or the catalogue address of its first screen.
+async function resolvePages(lane) {
+  const { screenPath } = await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+  const nav = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "apps/web/lib/app-shell/role-nav.json"), "utf8")).drawn[lane.role];
+  const items = nav.sections.flatMap(s => s.items);
+  return lane.pages.map(p => {
+    const item = items.find(i => i.en === p.en);
+    if (!item) throw new Error(`role-nav.json drawn.${lane.role} has no item "${p.en}"`);
+    if (item.fr !== p.fr) throw new Error(`role-nav.json drawn.${lane.role} "${p.en}" is "${item.fr}" in French, this runner expects "${p.fr}"`);
+    const u = new URL(item.href || screenPath(item.ids[0]), WEB);
+    return { ...p, id: item.ids?.[0] || u.pathname, route: u.pathname, search: u.search };
+  });
 }
-const sidebar = page => page.locator("aside#app-sidebar");
-async function activeState(page, id, lang) {
-  const s = SCREENS.find(x => x.id === id);
-  const active = sidebar(page).locator('a[aria-current="page"]');
-  const n = await active.count();
+async function drawn(page, p, lang) {
+  await page.locator(p.marker).first().waitFor({ timeout: 20000 }).catch(() => { throw new Broken(`the drawn page ${p.en} is not rendered`); });
+  if (await page.getByText(lang === "fr" ? "Tous les espaces" : "All work areas", { exact: true }).count()) throw new Broken("All work areas is shown; the drawing has none");
+  if (await page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').count()) throw new Broken("the older shell breadcrumb is shown on a drawn page");
+}
+async function active(page, p, lang) {
+  if (new URL(page.url()).pathname !== p.route) throw new Broken(`path is ${new URL(page.url()).pathname}, expected ${p.route}`);
+  const a = sidebar(page).locator('a[aria-current="page"]');
+  const n = await a.count();
   if (n !== 1) throw new Broken(`${n} active sidebar items, expected 1`);
-  const href = await active.first().getAttribute("href");
-  if (href !== route(id)) throw new Broken(`active sidebar item points to ${href}`);
-  const label = (await active.first().innerText()).trim();
-  if (label !== s[lang]) throw new Broken(`active sidebar label "${label}" is not the ${lang} catalog label`);
-  const crumb = page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').first().locator('[aria-current="page"]');
-  if (await crumb.count() !== 1 || (await crumb.innerText()).trim() !== s[lang]) throw new Broken("shell breadcrumb does not end at the screen");
-}
-async function taskRendered(page, id, lang) {
-  const s = SCREENS.find(x => x.id === id);
-  await page.locator(s.marker).first().waitFor({ timeout: 15000 });
-  const heading = page.getByRole("heading", { name: s.h[lang], exact: true });
-  if (!(await heading.count())) throw new Broken(`heading "${s.h[lang]}" not rendered`);
-}
-async function breadcrumbCount(page) {
-  // Shell breadcrumb plus any breadcrumb a screen renders inside the content area.
-  return page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"], #app-content nav.syn-live-breadcrumb, #app-content nav.syn-audit-crumb').count();
+  const label = ((await a.first().textContent()) || "").trim();
+  if (!label.startsWith(p[lang])) throw new Broken(`the active sidebar item is "${label}", not the ${lang} drawn label "${p[lang]}"`);
 }
 
-async function navCases(page, s) {
-  const id = s.id;
-  await check(id, "click group>module>screen (EN)", async () => {
-    await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
-    await shellLang(page, "en");
-    const group = sidebar(page).locator("section", { has: page.getByRole("heading", { name: GROUP.en, exact: true }) });
-    const mod = group.locator("details", { has: page.locator("summary", { hasText: MODULE.en }) });
-    await mod.locator("summary").click();
-    await mod.getByRole("link", { name: s.en, exact: true }).click();
-    await page.waitForURL(u => u.pathname === route(id), { timeout: 15000 });
-    await taskRendered(page, id, "en");
-    await activeState(page, id, "en");
-  });
-  await check(id, "single breadcrumb", async () => {
-    const n = await breadcrumbCount(page);
-    if (n !== 1) throw new Broken(`${n} breadcrumb trails rendered (shell plus the screen's own trail to /workforce/clinical)`);
-  });
-  await check(id, "deep link and refresh", async () => {
-    await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
-    await taskRendered(page, id, "en");
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await taskRendered(page, id, "en");
-    await activeState(page, id, "en");
-  });
-  await check(id, "back and forward", async () => {
-    const other = id === "M03-S01" ? "M03-S02" : "M03-S01";
-    await sidebar(page).getByRole("link", { name: SCREENS.find(x => x.id === other).en, exact: true }).click();
-    await page.waitForURL(u => u.pathname === route(other), { timeout: 15000 });
-    await taskRendered(page, other, "en");
-    await page.goBack({ waitUntil: "domcontentloaded" });
-    await page.waitForURL(u => u.pathname === route(id));
-    await taskRendered(page, id, "en"); await activeState(page, id, "en");
-    await page.goForward({ waitUntil: "domcontentloaded" });
-    await page.waitForURL(u => u.pathname === route(other));
-    await taskRendered(page, other, "en"); await activeState(page, other, "en");
-  });
-  await check(id, "FR from shell switch", async () => {
-    await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
-    await shellLang(page, "fr");
-    await taskRendered(page, id, "fr");
-    await activeState(page, id, "fr");
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await taskRendered(page, id, "fr");
-    await shellLang(page, "en");
-  });
-  await check(id, "keyboard skip link", async () => {
-    await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
-    await page.locator("body").press("Tab");
-    const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
-    if (first !== "#app-content") throw new Broken(`first Tab stop is ${first}, not the skip link`);
-    await page.keyboard.press("Enter");
-    const focused = await page.evaluate(() => document.activeElement?.id);
-    if (focused !== "app-content") throw new Broken(`skip link moved focus to "${focused}"`);
-  });
-  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${id}-desktop.png`)), fullPage: true }).catch(() => {});
-}
-
-async function mobileCases(browser, storage, s) {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, storageState: storage, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+async function signedCases(browser, lane, pages, lang) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
-  await check(s.id, "mobile drawer, Escape and no horizontal scroll", async () => {
-    await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
-    const menu = page.locator("header button[aria-controls='app-sidebar']");
-    await menu.click();
-    if (await menu.getAttribute("aria-expanded") !== "true") throw new Broken("menu did not open");
-    await page.keyboard.press("Escape");
-    if (await menu.getAttribute("aria-expanded") !== "false") throw new Broken("Escape did not close the drawer");
-    if (!(await page.evaluate(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar"))) throw new Broken("focus did not return to the menu button");
-    await menu.click();
-    const mod = sidebar(page).locator("details", { has: page.locator("summary", { hasText: MODULE.en }) });
-    await mod.locator("summary").click();
-    await mod.getByRole("link", { name: s.en, exact: true }).click();
-    await page.waitForURL(u => u.pathname === route(s.id), { timeout: 15000 });
-    await taskRendered(page, s.id, "en");
-    if (await menu.getAttribute("aria-expanded") !== "false") throw new Broken("drawer stayed open after navigation");
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    if (over > 1) throw new Broken(`page scrolls horizontally by ${over}px at 375px`);
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e).slice(0, 160)));
+  let signed = false;
+  await check(lane.lane, lane.role, `[${lang}] sign-in`, async () => { await staffArea.signIn(page, WEB, lane.persona); signed = true; });
+  if (!signed) { await ctx.close(); return; }
+  for (const [index, p] of pages.entries()) {
+    const other = pages[(index + 1) % pages.length];
+    await check(lane.lane, p.id, `[${lang}] click drawn sidebar item`, async () => {
+      await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+      await shellControls.setShellLang(page, lang);
+      await sidebar(page).getByRole("link", { name: p[lang] }).first().click();
+      await page.waitForURL(u => u.pathname === p.route, { timeout: 15000 });
+      await drawn(page, p, lang);
+      await active(page, p, lang);
+    });
+    await check(lane.lane, p.id, `[${lang}] deep link and refresh`, async () => {
+      await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+      await drawn(page, p, lang);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await drawn(page, p, lang);
+      await active(page, p, lang);
+      if (await page.evaluate(() => document.documentElement.lang) !== lang) throw new Broken(`the language ${lang} did not persist over a reload`);
+    });
+    await check(lane.lane, p.id, `[${lang}] back and forward`, async () => {
+      await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+      await drawn(page, p, lang);
+      await sidebar(page).getByRole("link", { name: other[lang] }).first().click();
+      await page.waitForURL(u => u.pathname + u.search === target(other) || u.pathname === other.route, { timeout: 15000 });
+      await page.goBack({ waitUntil: "domcontentloaded" });
+      if (here(page) !== target(p)) throw new Broken(`Back opened ${here(page)}`);
+      await drawn(page, p, lang); await active(page, p, lang);
+      await page.goForward({ waitUntil: "domcontentloaded" });
+      if (new URL(page.url()).pathname !== other.route) throw new Broken(`Forward opened ${new URL(page.url()).pathname}`);
+      await drawn(page, other, lang);
+    });
+    if (lang === "en") await check(lane.lane, p.id, "FR from the shell language menu, kept after a reload", async () => {
+      await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+      await shellControls.setShellLang(page, "fr");
+      await drawn(page, p, "fr"); await active(page, p, "fr");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await drawn(page, p, "fr"); await active(page, p, "fr");
+      await shellControls.setShellLang(page, "en");
+      await active(page, p, "en");
+    });
+    await check(lane.lane, p.id, `[${lang}] keyboard skip link`, async () => {
+      await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+      await page.locator("body").press("Tab");
+      const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
+      if (first !== "#app-content") throw new Broken(`first Tab stop is ${first}, not the skip link`);
+      await page.keyboard.press("Enter");
+      const focused = await page.evaluate(() => document.activeElement?.id);
+      if (focused !== "app-content") throw new Broken(`skip link moved focus to "${focused}"`);
+    });
+    await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lane.lane}-${index}-${lang}-desktop.png`)), fullPage: true }).catch(() => {});
+  }
+  // The session ends: the page offers sign-in again and the BFF refuses the read.
+  const withApi = pages.find(p => p.api);
+  if (withApi && lang === "en") await check(lane.lane, withApi.id, "signed-out session", async () => {
+    await page.goto(WEB + target(withApi), { waitUntil: "domcontentloaded" });
+    await ctx.clearCookies();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await shellControls.waitSignedOut(page);
+    const status = await pageGet(page, withApi.api);
+    if (status !== 401) throw new Broken(`signed-out read answered ${status}`);
   });
-  await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${s.id}-mobile.png`)), fullPage: true }).catch(() => {});
+  if (errors.length) record(lane.lane, lane.role, `[${lang}] page errors`, "BROKEN", errors.join(" | "));
   await ctx.close();
 }
 
-async function unsignedCase(browser, s) {
+async function mobileCases(browser, lane, pages) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  try {
+    await staffArea.signIn(page, WEB, lane.persona);
+  } catch (e) { record(lane.lane, lane.role, "mobile 375 sign-in", "BROKEN", String(e.message).slice(0, 240)); await ctx.close(); return; }
+  for (const [index, p] of pages.entries()) {
+    await check(lane.lane, p.id, "mobile 375: menu, Escape, item, no sideways scroll", async () => {
+      await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+      const menu = await shellControls.openPhoneMenu(page);
+      if (await menu.getAttribute("aria-expanded") !== "true") throw new Broken("the menu did not open");
+      await page.keyboard.press("Escape");
+      if (await menu.getAttribute("aria-expanded") !== "false") throw new Broken("Escape did not close the menu");
+      await shellControls.openPhoneMenu(page);
+      const link = sidebar(page).getByRole("link", { name: p.en }).first();
+      if (!(await link.isVisible())) throw new Broken("the page is unreachable from the menu at 375px");
+      await link.click();
+      await page.waitForURL(u => u.pathname === p.route, { timeout: 15000 });
+      await drawn(page, p, "en");
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 1) throw new Broken(`page scrolls sideways by ${over}px at 375px`);
+    });
+    await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lane.lane}-${index}-mobile.png`)), fullPage: true }).catch(() => {});
+  }
+  await ctx.close();
+}
+
+async function unsignedCase(browser, lane, p) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
-  await check(s.id, "unsigned deep link", async () => {
-    await page.goto(WEB + route(s.id), { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(800);
-    const signIn = page.locator('header a[href="/api/operations/auth/start"]');
-    if (!(await signIn.count())) throw new Broken("shell does not offer sign-in to an unsigned visitor");
-    if (s.id === "M03-S02") {
-      const posted = page.waitForResponse(r => r.url().endsWith("/api/clinical/triage/emergency-intake"));
-      await page.getByRole("button", { name: "Register provisional patient and open triage case" }).click();
-      const res = await posted;
-      if (res.status() !== 401) throw new Broken(`unsigned intake answered ${res.status()}`);
-      await page.getByText("Hospital sign-in required.").waitFor({ timeout: 5000 });
-    }
-    return "screen shell renders without data; the BFF answers 401";
+  await check(lane.lane, p.id, "unsigned deep link", async () => {
+    await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+    await shellControls.waitSignedOut(page);
+    if (p.marker !== "#app-content" && await page.locator(p.marker).count()) throw new Broken("an unsigned visitor sees the drawn page");
+    if (p.api) { const status = await pageGet(page, p.api); if (status !== 401) throw new Broken(`unsigned read answered ${status}`); }
   });
   await ctx.close();
 }
 
-// Fill and submit the patient/case identifiers a screen asks for, and return the BFF status the screen received.
-async function submitIds(page, id, patient, kase) {
-  const s = SCREENS.find(x => x.id === id);
-  const scope = page.locator(s.marker).first();
-  if (id === "M03-S01") {
-    await page.getByLabel("Patient UUID", { exact: true }).fill(patient);
-    await page.getByLabel(/Permitted case UUIDs/).fill(kase);
-    const r = page.waitForResponse(x => x.url().includes("/api/clinical/triage/views/"));
-    await page.getByRole("button", { name: "Read permitted triage cases" }).click();
-    return { status: (await r).status(), state: () => page.locator("[data-triage-queue-status]").getAttribute("data-triage-queue-status") };
-  }
-  await scope.getByLabel("Patient identifier for commands").fill(patient);
-  await scope.getByLabel("Case identifier for commands").fill(kase);
-  const r = page.waitForResponse(x => x.url().includes("/api/clinical/triage/annotations/"));
-  await scope.getByRole("button", { name: "Load case" }).click();
-  return { status: (await r).status(), state: async () => (await scope.locator('[role="status"]').first().innerText()).trim() };
+async function deniedCase(browser, lane, p) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await ctx.newPage();
+  await check(lane.lane, p.id, `wrong role (${DENIED_PERSONA}) refused`, async () => {
+    await staffArea.signIn(page, WEB, DENIED_PERSONA);
+    await page.goto(WEB + target(p), { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1500);
+    const status = await pageGet(page, p.api);
+    if (![401, 403].includes(status)) throw new Broken(`the other role's read answered ${status}`);
+    if (await page.locator(p.marker).getByRole("button", { name: p.action }).count()) throw new Broken("the other role sees worklist actions");
+    if (await page.locator(p.marker).getByRole("link", { name: p.action }).count()) throw new Broken("the other role sees worklist actions");
+    if (await sidebar(page).getByRole("link", { name: p.en, exact: true }).count()) throw new Broken(`the other role's menu offers "${p.en}"`);
+  });
+  await ctx.close();
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ headless: true, executablePath: CHROME,
     args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA" });
-  const page = await ctx.newPage();
-  page.on("pageerror", e => console.log(`pageerror: ${String(e).slice(0, 200)}`));
-  await signIn(page);
-  const storage = await ctx.storageState();
-
-  for (const s of SCREENS) await navCases(page, s);
-
-  // Journey: intake (save) -> persisted readback -> queue link -> worklist/record on S01, S03, S04, S05.
-  let created = null;
-  await check("M03-S02", "save and persisted readback", async () => {
-    await page.goto(WEB + route("M03-S02"), { waitUntil: "domcontentloaded" });
-    await shellLang(page, "en");
-    const posted = page.waitForResponse(r => r.url().endsWith("/api/clinical/triage/emergency-intake") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "Register provisional patient and open triage case" }).click();
-    const res = await posted;
-    if (res.status() !== 200) throw new Broken(`emergency intake answered ${res.status()}`);
-    created = await res.json();
-    if (sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id='${created.caseId}'`) !== "1") throw new Broken("triage case not read back from PostgreSQL");
-    if (page.url().includes(created.caseId) || page.url().includes(created.patientId)) throw new Broken("identifier placed in the URL");
-    return "POST /api/clinical/triage/emergency-intake 200; case row read back from PostgreSQL";
-  });
-  await check("M03-S02", "return path to queue", async () => {
-    if (!created) throw new Blocked("no intake result");
-    await page.getByRole("link", { name: "Go to the triage queue" }).click();
-    await page.waitForURL(u => u.pathname === route("M03-S01"), { timeout: 15000 });
-    await taskRendered(page, "M03-S01", "en"); await activeState(page, "M03-S01", "en");
-  });
-  await check("M03-S01", "patient and case context carried from intake", async () => {
-    if (!created) throw new Blocked("no intake result");
-    const p = await page.getByLabel("Patient UUID", { exact: true }).inputValue();
-    if (p !== created.patientId) throw new Broken("the queue opens empty: the new patient and case must be typed again (no server-side or session-scoped context hand-off)");
-  });
-  for (const id of ["M03-S01", "M03-S03", "M03-S04", "M03-S05"]) {
-    await check(id, "worklist/record read for the case just created", async () => {
-      if (!created) throw new Blocked("no intake result");
-      await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
-      const r = await submitIds(page, id, created.patientId, created.caseId);
-      if (r.status === 200) return "BFF 200";
-      if (r.status === 403 || r.status === 404) throw new Blocked(`BFF ${r.status}: the ${PERSONA} persona holds triage:intake/emergency-intake only and no patient scope; no synthetic persona has triage:read/queue/assess/handover, so the worklist->record->save->next path cannot run (denial itself is enforced server-side)`);
-      throw new Broken(`BFF answered ${r.status}`);
-    });
-    await check(id, "denied read shows a safe refusal", async () => {
-      const shown = id === "M03-S01" ? await page.locator("[data-triage-queue-status]").getAttribute("data-triage-queue-status")
-        : (await page.locator(SCREENS.find(x => x.id === id).marker).first().locator('[role="status"]').first().innerText()).trim();
-      if (id === "M03-S01" ? shown !== "denied" : !/role or scope cannot perform this step/.test(shown)) throw new Broken(`refusal state not shown (${String(shown).slice(0, 80)})`);
-      if (await page.locator("table tbody tr td", { hasText: created ? created.caseId : "-" }).count()) throw new Broken("case data shown after refusal");
-    });
+  for (const lane of LANES) {
+    const pages = await resolvePages(lane);
+    for (const lang of ["en", "fr"]) await signedCases(browser, lane, pages, lang);
+    await mobileCases(browser, lane, pages);
+    for (const p of pages) {
+      await unsignedCase(browser, lane, p);
+      if (p.api && p.action) await deniedCase(browser, lane, p);
+    }
   }
-  await check("M03-S02", "offline submit", async () => {
-    await page.goto(WEB + route("M03-S02"), { waitUntil: "domcontentloaded" });
-    await ctx.setOffline(true);
-    await page.getByRole("button", { name: "Register provisional patient and open triage case" }).click();
-    await page.getByText("The clinical service is not connected or is unavailable. Nothing was recorded.").waitFor({ timeout: 8000 });
-    await ctx.setOffline(false);
-  });
-  await ctx.setOffline(false);
-  await check("M03-S01", "offline read", async () => {
-    await page.goto(WEB + route("M03-S01"), { waitUntil: "domcontentloaded" });
-    await page.getByLabel("Patient UUID", { exact: true }).fill("00000000-0000-4000-8000-000000000001");
-    await page.getByLabel(/Permitted case UUIDs/).fill("00000000-0000-4000-8000-000000000002");
-    await ctx.setOffline(true);
-    await page.getByRole("button", { name: "Read permitted triage cases" }).click();
-    await page.locator('[data-triage-queue-status="unavailable"]').waitFor({ timeout: 8000 });
-    await ctx.setOffline(false);
-  });
-  await ctx.setOffline(false);
-  await check("M03-S02", "unsaved changes on leave", async () => {
-    await page.goto(WEB + route("M03-S02"), { waitUntil: "domcontentloaded" });
-    await page.locator("#ei-name").fill("SYNTHETIC-DEMO unsaved");
-    let prompted = false;
-    page.once("dialog", d => { prompted = true; d.dismiss().catch(() => {}); });
-    await sidebar(page).getByRole("link", { name: "Triage queue", exact: true }).click();
-    await page.waitForTimeout(1200);
-    if (!prompted && new URL(page.url()).pathname === route("M03-S01")) throw new Broken("an edited intake form is discarded on navigation without a keep/discard choice");
-  });
-  await check("M03-S02", "expired session", async () => {
-    await page.goto(WEB + route("M03-S02"), { waitUntil: "domcontentloaded" });
-    await ctx.clearCookies();
-    const posted = page.waitForResponse(r => r.url().endsWith("/api/clinical/triage/emergency-intake"));
-    await page.getByRole("button", { name: "Register provisional patient and open triage case" }).click();
-    const res = await posted;
-    if (![401, 403].includes(res.status())) throw new Broken(`intake after session loss answered ${res.status()}`);
-    const msg = res.status() === 401 ? "Hospital sign-in required." : "Your role or scope cannot perform emergency intake.";
-    await page.getByText(msg).waitFor({ timeout: 5000 });
-    return `BFF ${res.status()} after the session cookies were removed`;
-  });
-  await ctx.close();
-
-  for (const s of SCREENS) await mobileCases(browser, storage, s);
-  for (const s of SCREENS) await unsignedCase(browser, s);
-
-  for (const s of SCREENS) {
-    notVerified(s.id, "conflict (412) and unknown outcome", "needs a persona with triage command rights on a live case; see BLOCKED read");
-    notVerified(s.id, "screen reader", "automated browser only; no assistive-technology run");
-  }
-  notVerified("M03-S02", "linked journey into M04", "the 'Open emergency encounter' action is disabled: M04 encounter command not integrated on this screen");
-  notVerified("M03-S05", "role or facility change re-entry", "one triage persona and one facility in the synthetic stack");
-
   await browser.close();
+  for (const [lane, screen, kase, why] of [
+    ["emergency", "M03", "intake save and PostgreSQL read-back", "the drawn emergency intake writes are proved by tests/m03_triage_to_consultation.browser.cjs (API) and tests/m03_emergency_arrival_recovery.browser.mjs"],
+    ["nurse", "M03-S01", "offline read and offline submit", "not exercised on the drawn queue by this runner"],
+    ["nurse", "M03-S01", "conflict (409) and unknown outcome", "covered by tests/m03_triage_to_consultation.browser.cjs (lost reply replay)"],
+    ["all", "M03", "screen reader", "automated browser only; no assistive-technology run"],
+    ["all", "M03", "role or facility change re-entry", "one facility in the synthetic stack"],
+  ]) record(lane, screen, kase, "NOT_VERIFIED", why);
   const count = st => results.filter(r => r.status === st).length;
-  const summary = { module: "M03", persona: PERSONA, cases: results.length, PASS: count("PASS"), BROKEN: count("BROKEN"), BLOCKED: count("BLOCKED"), NOT_VERIFIED: count("NOT_VERIFIED"), results };
+  const summary = { module: "M03", drawn: true, lanes: LANES.map(l => ({ role: l.role, persona: l.persona })), deniedPersona: DENIED_PERSONA,
+    cases: results.length, PASS: count("PASS"), BROKEN: count("BROKEN"), BLOCKED: count("BLOCKED"), NOT_VERIFIED: count("NOT_VERIFIED"), results };
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   console.log(`SUMMARY cases=${summary.cases} PASS=${summary.PASS} BROKEN=${summary.BROKEN} BLOCKED=${summary.BLOCKED} NOT_VERIFIED=${summary.NOT_VERIFIED}`);
+  // Non-gating evidence (see the workflow step): the exit code reports only a harness crash; BROKEN cases are in summary.json.
 })().catch(e => { console.error(e); process.exit(2); });

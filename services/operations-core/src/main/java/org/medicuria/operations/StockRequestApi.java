@@ -42,6 +42,10 @@ public final class StockRequestApi {
    @RequestBody StockRequestService.MemberRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.assignMember(actor(jwt), unitCode, r);
  }
+ @GetMapping("/request-units/{unitCode}/helpers")
+ public Map<String, Object> unitHelpers(@PathVariable String unitCode, @AuthenticationPrincipal Jwt jwt) {
+  return service.unitHelpers(actor(jwt), unitCode);
+ }
  @GetMapping("/request-catalogue")
  public List<Map<String, Object>> catalogue(@RequestParam(required = false) String q,
    @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

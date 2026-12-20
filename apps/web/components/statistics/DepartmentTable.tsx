@@ -49,7 +49,7 @@ function Cell({row,label}:{row:FlatRow|undefined;label:string}){
  * One table of wards or clinics. Stacked into labelled rows until its own frame is wide enough (statistics.module.css), so the roles are
  * written out: a table whose rows are laid out as blocks keeps being read as a table with its headers.
  */
-function CrossTable({rows,part}:{rows:FlatRow[];part:Part}){
+function CrossTable({rows,part,filter="",byName=false,onOpen}:{rows:FlatRow[];part:Part;filter?:string;byName?:boolean;onOpen?:(name:string)=>void}){
  const {t,lang,today}=useStat();
  const model=useMemo(()=>{
   const dim=part.dim;
@@ -75,8 +75,8 @@ function CrossTable({rows,part}:{rows:FlatRow[];part:Part}){
     {model.columns.map(c=><th key={c.key} role="columnheader" scope="col" data-num title={c.label}><span aria-hidden="true">{c.short}</span><span className="visually-hidden">{c.label}</span></th>)}
    </tr></thead>
    <tbody role="rowgroup">
-    {model.names.map(name=><tr key={name} role="row">
-     <th role="rowheader" scope="row" data-label={unit}>{name}</th>
+    {(f=>{const l=f?model.names.filter(n=>n.toLowerCase().includes(f)):model.names;return byName?[...l].sort((a,b)=>a.localeCompare(b)):l;})(filter.trim().toLowerCase()).map(name=><tr key={name} role="row">
+     <th role="rowheader" scope="row" data-label={unit}>{onOpen?<a href={"?key="+encodeURIComponent(name)} onClick={e=>{e.preventDefault();onOpen(name);}}>{name}</a>:name}</th>
      {model.columns.map(c=><Cell key={c.key} row={c.cells.get(name)??(c.total?.status==="NOT_CAPTURED"?c.total:undefined)} label={c.label}/>)}
     </tr>)}
     <tr role="row" data-total>
@@ -89,13 +89,15 @@ function CrossTable({rows,part}:{rows:FlatRow[];part:Part}){
 }
 
 /** The two tables, each under its heading and each with its own state: being read, could not be read (with "Try again"), none, or the figures. */
-export function DepartmentActivity({rows,states,onRetry}:{rows:FlatRow[];states:AreaState[];onRetry:(area:StatArea)=>void}){
+/** filter and byName: the optional drawn list bar ("Search this list", "Sort: By name") over the wards and clinics already read.
+ * onOpen (optional): the ward or clinic name becomes a button that opens its own page (director Departments). */
+export function DepartmentActivity({rows,states,onRetry,filter,byName,onOpen}:{rows:FlatRow[];states:AreaState[];onRetry:(area:StatArea)=>void;filter?:string;byName?:boolean;onOpen?:(name:string)=>void}){
  const {t}=useStat();
  return <>{PARTS.map(part=>{
   const s=states.find(x=>x.area===part.area);
   return <div key={part.dim}>
    <h3>{t(part.title)}</h3>
-   {!s||s.phase==="loading"?<Busy/>:s.phase==="failed"?<Fail failure={s.failure} what={areaName(t,s.area)} onRetry={()=>onRetry(part.area)}/>:<CrossTable rows={rows} part={part}/>}
+   {!s||s.phase==="loading"?<Busy/>:s.phase==="failed"?<Fail failure={s.failure} what={areaName(t,s.area)} onRetry={()=>onRetry(part.area)}/>:<CrossTable rows={rows} part={part} filter={filter} byName={byName} onOpen={onOpen}/>}
   </div>;
  })}</>;
 }

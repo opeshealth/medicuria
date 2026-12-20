@@ -31,7 +31,7 @@ function load(file){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("dashboards/nurse.mjs"))return nurse;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{}};},showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){return {values:{}};},showTime:v=>"04/12/2026 "+String(v).slice(11,16),facilityToday:()=>"2026-12-04",facilityZone:()=>null,facilityDayOf:()=>null,facilityClock:()=>"",facilityInstant:()=>null,showDate:v=>String(v),facilityCurrencyCode:()=>null};
   if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
   if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
   return from(name);

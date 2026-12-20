@@ -64,11 +64,18 @@ test("dashboard and reports offer preview, print and export through the shared p
  assert.ok(preview.includes("csvRows"),"the file carries plain values, not display text");
 });
 
-test("the statistician has a demo sign-in card that opens the analytics home",()=>{
+// 2026-12-19 drawn-only demo sign-in: the page lists the drawn job cards; the old single-step "statistician" card is kept as an
+// account (the job's home and menu come from it) but is no longer offered. The statistician signs in through the drawn job card.
+test("the statistician signs in through the drawn job card, which opens the analytics home",()=>{
  const src=read("lib/demo-login.mjs");
  assert.match(src,/role\("statistician","analyticsviewer",home\("M28"\),"R38S","Statistician","Statisticien"\)/);
- const picker=read("app/login/LoginRolePicker.tsx");
- assert.ok(picker.includes("statistician:"));
+ const drawn=JSON.parse(read("lib/demo-signin-drawn-roles.json"));
+ const offered=drawn.drawings.flatMap(d=>d.roles);
+ assert.ok(offered.includes("job-statistician"),"the drawn job card is offered");
+ assert.ok(!offered.includes("statistician"),"the old single-step card is not offered");
+ const card=JSON.parse(read("lib/job-cards.json")).find(c=>c.id==="job-statistician");
+ assert.deepEqual([card.persona,card.area,card.menu,card.like,card.second],["jobstatistician","M28","JOB-STATISTICIAN","statistician",false]);
+ assert.ok(read("app/login/page.tsx").includes("DRAWN_SIGN_IN_GROUPS"),"the page lists the drawn groups");
 });
 
 test("a direct print or export is described to the audit trail by fixed words and a row count only",async()=>{
@@ -90,7 +97,7 @@ test("the browser may reach the audit route, and every sheet is recorded before 
  assert.equal(isAllowed("GET","outputs"),false);
  const preview=read("components/analytics/SheetPreview.tsx");
  // No print window and no file without the record: both go through the one function that records first.
- assert.equal((preview.match(/window\.print\(\)/g)??[]).length,1);
+ assert.equal((preview.match(/window\.print\(\)|printWithRelease\(/g)??[]).length,1,"one print, through the universal print release");
  assert.equal((preview.match(/\bsave\(/g)??[]).length,2);
  assert.match(preview,/async function recorded\(/);
  assert.match(preview,/call\("POST","outputs"/);

@@ -22,7 +22,8 @@ test("lab results keep only LAB_RESULT links; links show the owner reference", (
  const rows = l.list({ items: [{ id: "a", kind: "LAB_RESULT" }, { id: "b", kind: "LAB_ORDER" }] })!;
  assert.deepEqual(rows.map(r => r.id), ["a"]);
  const r = l.row({ id: "a", kind: "LAB_RESULT", patientRef: "p1", testCode: "RDT", targetRef: "RES-1", targetVersion: 2, status: "ACTIVE" });
- assert.deepEqual([r.v.f0, r.v.f1, r.v.f2, r.st, r.patientRef], ["p1", "RDT", "RES-1 v2", "DONE", "p1"]);
+ assert.deepEqual([r.v.f0, r.v.f1, r.v.f2, r.st, r.patientRef], ["p1", "RDT", "RES-1 v2", "NEW", "p1"], "a live link is New until its drawn step is taken");
+ assert.equal(l.row({ id: "a", kind: "LAB_RESULT", status: "ACTIVE", drawnStatus: "DONE", drawnVersion: 1 }).st, "DONE");
  assert.equal(CONNECTORS.severe.read.row({ id: "s", kind: "ADMISSION", targetRef: "ADM-1", status: "WITHDRAWN" }).st, "OFF");
 });
 
@@ -47,5 +48,5 @@ test("the five remaining pages: owner views fail closed, thresholds and words co
  const m = CONNECTORS.mover.read.row({ period: "2026-12", unit: null, feverCases: 4, tested: 3, positive: 2, deaths: 0 });
  assert.deepEqual([m.v.f0, m.v.f1, m.v.f4, m.v.f5, m.id], ["", "4", "0", "2026-12", "2026-12"]);
  const v = CONNECTORS.vaccine.read.row({ id: "v", status: "RECORDED", patientRef: "p", productCode: "RTS-S", quantity: "1", unit: "dose", deliveredAt: "2026-12-01T08:00:00Z" });
- assert.deepEqual([v.v.f1, v.v.f3, v.st], ["RTS-S 1 dose", "2026-12-01", "DONE"]);
+ assert.deepEqual([v.v.f1, v.v.f3, v.st], ["RTS-S 1 dose", "2026-12-01", "NEW"], "recorded, not yet signed");
 });

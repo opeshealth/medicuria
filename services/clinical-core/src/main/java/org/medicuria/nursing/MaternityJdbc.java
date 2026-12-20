@@ -95,7 +95,7 @@ public final class MaternityJdbc {
  public Map<String,Object> readSettings(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->settingsBody(settings(c,a)));
  }
- public Result changeSettings(TrustedAccessContext a,UUID command,long expectedVersion,int low,int high,int maxC,String reasonCode,Instant now){
+ public Result changeSettings(TrustedAccessContext a,UUID command,Long expectedVersion,int low,int high,int maxC,String reasonCode,Instant now){
   NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);MaternityRules.settings(low,high,maxC);
   return NursingDb.tx(connections.forActor(a),c->{
    try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_settings WHERE command_id=?",command);ResultSet r=s.executeQuery()){
@@ -103,7 +103,7 @@ public final class MaternityJdbc {
    }
    try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_settings:"+a.tenantId()+":"+a.facilityId())){s.execute();}
    long cur=settings(c,a).version();
-   if(cur!=expectedVersion)throw new Refused("version_conflict");
+   if(expectedVersion!=null&&cur!=expectedVersion)throw new Refused("version_conflict");
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_settings (tenant_id,facility_id,version,command_id,fhr_low,fhr_high,max_contractions,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),cur+1,command,low,high,maxC,reasonCode,authRef,a.actorId(),now)){s.executeUpdate();}
    event(c,a,"maternity_settings",new UUID(a.facilityId().getMostSignificantBits(),a.facilityId().getLeastSignificantBits()),cur+1,"settings_changed",command,"\"version\":"+(cur+1));
@@ -190,8 +190,9 @@ public final class MaternityJdbc {
 
  // ---------------------------------------------------------------- labours and readings
  private static final String LABOUR="SELECT l.labour_id AS \"labourId\",l.pregnancy_id AS \"pregnancyId\",l.patient_id AS \"patientId\",l.bed,l.membranes,l.started_at AS \"startedAt\",l.state,l.closed_at AS \"closedAt\","
-  +"r.dilation_cm AS \"lastDilationCm\",r.fetal_heart_rate AS \"lastFetalHeartRate\",r.alert AS \"lastAlert\" FROM maternity_labours l "
-  +"LEFT JOIN LATERAL (SELECT x.dilation_cm,x.fetal_heart_rate,x.alert FROM maternity_labour_readings x WHERE x.labour_id=l.labour_id ORDER BY x.recorded_at DESC LIMIT 1) r ON true ";
+  +"r.dilation_cm AS \"lastDilationCm\",r.fetal_heart_rate AS \"lastFetalHeartRate\",r.alert AS \"lastAlert\",cs.called_at AS \"theatreCalledAt\",cs.indication AS \"theatreIndication\" FROM maternity_labours l "
+  +"LEFT JOIN LATERAL (SELECT x.dilation_cm,x.fetal_heart_rate,x.alert FROM maternity_labour_readings x WHERE x.labour_id=l.labour_id ORDER BY x.recorded_at DESC LIMIT 1) r ON true "
+  +"LEFT JOIN LATERAL (SELECT y.called_at,y.indication FROM maternity_caesarean_calls y WHERE y.labour_id=l.labour_id ORDER BY y.called_at DESC LIMIT 1) cs ON true ";
  public Map<String,Object> labours(TrustedAccessContext a,String state){
   read(a);
   if(state!=null&&!state.equals("ACTIVE")&&!state.equals("DELIVERED"))throw new Refused("invalid_filter");
@@ -249,8 +250,10 @@ public final class MaternityJdbc {
  public record BirthInput(String mode,String outcome,String babySex,long weightGrams,long apgar1,long apgar5,long bloodLossMl,boolean placentaComplete,String perineum){}
  private static final String BIRTH="SELECT b.birth_id AS \"birthId\",b.labour_id AS \"labourId\",b.mother_patient_id AS \"motherPatientId\",b.born_at AS \"bornAt\",b.mode,b.outcome,b.baby_sex AS \"babySex\","
   +"b.weight_grams AS \"weightGrams\",b.apgar1,b.apgar5,b.blood_loss_ml AS \"bloodLossMl\",b.placenta_complete AS \"placentaComplete\",b.perineum,"
-  +"n.newborn_id AS \"newbornId\",n.record_no AS \"babyRecordNo\",(x.birth_id IS NOT NULL) AS notified,x.notified_at AS \"notifiedAt\" FROM maternity_births b "
-  +"LEFT JOIN maternity_newborns n ON n.birth_id=b.birth_id LEFT JOIN maternity_birth_notifications x ON x.birth_id=b.birth_id ";
+  +"n.newborn_id AS \"newbornId\",n.record_no AS \"babyRecordNo\",(x.birth_id IS NOT NULL) AS notified,x.notified_at AS \"notifiedAt\","
+  +"b.recorded_by AS \"recordedBy\",ma.mother_alert AS \"motherAlert\",ma.blood_loss_alert_ml AS \"bloodLossAlertMl\" FROM maternity_births b "
+  +"LEFT JOIN maternity_newborns n ON n.birth_id=b.birth_id LEFT JOIN maternity_birth_notifications x ON x.birth_id=b.birth_id "
+  +"LEFT JOIN maternity_birth_alerts ma ON ma.birth_id=b.birth_id ";
  public Map<String,Object> births(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->Map.of("items",rows(c,BIRTH+"ORDER BY b.born_at DESC LIMIT 200")));
  }
@@ -281,6 +284,12 @@ public final class MaternityJdbc {
       a.tenantId(),a.facilityId(),UUID.randomUUID(),id,MaternityRules.recordNo(year,seq),now,sex,w,a.actorId())){s.executeUpdate();}
    }
    event(c,a,"maternity_birth",id,1,"birth_recorded",command,"\"outcome\":"+NursingJson.quote(outcome));
+   // V901: "Check the mother now" - blood loss at or above the hospital's limit, or an incomplete placenta; recomputed by the V901 guard.
+   BirthAlertSettings bs=birthAlertSettings(c,a);
+   boolean motherAlert=MaternityRules.motherAlert(loss,in.placentaComplete(),bs.bloodLossAlertMl());
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_birth_alerts (tenant_id,facility_id,birth_id,settings_version,blood_loss_alert_ml,mother_alert,recorded_by) VALUES (?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,bs.version(),bs.bloodLossAlertMl(),motherAlert,a.actorId())){s.executeUpdate();}
+   if(motherAlert)event(c,a,"maternity_birth",id,2,"mother_alert_raised",command,"\"bloodLossMl\":"+loss);
    return new Result(one(c,BIRTH+"WHERE b.birth_id=?",id),false);
   });
  }
@@ -299,8 +308,10 @@ public final class MaternityJdbc {
   });
  }
  private static final String NEWBORN="SELECT n.newborn_id AS \"newbornId\",n.birth_id AS \"birthId\",n.record_no AS \"babyRecordNo\",n.born_at AS \"bornAt\",n.sex,n.weight_grams AS \"weightGrams\","
-  +"b.mother_patient_id AS \"motherPatientId\",n.registered_by AS \"registeredBy\",t.checked_at AS \"tagCheckedAt\",t.mother_checked AS \"motherChecked\",t.tag_applied AS \"tagApplied\" FROM maternity_newborns n "
-  +"JOIN maternity_births b ON b.birth_id=n.birth_id LEFT JOIN LATERAL (SELECT y.checked_at,y.mother_checked,y.tag_applied FROM maternity_newborn_tag_checks y WHERE y.newborn_id=n.newborn_id ORDER BY y.checked_at DESC LIMIT 1) t ON true ";
+  +"b.mother_patient_id AS \"motherPatientId\",n.registered_by AS \"registeredBy\",t.checked_at AS \"tagCheckedAt\",t.mother_checked AS \"motherChecked\",t.tag_applied AS \"tagApplied\",t.checked_by AS \"tagCheckedBy\","
+  +"cf.confirmed_at AS \"confirmedAt\",cf.confirmed_by AS \"confirmedBy\",cf.corrected,cf.baby_name AS \"babyName\",cf.born_at AS \"confirmedBornAt\",cf.sex AS \"confirmedSex\",cf.weight_grams AS \"confirmedWeightGrams\" FROM maternity_newborns n "
+  +"JOIN maternity_births b ON b.birth_id=n.birth_id LEFT JOIN LATERAL (SELECT y.check_id,y.checked_at,y.mother_checked,y.tag_applied,y.checked_by FROM maternity_newborn_tag_checks y WHERE y.newborn_id=n.newborn_id ORDER BY y.checked_at DESC LIMIT 1) t ON true "
+  +"LEFT JOIN maternity_newborn_confirmations cf ON cf.newborn_id=n.newborn_id ";
  public Map<String,Object> newborns(TrustedAccessContext a){
   read(a);return NursingDb.tx(connections.forActor(a),c->Map.of("items",rows(c,NEWBORN+"ORDER BY n.born_at DESC LIMIT 200")));
  }
@@ -314,6 +325,150 @@ public final class MaternityJdbc {
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_tag_checks (tenant_id,facility_id,check_id,command_id,newborn_id,mother_checked,tag_applied,checked_by,checked_at) VALUES (?,?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,command,newborn,motherChecked,tagApplied,a.actorId(),now)){s.executeUpdate();}
    event(c,a,"maternity_tag_check",id,1,"tag_checked",command,null);
+   return new Result(one(c,NEWBORN+"WHERE n.newborn_id=?",newborn),false);
+  });
+ }
+
+ // ---------------------------------------------------------------- V900: caesarean call, check after birth, newborn care
+ /** Call for caesarean: the labour stays ACTIVE (its birth, mode CAESAREAN, closes it); the doctor is told through the outbox. */
+ public Result callCaesarean(TrustedAccessContext a,UUID command,UUID labour,String indication,Instant now){
+  NursingDb.need(a,"maternity:write");
+  String why=MaternityRules.requiredNote(indication,2000);
+  return NursingDb.tx(connections.forActor(a),c->{
+   UUID prior=existing(c,"maternity_caesarean_calls","call_id",command);
+   if(prior!=null)return new Result(one(c,LABOUR+"WHERE l.labour_id=?",labour),true);
+   Map<String,Object> l=one(c,LABOUR+"WHERE l.labour_id=?",labour);
+   if(!"ACTIVE".equals(l.get("state")))throw new Refused("labour_closed");
+   UUID id=UUID.randomUUID();
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_caesarean_calls (tenant_id,facility_id,call_id,command_id,labour_id,indication,called_by,called_at) VALUES (?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,command,labour,why,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_caesarean",id,1,"caesarean_called",command,"\"labourId\":"+NursingJson.quote(labour.toString()));
+   return new Result(one(c,LABOUR+"WHERE l.labour_id=?",labour),false);
+  });
+ }
+ private static final String CHECK="SELECT check_id AS \"checkId\",birth_id AS \"birthId\",mother,baby,checked_by AS \"checkedBy\",checked_at AS \"checkedAt\" FROM maternity_postnatal_checks ";
+ public Map<String,Object> postnatalChecks(TrustedAccessContext a,UUID birth){
+  read(a);return NursingDb.tx(connections.forActor(a),c->{one(c,BIRTH+"WHERE b.birth_id=?",birth);return Map.of("items",rows(c,CHECK+"WHERE birth_id=? ORDER BY checked_at DESC LIMIT 200",birth));});
+ }
+ public Result postnatalCheck(TrustedAccessContext a,UUID command,UUID birth,String mother,String baby,Instant now){
+  NursingDb.need(a,"maternity:write");
+  String m=MaternityRules.requiredNote(mother,2000),b=MaternityRules.requiredNote(baby,2000);
+  return NursingDb.tx(connections.forActor(a),c->{
+   UUID prior=existing(c,"maternity_postnatal_checks","check_id",command);
+   if(prior!=null)return new Result(one(c,CHECK+"WHERE check_id=?",prior),true);
+   one(c,BIRTH+"WHERE b.birth_id=?",birth);
+   UUID id=UUID.randomUUID();
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_postnatal_checks (tenant_id,facility_id,check_id,command_id,birth_id,mother,baby,checked_by,checked_at) VALUES (?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,command,birth,m,b,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_postnatal_check",id,1,"postnatal_checked",command,null);
+   return new Result(one(c,CHECK+"WHERE check_id=?",id),false);
+  });
+ }
+ private static final String CARE="SELECT care_id AS \"careId\",birth_id AS \"birthId\",care,done_by AS \"doneBy\",done_at AS \"doneAt\" FROM maternity_newborn_care ";
+ public Map<String,Object> newbornCare(TrustedAccessContext a,UUID birth){
+  read(a);return NursingDb.tx(connections.forActor(a),c->{one(c,BIRTH+"WHERE b.birth_id=?",birth);return Map.of("items",rows(c,CARE+"WHERE birth_id=? ORDER BY done_at",birth));});
+ }
+ public Result recordNewbornCare(TrustedAccessContext a,UUID command,UUID birth,String care,Instant now){
+  NursingDb.need(a,"maternity:write");
+  String item=MaternityRules.oneOf(care,MaternityRules.NEWBORN_CARE,"invalid_care");
+  return NursingDb.tx(connections.forActor(a),c->{
+   UUID prior=existing(c,"maternity_newborn_care","care_id",command);
+   if(prior!=null)return new Result(one(c,CARE+"WHERE care_id=?",prior),true);
+   Map<String,Object> b=one(c,BIRTH+"WHERE b.birth_id=?",birth);
+   if(!"LIVE_BIRTH".equals(b.get("outcome")))throw new Refused("not_live_birth");
+   if(!rows(c,CARE+"WHERE birth_id=? AND care=?",birth,item).isEmpty())throw new Refused("already_recorded");
+   UUID id=UUID.randomUUID();
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_care (tenant_id,facility_id,care_id,command_id,birth_id,care,done_by,done_at) VALUES (?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,command,birth,item,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_newborn_care",id,1,"newborn_care_recorded",command,"\"care\":"+NursingJson.quote(item));
+   return new Result(one(c,CARE+"WHERE care_id=?",id),false);
+  });
+ }
+
+ // ---------------------------------------------------------------- V901: blood-loss limit for "Check the mother now" (facility setting)
+ record BirthAlertSettings(long version,int bloodLossAlertMl){}
+ static BirthAlertSettings birthAlertSettings(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=ps(c,"SELECT version,blood_loss_alert_ml FROM maternity_birth_alert_settings_current(?,?)",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
+   if(!r.next())throw new Refused("unavailable");
+   return new BirthAlertSettings(r.getLong(1),r.getInt(2));
+  }
+ }
+ private static Map<String,Object> birthAlertBody(BirthAlertSettings s){
+  Map<String,Object> m=new LinkedHashMap<>();m.put("version",s.version());m.put("bloodLossAlertMl",s.bloodLossAlertMl());return m;
+ }
+ public Map<String,Object> readBirthAlertSettings(TrustedAccessContext a){
+  read(a);return NursingDb.tx(connections.forActor(a),c->birthAlertBody(birthAlertSettings(c,a)));
+ }
+ public Result changeBirthAlertSettings(TrustedAccessContext a,UUID command,Long expectedVersion,long bloodLossAlertMl,String reasonCode,Instant now){
+  NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
+  int ml=MaternityRules.range(bloodLossAlertMl,100,5000,"invalid_settings");
+  return NursingDb.tx(connections.forActor(a),c->{
+   try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_birth_alert_settings WHERE command_id=?",command);ResultSet r=s.executeQuery()){
+    if(r.next())return new Result(birthAlertBody(birthAlertSettings(c,a)),true);
+   }
+   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_birth_alert_settings:"+a.tenantId()+":"+a.facilityId())){s.execute();}
+   long cur=birthAlertSettings(c,a).version();
+   if(expectedVersion!=null&&cur!=expectedVersion)throw new Refused("version_conflict");
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_birth_alert_settings (tenant_id,facility_id,version,command_id,blood_loss_alert_ml,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),cur+1,command,ml,reasonCode,authRef,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_birth_alert_settings",new UUID(a.facilityId().getMostSignificantBits(),a.facilityId().getLeastSignificantBits()),cur+1,"birth_alert_settings_changed",command,"\"version\":"+(cur+1));
+   return new Result(birthAlertBody(birthAlertSettings(c,a)),false);
+  });
+ }
+
+ // ---------------------------------------------------------------- V902: the clerk confirms the issued record number (second person)
+ record NewbornSettings(long version,boolean singlePersonAllowed){}
+ static NewbornSettings newbornSettings(Connection c,TrustedAccessContext a) throws SQLException {
+  try(PreparedStatement s=ps(c,"SELECT version,single_person_allowed FROM maternity_newborn_settings_current(?,?)",a.tenantId(),a.facilityId());ResultSet r=s.executeQuery()){
+   if(!r.next())throw new Refused("unavailable");
+   return new NewbornSettings(r.getLong(1),r.getBoolean(2));
+  }
+ }
+ private static Map<String,Object> newbornSettingsBody(NewbornSettings s){
+  Map<String,Object> m=new LinkedHashMap<>();m.put("version",s.version());m.put("singlePersonAllowed",s.singlePersonAllowed());return m;
+ }
+ public Map<String,Object> readNewbornSettings(TrustedAccessContext a){
+  read(a);return NursingDb.tx(connections.forActor(a),c->newbornSettingsBody(newbornSettings(c,a)));
+ }
+ public Result changeNewbornSettings(TrustedAccessContext a,UUID command,Long expectedVersion,boolean singlePersonAllowed,String reasonCode,Instant now){
+  NursingDb.need(a,"clinical:workflow_rules");NursingDb.reason(reasonCode);
+  return NursingDb.tx(connections.forActor(a),c->{
+   try(PreparedStatement s=ps(c,"SELECT 1 FROM maternity_newborn_settings WHERE command_id=?",command);ResultSet r=s.executeQuery()){
+    if(r.next())return new Result(newbornSettingsBody(newbornSettings(c,a)),true);
+   }
+   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","maternity_newborn_settings:"+a.tenantId()+":"+a.facilityId())){s.execute();}
+   long cur=newbornSettings(c,a).version();
+   if(expectedVersion!=null&&cur!=expectedVersion)throw new Refused("version_conflict");
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_settings (tenant_id,facility_id,version,command_id,single_person_allowed,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),cur+1,command,singlePersonAllowed,reasonCode,authRef,a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_newborn_settings",new UUID(a.facilityId().getMostSignificantBits(),a.facilityId().getLeastSignificantBits()),cur+1,"newborn_settings_changed",command,"\"version\":"+(cur+1));
+   return new Result(newbornSettingsBody(newbornSettings(c,a)),false);
+  });
+ }
+ /** The clerk confirms the record number the service issued, with the details as recorded or corrected. Never a typed number. */
+ public record ConfirmInput(Instant bornAt,String sex,long weightGrams,String babyName,String reasonCode){}
+ public Result confirmNewborn(TrustedAccessContext a,UUID command,UUID newborn,ConfirmInput in,Instant now){
+  NursingDb.need(a,"maternity:write");NursingDb.reason(in.reasonCode());
+  String sex=MaternityRules.oneOf(in.sex(),MaternityRules.SEXES,"invalid_sex");
+  int w=MaternityRules.range(in.weightGrams(),200,7000,"invalid_birth");
+  String name=MaternityRules.note(in.babyName(),200);
+  if(in.bornAt()==null||in.bornAt().isAfter(now))throw new Refused("invalid_birth");
+  return NursingDb.tx(connections.forActor(a),c->{
+   UUID prior=existing(c,"maternity_newborn_confirmations","confirmation_id",command);
+   if(prior!=null)return new Result(one(c,NEWBORN+"WHERE n.newborn_id=?",newborn),true);
+   Map<String,Object> nb=one(c,NEWBORN+"WHERE n.newborn_id=?",newborn);
+   if(nb.get("confirmedAt")!=null)throw new Refused("already_recorded");
+   if(!Boolean.TRUE.equals(nb.get("motherChecked"))||!Boolean.TRUE.equals(nb.get("tagApplied")))throw new Refused("tag_not_checked");
+   UUID tagBy=UUID.fromString((String)nb.get("tagCheckedBy"));
+   UUID tagId;
+   try(PreparedStatement s=ps(c,"SELECT check_id FROM maternity_newborn_tag_checks WHERE newborn_id=? ORDER BY checked_at DESC LIMIT 1",newborn);ResultSet r=s.executeQuery()){r.next();tagId=r.getObject(1,UUID.class);}
+   NewbornSettings ns=newbornSettings(c,a);
+   if(!MaternityRules.secondPersonOk(a.actorId(),tagBy,ns.singlePersonAllowed()))throw new Refused("second_person_required");
+   boolean corrected=!(Instant.parse((String)nb.get("bornAt")).equals(in.bornAt())&&sex.equals(nb.get("sex"))&&((Number)nb.get("weightGrams")).intValue()==w);
+   UUID id=UUID.randomUUID();
+   try(PreparedStatement s=ps(c,"INSERT INTO maternity_newborn_confirmations (tenant_id,facility_id,confirmation_id,command_id,newborn_id,tag_check_id,tag_checked_by,born_at,sex,weight_grams,baby_name,corrected,reason_code,settings_version,single_person_allowed,confirmed_by,confirmed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),id,command,newborn,tagId,tagBy,in.bornAt(),sex,w,name,corrected,in.reasonCode(),ns.version(),ns.singlePersonAllowed(),a.actorId(),now)){s.executeUpdate();}
+   event(c,a,"maternity_newborn_confirmation",id,1,"newborn_record_confirmed",command,"\"corrected\":"+corrected);
    return new Result(one(c,NEWBORN+"WHERE n.newborn_id=?",newborn),false);
   });
  }

@@ -501,6 +501,141 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /interruptions:
+    get:
+      operationId: interruptionList
+      summary: Interruption list
+      description: Requires `m40:health_read`.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 200
+      x-permission: m40:health_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: interruptionDeclare
+      summary: Interruption declare
+      description: Requires `m40:incident_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m40:incident_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterruptionDeclare'
+  /interruptions/{id}/restoration:
+    post:
+      operationId: interruptionRestore
+      summary: Interruption restore
+      description: Requires `m40:incident_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:incident_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterruptionRestore'
+  /interruptions/{id}/closure:
+    post:
+      operationId: interruptionClose
+      summary: Interruption close
+      description: Requires `m40:incident_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:incident_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterruptionClose'
   /incidents:
     get:
       operationId: incidentList
@@ -2029,6 +2164,36 @@ components:
       properties:
         destination:
           type: string
+    InterruptionDeclare:
+      type: object
+      additionalProperties: false
+      properties:
+        affected:
+          type: string
+        stillWorks:
+          type: string
+        downtimeProcedure:
+          type: string
+        startedAt:
+          type: string
+    InterruptionRestore:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        restoredAt:
+          type: string
+      required:
+      - expectedVersion
+    InterruptionClose:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+      required:
+      - expectedVersion
 x-permissions:
   vocabulary:
   - m40:backup_create
@@ -2053,6 +2218,7 @@ x-permissions:
   - m40:server_health_read
   - m40:service_manage
   - m40:signal_report
+  - m40:support_request
   - m40:telemetry_ingest
   - m40:telemetry_read
   checker:

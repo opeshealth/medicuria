@@ -1,0 +1,270 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria M14 theatre case list",
+    "version": "1.2.0",
+    "description": "List of theatre cases of the caller's facility (drawing 13-theatre.html: theatre list and operation register). Gated with M14 (Issue #71). Scope (tenant, facility, actor) comes only from the verified bearer and row-level security. 1.1.0 adds offset paging so the operation register is never cut at the first page. 1.2.0 adds Record consent (V781)."
+  },
+  "paths": {
+    "/api/v1/operations/M14/cases": {
+      "get": {
+        "operationId": "listM14Cases",
+        "summary": "Theatre cases",
+        "description": "Cases ordered by scheduled start (no start last), then creation time and case id. Needs m14:read.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSED",
+                "BOOKED",
+                "PRE_OP_VERIFIED",
+                "IN_PROCEDURE",
+                "RECOVERY",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cases of this page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaseRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_limit, invalid_offset, invalid_state or invalid_range"
+          },
+          "401": {
+            "description": "No verified bearer"
+          },
+          "403": {
+            "description": "capability_denied"
+          },
+          "503": {
+            "description": "M14 not switched on (Issue #71 gate)"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{id}/consent": {
+      "post": {
+        "operationId": "recordM14Consent",
+        "summary": "Record consent",
+        "description": "The surgeon (m14:book) records the signed consent form of a PROPOSED or BOOKED case. It becomes a consent proof the readiness check accepts, valid for the facility setting m14_consent_valid_days. Append-only; audit and outbox in the same transaction; replays per commandId (idempotency_collision on a different body).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "formRef",
+                  "expectedVersion"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "formRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded (or replayed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "caseId",
+                    "proofId",
+                    "version"
+                  ],
+                  "properties": {
+                    "caseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "proofId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_consent, idempotency_key_required"
+          },
+          "403": {
+            "description": "capability_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "stale_version, invalid_case_state, idempotency_collision"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CaseRow": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "patientRef",
+          "procedureCode",
+          "state",
+          "version"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientRef": {
+            "type": "string"
+          },
+          "procedureCode": {
+            "type": "string"
+          },
+          "laterality": {
+            "type": "string"
+          },
+          "surgeonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "EMERGENCY",
+              "URGENT",
+              "ELECTIVE"
+            ]
+          },
+          "roomCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduledStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scheduledEnd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "signIn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readinessConfirmed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

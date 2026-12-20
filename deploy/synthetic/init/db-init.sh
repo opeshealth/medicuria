@@ -47,7 +47,7 @@ while read -r db role pw; do
   $PSQL -d "$db" -c "GRANT CONNECT ON DATABASE $db TO $role"
   ok=yes
   count=0
-  for f in /services/"$svc"/db/migration/V[0-9]*.sql /services/"$svc"/db/runtime-authority/R[0-9]*.sql; do
+  for f in $(printf '%s\n' /services/"$svc"/db/migration/V[0-9]*.sql | sort -V) $(printf '%s\n' /services/"$svc"/db/runtime-authority/R[0-9]*.sql | sort -V); do
     [ -f "$f" ] || continue
     if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then
       echo "FAIL $svc $(basename "$f"): $(grep -m1 ERROR /tmp/out)"

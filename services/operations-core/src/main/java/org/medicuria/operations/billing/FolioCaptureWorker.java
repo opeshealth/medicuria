@@ -50,7 +50,9 @@ public class FolioCaptureWorker implements SmartLifecycle {
  private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",Clock.systemUTC());
  private ScheduledExecutorService exec;
  private volatile boolean running;
- public FolioCaptureWorker(BillingCore core,ChargeCaptureService capture,FolioService folios){this.core=core;this.capture=capture;this.folios=folios;}
+ // M39: the clinical source connection declares the cell placement like every other connection of this service.
+ private final org.medicuria.operations.CellPlacements placements;
+ public FolioCaptureWorker(BillingCore core,ChargeCaptureService capture,FolioService folios,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.folios=folios;this.placements=placements;}
 
  @Override public synchronized void start(){
   if(running)return;
@@ -82,7 +84,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
  }
 
  private Connection clinicalSource(ChargeCaptureWorker.Settings s)throws SQLException{
-  Connection c=DriverManager.getConnection(s.clinicalUrl(),s.user(),s.password());
+  Connection c=DriverManager.getConnection(s.clinicalUrl(),placements.connect(s.user(),s.password()));
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true)")){

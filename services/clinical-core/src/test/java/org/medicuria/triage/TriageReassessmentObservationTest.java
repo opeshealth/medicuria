@@ -21,7 +21,7 @@ public final class TriageReassessmentObservationTest {
  public static void main(String[] args){
   var started=Map.of("reassessmentRequestedAt",NOW.minusSeconds(300).toString(),"reassessmentStartedAt",NOW.minusSeconds(120).toString());
   // 1) While the repeat triage is in progress, a reading is appended; stage and signature do not move.
-  for(var stage:TriageCase.Stage[]{TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED}){
+  for(var stage:new TriageCase.Stage[]{TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED}){
    TriageCase c=special(stage,started,null,false,false,Map.of());
    var obs=reading();
    TriageCase after=assessment.recordObservation(a,e,c,cmd(c),obs);
@@ -31,7 +31,7 @@ public final class TriageReassessmentObservationTest {
    yes(TriageAudit.verify(after),"audit chain broken in "+stage);
   }
   // 2) Without a started reassessment, a signed case still takes no new readings.
-  for(var stage:TriageCase.Stage[]{TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED}){
+  for(var stage:new TriageCase.Stage[]{TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED}){
    TriageCase c=special(stage,Map.of(),null,false,false,Map.of());
    var obs=reading();
    refused(()->assessment.recordObservation(a,e,c,cmd(c),obs),"signed case accepted a reading without a started reassessment in "+stage);

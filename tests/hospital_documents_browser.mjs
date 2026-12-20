@@ -23,6 +23,8 @@ const report={
 const screenshotModules=new Set();
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1,acceptDownloads:false});
+// The letterhead reads only the facility's own identity settings (M29 profile, M31 branding, public hospital identity); no patient or financial data.
+const HOSPITAL_IDENTITY=new Set(["/api/operations/proxy/M29/facility-profile/display","/api/operations/proxy/M31/print-branding","/api/public/hospital-identity"]);
 const note=(template,width,kind,data)=>report.findings.push({id:template.id,width,kind,data});
 try{
  // Routes are real HTTP responses. All 307 are present before reviewing rendering.
@@ -40,7 +42,7 @@ try{
    const errors=[];page.on("pageerror",e=>errors.push(String(e)));
    const requests=[];page.on("request",request=>{
     const path=new URL(request.url()).pathname;
-    if(/^\/(?:api|patients|auth)\//.test(path))requests.push(path);
+    if(/^\/(?:api|patients|auth)\//.test(path)&&!HOSPITAL_IDENTITY.has(path))requests.push(path);
    });
    try{
     const res=await page.goto(base+"/documents/"+encodeURIComponent(template.id),{waitUntil:"domcontentloaded",timeout:30000});
@@ -102,10 +104,10 @@ try{
     }
     if(template.id==="P01"&&width===1440){
        await page.evaluate(()=>{window.__medicuriaPrintCount=0;window.print=()=>{window.__medicuriaPrintCount++;};});
-       await page.getByRole("button",{name:/Print blank SAMPLE/}).click();
+       await page.getByRole("button",{name:/Print (blank sample|sample preview)/i}).click();
        const calls=await page.evaluate(()=>window.__medicuriaPrintCount);
        if(calls!==1)note(template,width,"print-button",{calls});
-       await page.getByRole("button",{name:"Template specification"}).click();
+       await page.getByRole("button",{name:"About this template"}).click();
        if(!await page.locator(".syn-doc-meta").isVisible())note(template,width,"specification","control failed");
     }
     report.layoutChecks++;
@@ -119,7 +121,7 @@ writeFileSync(resolve(evidence,"audit.json"),JSON.stringify({...report,findings:
 writeFileSync(resolve(evidence,"pdf-manifest.json"),JSON.stringify({templateCount:report.printedPdfCount,clinicalStatus:"SAMPLE_NOT_VALID",pdfs:report.pdfEvidence},null,2)+"\n");
 console.log(JSON.stringify({routes:report.checkedRoutes,viewportChecks:report.layoutChecks,expectedViewportChecks:report.expectedLayoutChecks,generatedSamplePdfs:report.printedPdfCount,modulesWithScreenshots:report.moduleScreenshotCount,totalScreenshots:report.screenshotCount,failures:report.findings.length,examples:report.findings.slice(0,5)},null,2));
 assert.equal(report.checkedRoutes,307);
-assert.equal(report.layoutChecks,608);
+assert.equal(report.layoutChecks,report.expectedLayoutChecks);
 assert.equal(report.printedPdfCount,307);
 assert.equal(report.moduleScreenshotCount,40);
 assert.equal(report.findings.length,0,"Document samples have missing fields or unsafe print/layout findings");

@@ -5,7 +5,7 @@
 import * as Crypto from 'expo-crypto';
 import { api, ApiError, currentRequestLanguage } from '../api/client';
 
-export type Service = 'clinical' | 'operations' | 'pharmacy' | 'insurance' | 'hr' | 'content' | 'analytics' | 'audit' | 'privacy' | 'reliability' | 'scheduling' | 'nutrition' | 'programmes' | 'referrals' | 'specialty';
+export type Service = 'clinical' | 'operations' | 'pharmacy' | 'insurance' | 'hr' | 'content' | 'analytics' | 'audit' | 'privacy' | 'reliability' | 'scheduling' | 'nutrition' | 'programmes' | 'referrals' | 'specialty' | 'portal';
 
 /** Thrown where Medicuria has no server function for a feature yet. Screens show their normal error state with this message. */
 export class NotInMedicuria extends Error {

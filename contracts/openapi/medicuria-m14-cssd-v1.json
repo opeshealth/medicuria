@@ -209,7 +209,7 @@
       "post": {
         "operationId": "advanceM14CssdSet",
         "summary": "Move a set along the drawn order",
-        "description": "Only DIRTY to CLEAN, CLEAN to PACKED (countOk true), STERILE and in date to ISSUED, and ISSUED, QUARANTINE or an expired STERILE set back to DIRTY. LOADED and STERILE are reached only through a cycle. Permission: m14:readiness or m14:intraop.",
+        "description": "Only DIRTY to CLEAN, CLEAN to PACKED (countOk true), STERILE and in date to ISSUED, and ISSUED, QUARANTINE or an expired STERILE set back to DIRTY. LOADED and STERILE are reached only through a cycle. Permission: m14:readiness or m14:intraop. V1075: CLEAN needs method and cleanDry=true (m14_cssd_clean_method_required, m14_cssd_clean_dry_required); PACKED needs indicatorPlaced=true and piecesCounted equal to the set's pieces (m14_cssd_indicator_not_placed, m14_cssd_count_mismatch). V1077: ISSUED goes to one open case (caseId, or the reserved case; m14_cssd_issue_case_required). A return to DIRTY may carry condition; PIECE_MISSING or PIECE_DAMAGED needs a note naming the piece (m14_cssd_say_which_piece).",
         "security": [
           {
             "staffBearer": []
@@ -293,6 +293,35 @@
                   "note": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "method": {
+                    "enum": [
+                      "MANUAL",
+                      "WASHER_DISINFECTOR",
+                      "ULTRASONIC"
+                    ]
+                  },
+                  "cleanDry": {
+                    "type": "boolean"
+                  },
+                  "piecesCounted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500
+                  },
+                  "indicatorPlaced": {
+                    "type": "boolean"
+                  },
+                  "caseId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "condition": {
+                    "enum": [
+                      "COMPLETE",
+                      "PIECE_MISSING",
+                      "PIECE_DAMAGED"
+                    ]
                   }
                 }
               }
@@ -367,13 +396,24 @@
               "minimum": 1,
               "maximum": 200
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Rows to skip, so the sterilisation register reads past the first page (0..1 000 000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
           }
         ]
       },
       "post": {
         "operationId": "startM14CssdCycle",
         "summary": "Start a cycle",
-        "description": "The steriliser must be in service, its maintenance not overdue and (setting cssd_daily_test_required, default on) today's daily test passed. Every set must be PACKED; each goes to LOADED. The programme must be one of the setting cssd_programmes. Permission: m14:readiness or m14:intraop.",
+        "description": "The steriliser must be in service, its maintenance not overdue and (setting cssd_daily_test_required, default on) today's daily test passed. Every set must be PACKED; each goes to LOADED. The programme must be one of the setting cssd_programmes. Permission: m14:readiness or m14:intraop. A steriliser runs one cycle at a time (m14_cssd_steriliser_busy, V1075).",
         "security": [
           {
             "staffBearer": []

@@ -12,8 +12,8 @@ import {createHash} from "node:crypto";
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const KIND=/^[A-Z][A-Z0-9_]{1,63}$/;
-/** Document kinds staff may attach (administrative categories; the note itself carries the clinical content). */
-export const DOCUMENT_KINDS=["CLINICAL_SUMMARY","CONSULTATION_NOTE","DISCHARGE_SUMMARY","PROCEDURE_NOTE","RESULTS_SUMMARY","OTHER_NOTE"];
+import {DOCUMENT_KINDS} from "./document-kinds.mjs";
+export {DOCUMENT_KINDS};
 const SIGNED=new Set(["SIGNED","AMENDED"]);
 const isObj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const id=v=>typeof v==="string"&&UUID.test(v)?v:null;

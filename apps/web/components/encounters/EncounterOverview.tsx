@@ -76,6 +76,9 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const [lang]=useShellLanguage(),t=text[lang],sidebar=useSidebarRoutes();
  const [visit,setVisit]=useState<PatientVisit>({patient:"",encounter:""});
  const [seeded,setSeeded]=useState(false),[phase,setPhase]=useState<Phase>("idle"),[stage,setStage]=useState(""),[attempt,setAttempt]=useState(0);
+ // V1140: the patient withdrew "care team can read my record" in the portal. The chart still opens (treatment is never blocked); the
+ // opening is recorded on the server and said here.
+ const [againstChoice,setAgainstChoice]=useState(false);
  const [noVisits,setNoVisits]=useState(false),[visitListKey,setVisitListKey]=useState(0);
  const opened=useRef("");
  const [unlinkedTicket,setUnlinkedTicket]=useState(""),[triage,setTriage]=useState<{patient:string;entry:string}|null>(null);
@@ -121,10 +124,10 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     const r=await fetch("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/summary",{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
     if(!live)return;
     if(r.status!==200){setPhase(r.status===401?"login":r.status===403||r.status===404?"denied":"unavailable");return;}
-    const body=await r.json() as {patientId?:unknown;encounterId?:unknown;data?:{stage?:unknown}};
+    const body=await r.json() as {patientId?:unknown;encounterId?:unknown;data?:{stage?:unknown;openedAgainstPortalChoice?:unknown}};
     if(!live)return;
     if(body?.patientId!==visit.patient||body.encounterId!==visit.encounter||typeof body.data?.stage!=="string"){setPhase("unavailable");return;}
-    opened.current=key;setStage(body.data.stage);setPhase("ready");
+    opened.current=key;setStage(body.data.stage);setAgainstChoice(body.data.openedAgainstPortalChoice===true);setPhase("ready");
    }catch{if(live)setPhase("unavailable");}
    finally{clearTimeout(timer);}
   })();
@@ -262,6 +265,9 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} action={<button type="button" className="sm" onClick={again}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
   </div>
   {chartReady&&<>
+   {againstChoice&&<p className={workspace.context} role="note">{lang==="fr"
+    ?"Ce patient a retiré dans son portail l’accord « L’équipe soignante peut lire mon dossier ». Vous pouvez soigner : cette ouverture du dossier est enregistrée."
+    :"This patient withdrew “Care team can read my record” in their portal. You can still treat them: this opening of the chart is recorded."}</p>}
    {screen!=="M05-S01"&&<p className={workspace.context}>{t.status} <Badge tone={stage==="ACTIVE"?"good":undefined}>{stateLabel(stage,lang)}</Badge> <CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang}/> {sidebar.includes(screenPath("M31-S04"))&&<PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="sm"><FileText className="icon-md" aria-hidden="true"/>{t.documents}</PatientTaskLink>}</p>}
    {stage==="PLANNED"&&<EncounterStatePanel embedded initialContext={visit} onCommandComplete={again}/>}
    <ConsultationOverview patientId={visit.patient} encounterId={visit.encounter} locale={lang} onWriteNote={sendNoteContext}

@@ -24,7 +24,7 @@ public class BloodErrors {
   "custody_receiver_not_on_shift","custody_receiver_must_be_independent","second_person_required","proposal_already_decided","policy_already_revoked","lab_result_already_decided","lab_result_expired");
  /** Configured-policy gaps: the workflow is blocked until an independent authority loads reviewed data. */
  private static final Set<String> NOT_CONFIGURED=Set.of("compatibility_policy_not_configured","screening_policy_not_configured","storage_policy_not_configured");
- private static final Set<String> BAD=Set.of("invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range","invalid_reaction_detail","blood_request_patient_mismatch");
+ private static final Set<String> BAD=Set.of("invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range","invalid_reaction_detail","blood_request_patient_mismatch","refusal_reason_required");
  @ExceptionHandler(WorkflowViolation.class)
  public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){
   String c=ex.getMessage();

@@ -340,6 +340,21 @@ public final class ConsultationJdbc {
   * The arrival number (V484) each queue entry was given that day: the patient's latest live arrival at the same point recorded before the entry.
   * Numbers are a convenience for calling patients; when the arrival tables cannot be read the queue is still served, without numbers.
   */
+ /** V750: when reception marked each shown ticket as gone in (absent when not marked). */
+ public Map<UUID,Instant> sentIn(Collection<Entry> entries){
+  if(entries.isEmpty())return Map.of();
+  try{
+   return tx(c->{
+    Array ids=c.createArrayOf("uuid",entries.stream().map(Entry::entryId).toArray(UUID[]::new));
+    try(var s=c.prepareStatement("SELECT entry_id,sent_in_at FROM consultation_queue_entries WHERE entry_id=ANY(?) AND sent_in_at IS NOT NULL")){
+     s.setQueryTimeout(5);s.setArray(1,ids);
+     Map<UUID,Instant> out=new HashMap<>();
+     try(var r=s.executeQuery()){while(r.next())out.put(r.getObject(1,UUID.class),r.getTimestamp(2).toInstant());}
+     return out;
+    }finally{ids.free();}
+   });
+  }catch(Refused unavailable){return Map.of();}
+ }
  public Map<UUID,Integer> arrivalNumbers(Collection<Entry> entries){
   if(entries.isEmpty())return Map.of();
   try{
@@ -384,6 +399,8 @@ public final class ConsultationJdbc {
    if((int)row[1]!=expected)throw new Refused("stale_revision");
    String next=switch(action){
     case "CALL"->state.equals("WAITING")||state.equals("CALLED")?"CALLED":null;
+    // V750: reception marks a called patient as gone in. The ticket stays CALLED; only the stamp changes, once per call.
+    case "SENT_IN"->state.equals("CALLED")&&!Boolean.TRUE.equals(SafetySql.one(c,"SELECT sent_in_at IS NOT NULL FROM consultation_queue_entries WHERE entry_id=?",r->r.getBoolean(1),entryId).orElse(false))?state:null;
     case "NO_ANSWER"->state.equals("CALLED")?"WAITING":null;
     case "START"->state.equals("WAITING")||state.equals("CALLED")?"IN_CONSULTATION":null;
     case "COMPLETE"->state.equals("IN_CONSULTATION")?"COMPLETED":null;
@@ -401,6 +418,10 @@ public final class ConsultationJdbc {
      +"started_by=CASE WHEN ? THEN ?::uuid ELSE started_by END,encounter_id=COALESCE(?::uuid,encounter_id),"
      +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=CASE WHEN ? THEN ?::text ELSE end_reason END,paused_reason=CASE WHEN ? THEN ?::text WHEN ? THEN NULL ELSE paused_reason END,paused_at=CASE WHEN ? THEN ?::timestamptz WHEN ? THEN NULL ELSE paused_at END,updated_by=?,updated_at=? WHERE entry_id=?",
     next,next.equals("CALLED"),at,starts,at,starts,a.actorId().toString(),starts?text(encounter):null,ends,at,action.equals("REMOVE"),action.equals("REMOVE")?reason:null,action.equals("PAUSE"),action.equals("PAUSE")?reason:null,action.equals("RESUME"),action.equals("PAUSE"),at,action.equals("RESUME"),a.actorId(),now,entryId);
+   // V750: SENT_IN stamps who marked the patient gone in; a new call or no-answer clears the mark.
+   if(action.equals("SENT_IN"))SafetySql.exec(c,"UPDATE consultation_queue_entries SET sent_in_at=?,sent_in_by=? WHERE entry_id=?",at,a.actorId(),entryId);
+   else if((action.equals("CALL")||action.equals("NO_ANSWER"))&&SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE entry_id=? AND sent_in_at IS NOT NULL",r->1,entryId).isPresent())
+    SafetySql.exec(c,"UPDATE consultation_queue_entries SET sent_in_at=NULL,sent_in_by=NULL WHERE entry_id=?",entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
    // V490: a call or an unanswered call is recorded with the number and the door, and a call tells the patient (QueueCalls).
    QueueCalls.consultation(c,a,entryId,action,now);

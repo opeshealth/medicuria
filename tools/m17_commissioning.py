@@ -27,6 +27,11 @@ STAGE_KEYS = {'id','stage','nameEn','nameFr','fields'}
 FIELD_KEYS = {'id','stableKey','labelEn','labelFr','type','ownerModules','multiplicity'}
 
 
+def lf(data: bytes) -> bytes:
+    """The bytes as committed: a Windows checkout (core.autocrlf) adds CR that git strips again on commit."""
+    return data.replace(b'\r\n', b'\n')
+
+
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -47,7 +52,7 @@ def strict_keys(v, keys):
 
 
 def source(root):
-    raw=(root/CATALOG).read_bytes()
+    raw=lf((root/CATALOG).read_bytes())
     registry=strict_json(raw.decode('utf-8')); validate(registry)
     legacy=strict_json((root/DEFINITIONS).read_text(encoding='utf-8'))
     expected=definitions(registry)
@@ -133,7 +138,7 @@ def main():
         if present-expected: raise ValueError('unexpected draft files')
         for rel,raw in files.items():
             path=a.root/rel
-            if path.exists() and path.read_bytes()!=raw: raise ValueError('immutable artifact drift: '+str(rel))
+            if path.exists() and lf(path.read_bytes())!=raw: raise ValueError('immutable artifact drift: '+str(rel))
             if a.check and not path.is_file(): raise ValueError('missing artifact: '+str(rel))
         if a.write_new:
             for rel,raw in files.items():

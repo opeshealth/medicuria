@@ -191,6 +191,11 @@ public class VisitorService {
   return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status='CHECKED_IN' ORDER BY checked_in_at,id LIMIT 500")));
  }
 
+ /** The visitor list (9-hr.html): passes still to use or in use, with their pass code, so the drawn In, Out and Revoke steps can be taken. */
+ public Map<String,Object> openPasses(Actor a){
+  requireAny(a,Perm.GATE_RECORD,Perm.VISITOR_READ);
+  return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status IN ('ISSUED','CHECKED_IN') AND valid_until>? ORDER BY valid_from,id LIMIT 500",java.sql.Timestamp.from(db.clock.instant()))));
+ }
  // ---------------------------------------------------------------- blocklist
  public Map<String,Object> listBlocked(Actor a){
   requireAny(a,Perm.VISITOR_READ,Perm.GATE_RECORD,Perm.VISITOR_BLOCK);

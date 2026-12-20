@@ -1,7 +1,11 @@
 package org.medicuria.incidents;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
+import org.medicuria.http.ClinicalExchange;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,10 +23,20 @@ import org.medicuria.nursing.NursingModuleGate;
  * request refused 503 module_not_authorized until MEDICURIA_M10_ENABLED=true AND a well-formed authorization ref are configured.
  * Scope comes only from the verified bearer; bodies are closed JSON. Contract: contracts/openapi/medicuria-incidents-v1.json.
  */
-public final class IncidentHttpHandler implements HttpHandler {
+@Controller
+@RequestMapping({"/api/v1/clinical/incidents","/api/v1/clinical/incidents/**"})
+public final class IncidentHttpHandler {
+ /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
+ public static boolean owns(String rawPath){return rawPath!=null&&rawPath.startsWith(B);}
+ /** Spring MVC entry for every method except OPTIONS; path, method, header and sign-in checks stay in {@link #handle}, in their existing order. */
+ @RequestMapping public void serve(HttpServletRequest request,HttpServletResponse response)throws IOException{ClinicalExchange.serve(request,response,this::handle);}
+ /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
+ @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
+
  private static final String B="/api/v1/clinical/incidents";
  private static final int MAX_BYTES=32768;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final java.util.regex.Pattern FOLLOW_UP=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(B)+"/("+U+")/(assign|close)");
  private final BearerAdmission bearer;
  private final NursingHttpHandler.ScopedConnections connections;
  private final NursingModuleGate gate;
@@ -53,14 +67,15 @@ public final class IncidentHttpHandler implements HttpHandler {
    case "permission_denied","maker_checker_violation","not_designated_receiver","not_sender","forbidden"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","already_decided","already_accepted"->409;
+   case "self_close_refused"->403;
    case "invalid_request","invalid_content","invalid_incident","invalid_occurred_at","invalid_settings","invalid_filter","invalid_limit","invalid_note","invalid_reason","invalid_handover","constraint_violation","invalid_category","invalid_severity","always_on_notification_type","invalid_notification_type"->422;
    default->503;
   };
  }
- private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
  private static String ok(Object o){return NursingJson.render(o);}
 
- @Override public void handle(HttpExchange x)throws IOException{
+ public void handle(ClinicalExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
    Optional<String> authRef=gate.authorizationRef();
@@ -70,7 +85,11 @@ public final class IncidentHttpHandler implements HttpHandler {
    String path=uri.getRawPath();
    boolean isSettings=path.equals(B+"/settings");
    boolean isReports=path.equals(B);
-   if(!isSettings&&!isReports){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   // V1120: POST {B}/{incidentId}/assign and POST {B}/{incidentId}/close
+   java.util.regex.Matcher fu=FOLLOW_UP.matcher(path);
+   boolean isFollowUp=fu.matches();
+   if(isFollowUp&&!x.getRequestMethod().equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   if(!isSettings&&!isReports&&!isFollowUp){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    boolean read=method.equals("GET");
    if(!read&&!method.equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -120,10 +139,17 @@ public final class IncidentHttpHandler implements HttpHandler {
      send(x,res.replayed()?200:201,ok(m),rid);return;
     }
     if(read){send(x,200,ok(svc.list(a,scope,limit)),rid);return;}
-    allow(body,Set.of("commandId","category","severity","description"),Set.of("immediateAction","place","unitId","encounterId","patientId","patientRef","occurredAt","witness","hideReporter","whyItHappened"));
+    if(isFollowUp){
+     boolean assign=fu.group(2).equals("assign");
+     allow(body,assign?Set.of("commandId","expectedVersion","assigneeId"):Set.of("commandId","expectedVersion","note"),assign?Set.of("note"):Set.of());
+     var res=svc.followUp(a,uuid(body.get("commandId")),UUID.fromString(fu.group(1)),assign?"ASSIGN":"CLOSE",num(body,"expectedVersion"),assign?uuid(body.get("assigneeId")):null,optText(body,"note"));
+     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
+     send(x,res.replayed()?200:201,ok(m),rid);return;
+    }
+    allow(body,Set.of("commandId","category","severity","description"),Set.of("immediateAction","place","unitId","encounterId","patientId","patientRef","occurredAt","witness","hideReporter","whyItHappened","affectedPerson","sequenceOfEvents","injuryAfter","vitalsAfter","examinedBy","whoWasTold","contributingFactors","prevention"));
     Instant occurred=null;
     if(body.get("occurredAt")!=null){try{occurred=Instant.parse(text(body,"occurredAt"));}catch(RuntimeException e){throw new IllegalArgumentException("occurredAt");}}
-    var res=svc.report(a,uuid(body.get("commandId")),new IncidentJdbc.ReportInput(text(body,"category"),text(body,"severity"),text(body,"description"),optText(body,"immediateAction"),optText(body,"place"),optUuid(body,"unitId"),optUuid(body,"encounterId"),optUuid(body,"patientId"),optText(body,"patientRef"),occurred,optText(body,"witness"),optBool(body,"hideReporter"),optText(body,"whyItHappened")),now);
+    var res=svc.report(a,uuid(body.get("commandId")),new IncidentJdbc.ReportInput(text(body,"category"),text(body,"severity"),text(body,"description"),optText(body,"immediateAction"),optText(body,"place"),optUuid(body,"unitId"),optUuid(body,"encounterId"),optUuid(body,"patientId"),optText(body,"patientRef"),occurred,optText(body,"witness"),optBool(body,"hideReporter"),optText(body,"whyItHappened"),new IncidentJdbc.Details(optText(body,"affectedPerson"),optText(body,"sequenceOfEvents"),optText(body,"injuryAfter"),optText(body,"vitalsAfter"),optText(body,"examinedBy"),optText(body,"whoWasTold"),optText(body,"contributingFactors"),optText(body,"prevention"))),now);
     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
     send(x,res.replayed()?200:201,ok(m),rid);
    }catch(Refused rf){

@@ -58,7 +58,7 @@ export type Arrival={arrivalId:string;pointId:string;pointNameEn?:string;pointNa
  visitType?:string|null;paymentIntent?:string|null;payLaterReason?:string|null};
 /** The active points the arrivals read names (registration needs no point administration rights). */
 export type ActivePoint={pointId:string;nameEn:string;nameFr:string;department?:string|null};
-export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[]};
+export type Day={arrivals:Arrival[];canIdentify:boolean;canRegister:boolean;points?:ActivePoint[];lastSevenDays?:{serviceDay:string;arrivals:number}[]};
 export type DayState={kind:"off"|"loading"|"denied"|"failed"}|{kind:"ready";day:Day};
 type Reply<V>={ok:true;status:number;data:V}|{ok:false;status:number;error:string};
 const ARRIVALS="/api/clinical/triage/arrivals";

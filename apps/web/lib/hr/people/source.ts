@@ -51,8 +51,10 @@ const ADAPTERS:Record<string,Adapter>={
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
  transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return r;}},
- suspensions:{path:"changes",query:{size:100,kind:"SUSPEND,REINSTATE"},items:changesOf(["SUSPEND","REINSTATE"]),map:x=>{
-  const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate)};return r;}},
+ // Suspensions read the staff changes SUSPEND, REINSTATE and TERMINATE (each decided by a second person): an applied change shows
+ // SUSPENDED, REINSTATED or the drawn TERMINATION; one not yet decided or not yet due shows PROPOSED.
+ suspensions:{path:"changes",query:{size:100,kind:"SUSPEND,REINSTATE,TERMINATE"},items:changesOf(["SUSPEND","REINSTATE","TERMINATE"]),map:x=>{
+  const st=s(x.status),applied=st==="APPLIED";const r=base(x,st==="REQUESTED"||st==="APPROVED"||st==="SCHEDULED"?"PROPOSED":applied?(x.kind==="REINSTATE"?"REINSTATED":x.kind==="TERMINATE"?"TERMINATION":"SUSPENDED"):st);r.f={why:s(x.reason),from:day(x.effectiveDate),sv:typeof x.staffVersion==="number"?String(x.staffVersion):""};return r;}},
  exits:{path:"changes",query:{size:100,kind:"TERMINATE"},items:changesOf(["TERMINATE"]),map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"CLEARING",APPLIED:"CLOSED"})(x.status));r.f={last:day(x.effectiveDate),notes:s(x.reason)};return r;}},
  units:{path:"organisation",items:d=>d?.departments??[],map:x=>{const r=base(x,"ACTIVE");r.f={name:s(x.name),dept:s(x.code)};return r;}},
  positions:{path:"organisation",items:d=>d?.positions??[],map:x=>{const r=base(x,"");r.f={job:s(x.title),dept:s(x.departmentId)};return r;}},
@@ -69,8 +71,8 @@ const ADAPTERS:Record<string,Adapter>={
   r.f={name:[day(x.fromDate),day(x.toDate)].filter(Boolean).join(" → "),rows:s(x.records),errors:s(x.skipped)};return r;}},
  overtime:{path:"overtime",map:x=>{const r=base({...x,createdAt:x.startsAt},x.worked===true?"WORKED":remap({REQUESTED:"SUBMITTED",AUTHORIZED:"AUTHORISED"})(x.status));
   r.f={date:day(x.startsAt),hours:hours(x.startsAt,x.endsAt),why:s(x.templateCode),worked:x.worked===true?"1":""};return r;}},
- visitors:{path:"visitors/on-site",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
-  r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel)};return r;}},
+ visitors:{path:"visitors/passes",map:x=>{const r=base({...x,createdAt:x.checkedInAt??x.issuedAt},remap({CHECKED_IN:"IN",CHECKED_OUT:"OUT"})(x.status));
+  r.f={name:s(x.visitorName),host:"",date:day(x.validFrom??x.checkedInAt),why:s(x.wardLabel),code:s(x.code)};return r;}},
  assignments:{path:"changes",query:{size:100,kind:"TRANSFER,ACTIVATE"},items:changesOf(["TRANSFER","ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"REQUESTED",APPROVED:"REQUESTED",SCHEDULED:"REQUESTED",APPLIED:"ACTIVE",REJECTED:"REJECTED",CANCELLED:"ENDED"})(x.status));
   r.f={job:s(x.positionTitle),dept:s(x.departmentCode),kind:"MAIN",from:day(x.effectiveDate),to:"",reason:s(x.reason)};return r;}},
  onboarding:{path:"changes",query:{size:100,kind:"ACTIVATE"},items:changesOf(["ACTIVATE"]),map:x=>{const r=base(x,remap({REQUESTED:"READY",APPROVED:"READY",SCHEDULED:"READY",APPLIED:"DONE",REJECTED:"DOCS"})(x.status));
@@ -79,10 +81,61 @@ const ADAPTERS:Record<string,Adapter>={
 };
 /** Lists kept in the HR service's staff records register (V510, GET/POST /staff-records): the drawn fields are stored as they are. */
 export const RECORD_KINDS=["leave-plan","permissions","time-off","absences","oncall","callbacks","renewals","probation","promotions","secondments","acting",
- "documents","permits","privileges","temporary-privileges","competencies","civil-changes","dependants","premiums"] as const;
+ "documents","permits","privileges","temporary-privileges","competencies","civil-changes","dependants","premiums",
+ "retirement","redundancy","clearances","exit-interviews","letters","data-requests","sync-log",
+ "missions","medical","accidents","exposures","safety","dosimetry","welfare",
+ // V739: the remaining drawn lists
+ "vacancies","applications","training","appraisals","discipline","grievances","establishment","workforce-plan","job-descriptions","adverts","interviews","preemployment","offers","externals","cnps-registration","payment-issues","journals","cnps-declarations","tax-declarations","annual-returns","claims","medical-cover","attachments","bonuses","housing","transport","meals","training-plan","mandatory","bonds","improvement-plans","protected-reports","delegate-meetings","revocations","keys","assets","deaths","reminders","hr-rules","audit-reviews","imports"] as const;
 const recordRow=(x:Item):Row=>{const r=base(x,s(x.status));const f:Record<string,string>={};for(const [k,v] of Object.entries((x.fields??{}) as Item))f[k]=s(v);
  if(!f.dept&&x.departmentCode)f.dept=s(x.departmentCode);r.f=f;return r;};
 for(const k of RECORD_KINDS)ADAPTERS[k]={path:"staff-records",query:{kind:k},map:recordRow};
+// Failed and cash payments: the FAILED payment instructions of every run (row id = the instruction, so "Re-send" acts on it),
+// followed by the cases recorded by hand in the staff records register (cash, mismatch).
+ADAPTERS["payment-issues"]={path:"payments",load:async(signal?:AbortSignal)=>{
+ const [p,r]=await Promise.all([call<any>("GET","payments",{signal,query:{status:"FAILED"}}),call<any>("GET","staff-records",{signal,query:{kind:"payment-issues"}})]);
+ if(!p.ok)return p;
+ return {ok:true,status:p.status,data:{items:[...listOf(p.data).map((x:Item)=>({...x,_payment:true})),...(r.ok?listOf(r.data):[])]}};
+},map:x=>{if(!x._payment)return recordRow(x);const r=base(x,"OPEN");r.f={amount:s(x.amount),kind:"FAILED",proof:s(x.failureReason),payment:"1"};return r;}};
+/** Final settlements are computed and decided in the payroll registers (V528, /final-settlements): the people list reads them there. */
+// The register's own steps map onto the drawn statuses: entered = computed, checked or approved = approved. Payment and the
+// signature are not held by the register, so PAID and SIGNED stay empty rather than guessed.
+ADAPTERS.settlements={path:"final-settlements",map:x=>{const r=base(x,remap({ENTERED:"COMPUTED",CORRECTED:"COMPUTED",SENT_BACK:"COMPUTED",CHECKED:"COMPUTED",APPROVED:"APPROVED"})(x.status));
+ // step: the register's own state, so the drawn Approve takes the right step (ENTERED -> check, CHECKED -> decision).
+ r.f={notice:s(x.noticePay),leave:s(x.leavePay),severance:s(x.endOfServicePay),loans:s(x.advancesOwed),net:s(x.totalBeforeTax),step:s(x.status)};return r;}};
+/** Advances and loans live in the payroll registers (V525, /advances): read here; requests and decisions are taken in Pay. */
+ADAPTERS.advances={path:"advances",map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",APPROVED:"RECOVERING",STOPPED:"SETTLED",REPAID:"SETTLED"})(x.status));
+ const total=Number(x.totalAmount),left=Number(x.leftAmount),monthly=Number(x.monthlyAmount);
+ r.f={kind:s(x.kind),amount:s(x.totalAmount),months:monthly>0&&Number.isFinite(total)?String(Math.ceil(total/monthly)):"",repaid:Number.isFinite(total)&&Number.isFinite(left)?String(total-left):"",reason:s(x.reason)};return r;}};
+/** The salary scale is the payroll grade grid (V522, /pay-grades): one row per grade and step 0, read here; proposed and approved in Pay. */
+ADAPTERS["salary-scales"]={path:"pay-grades",map:x=>{const r=base(x,remap({PROPOSED:"DRAFT",SUPERSEDED:"RETIRED"})(x.status));
+ r.f={grade:s(x.code),step:s(x.maxStep),base:s(x.baseAmount),transport:"",housing:"",risk:""};return r;}};
+/** Access requests are kept by access administration (M33). Read-only link: the grant requests of this facility, readable by
+ *  whoever holds grant-administration authority there (the route refuses anyone else). Decisions stay in access administration. */
+async function accessRequests(signal?:AbortSignal):Promise<Result<any>>{
+ try{
+  const res=await fetch("/api/identity-and-access/grant-admin/requests",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",signal});
+  let json:any=null;try{json=await res.json();}catch{/* non-JSON */}
+  if(res.ok)return {ok:true,status:res.status,data:{items:Array.isArray(json?.items)?json.items:[]}};
+  const code=typeof json?.error==="string"?json.error:"unavailable";
+  return {ok:false,kind:res.status===401||res.status===403?"forbidden":res.status===503?"notconfigured":"unavailable",status:res.status,code,details:[]} as Result<any>;
+ }catch{return {ok:false,kind:"unavailable",status:0,code:"unavailable",details:[]} as Result<any>;}
+}
+/** Stock requests are the stock office's own records (M22 department requests): read through the stores read, never copied here.
+ *  Raising, cancelling and receiving stay on the stock request screens, where the server checks unit membership. */
+async function stockRequests():Promise<Result<any>>{
+ try{
+  const {listRequests,OperationsError}=await import("../../stock-requests/api");
+  try{return {ok:true,status:200,data:{items:await listRequests({scope:"mine"})}};}
+  catch(e){const st=e instanceof OperationsError?(e as any).status??0:0;return {ok:false,kind:st===401||st===403?"forbidden":"unavailable",status:st,code:(e as Error)?.message||"unavailable",details:[]} as Result<any>;}
+ }catch{return {ok:false,kind:"unavailable",status:0,code:"unavailable",details:[]} as Result<any>;}
+}
+ADAPTERS.stock={path:"M22/stores/requests",load:()=>stockRequests(),map:x=>{
+ const r=base({...x,id:x.requestNo,reference:x.requestNo,createdAt:x.createdAt},remap({DRAFT:"Draft",HEAD_APPROVAL:"Submitted",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Approved",
+  ISSUED:"Issued",PART_ISSUED:"Part issued",RECEIVED:"Received",CANCELLED:"Cancelled",REJECTED:"Rejected"})(x.status));
+ r.f={by:s(x.requestedByName??x.requestedBy),neededBy:day(x.neededBy),priority:s(x.priority),reason:""};return r;}};
+ADAPTERS.access={path:"identity-and-access/grant-admin/requests",load:accessRequests,map:x=>{
+ const r=base({...x,id:x.request_id,createdAt:x.created_at},remap({PENDING:"SUBMITTED",APPROVED:"GRANTED",REJECTED:"REJECTED"})(x.status));
+ r.f={job:Array.isArray(x.permissions)?x.permissions.join(", "):s(x.permissions),dept:"",until:day(x.valid_until),reason:""};return r;}};
 /** Staff-file entries (family, education, skills, previous jobs, courses, notes, attachment references) of one person or one record. */
 export type StaffEntry={id:string;kind:string;fields:Record<string,string>;at:string};
 export async function loadStaffEntries(kinds:string[],opts:{staffId?:string;on?:string},signal?:AbortSignal):Promise<Result<StaffEntry[]>>{

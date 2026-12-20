@@ -103,13 +103,14 @@ export function ResendForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang
  </form>;
 }
 export function CheckInForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
- const post=useImagingPost(),[name,setName]=useState(false),[dob,setDob]=useState(false),[exam,setExam]=useState(false),[prep,setPrep]=useState("YES"),
+ const post=useImagingPost(),[name,setName]=useState(false),[dob,setDob]=useState(false),[exam,setExam]=useState(false),[prep,setPrep]=useState("YES"),[receipt,setReceipt]=useState(""),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
-  if(!name||!dob||!exam){setNotice({kind:"err",text:t.invalidForm});return;}
+  const rc=receipt.trim();
+  if(!name||!dob||!exam||(rc&&!/^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,63}$/.test(rc))){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
-  const r=await post("requests/"+requestId+"/check-in",{expectedVersion,nameConfirmed:true,dobConfirmed:true,examConfirmed:true,preparation:prep});
+  const r=await post("requests/"+requestId+"/check-in",{expectedVersion,nameConfirmed:true,dobConfirmed:true,examConfirmed:true,preparation:prep,...(rc?{paymentReceiptRef:rc}:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
@@ -121,6 +122,8 @@ export function CheckInForm({requestId,expectedVersion,lang,t,onDone}:{requestId
   <CheckField label={t.examConfirmed} checked={exam} onChange={setExam}/>
   <Field label={t.preparation}><select className={fcss.input} value={prep} onChange={e=>setPrep(e.target.value)}>
    <option value="YES">{t.prepYes}</option><option value="NO">{t.prepNo}</option><option value="NOT_NEEDED">{t.prepNa}</option></select></Field>
+  <Field label={lang==="fr"?"Numéro du reçu de caisse (si le paiement avant l’examen est exigé)":"Cashier receipt number (when payment before the scan is required)"}
+   hint={lang==="fr"?"Jamais pour une urgence. L’imagerie n’encaisse pas.":"Never for an emergency. Imaging takes no money."}><input className={fcss.input} value={receipt} maxLength={64} onChange={e=>setReceipt(e.target.value)}/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{t.checkIn}</button>
  </form>;
@@ -272,7 +275,9 @@ export function MachineForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>
   <h3>{t.addMachine}</h3>
   <div className={fcss.row2}>
    <Field label={t.codeLabel}><input className={fcss.input} value={v.code} maxLength={32} onChange={set("code")} required/></Field>
-   <Field label={t.modalityWord}><input className={fcss.input} value={v.modalityCode} maxLength={4} onChange={set("modalityCode")} required/></Field>
+   <Field label={lang==="fr"?"Type":"Type"}><select className={fcss.input} value={v.modalityCode} onChange={set("modalityCode")} required>
+    <option value="">-</option><option value="DX">{lang==="fr"?"Radiographie (DX)":"X-ray (DX)"}</option><option value="US">{lang==="fr"?"Échographie (US)":"Ultrasound (US)"}</option>
+    <option value="CT">{lang==="fr"?"Scanner (CT)":"CT scanner (CT)"}</option><option value="MG">{lang==="fr"?"Mammographie (MG)":"Mammography (MG)"}</option><option value="RF">{lang==="fr"?"Radioscopie (RF)":"Fluoroscopy (RF)"}</option></select></Field>
   </div>
   <Field label={t.nameLabel}><input className={fcss.input} value={v.name} maxLength={120} onChange={set("name")} required/></Field>
   <Field label={t.roomLabel}><input className={fcss.input} value={v.room} maxLength={80} onChange={set("room")} required/></Field>
@@ -366,9 +371,9 @@ export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:st
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{t.updateRecord}</h3>
   <div className={fcss.row2}>
-   <Field label={t.stateLabel}><select className={fcss.input} value={state} onChange={e=>setState(e.target.value)}>
+   <Field label={workOrder?t.stateLabel:(lang==="fr"?"Résultat":"Result")}><select className={fcss.input} value={state} onChange={e=>setState(e.target.value)}>
     {workOrder?<><option value="OPEN">OPEN</option><option value="PLANNED">PLANNED</option><option value="CLOSED">CLOSED</option>
-     </>:<><option value="PASSED">PASSED</option><option value="FAILED">FAILED</option></>}</select></Field>
+     </>:<><option value="PASSED">{lang==="fr"?"Réussi":"Passed"}</option><option value="FAILED">{lang==="fr"?"Échoué":"Failed"}</option></>}</select></Field>
    {!workOrder&&<Field label={t.resultValue}><input className={fcss.input} value={resultValue} maxLength={500} onChange={e=>setResultValue(e.target.value)} required/></Field>}
   </div>
   {workOrder&&<NcField lang={lang} kind="check" label={["Return the machine to service","Remettre l’appareil en service"]} why={["change the machine state on Rooms and machines","changez l’état de l’appareil dans Salles et appareils"]}/>}
@@ -470,17 +475,29 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
 }
 
 /** Imaging workflow settings in force (V509), changed with a reason. */
-export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null};
+export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null}&Partial<WorkflowRuleValues>;
+/** The four drawn workflow rules (V870), stored on the same settings version. */
+export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean};
+export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports"] as const;
+const WORKFLOW_RULE_WORDS:Record<keyof WorkflowRuleValues,[string,string]>={
+ riskyScreeningSecondPerson:["A risky screening is reviewed by someone other than the requester","Un dépistage à risque est revu par une autre personne que le demandeur"],
+ onlyOrderingDoctorAcknowledges:["Only the ordering doctor may acknowledge","Seul le médecin demandeur peut accuser réception"],
+ paymentBeforeScan:["Payment before the scan (never for emergencies)","Paiement avant l’examen (jamais pour les urgences)"],
+ sonographerPreliminaryReports:["Sonographer writes preliminary echography reports","Le sonographe rédige les comptes rendus échographiques préliminaires"]};
 export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLike;lang:Lang;t:ImagingText;onDone:()=>void}){
  const post=useImagingPost(),[ack,setAck]=useState(String(initial.ackMinutes)),[role,setRole]=useState(initial.escalateToRoleCode??""),
   [vetting,setVetting]=useState(initial.vettingRequired),[words,setWords]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
+ // The service returns the rules from V870 on; an older service without them keeps them out of the save so nothing is reset.
+ const hasRules=WORKFLOW_RULE_KEYS.every(k=>typeof initial[k]==="boolean");
+ const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??true,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
+  paymentBeforeScan:initial.paymentBeforeScan??false,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true});
  const code=reasonCode(words);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
   const minutes=Number(ack),roleTrim=role.trim().toUpperCase();
   if(!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
-  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{})});
+  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?rules:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");onDone();
@@ -492,6 +509,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
    <Field label={t.escalateRole}><input className={fcss.input} value={role} maxLength={64} onChange={e=>setRole(e.target.value)}/></Field>
   </div>
   <CheckField label={t.vettingRequired} checked={vetting} onChange={setVetting}/>
+  {hasRules&&WORKFLOW_RULE_KEYS.map(k=><CheckField key={k} label={lang==="fr"?WORKFLOW_RULE_WORDS[k][1]:WORKFLOW_RULE_WORDS[k][0]} checked={rules[k]} onChange={v=>setRules(r=>({...r,[k]:v}))}/>)}
   <Field label={t.settingsReason} hint={t.wordsHint}><input className={fcss.input} value={words} onChange={e=>setWords(e.target.value)} required/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Save aria-hidden="true"/>{t.saveSettings}</button>

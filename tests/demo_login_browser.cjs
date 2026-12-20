@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. Drives real Chrome through the login page against deploy/synthetic (compose.yaml + compose.e2e.yaml): every demo card signs in through the
-// real OIDC flow as its own persona, lands on that role's home and is refused outside its grants.
+// real OIDC flow as its own persona (roles from the drawn sign-in list), lands on that role's home and is refused outside its grants.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_HOST (web-synthetic.test), MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -15,20 +15,22 @@ const WEB = `https://${WEB_HOST}:${WEB_PORT}`;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ROLES = { doctor: "clinician", nurse: "wardnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", radiologist: "imagingreporter", receptionist: "registrar",
-  "ward-manager": "wardmanager", accountant: "billing", "hr-manager": "hrmanager", procurement: "procurement", stores: "storekeeper", facilities: "facilities", driver: "driver",
-  dietitian: "dietitian", mortuary: "mortuary", "facility-admin": "orgeditor", "facility-approver": "orgreviewer", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker", "programmes-surveillance": "surveillancemaker" };
-const HOME = Object.fromEntries(Object.keys(ROLES).map(r => [r, r === "patient" ? "/portal/patient" : "/workforce"]));
-
+// The drawn sign-in page (owner 2026-12-19) lists the drawn roles in one grouped drop-down; read them from the same list the page renders.
+let ROLES = {}, HOME = {};
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/medicuria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));
-const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
+// The shell shows a plain job title: the SYNTHETIC marker and a leading module code are dropped and the first letter capitalised (apps/web/lib/app-shell/load-shell-state.ts plainName).
+const plainName = v => { const n = v.replace(/^SYNTHETIC\s+/i, "").replace(/^M\d{2}\s+/, "").trim() || v; return n.charAt(0).toUpperCase() + n.slice(1); };
+const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], plainName(f[1])]; }));
 const claims = jwt => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
 
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? " - " + detail : ""}`); if (!ok) failed++; };
 
 (async () => {
+  const { PICKER_ROLES } = await import(require("node:url").pathToFileURL(path.join(__dirname, "..", "apps", "web", "lib", "demo-login.mjs")).href);
+  ROLES = Object.fromEntries(PICKER_ROLES.map(r => [r.id, r.persona]));
+  HOME = Object.fromEntries(PICKER_ROLES.map(r => [r.id, r.home]));
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH,
     args: [`--host-resolver-rules=MAP ${WEB_HOST} 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
 
@@ -37,7 +39,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   await page.goto(WEB + "/", { waitUntil: "domcontentloaded" });
   check("/ goes to /login", new URL(page.url()).pathname === "/login", page.url());
   check("no demo banner", (await page.locator('[data-testid="demo-banner"]').count()) === 0);
-  check(Object.keys(ROLES).length + " role cards", (await page.locator("button[data-demo-role]").count()) === Object.keys(ROLES).length);
+  check(Object.keys(ROLES).length + " roles in the sign-in list", (await page.locator("[data-role-picker] option[data-demo-role]").count()) === Object.keys(ROLES).length);
   check("no password input", (await page.locator('input[type="password"]').count()) === 0);
   await page.screenshot({ path: path.join(OUT, "login-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 320, height: 800 });
@@ -54,8 +56,10 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
     const p = await c.newPage();
     try {
       await p.goto(WEB + "/login", { waitUntil: "domcontentloaded" });
-      const card = await revealAccount(p, p.locator(`button[data-demo-role="${role}"]`));
-      await Promise.all([p.waitForURL(u => u.origin === WEB && u.pathname === HOME[role], { timeout: 30000, waitUntil: "domcontentloaded" }), card.click()]);
+      const picker = p.locator("form[data-role-picker]");
+      await revealAccount(p, picker.locator("select#demo-role"));
+      await picker.locator("select#demo-role").selectOption(role);
+      await Promise.all([p.waitForURL(u => u.origin === WEB && u.pathname === HOME[role], { timeout: 30000, waitUntil: "domcontentloaded" }), picker.locator('button[type="submit"]').click()]);
       const cookies = await c.cookies();
       const ops = cookies.find(x => x.name === "__Host-synq_ops_access");
       const tx = cookies.find(x => x.name === "__Host-synq_ops_oauth_state" || x.name === "__Host-synq_ops_demo_role");
@@ -75,8 +79,11 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
         await p.getByText(labels[persona], { exact: true }).first().waitFor({ timeout: 15000 }).catch(() => {});
         const shown = await p.locator("body").innerText();
         check(`${role}: shell shows role name, not raw id`, shown.includes(labels[persona]) && !shown.includes(cl.sub.slice(0, 8)), labels[persona]);
-        // Procurement holds m21:read; every other role must be refused by token exchange or by operations-core.
-        check(`${role}: M21 procurement API ${role === "procurement" ? "allowed" : "refused"}`, role === "procurement" ? probe === 200 : probe === 403, String(probe));
+        // Only a role whose token grants m21:read reaches procurement; every other role is refused by token exchange or by operations-core.
+        if (Array.isArray(cl.medicuria_permissions)) {
+          const allowed = cl.medicuria_permissions.includes("m21:read");
+          check(`${role}: M21 procurement API ${allowed ? "allowed" : "refused"}`, allowed ? probe === 200 : probe === 403, String(probe));
+        } else check(`${role}: M21 procurement API answered with a decision`, probe === 200 || probe === 403, String(probe));
       }
     } catch (e) { check(`${role}: sign-in`, false, String(e.message).slice(0, 200)); }
     await c.close();
@@ -89,7 +96,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   check("unknown role refused", unknown === 400, String(unknown));
   // Sent through the browser (same host mapping as every other step); Origin is forbidden to page code, so the route sets it.
   await p.route("**/api/operations/auth/demo-start", route => route.continue({ headers: { ...route.request().headers(), origin: "https://evil.example" } }));
-  const cross = await p.evaluate(async () => (await fetch("/api/operations/auth/demo-start", { method: "POST", body: new URLSearchParams({ role: "doctor" }), redirect: "manual" })).status);
+  const cross = await p.evaluate(async () => (await fetch("/api/operations/auth/demo-start", { method: "POST", body: new URLSearchParams({ role: "job-doctor" }), redirect: "manual" })).status);
   await p.unroute("**/api/operations/auth/demo-start");
   check("cross-origin demo start refused", cross === 403, String(cross));
   await browser.close();

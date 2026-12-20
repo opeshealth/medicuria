@@ -547,6 +547,35 @@ public final class DoseAdministrationJdbc {
   });
  }
 
+ static final int DAY_SUMMARY_CAP=5000,WINDOW_DAYS=2;   // a protocol bound of the day summary (one hospital day plus a time-zone change), not a hospital choice
+ /**
+  * Drawing 3-nurse Reports ("Doses given", "Doses by route"): doses recorded from (inclusive) to (exclusive), a window of at most 48 hours that
+  * the client sets to the hospital day. Counts only, by outcome and by route code; same scope rule as the worklist (medication:facility sees the
+  * facility, otherwise only permitted patients). Read only and audited.
+  */
+ public Map<String,Object> daySummary(TrustedAccessContext a,Instant from,Instant to,Instant now){
+  String auth=gate.authorizationRef();
+  if(from==null||to==null||!to.isAfter(from)||to.isAfter(from.plus(WINDOW_DAYS,java.time.temporal.ChronoUnit.DAYS))||from.isAfter(now.plus(1,java.time.temporal.ChronoUnit.DAYS)))throw new IllegalArgumentException("window");
+  return guarded(a,null,"medication.read.day_summary",null,auth,DoseAdministrationModel.CAP_READ,c->{
+   boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
+   Map<String,Object> byOutcome=new LinkedHashMap<>();Map<String,Object> byRoute=new LinkedHashMap<>();long total=0,given=0;boolean truncated=false;
+   if(facilityWide||!a.permittedPatientIds().isEmpty()){
+    var rows=SafetySql.query(c,"SELECT patient_id,outcome,route_code FROM medication_dose_records WHERE tenant_id=? AND facility_id=? AND recorded_at>=? AND recorded_at<? ORDER BY recorded_at LIMIT ?",
+     r->new String[]{r.getString(1),r.getString(2),r.getString(3)},a.tenantId(),a.facilityId(),from,to,DAY_SUMMARY_CAP+1);
+    truncated=rows.size()>DAY_SUMMARY_CAP;
+    for(String[] r:rows.stream().limit(DAY_SUMMARY_CAP).toList()){
+     if(!MedicationModel.inScope(a,UUID.fromString(r[0])))continue;
+     total++;byOutcome.merge(r[1],1L,(x,y)->(Long)x+(Long)y);
+     if("ADMINISTERED".equals(r[1])){given++;byRoute.merge(r[2]==null?"UNSPECIFIED":r[2],1L,(x,y)->(Long)x+(Long)y);}
+    }
+   }
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("from",from.toString());out.put("to",to.toString());out.put("recorded",total);out.put("given",given);
+   out.put("byOutcome",byOutcome);out.put("byRoute",byRoute);out.put("truncated",truncated);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.day_summary",null,auth,"OK",null);
+   return out;
+  });
+ }
  // ------------------------------------------------------------------------------------------------ the independent double-check, from the witness's side (W1-01)
  static final int WITNESS_CAP=200;
  /**
@@ -586,6 +615,66 @@ public final class DoseAdministrationJdbc {
    Map<String,Object> out=new LinkedHashMap<>();out.put("items",new ArrayList<Object>(items));out.put("total",(long)items.size());out.put("more",items.size()>=WITNESS_CAP);
    SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.witness_requests",null,auth,"OK",null);
    return out;
+  });
+ }
+ // ------------------------------------------------------------------------------------------------ drawing 21: corrections waiting for a countersignature (V1060)
+ public record CountersignResult(UUID countersignId,boolean replayed){}
+ /**
+  * Corrections recorded without a witness (allowed only when the active policy does not require one) that nobody has countersigned yet.
+  * Same scope rule as the witness list. The reader's own corrections are listed too (marked own) so they can see what waits; only another
+  * person can countersign them (the database refuses the corrector).
+  */
+ public Map<String,Object> correctionsAwaitingCountersign(TrustedAccessContext a,Instant now){
+  String auth=gate.authorizationRef();
+  return guarded(a,null,"medication.read.countersign_queue",null,auth,DoseAdministrationModel.CAP_READ,c->{
+   boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
+   List<Map<String,Object>> items=new ArrayList<>();
+   if(facilityWide||!a.permittedPatientIds().isEmpty()){
+    var rows=SafetySql.query(c,"SELECT k.correction_id,k.dose_id,k.patient_id,k.correction_seq,k.kind,k.reason_code,k.dose_value,k.dose_unit_code,k.route_code,k.occurred_at,k.actor_id,k.recorded_at FROM medication_dose_corrections k"
+     +" WHERE k.tenant_id=? AND k.facility_id=? AND k.witness_id IS NULL"
+     +" AND NOT EXISTS (SELECT 1 FROM medication_dose_correction_countersigns s WHERE s.tenant_id=k.tenant_id AND s.facility_id=k.facility_id AND s.correction_id=k.correction_id)"
+     +" ORDER BY k.recorded_at LIMIT ?",
+     r->{Map<String,Object> m=new LinkedHashMap<>();m.put("correctionId",r.getString(1));m.put("doseId",r.getString(2));m.put("patientId",r.getString(3));m.put("correctionSeq",r.getInt(4));m.put("kind",r.getString(5));m.put("reasonCode",r.getString(6));
+      BigDecimal v=plain(r.getBigDecimal(7));m.put("doseValue",v==null?null:v.toPlainString());m.put("doseUnitCode",r.getString(8));m.put("routeCode",r.getString(9));
+      Timestamp at=r.getTimestamp(10);m.put("occurredAt",at==null?null:at.toInstant().toString());m.put("correctedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());return m;},
+     a.tenantId(),a.facilityId(),WITNESS_CAP+1);
+    for(var m:rows){
+     if(items.size()>=WITNESS_CAP)break;
+     if(!MedicationModel.inScope(a,UUID.fromString((String)m.get("patientId"))))continue;
+     m.put("own",a.actorId().toString().equals(m.get("correctedBy")));
+     items.add(m);
+    }
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",new ArrayList<Object>(items));out.put("total",(long)items.size());out.put("more",items.size()>=WITNESS_CAP);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.countersign_queue",null,auth,"OK",null);
+   return out;
+  });
+ }
+ /** A different person countersigns an unwitnessed correction. Add-only: one countersignature per correction; idempotent by command id. */
+ public CountersignResult countersign(TrustedAccessContext a,UUID command,UUID correction,String note,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);Objects.requireNonNull(correction);
+  if(note!=null&&(note.isBlank()||note.length()>512))throw new SafetyRefused("invalid_correction");
+  UUID patient=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=?",r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),correction).orElse(null),NONE);
+  if(patient==null||!MedicationModel.inScope(a,patient))throw new SafetyRefused("not_found");
+  return guarded(a,patient,"medication.countersign_correction",command,auth,DoseAdministrationModel.CAP_WITNESS,c->{
+   var prior=SafetySql.one(c,"SELECT countersign_id,correction_id,countersigned_by FROM medication_dose_correction_countersigns WHERE tenant_id=? AND facility_id=? AND command_id=?",
+    r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class)},a.tenantId(),a.facilityId(),command);
+   if(prior.isPresent()){
+    if(!correction.equals(prior.get()[1])||!a.actorId().equals(prior.get()[2]))throw new SafetyRefused("command_id_reused");
+    return new CountersignResult((UUID)prior.get()[0],true);
+   }
+   var k=SafetySql.one(c,"SELECT dose_id,actor_id,witness_id,correction_seq FROM medication_dose_corrections WHERE tenant_id=? AND facility_id=? AND correction_id=? FOR SHARE",
+    r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4)},a.tenantId(),a.facilityId(),correction).orElseThrow(()->new SafetyRefused("not_found"));
+   if(a.actorId().equals(k[1]))throw new SafetyRefused("witness_same_as_actor");
+   if(k[2]!=null)throw new SafetyRefused("correction_not_applicable");
+   if(SafetySql.one(c,"SELECT 1 FROM medication_dose_correction_countersigns WHERE tenant_id=? AND facility_id=? AND correction_id=?",r->1,a.tenantId(),a.facilityId(),correction).isPresent())throw new SafetyRefused("conflict");
+   UUID id=UUID.randomUUID();UUID dose=(UUID)k[0];
+   SafetySql.exec(c,"INSERT INTO medication_dose_correction_countersigns (tenant_id,facility_id,countersign_id,command_id,correction_id,dose_id,patient_id,corrected_by,countersigned_by,countersigned_at,note,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,correction,dose,patient,k[1],a.actorId(),now,note==null?null:note.strip(),auth);
+   Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",dose.toString());ev.put("patientId",patient.toString());ev.put("correctionId",correction.toString());ev.put("correctionSeq",k[3]);ev.put("countersignId",id.toString());
+   outbox(c,a,dose,((Integer)k[3])+1L,DoseAdministrationModel.EVENT_COUNTERSIGNED,command,ev);
+   SafetyAudit.record(c,a,patient,DoseAdministrationModel.MODULE,"medication.countersign_correction",command,auth,"OK",null);
+   return new CountersignResult(id,false);
   });
  }
  /** For the person who made the check: whether a second person has witnessed it yet, so the attestation is handed over without anyone copying an identifier. Only the checker may read it. */

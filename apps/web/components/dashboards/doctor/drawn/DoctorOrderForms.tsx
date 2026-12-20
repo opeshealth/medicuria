@@ -14,6 +14,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {api as bloodApi,ref as unitRefPattern,type Unit} from "../../../../lib/blood-bank/client";
 import {readWristband} from "../../../../lib/blood-bank/bedside";
 import {NotConnected} from "../DrawnMore";
+import {csrfHeader} from "../../../../lib/clinical-bff";
 import {Acts,Btn,Drawer,Field,cx,type Lang} from "./Kit";
 
 const TEXT={
@@ -23,14 +24,14 @@ const TEXT={
   tx:"Bedside transfusion check",txLine:"Two people check before transfusion",patient:"Patient",unit:"Unit number",idChecked:"Patient identity checked",yes:"Yes",no:"No",second:"Second checker",confirmCheck:"Confirm check",
   txNot:"Not connected: the doctor's bedside check has no service of its own yet. The blood bank's bedside verification records it.",scanBand:"Scan the wristband",scanUnit:"Scan the unit label",noUnit:"No issued unit carries this number.",needYes:"Check the patient's identity first.",badBand:"The wristband could not be read; scan again.",mismatch:"Stop: the wristband does not match the patient the unit was reserved for.",checks:"Checks recorded: ",openTx:"Open bedside transfusion verification",
   review:"Review result",repeat:"Order a repeat test",call:"Call the patient back",phone:"Phone",message:"Message",record:"Record the call",
-  callNot:"Not connected: calls to patients are not recorded by any service yet.",close:"Close"},
+  callNot:"Write what you told the patient.",callDone:"Call recorded.",callBad:"The number must be digits, with + ( ) . - or spaces.",close:"Close"},
  fr:{hold:"Suspendre ou annuler un médicament",holdLine:"Arrête les prises suivantes",medicine:"Médicament",action:"Action",holdW:"Suspendre",cancelW:"Annuler",reason:"Motif",confirm:"Confirmer",
   choose:"Choisir…",noOrders:"Aucune prescription ouverte n’a pu être lue.",saved:"Enregistré.",refused:"Non enregistré : ",needAll:"Choisissez le médicament et le motif.",
   reasons:{ADVERSE_REACTION:"Réaction indésirable",CLINICAL_DECISION:"Décision clinique",PATIENT_REQUEST:"Demande du patient",DUPLICATE_ORDER:"Prescription en double"},
   tx:"Contrôle transfusionnel au lit",txLine:"Deux personnes contrôlent avant la transfusion",patient:"Patient",unit:"Numéro de poche",idChecked:"Identité du patient vérifiée",yes:"Oui",no:"Non",second:"Second contrôleur",confirmCheck:"Confirmer le contrôle",
   txNot:"Non connecté : le contrôle au lit du médecin n’a pas encore de service. La vérification au lit de la banque de sang l’enregistre.",scanBand:"Scanner le bracelet",scanUnit:"Scanner l’étiquette de la poche",noUnit:"Aucune poche délivrée ne porte ce numéro.",needYes:"Vérifiez d’abord l’identité du patient.",badBand:"Le bracelet n’a pas pu être lu ; scannez à nouveau.",mismatch:"Arrêt : le bracelet ne correspond pas au patient pour qui la poche est réservée.",checks:"Contrôles enregistrés : ",openTx:"Ouvrir la vérification transfusionnelle au lit",
   review:"Revoir le résultat",repeat:"Demander un nouveau test",call:"Rappeler le patient",phone:"Téléphone",message:"Message",record:"Noter l’appel",
-  callNot:"Non connecté : les appels aux patients ne sont encore enregistrés par aucun service.",close:"Fermer"},
+  callNot:"Écrivez ce que vous avez dit au patient.",callDone:"Appel noté.",callBad:"Le numéro ne contient que des chiffres, + ( ) . - ou des espaces.",close:"Fermer"},
 } as const;
 
 type Order={orderId:string;version:number;medication:string;status:string};
@@ -104,16 +105,34 @@ export {TransfusionRequestDrawer} from "./TransfusionRequestForm";
 /** The result review dialog's further actions: the repeat test goes through the existing laboratory order screen for this patient. */
 export function ResultReviewDrawer({lang,patientId,what,onClose}:{lang:Lang;patientId:string;what:string;onClose:()=>void}){
  const t=TEXT[lang],[call,setCall]=useState(false);
+ const [phone,setPhone]=useState(""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState(""),[err,setErr]=useState("");
+ const cmd=useRef<{key:string;id:string}|null>(null);
+ /** V800: one call record (outcome REACHED, what was said, the number dialled, the result it was about); a retry resends the same command id. */
+ const record=async()=>{
+  const m=msg.trim(),n=phone.trim();
+  if(!m){setErr(t.callNot);return;}
+  if(n&&!/^[+0-9][0-9 ().-]{4,39}$/.test(n)){setErr(t.callBad);return;}
+  const body={patientId:patientId.toLowerCase(),outcome:"REACHED",message:m.slice(0,1000),...(what.trim()?{regarding:what.trim().slice(0,200)}:{}),...(n?{numberDialled:n}:{})};
+  const key=JSON.stringify(body);if(cmd.current?.key!==key)cmd.current={key,id:uuidV4()};
+  setBusy(true);setErr("");setSaid("");
+  try{
+   const r=await fetch("/api/clinical/triage/patient-calls",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},credentials:"same-origin",cache:"no-store",redirect:"error",body:JSON.stringify({commandId:cmd.current.id,...body})});
+   if(r.ok){cmd.current=null;setMsg("");setSaid(t.callDone);}
+   else{const j=await r.json().catch(()=>null) as {code?:string}|null;setErr(t.refused+(j?.code??String(r.status)));}
+  }catch{setErr(t.refused+"network");}
+  finally{setBusy(false);}
+ };
  return <Drawer title={t.review+" · "+what} onClose={onClose} lang={lang}>
   <Acts>
    <PatientTaskLink screen="M11-S02" patient={patientId} className="button-primary"><FlaskConical aria-hidden="true"/>{t.repeat}</PatientTaskLink>
    <Btn icon={Phone} onClick={()=>setCall(true)}>{t.call}</Btn>
   </Acts>
   {call&&<>
-   <Field id="rr-ph" label={t.phone}><input id="rr-ph" className={cx.in} disabled/></Field>
-   <Field id="rr-msg" label={t.message}><textarea id="rr-msg" className={cx.in} disabled/></Field>
-   <NotConnected>{t.callNot}</NotConnected>
-   <Acts><Btn primary icon={Check} why={t.callNot}>{t.record}</Btn></Acts>
+   <Field id="rr-ph" label={t.phone}><input id="rr-ph" className={cx.in} type="tel" inputMode="tel" maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)}/></Field>
+   <Field id="rr-msg" label={t.message}><textarea id="rr-msg" className={cx.in} maxLength={1000} value={msg} onChange={e=>setMsg(e.target.value)}/></Field>
+   {err&&<p className={cx.note} role="alert">{err}</p>}
+   <p className={cx.note} role="status">{said}</p>
+   <Acts><Btn primary icon={Check} busy={busy} onClick={()=>void record()}>{t.record}</Btn></Acts>
   </>}
  </Drawer>;
 }

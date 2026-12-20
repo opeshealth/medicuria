@@ -485,7 +485,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03 (claude/gaps-forms): M23-S03 maintenance interval form with second-person decision; the policy list shows the waiting proposal (MaintenancePgIntegrationTest). Every requirement remains unverified.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03 (claude/gaps-forms): M23-S03 maintenance interval form with second-person decision; the policy list shows the waiting proposal (MaintenancePgIntegrationTest). Every requirement remains unverified. 2026-12-19 drawing 18 wiring, unverified: register, commission, report a fault, write a maintenance record and ask for return now call the M23 items and holds commands; new catalog steps HOLD_FOR_PARTS, PARTS_ARRIVED, ESCALATE_WORK, RESUME_WORK (work orders) and REJECT_COMMISSIONING (maker-checker), each with its stepReason (M23SupportDrawingStepsTest). Not compiled or run by this agent; not seen in a browser.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/assets-and-maintenance.json",
     "extractedItems": 23,

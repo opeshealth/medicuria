@@ -20,7 +20,12 @@ final class ExpensePgTest {
   final ExpenseService expenses=new ExpenseService(f.core);
   final OperationWorkflow.Actor clerk=f.actor("m19:post","m19:read"),approver=f.actor("m19:refund_approve","m19:read"),
    cashier=f.actor("m19:cashier","m19:read"),reader=f.actor("m19:read");
-  Office(){f.cfg("ledger-accounts",f.m("code","A_EXP","name","Test supplies","accountType","EXPENSE","normalSide","DEBIT"));}
+  Office(){
+   f.cfg("ledger-accounts",f.m("code","A_EXP","name","Test supplies","accountType","EXPENSE","normalSide","DEBIT"));
+   // V512: approval accrues the bill to SUPPLIER_PAYABLE (setting expense_accrual_on_approval, default on), so that account is configured too.
+   f.cfg("ledger-accounts",f.m("code","A_AP","name","Test supplier payable","accountType","LIABILITY","normalSide","CREDIT"));
+   f.cfg("system-accounts",f.m("role","SUPPLIER_PAYABLE","accountCode","A_AP"));
+  }
   Map<String,Object> body(String billNo){
    return f.m("vendorName","Test Vendor","billNumber",billNo,"categoryCode","A_EXP","billDate","2026-04-01T08:00:00Z","dueDate","2026-05-01T17:00:00Z",
     "description","Test consumables","netMinor",1000,"taxMinor",193,"currency","XTS");

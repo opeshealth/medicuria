@@ -12,16 +12,19 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("StaffService", "TimeService", "PayrollService", "FacilitySettings", "ProfileService", "VisitorService", "StaffRecordService", "PayRegisters", "PayRegisterService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("StaffService", "TimeService", "PayrollService", "FacilitySettings", "ProfileService", "VisitorService", "StaffRecordService", "PayRegisters", "PayRegisterService", "CardService", "PayCatalogService", "SelfRequestService", "PayAttachmentService", "MyDocumentsService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="((?:m24|staff):[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "Integer": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "Integer": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Boolean": {"type": "boolean"},
+               "LocalTime": {"type": "string", "format": "time"}, "byte[]": {"type": "string", "contentEncoding": "base64"}, "Object": {}}
 
 
 def schema_of(t: str):
     t = t.strip()
+    if t.startswith("java.time."):
+        t = t[len("java.time."):]
     m = re.fullmatch(r"List<(.+)>", t)
     if m:
         return {"type": "array", "items": schema_of(m.group(1))}
@@ -65,7 +68,17 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService", "settings": "FacilitySettings", "profile": "ProfileService", "visitors": "VisitorService", "records": "StaffRecordService", "registers": "PayRegisters", "payRegisters": "PayRegisterService"}
+# Service methods whose permission depends on the request (a ternary or a shared private helper): the first one named is the
+# x-permission; x-permission-by lists the rule. Read from the source by hand; the test checks every one is in the vocabulary.
+PERM_OVERRIDES = {
+    ("StaffService", "decideStep"): (PERM_CONST["STAFF_APPROVE"], {"CONTRACT_END": PERM_CONST["CONTRACT_APPROVE"], "other kinds": PERM_CONST["STAFF_APPROVE"]}),
+    ("StaffService", "checklistStep"): (PERM_CONST["STAFF_MANAGE"], {"activate": PERM_CONST["STAFF_APPROVE"], "other actions": PERM_CONST["STAFF_MANAGE"]}),
+    ("PayCatalogService", "decideAllowanceType"): (PERM_CONST["RULES_APPROVE"], None),
+    ("PayCatalogService", "decideOvertimeRate"): (PERM_CONST["RULES_APPROVE"], None),
+}
+for _k, (_p, _) in PERM_OVERRIDES.items():
+    perm_by_method.setdefault(_k, _p)
+FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService", "settings": "FacilitySettings", "profile": "ProfileService", "visitors": "VisitorService", "records": "StaffRecordService", "registers": "PayRegisters", "payRegisters": "PayRegisterService", "cards": "CardService", "payCatalog": "PayCatalogService", "myDocuments": "MyDocumentsService"}
 
 paths = {}
 op_ids = set()
@@ -111,11 +124,19 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
             "requires a gate attendant. Gate punch requires the corresponding signed on-site proof. "
             "Use the same Idempotency-Key from intent through punch and every retry."
         )
+    if op in {"staffRecords", "staffRecordCreate", "staffRecordStep"}:
+        # V530: occupational-health kinds (medical, exposures, dosimetry) also need confidential read and are never on an unfiltered list
+        operation["description"] += (" Kinds medical, exposures and dosimetry are occupational-health records: they also require "
+                                     f"`{PERM_CONST['CONFIDENTIAL_READ']}` and are left out of a list that names no kind.")
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:
         sys.exit(f"duplicate operationId {op}")
     op_ids.add(op)
+    override = PERM_OVERRIDES.get((FIELD_TO_SERVICE[field], method))
+    if override and override[1]:
+        operation["x-permission-by"] = override[1]
+        operation["description"] = "Requires " + ", ".join(f"`{v}` ({k})" for k, v in override[1].items()) + "."
     paths.setdefault("/" + path.lstrip("/"), {})[verb.lower()] = operation
 
 for name in ("GateRequest", "GatePunch"):
@@ -140,6 +161,27 @@ badge = paths["/staff/{id}/badge"]["post"]
 badge["description"] += " The badge code is returned once and stored only as a hash. A replay confirms the issue with a null `scan`; issue a replacement badge if the first reply was lost."
 badge["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["scan"]["type"] = ["string", "null"]
 gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision": "long"})
+# V736 staff card verification: the public read needs no sign-in; issue and mine return the signed QR token.
+gate_response("/staff/{id}/card", "post", {"status": "String", "revision": "long", "token": "String"})
+paths["/staff/{id}/card"]["post"]["description"] += (" Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed card token "
+    "MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured until the installation key is set.")
+gate_response("/staff/{id}/card/revoke", "post", {"status": "String", "revision": "long"})
+paths["/final-settlements"]["post"]["description"] += (" When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`) and any governed "
+    "severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has not been set by the hospital, "
+    "it is refused with 409 `setting_not_approved` naming the missing keys.")
+paths["/me/card"]["get"]["description"] += " The signed-in person's own card: `status` NOT_ISSUED, ACTIVE or REVOKED, and the `token` to print when ACTIVE."
+_verify = paths["/public/card-verification"]["get"]
+_verify["security"] = []
+_verify.pop("x-permission", None)
+_verify["parameters"] = [{"name": "token", "in": "query", "required": True, "schema": {"type": "string", "maxLength": 200}}]
+_verify["description"] = ("Public, no sign-in: checks a printed staff card's QR token. `valid` is true only when the signature matches this installation, "
+    "the card revision is current and not revoked, and the employment is ACTIVE. When the card is current the answer shows only what the card itself shows: "
+    "`staffNumber`, `name`, `jobTitle`, `department`, `issuedAt`, `employmentCurrent`. Any other case answers `{valid:false}` without a reason. "
+    "503 card_signing_not_configured until the installation key is set.")
+_verify["responses"] = {"200": {"description": "Verification result", "content": {"application/json": {"schema": {"type": "object", "required": ["valid"], "properties": {
+    "valid": {"type": "boolean"}, "employmentCurrent": {"type": "boolean"}, "staffNumber": {"type": "string"}, "name": {"type": "string"},
+    "jobTitle": {"type": ["string", "null"]}, "department": {"type": ["string", "null"]}, "issuedAt": {"type": "string"}}}}}},
+    "503": {"description": "card_signing_not_configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}}
 READ_NOTES = {
     "contracts": "Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.",
     "credentials": "Licences, registrations, certificates, qualifications and specialities with expiry. `kind` is a comma-separated list of those kinds; `expiringWithinDays` (0..3650) keeps VERIFIED credentials expiring on or before today+N, already-expired included. No writes.",
@@ -153,6 +195,10 @@ for _path, _item in paths.items():
     for _op in _item.values():
         if _op["operationId"] in READ_NOTES:
             _op["description"] += " " + READ_NOTES[_op["operationId"]]
+# Hand-written operations (routes outside Api.java, richer answers): same path and verb replaces the generated one.
+_extra = yaml.safe_load((ROOT / "tools/gen_m24_openapi_extra.yaml").read_text(encoding="utf-8")) or {}
+for _path, _item in _extra.items():
+    paths.setdefault(_path, {}).update(_item)
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
