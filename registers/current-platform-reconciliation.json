@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-21T11:00:05+00:00",
-  "mainShaInspected": "73c520acdcf4b1da8d9bd9752d2a7a059563be76",
+  "generatedAtUtc": "2026-12-21T13:12:48+00:00",
+  "mainShaInspected": "3525372cceeb5d48920f18a1d05be348e9d93e70",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -275,7 +275,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 58,
+      "codeSignals": 60,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -283,12 +283,12 @@
         "services/clinical-core/db/migration/V1154__m03_queue_display_earlier_setting.sql",
         "services/clinical-core/db/migration/V1157__m03_appointment_arrivals_and_arrival_settings.sql",
         "services/clinical-core/db/migration/V1160__m03_arrival_booking_reason.sql",
+        "services/clinical-core/db/migration/V1169__m03_emergency_handover_mortuary_and_review_due.sql",
         "services/clinical-core/db/migration/V219__m03_triage_open_work_flag.sql",
         "services/clinical-core/db/migration/V420__m03_triage_open_work_rewiden.sql",
         "services/clinical-core/db/migration/V421__m03_consultation_points_and_queue.sql",
         "services/clinical-core/db/migration/V451__m03_triage_open_patient_index.sql",
-        "services/clinical-core/db/migration/V453__m03_triage_statistics_counts.sql",
-        "services/clinical-core/db/migration/V455__m03_consultation_call_statistics_counts.sql"
+        "services/clinical-core/db/migration/V453__m03_triage_statistics_counts.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -301,20 +301,20 @@
     },
     {
       "id": "M04",
-      "codeSignals": 37,
+      "codeSignals": 41,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
         "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
         "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
         "services/clinical-core/db/migration/V043__m04_encounter_worklist_index.sql",
+        "services/clinical-core/db/migration/V1163__m04_admission_request_details.sql",
+        "services/clinical-core/db/migration/V1164__m04_death_sent_to_mortuary.sql",
         "services/clinical-core/db/migration/V450__m04_nutrition_context_projection.sql",
         "services/clinical-core/db/migration/V454__m04_bed_service_history.sql",
         "services/clinical-core/db/migration/V480__m04_worklist_pending_adt_steps.sql",
         "services/clinical-core/db/migration/V481__m04_ward_rounds_and_bed_markers.sql",
-        "services/clinical-core/db/migration/V482__m04_ward_setup_and_round_frequency.sql",
-        "services/clinical-core/db/migration/V492__m04_worklist_assigned_clinicians.sql",
-        "services/clinical-core/db/migration/V494__m04_nurse_shift_assignments.sql"
+        "services/clinical-core/db/migration/V482__m04_ward_setup_and_round_frequency.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -434,7 +434,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 29,
+      "codeSignals": 33,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -443,11 +443,11 @@
         "services/clinical-core/db/migration/V084__m10_nursing_audit_chain.sql",
         "services/clinical-core/db/migration/V1153__m10_nursing_task_reopen_setting.sql",
         "services/clinical-core/db/migration/V1159__m10_reception_desk_tasks.sql",
+        "services/clinical-core/db/migration/V1165__m10_nurse_reports_to_the_doctor.sql",
+        "services/clinical-core/db/migration/V1166__m10_nurse_report_settings.sql",
         "services/clinical-core/db/migration/V496__m10_nursing_task_direction.sql",
         "services/clinical-core/db/migration/V497__m10_nursing_handover_carry_over.sql",
-        "services/clinical-core/db/migration/V515__m10_handover_ward_batches_and_notes.sql",
-        "services/clinical-core/db/migration/V610__m10_handover_todo_items.sql",
-        "services/clinical-core/db/migration/V611__m10_handover_questions.sql"
+        "services/clinical-core/db/migration/V515__m10_handover_ward_batches_and_notes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -457,20 +457,20 @@
     },
     {
       "id": "M11",
-      "codeSignals": 32,
+      "codeSignals": 35,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
         "services/clinical-core/db/migration/V092__m11_lab_results_and_verification.sql",
         "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
+        "services/clinical-core/db/migration/V1167__m11_analyser_acceptance_and_phoned_critical_acknowledgement.sql",
         "services/clinical-core/db/migration/V143__m11_pinned_analyte_panel.sql",
         "services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql",
         "services/clinical-core/db/migration/V452__m11_expected_result_actions.sql",
         "services/clinical-core/db/migration/V472__m11_lab_report_acknowledgements.sql",
         "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql",
         "services/clinical-core/db/migration/V483__m11_lab_patient_calls.sql",
-        "services/clinical-core/db/migration/V512__m11_lab_qc_equipment_settings.sql",
-        "services/clinical-core/db/migration/V523__m11_lab_test_catalogue_details.sql"
+        "services/clinical-core/db/migration/V512__m11_lab_qc_equipment_settings.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -480,20 +480,20 @@
     },
     {
       "id": "M12",
-      "codeSignals": 31,
+      "codeSignals": 33,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
         "services/clinical-core/db/migration/V102__m12_imaging_booking_acquisition.sql",
         "services/clinical-core/db/migration/V103__m12_imaging_reports.sql",
         "services/clinical-core/db/migration/V104__m12_imaging_event_ledger.sql",
+        "services/clinical-core/db/migration/V1170__m12_scan_queue_after_arrival.sql",
         "services/clinical-core/db/migration/V148__m12_scheduling_resource_and_result_receipt.sql",
         "services/clinical-core/db/migration/V188__m12_viewer_launches.sql",
         "services/clinical-core/db/migration/V189__m12_modality_worklist.sql",
         "services/clinical-core/db/migration/V190__m12_external_patient_identifiers.sql",
         "services/clinical-core/db/migration/V209__m12_viewer_launch_patient_fk.sql",
-        "services/clinical-core/db/migration/V473__m12_acquisition_contrast_and_dose.sql",
-        "services/clinical-core/db/migration/V509__m12_critical_alerts_vetting_arrival_release_registers.sql"
+        "services/clinical-core/db/migration/V473__m12_acquisition_contrast_and_dose.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -503,7 +503,7 @@
     },
     {
       "id": "M13",
-      "codeSignals": 23,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
@@ -637,7 +637,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 48,
+      "codeSignals": 49,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/clinical-core/db/migration/V1144__m19_charge_capture_keyset_indexes.sql",
@@ -660,8 +660,9 @@
     },
     {
       "id": "M20",
-      "codeSignals": 15,
+      "codeSignals": 16,
       "exampleSourcePaths": [
+        "services/insurance-core/db/migration/V1286__m20_claim_write_off_requests.sql",
         "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
         "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql",
         "services/insurance-core/db/migration/V133__m20_programmes_claim_relay.sql",
@@ -672,8 +673,7 @@
         "services/insurance-core/db/migration/V138__m20_rule_review_card_and_reasons.sql",
         "services/insurance-core/db/migration/V139__m20_payer_terms_change_proposals.sql",
         "services/insurance-core/db/migration/V537__m20_drawn_register_cases.sql",
-        "services/insurance-core/db/migration/V538__m20_register_setting_two_person.sql",
-        "services/insurance-core/db/migration/V539__m20_payer_chase_days_setting.sql"
+        "services/insurance-core/db/migration/V538__m20_register_setting_two_person.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -709,7 +709,7 @@
     },
     {
       "id": "M22",
-      "codeSignals": 12,
+      "codeSignals": 14,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
@@ -717,12 +717,12 @@
         "services/operations-core/db/migration/V027__m22_medication_boundary_guard.sql",
         "services/operations-core/db/migration/V1275__m22_stock_request_transitions.sql",
         "services/operations-core/db/migration/V1276__m22_reception_stock_unit_setting.sql",
+        "services/operations-core/db/migration/V1288__m22_receipt_enquiry_and_back_order.sql",
+        "services/operations-core/db/migration/V1289__m22_pharmacy_medicine_requests.sql",
         "services/operations-core/db/migration/V144__m22_returned_goods_quarantine.sql",
         "services/operations-core/db/migration/V522__m22_department_stock_requests.sql",
         "services/operations-core/db/migration/V661__m22_stores_journal_postings.sql",
-        "services/operations-core/db/migration/V662__m22_stock_variance_reasons.sql",
-        "services/operations-core/db/migration/V663__m22_item_cost_centre.sql",
-        "services/operations-core/db/migration/V900__m22_stock_office_forms.sql"
+        "services/operations-core/db/migration/V662__m22_stock_variance_reasons.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
