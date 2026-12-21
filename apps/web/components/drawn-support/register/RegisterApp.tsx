@@ -15,7 +15,7 @@ import {shellClass} from "../../drawn-work/DrawnWork";
 import {InFrontDialog} from "../../dashboards/kit";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {isKnownServerCode,serverMessage} from "../../../lib/clinical/server-message";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
 import {usePreview} from "../DualPreview";
@@ -53,7 +53,7 @@ function csvDownload(name:string,rows:string[][]){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-type Dialog={kind:"create"}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
+type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
 export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown};
 
 /** Reads a register through its connector. A screen with no read says so instead of showing an empty list. */
@@ -95,6 +95,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:[Bi,string][]}|null>(null);
  const Icon=iconOf(screen.icon);
  const cols=screen.f.slice(0,3);
+ /** What the register's create form starts with for this row, when the connector gives it (a donor's bag waiting to be received). */
+ const fillOf=(x:RegRow)=>(state.ctx as {fill?:Record<string,Record<string,string>>}|null|undefined)?.fill?.[x.key];
  const [fetched,setFetched]=useState<RegRow|null>(null);
  const inList=key?state.rows.find(x=>x.id===key||x.key===key)??null:null;
  const row=inList??(key&&fetched&&(fetched.id===key||fetched.key===key)?fetched:null);
@@ -152,6 +154,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    {head(<>
     <Pill spec={spec} st={row.st} lang={lang}/>
     {acts.map(stepBtn)}
+    {screen.create&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>setDialog({kind:"create",fill:fillOf(row)})}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
     {screen.create&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
     <button type="button" className="button-secondary b" onClick={()=>printRecord(row)}><Printer aria-hidden="true"/><span>{r.print}</span></button>
     {classic}
@@ -251,7 +254,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
   try{
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
-   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403?r.denied:res.error==="stale_version"||res.status===409?r.changed:r.notSaved+serverMessage(res.error,lang));
+   setErr(res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:r.notSaved+serverMessage(res.error,lang));
   }catch{setErr(r.notSaved);}
   finally{sending.current=false;setBusy(false);}
  };
@@ -261,7 +264,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
    {step?.second&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
-   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:undefined}/>)}
+   {fields.map(f=><FieldInput key={f.k} f={f} lang={lang} value={dialog.kind==="correct"?dialog.row.v[f.k]:dialog.kind==="create"?dialog.fill?.[f.k]:undefined}/>)}
    {dialog.kind==="correct"&&<label><span>{r.correctWhy} *</span><textarea name="why" rows={3}/></label>}
    {step?.confirm&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}

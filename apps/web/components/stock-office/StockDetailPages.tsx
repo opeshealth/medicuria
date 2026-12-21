@@ -22,7 +22,7 @@ import {printElement} from "../consultation/print-document";
 import {Chips,Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {StockLinkedRecords} from "./StockLinkedRecords";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {officeRefusal} from "../../lib/stock-requests/labels";
 const DAY_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
 
@@ -284,7 +284,7 @@ export function PoPrint({itemId}: {itemId: string}) {
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value;
  const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
- return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Bon de commande" : "Purchase order")} number={str(d.purchaseRef)} date={dayOf(d.orderedAt, lang)}
+ return <PrintShell lang={lang} title={"BON DE COMMANDE · PURCHASE ORDER"} number={str(d.purchaseRef)} date={dayOf(d.orderedAt, lang)}
   facts={[[lang === "fr" ? "Fournisseur" : "Supplier", str(d.supplierRef)], [lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Total" : "Total", money(d.totalMinor, d.currency, lang)]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Prix unitaire" : "Unit price"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang)])}
@@ -297,7 +297,7 @@ export function GrnPrint({itemId, receiptRef}: {itemId: string; receiptRef: stri
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
- return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Bon de réception" : "Goods receipt note")} number={receiptRef} date={dayOf(d.receivedAt, lang)}
+ return <PrintShell lang={lang} title={"BON DE RÉCEPTION · GOODS RECEIPT NOTE"} number={receiptRef} date={dayOf(d.receivedAt, lang)}
   facts={[[lang === "fr" ? "Commande" : "Order", str(d.purchaseRef)], [lang === "fr" ? "Reçu par" : "Received by", str(d.receivedBy).slice(0, 8)]]}
   cols={["#", lang === "fr" ? "Reçu" : "Received", lang === "fr" ? "Accepté" : "Accepted", lang === "fr" ? "État" : "Condition", "Lot", lang === "fr" ? "Péremption" : "Expiry"]}
   rows={lines.map(l => [str(l.lineNo), str(l.quantityReceived), str(l.quantityAccepted), str(l.condition), str(l.lot) || "—", str(l.expiryDate) || "—"])}
@@ -400,7 +400,7 @@ export function RequisitionPrint({itemId}: {itemId: string}) {
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
- return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Demande d’achat" : "Purchase requisition")} number={str(d.itemId).slice(0, 8)}
+ return <PrintShell lang={lang} title={"DEMANDE D’ACHAT · PURCHASE REQUISITION"} number={str(d.itemId).slice(0, 8)}
   facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)], [lang === "fr" ? "Urgence" : "Urgency", str(d.urgencyCode)]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Prix unitaire" : "Unit price"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang)])}
@@ -413,7 +413,7 @@ export function RfqPrint({itemId}: {itemId: string}) {
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : []; const quotes = Array.isArray(d.quotations) ? d.quotations as Row[] : [];
- return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Demande de devis" : "Request for quotation")} number={str(d.itemId).slice(0, 8)}
+ return <PrintShell lang={lang} title={"DEMANDE DE DEVIS · REQUEST FOR QUOTATION"} number={str(d.itemId).slice(0, 8)}
   facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity)])}

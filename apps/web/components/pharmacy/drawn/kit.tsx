@@ -127,7 +127,8 @@ export type Blocked=""|"signedout"|"notallowed"|"off"|"offline";
 export type Io={get:<X>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<{ok:boolean;error:string}>;busy:boolean;blocked:Blocked;toast:(m:string)=>void};
 const IoContext=createContext<Io|null>(null);
 export function useIo(){const io=useContext(IoContext);if(!io)throw new Error("pharmacy io");return io;}
-export function PharmacyFrame({title:given,page,children}:{title:string|readonly [string,string];page?:string;children:ReactNode}){
+/** bare: wraps drawers opened from another page, without the page layout of its own. */
+export function PharmacyFrame({title:given,page,bare,children}:{title:string|readonly [string,string];page?:string;bare?:boolean;children:ReactNode}){
  const [lang]=useShellLanguage();
  const [toast,setToast]=useState("");const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const showToast=useCallback((m:string)=>{setToast(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(""),2200);},[]);
@@ -151,7 +152,7 @@ export function PharmacyFrame({title:given,page,children}:{title:string|readonly
  return <LangContext.Provider value={lang==="fr"?"fr":"en"}><IoContext.Provider value={{get,post,busy,blocked,toast:showToast}}>
   <Dw5 className={over.host}><div lang={lang} data-pharmacy-page={page}>
    {blocked==="offline"&&<div className="ph-off" role="status">{say("Offline. You can read, but nothing can be changed until the server is back.","Hors ligne. Vous pouvez lire, mais rien ne peut être modifié avant le retour du serveur.")}</div>}
-   <div className="page cx" tabIndex={-1}>{main}</div>
+   {bare?main:<div className="page cx" tabIndex={-1}>{main}</div>}
    {toast&&<div className={css.toast} role="status">{toast}</div>}</div></Dw5>
  </IoContext.Provider></LangContext.Provider>;
 }

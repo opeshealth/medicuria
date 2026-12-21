@@ -9,7 +9,7 @@ const GET_WORKLIST_PATIENT=new RegExp("^encounter-worklist-patient/"+U+"$","i");
 /** V492 "My patients": the visits whose responsible clinician or care team is the signed-in clinician (the service takes the caller from the session, never from the browser). */
 const GET_WORKLIST_MINE=new RegExp("^encounter-worklist-mine(?:/"+U+")?$","i");
 /** M04 pending ADT steps: admissions awaiting a second person's approval, transfers awaiting acceptance (closed list, optional keyset cursor). */
-const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|transfer)(?:/"+U+")?$","i");
+const GET_WORKLIST_AWAITING=new RegExp("^encounter-worklist-awaiting/(admission|transfer|move)(?:/"+U+")?$","i");
 /** V494 nurse shift assignments: the signed-in nurse's own (the service takes the nurse from the session, never from the browser), and a
  *  ward's assignments for the ward manager. Assigning and ending one need nursing_assignment:manage on the server. */
 const GET_MY_ASSIGNMENTS="my-shift-assignments";
@@ -85,7 +85,7 @@ export function upstreamRoute(route:string){
  if(NURSE_ASSIGNMENT_END.test(route))return base+"/nurse-assignments/"+route.split("/")[1].toLowerCase()+"/end";
  if(route==="census")return base+"/adt/census";
  if(route==="outcomes-pending")return base+"/adt/outcomes";
- if(GET_WORKLIST_AWAITING.test(route)){const [,kind,after]=route.split("/");return base+"/encounters/worklist?awaiting="+(kind.toLowerCase()==="admission"?"ADMISSION_APPROVAL":"TRANSFER_ACCEPTANCE")+(after?"&after="+after.toLowerCase():"");}
+ if(GET_WORKLIST_AWAITING.test(route)){const [,kind,after]=route.split("/");return base+"/encounters/worklist?awaiting="+(kind.toLowerCase()==="admission"?"ADMISSION_APPROVAL":kind.toLowerCase()==="move"?"TRANSFER_MOVE":"TRANSFER_ACCEPTANCE")+(after?"&after="+after.toLowerCase():"");}
  if(GET_WORKLIST_MINE.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist?assigned=me"+(after?"&after="+after.toLowerCase():"");}
  if(GET_WORKLIST_PATIENT.test(route))return base+"/encounters/worklist?patient="+route.split("/")[1].toLowerCase();
  if(GET_WORKLIST.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist"+(after?"?after="+after.toLowerCase():"");}

@@ -34,7 +34,8 @@ const moneyMinor=(minor:number|null,currency:string,lang:Lang)=>{
  if(/^[A-Z]{3}$/.test(currency)){try{return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{style:"currency",currency,currencyDisplay:"code"}).format(minor);}catch{/* plain */}}
  return new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(minor);
 };
-const PER_PAGE=8;
+// Rows per page as drawn (7-stock-office.html): 10 for batches and the ledger-like lists, 8 for the rest.
+const PER_PAGE_OF:Record<LivePage,number>={reorder:8,"batches-and-expiry":10,adjustments:8,"stock-counts":8};
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
 const num=(v:unknown)=>typeof v==="number"?v:typeof v==="string"&&v.trim()!==""&&Number.isFinite(Number(v))?Number(v):null;
 type Read={state:"loading"}|{state:"ok";rows:Row[]}|{state:"failed";status:number;code:string};
@@ -105,6 +106,8 @@ export function StockLivePage({page}:{page:LivePage}){
  const [data,setData]=useState<Read>({state:"loading"});
  const [chip,setChip]=useState(0),[q,setQ]=useState(""),[pg,setPg]=useState(1);
  const [problem,setProblem]=useState<string|null>(null);
+ // The plain "Done" line after a requisition is made (never the red problem line).
+ const [done,setDone]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
  /** Selected count or adjustment: its drawn record forms (Count, Approve count, Approve, Reject) act on this row from the service. */
  const [sel,setSel]=useState<Row|null>(null);
@@ -113,16 +116,16 @@ export function StockLivePage({page}:{page:LivePage}){
  const [heldCount,setHeldCount]=useState<number|null>(null);
  const load=useCallback(()=>{void read(ROUTE[page]).then(setData);
   if(page==="batches-and-expiry")void read(OFFICE+"held-batches?limit=100").then(r=>setHeldCount(r.state==="ok"?r.rows.length:null));},[page]);
- const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);
+ const act=useCallback(async(fn:()=>Promise<unknown>)=>{setBusy(true);setProblem(null);setDone(null);
   try{await fn();load();}catch(e){setProblem(e instanceof OperationsError?e.message:"operations_unavailable");}finally{setBusy(false);}},[load]);
  const rowActs:RowActions={
   useFirst:r=>void act(async()=>{await call(OFFICE+"lots/use-first",{method:"POST",body:{itemId:str(r.itemId),lot:str(r.lot),commandId:uuidV4()}});}),
   decide:(r,accept)=>void act(async()=>{await call("M22/stores/adjustments/"+str(r.adjustmentId)+"/decision",{method:"POST",body:{accept}});}),
   createReq:r=>void act(async()=>{
    const suggested=num(r.reorderQuantity)??((num(r.maxLevel)??0)-(num(r.usableAvailable)??0));
-   const created=await call<{id:string}>("M21/items",{method:"POST",body:{recordType:"REQUISITION",commandId:uuidV4(),
+   const created=await call<{id:string;number?:string;reference?:string}>("M21/items",{method:"POST",body:{recordType:"REQUISITION",commandId:uuidV4(),
     fields:{title:`Reorder ${str(r.sku)} ${str(r.title)}${suggested>0?` × ${suggested}`:""} `,description:lang==="fr"?`Réapprovisionnement depuis le seuil : ${str(r.title)}`:`Reorder point suggestion: ${str(r.title)}`}}});
-   setProblem(lang==="fr"?`${w.reqCreated} ${created.id.slice(0,8)}`:`${w.reqCreated} ${created.id.slice(0,8)}`);
+   setDone(`${w.reqCreated} ${created.number??created.reference??created.id}`);
   }),
   busy};
  useEffect(load,[load]);
@@ -133,6 +136,7 @@ export function StockLivePage({page}:{page:LivePage}){
  const known=chip===0||KNOWN[page].includes(chip);
  const n=q.trim().toLowerCase();
  const shown=known?flt.shown.filter(r=>(chip===0||chipOf(page,r).includes(chip))&&(!n||[r.title,r.sku,r.lot,r.bin,r.reasonCode].map(str).join(" ").toLowerCase().includes(n))):[];
+ const PER_PAGE=PER_PAGE_OF[page];
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const href=existing?screenPath(existing):"#";
  const cols=spec.lists?.[0]?.cols??[];
@@ -150,6 +154,7 @@ export function StockLivePage({page}:{page:LivePage}){
  return <StockShell>
   <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub} actions={spec.actions?.length?spec.actions.map(a=><NotBuilt key={a} label={a} why={w.notBuilt} primary/>):undefined}/>
   {kpis&&<Kpis label={spec.title} items={kpis}/>}
+  {done&&<p className={css.line} role="status">{done}</p>}
   {problem&&<p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {buckets&&<p className={css.line} role="status">{buckets}</p>}
   <section className={cx(css.card,css.flush)} aria-label={spec.title}>

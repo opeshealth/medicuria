@@ -202,6 +202,12 @@ public final class ProcurementService {
     return summary(actor,itemId);
    }
    if(!"ORDERED".equals(req.status()))throw new WorkflowViolation("order_not_open_for_receipt");
+   // 07-H10: an order the approver refused, or that was cancelled, can never be received into stock.
+   // The decision is recorded as a procurement office form, so it is read here in the same scoped transaction.
+   Long refused=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_office_forms WHERE cell_id=? "
+    +"AND facility_id=? AND subject_id=? AND form_kind IN ('ORDER_REJECTION','ORDER_CANCEL')",Long.class,
+    actor.cell(),actor.facility(),itemId);
+   if(refused!=null&&refused>0)throw new WorkflowViolation("order_refused_or_cancelled");
    UUID receipt=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.procurement_receipts "+
     "(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES (?,?,?,?,?,?,?)",

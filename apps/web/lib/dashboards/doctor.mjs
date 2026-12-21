@@ -67,7 +67,7 @@ const P={
  },
  theatre(body){
   const items=arr(body,"items");if(!items)return null;
-  return items.filter(r=>r&&isId(r.caseId)).map(r=>({id:r.caseId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,procedure:str(r.procedureCode),laterality:str(r.laterality),room:str(r.roomCode),priority:str(r.priority),state:str(r.state)??"",startsAt:time(r.scheduledStart),signIn:str(r.signIn),ready:r.readinessConfirmed===true}));
+  return items.filter(r=>r&&isId(r.caseId)).map(r=>({id:r.caseId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,procedure:str(r.procedureCode),laterality:str(r.laterality),room:str(r.roomCode),priority:str(r.priority),state:str(r.state)??"",startsAt:time(r.scheduledStart),signIn:r.signIn==="OK"?"OK":null,ready:r.readinessConfirmed===true}));
  },
  triage(body){
   const items=arr(body,"items");if(!items)return null;

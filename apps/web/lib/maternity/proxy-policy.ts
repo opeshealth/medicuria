@@ -6,7 +6,7 @@
 import {moduleAuthorized} from "../nursing/proxy-policy.ts";
 export {moduleAuthorized};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LISTS=new Set(["settings","birth-alert-settings","newborn-settings","pregnancies","labours","births","newborns"]);
+const LISTS=new Set(["settings","birth-alert-settings","newborn-settings","pregnancies","labours","births","newborns","caesarean-calls"]);
 const PAIRS:Record<string,{get:boolean;post:boolean}>={
  "pregnancies/background":{get:false,post:true},"pregnancies/visits":{get:true,post:true},
  "labours/readings":{get:true,post:true},"labours/birth":{get:false,post:true},
@@ -20,7 +20,7 @@ export function validSegments(parts: unknown): parts is string[] {
     parts.every(x => typeof x === "string" && x.length > 0 && x.length <= 80 && /^[a-z0-9-]+$/.test(x));
 }
 export function policy(method: "GET" | "POST", segments: string[]) {
-  if (segments.length === 1) return LISTS.has(segments[0]) && (method === "GET" || !["births", "newborns"].includes(segments[0]));
+  if (segments.length === 1) return LISTS.has(segments[0]) && (method === "GET" || !["births", "newborns", "caesarean-calls"].includes(segments[0]));
   if (segments.length !== 3 || !UUID.test(segments[1])) return false;
   const p = PAIRS[segments[0] + "/" + segments[2]];
   return !!p && (method === "GET" ? p.get : p.post);

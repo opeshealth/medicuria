@@ -24,7 +24,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime} from "../../lib/facility-profile";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
-import {api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
+import {allUnits,api,ref,uuid,type Unit} from "../../lib/blood-bank/client";
 import {compareIdentity,readWristband,shortRecord} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
@@ -57,6 +57,7 @@ export const TRANSFUSION_TEXT={
   recordOnly:"That is only the short record number. Scan the wristband again, or choose the patient.",unreadable:"That scan could not be read. Scan again, or choose the patient.",
   tickBag:"The bag in my hand is the bag above",tickId:"The wristband names this patient",tickConsent:"Consent was checked with the patient",
   preVitals:"Record the pre-transfusion vital signs first",recordVitals:"Record vital signs",
+  receive:"Receive on the ward",received:"Received on the ward",
   check:"Record bedside check",checks:"Bedside checks passed",checker:"Check",passed:"Passed",waiting:"Waiting",
   secondNote:"A second staff member must pass the second check signed in as themselves. No PIN is typed here: the service records who checked.",
   start:"Start transfusion",confirmStart:"Start the transfusion of this bag for this patient?",
@@ -72,6 +73,7 @@ export const TRANSFUSION_TEXT={
   recordOnly:"Ce n’est que le numéro de dossier court. Rescanner le bracelet, ou choisir le patient.",unreadable:"Ce scan n’a pas pu être lu. Rescanner, ou choisir le patient.",
   tickBag:"La poche que je tiens est celle ci-dessus",tickId:"Le bracelet désigne ce patient",tickConsent:"Le consentement a été vérifié avec le patient",
   preVitals:"Enregistrer d’abord les signes vitaux avant la transfusion",recordVitals:"Enregistrer les signes vitaux",
+  receive:"Réceptionner dans le service",received:"Réceptionnée dans le service",
   check:"Enregistrer le contrôle au chevet",checks:"Contrôles au chevet réussis",checker:"Contrôle",passed:"Réussi",waiting:"En attente",
   secondNote:"Un second membre du personnel doit réussir le second contrôle, connecté en son propre nom. Aucun PIN n’est saisi ici : le service consigne qui a contrôlé.",
   start:"Démarrer la transfusion",confirmStart:"Démarrer la transfusion de cette poche pour ce patient ?",
@@ -97,7 +99,7 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
  const [signs,setSigns]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[stop,setStop]=useState(false);
  const load=useCallback(async()=>{
-  const r=await api<Unit[]>("GET","units",{query:{limit:200}});
+  const r=await allUnits({patientRef:pid,open:"true"});
   if(!r.ok){setFailed(r.error);setUnits(null);return;}
   setFailed(null);
   setUnits((Array.isArray(r.data)?r.data:[]).filter(u=>u&&typeof u.unitId==="string"&&u.reservation?.patientRef?.toLowerCase()===pid&&["ISSUED","ADMINISTERED"].includes(u.state)));
@@ -137,6 +139,8 @@ export function NurseTransfusion({patientId,encounterId}:{patientId:string;encou
     {stop&&<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-stop" title={t.mismatch}/></CriticalAlerts>}
     {unit.expired?<CriticalAlerts label={t.title}><CriticalAlert id="nurse-tx-expired" title={t.expired}/></CriticalAlerts>
     :unit.state==="ISSUED"&&<>
+     {unit.reservation?.wardReceivedAt?<p className={s.g}>{t.received}: {showTime(unit.reservation.wardReceivedAt)}</p>
+      :<div className={s.end}><button type="button" className={"button-secondary "+s.btn} disabled={busy} onClick={()=>void act("RECEIVE_ON_WARD",{})} data-nurse-tx-receive=""><Droplet aria-hidden="true"/>{t.receive}</button></div>}
      <p className={s.g}>{t.preVitals} <PatientTaskLink screen="M06-S01" patient={pid} encounter={encounterId} className={"button-secondary "+s.btn}>{t.recordVitals}</PatientTaskLink></p>
      <div className={s.row}>
       {field("tx-bag",t.scanBag,<input className={s.in} id="tx-bag" spellCheck={false} autoComplete="off" value={scannedUnit} onChange={e=>setScannedUnit(e.target.value)}/>)}

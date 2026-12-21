@@ -397,8 +397,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {section(w("Consent"),tbl(w("Consent"),[x.record,t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),t.met,when(p.validFrom)]),w("No consent yet.")))}
     {section(w("Anaesthesia assessment"),<AssessmentCard caseId={selected} lang={l}/>)}
     {section(w("Anaesthesia assessment")+" · "+t.field,tbl(w("Anaesthesia assessment"),[t.field,t.value,t.observedAt,t.by],d.anaesthesia.filter(a=>a.entryKind==="ASSESSMENT").map(a=>[label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),t.none))}<div className="cx-row">{drawnGo("pre","Update assessment",<ClipboardCheck aria-hidden="true"/>)}</div>
-    <Line>{w("Readiness check")}: {d.readiness.length?when(d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
-    {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
+    <Line>{w("Readiness check")}: {d.readiness.length?when(d.readiness[d.readiness.length-1].reviewedAt??d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
+    {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.reviewedAt??r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
    </>;
    case "who":return <>{ownerLink("who")}{(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>checklist(ph))}</>;
    case "anaes":return <>{ownerLink("anaes")}{section(w("Anaesthesia record"),tbl(w("Anaesthesia record"),[t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),w("No entry yet.")))}<Line>{w("Entries are only added. A correction is a new entry.")}</Line><div className="cx-row">{drawnGo("anaes","Reading",<Activity aria-hidden="true"/>)}{drawnGo("anaes","Medicine or fluid",<Syringe aria-hidden="true"/>)}</div>{ncButtons("chart",w("New chart"),<Plus aria-hidden="true"/>)}{section(w("Times"),<CaseTimesCard caseId={selected} lang={l} canRecord/>)}
@@ -595,7 +595,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
     {caseDialog(caseRow&&details&&(()=>{
      const cRows=details.intraop.filter(e=>e.eventKind==="COUNT");
-     const mismatches=cRows.filter(e=>Number(e.countBefore)!==Number(e.countAfter));
+     // A count is right when before + items added = after, the same rule as the service. Only the latest count of each item counts,
+     // so a correct recount clears an earlier wrong one and the move to recovery is not closed by a count already put right.
+     const latestCount=new Map<string,typeof cRows[number]>();
+     for(const e of cRows){const k=String(e.itemCode);const p=latestCount.get(k);if(!p||String(e.recordedAt??"")>=String(p.recordedAt??""))latestCount.set(k,e);}
+     const mismatches=[...latestCount.values()].filter(e=>Number(e.countBefore)+Number(e.countAdded??0)!==Number(e.countAfter));
      return {op:<>
      <h2>{t.intraop}</h2>
      {mismatches.length>0&&<div role="alert" className="crit"><ShieldAlert aria-hidden="true"/><div><b>{x.countBad}</b><span>{mismatches.map(m=>`${label("COUNT_ITEM",m.itemCode)} (${m.countBefore} → ${m.countAfter})`).join(", ")}. {x.countBadBody}</span></div></div>}

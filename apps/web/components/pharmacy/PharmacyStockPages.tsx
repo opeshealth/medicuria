@@ -284,7 +284,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    {status==="RECALLED"?<Note tone="r" icon={AlertTriangle}><b>{y.recalledFinal}</b></Note>:<>
     <label className={css.f}>{status==="QUARANTINED"?y.releaseWhy:y.reason}<textarea rows={3} value={manWhy} onChange={e=>{setManWhy(e.target.value);setFormErr("");}}/></label>
     <div className={css.bar}>
-     {status==="QUARANTINED"?<Btn x={x} primary icon={Lock} label={y.releaseBatch} onClick={act("quarantine-release",{},y.releaseBatch)}/>
+     {status==="QUARANTINED"?<Btn x={x} primary icon={Lock} label={y.releaseBatch} onClick={act("quarantine-release",{reason:manWhy.trim()},y.releaseBatch)/* the release reason is kept by the server (ReleaseQuarantine.reason) */}/>
       :<Btn x={x} primary icon={Lock} label={y.quarantineWord} onClick={act("quarantine",{reason:manWhy.trim()},y.batchState.QUARANTINED)}/>}
      <Btn x={x} icon={AlertTriangle} label={y.recallWord} onClick={act("recall",{reason:manWhy.trim()},y.batchState.RECALLED)}/>
      {status==="ACTIVE"&&(batch.useFirst===true

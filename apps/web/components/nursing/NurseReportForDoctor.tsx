@@ -7,7 +7,7 @@
  */
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {FileBadge,FolderOpen} from "lucide-react";
+import {FileBadge,FolderOpen,HeartPulse} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime} from "../../lib/facility-profile";
@@ -20,11 +20,11 @@ import {usePatientIdentities} from "../shared-pickers/pickers";
 const TEXT={
  en:{patient:"Patient",what:"What",about:"About",reason:"Reason",words:"What the nurse wrote",colleague:"Colleague present",found:"Time found",when:"When",by:"Reported by",
   open:"Open the patient",death:"Record the death",reading:"Reading the nurse's report…",failed:"The nurse's report could not be read. Call the ward.",unknown:"Name not available",
-  kinds:{DEATH:"A death was reported. Only a doctor can confirm it.",DOSE_NOT_GIVEN:"A dose was not given",SIDE_EFFECT:"Side effect after a dose",WARD_CONCERN:"Worry on the ward round",VITAL_SIGN:"Vital signs outside the normal range",ORDER_NOT_DONE:"A medicine order was not carried out"} as Record<string,string>,
+  kinds:{DEATH:"A death was reported. Only a doctor can confirm it.",DOSE_NOT_GIVEN:"A dose was not given",SIDE_EFFECT:"Side effect after a dose",WARD_CONCERN:"Worry on the ward round",VITAL_SIGN:"Vital signs outside the normal range",ORDER_NOT_DONE:"A medicine order was not carried out",CAESAREAN_CALLED:"Emergency caesarean requested",LABOUR_ALERT:"Labour reading outside the limits",MOTHER_ALERT:"Check the mother now"} as Record<string,string>,
   outcomes:{HELD:"Held",REFUSED:"Refused by the patient",OMITTED:"Not given"} as Record<string,string>},
  fr:{patient:"Patient",what:"Quoi",about:"Concerne",reason:"Motif",words:"Ce que l’infirmière a écrit",colleague:"Collègue présent",found:"Heure de la constatation",when:"Quand",by:"Signalé par",
   open:"Ouvrir le patient",death:"Constater le décès",reading:"Lecture du signalement de l’infirmière…",failed:"Le signalement de l’infirmière n’a pas pu être lu. Appelez le service.",unknown:"Nom non disponible",
-  kinds:{DEATH:"Un décès a été signalé. Seul un médecin peut le constater.",DOSE_NOT_GIVEN:"Une dose n’a pas été administrée",SIDE_EFFECT:"Effet indésirable après une dose",WARD_CONCERN:"Inquiétude pendant le tour de salle",VITAL_SIGN:"Constantes hors de la plage normale",ORDER_NOT_DONE:"Une prescription de médicament n’a pas été exécutée"} as Record<string,string>,
+  kinds:{DEATH:"Un décès a été signalé. Seul un médecin peut le constater.",DOSE_NOT_GIVEN:"Une dose n’a pas été administrée",SIDE_EFFECT:"Effet indésirable après une dose",WARD_CONCERN:"Inquiétude pendant le tour de salle",VITAL_SIGN:"Constantes hors de la plage normale",ORDER_NOT_DONE:"Une prescription de médicament n’a pas été exécutée",CAESAREAN_CALLED:"Césarienne demandée",LABOUR_ALERT:"Mesure du travail hors limites",MOTHER_ALERT:"Voir la mère maintenant"} as Record<string,string>,
   outcomes:{HELD:"Suspendue",REFUSED:"Refusée par le patient",OMITTED:"Non administrée"} as Record<string,string>},
 } as const;
 type Report={kind:string;patientId:string;encounterId:string|null;outcome:string|null;reasonCode:string|null;subject:string|null;note:string|null;reportedBy:string;happenedAt:string|null};
@@ -49,6 +49,8 @@ export function NurseReportForDoctor({messageId}:{messageId:string}){
  if(state==="reading")return <p role="status">{t.reading}</p>;
  if(!report)return <p role="alert">{t.failed}</p>;
  const death=report.kind==="DEATH";
+ // The maternity reports open the drawn labour ward or the births page, where the doctor can act (14-wards-maternity.html).
+ const maternityView=report.kind==="CAESAREAN_CALLED"||report.kind==="LABOUR_ALERT"?"labour":report.kind==="MOTHER_ALERT"?"births":null;
  const what=(t.kinds[report.kind]??report.kind)+(report.outcome?" · "+(t.outcomes[report.outcome]??report.outcome):"");
  const rows:[string,string][]=[[t.patient,who?.name??(who?.loading?"…":t.unknown)],[t.what,what]];
  if(report.subject)rows.push([death?t.colleague:t.about,report.subject]);
@@ -60,6 +62,7 @@ export function NurseReportForDoctor({messageId}:{messageId:string}){
   <div className="cx-row">
    <PatientTaskLink screen="M05-S01" patient={report.patientId} encounter={report.encounterId} className="button-secondary"><FolderOpen aria-hidden="true"/>{t.open}</PatientTaskLink>
    {/* the doctor's Inpatients page holds the drawn "Record a death" */}
+   {maternityView&&<Link href={"/workforce/wards/maternity?view="+maternityView} className="button-primary"><HeartPulse aria-hidden="true"/>{L==="fr"?"Ouvrir la maternité":"Open maternity"}</Link>}
    {death&&<Link href={screenPath("M04-S04")} className="button-primary"><FileBadge aria-hidden="true"/>{t.death}</Link>}
   </div>
  </div>;

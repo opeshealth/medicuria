@@ -30,12 +30,13 @@ export function rowsOf(body:unknown):Row[]|null{
 }
 const label=(r:Row)=>str(r.name)||str(r.title)||str(r.label)||str(r.patientLabel)||str(r.code)||str(r.type)||short(r.id??r.caseId);
 
-const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200"};
+const UNITS:Source={id:"units",url:"/api/blood-bank/proxy/units?limit=200&open=true"};
 const REACTIONS:Source={id:"reactions",url:"/api/blood-bank/proxy/open-reactions"};
+const REQUESTS:Source={id:"bloodRequests",url:"/api/blood-bank/proxy/requests?limit=200"};
 const DONORS:Source={id:"donors",url:"/api/blood-bank/proxy/donors?limit=200"};
 const unitTitle=(u:Row)=>str(u.unitRef)+" · "+str(u.productCode)+" "+str(u.groupCode);
 const unit=(u:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(u.unitId),title:unitTitle(u),ref:str(u.storageCode)||undefined,state,tone,needs,urgent,at:str(u.receivedAt)||null});
-const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS],areas:[
+const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien de banque de sang"),first:b("Donors and collection","Donneurs et collecte"),sources:[UNITS,REACTIONS,DONORS,REQUESTS],areas:[
  // Drawing 16 menu order of the technician: Donors and collection, Unit intake and screening, Blood unit inventory (the hero and the first tiles follow it).
  {id:"donors",label:b("Donors and collection","Donneurs et collecte"),icon:HeartHandshake,target:"/workforce/blood-bank/donors-and-collection",sources:["donors"],
   pick:d=>d.donors.filter(x=>["REGISTERED","ELIGIBLE"].includes(upper(x.status))).map(x=>({key:str(x.donorId),title:str(x.donorRef),
@@ -46,6 +47,11 @@ const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien 
   pick:d=>d.units.filter(u=>["AVAILABLE","QUARANTINED"].includes(upper(u.state))).map(u=>{
    const q=upper(u.state)==="QUARANTINED",x=u.expired===true;
    return unit(u,q?b("In quarantine","En quarantaine"):x?b("Expired","Expirée"):b("Available","Disponible"),q||x?"urg":"ok",q||x,q||x);})},
+ // Requests from doctors and wards: new ones wait for an answer, accepted ones for their blood.
+ {id:"requests",label:b("Blood requests","Demandes de sang"),icon:Inbox,target:"/workforce/blood-bank/blood-requests",sources:["bloodRequests"],
+  pick:d=>d.bloodRequests.filter(x=>["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED"].includes(upper(x.status))).map(x=>{
+   const isNew=upper(x.status)==="REQUESTED",urgent=["URGENT","EMERGENCY"].includes(upper(x.urgency));
+   return {key:str(x.requestId),title:short(x.requestId),patientRef:str(x.patientRef)||undefined,ref:short(x.requestId),state:isNew?b("New","Nouveau"):b("In progress","En cours"),tone:urgent&&isNew?"urg":isNew?"warn":"rou",needs:true,urgent:urgent&&isNew,at:str(x.createdAt)||null} as Item;})},
  {id:"issue",label:b("Issue and return","Délivrance et retour"),icon:Send,target:"M15-S04",sources:["units"],
   pick:d=>d.units.filter(u=>["RESERVED","RETURNED","ISSUED"].includes(upper(u.state))).map(u=>{
    const s=upper(u.state);
@@ -58,16 +64,30 @@ const blood:HomeSpec={id:"M15",dw:16,role:b("Blood bank technician","Technicien 
 
 const CASES:Source={id:"cases",url:"/api/operations/proxy/M27/cases?limit=100"};
 const body=(c:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(c.caseId),title:str(c.currentStorage)||short(c.caseId),ref:short(c.caseId),state,tone,needs,at:str(c.receivedAt)||null});
-const mortuary:HomeSpec={id:"M27",dw:16,role:b("Mortuary attendant","Agent de la morgue"),first:b("Mortuary register","Registre de la morgue"),sources:[CASES],areas:[
- {id:"register",label:b("Mortuary register","Registre de la morgue"),icon:Snowflake,target:"M27-S01",sources:["cases"],
+// The drawn mortuary registers (M27, V940), where intakes, moves, releases and handovers are saved; the evidence cases above stay beside them.
+const INTAKES:Source={id:"intakes",url:"/api/operations/proxy/M27/registers?kind=INTAKE&limit=200"};
+const MOVES:Source={id:"moves",url:"/api/operations/proxy/M27/registers?kind=MOVE&limit=200"};
+const RELEASES:Source={id:"releases",url:"/api/operations/proxy/M27/registers?kind=RELEASE&limit=200"};
+const HANDOVERS:Source={id:"handovers",url:"/api/operations/proxy/M27/registers?kind=HANDOVER&limit=200"};
+const registered=(r:Row,state:Both,tone:Tone,needs:boolean):Item=>({key:str(r.recordId),title:str((r.fields as Row|null|undefined)?.name)||str(r.recordRef),ref:str(r.recordRef)||undefined,state,tone,needs,at:str(r.updatedAt)||null});
+/** Releases that already have a handover record. */
+const handedOver=(d:Data)=>new Set(d.handovers.map(h=>str(h.releaseRecordId)));
+const mortuary:HomeSpec={id:"M27",dw:16,role:b("Mortuary attendant","Agent de la morgue"),first:b("Mortuary register","Registre de la morgue"),sources:[CASES,INTAKES,MOVES,RELEASES,HANDOVERS],areas:[
+ {id:"register",label:b("Mortuary register","Registre de la morgue"),icon:Snowflake,target:"M27-S01",sources:["cases","intakes"],
   pick:d=>d.cases.filter(c=>upper(c.state)!=="RELEASED").map(c=>{const s=upper(c.state);
-   return body(c,s==="RECEIVED"?b("Received","Reçu"):s==="IDENTIFIED"?b("Identified","Identifié"):s==="STORED"?b("Stored","En case"):s==="RELEASE_REVIEWED"?b("Release reviewed","Remise examinée"):b("Release authorised","Remise autorisée"),s==="RECEIVED"?"warn":s==="STORED"?"ok":"rou",s==="RECEIVED");})},
- {id:"custody",label:b("Storage and custody transfer","Stockage et transfert de garde"),icon:Clock,target:"M27-S03",sources:["cases"],
-  pick:d=>d.cases.filter(c=>upper(c.state)==="IDENTIFIED").map(c=>body(c,b("To be stored","À mettre en case"),"warn",true))},
- {id:"release",label:b("Release review","Examen de la remise"),icon:Hourglass,target:"M27-S04",sources:["cases"],
-  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_REVIEWED").map(c=>body(c,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))},
- {id:"handover",label:b("Handover record","Registre des remises"),icon:FolderCheck,target:"M27-S05",sources:["cases"],
-  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_AUTHORIZED").map(c=>body(c,b("Ready to hand over","Prêt à remettre"),"warn",true))},
+   return body(c,s==="RECEIVED"?b("Received","Reçu"):s==="IDENTIFIED"?b("Identified","Identifié"):s==="STORED"?b("Stored","En case"):s==="RELEASE_REVIEWED"?b("Release reviewed","Remise examinée"):b("Release authorised","Remise autorisée"),s==="RECEIVED"?"warn":s==="STORED"?"ok":"rou",s==="RECEIVED");}).concat(
+   d.intakes.filter(r=>upper(r.status)==="NEW").map(r=>registered(r,b("New","Nouveau"),"warn",true)),
+   d.intakes.filter(r=>upper(r.status)==="DONE"&&upper(r.identification)==="UNIDENTIFIED").map(r=>registered(r,b("In progress","En cours"),"rou",true)))},
+ {id:"custody",label:b("Storage and custody transfer","Stockage et transfert de garde"),icon:Clock,target:"M27-S03",sources:["cases","moves"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="IDENTIFIED").map(c=>body(c,b("To be stored","À mettre en case"),"warn",true)).concat(d.moves.filter(r=>upper(r.status)==="PENDING").map(r=>registered(r,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true)))},
+ {id:"release",label:b("Release review","Examen de la remise"),icon:Hourglass,target:"M27-S04",sources:["cases","releases"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_REVIEWED").map(c=>body(c,b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true)).concat(
+   d.releases.filter(r=>upper(r.status)==="PENDING").map(r=>registered(r,b("Documents to check","Pièces à vérifier"),"warn",true)),
+   d.releases.filter(r=>upper(r.status)==="PROGRESS").map(r=>registered(r,b("Waiting for the director","En attente du directeur"),"warn",true)))},
+ {id:"handover",label:b("Handover record","Registre des remises"),icon:FolderCheck,target:"M27-S05",sources:["cases","releases","handovers"],
+  pick:d=>d.cases.filter(c=>upper(c.state)==="RELEASE_AUTHORIZED").map(c=>body(c,b("Ready to hand over","Prêt à remettre"),"warn",true)).concat(
+   d.releases.filter(r=>upper(r.status)==="OK"&&!handedOver(d).has(str(r.recordId))).map(r=>registered(r,b("Ready to hand over","Prêt à remettre"),"warn",true)),
+   d.handovers.filter(r=>upper(r.status)==="NEW").map(r=>registered(r,b("To sign","À signer"),"warn",true)))},
 ]};
 
 /** Records made on the drawn forms of drawing 17 (register cases): the same rows the person's register page shows, with their drawn states. */
@@ -168,7 +188,7 @@ const bloodLead:HomeSpec={id:"M15-lead",dw:16,role:b("Blood bank lead","Responsa
  areas:[area(blood,"inventory"),area(blood,"intake"),compatArea,area(blood,"reactions")]};
 const bloodNurse:HomeSpec={id:"M15-nurse",dw:16,role:b("Nurse","Infirmier"),first:b("Bedside verification","Vérification au chevet"),sources:[UNITS,REACTIONS],
  areas:[verifyArea,monitorArea,area(blood,"reactions")]};
-const mortuaryDirector:HomeSpec={id:"M27-director",dw:16,role:b("Hospital director","Directeur"),first:b("Release review","Examen de la remise"),sources:[CASES,REACTIONS],
+const mortuaryDirector:HomeSpec={id:"M27-director",dw:16,role:b("Hospital director","Directeur"),first:b("Release review","Examen de la remise"),sources:[CASES,INTAKES,RELEASES,REACTIONS],
  areas:[area(mortuary,"release"),area(mortuary,"register"),area(blood,"reactions")]};
 
 const AUTHS:Source={id:"auths",url:"/api/insurance/proxy/authorizations?limit=100"};

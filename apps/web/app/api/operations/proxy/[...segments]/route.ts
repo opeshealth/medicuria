@@ -240,6 +240,34 @@ extraQuery.push({test:p=>p==="M22/stores/office/linked-records",keys:["kind","re
  if(r===null||!/^[A-Za-z0-9_.:\/-]{1,160}$/.test(r))return "invalid_filter";
  url.searchParams.set("kind",k);url.searchParams.set("ref",r);return null;
 }});
+// Drawn stock office figures (StockOfficeReadsApi, S315 to S377): reconciliations, batches in every state, reorder suggestions,
+// count sheets, approvals, losses, report tabs, list totals, supplier scores and balance. The service checks m22:read (m21:read for
+// buying figures); every list answers with the total of all records and one page, so nothing is capped silently.
+const m22OfficeReads=/^M22\/stores\/office\/(?:reconciliations\/(?:three-way-match|ward-consumption|controlled-register|supplier-statements|stock-and-accounts|batch-trace)|batches|reorder-suggestions|count-sheets|approvals|losses|reports\/(?:stock|usage|expiry|requests|buying)|list-totals|supplier-scores|supplier-balance)$/;
+extraGet.push(m22OfficeReads);
+extraLimited.push(/^M22\/stores\/office\/(?:reconciliations\/[a-z-]+|batches|reorder-suggestions|count-sheets|supplier-scores)$/);
+extraQuery.push({test:p=>/^M22\/stores\/office\/(?:reconciliations\/[a-z-]+|batches)$/.test(p),keys:["state","view","q"],validate:(sp,url)=>{
+ const st=sp.get("state"),v=sp.get("view"),q=sp.get("q");
+ if(st!==null){if(!/^(?:WAITING|BALANCED|DIFFERENCE|REASON_RECORDED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ if(v!==null){if(!/^(?:ALL|AVAILABLE|EXPIRED|EXPIRING|QUARANTINE|RECALLED|HELD|CONTROLLED)$/.test(v))return "invalid_filter";url.searchParams.set("view",v);}
+ if(q!==null){if(q.length>80)return "invalid_filter";url.searchParams.set("q",q);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/office/losses",keys:["month"],validate:(sp,url)=>{
+ const m=sp.get("month");
+ if(m!==null){if(!/^\d{4}-\d{2}$/.test(m))return "invalid_period";url.searchParams.set("month",m);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/office/list-totals",keys:["list"],validate:(sp,url)=>{
+ const l=sp.get("list");
+ if(l===null||!/^[a-z-]{2,40}$/.test(l))return "invalid_filter";url.searchParams.set("list",l);return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/office/supplier-balance",keys:["supplierId"],validate:(sp,url)=>{
+ const s=sp.get("supplierId");
+ if(s===null||!new RegExp("^"+uuid+"$").test(s))return "invalid_filter";url.searchParams.set("supplierId",s);return null;
+}});
+// Supplier invoice with its lines (StockOfficeReadsApi POST /invoices/{itemId}; the service checks m21:order and the commandId).
+extraPost.push(new RegExp("^M22/stores/office/invoices/"+uuid+"$"));
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
 // M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports.

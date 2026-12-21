@@ -5792,6 +5792,749 @@
         "x-required-permission": "m22:read",
         "description": "Store of each bin from the latest Add bin form: [{bin, store}]. Feeds the drawn Store filters."
       }
+    },
+    "/api/v1/operations/M22/stores/office/reconciliations/{page}": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_reconciliation",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "three-way-match",
+                "ward-consumption",
+                "controlled-register",
+                "supplier-statements",
+                "stock-and-accounts",
+                "batch-trace"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WAITING",
+                "BALANCED",
+                "DIFFERENCE",
+                "REASON_RECORDED"
+              ]
+            },
+            "description": "State filter."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search text (percent-decoded by the server)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.reconciliation",
+        "x-required-permission": "m22:read",
+        "description": "Drawn reconciliation pages (S323 to S328): the figures under the drawn headers (par against cupboard, register against count, our records against the supplier statement, quantities ordered/received/invoiced, batch trace with Waiting, ledger value against the finance account), state counts and one page of rows with the total."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/batches": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_batches",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "AVAILABLE",
+                "EXPIRED",
+                "EXPIRING",
+                "QUARANTINE",
+                "RECALLED",
+                "HELD",
+                "CONTROLLED"
+              ]
+            },
+            "description": "Chip."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search text."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.batches",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Batches and expiry (S358): every lot with its state (available, quarantine, recalled), counts per view and one page of rows."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/reorder-suggestions": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_reorderSuggestions",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.reorderSuggestions",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Reorder (S356): items at or below reorder point with on order, suggested quantity (maximum less available less on order) and the being-bought mark."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/count-sheets": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_countSheets",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.countSheets",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Stock counts (S360): one row per count with kind, store, scope and lines."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/approvals": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_approvals",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.approvals",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Approval queue (S340): requests, requisitions, orders and inspections waiting, with requester name and value."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/losses": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_losses",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "YYYY-MM; default the current hospital month."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.losses",
+        "x-required-permission": "m22:read",
+        "description": "Drawn My work: Losses this month (S353): loss value in FCFA for a month cut in the hospital time zone."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/reports/{tab}": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_report",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "tab",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stock",
+                "usage",
+                "expiry",
+                "requests",
+                "buying"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.report",
+        "x-required-permission": "m22:read",
+        "description": "Drawn Reports tabs (S366): tiles and chart series worked out by the service."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/list-totals": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_listTotals",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "list",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "List key, e.g. items, suppliers, purchase-orders."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.listTotals",
+        "x-required-permission": "m22:read (m21:read for buying lists)",
+        "description": "Drawn list totals (S377): count of all records of one list, not of the first page."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/supplier-scores": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_supplierScores",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page size (1 to 100 through the web proxy); the answer also gives the total of all matching records."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Rows to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.supplierScores",
+        "x-required-permission": "m21:read",
+        "description": "Drawn Suppliers (S315): supplier category and on-time score percent."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/supplier-balance": {
+      "get": {
+        "operationId": "StockOfficeReadsApi_get_supplierBalance",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.supplierBalance",
+        "x-required-permission": "m21:read",
+        "description": "Drawn supplier 360 (S373): balance from invoices; payments are marked To be built by the drawing."
+      }
+    },
+    "/api/v1/operations/M22/stores/office/invoices/{itemId}": {
+      "post": {
+        "operationId": "StockOfficeReadsApi_post_invoiceWithLines",
+        "tags": [
+          "StockOfficeReadsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "StockOfficeReadsApi",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+        "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "invoiceRef",
+                  "currency",
+                  "lines",
+                  "commandId"
+                ],
+                "properties": {
+                  "invoiceRef": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "lineNo",
+                        "quantity",
+                        "unitPriceMinor"
+                      ],
+                      "properties": {
+                        "lineNo": {
+                          "type": "integer"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "unitPriceMinor": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Authorized response."
+          },
+          "400": {
+            "description": "Malformed."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found."
+          },
+          "409": {
+            "description": "Conflict."
+          },
+          "422": {
+            "description": "Unprocessable."
+          }
+        },
+        "x-java-service-method": "service.recordInvoiceWithLines",
+        "x-required-permission": "m21:order",
+        "description": "Drawn Supplier invoice with lines (S326): the invoice total and its quantity lines recorded together; idempotent by commandId."
+      }
     }
   }
 }

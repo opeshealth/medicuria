@@ -190,7 +190,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const orderNotes=useRead<Row[]>(get,"orders/"+orderRef+"/notes",tick);
  const orderQuestions=useRead<Row[]>(get,"orders/"+orderRef+"/questions",tick);
  const orderHolds=useRead<Row[]>(get,"orders/"+orderRef+"/holds",tick);
- const [careNotice,setCareNotice]=useState("");
+ const [care,setCare]=useState<""|"ask"|"hold">(""),[careMsg,setCareMsg]=useState(""),[careCode,setCareCode]=useState("OTHER"),[careErr,setCareErr]=useState(""),[careNotice,setCareNotice]=useState(""),[stopText,setStopText]=useState("");
+ const intents=useRef<Record<string,string>>({}); const postCare=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setCareErr(serverMessage(r.error,lang));return false;}setCareErr("");return true;};
  // The drawn drawers open here, on this prescription: give, second check, hand over, stop, hold, question. The order is never lost on the way.
  const [ask,setAsk]=useState<DrawerAsk|null>(null);
  // The interaction check of this prescription against the hospital's approved list (the same read as the dispense drawer).

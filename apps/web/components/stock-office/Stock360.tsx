@@ -22,11 +22,11 @@ const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entre
  ["claims","Returns and claims","Retours et réclamations",[["Returns to this supplier","Retours à ce fournisseur"],["Quality claims","Réclamations qualité"]]],
  ["docs","Documents","Documents",[["Documents","Documents"],["Contracts","Contrats"]]]];
 const ITEM:Tab[]=[["over","Overview","Vue d’ensemble",[["Stock position","Situation du stock"],["Levels per store","Niveaux par magasin"],["Settings of this item","Paramètres de cet article"]]],
- ["batches","Batches and expiry","Lots et péremption",[["Batches","Lots"]]],["where","Stock by location","Stock par emplacement",[["Stores","Magasins"]]],
- ["sup","Suppliers","Fournisseurs",[["Suppliers","Fournisseurs"]]],["buy","Orders and receipts","Commandes et réceptions",[["Orders","Commandes"],["Goods received notes","Bons de réception"]]],
+ ["batches","Batches and expiry","Lots et péremption",[["Batches","Lots"]]],["where","Stock by location","Stock par emplacement",[["Stock by location","Stock par emplacement"]]],
+ ["sup","Suppliers","Fournisseurs",[["Suppliers of this item","Fournisseurs de cet article"]]],["buy","Orders and receipts","Commandes et réceptions",[["Orders","Commandes"],["Goods received notes","Bons de réception"]]],
  ["moves","Movements","Mouvements",[["Stock card: every movement","Fiche de stock : chaque mouvement"]]],["issues","Issued to services","Sorties vers les services",[["Issued to services","Servi aux services"]]],
  ["price","Price","Prix",[["Cost by batch","Coût par lot"],["Pack prices ordered","Prix par conditionnement commandé"]],true]];
-const BATCH:Tab[]=[["over","Overview","Vue d’ensemble",[["Batch","Lot"]]],["where","Stock by location","Stock par emplacement",[["Stores","Magasins"]]],
+const BATCH:Tab[]=[["over","Overview","Vue d’ensemble",[["Batch","Lot"]]],["where","Stock by location","Stock par emplacement",[["Where this batch is","Où se trouve ce lot"]]],
  ["supply","Supplier and receipt","Fournisseur et réception",[["Supplier and receipt","Fournisseur et réception"]]],["moves","Movements","Mouvements",[["Batch movements","Mouvements du lot"]]],
  ["issues","Issued to services","Sorties vers les services",[["Issued to services","Servi aux services"]]],["claims","Claims and recalls","Réclamations et rappels",[["Recalls","Rappels"],["Quality claims","Réclamations qualité"]]],
  ["price","Price","Prix",[["Price","Prix"]],true]];
@@ -48,8 +48,13 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
  const none=<Line>{fr?"Rien d’enregistré.":"Nothing recorded."}</Line>;
  if(tab==="batches"){const lots=new Map<string,number>();for(const b of bal)lots.set(str(b.lot),(lots.get(str(b.lot))??0)+Number(b.onHand??0));
   return lots.size?<Table caption={section} cols={[fr?"Lot":"Batch",fr?"En stock":"On hand"]} rows={[...lots].map(([l,n])=>({key:l,cells:[l||"—",n]}))}/>:none;}
- if(tab==="where")return bal.length?<Table caption={section} cols={[fr?"Casier":"Bin",fr?"Lot":"Batch",fr?"En stock":"On hand",fr?"Réservé":"Reserved",fr?"Disponible":"Available"]}
-  rows={bal.map((b,i)=>({key:str(b.bin)+str(b.lot)+i,cells:[str(b.bin)||"—",str(b.lot)||"—",str(b.onHand)||"0",str(b.reserved)||"0",str(b.available)||"0"]}))}/>:none;
+ // Stock by location (S372): one row per bin and batch with a plain status, then the drawn "Total on hand" row.
+ if(tab==="where"){if(!bal.length)return none;
+  const status=(b:Row)=>Number(b.held??0)>0?(fr?"Retenu":"Held"):Number(b.available??0)<=0?(fr?"Épuisé":"Out"):(fr?"Disponible":"Available");
+  const tot=(k:string)=>bal.reduce((t,b)=>t+Number(b[k]??0),0);
+  return <Table caption={section} cols={[fr?"Casier":"Bin",fr?"Lot":"Batch",fr?"En stock":"On hand",fr?"Réservé":"Reserved",fr?"Disponible":"Available",fr?"État":"Status"]}
+  rows={[...bal.map((b,i)=>({key:str(b.bin)+str(b.lot)+i,cells:[str(b.bin)||"—",str(b.lot)||"—",str(b.onHand)||"0",str(b.reserved)||"0",str(b.available)||"0",status(b)]})),
+   {key:"total",cells:[fr?"Total en stock":"Total on hand","",tot("onHand"),tot("reserved"),tot("available"),""]}]}/>;}
  const word=(m:string)=>m.replace(/_/g," ").toLowerCase();
  const moves=(rows:Row[])=>rows.length?<Table caption={section} cols={[fr?"Date":"Date",fr?"Mouvement":"Movement",fr?"Lot":"Batch",fr?"Quantité":"Quantity",fr?"Solde":"Balance",fr?"Référence":"Reference"]}
   rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[str(m.occurredAt).slice(0,10)||"—",word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;

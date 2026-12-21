@@ -20,7 +20,7 @@ export type DrawerAsk={n:number;kind:"act"|"more"|"scan"|"ask"|"hold";order?:str
 export default function PharmacyDrawers({ask,onChanged}:{ask:DrawerAsk;onChanged:()=>void}){
  return <PharmacyFrame bare title={["Pharmacy","Pharmacie"]}>
   {ask.kind==="receive"||ask.kind==="adjust"||ask.kind==="register"?<StockPanel ask={ask} onChanged={onChanged}/>
-   :ask.kind==="cover"?<CoverPanel ask={ask}/>:<OrderPanel ask={ask} onChanged={onChanged}/>}
+   :ask.kind==="cover"?<CoverPanel ask={ask}/>:<OrderPanel ask={ask as Extract<DrawerAsk,{kind:"act"|"more"|"scan"|"ask"|"hold"}>} onChanged={onChanged}/>}
  </PharmacyFrame>;
 }
 
@@ -73,7 +73,7 @@ function StockPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"receive"|"adju
    const own=x.med.list.filter(m=>codes.has(m.code.toUpperCase()));
    // Only this medicine in the list; the whole list when its code is not known to the formulary read.
    const med=Object.assign((c:unknown)=>x.med(c),{list:own.length?own:x.med.list,detailOf:x.med.detailOf});
-   drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={med} done={done(say("Batch registered","Lot enregistré"))}/>});
+   drawer.open({title:say("Register batch","Enregistrer un lot"),body:<RegisterForm med={med} stock={x.stock??null} done={done(say("Batch registered","Lot enregistré"))}/>});
    return;
   }
   drawer.open({title:ask.kind==="receive"?say("Receive delivery","Réceptionner la livraison"):say("Adjust stock","Ajuster le stock"),body:<>

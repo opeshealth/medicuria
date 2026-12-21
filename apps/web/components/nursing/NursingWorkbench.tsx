@@ -32,6 +32,7 @@ import {useNurseSheet} from "./NursePrintSheet";
 import {TaskAssignment} from "./TaskAssignment";
 import {NurseTasksList,initials} from "./NurseTasksList";
 import {NurseHandoverRound,senderOf} from "./NurseHandoverRound";
+import {WardNotes} from "../wards-maternity/WardScreens";
 import d2 from "./nurse-drawn-2.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
 import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
@@ -472,6 +473,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
    <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
   <NurseHandoverRound lang={lang}/>
+  {/* PATIENT SAFETY: the handover the last shift wrote for the whole ward, accepted here by another nurse */}
+  <WardNotes l={lang==="fr"?"fr":"en"}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
  if(drawnOnly&&view==="M10-S04"&&writingHandover&&!locked)return <section className={styles.root} lang={lang} data-real-screen-id={view}>

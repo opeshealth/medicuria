@@ -6266,6 +6266,78 @@
   }
  },
  {
+  "key": "m13.counselling.requiredFor",
+  "module": "M13",
+  "labelEn": "Patients put on the Counselling page when stock is reserved",
+  "labelFr": "Patients inscrits au conseil quand le stock est réservé",
+  "type": "LIST",
+  "default": [
+   "NEW_MEDICINE",
+   "CONTROLLED"
+  ],
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "NEW_MEDICINE and CONTROLLED in any mix, or NONE alone (config key COUNSELLING_REQUIRED_FOR, body {\"codes\":[...]})",
+  "basis": "Default follows the drawn Counselling page (5-pharmacy.html), where patients who need counselling arrive by themselves: a medicine this pharmacy never gave to the patient, and every controlled medicine. One record for an order.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m13.counselling.blocksHandover",
+  "module": "M13",
+  "labelEn": "Counselling must be done before the hand-over",
+  "labelFr": "Le conseil doit être fait avant la remise",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": true,
+  "allowed": "true or false (config key COUNSELLING_BLOCKS_HANDOVER, body {\"required\":true|false})",
+  "basis": "Default off, as drawn: counselling is asked for and never blocks the counter. Stamped on each dispense when the stock is reserved; the database refuses the hand-over too (V565).",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m13.queue.prescriptionGroupMinutes",
+  "module": "M13",
+  "labelEn": "Minutes apart medicines of one patient may arrive and share a prescription number",
+  "labelFr": "Écart en minutes entre les médicaments d’un patient réunis sous un numéro d’ordonnance",
+  "type": "INTEGER",
+  "default": 60,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "allowed": "whole minutes from 0 to 1440; 0 gives every medicine its own number (config key PRESCRIPTION_GROUP_MINUTES, body {\"minutes\":60})",
+  "basis": "The prescribing service sends one order for each medicine and no prescription number, while the drawn queue shows one number with its medicines. Orders of a patient written in one consultation arrive within the hour. The number groups the display only; every order keeps its own record and checks.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m13.dispensing.partialReasonRequired",
   "module": "M13",
   "labelEn": "Giving less than ordered needs a reason",
@@ -9432,6 +9504,138 @@
      }
     ]
    }
+  }
+ },
+ {
+  "key": "stock_show_other_screen_links",
+  "module": "M22",
+  "labelEn": "Stock pages show the link to the earlier screen where the same work can be done (1 = shown, 0 = hidden)",
+  "labelFr": "Les pages du magasin montrent le lien vers l'écran antérieur où le même travail se fait (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, so hidden by default; the function stays and an administrator can show it",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "stock_show_count_freeze",
+  "module": "M22",
+  "labelEn": "Stock counts page shows the freeze of stock movements during a count (1 = shown, 0 = hidden)",
+  "labelFr": "La page Inventaires montre le gel des mouvements pendant un inventaire (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, but it is a safety tool: it ships shown and the owner is told before it is hidden. Hiding it never ends a freeze: the server keeps refusing movements while one is active, and the page always shows an active freeze",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "stock_show_count_plan",
+  "module": "M22",
+  "labelEn": "Stock counts page shows the cycle count plan by ABC and VEN class (1 = shown, 0 = hidden)",
+  "labelFr": "La page Inventaires montre le plan d'inventaire tournant par classe ABC et VEN (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, so hidden by default; the function stays and an administrator can show it",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "stock_show_batch_quick_actions",
+  "module": "M22",
+  "labelEn": "Batches and expiry shows Use first and Dispose on each batch row (1 = shown, 0 = hidden)",
+  "labelFr": "Lots et péremption montre À utiliser en premier et Détruire sur chaque lot (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, so hidden by default; the function stays and an administrator can show it",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "stock_show_expiry_windows",
+  "module": "M22",
+  "labelEn": "Batches and expiry shows the number of batches expiring within 30, 90 and 180 days (1 = shown, 0 = hidden)",
+  "labelFr": "Lots et péremption montre le nombre de lots qui périment sous 30, 90 et 180 jours (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, so hidden by default; the function stays and an administrator can show it",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "stock_show_send_to_finance",
+  "module": "M22",
+  "labelEn": "Stock ledger shows Send to finance, which posts the closed month's stores journal (1 = shown, 0 = hidden)",
+  "labelFr": "Le registre des stocks montre Envoyer à la comptabilité, qui transmet le journal du mois clôturé (1 = affiché, 0 = masqué)",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Not drawn in 7-stock-office.html, so hidden by default; the function stays and an administrator can show it. While it is hidden nobody can post the stores journal from the screens",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
   }
  },
  {

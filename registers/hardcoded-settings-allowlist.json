@@ -4933,6 +4933,38 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Largest window one diary read may ask for, the same as the service."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the end of the month asked for is the first day of the next month; not a hospital choice."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java",
+   "kind": "duration",
+   "text": "DEFAULT_PRESCRIPTION_GROUP_MINUTES=60",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the hospital setting PRESCRIPTION_GROUP_MINUTES (registers/facility-settings.d/pharmacy-counselling.json), used only when an administrator has set no value."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java",
+   "kind": "duration",
+   "text": "interval '1 minute'",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Matches the quarantine form written in the same recall step (same person, within a minute of each other) to tell a recall from a plain hold; a matching window inside the software, not a hospital choice."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeReadsService.java",
+   "kind": "duration",
+   "text": "minusMonths(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic for the drawn report period 'since the first day of last month'; not a hospital choice."
   }
  ]
 }

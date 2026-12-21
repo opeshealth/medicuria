@@ -64,7 +64,7 @@ function CountPage(){
 }
 
 /** The queue read shared by the queue, dispensing, patient and review pages, with names and the dispense drawer. */
-function useQueue(){
+export function useQueue(){
  const {lang,say}=useSay();const {toast}=useIo();const [tick,setTick]=useState(0);
  const raw=useRead<Row[]>("queue",tick);const rows=rowsOf(raw);
  const names=usePatientNames(rows?.map(r=>s(r.patientRef))??[]);const med=useMedicineNames(lang);
@@ -123,14 +123,14 @@ function QueueList({rows,q,time}:{rows:Row[]|null;q:ReturnType<typeof useQueue>;
   empty={say("Nothing is waiting.","Rien en attente.")} cols={cols} open={r=>location.assign(prescriptionHref(r.orderRef)??"#")}/>;
 }
 const ASK_REASONS:[string,string,string][]=[["ALLERGY","Allergy","Allergie"],["INTERACTION","Interaction","Interaction"],["DOSE","Dose","Dose"],["QUANTITY","Quantity","Quantité"],["OTHER","Other","Autre"]];
-function AskForm({r,done}:{r:Row;done:(m:string)=>void}){
+export function AskForm({r,done}:{r:Row;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [code,setCode]=useState("OTHER"),[msg,setMsg]=useState(""),[err,setErr]=useState("");
  return <><Field label={say("Reason","Motif")}><select value={code} onChange={e=>setCode(e.target.value)}>{ASK_REASONS.map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
   <Field label={say("Question for the doctor (3 to 1000 letters)","Question pour le médecin (3 à 1000 lettres)")}><textarea rows={4} value={msg} onChange={e=>{setMsg(e.target.value);setErr("");}}/></Field>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>{if(msg.trim().length<3||msg.length>1000)return setErr(say("Write the question (at least 3 letters).","Écrivez la question (au moins 3 lettres)."));
    void post("orders/"+s(r.orderRef).toLowerCase()+"/questions",{reasonCode:code,message:msg.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(say("Question sent to the doctor","Question envoyée au médecin")):setErr(serverMessage(x.error,lang)));}}>{say("Send question","Envoyer la question")}</Ok></>;
 }
-function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string)=>void}){
+export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [why,setWhy]=useState(""),[err,setErr]=useState("");
  return <>{release&&<Note icon={PauseCircle}>{say("On hold: ","En attente : ")}{s(r.holdReason)||"—"}</Note>}
   <Field label={say("Reason","Motif")}><textarea rows={3} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
@@ -186,7 +186,7 @@ function StopForm({r,med,done}:{r:Row;med:(c:unknown)=>string;done:(m:string)=>v
    void post("stops/"+s(r.orderStopId).toLowerCase()+"/confirmation",{whatWasDone:what.trim()}).then(x=>x.ok?done(say("Stop confirmed, stock released, doctor told","Arrêt confirmé, stock libéré, médecin informé")):setErr(refusalWords(x.error,lang)));}}>{say("Confirm the stop","Confirmer l’arrêt")}</Ok></>;
 }
 /** Typed barcode entry (the camera scanner is not drawn): a prescription, dispense, medicine or batch code typed or pasted opens its record. */
-function ScanForm({q}:{q:ReturnType<typeof useQueue>}){
+export function ScanForm({q}:{q:ReturnType<typeof useQueue>}){
  const {say}=useSay();const [code,setCode]=useState(""),[err,setErr]=useState("");
  const stock=rowsOf(useRead<Row[]>("stock"));
  const look=()=>{
@@ -219,7 +219,7 @@ function NoteForm({r,done}:{r:Row;done:(m:string)=>void}){
   <Ok err={err} icon={CheckIcon} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!isId(order)||note.trim().length<3||note.length>1000)return setErr(say("Write the note (at least 3 letters).","Écrivez la note (au moins 3 lettres)."));
    void post("orders/"+order+"/notes",{note:note.trim()}).then(x=>x.ok?done(say("Note saved","Note enregistrée")):setErr(serverMessage(x.error,lang)));}}>{say("Save note","Enregistrer la note")}</Ok></>;
 }
-function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
+export function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
  const {say}=useSay();const {toast}=useIo();
  const done=(m:string)=>{q.drawer.close();toast(m);q.refresh();};
  const held=s(r.holdStatus)==="ACTIVE";
@@ -232,7 +232,7 @@ function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
 }
 
 /** The drawing's dispensing label preview, from the recorded dispense. */
-function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c:unknown)=>string}){
+export function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c:unknown)=>string}){
  const {lang,say}=useSay();const d=useRead<Row>(id?"dispenses/"+id.toLowerCase():null);const {time,date}=useClock();
  const drawer=useDrawer();
  const head=usePrintLetterhead(lang);
@@ -425,7 +425,7 @@ function BatchDetail({id,med,done}:{id:string;med:(c:unknown)=>string;done:(m:st
 }
 
 // ---------------- Inventory, Stock & Expiry, Returns & Waste: stock and movements ----------------
-function useStock(){
+export function useStock(){
  const {lang}=useSay();const [tick,setTick]=useState(0);const stock=rowsOf(useRead<Row[]>("stock",tick));const moves=rowsOf(useRead<Row[]>("movements",tick));const med=useMedicineNames(lang);
  return {stock,moves,med,refresh:()=>setTick(n=>n+1)};
 }
@@ -437,7 +437,7 @@ const sourceWord=(v:unknown,say:(en:string,fr:string)=>string)=>{const w=SOURCES
 const UNITS:[string,string][]=[["Tablet","Comprimé"],["Capsule","Gélule"],["Vial","Flacon"],["Ampoule","Ampoule"],["Inhaler","Inhalateur"],["Sachet","Sachet"]];
 const ownMove=(m:Row,me:string|null)=>!!me&&s(m.proposedBy).toLowerCase()===me.toLowerCase();
 const moveState=(m:Row)=>({PROPOSED:"Proposed",PENDING:"Proposed",APPROVED:"Approved",REJECTED:"Rejected"} as Record<string,string>)[s(m.status)]??s(m.status);
-function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:(c:unknown)=>string;done:()=>void}){
+export function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:(c:unknown)=>string;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();
  const [k,setK]=useState(kind??""),[batch,setBatch]=useState(""),[qty,setQty]=useState(""),[src,setSrc]=useState(""),[other,setOther]=useState(false),[code,setCode]=useState(""),[err,setErr]=useState("");
  const reasons=codesOf(useRead<Row[]>("config/MOVEMENT_REASONS"),k||"RECEIPT");
@@ -453,7 +453,7 @@ function MoveForm({kind,stock,med,done}:{kind?:string;stock:Row[]|null;med:(c:un
    if(k==="ADJUST_OUT"&&+qty>Number(s(b.available)||"0"))return setErr(say(`Only ${s(b.available)} in this batch.`,`Seulement ${s(b.available)} dans ce lot.`));
    void post("movements",{movementType:k,batchId:batch,locationCode:s(b.locationCode),quantity:qty,sourceRef:src.trim(),reasonCode:code}).then(r=>r.ok?done():setErr(serverMessage(r.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
-function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
+export function RegisterForm({med,stock,done}:{med:ReturnType<typeof useMedicineNames>;stock:Row[]|null;done:()=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [m,setM]=useState(""),[n,setN]=useState(""),[x,setX]=useState(""),[u,setU]=useState(""),[err,setErr]=useState("");
  // The unit must be the one of the medicine's rule and of the prescription, or the batch could never be given: the rule's unit is chosen first.
  const rules=rowsOf(useRead<Row[]>("config/PRODUCT_CONTROL"));

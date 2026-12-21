@@ -18,6 +18,7 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn
 import {DueRow,Grid2,Hero,HeroLink,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
+import {CaesareanCalls} from "../wards-maternity/CaesareanCalls";
 import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
 import {useCssdHome} from "./TheatreCssd";
 import {dash,screenForState,useTheatreCases,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
@@ -92,6 +93,8 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
    <HeroLink icon={Calendar} label={w("Theatre list")} href={screenPath("M14-S01")}/>
    {third}
   </>)}
+  {/* PATIENT SAFETY: the labour ward's calls for a caesarean (14-wards-maternity "Send to theatre"), until the birth is recorded */}
+  <CaesareanCalls l={l} canBook={role==="surgeon"||role==="manager"}/>
   <Kpis label={w("Cases today")} items={[
    {key:"today",icon:Calendar,label:w("Cases today"),value:n(todays.length),href:screenPath("M14-S01")},
    {key:"ready",icon:CalendarCheck,label:w("Ready"),value:n(todays.filter(c=>c.state==="PRE_OP_VERIFIED").length),tone:"ok",href:screenPath("M14-S01")},
