@@ -4,30 +4,35 @@
  * tabs, the list (Patient, Sent to, Reason, Date, Urgency, Where it is, Action) with the four steps Sent, Received, Accepted, Seen, and the two
  * charts "Sent and received" and "Urgency".
  *
- * Read: the referral service's page of referrals this person may see (/api/referrals/proxy/page?limit=50). The list does not say whether a
- * referral was sent to this doctor or by this doctor, so "To answer" and "Received" stay unconnected and say so; referrals still in draft
- * stay on the existing referral screens. "Sent to" is the receiving facility as the service records it.
+ * Read: the referral service, page after page until its last cursor (/api/referrals/proxy/page), and the referrals other hospitals sent
+ * here (/received). "Refer a patient", "Open" and "Answer" are panels of this page, as drawn; the full screens M16-S01 to S05 stay reachable
+ * from them. "Received" is the receiving hospital's own recorded step (V563). "Sent to" is the receiving facility as the service records it.
+ * Rules kept: another person authorises and sends a prepared referral, and a referral is only accepted or refused on its issued receiving proof.
  */
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {api as referralApi,code as codeRe,type Detail as ReferralDetail} from "../../../../lib/referrals/client";
+import {api as referralApi,type Detail as ReferralDetail} from "../../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
-import {stateLabel} from "../../../../lib/clinical/server-message";
-import Link from "next/link";
-import {ArrowRight,BarChart3,CalendarDays,CircleAlert,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,Share2,LayoutGrid,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
-import {referralReasonLabel} from "../../../../lib/referrals/reason-codes";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,LayoutGrid,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
+import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {showTime} from "../../../../lib/facility-profile";
-import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {EncounterPicker,NotePicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead} from "../DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "../DrawnMore";
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
+import {FacilityDateTimeInput} from "../../kit";
 import {Printer} from "lucide-react";
 
-type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number};
+type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number;
+ /** V563 notices: when the other hospital received it, asked something, what it answered, and an urgency raised after sending. */
+ receivedAt:string|null;askedAt:string|null;answer:string|null;raised:string|null};
+const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parseRefs(body:unknown):Ref[]|null{
  const items=Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
@@ -36,59 +41,167 @@ function parseRefs(body:unknown):Ref[]|null{
   received:r.direction==="RECEIVED",patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,to:typeof r.recipient_facility==="string"?r.recipient_facility:typeof r.from_facility==="string"?r.from_facility:"",
   reason:typeof r.reason_code==="string"?r.reason_code:"",status:String(r.status??""),urgency:typeof r.urgency==="string"?r.urgency:null,
   version:typeof r.version==="number"?r.version:0,
+  receivedAt:str(r.received_at),askedAt:str(r.information_requested_at),answer:str(r.receiver_answer),raised:str(r.raised_urgency),
   at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}));
 }
 type Tab="sent"|"answer"|"declined"|"closed";
-const SENT=["SENT","ACCEPTED","TRANSFERRED","ATTENDED"],DECLINED=["REJECTED"],CLOSED=["CLOSED","CANCELLED","WITHDRAWN"];
+// A prepared referral (DRAFT, AUTHORIZED) is shown in Sent too, so it is never lost between "prepared" and "sent".
+const PREPARED=["DRAFT","AUTHORIZED"],SENT=["SENT","ACCEPTED","TRANSFERRED","ATTENDED"],DECLINED=["REJECTED"],CLOSED=["CLOSED","CANCELLED","WITHDRAWN"];
 const TEXT={
  en:{title:"Referrals",line:"Refer in one screen, then follow where it is",refer:"Refer a patient",tabs:"Referral lists",sent:"Sent",answer:"To answer",declined:"Declined",closed:"Closed",
   patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
-  steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
+  steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",emergency:"Emergency",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
   none:"No referral in this list.",receivedW:"Received",
-  receivedNotYet:"Received is not recorded as its own step yet: it shows once the referral is accepted.",
-  charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
-  answerBtn:"Answer",answerTitle:"Answer this referral",proof:"Receiving proof",capacity:"Capacity code *",rejectReason:"Refusal reason code *",accept:"Accept",decline:"Decline or ask again",
-  deadline:"Reply expected by",stateWord:"State",acceptedOk:"Referral accepted.",rejectedOk:"Referral declined with its reason recorded.",refused:"Not recorded: ",needProof:"Choose the issued receiving proof first.",needCapacity:"Enter the capacity code (letters and numbers, starting with a letter).",needRejectReason:"Enter the refusal reason code.",
-  answerNote:"Sent referrals waiting for the receiving decision are listed here. Accepting or declining is refused by the service when this referral is not yours to answer.",detailFailed:"This referral could not be opened. Try again.",close:"Close"},
- fr:{title:"Références",line:"Orientez en un seul écran, puis suivez où en est la référence",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
+  letter:"Referral letter",charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
+  answerBtn:"Answer",proof:"Receiving proof",capacity:"What is available",refusal:"Reason for refusing",accept:"Record as accepted",decline:"Record as refused",
+  deadline:"Reply expected by",acceptedOk:"Referral accepted.",rejectedOk:"Referral declined with its reason recorded.",refused:"Not recorded: ",needProof:"Choose the issued receiving proof first.",needCapacity:"Choose what is available first.",needRefusal:"Choose the reason for refusing first.",
+  detailFailed:"This referral could not be opened. Try again.",choose:"Choose…",prepared:"Not sent yet",asked:"More information asked",
+  more:"Only the newest {n} received referrals are shown.",cut:"The list is long: only the newest {n} referrals are shown.",
+  sendTo:"Send to",sendToHint:"The patient’s recorded consent names the hospital. Choose it below.",consent:"Patient consent *",howUrgent:"How urgent",replyBy:"Reply needed by",visit:"Visit",summary:"Signed summary note *",
+  summaryHint:"Only a signed note can be sent. It carries the summary, allergies and medicines.",signSend:"Sign and send referral",second:"Another person authorises the referral before it leaves.",
+  preparedOk:"Referral signed. Another person must now authorise and send it; it is in the Sent list as “Not sent yet”.",
+  needPatient:"Choose the patient first.",needConsent:"Choose the patient’s consent first.",needReason:"Choose the reason first.",needSummary:"Choose the visit and its signed summary note.",needReplyBy:"Give the date and time a reply is needed, in the future.",otherPatient:"This consent belongs to another patient.",
+  from:"From",notes:"Messages",noNotes:"No message yet.",kinds:{RECEIVED:"Received",INFORMATION_REQUEST:"More information asked",ACCEPTED:"The receiver accepts",DECLINED:"The receiver declines",REMINDER:"Reminder",URGENT:"Marked urgent"} as Record<string,string>,appointment:"Appointment",
+  remind:"Send a reminder",reminded:"Reminder recorded; the receiving hospital sees it on the referral.",makeUrgent:"Make it urgent",madeUrgent:"Marked urgent; the receiving hospital sees it on its list.",cancelReason:"Reason for cancelling",cancel:"Cancel referral",cancelled:"Referral cancelled.",
+  record:"Record the receiver’s decision",recordNote:"Accepting or refusing needs the issued receiving proof.",closeRead:"Read and close referral",advice:"Reply note *",needAdvice:"Choose the visit and the reply note.",closedOk:"Referral closed.",
+  again:"Correct and send again",againReason:"What was corrected",againOk:"The referral is open for correction. Open the full referral screen to finish it.",closeRef:"Close referral",closeReason:"Reason for closing",attended:"Patient attended",record2:"Open patient record",fullScreen:"Full referral screen",print:"Print letter",
+  apptDate:"Appointment date (if accepting)",acceptBook:"Accept and book",message:"Message (needed to decline or ask)",ask:"Ask for more information",declineBack:"Decline and send back",confirmReceipt:"Confirm it was received",
+  receiptOk:"Receipt recorded.",answerOk:"Accepted. The referring hospital sees your answer and the date; it records the acceptance with the receiving proof.",askOk:"Question sent to the referring clinician.",declineOk:"Sent back with your reason.",needDate:"Give the appointment date and time, in the future.",needMessage:"Write a short message first.",
+  answered:"This referral has been answered.",uncertain:"The answer did not arrive. Press the same button again: nothing is recorded twice.",pending:"An earlier attempt with other details is not settled yet. Send the same details again, or check it on the full referral screen."},
+ fr:{title:"Orientations",line:"Orienter en un écran, puis suivre",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
   patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
-  steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",routine:"Routine",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
+  steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",emergency:"Urgence",routine:"Normal",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
   none:"Aucune référence dans cette liste.",receivedW:"Reçues",
-  receivedNotYet:"« Reçue » n’est pas encore une étape enregistrée : elle s’affiche une fois la référence acceptée.",
-  charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"références",src:"références",
-  answerBtn:"Répondre",answerTitle:"Répondre à cette référence",proof:"Preuve de réception",capacity:"Code de capacité *",rejectReason:"Code du motif de refus *",accept:"Accepter",decline:"Refuser ou redemander",
-  deadline:"Réponse attendue avant le",stateWord:"État",acceptedOk:"Référence acceptée.",rejectedOk:"Référence refusée avec son motif enregistré.",refused:"Non enregistré : ",needProof:"Choisissez d’abord la preuve de réception émise.",needCapacity:"Indiquez le code de capacité (lettres et chiffres, en commençant par une lettre).",needRejectReason:"Indiquez le code du motif de refus.",
-  answerNote:"Les références envoyées en attente de la décision de réception sont listées ici. L’acceptation ou le refus est refusé par le service lorsque cette référence n’est pas à vous de traiter.",detailFailed:"Cette référence n’a pas pu être ouverte. Réessayez.",close:"Fermer"},
+  letter:"Lettre de référence",charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"orientations",src:"références",
+  answerBtn:"Répondre",proof:"Preuve de réception",capacity:"Ce qui est disponible",refusal:"Motif du refus",accept:"Enregistrer comme acceptée",decline:"Enregistrer comme refusée",
+  deadline:"Réponse attendue avant le",acceptedOk:"Référence acceptée.",rejectedOk:"Référence refusée avec son motif enregistré.",refused:"Non enregistré : ",needProof:"Choisissez d’abord la preuve de réception émise.",needCapacity:"Choisissez d’abord ce qui est disponible.",needRefusal:"Choisissez d’abord le motif du refus.",
+  detailFailed:"Cette référence n’a pas pu être ouverte. Réessayez.",choose:"Choisir…",prepared:"Pas encore envoyée",asked:"Informations demandées",
+  more:"Seules les {n} références reçues les plus récentes sont affichées.",cut:"La liste est longue : seules les {n} références les plus récentes sont affichées.",
+  sendTo:"Envoyer à",sendToHint:"Le consentement enregistré du patient nomme l’hôpital. Choisissez-le ci-dessous.",consent:"Consentement du patient *",howUrgent:"Degré d’urgence",replyBy:"Réponse attendue avant le",visit:"Consultation",summary:"Note de résumé signée *",
+  summaryHint:"Seule une note signée peut être envoyée. Elle porte le résumé, les allergies et les médicaments.",signSend:"Signer et envoyer la référence",second:"Une autre personne autorise la référence avant son départ.",
+  preparedOk:"Référence signée. Une autre personne doit maintenant l’autoriser et l’envoyer ; elle figure dans Envoyées comme « Pas encore envoyée ».",
+  needPatient:"Choisissez d’abord le patient.",needConsent:"Choisissez d’abord le consentement du patient.",needReason:"Choisissez d’abord le motif.",needSummary:"Choisissez la consultation et sa note de résumé signée.",needReplyBy:"Indiquez la date et l’heure de réponse attendues, dans le futur.",otherPatient:"Ce consentement concerne un autre patient.",
+  from:"De",notes:"Messages",noNotes:"Aucun message.",kinds:{RECEIVED:"Reçue",INFORMATION_REQUEST:"Informations demandées",ACCEPTED:"Le receveur accepte",DECLINED:"Le receveur refuse",REMINDER:"Rappel",URGENT:"Marquée urgente"} as Record<string,string>,appointment:"Rendez-vous",
+  remind:"Envoyer un rappel",reminded:"Rappel enregistré ; l’hôpital receveur le voit sur la référence.",makeUrgent:"Rendre urgente",madeUrgent:"Marquée urgente ; l’hôpital receveur le voit dans sa liste.",cancelReason:"Motif d’annulation",cancel:"Annuler la référence",cancelled:"Référence annulée.",
+  record:"Enregistrer la décision du receveur",recordNote:"L’acceptation ou le refus exige la preuve de réception émise.",closeRead:"Lire et clore la référence",advice:"Note de réponse *",needAdvice:"Choisissez la consultation et la note de réponse.",closedOk:"Référence close.",
+  again:"Corriger et renvoyer",againReason:"Ce qui a été corrigé",againOk:"La référence est ouverte à la correction. Ouvrez l’écran complet pour la terminer.",closeRef:"Clore la référence",closeReason:"Motif de clôture",attended:"Patient présent",record2:"Ouvrir le dossier du patient",fullScreen:"Écran complet des références",print:"Imprimer la lettre",
+  apptDate:"Date du rendez-vous (si acceptée)",acceptBook:"Accepter et fixer la date",message:"Message (obligatoire pour refuser ou demander)",ask:"Demander des informations",declineBack:"Refuser et renvoyer",confirmReceipt:"Confirmer la réception",
+  receiptOk:"Réception enregistrée.",answerOk:"Acceptée. L’hôpital référent voit votre réponse et la date ; il enregistre l’acceptation avec la preuve de réception.",askOk:"Question envoyée au clinicien référent.",declineOk:"Renvoyée avec votre motif.",needDate:"Indiquez la date et l’heure du rendez-vous, dans le futur.",needMessage:"Écrivez d’abord un court message.",
+  answered:"Cette référence a reçu une réponse.",uncertain:"La réponse n’est pas arrivée. Appuyez de nouveau sur le même bouton : rien n’est enregistré deux fois.",pending:"Une tentative antérieure avec d’autres informations n’est pas réglée. Renvoyez les mêmes informations, ou vérifiez-la sur l’écran complet des références."},
 } as const;
 /** How far a referral has got, on the drawn four steps. */
 export function referralSteps(status:string):number{
  return status==="SENT"?1:status==="ACCEPTED"?3:status==="TRANSFERRED"||status==="ATTENDED"||status==="CLOSED"?4:0;
 }
-const urgentOf=(u:string|null)=>u==="URGENT"||u==="EMERGENCY"||u==="STAT";
+/** The drawn step of one row: a sent referral is "Received" once the other hospital recorded its receipt; on the receiving side its own acceptance is the third step. */
+const stepOf=(r:Ref)=>r.status==="SENT"?(r.received&&r.answer==="ACCEPTED"?3:r.receivedAt?2:1):referralSteps(r.status);
+type Level="routine"|"urgent"|"emergency";
+/** The three drawn levels. An urgency raised after sending counts; STAT is the older word for an emergency. */
+export function urgencyLevel(...codes:(string|null)[]):Level{
+ return codes.some(u=>u==="EMERGENCY"||u==="STAT")?"emergency":codes.includes("URGENT")?"urgent":"routine";
+}
+const levelOf=(r:Ref)=>urgencyLevel(r.urgency,r.raised);
+/** Words offered in place of the codes the service stores. */
+type Choice={code:string;en:string;fr:string};
+const CAPACITY:readonly Choice[]=[{code:"CLINIC_APPOINTMENT",en:"Clinic appointment",fr:"Rendez-vous en consultation"},{code:"BED_AVAILABLE",en:"Bed available",fr:"Lit disponible"},
+ {code:"THEATRE_SLOT",en:"Theatre slot",fr:"Créneau au bloc opératoire"},{code:"EMERGENCY_RECEPTION",en:"Direct to emergency",fr:"Accueil direct aux urgences"}];
+const REFUSAL:readonly Choice[]=[{code:"NO_CAPACITY",en:"No place at this time",fr:"Pas de place actuellement"},{code:"SERVICE_NOT_OFFERED",en:"Service not offered here",fr:"Service non proposé ici"},
+ {code:"MORE_INFORMATION_NEEDED",en:"More information needed",fr:"Informations complémentaires nécessaires"},{code:"OTHER_FACILITY_BETTER_SUITED",en:"Another hospital is better suited",fr:"Un autre hôpital est mieux adapté"}];
+const CANCELLING:readonly Choice[]=[{code:"PATIENT_DECLINED",en:"The patient does not want it",fr:"Le patient ne le souhaite pas"},{code:"NO_LONGER_NEEDED",en:"No longer needed",fr:"N’est plus nécessaire"},
+ {code:"SENT_TO_ANOTHER_FACILITY",en:"Sent to another hospital",fr:"Orienté vers un autre hôpital"},{code:"ENTERED_IN_ERROR",en:"Entered by mistake",fr:"Saisie par erreur"}];
+const CORRECTING:readonly Choice[]=[{code:"INFORMATION_ADDED",en:"Missing information added",fr:"Informations manquantes ajoutées"},{code:"SUMMARY_CORRECTED",en:"Summary corrected",fr:"Résumé corrigé"},
+ {code:"REQUEST_UPDATED",en:"Request updated",fr:"Demande mise à jour"}];
+function Choose({id,label,lang,options,value,onChange}:{id:string;label:string;lang:Lang;options:readonly Choice[];value:string;onChange:(v:string)=>void}){
+ return <Field id={id} label={label}><select id={id} className={cx.in} value={value} onChange={e=>onChange(e.target.value)}><option value="">{TEXT[lang].choose}</option>
+  {options.map(o=><option key={o.code} value={o.code}>{o[lang]}</option>)}</select></Field>;
+}
+/** The four drawn steps; one pill for a referral not sent yet or ended; and the other hospital's question or answer when one waits. */
+function Where({r,lang}:{r:Ref;lang:Lang}){
+ const t=TEXT[lang],step=stepOf(r);
+ if(PREPARED.includes(r.status))return <Pill tone="warning">{t.prepared}</Pill>;
+ if([...DECLINED,...CLOSED].includes(r.status))return <Pill tone={r.status==="REJECTED"?"urgent":r.status==="CLOSED"?"good":"neutral"}>{stateLabel(r.status,lang)}</Pill>;
+ return <><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol>
+  {r.status==="SENT"&&!r.answer&&r.askedAt&&<Pill tone="warning">{t.asked}</Pill>}
+  {r.status==="SENT"&&!r.received&&r.answer&&<Pill tone={r.answer==="ACCEPTED"?"good":"urgent"}>{t.kinds[r.answer]??r.answer}</Pill>}</>;
+}
+function Urgency({r,lang}:{r:Ref;lang:Lang}){const l=levelOf(r);return <Pill tone={l==="routine"?"info":"urgent"}>{TEXT[lang][l]}</Pill>;}
+
+/** Every referral the person may see: the service's pages are followed to the end. PAGE_LIMIT only stops an endless answer, and the page says so. */
+const PAGE_LIMIT=20;
+function useAllReferrals(again:number,onScope:(s:string)=>void):{phase:ReadPhase;data:Ref[]|null;cut:boolean}{
+ const [state,setState]=useState<{phase:ReadPhase;data:Ref[]|null;cut:boolean}>({phase:"reading",data:null,cut:false});
+ useEffect(()=>{let live=true;setState(p=>({...p,phase:"reading"}));
+  void (async()=>{
+   const rows:Ref[]=[];let after="";
+   for(let i=0;i<PAGE_LIMIT;i++){
+    const r=await referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}});
+    if(!live)return;
+    if(!r.ok){setState({phase:r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed",data:null,cut:false});return;}
+    if(r.commandScope)onScope(r.commandScope);
+    const part=parseRefs(r.data);
+    if(!part){setState({phase:"failed",data:null,cut:false});return;}
+    rows.push(...part);after=str(r.data.nextCursor)??"";
+    if(!after)break;
+   }
+   setState({phase:"ready",data:rows,cut:after!==""});
+  })();
+  return()=>{live=false;};},[again,onScope]);
+ return state;
+}
+/** Setting "Print letter on each row" (referral_letter_on_each_row, V563): off unless the hospital switched it on. */
+function parseLetterSetting(body:unknown):{on:boolean}|null{
+ const list=body&&typeof body==="object"?(body as {settings?:unknown}).settings:null;
+ return Array.isArray(list)?{on:(list as {key?:unknown;value?:unknown}[]).some(x=>x?.key==="referral_letter_on_each_row"&&x.value===true)}:null;
+}
+type Words=(typeof TEXT)[Lang];
+/** One command at a time, through the same intent ledger as the referral workbench: a retry after a lost reply reuses its key. True when recorded. */
+function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const sending=useRef(false);
+ const run=useCallback(async(route:string,body:object):Promise<boolean>=>{
+  if(sending.current)return false;
+  sending.current=true;setBusy(true);setError("");
+  try{
+   const ledger=browserReferralIntents(scope()),intent=await ledger.begin(route,body);
+   const r=await referralApi<unknown>("POST",route,{body,command:{key:intent.key,scope:scope()}});
+   // A definite refusal settles the attempt; an answer that never arrived keeps its key for the retry.
+   if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
+   if(!r.ok)setError(r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
+   return r.ok;
+  }catch(e){setError(e instanceof Error&&e.message==="referral_pending_changed"?t.pending:t.refused+serverMessage("request_failed",lang));return false;}
+  finally{sending.current=false;setBusy(false);}
+ },[scope,t,lang]);
+ return {busy,error,setError,run};
+}
 
 export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const lang=usePageLang(asked),t=TEXT[lang],open=useOpenable();
- const [tick,setTick]=useState(0),[answering,setAnswering]=useState<Ref|null>(null),[notice,setNotice]=useState("");
- const scopeRef=useRef("");
- useEffect(()=>{let live=true;void referralApi("GET","page",{query:{limit:1}}).then(r=>{if(live&&r.ok&&r.commandScope)scopeRef.current=r.commandScope;});return()=>{live=false;};},[tick]);
- const read=useJsonRead<Ref[]>("/api/referrals/proxy/page?limit=50",parseRefs,tick);
+ const [tick,setTick]=useState(0),[answering,setAnswering]=useState<Ref|null>(null),[opened,setOpened]=useState<Ref|null>(null),[referring,setReferring]=useState(false),[notice,setNotice]=useState("");
+ const scopeRef=useRef(""),keepScope=useCallback((s:string)=>{scopeRef.current=s;},[]),scope=useCallback(()=>scopeRef.current,[]);
+ const read=useAllReferrals(tick,keepScope);
+ const rowLetter=useJsonRead("/api/referrals/proxy/register-settings",parseLetterSetting).data?.on===true;
  // Referrals other facilities sent to this one (referrals-core V100): the "To answer" list and the received share of the chart.
- const inbound=useJsonRead<Ref[]>("/api/referrals/proxy/received?limit=50",parseRefs,tick);
+ const inbound=useJsonRead<Ref[]>("/api/referrals/proxy/received?limit=100",parseRefs,tick);
  const received=useMemo(()=>inbound.data??[],[inbound.data]);
  const all=useMemo(()=>read.data??[],[read.data]);
  const who=usePatientIdentities([...all,...received].map(r=>r.patientId).filter((x):x is string=>!!x));
  const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState(""),[letter,setLetter]=useState<PreviewContent|null>(null);
  const ready=read.phase==="ready";
  const of=(s:readonly string[])=>all.filter(r=>s.includes(r.status));
- const lists:Record<Tab,Ref[]|null>={sent:of(SENT),answer:inbound.phase==="ready"?received.filter(r=>r.status==="SENT"):null,declined:of(DECLINED),closed:of(CLOSED)};
+ const lists:Record<Tab,Ref[]|null>={sent:of([...PREPARED,...SENT]),answer:inbound.phase==="ready"?received.filter(r=>["SENT","ACCEPTED","TRANSFERRED"].includes(r.status)&&r.answer!=="DECLINED"):null,declined:of(DECLINED),closed:of(CLOSED)};
  const list=lists[tab];
  const q=query.trim().toLocaleLowerCase();
  const shown=(list??[]).filter(r=>!q||[who[r.patientId??""]?.name??"",r.to,referralReasonLabel(r.reason,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
- const referHref=open("M16-S02");
- const sentAll=of([...SENT,...DECLINED,...CLOSED]);
- const urgent=sentAll.filter(r=>urgentOf(r.urgency)).length;
+ const canPrepare=!!open("M16-S02");
+ const done=(m:string)=>{setAnswering(null);setOpened(null);setReferring(false);setNotice(m);setTick(n=>n+1);};
+ const nameOf=(r:Ref)=>r.patientId?patientLabel(who[r.patientId],lang):"—";
+ const letterFor=(r:Ref):PreviewContent=>({title:t.letter,sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[r.received?t.from:t.to,r.to||null],
+  [t.reason,r.reason?referralReasonLabel(r.reason,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]}]});
+ const sentAll=of([...PREPARED,...SENT,...DECLINED,...CLOSED]);
+ const levels:Record<Level,number>={routine:0,urgent:0,emergency:0};
+ for(const r of [...sentAll,...received])levels[levelOf(r)]++;
  return <Dw2Page data-drawn-referrals="">
-  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={referHref&&<Link href={referHref} prefetch={false} className={"button-primary "+drawn.headAction}><Send aria-hidden="true"/>{t.refer}</Link>}/>
+  <DrawnHead icon={LayoutGrid} title={t.title} line={t.line} id="rf2-title" actions={<button type="button" className={"button-primary "+drawn.headAction} onClick={()=>{setNotice("");setReferring(true);}}><Send aria-hidden="true"/>{t.refer}</button>}/>
   <DrawnTabs idPrefix="rf2" label={t.tabs} active={tab} onChange={v=>{setTab(v);setQuery("");}} tabs={[
    {key:"sent",label:t.sent,icon:Send,count:ready?lists.sent!.length:undefined},{key:"answer",label:t.answer,icon:Inbox,count:inbound.phase==="ready"?lists.answer!.length:undefined},
    {key:"declined",label:t.declined,icon:XCircle,count:ready?lists.declined!.length:undefined},{key:"closed",label:t.closed,icon:Archive,count:ready?lists.closed!.length:undefined}]}/>
@@ -96,92 +209,197 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
    <DrawnCard icon={tab==="answer"?Inbox:Send} title={{sent:t.sent,answer:t.answer,declined:t.declined,closed:t.closed}[tab]} titleId="rf2-list-h">
     {list===null?<ReadLines reads={[[t.src,inbound.phase]]} lang={lang}/>:<>
      <ReadLines reads={[[t.src,tab==="answer"?inbound.phase:read.phase]]} lang={lang}/>
-     {ready&&(list.length===0?<p className={drawnMore.none}>{t.none}</p>:<>
+     {(tab==="answer"||ready)&&(list.length===0?<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:list.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.title}</caption>
-       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Building2}/>{t.to}</th><th scope="col"><ThIcon icon={MessageSquare}/>{t.reason}</th>
+       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Building2}/>{tab==="answer"?t.from:t.to}</th><th scope="col"><ThIcon icon={MessageSquare}/>{t.reason}</th>
         <th scope="col"><ThIcon icon={CalendarDays}/>{t.date}</th><th scope="col"><ThIcon icon={CircleAlert}/>{t.urgency}</th><th scope="col"><ThIcon icon={ListChecks}/>{t.where}</th>
         <th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-       <tbody>{shown.map(r=>{const step=referralSteps(r.status);return <tr key={r.id}>
+       <tbody>{shown.map(r=>{const waiting=!!r.received&&r.status==="SENT"&&!r.answer,reply=r.status==="ATTENDED"||(!r.received&&r.status==="SENT"&&!!r.answer);return <tr key={r.id}>
         <td data-primary="" data-label={t.patient}>{r.patientId?<WhoCell who={who[r.patientId]} lang={lang}/>:"—"}</td>
         <td data-label={t.to}>{r.to||"—"}</td>
         <td data-label={t.reason}>{r.reason?referralReasonLabel(r.reason,lang):"—"}</td>
         <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
-        <td data-label={t.urgency}><Pill tone={urgentOf(r.urgency)?"urgent":"info"}>{urgentOf(r.urgency)?t.urgent:t.routine}</Pill></td>
-        <td data-label={t.where}><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol></td>
-        <td data-action="">{r.status==="SENT"&&!r.received&&<button type="button" className="button-secondary" onClick={()=>setAnswering(r)}><MailOpen aria-hidden="true"/>{t.answerBtn}</button>}{r.patientId?<PatientTaskLink screen={r.status==="ATTENDED"||r.status==="TRANSFERRED"?"M16-S05":"M16-S01"} patient={r.patientId} className={"button-primary "+drawn.rowAction}>
-         {r.status==="ATTENDED"?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{r.status==="ATTENDED"?t.readReply:t.open}</PatientTaskLink>:"—"}<button type="button" className="button-secondary" onClick={()=>setLetter({title:(lang==="fr"?"Lettre de référence":"Referral letter"),sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[t.to,r.to||null],[t.reason,r.reason?referralReasonLabel(r.reason,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,urgentOf(r.urgency)?t.urgent:t.routine],[t.where,t.steps[Math.max(0,referralSteps(r.status)-1)]??null]]}]})}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la lettre":"Print letter"}</button></td>
+        <td data-label={t.urgency}><Urgency r={r} lang={lang}/></td>
+        <td data-label={t.where}><Where r={r} lang={lang}/></td>
+        <td data-action=""><button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
+         {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>
+         {rowLetter&&<button type="button" className="button-secondary" onClick={()=>setLetter(letterFor(r))}><Printer aria-hidden="true"/>{t.print}</button>}</td>
        </tr>;})}</tbody>
       </table></div>
-      <DualPreview content={letter} lang={lang} onClose={()=>setLetter(null)}/>
-      <NotConnected>{t.receivedNotYet}</NotConnected>
+      {tab==="answer"&&received.length>=100&&<p className={drawnMore.none}>{fill(t.more,{n:received.length})}</p>}
+      {tab!=="answer"&&read.cut&&<p className={drawnMore.none}>{fill(t.cut,{n:all.length})}</p>}
      </>)}
     </>}
    </DrawnCard>
   </div>
   {notice&&<p role="status">{notice}</p>}
-  {answering&&<ReferralAnswerDrawer refRow={answering} lang={lang} scope={scopeRef.current} onClose={()=>setAnswering(null)} onDone={m=>{setAnswering(null);setNotice(m);setTick(n=>n+1);}}/>}
+  <DualPreview content={letter} lang={lang} onClose={()=>setLetter(null)}/>
+  {referring&&<ReferPanel lang={lang} scope={scope} fullScreen={canPrepare} onClose={()=>setReferring(false)} onDone={done}/>}
+  {answering&&<AnswerPanel r={answering} name={nameOf(answering)} lang={lang} scope={scope} onClose={()=>setAnswering(null)} onDone={done} onPrint={()=>{setLetter(letterFor(answering));setAnswering(null);}}/>}
+  {opened&&<SentPanel r={opened} name={nameOf(opened)} lang={lang} scope={scope} fullScreen={canPrepare} onClose={()=>setOpened(null)} onDone={done} onPrint={()=>{setLetter(letterFor(opened));setOpened(null);}}/>}
   {ready&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={PieChart} title={t.sentReceived} data-chart="sent-received">
     <CountRing label={t.sentReceived+" ("+(sentAll.length+received.length)+" "+t.referrals+")"} rows={[{key:"sent",label:t.sent,value:sentAll.length,tone:"navy"},
      ...(inbound.phase==="ready"?[{key:"received",label:t.receivedW,value:received.length,tone:"blue" as const}]:[])]}/>
    </DrawnChart>
-   <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"urgent",label:t.urgent,value:urgent,tone:"red"},{key:"routine",label:t.routine,value:sentAll.length-urgent,tone:"blue"}]}/></DrawnChart>
+   <DrawnChart icon={BarChart3} title={t.byUrgency} data-chart="urgency"><CountRows label={t.byUrgency} rows={[{key:"emergency",label:t.emergency,value:levels.emergency,tone:"red"},{key:"urgent",label:t.urgent,value:levels.urgent,tone:"red"},{key:"routine",label:t.routine,value:levels.routine,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
-  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M16-S05"]} lang={lang}/>
+  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M16-S02","M16-S03","M16-S04","M16-S05"]} lang={lang}/>
  </Dw2Page>;
 }
-/** Answer a sent referral, as drawn: the receiving proof (issued evidence, kind RECEIVING_DECISION), a capacity code to accept
- *  (the decision date is the service's), or decline with its mandatory refusal reason code. One ledger intent per decision, the
- *  same command path as the referral workbench; the service refuses when this referral is not the reader's to answer. */
-function ReferralAnswerDrawer({refRow,lang,scope,onClose,onDone}:{refRow:Ref;lang:Lang;scope:string;onClose:()=>void;onDone:(m:string)=>void}){
+type PanelProps={r:Ref;name:string;lang:Lang;scope:()=>string;onClose:()=>void;onDone:(m:string)=>void;onPrint:()=>void};
+type Notice={id:string;kind:string;message:string|null;level:string|null;appointment_at:string|null;recorded_at:string;capacity_code:string|null;reason_code:string|null};
+function parseNotices(body:unknown):Notice[]|null{
+ return Array.isArray(body)?body.filter((x):x is Notice=>!!x&&typeof x==="object"&&typeof (x as Notice).id==="string"&&typeof (x as Notice).kind==="string"):null;
+}
+const choiceWord=(code:string|null,lang:Lang)=>code?[...CAPACITY,...REFUSAL].find(c=>c.code===code)?.[lang]??null:null;
+/** What the two hospitals told each other, newest first. A failed read is said, never shown as "no message". */
+function Notices({id,lang}:{id:string;lang:Lang}){
+ const t=TEXT[lang],read=useJsonRead<Notice[]>("/api/referrals/proxy/notices/"+id,parseNotices),rows=read.data??[];
+ return <><h3 className={cx.chartTitle}>{t.notes}</h3><ReadLines reads={[[t.notes,read.phase]]} lang={lang}/>
+  {read.phase==="ready"&&(rows.length===0?<p className={cx.note}>{t.noNotes}</p>:<ol className={cx.lines}>{rows.map(n=>{const word=choiceWord(n.capacity_code??n.reason_code,lang);return <li key={n.id}>
+   <b>{showTime(n.recorded_at)} · {t.kinds[n.kind]??n.kind}{n.level==="EMERGENCY"?" ("+t.emergency+")":""}</b>
+   {n.appointment_at&&<div>{t.appointment}: {showTime(n.appointment_at)}</div>}{word&&<div>{word}</div>}{n.message&&<p>{n.message}</p>}</li>;})}</ol>)}</>;
+}
+/** The right side of a panel: the referral in words, and its messages. */
+function ReferralFacts({r,name,lang}:{r:Ref;name:string;lang:Lang}){
  const t=TEXT[lang];
- const [detail,setDetail]=useState<ReferralDetail|null>(null),[loadFailed,setLoadFailed]=useState(false);
- const [proof,setProof]=useState(""),[capacity,setCapacity]=useState(""),[rejectReason,setRejectReason]=useState("");
- const [busy,setBusy]=useState(false),[error,setError]=useState("");
- const scopeRef=useRef(scope);
- useEffect(()=>{let live=true;void referralApi<ReferralDetail>("GET","detail/"+refRow.id).then(r=>{if(!live)return;
-  if(r.ok&&r.data?.id===refRow.id){setDetail(r.data);if(r.commandScope)scopeRef.current=r.commandScope;}
-  else setLoadFailed(true);});return()=>{live=false;};},[refRow.id]);
- const run=useCallback(async(kind:"accept"|"reject")=>{
-  const version=detail?.version??refRow.version;
+ return <div><h3 className={cx.chartTitle}>{t.letter}</h3><dl>
+  <div><dt>{t.patient}</dt><dd>{name}</dd></div><div><dt>{r.received?t.from:t.to}</dt><dd>{r.to||"—"}</dd></div>
+  <div><dt>{t.urgency}</dt><dd><Urgency r={r} lang={lang}/></dd></div><div><dt>{t.reason}</dt><dd>{r.reason?referralReasonLabel(r.reason,lang):"—"}</dd></div>
+  <div><dt>{t.date}</dt><dd>{r.at?showTime(r.at):"—"}</dd></div></dl><Notices id={r.id} lang={lang}/></div>;
+}
+const future=(v:string)=>{const at=Date.parse(v);return Number.isFinite(at)&&at>Date.now();};
+
+/** "Refer a patient", as drawn: the form beside the letter. The consent names the hospital, the signed note is the summary (its fingerprint is
+ *  computed by the server). It prepares the referral; the no-self-approval rule then needs another person to authorise and send it. */
+function ReferPanel({lang,scope,fullScreen,onClose,onDone}:{lang:Lang;scope:()=>string;fullScreen:boolean;onClose:()=>void;onDone:(m:string)=>void}){
+ const t=TEXT[lang],{busy,error,setError,run}=useReferralCommand(scope,t,lang);
+ const [patient,setPatient]=useState(""),[consent,setConsent]=useState(""),[to,setTo]=useState(""),[urgency,setUrgency]=useState("ROUTINE"),[reason,setReason]=useState("");
+ const [visit,setVisit]=useState(""),[note,setNote]=useState(""),[replyBy,setReplyBy]=useState("");
+ const who=usePatientIdentities(patient?[patient]:[]);
+ const send=async()=>{
+  const missing=!patient?t.needPatient:!consent||!to?t.needConsent:!reason?t.needReason:!visit||!note?t.needSummary:!future(replyBy)?t.needReplyBy:"";
+  if(missing){setError(missing);return;}
+  if(await run("create",{patientRef:patient,recipientFacility:to,reasonCode:reason,consentProofId:consent,summary:{encounterId:visit,noteId:note},urgency,
+   responseDeadline:new Date(replyBy).toISOString(),documents:[]}))onDone(t.preparedOk);
+ };
+ const levels=[["ROUTINE",t.routine],["URGENT",t.urgent],["EMERGENCY",t.emergency]] as const;
+ return <Drawer title={t.refer} onClose={onClose} lang={lang} width={900}><div className={cx.grid2}>
+  <div>
+   <PatientPicker id="rp-patient" lang={lang} label={t.patient} value={patient} onChange={v=>{setPatient(v);setConsent("");setTo("");setVisit("");setNote("");setError("");}}/>
+   <p className={cx.note}>{t.sendToHint}</p>
+   <EvidenceProofPicker label={t.consent} lang={lang} kind="PATIENT_CONSENT" referralId={null} required value={consent} patient={patient||undefined}
+    onChange={(id,proof)=>{
+     // Wrong-patient check: a consent of another patient is never taken over.
+     if(proof&&patient&&proof.patientRef.toLowerCase()!==patient.toLowerCase()){setError(t.otherPatient);return;}
+     setConsent(id);setTo(proof?.recipientFacility??"");if(proof&&!patient)setPatient(proof.patientRef.toLowerCase());setError("");}}/>
+   <div role="group" aria-label={t.howUrgent}><b>{t.howUrgent}</b><div className={cx.f}>{levels.map(([c,w])=>
+    <button key={c} type="button" className={cx.sm+(urgency===c?" "+cx.p:"")} aria-pressed={urgency===c} onClick={()=>setUrgency(c)}>{w}</button>)}</div></div>
+   <div className={cx.gap10}/>
+   <Choose id="rp-reason" label={t.reason+" *"} lang={lang} options={REFERRAL_REASONS} value={reason} onChange={setReason}/>
+   <Field id="rp-reply" label={t.replyBy+" *"}><FacilityDateTimeInput id="rp-reply" lang={lang} mode="iso" value={replyBy} onChange={setReplyBy}/></Field>
+   <EncounterPicker id="rp-visit" lang={lang} label={t.visit} patient={patient} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>
+   <NotePicker id="rp-note" lang={lang} label={t.summary} patient={patient} encounter={visit} value={note} onChange={setNote}/>
+   <p className={cx.note}>{t.summaryHint}</p>
+   {error&&<p role="alert">{error}</p>}
+   <Btn primary wide tall icon={Send} busy={busy} onClick={()=>void send()}>{t.signSend}</Btn><p className={cx.note}>{t.second}</p>
+   {fullScreen&&(patient?<PatientTaskLink screen="M16-S02" patient={patient} className="button-secondary"><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink>
+    :<Btn wide icon={ArrowRight} href={screenPath("M16-S02")}>{t.fullScreen}</Btn>)}
+  </div>
+  <div><h3 className={cx.chartTitle}>{t.letter}</h3><dl>
+   <div><dt>{t.patient}</dt><dd>{patient?patientLabel(who[patient],lang):"—"}</dd></div><div><dt>{t.sendTo}</dt><dd>{to||"—"}</dd></div>
+   <div><dt>{t.urgency}</dt><dd>{levels.find(([c])=>c===urgency)?.[1]}</dd></div><div><dt>{t.reason}</dt><dd>{reason?referralReasonLabel(reason,lang):"—"}</dd></div>
+   <div><dt>{t.replyBy}</dt><dd>{future(replyBy)?showTime(new Date(replyBy).toISOString()):"—"}</dd></div></dl><Pill tone="warning">{t.prepared}</Pill></div>
+ </div></Drawer>;
+}
+
+/** "Open" on one of our own referrals: the drawn actions of its present step, and the receiver's decision recorded on its issued proof. */
+function SentPanel({r,name,lang,scope,fullScreen,onClose,onDone,onPrint}:PanelProps&{fullScreen:boolean}){
+ const t=TEXT[lang],{busy,error,setError,run}=useReferralCommand(scope,t,lang);
+ const [detail,setDetail]=useState<ReferralDetail|null>(null),[failed,setFailed]=useState(false);
+ const [why,setWhy]=useState(""),[again,setAgain]=useState(""),[visit,setVisit]=useState(""),[note,setNote]=useState("");
+ const [proof,setProof]=useState(""),[capacity,setCapacity]=useState(""),[refusal,setRefusal]=useState("");
+ useEffect(()=>{let live=true;void referralApi<ReferralDetail>("GET","detail/"+r.id).then(x=>{if(!live)return;
+  if(x.ok&&x.data?.id===r.id)setDetail(x.data);else setFailed(true);});return()=>{live=false;};},[r.id]);
+ // The version read with the detail is the one acted on: a referral changed meanwhile is refused by the service.
+ const status=detail?.status??r.status,expectedVersion=detail?.version??r.version;
+ const act=async(kind:string,body:object,ok:string)=>{if(await run("action/"+r.id+"/"+kind,{expectedVersion,proofId:null,...body}))onDone(ok);};
+ // A draft is cancelled; a referral already authorised, sent or refused is withdrawn. Both end it, each with its reason.
+ const stop=()=>{if(!why){setError(t.needReason);return;}void act(status==="DRAFT"?"cancel":"withdraw",{reasonCode:why},t.cancelled);};
+ const decide=(kind:"accept"|"reject")=>{
   if(!proof.trim()){setError(t.needProof);return;}
-  if(kind==="accept"&&(!capacity.trim()||!codeRe.test(capacity.trim().toUpperCase()))){setError(t.needCapacity);return;}
-  if(kind==="reject"&&(!rejectReason.trim()||!codeRe.test(rejectReason.trim().toUpperCase()))){setError(t.needRejectReason);return;}
-  const route="action/"+refRow.id+"/"+kind;
-  const body=kind==="accept"
-   ?{expectedVersion:version,proofId:proof.trim(),capacityCode:capacity.trim().toUpperCase()}
-   :{expectedVersion:version,proofId:proof.trim(),reasonCode:rejectReason.trim().toUpperCase(),capacityCode:capacity.trim()?capacity.trim().toUpperCase():null};
-  setBusy(true);setError("");
-  try{
-   const ledger=browserReferralIntents(scopeRef.current);
-   const intent=await ledger.begin(route,body);
-   const r=await referralApi<{status?:string}>("POST",route,{body,command:{key:intent.key,scope:scopeRef.current}});
-   if(r.ok&&r.commandScope)scopeRef.current=r.commandScope;
-   if(!r.ok){setError(t.refused+r.error);return;}
-   await ledger.finish(intent.key);
-   onDone(kind==="accept"?t.acceptedOk:t.rejectedOk);
-  }catch(e){setError(t.refused+(e instanceof Error?e.message:"request_failed"));}
-  finally{setBusy(false);}
- },[detail,refRow,proof,capacity,rejectReason,t,onDone]);
- return <Drawer title={t.answerTitle} onClose={onClose} lang={lang}>
-  <p>{t.answerNote}</p>
-  {loadFailed&&<p role="alert">{t.detailFailed}</p>}
-  {detail&&<dl>
-   <div><dt>{t.stateWord}</dt><dd>{stateLabel(detail.status,lang)}</dd></div>
-   <div><dt>{t.reason}</dt><dd>{detail.reason_code?referralReasonLabel(detail.reason_code,lang):"—"}</dd></div>
-   <div><dt>{t.deadline}</dt><dd>{detail.response_deadline?showTime(detail.response_deadline):"—"}</dd></div>
-  </dl>}
-  <EvidenceProofPicker label={t.proof} lang={lang} kind="RECEIVING_DECISION" referralId={refRow.id} required version={detail?.version??refRow.version} value={proof} onChange={p=>setProof(p)}/>
-  <Field id="rf-capacity" label={t.capacity}><input id="rf-capacity" className={cx.in} value={capacity} autoComplete="off" onChange={e=>setCapacity(e.target.value.toUpperCase())}/></Field>
-  <Field id="rf-reject" label={t.rejectReason}><input id="rf-reject" className={cx.in} value={rejectReason} autoComplete="off" onChange={e=>setRejectReason(e.target.value.toUpperCase())}/></Field>
-  {error&&<p role="alert">{error}</p>}
-  <Acts>
-   <Btn icon={XCircle} onClick={onClose}>{t.close}</Btn>
-   <Btn red icon={XCircle} busy={busy} onClick={()=>void run("reject")}>{t.decline}</Btn>
-   <Btn primary icon={CircleAlert} busy={busy} onClick={()=>void run("accept")}>{t.accept}</Btn>
-  </Acts>
- </Drawer>;
+  if(kind==="accept"&&!capacity){setError(t.needCapacity);return;}
+  if(kind==="reject"&&!refusal){setError(t.needRefusal);return;}
+  void act(kind,kind==="accept"?{proofId:proof.trim(),capacityCode:capacity}:{proofId:proof.trim(),reasonCode:refusal,capacityCode:capacity||null},kind==="accept"?t.acceptedOk:t.rejectedOk);
+ };
+ return <Drawer title={t.letter+" · "+name} onClose={onClose} lang={lang} width={900}><div className={cx.grid2}>
+  <div>
+   <Where r={r} lang={lang}/><div className={cx.gap10}/>
+   {failed&&<p role="alert">{t.detailFailed}</p>}
+   {detail?.response_deadline&&status==="SENT"&&<p className={cx.note}>{t.deadline}: {showTime(detail.response_deadline)}</p>}
+   {status==="SENT"&&<>
+    <Btn primary wide icon={Bell} busy={busy} onClick={()=>void run("notice/"+r.id,{kind:"REMINDER"}).then(ok=>{if(ok)onDone(t.reminded);})}>{t.remind}</Btn>
+    {levelOf(r)==="routine"&&<Btn wide icon={CircleAlert} busy={busy} onClick={()=>void run("escalate/"+r.id,{level:"URGENT",reasonCode:"MADE_URGENT_BY_REFERRER"}).then(ok=>{if(ok)onDone(t.madeUrgent);})}>{t.makeUrgent}</Btn>}
+   </>}
+   {["DRAFT","AUTHORIZED","SENT"].includes(status)&&<><div className={cx.gap10}/>
+    <Choose id="rs-cancel" label={t.cancelReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
+    <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.cancel}</Btn></>}
+   {["ACCEPTED","TRANSFERRED"].includes(status)&&r.patientId&&<PatientTaskLink screen={status==="ACCEPTED"?"M16-S04":"M16-S05"} patient={r.patientId} className="button-primary"><Check aria-hidden="true"/>{t.attended}</PatientTaskLink>}
+   {status==="ATTENDED"&&r.patientId&&<>
+    <EncounterPicker id="rs-visit" lang={lang} label={t.visit} patient={r.patientId} value={visit} onChange={v=>{setVisit(v);setNote("");}}/>
+    <NotePicker id="rs-note" lang={lang} label={t.advice} patient={r.patientId} encounter={visit} value={note} onChange={setNote}/>
+    <Btn primary wide icon={Check} busy={busy} onClick={()=>{if(!visit||!note){setError(t.needAdvice);return;}
+     void act("close",{returnedAdvice:{patientRef:r.patientId,encounterId:visit,noteId:note}},t.closedOk);}}>{t.closeRead}</Btn></>}
+   {status==="REJECTED"&&<>
+    <Choose id="rs-again" label={t.againReason} lang={lang} options={CORRECTING} value={again} onChange={setAgain}/>
+    <Btn primary wide icon={Send} busy={busy} onClick={()=>{if(!again){setError(t.needReason);return;}void act("reopen",{reasonCode:again},t.againOk);}}>{t.again}</Btn><div className={cx.gap10}/>
+    <Choose id="rs-stop" label={t.closeReason} lang={lang} options={CANCELLING} value={why} onChange={setWhy}/>
+    <Btn wide icon={XCircle} busy={busy} onClick={stop}>{t.closeRef}</Btn></>}
+   {error&&<p role="alert">{error}</p>}
+   {status==="SENT"&&<details open={!!r.answer}><summary>{t.record}</summary><p className={cx.note}>{t.recordNote}</p>
+    <EvidenceProofPicker label={t.proof} lang={lang} kind="RECEIVING_DECISION" referralId={r.id} required version={expectedVersion} value={proof} onChange={p=>setProof(p)}/>
+    <Choose id="rs-capacity" label={t.capacity} lang={lang} options={CAPACITY} value={capacity} onChange={setCapacity}/>
+    <Choose id="rs-refusal" label={t.refusal} lang={lang} options={REFUSAL} value={refusal} onChange={setRefusal}/>
+    <Acts><Btn red icon={XCircle} busy={busy} onClick={()=>decide("reject")}>{t.decline}</Btn><Btn primary icon={Check} busy={busy} onClick={()=>decide("accept")}>{t.accept}</Btn></Acts></details>}
+   <div className={cx.gap10}/><Btn wide icon={Printer} onClick={onPrint}>{t.print}</Btn>
+   {r.patientId&&<PatientTaskLink screen="M01-S03" patient={r.patientId} className="button-secondary"><FolderOpen aria-hidden="true"/>{t.record2}</PatientTaskLink>}
+   {fullScreen&&r.patientId&&<PatientTaskLink screen="M16-S02" patient={r.patientId} className="button-secondary"><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink>}
+  </div>
+  <ReferralFacts r={r} name={name} lang={lang}/>
+ </div></Drawer>;
+}
+
+/** "Answer" on a referral another hospital sent here: receipt, acceptance with its date, question, or refusal. The answer is recorded for the
+ *  referring hospital (V563), which moves the referral itself on the issued receiving proof. */
+function AnswerPanel({r,name,lang,scope,onClose,onDone,onPrint}:PanelProps){
+ const t=TEXT[lang],{busy,error,setError,run}=useReferralCommand(scope,t,lang);
+ const [when,setWhen]=useState(""),[capacity,setCapacity]=useState(""),[refusal,setRefusal]=useState(""),[message,setMessage]=useState("");
+ const say=async(body:object,ok:string)=>{if(await run("notice/"+r.id,body))onDone(ok);};
+ const text=message.trim(),waiting=r.status==="SENT"&&!r.answer;
+ return <Drawer title={t.letter+" · "+name} onClose={onClose} lang={lang} width={900}><div className={cx.grid2}>
+  <div>
+   <Where r={r} lang={lang}/><div className={cx.gap10}/>
+   {!waiting&&<p className={cx.note}>{t.answered}</p>}
+   {waiting&&<>
+    {!r.receivedAt&&<Btn wide icon={Inbox} busy={busy} onClick={()=>void say({kind:"RECEIVED"},t.receiptOk)}>{t.confirmReceipt}</Btn>}
+    <Field id="ra-when" label={t.apptDate}><FacilityDateTimeInput id="ra-when" lang={lang} mode="iso" value={when} onChange={setWhen}/></Field>
+    <Choose id="ra-capacity" label={t.capacity} lang={lang} options={CAPACITY} value={capacity} onChange={setCapacity}/>
+    <Btn primary wide icon={Check} busy={busy} onClick={()=>{if(!future(when)){setError(t.needDate);return;}
+     void say({kind:"ACCEPTED",appointmentAt:new Date(when).toISOString(),capacityCode:capacity||null,message:text||null},t.answerOk);}}>{t.acceptBook}</Btn>
+    <div className={cx.gap10}/>
+    <Field id="ra-message" label={t.message}><textarea id="ra-message" className={cx.in} maxLength={1000} value={message} onChange={e=>setMessage(e.target.value)}/></Field>
+    <Btn wide icon={CircleHelp} busy={busy} onClick={()=>{if(!text){setError(t.needMessage);return;}void say({kind:"INFORMATION_REQUEST",message:text},t.askOk);}}>{t.ask}</Btn>
+    <div className={cx.gap10}/>
+    <Choose id="ra-refusal" label={t.refusal} lang={lang} options={REFUSAL} value={refusal} onChange={setRefusal}/>
+    <Btn wide icon={XCircle} busy={busy} onClick={()=>{if(!text){setError(t.needMessage);return;}void say({kind:"DECLINED",message:text,reasonCode:refusal||null},t.declineOk);}}>{t.declineBack}</Btn></>}
+   {error&&<p role="alert">{error}</p>}
+   <div className={cx.gap10}/><Btn wide icon={Printer} onClick={onPrint}>{t.print}</Btn>
+   {r.patientId&&<PatientTaskLink screen="M01-S03" patient={r.patientId} className="button-secondary"><FolderOpen aria-hidden="true"/>{t.record2}</PatientTaskLink>}
+  </div>
+  <ReferralFacts r={r} name={name} lang={lang}/>
+ </div></Drawer>;
 }
 export default ReferralsPage;

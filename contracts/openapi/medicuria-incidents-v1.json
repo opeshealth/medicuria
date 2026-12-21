@@ -433,6 +433,67 @@
         }
       }
     },
+    "/api/v1/clinical/incidents/drafts": {
+      "get": {
+        "operationId": "getMyIncidentDraft",
+        "summary": "The caller's own unfinished report (V1180): version (0 when none), content (null when none) and savedAt. Nobody else can read it. Needs incident:report.",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "version, content, savedAt"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "permission_denied"},
+          "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
+        }
+      },
+      "post": {
+        "operationId": "saveMyIncidentDraft",
+        "summary": "Keep the caller's draft, or empty it with content null (V1180). Versioned, idempotent by commandId, audited and outboxed in the same transaction without the text. A draft is not a report and alerts nobody. Needs incident:report.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["commandId", "expectedVersion", "content"], "properties": {"commandId": {"type": "string", "format": "uuid"}, "expectedVersion": {"type": "integer", "minimum": 0}, "content": {"type": ["object", "null"], "minProperties": 1, "maxProperties": 22, "additionalProperties": {"type": "string", "maxLength": 1200}}}}}}},
+        "responses": {
+          "200": {"description": "Replay of the same commandId (replay=true)"},
+          "201": {"description": "Kept: version"},
+          "400": {"description": "Malformed request or unknown field"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "permission_denied"},
+          "409": {"description": "version_conflict or command_id_reused"},
+          "422": {"description": "invalid_content"},
+          "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
+        }
+      }
+    },
+    "/api/v1/clinical/incidents/{incidentId}/additions": {
+      "parameters": [{"name": "incidentId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "operationId": "listIncidentAdditions",
+        "summary": "Information added to a report after it was sent (V1180), oldest first: additionId, text, recordedAt, recordedByMe. For the person who reported it (incident:read or incident:report) or a reader of the hospital list (incident:read_unit).",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "additions"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "permission_denied"},
+          "404": {"description": "Not found, or not readable by the caller"},
+          "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
+        }
+      },
+      "post": {
+        "operationId": "addIncidentInformation",
+        "summary": "Add information to an open report (V1180). Append-only: the report itself never changes. Idempotent by commandId, audited and outboxed in the same transaction. Needs incident:report.",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["commandId", "text"], "properties": {"commandId": {"type": "string", "format": "uuid"}, "text": {"type": "string", "minLength": 1, "maxLength": 1000, "description": "One line, no control characters"}}}}}},
+        "responses": {
+          "200": {"description": "Replay of the same commandId (replay=true)"},
+          "201": {"description": "Recorded: additionId"},
+          "400": {"description": "Malformed request or unknown field"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "permission_denied"},
+          "404": {"description": "Not found, or not readable by the caller"},
+          "409": {"description": "already_decided (incident closed) or command_id_reused"},
+          "422": {"description": "invalid_note"},
+          "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
+        }
+      }
+    },
     "/api/v1/clinical/incidents/{incidentId}/assign": {
       "post": {
         "operationId": "assignIncident",

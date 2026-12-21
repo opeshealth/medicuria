@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {OWN_CONSULTATIONS_API} from "../../lib/consultation/queue-client";
-import {ownConsultations,type OwnConsultation} from "../../lib/consultation/queue-commands.mjs";
+import {ownTickets,type OwnTicket} from "./consultation-pause";
 import {finishConfirmation} from "../../lib/consultation/consultation-progress.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {ConfirmDialog,Panel,StateMessage} from "../dashboards/kit";
@@ -24,8 +24,8 @@ const text={
 } as const;
 
 /** Reads the list once per `enabled` screen, and again on `retry`. A role that may not read the queue simply has none. */
-export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnConsultation[]|null;retry:()=>void;forget:(entryId:string)=>void}{
- const [state,setState]=useState<{phase:OwnPhase;own:OwnConsultation[]|null}>({phase:enabled?"reading":"off",own:null});
+export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnTicket[]|null;retry:()=>void;forget:(entryId:string)=>void}{
+ const [state,setState]=useState<{phase:OwnPhase;own:OwnTicket[]|null}>({phase:enabled?"reading":"off",own:null});
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
   if(!enabled){setState({phase:"off",own:null});return;}
@@ -33,11 +33,11 @@ export function useOwnConsultations(enabled:boolean):{phase:OwnPhase;own:OwnCons
   let live=true;
   setState(previous=>({phase:"reading",own:previous.own}));
   void (async()=>{
-   let next:{phase:OwnPhase;own:OwnConsultation[]|null}={phase:"failed",own:null};
+   let next:{phase:OwnPhase;own:OwnTicket[]|null}={phase:"failed",own:null};
    try{
     const r=await fetch(OWN_CONSULTATIONS_API,{method:"GET",headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
     if(r.status===401||r.status===403||r.status===404)next={phase:"ready",own:[]};
-    else{const own=r.status===200?ownConsultations(await r.json()):null;if(own)next={phase:"ready",own};}
+    else{const own=r.status===200?ownTickets(await r.json()):null;if(own)next={phase:"ready",own};}
    }catch{/* failed: shown as such, with a retry */}
    finally{clearTimeout(timer);}
    if(live)setState(next);
@@ -59,7 +59,7 @@ export function FinishConsultationDialog({open,where,lang,patientName,busy=false
 }
 
 /** Shown while no patient is open: the wait, a failed read with its retry, or the list with one "Resume consultation" per row. */
-export function OwnConsultations({phase,own,lang,onResume,onRetry}:{phase:OwnPhase;own:OwnConsultation[]|null;lang:Lang;onResume:(entry:OwnConsultation)=>void;onRetry:()=>void}){
+export function OwnConsultations({phase,own,lang,onResume,onRetry}:{phase:OwnPhase;own:OwnTicket[]|null;lang:Lang;onResume:(entry:OwnTicket)=>void;onRetry:()=>void}){
  // The start time is shown on the hospital's clock: the row renders again when the hospital profile arrives.
  useFacilityProfile();
  const t=text[lang];

@@ -24,7 +24,7 @@ const dayWords=(lang:Lang,iso:string)=>{const [y,m,d]=iso.split("-").map(Number)
 const WHY={en:"Not connected yet: this drawn screen is not wired to its service in this round.",fr:"Pas encore relié : cet écran dessiné n’est pas encore branché sur son service."};
 
 /** children: the first screen's own content (a list wired to its service), shown when the chosen screen has no drawn form or list here. */
-export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>}){
+export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,actions}:{item:{en:string;fr:string};icon:LucideIcon;screens:readonly GenericScreen[];sub:number;onSub:(n:number)=>void;lang:Lang;children?:ReactNode;wired?:Record<number,WiredList>;/** The page buttons, drawn under the title at the right (.mc-actions). */actions?:ReactNode}){
  const [q,setQ]=useState("");
  const [day,setDay]=useState(()=>facilityToday());
  const v=screens[sub]??screens[0];
@@ -39,6 +39,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{
     <input type="date" className={cx.in} value={day} max={facilityToday()} title={dayWords(lang,day)}
      onChange={e=>{const v=e.target.value;setDay(/^\d{4}-\d{2}-\d{2}$/.test(v)?v:facilityToday());}}/></label>
   </header>
+  {actions}
   <div className={cx.tabs+" "+cx.screens} role="tablist" aria-label={fr?item.fr:item.en}>{screens.map((x,i)=><button key={x.en} type="button" role="tab" aria-selected={i===sub} tabIndex={i===sub?0:-1}
    className={cx.tab} onClick={()=>onSub(i)}><Ic icon={x.icon}/>{fr?x.fr:x.en}</button>)}</div>
   <div role="tabpanel" aria-label={fr?v.fr:v.en}>
@@ -48,11 +49,11 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired}:{
      <label htmlFor={id}>{l}</label>
      {f.area?<textarea id={id} className={cx.in}/>:f.options?<select id={id} className={cx.in}>{f.options.map(o=><option key={o}>{o}</option>)}</select>:<input id={id} className={cx.in}/>}
     </div>;})}</div>
-    <div className={cx.formActs}><Btn icon={Save} why={WHY[lang]}>{fr?"Garder le brouillon":"Save draft"}</Btn><Btn primary icon={Check} why={WHY[lang]}>{fr?v.form.submitFr:v.form.submitEn}</Btn></div>
+    <div className={cx.formActs}><Btn icon={Save} why={WHY[lang]}>{fr?"Enregistrer le brouillon":"Save draft"}</Btn><Btn primary icon={Check} why={WHY[lang]}>{fr?v.form.submitFr:v.form.submitEn}</Btn></div>
    </form>}
    {v.list&&<section className={cx.card} aria-labelledby="gd-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="gd-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={v.icon}/></span>{fr?v.fr:v.en}{w?.phase==="ready"?" ("+w.rows.length+")":""}</h2>
-     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
+     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
     {w&&<p className={cx.showing} aria-live="polite">{fill(fr?"Affichage de {a} à {b} sur {n}":"Showing {a}–{b} of {n}",{a:w.rows.length?1:0,b:w.rows.length,n:w.rows.length})}</p>}
     {w&&<Unread phase={w.phase} lang={lang} what={w.what}/>}
     <table className={cx.tb+" list-rows"}><caption className={cx.why}>{fr?v.fr:v.en}</caption>

@@ -6,15 +6,15 @@
  * one-command-per-intent posts. Data comes only from the laboratory service; a drawn block with no read keeps its drawn place and says in
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
-import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
-import {Check,ClipboardCheck,FileText,Phone,Plus,X} from "lucide-react";
+import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
+import {Check,ClipboardCheck,Clock4,FileText,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useFacilityProfile} from "../../lib/facility-profile";
 import {useStaffNames} from "../notes/use-staff-names";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
-import {Flow,valueWords} from "./drawn/LabFlow";
+import {Flow,valueWords,resultLine,Who} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {labSettingBody} from "../../lib/lab/settings";
@@ -113,12 +113,30 @@ function useLabTestPrices():Map<string,string>|null|"refused"{
  return v;
 }
 
+/** The drawn words of the proposal panel (FORMS.test, range, reason, timer). A range and a limit share one form, told apart by its Kind field. */
+const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:string;sent:string}>={
+ en:{titles:{TEST:"Propose a test",REFERENCE_INTERVAL:"Propose a range or critical limit",CRITICAL_LIMIT:"Propose a range or critical limit",REJECTION_REASON:"Propose a rejection reason",ESCALATION_TIMER:"Propose escalation timer"},
+  kind:"Kind",send:"Send for approval",sent:"Sent for approval"},
+ fr:{titles:{TEST:"Proposer une analyse",REFERENCE_INTERVAL:"Proposer un intervalle ou une limite critique",CRITICAL_LIMIT:"Proposer un intervalle ou une limite critique",REJECTION_REASON:"Proposer un motif de rejet",ESCALATION_TIMER:"Proposer un minuteur d’escalade"},
+  kind:"Nature",send:"Envoyer pour approbation",sent:"Envoyé pour approbation"},
+};
 function TestCatalog({t}:{t:LabPageText}){
- const {lang,post,busy,confirm,t:lt}=useLab();
+ const {lang,post,get,busy,confirm,t:lt}=useLab();
  const {lists,failed,load}=useConfig();
+ // Sample types is not drawn: the tab shows only where the hospital switched it on (GET lab-settings, showSampleTypesTab, off by default).
+ // One person may retire a setting only where the hospital switched the second person off (retireSecondPerson); the service enforces it.
+ const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
+ useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
  const prices=useLabTestPrices();
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))??"—":"—";
+ // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
+ const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);
+ const loadRetiring=useCallback(async()=>{
+  const r=await get<{retirements:Row[]}>("config/retirements",true);
+  if(r&&Array.isArray(r.retirements)){setRetiring(r.retirements.filter(x=>x.status==="PROPOSED"));setRetiringFailed(false);}else setRetiringFailed(true);
+ },[get]);
+ useEffect(()=>{void loadRetiring();},[loadRetiring]);
  const [query,setQuery]=useState("");
  const [tab,setTab]=useState<Tab>("tests"),[open,setOpen]=useState(""),[notes,setNotes]=useState<Record<string,string>>({}),[noteError,setNoteError]=useState("");
  const active=(k:Kind)=>(lists?.[k]??[]).filter(r=>r.status==="ACTIVE");
@@ -133,13 +151,16 @@ function TestCatalog({t}:{t:LabPageText}){
  const volumeText=(r:Row)=>r.volumeMl!=null&&s(r.volumeMl)!==""?s(r.volumeMl)+" mL":"";
  const testCodes=new Set(tests.map(r=>s(r.testCode)));
  const name=(r:Row)=>s(r.display)||plainCode(s(r.testCode),lang);
- const critical=(r:Row)=>[r.lowerBound!=null?t.below+" "+s(r.lowerBound):"",r.upperBound!=null?t.above+" "+s(r.upperBound):""].filter(Boolean).join(" "+t.or+" ")||"—";
+ // Drawn: "<7.0 or >20".
+ const critical=(r:Row)=>[r.lowerBound!=null?"<"+s(r.lowerBound):"",r.upperBound!=null?">"+s(r.upperBound):""].filter(Boolean).join(" "+t.or+" ")||"—";
  const who=(r:Row)=>r.proposedByMe?t.you:staff.people.find(p=>p.practitionerId.toLowerCase()===s(r.proposedBy).toLowerCase())?.displayName??t.staff;
  const value=(k:Kind,r:Row)=>k==="TEST"?s(r.testCode)+" · "+name(r):k==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):k==="ESCALATION_TIMER"?Math.round(Number(r.timerSeconds)/60)+" "+t.minutes+" · "+plainCode(s(r.escalateToRoleCode),lang)
   :s(r.testCode)+" · "+s(r.analyteCode)+" · "+bounds(r)+" "+s(r.unit);
  const [proposeKind,setProposeKind]=useState<Kind|null>(null),[proposeErr,setProposeErr]=useState("");
  const [pf,setPf]=useState<Record<string,string>>({});
- const openPropose=(kind:Kind,prefill:Record<string,string>={})=>{setProposeKind(kind);setPf(prefill);setProposeErr("");};
+ const {toast}=useSteps();
+ // Drawn: a proposal opens in the side panel; the opened test closes first, so one panel is in front.
+ const openPropose=(kind:Kind,prefill:Record<string,string>={})=>{setOpen("");setProposeKind(kind);setPf(prefill);setProposeErr("");};
  const pfSet=(k:string)=>(e:{target:{value:string}})=>setPf(x=>({...x,[k]:e.target.value}));
  const pfField=(k:string,label:string,extra:Record<string,unknown>={})=>
   <div key={k}><label htmlFor={"pf-"+k}>{label}</label><input id={"pf-"+k} className={css.input} value={pf[k]??""} autoComplete="off" spellCheck={false} maxLength={k==="sourceRef"?300:200} onChange={pfSet(k)} {...extra}/></div>;
@@ -149,7 +170,8 @@ function TestCatalog({t}:{t:LabPageText}){
   const body=labSettingBody(proposeKind,form);
   if(!body){setProposeErr(t.pfInvalid);return;}
   setProposeErr("");
-  if(await post("config/"+proposeKind,body)){setProposeKind(null);setPf({});void load();}
+  if(await post("config/"+proposeKind,body)){setProposeKind(null);setPf({});toast(PROPOSE[lang==="fr"?"fr":"en"].sent);void load();}
+  else setProposeErr(lt.notSaved);
  };
  const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>)=>(
   <button key={label} type="button" className={css.chip} disabled={busy} onClick={()=>openPropose(kind,prefill)}>{label}</button>);
@@ -161,18 +183,30 @@ function TestCatalog({t}:{t:LabPageText}){
   if(!await confirm({title:decision==="ACTIVATE"?t.approve:t.reject,message:(decision==="ACTIVATE"?t.approveConfirm:t.rejectConfirm)+" "+t.kinds[kind]+": "+value(kind,r),confirmLabel:decision==="ACTIVATE"?t.approve:t.reject,tone:decision==="ACTIVATE"?"primary":"danger"}))return;
   if(await post("config/versions/"+id+"/review",{decision,...(decision==="REJECT"?{note}:{})}))void load();
  };
+ /** What a proposal would retire, in the words of its kind; a proposal carries no bounds, so the unit says which range or limit it is. */
+ const retireWord=lang==="fr"?"Retirer : ":"Retire: ";
+ const retireValue=(r:Row)=>retireWord+(r.kind==="TEST"?s(r.testCode)+" · "+name(r):r.kind==="REJECTION_REASON"?s(r.reasonCode)+" · "+s(r.display):[s(r.testCode),s(r.analyteCode),s(r.unit)].filter(Boolean).join(" · ")||t.kinds[r.kind as Kind]||"")+" · "+t.version+" "+s(r.version);
+ const decideRetirement=async(r:Row,decision:"APPROVE"|"REJECT")=>{
+  const id=s(r.retirementId),note=(notes[id]??"").trim();
+  if(decision==="REJECT"&&!note){setNoteError(id);return;}
+  setNoteError("");
+  if(!await confirm({title:decision==="APPROVE"?t.approve:t.reject,message:retireValue(r),confirmLabel:decision==="APPROVE"?t.approve:t.reject,tone:decision==="APPROVE"?"primary":"danger"}))return;
+  if(await post("config/retirements/"+id+"/review",{decision,...(decision==="REJECT"?{note}:{})})){void loadRetiring();void load();}
+ };
  const ranges=(k:Kind)=>active(k).filter(r=>!needle||testCodes.has(s(r.testCode)));
- const counts:Record<Tab,number|undefined>={tests:active("TEST").length,sampleTypes:undefined,ranges:undefined,critical:undefined,reasons:undefined,timer:undefined,waiting:waiting.length};
+ const counts:Record<Tab,number|undefined>={tests:active("TEST").length,sampleTypes:undefined,ranges:undefined,critical:undefined,reasons:undefined,timer:undefined,waiting:waiting.length+(retiring?.length??0)};
  const chosen=active("TEST").find(r=>s(r.configId)===open);
  const retireChosen=async()=>{
   if(!chosen)return;
-  if(!await confirm({title:t.retire,message:t.retireConfirm+" "+s(chosen.testCode)+" "+name(chosen),confirmLabel:t.retire,tone:"danger"}))return;
-  if(await post("config/versions/"+s(chosen.configId)+"/retire")){setOpen("");void load();}
+  // The proposal cites a source: the one of the version it would retire. Another person approves it (V1178).
+  if(!await confirm({title:t.proposeRetire,message:s(chosen.testCode)+" "+name(chosen)+". "+(onePerson?(lang==="fr"?"L’analyse est retirée tout de suite.":"The test is retired at once."):lang==="fr"?"Une autre personne doit approuver le retrait.":"Another person must approve the retirement."),confirmLabel:onePerson?t.proposeRetire:PROPOSE[lang==="fr"?"fr":"en"].send,tone:"primary"}))return;
+  if(onePerson){if(await post("config/versions/"+s(chosen.configId)+"/retire")){setOpen("");void load();}return;}
+  if(await post("config/versions/"+s(chosen.configId)+"/retirement",{sourceRef:s(chosen.sourceRef)||s(chosen.testCode)})){setOpen("");toast(PROPOSE[lang==="fr"?"fr":"en"].sent);void loadRetiring();}
  };
  const body=():ReactNode=>{
   // A list that could not be read says so; it is never shown as empty.
   if(!lists)return <Empty>{lt.loading}</Empty>;
-  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&failed)return <Empty>{lt.listFailedTitle}</Empty>;
+  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&(failed||retiringFailed))return <Empty>{lt.listFailedTitle}</Empty>;
   switch(tab){
    // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
    // the price is read from billing (M19 service tariffs LAB_TEST and tariff prices); a dash when billing has no price or refuses the read.
@@ -186,10 +220,10 @@ function TestCatalog({t}:{t:LabPageText}){
     const of=(code:string,pick:(r:Row)=>string)=>[...new Set(active("TEST").filter(r=>s(r.specimenTypeCode)===code).map(pick).filter(Boolean))].join(", ")||"—";
     return types.length?<div>{types.map(code=><DrawnRow key={code} c="1fr 1fr 100px 90px">{[<b key="n">{plainCode(code,lang)}</b>,of(code,r=>s(r.containerText)),of(code,volumeText),
      <button key="e" type="button" className={css.chip} onClick={()=>openPropose("TEST",{specimenTypeCode:code})}>{t.edit}</button>]}</DrawnRow>)}</div>:<Empty>{t.noRows}</Empty>;}
-   // Drawn rows: test, reference range, "Critical: …", Edit. Each range with the critical limit of the same analyte.
+   // Drawn table: test, analyte, unit, reference range, source, state, Propose change. The critical limits have their own tab.
    case "ranges":{const list=ranges("REFERENCE_INTERVAL");
-    return list.length?<div>{list.map(r=>{const lim=active("CRITICAL_LIMIT").find(x=>s(x.testCode)===s(r.testCode)&&s(x.analyteCode)===s(r.analyteCode));
-     return <DrawnRow key={s(r.configId)} c="220px 1fr 220px 90px">{[<b key="t">{s(r.testCode)} · {s(r.analyteCode)}</b>,bounds(r)+(s(r.unit)?" "+s(r.unit):""),<span key="l" className={lim?css.red:undefined}>{t.criticalPrefix} {lim?critical(lim):"—"}</span>,proposeBtn(t.edit,"REFERENCE_INTERVAL",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})]}</DrawnRow>;})}</div>
+    return list.length?<Table label={t.catalogTabs.ranges} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.range,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+     {list.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{s(r.analyteCode)}</td><td>{s(r.unit)||"—"}</td><td>{bounds(r)}</td><td>{s(r.sourceRef)||"—"}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"REFERENCE_INTERVAL",{testCode:s(r.testCode),analyteCode:s(r.analyteCode),unit:s(r.unit),lowerBound:r.lowerBound==null?"":s(r.lowerBound),upperBound:r.upperBound==null?"":s(r.upperBound)})}</td></tr>)}</Table>
     :<Empty>{t.noRows}</Empty>;}
    case "critical":{const k=TAB_KIND[tab],list=ranges(k);
     return list.length?<Table label={t.catalogTabs[tab]} head={[t.cols.test,t.cols.analyte,t.cols.unit,t.cols.criticalWhen,t.cols.source,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
@@ -201,12 +235,18 @@ function TestCatalog({t}:{t:LabPageText}){
    case "timer":{const list=active("ESCALATION_TIMER");
     return list.length?<Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
      {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{plainCode(s(r.escalateToRoleCode),lang)}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>:<Empty>{t.noRows}</Empty>;}
-   case "waiting":return waiting.length?<Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
+   case "waiting":return waiting.length||retiring?.length?<Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]}>
      {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
       <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decide(kind,r,"ACTIVATE")}><Check aria-hidden="true"/>{t.approve}</button>
        <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
        <button type="button" className={css.chip} disabled={busy} onClick={()=>void decide(kind,r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
+       {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}
+     {(retiring??[]).map(r=>{const id=s(r.retirementId);return <tr key={id}><td>{t.kinds[r.kind as Kind]??s(r.kind)}</td><td>{retireValue(r)}</td><td>{r.proposedByMe?t.you:s(r.proposedByName)||who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
+      <td>{r.proposedByMe?<span className={css.muted}>{t.ownProposal}</span>:<span className={css.decide}>
+       <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decideRetirement(r,"APPROVE")}><Check aria-hidden="true"/>{t.approve}</button>
+       <input className={css.input} aria-label={t.rejectNote} placeholder={t.rejectNote} maxLength={300} value={notes[id]??""} aria-invalid={noteError===id||undefined} onChange={e=>{const v=e.target.value;setNotes(x=>({...x,[id]:v}));}}/>
+       <button type="button" className={css.chip} disabled={busy} onClick={()=>void decideRetirement(r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button>
        {noteError===id&&<span className={css.red} role="alert">{t.needNote}</span>}</span>}</td></tr>;})}</Table>:<Empty>{t.noRows}</Empty>;
   }
  };
@@ -214,17 +254,19 @@ function TestCatalog({t}:{t:LabPageText}){
  const analyteRows=chosen?words(chosen.requiredAnalytes).map(a=>{const pick=(k:Kind)=>active(k).find(r=>s(r.testCode)===s(chosen.testCode)&&s(r.analyteCode)===a);
   const ref=pick("REFERENCE_INTERVAL"),lim=pick("CRITICAL_LIMIT");return [a,s(ref?.unit??lim?.unit)||"—",ref?bounds(ref):"—",lim?critical(lim):"—"];}):[];
  return <div className={css.page}>
-  <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
-  {/* Drawn on the Tests tab: Add test, at the right. A new test is proposed and approved by a second person in the laboratory settings. */}
+  <div className={css.bar} role="group" aria-label={t.title.catalog}>{/* <total-pharmacy-lab> the drawn Test Catalog tabs (6-laboratory.html): Tests, Sample types, Reference ranges, Critical limits, Rejection reasons, Escalation timer, Waiting for approval. */}{(["tests","sampleTypes","ranges","critical","reasons","timer","waiting"] as Tab[]).filter(k=>k!=="sampleTypes"||sampleTypes).map(k=><button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.catalogTabs[k]}{counts[k]!==undefined&&lists?` (${counts[k]})`:""}</button>)}</div>
+  {/* Drawn on every tab: the search, the section chips, then Propose new test at the right. Another person approves the proposal. */}
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findTest} aria-label={t.findTest}/>
    {sections.length>0&&<div className={css.bar} role="group" aria-label={t.cols.section} style={{margin:0}}>
-    {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>}</div>
-  {tab==="tests"&&<div className={css.bar}><span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} title={t.proposeTest} disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.addTest}</button></div>}
+    {["",...sections].map(x=><button key={x||"all"} type="button" className={css.chip} aria-pressed={sec===x} onClick={()=>setSec(x)}>{x?plainCode(x,lang):t.allSections}</button>)}</div>}
+   <span className={css.spacer}/><button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy} onClick={()=>openPropose("TEST")}><Plus aria-hidden="true"/>{t.proposeTest}</button></div>
   {body()}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
-  {proposeKind&&<div className={css.formBox} aria-label={t.pfSend+" "+t.kinds[proposeKind]}>
-   <h3 className={css.secTitle}>{t.pfSend} - {t.kinds[proposeKind]}</h3>
-   <div className={css.formGrid}>
+  {/* Drawn: the side panel with the title of what is proposed; Send for approval. */}
+  <SidePanel open={!!proposeKind} onClose={()=>setProposeKind(null)} title={proposeKind?PROPOSE[lang==="fr"?"fr":"en"].titles[proposeKind]:""} closeLabel={t.close}>{proposeKind&&<>
+   {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<><label htmlFor="pf-kind">{PROPOSE[lang==="fr"?"fr":"en"].kind}</label>
+    <select id="pf-kind" className={css.input} value={proposeKind} onChange={e=>setProposeKind(e.target.value as Kind)}>{(["REFERENCE_INTERVAL","CRITICAL_LIMIT"] as const).map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></>}
+   <div>
     {proposeKind==="TEST"&&<>{pfField("testCode",t.pfTest)}{pfField("display",t.pfDisplay)}{pfField("terminologySystem",t.pfTermSystem)}{pfField("terminologyCode",t.pfTermCode)}{pfField("specimenTypeCode",t.pfSpecimen)}{pfField("requiredAnalytes",t.pfAnalytes)}{pfField("sectionCode",t.pfSection)}{pfField("readyInMinutes",t.pfReadyIn,{type:"number",min:1,inputMode:"numeric"})}{pfField("containerText",t.pfContainer,{maxLength:80})}{pfField("volumeMl",t.pfVolume,{inputMode:"decimal"})}{pfField("collectionNote",t.pfCollect,{maxLength:400})}</>}
     {(proposeKind==="REFERENCE_INTERVAL"||proposeKind==="CRITICAL_LIMIT")&&<>{pfField("testCode",t.pfTest)}{pfField("analyteCode",t.pfAnalyte)}{pfField("unit",t.cols.unit)}{pfField("lowerBound",t.pfLower,{inputMode:"decimal"})}{pfField("upperBound",t.pfUpper,{inputMode:"decimal"})}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
@@ -233,11 +275,11 @@ function TestCatalog({t}:{t:LabPageText}){
    </div>
    <p className={css.hint}>{t.pfNote}</p>
    {proposeErr&&<p className={css.err} role="alert">{proposeErr}</p>}
-   <div className={css.bar} style={{marginTop:12}}>
-    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitPropose()}><Plus aria-hidden="true"/>{t.pfSend}</button>
+   <div className={flow.acts}>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitPropose()}><Send aria-hidden="true"/>{PROPOSE[lang==="fr"?"fr":"en"].send}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setProposeKind(null)}>{t.cancel}</button>
-   </div>
-  </div>}
+   </div></>}
+  </SidePanel>
   <SidePanel open={!!chosen} onClose={()=>setOpen("")} title={chosen?name(chosen):t.details} closeLabel={t.close}>
    {chosen&&<>
     <div className={css.m}><b>{s(chosen.testCode)}{s(chosen.terminologyCode)?" · "+s(chosen.terminologySystem)+" "+s(chosen.terminologyCode):""}</b><small>{[s(chosen.sectionCode)?plainCode(s(chosen.sectionCode),lang):"",plainCode(s(chosen.specimenTypeCode),lang),readyText(chosen)!=="—"?t.cols.readyIn+" "+readyText(chosen):""].filter(Boolean).join(" · ")}</small><small>{t.cols.price}: {priceOf(chosen)}{prices instanceof Map?"":" ("+t.priceFromBilling+")"}</small></div>
@@ -258,31 +300,14 @@ function TestCatalog({t}:{t:LabPageText}){
 // ---------------- results: the drawn chips over the order steps and the open critical notifications ----------------
 type ResultTab="validate"|"release"|"released"|"critical";
 /** Reads the reports of the verified orders a few at a time: an order is "released" once the laboratory service lists a report for it. */
-function useReleased(verified:Row[]|null){
- const {get}=useLab();
- const [released,setReleased]=useState<Record<string,boolean>|null>(null),[failed,setFailed]=useState(false);
- const ids=(verified??[]).map(r=>s(r.orderId)).filter(Boolean).join(",");
- useEffect(()=>{
-  let live=true;
-  if(!ids){setReleased({});setFailed(false);return;}
-  setReleased(null);
-  void (async()=>{
-   const list=ids.split(","),found:Record<string,boolean>={};let bad=false;
-   for(let i=0;i<list.length&&live;i+=6){
-    const part=list.slice(i,i+6);
-    const got=await Promise.all(part.map(id=>get<{reports:Row[]}>("orders/"+id+"/reports",true)));
-    got.forEach((r,k)=>{if(r&&Array.isArray(r.reports))found[part[k]]=r.reports.length>0;else bad=true;});
-   }
-   if(live){setReleased(found);setFailed(bad);}
-  })();
-  return()=>{live=false;};
- },[get,ids]);
- return {released,failed};
+/** Which validated orders are released: the order list itself carries the time of the first released report (releasedAt), so nothing more is read. */
+function useReleased(verified:Row[]|null):Record<string,boolean>|null{
+ return useMemo(()=>verified?Object.fromEntries(verified.map(r=>[s(r.orderId),s(r.releasedAt)!==""])):null,[verified]);
 }
 function Results({t}:{t:LabPageText}){
  const {lang,t:lt,post,busy,confirm}=useLab();
  const toValidate=useLabList("orders/status/PROCESSED","orders"),verified=useLabList("orders/status/VERIFIED","orders"),critical=useLabList("critical/open","notifications");
- const {released,failed:reportsFailed}=useReleased(verified.rows);
+ const released=useReleased(verified.rows);
  // Values that wait for a second person, and corrections of released reports (GET results/pending): the order of a correction stays VERIFIED,
  // so the lists by status cannot show it. One line per order; a correction still to validate comes before one to release.
  const pending=useLabList("results/pending","results");
@@ -301,6 +326,7 @@ function Results({t}:{t:LabPageText}){
  /** The values of one order on this tab: what must be validated, or the corrected values to release. */
  const valuesOf=(r:Row)=>(pending.rows??[]).filter(x=>s(x.orderId)===s(r.orderId)&&(x.waitingFor==="CORRECTED_REPORT")===(tab==="release"));
  const [tab,setTab]=useState<ResultTab>("validate");
+ const [preview,setPreview]=useState<Row|null>(null);
  const testNames=useTestNames();
  const all=[...(toValidate.rows??[]),...(verified.rows??[]),...(critical.rows??[]),...(pending.rows??[])];
  const patient=usePatientNames(all.map(r=>s(r.patientId)));
@@ -310,11 +336,11 @@ function Results({t}:{t:LabPageText}){
   released:verified.rows&&released?verified.rows.filter(r=>settled(r)&&released[s(r.orderId)]===true):null,
   critical:critical.rows?[...critical.rows].sort((a,b)=>s(a.dueAt).localeCompare(s(b.dueAt))):null,
  };
- const failed={validate:toValidate.failed||pending.failed,release:verified.failed||reportsFailed||pending.failed,released:verified.failed||reportsFailed,critical:critical.failed}[tab];
+ const failed={validate:toValidate.failed||pending.failed,release:verified.failed||pending.failed,released:verified.failed,critical:critical.failed}[tab];
  const list=byTab[tab];
  const finding=(r:Row)=>[testNames(r.testCode),plainCode(s(r.analyteCode),lang),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  // <total-pharmacy-lab> each row opens its step in the drawn side panel (6-laboratory.html step(), work("crit")), never an older screen.
- const {openOrder,openCritical,changed,toast}=useSteps();
+ const {openOrder,openCritical,changed,toast,toggleFollowUp}=useSteps();
  const escalate=async()=>{
   if(!await confirm({title:t.escalateOverdue,message:t.escalateConfirm,confirmLabel:t.escalateOverdue,tone:"danger"}))return;
   if(await post("critical/sweep",{})){toast(t.escalatedToast);void critical.load();}
@@ -322,10 +348,19 @@ function Results({t}:{t:LabPageText}){
  useEffect(()=>{if(changed){void toValidate.load();void pending.load();void verified.load();void critical.load();}},[changed]);// eslint-disable-line react-hooks/exhaustive-deps
  const action=(r:Row)=>{
   const order=s(r.orderId);
-  if(tab==="critical")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>;
-  if(tab==="validate")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}>{lang==="fr"?"Valider":"Validate"}</button>;
-  if(tab==="release")return <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
-  return <button type="button" className={css.chip} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{lt.doReport}</button>;
+  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+  // Drawn: the next step, then Call doctor on a critical row, Correct on a released row, and Preview on every row.
+  const validate=<button key="v" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}>{say("Validate","Valider")}</button>;
+  const release=<button key="r" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><ClipboardCheck aria-hidden="true"/>{lt.release}</button>;
+  const view=<button key="o" type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>openOrder(order)}><FileText aria-hidden="true"/>{say("View report","Voir le compte rendu")}</button>;
+  // A critical row gives no order state of its own: its next step is the one of the list its order is in; an order in none of them offers none.
+  const inList=(rows:Row[]|null)=>!!rows?.some(x=>s(x.orderId)===order);
+  const next=tab==="validate"||tab==="critical"&&inList(byTab.validate)?validate:tab==="release"||tab==="critical"&&inList(byTab.release)?release:tab==="released"||tab==="critical"&&inList(byTab.released)?view:null;
+  return <>{next}
+   {tab==="critical"&&<button type="button" className={css.chip} onClick={()=>openCritical(s(r.notificationId).toLowerCase())}><Phone aria-hidden="true"/>{t.callDoctor}</button>}
+   {/* The correction starts on the released report, which keeps the first version. */}
+   {tab==="released"&&<button type="button" className={css.chip} onClick={()=>openOrder(order,false,true)}>{say("Correct","Corriger")}</button>}
+   <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>inList(byTab.released)?openOrder(order):setPreview(r)}>{say("Preview","Aperçu")}</button></>;
  };
  const tone={validate:css.warn,release:css.info,released:css.ok,critical:css.crit}[tab];
  return <div className={css.page}>
@@ -334,21 +369,47 @@ function Results({t}:{t:LabPageText}){
    const hot=k==="critical"&&!!n&&n.length>0&&tab!==k;
    return <button key={k} type="button" className={css.chip} style={hot?{background:"var(--danger)",borderColor:"var(--danger)",color:"var(--on-danger)"}:undefined} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.resultTabs[k]} ({n?n.length:"—"})</button>;})}</div>
   {tab==="critical"&&<p className={css.w+" "+flow.wr} role="note"><Phone aria-hidden="true"/><span>{lt.criticalTell}</span></p>}
-  {/* Drawn: the escalation action sits on every Results tab, under the tabs; then the six-step bar with Validate current. */}
-  <div className={css.bar}><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
-  <Flow now={tab==="validate"?5:tab==="critical"?5:6}/>
+  {/* Drawn on every Results tab, under the tabs: the switch to the awaited results, the escalation; then the six-step bar with Validate current. */}
+  <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button><button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button></div>
+  <Flow now={4}/>
   {!list?<Empty>{failed?lt.listFailedTitle:tab==="release"||tab==="released"?t.checkingReports:lt.loading}</Empty>
    :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
-    <><b>{patient(r.patientId)}</b><small>{recordNumber(s(r.patientId))}</small></>,
+    <Who key="w" patientId={r.patientId} name={patient(r.patientId)} sub={recordNumber(s(r.patientId))}/>,
     tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{r.correction?(lang==="fr"?"Correction envoyée":"Correction sent"):t.since} {when(r.requestedAt)}</small></>,
     tab==="critical"?<><b>{finding(r)}</b><small>{t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>
      {x.amendsResultId?<small>{lang==="fr"?"au lieu de":"instead of"} {valueWords({valueKind:x.valueKind,valueNumeric:x.replacedValueNumeric,valueText:x.replacedValueText,unit:x.replacedUnit},lang)}</small>
-      :x.waitingFor==="ACCEPTANCE"?<small>{lang==="fr"?"Automate : à accepter d’abord":"Analyser: accept it first"}</small>:null}</div>)}</>:<span>—</span>;})(),
+      :x.waitingFor==="ACCEPTANCE"?<small>{lang==="fr"?"Automate : à accepter d’abord":"Analyser: accept it first"}</small>:null}</div>)}</>
+     :r.mainResultStatus?<b className={s(r.mainResultInterpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(r.mainResultAnalyteCode),lang)} {valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang)}{r.mainResultStatus==="ENTERED"?<small>{lang==="fr"?"Pas encore validé":"Not validated yet"}</small>:null}</b>
+     :<span>—</span>;})(),
     <span className={css.pill+" "+tone}>{r.correction?"Correction":t.resultSteps[tab]}</span>,
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>
    :<Empty>{t.noRows}</Empty>}
   {failed&&list&&<Empty>{lt.refreshFailed}</Empty>}
+  <SidePanel open={!!preview} onClose={()=>setPreview(null)} title={lang==="fr"?"Aperçu des résultats":"Preview of the results"} closeLabel={t.close}>
+   {preview&&<ResultPreview order={s(preview.orderId)} name={patient(preview.patientId)} number={recordNumber(s(preview.patientId))}/>}</SidePanel>
  </div>;
+}
+/**
+ * The drawn "Preview" of an order whose report is not released: its values as the laboratory holds them now, each with its state. It is not a report,
+ * says so, and cannot be printed. A released order opens its report instead.
+ */
+function ResultPreview({order,name,number}:{order:string;name:string;number:string}){
+ const {lang,get,t:lt}=useLab();const testNames=useTestNames();
+ const say=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const [list,setList]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;setList(null);setFailed(false);
+  void get<{results:Row[]}>("orders/"+order+"/results",true).then(r=>{if(!live)return;if(r&&Array.isArray(r.results))setList(r.results);else setFailed(true);});
+  return()=>{live=false;};},[get,order]);
+ // A corrected value replaces the one it corrects, so the replaced one is not shown as a second result.
+ const replaced=new Set((list??[]).map(r=>s(r.amendsResultId)).filter(Boolean));
+ const shown=(list??[]).filter(r=>!replaced.has(s(r.resultId))&&(r.status==="ENTERED"||r.status==="VERIFIED"));
+ return <>
+  <div className={css.m}><b>{name}</b><small>{number}</small></div>
+  <p className={css.w+" "+flow.wy} role="note"><span>{say("The values as they stand now. This is a preview, not a report.","Les valeurs dans leur état actuel. Ceci est un aperçu, pas un compte rendu.")}</span></p>
+  {!list?<Empty>{failed?lt.listFailedTitle:lt.loading}</Empty>:!shown.length?<Empty>{say("No result yet.","Aucun résultat.")}</Empty>
+   :shown.map(r=><div key={s(r.resultId)} className={css.m}><b className={s(r.interpretation).startsWith("CRITICAL")?css.red:undefined}>{resultLine(r,testNames,lang)}</b>
+     <small>{r.status==="VERIFIED"?say("Validated","Validé"):say("Entered, waits for validation","Saisi, en attente de validation")}{r.referenceLower!=null||r.referenceUpper!=null?" · "+say("Range","Intervalle")+" "+s(r.referenceLower??"…")+"–"+s(r.referenceUpper??"…"):""}</small></div>)}
+ </>;
 }
 
 // ---------------- patients: the patients of the latest laboratory orders ----------------
@@ -377,7 +438,7 @@ function Patients({t}:{t:LabPageText}){
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.findPatient} aria-label={t.findPatient}/></div>
   {!orders.rows?<Empty>{orders.failed?lt.listFailedTitle:lt.loading}</Empty>
    :shown.length?<div>{shown.map(([id,{order,count}])=><DrawnRow key={id} c="280px 1fr 120px 200px">{[
-    <><b>{patient(id)}</b><small>{recordNumber(id)}</small></>,
+    <Who key="w" patientId={id} name={patient(id)} sub={recordNumber(id)}/>,
     <><b>{testNames(order.testCodes)}</b><small>{t.lastRequest}: {when(order.requestedAt)} · {t.ordersCount}: {count}</small></>,
     <span className={css.pill+" "+statusTone(order.status)}>{labStatus(lt,lang,order.status)}</span>,
     <button key="h" type="button" className={css.chip} onClick={()=>openPatient(id)}>{t.openHistory}</button>]}</DrawnRow>)}</div>

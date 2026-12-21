@@ -249,14 +249,7 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
   if(!draft.title.trim()||needsNumber&&!draft.number.trim()||needsIssuer&&!draft.issuer.trim())return;
   void add.send("me/credentials",{...draft,issuedOn:draft.issuedOn||null,expiresOn:draft.expiresOn||null},()=>{setDraft(EMPTY);setChecked(false);setAdding(false);onDone(T[lang].added)();});};
  const shown=items.filter(c=>c.status!=="WITHDRAWN");
- // Training history: the person's own training records (GET /api/v1/hr/me/staff-records, kind "training", kept by HR).
- const [training,setTraining]=useState<{id:string;course:string;kind:string;provider:string;date:string;status:string}[]|"failed"|null>(null);
- useEffect(()=>{let live=true;void call<{items?:Record<string,unknown>[]}>("GET","me/staff-records").then(r=>{if(!live)return;
-  if(!r.ok){setTraining("failed");return;}
-  const f=(x:Record<string,unknown>)=>(x.fields&&typeof x.fields==="object"?x.fields:{}) as Record<string,unknown>,s=(v:unknown)=>typeof v==="string"?v:"";
-  setTraining((r.data.items??[]).filter(x=>x.kind==="training").map(x=>({id:s(x.id),course:s(f(x).course),kind:s(f(x).kind),provider:s(f(x).provider),date:s(f(x).date),status:s(x.status)})));});
-  return()=>{live=false;};},[]);
- return <div className={p.grid}>
+ return <div className={p.stack}>
   <Sheet icon={BadgeCheck} title={t.licTitle} id="dp-licence" actions={<Btn icon={Plus} onClick={()=>setAdding(true)}>{t.add}</Btn>}>
    {shown.length===0?<p>{t.noCreds}</p>:<Facts rows={shown.map(c=>[(KIND_LABEL[c.kind]?.[lang]??c.kind)+" · "+c.title,<>
     {[c.number,c.issuer].filter(Boolean).join(" · ")}{c.expiresOn?" · "+t.expiresOn+" "+day(c.expiresOn):""}{" "}
@@ -266,14 +259,6 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
    </>] as [string,ReactNode])}/>}
    {withdraw.failure&&<p role="alert" className={p.note}>{errorText(withdraw.failure,lang)}</p>}
    <small className={p.small}>{t.credNote}</small>
-  </Sheet>
-  <Sheet icon={MapPin} title={t.training} id="dp-training">
-   {training===null?<p className={p.note}>{t.trReading}</p>:training==="failed"?<p className={p.note} role="alert">{t.trFailed}</p>:
-   <table className={"list-rows"}><caption className={p.note}>{t.training}</caption>
-    <thead><tr><th scope="col">{t.trainingPost}</th><th scope="col">{t.where}</th><th scope="col">{t.when}</th></tr></thead>
-    <tbody>{training.length===0?<tr><td colSpan={3}>{t.trNone}</td></tr>:training.map(x=><tr key={x.id}>
-     <td>{x.course||"—"}{x.kind?" · "+(x.kind==="MAND"?(lang==="fr"?"Obligatoire":"Mandatory"):x.kind==="CPD"?(lang==="fr"?"Formation continue":"CPD"):x.kind):""}</td>
-     <td>{x.provider||"—"}</td><td>{x.date?day(x.date):"—"} <Pill tone={x.status==="COMPLETED"?"ok":"grey"}>{label(x.status,lang)}</Pill></td></tr>)}</tbody></table>}
   </Sheet>
   {adding&&<Drawer title={t.addTitle} onClose={()=>setAdding(false)} lang={lang}>
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();submit();}}>
@@ -291,7 +276,63 @@ export function DrawnLicence({lang,items,onDone}:{lang:Lang;items:Credential[];o
  </div>;
 }
 
-/* ---------- Employment contract: the drawn document list (All, Contract, Pay, Agreements, Licences, Training, Reviews) ---------- */
+/* ---------- Training: its own tab since the drawing of the shared profile (13 tabs) ---------- */
+export function DrawnTraining({lang}:{lang:Lang}){
+ const t:W=T[lang];
+ // Training history: the person's own training records (GET /api/v1/hr/me/staff-records, kind "training", kept by HR).
+ const [training,setTraining]=useState<{id:string;course:string;kind:string;provider:string;date:string;status:string}[]|"failed"|null>(null);
+ useEffect(()=>{let live=true;void call<{items?:Record<string,unknown>[]}>("GET","me/staff-records").then(r=>{if(!live)return;
+  if(!r.ok){setTraining("failed");return;}
+  const f=(x:Record<string,unknown>)=>(x.fields&&typeof x.fields==="object"?x.fields:{}) as Record<string,unknown>,s=(v:unknown)=>typeof v==="string"?v:"";
+  setTraining((r.data.items??[]).filter(x=>x.kind==="training").map(x=>({id:s(x.id),course:s(f(x).course),kind:s(f(x).kind),provider:s(f(x).provider),date:s(f(x).date),status:s(x.status)})));});
+  return()=>{live=false;};},[]);
+ return <Sheet icon={MapPin} title={t.training} id="dp-training">
+   {training===null?<p className={p.note}>{t.trReading}</p>:training==="failed"?<p className={p.note} role="alert">{t.trFailed}</p>:
+   <table className={"list-rows"}><caption className={p.note}>{t.training}</caption>
+    <thead><tr><th scope="col">{t.trainingPost}</th><th scope="col">{t.where}</th><th scope="col">{t.when}</th></tr></thead>
+    <tbody>{training.length===0?<tr><td colSpan={3}>{t.trNone}</td></tr>:training.map(x=><tr key={x.id}>
+     <td>{x.course||"—"}{x.kind?" · "+(x.kind==="MAND"?(lang==="fr"?"Obligatoire":"Mandatory"):x.kind==="CPD"?(lang==="fr"?"Formation continue":"CPD"):x.kind):""}</td>
+     <td>{x.provider||"—"}</td><td>{x.date?day(x.date):"—"} <Pill tone={x.status==="COMPLETED"?"ok":"grey"}>{label(x.status,lang)}</Pill></td></tr>)}</tbody></table>}
+  </Sheet>;
+}
+
+/* ---------- Attendance: its own tab (Date, In, Out, State), one week at a time, from the same workday read as the timetable ---------- */
+export function DrawnAttendance({lang}:{lang:Lang}){
+ const t:W=T[lang],w=lang==="fr"?{title:"Ma présence",date:"Date",came:"Entrée",left:"Sortie",state:"État",days:"Jours de présence",none:"Aucune présence n’est enregistrée cette semaine.",
+   note:"Une erreur sur une heure d’entrée ou de sortie se corrige auprès des ressources humaines."}
+  :{title:"My attendance",date:"Date",came:"In",left:"Out",state:"State",days:"Days present",none:"No attendance is recorded this week.",note:"Human resources correct a wrong time in or out."};
+ const [offset,setOffset]=useState(0),[tick,setTick]=useState(0);
+ const [state,setState]=useState<{ok:true;days:Workday[]}|Failure|null>(null);
+ const dates=weekDates(facilityToday(),offset),first=dates[0];
+ useEffect(()=>{const control=new AbortController();setState(null);
+  void Promise.all(weekDates(first??"",0).map(date=>call<Workday>("GET","me/workday",{query:{date},signal:control.signal}))).then(rs=>{
+   if(control.signal.aborted)return;const bad=rs.find(r=>!r.ok);
+   setState(bad&&!bad.ok?bad:{ok:true,days:rs.map(r=>r.ok?r.data:{date:"",shifts:[],attendance:[]})});});
+  return()=>control.abort();},[first,tick]);
+ const time=(v:string)=>showTime(v,{part:"time"});
+ const rows=state?.ok?state.days.flatMap((d,i)=>d.attendance.map(a=>({date:dates[i]??"",a}))):[];
+ return <Sheet icon={Clock} title={w.title} id="dp-attendance">
+  <div className={p.weekBar}>
+   <Btn icon={ChevronLeft} label={t.prevWeek} onClick={()=>setOffset(n=>n-1)}>{""}</Btn>
+   <Btn icon={CalendarDays} onClick={()=>setOffset(0)}>{t.thisWeek}</Btn>
+   <Btn icon={ChevronRight} label={t.nextWeek} onClick={()=>setOffset(n=>n+1)}>{""}</Btn>
+   <b>{first?day(first):"—"} – {dates[6]?day(dates[6]):"—"}</b><span className={p.spring}/>
+   <Btn icon={Printer} onClick={()=>window.print()}>{t.printBtn}</Btn>
+  </div>
+  {!state&&<p role="status" className={p.note}>{t.readingWeek}</p>}
+  {state&&!state.ok&&<FailLine failure={state} lang={lang} what={t.weekWhat} onRetry={()=>setTick(n=>n+1)}/>}
+  {state?.ok&&<>
+   <Facts rows={[[w.days,String(new Set(rows.map(r=>r.date)).size)]]}/>
+   <table className="list-rows"><caption className={p.note}>{w.title}</caption>
+    <thead><tr><th scope="col">{w.date}</th><th scope="col">{w.came}</th><th scope="col">{w.left}</th><th scope="col">{w.state}</th></tr></thead>
+    <tbody>{rows.length===0?<tr><td colSpan={4}>{w.none}</td></tr>:rows.map(({date,a})=><tr key={date+a.startsAt}>
+     <td>{day(date)}</td><td>{time(a.startsAt)}</td><td>{a.endsAt?time(a.endsAt):t.clockOut}</td><td>{a.status==="ON_SITE"?t.onSite:enumLabel(lang,"att",a.status)}</td></tr>)}</tbody></table>
+  </>}
+  <small className={p.small}>{w.note}</small>
+ </Sheet>;
+}
+
+/* ---------- Documents tab: the drawn document list (All, Contract, Pay, Agreements, Licences, Training, Reviews) ---------- */
 export function DrawnDocuments({lang}:{lang:Lang}){
  const t:W=T[lang];
  const kinds=[t.docAll,t.docContract,t.docPay,t.docAgreements,t.docLicences,t.docTraining,t.docReviews];

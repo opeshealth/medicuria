@@ -9,14 +9,16 @@
  *  - laboratory: the open laboratory orders by status (/api/lab/proxy/orders/status/{REQUESTED…RECOLLECT_REQUIRED}) and those with a
  *    verified result (VERIFIED);
  *  - imaging: the imaging request worklist (/api/imaging/proxy/worklists/requests).
- * These are the lists the server lets this role read; a list of only the orders this doctor placed has no read yet. The Blood tab shows the
- * doctor's own requests (with the reason of a refusal), then the units held.
+ *  - blood: the doctor's own requests (/api/blood-bank/proxy/requests), in the same list; the hospital's units open from "Other … screens".
+ * These are the lists the server lets this role read; a list of only the orders this doctor placed has no read yet. Progress is the drawn four
+ * steps with one word; how far the pharmacy is comes from its dispenses (newest prescriptions first, at most DISPENSE_READS, and the page says so).
+ * Open and Result open the order panel (drawn/OrderPanel). Where the four extra buttons stand is a hospital setting (doctorDesk.orderButtons).
  * What another department sent back (pharmacist question, returned or declined order, refused blood) is in ReturnedWork, above the list.
  */
 import {useEffect,useMemo,useState} from "react";
 import {api as bloodApi,type Unit as BloodUnit} from "../../../lib/blood-bank/client";
 import Link from "next/link";
-import {BarChart3,ClipboardList,Ban,Droplets,Send,Clock,Droplet,FlaskConical,ListTree,MousePointerClick,PieChart,Pill,Plus,ScanLine,User} from "lucide-react";
+import {ArrowLeftRight,Ban,BarChart3,Calendar,CircleCheck,ClipboardList,Clock,Droplet,Droplets,Eye,FileText,FlaskConical,Inbox,ListTree,MousePointerClick,Package,PieChart,Pill,Plus,ScanLine,Send,Store,TestTube,User} from "lucide-react";
 import {SOURCES,imagingState,type MedicationOrder,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {LAB_ORDER_STATUSES} from "../../../lib/dashboards/diagnostics.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
@@ -26,7 +28,6 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
-import {PatientTaskLink} from "../../encounters/PatientTaskLink";
 import {StateMessage} from "../kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
@@ -34,49 +35,65 @@ import {HoldMedicineDrawer,TransfusionCheckDrawer} from "./drawn/DoctorOrderForm
 import {TransfusionRequestDrawer,type BloodRequest} from "./drawn/TransfusionRequestForm";
 import {ReturnedCard,productWords,useReturnedWork} from "./ReturnedWork";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {CountRows,DrawnChart,DrawnCharts,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRows,DrawnChart,DrawnCharts,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {MoreScreens,type ExtraButton} from "./MoreScreens";
+import {STEP_WORDS,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
+import {OrderPanel,type Order} from "./drawn/OrderPanel";
+import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
 import {orderSearchUrl,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
 type Lang="en"|"fr";
-type Kind="rx"|"lab"|"img";
-type Tab="all"|Kind|"blood";
-type Order={key:string;kind:Kind;id:string;patientId:string;what:string|null;status:string;at:string|null};
+type Kind=DeskKind;
+type Tab="all"|Kind;
 const TEXT={
  en:{title:"Orders & prescriptions",line:"Every order, and how far it has got.",newOrder:"New order",strip:"Orders still open",
   rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imgOpen:"Imaging still open",bloodOpen:"Blood still open",noCount:"No count yet",
   tabs:"Order lists",all:"All",rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood",list:"Orders",patient:"Patient",order:"Order",ordered:"Ordered",
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
   failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
-  rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",
+  rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",bloodWhat:"Blood request",result:"Result",cancelled:"Cancelled",hold:"Hold or cancel a medicine",check:"Bedside transfusion check",transfuse:"Request a transfusion",toBank:"Send to blood bank",
+  pharmacyPart:"How far the pharmacy is could be read for {a} of {n} prescriptions; the others show only that they were sent.",
   other:"Other orders & prescriptions screens",charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
-  bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",bloodGo:"Open blood bank",reqTitle:"Your blood requests",reqProduct:"Product",reqNone:"You have no blood request.",reqWhy:"Reason",reqFailed:"Your blood requests could not be read. This does not mean there are none.",unitsTitle:"Blood units",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
- fr:{title:"Ordonnances et prescriptions",line:"Chaque demande, et où elle en est.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
-  rxOpen:"Prescriptions encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore ouvert",noCount:"Pas encore de chiffre",
+  bloodLine:"Blood units held by this hospital. The blood bank screens stay gated until the hospital switches that module on.",unitsTitle:"Blood units",unit:"Unit",group:"Group",stateCol:"State",expires:"Expires",actionCol:"Action",bloodNone:"No blood unit is listed.",unitsCut:"Only the first 200 units are shown here; the blood bank screens list them all.",bloodFailed:"The blood units could not be read. This does not mean there are none."},
+ fr:{title:"Demandes et ordonnances",line:"Chaque demande et son avancement.",newOrder:"Nouvelle demande",strip:"Demandes encore ouvertes",
+  rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",
   tabs:"Listes de demandes",all:"Toutes",rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang",list:"Demandes",patient:"Patient",order:"Demande",ordered:"Demandée",
-  progress:"Avancement",action:"Action",open:"Ouvrir",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
+  progress:"Progression",action:"Action",open:"Ouvrir",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
   failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
-  rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",
-  other:"Autres écrans des ordonnances et prescriptions",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
-  bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",bloodGo:"Ouvrir la banque de sang",reqTitle:"Vos demandes de sang",reqProduct:"Produit",reqNone:"Vous n’avez aucune demande de sang.",reqWhy:"Motif",reqFailed:"Vos demandes de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",unitsTitle:"Unités de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
+  rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",bloodWhat:"Demande de sang",result:"Résultat",cancelled:"Annulée",hold:"Suspendre ou annuler un médicament",check:"Contrôle transfusionnel au lit",transfuse:"Demander une transfusion",toBank:"Envoyer à la banque de sang",
+  pharmacyPart:"L’avancement à la pharmacie a pu être lu pour {a} ordonnances sur {n} ; les autres indiquent seulement qu’elles sont envoyées.",
+  other:"Autres écrans des prescriptions et ordonnances",charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
+  bloodLine:"Unités de sang détenues par cet hôpital. Les écrans de la banque de sang restent désactivés tant que l’hôpital n’active pas ce module.",unitsTitle:"Unités de sang",unit:"Unité",group:"Groupe",stateCol:"État",expires:"Expiration",actionCol:"Action",bloodNone:"Aucune unité de sang n’est répertoriée.",unitsCut:"Seules les 200 premières poches sont affichées ici ; les écrans de la banque de sang les listent toutes.",bloodFailed:"Les unités de sang n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune."},
 } as const;
 /** The menu item's other pages, in the drawn order; each shows only when the signed-in menu can open it. */
 export const ORDER_SCREENS=Object.freeze(["M08-S01","M08-S04","M08-S02","M08-S05","M08-S06","M08-S07","M11-S02","M11-S01","M12-S02","M15-S03","M15-S05","M15-S06","M08-S03","M09-S01","M15-S04"]);
 const MEDICATION=SOURCES.find(s=>s.id==="medication")!,LAB=SOURCES.find(s=>s.id==="labResults")!;
-const parseMedication=(b:unknown)=>MEDICATION.parse(b) as MedicationOrder[]|null;
-const parseLab=(b:unknown)=>LAB.parse(b) as Result[]|null;
+const field=(b:unknown,k:string)=>{const l=(b as Record<string,unknown>|null)?.[k];return Array.isArray(l)?l as Record<string,unknown>[]:[];};
+const whole=(v:unknown)=>typeof v==="number"&&Number.isInteger(v)?v:null;
+type RxRow=MedicationOrder&{version:number|null;by:string|null};
+type LabRow=Result&{version:number|null;by:string|null;names:string|null};
+/** The shared parsers check the rows; what only this page needs (version, who ordered, the tests' names) is added from the same answer. */
+const parseMedication=(b:unknown):RxRow[]|null=>{
+ const raw=new Map(field(b,"items").map(r=>[r?.orderId,r] as const));
+ return (MEDICATION.parse(b) as MedicationOrder[]|null)?.map(o=>{const r=raw.get(o.id);return {...o,version:whole(r?.version),by:text(r?.prescriberId)??text(r?.orderedBy)};})??null;
+};
+const parseLab=(b:unknown):LabRow[]|null=>{
+ const raw=new Map(field(b,"orders").map(r=>[r?.orderId,r] as const));
+ return (LAB.parse(b) as Result[]|null)?.map(o=>{const r=raw.get(o.id),names=[r?.testNames,r?.testCodes].find(x=>Array.isArray(x)&&x.length>0) as unknown[]|undefined;
+  return {...o,at:text(r?.requestedAt)??o.at,version:whole(r?.version),by:text(r?.orderingClinicianId),names:names?names.join(", "):null};})??null;
+};
 const LAB_URLS=[...LAB_ORDER_STATUSES,"VERIFIED"].map(s=>"/api/lab/proxy/orders/status/"+s);
 const IMAGING_URL="/api/imaging/proxy/worklists/requests";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** The imaging request worklist: requests not cancelled and not yet verified. */
+/** The imaging request worklist: requests not cancelled. A verified one is "Result ready". */
 export function parseImagingRequests(body:unknown):Order[]|null{
  const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
  if(!items)return null;
  return items.flatMap(raw=>{
   const r=raw as Record<string,unknown>;
   if(!r||typeof r!=="object"||typeof r.requestId!=="string"||typeof r.patientId!=="string"||!UUID.test(r.requestId)||!UUID.test(r.patientId))return [];
-  if(r.cancelledAt||r.lifecycleState==="VERIFIED")return [];
-  const text=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():null;
-  return [{key:"img"+r.requestId,kind:"img" as const,id:r.requestId.toLowerCase(),patientId:r.patientId.toLowerCase(),what:text(r.procedureDisplay)??text(r.modalityCode),status:imagingState(r),at:text(r.requestedAt)??text(r.createdAt)}];
+  if(r.cancelledAt)return [];
+  return [{key:"img"+r.requestId,kind:"img" as const,id:r.requestId.toLowerCase(),patientId:r.patientId.toLowerCase(),what:text(r.procedureDisplay)??text(r.modalityCode),status:imagingState(r),at:text(r.requestedAt)??text(r.createdAt),version:whole(r.version),by:text(r.requesterId)}];
  });
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
@@ -87,7 +104,34 @@ export function parseBloodRequests(body:unknown):MyBlood[]|null{
  if(!Array.isArray(body))return null;
  return body.filter((r):r is MyBlood=>!!r&&typeof r==="object"&&typeof (r as BloodRequest).requestId==="string"&&typeof (r as BloodRequest).status==="string");
 }
-const SCREEN:Record<Kind,string>={rx:"M08-S05",lab:"M11-S01",img:"M12-S01"};
+/** The drawn step icons (OSTEP) and the icon of each kind. */
+const STEP_ICONS:Record<Kind,readonly Icon[]>={rx:[Send,Store,Package,CircleCheck],lab:[Send,Inbox,TestTube,FileText],img:[Send,Calendar,ScanLine,FileText],blood:[Send,TestTube,ArrowLeftRight,CircleCheck]};
+const KIND_ICON:Record<Kind,Icon>={rx:Pill,lab:FlaskConical,img:ScanLine,blood:Droplet};
+const KINDS:readonly Kind[]=["rx","lab","img","blood"];
+/** What the pharmacy did with a prescription, one read per prescription through the read a prescriber may use. */
+const DISPENSE_READS=20;
+/** null until the first reads have answered. */
+function useDispenses(ids:readonly string[],again:number):Record<string,string|null>|null{
+ const [found,setFound]=useState<Record<string,string|null>|null>(null);
+ const key=ids.join(",");
+ useEffect(()=>{
+  if(!key)return;
+  let live=true;
+  void Promise.all(key.split(",").map(async id=>{
+   try{
+    const r=await fetch("/api/pharmacy/proxy/orders/"+id+"/dispenses",{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
+    if(!r.ok)return null;
+    const rows=await r.json() as unknown;
+    if(!Array.isArray(rows))return null;
+    // Newest first; a reservation that was given back says nothing about the order.
+    const last=(rows as Record<string,unknown>[]).find(d=>text(d?.status)&&d.status!=="RESERVATION_RELEASED");
+    return [id,last?String(last.status):null] as const;
+   }catch{return null;}
+  })).then(all=>{if(live)setFound(Object.fromEntries(all.filter((x):x is readonly [string,string|null]=>x!==null)));});
+  return()=>{live=false;};
+ },[key,again]);
+ return found;
+}
 /** The search box also asks the server's order search (clinical-core /orders/search through the beds proxy) for the doctor's patients' orders whose
  *  test, medicine or procedure matches; a failed or refused search leaves the list's own filtering as it was. */
 function useOrderSearch(query:string):Order[]{
@@ -107,17 +151,19 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
  const [shell]=useShellLanguage();
  const lang:Lang=asked??(shell==="fr"?"fr":"en"),t=TEXT[lang];
- const [form,setForm]=useState<"hold"|"tx"|"req"|null>(null);
+ const [form,setForm]=useState<"hold"|"tx"|"req"|"units"|null>(null),[chosen,setChosen]=useState<string|null>(null);
+ const [toast,say]=useToast(),desk=useDesk();
+ const [again,setAgain]=useState(0);
  const sidebar=useSidebarRoutes();
- const rx=useJsonRead<MedicationOrder[]>(MEDICATION.url(new Date(0)),parseMedication);
- const l0=useJsonRead<Result[]>(LAB_URLS[0],parseLab),l1=useJsonRead<Result[]>(LAB_URLS[1],parseLab),l2=useJsonRead<Result[]>(LAB_URLS[2],parseLab),
-  l3=useJsonRead<Result[]>(LAB_URLS[3],parseLab),l4=useJsonRead<Result[]>(LAB_URLS[4],parseLab),l5=useJsonRead<Result[]>(LAB_URLS[5],parseLab),l6=useJsonRead<Result[]>(LAB_URLS[6],parseLab);
- const img=useJsonRead<Order[]>(IMAGING_URL,parseImagingRequests);
- // Blood requests this doctor sent (operations-core M15 V600): open ones are those the blood bank has not yet acknowledged.
+ const rx=useJsonRead<RxRow[]>(MEDICATION.url(new Date(0)),parseMedication,again);
+ const l0=useJsonRead<LabRow[]>(LAB_URLS[0],parseLab,again),l1=useJsonRead<LabRow[]>(LAB_URLS[1],parseLab,again),l2=useJsonRead<LabRow[]>(LAB_URLS[2],parseLab,again),
+  l3=useJsonRead<LabRow[]>(LAB_URLS[3],parseLab,again),l4=useJsonRead<LabRow[]>(LAB_URLS[4],parseLab,again),l5=useJsonRead<LabRow[]>(LAB_URLS[5],parseLab,again),l6=useJsonRead<LabRow[]>(LAB_URLS[6],parseLab,again);
+ const img=useJsonRead<Order[]>(IMAGING_URL,parseImagingRequests,again);
+ // Blood requests this doctor sent (operations-core M15 V600), rows of the same list as the other orders.
  const [bloodAgain,setBloodAgain]=useState(0);
- const bloodReqs=useJsonRead<MyBlood[]>("/api/blood-bank/proxy/requests?limit=200",parseBloodRequests,bloodAgain);
+ const bloodReqs=useJsonRead<MyBlood[]>("/api/blood-bank/proxy/requests?limit=200",parseBloodRequests,bloodAgain+again);
  const me=useCurrentStaff()?.toLowerCase()??null;
- const myBlood=(bloodReqs.data??[]).filter(b=>!!me&&b.requestedBy?.toLowerCase()===me);
+ const myBlood=useMemo(()=>(bloodReqs.data??[]).filter(b=>!!me&&b.requestedBy?.toLowerCase()===me),[bloodReqs.data,me]);
  // What other departments sent back to this doctor (pharmacy, laboratory, imaging, blood bank).
  const returned=useReturnedWork(rx.data);
  const labReads=[l0,l1,l2,l3,l4,l5,l6];
@@ -128,42 +174,56 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const labData=labReads.flatMap(r=>r.data??[]);
  const orders=useMemo<Order[]>(()=>{
   const out:Order[]=[
-   ...(rx.data??[]).map(o=>({key:"rx"+o.id,kind:"rx" as const,id:o.id,patientId:o.patientId,what:o.medication,status:o.status,at:o.at})),
-   ...labData.map(o=>({key:"lab"+o.id,kind:"lab" as const,id:o.id,patientId:o.patientId,what:null,status:o.status??"",at:o.at})),
+   ...(rx.data??[]).map(o=>({key:"rx"+o.id,kind:"rx" as const,id:o.id,patientId:o.patientId,what:o.medication,status:o.status,at:o.at,version:o.version,by:o.by})),
+   ...labData.map(o=>({key:"lab"+o.id,kind:"lab" as const,id:o.id,patientId:o.patientId,what:o.names,status:o.status??"",at:o.at,version:o.version,by:o.by})),
    ...(img.data??[]),
+   ...myBlood.map(b=>({key:"blood"+b.requestId,kind:"blood" as const,id:b.requestId.toLowerCase(),patientId:b.patientRef.toLowerCase(),what:productWords(b.product,lang)+" × "+b.units,status:b.status,at:b.createdAt??null,version:b.version,by:b.requestedBy??null,note:b.refusalReason??null})),
   ];
   const seen=new Set<string>();
   return out.filter(o=>!seen.has(o.key)&&seen.add(o.key)).sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[rx.data,img.data,...labReads.map(r=>r.data)]);
- const phase:Record<Kind,ReadPhase>={rx:rx.phase,lab:labPhase,img:img.phase};
+ },[rx.data,img.data,myBlood,lang,...labReads.map(r=>r.data)]);
+ const phase:Record<Kind,ReadPhase>={rx:rx.phase,lab:labPhase,img:img.phase,blood:bloodReqs.phase};
+ const sent=orders.filter(o=>o.kind==="rx"&&o.status==="AUTHORIZED").map(o=>o.id),pharmacy=useDispenses(sent.slice(0,DISPENSE_READS),again),dispenses=pharmacy??{};
+ /** Where an order stands: a sent prescription goes on with what the pharmacy did. */
+ const step=(o:Order)=>progressOf(o.kind,o.kind==="rx"&&o.status==="AUTHORIZED"?dispenses[o.id]??o.status:o.status);
+ const stepWord=(o:Order)=>{const p=step(o);return p.word?.[lang==="fr"?1:0]??(p.stopped?t.cancelled:STEP_WORDS[o.kind][lang][Math.max(0,p.reached)]);};
  const ready=(k:Kind)=>phase[k]==="ready";
- const open=(k:Kind)=>orders.filter(o=>o.kind===k&&!(k==="lab"&&o.status==="VERIFIED")).length;
+ const open=(k:Kind)=>orders.filter(o=>o.kind===k&&step(o).reached<3&&!step(o).stopped).length;
  const [tab,setTab]=useState<Tab>("all"),[query,setQuery]=useState("");
  const found=useOrderSearch(query);
- const who=usePatientIdentities([...[...orders,...found].map(o=>o.patientId),...myBlood.map(b=>b.patientRef.toLowerCase())]);
+ const who=usePatientIdentities([...orders,...found].map(o=>o.patientId));
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
- const what=(o:Order)=>o.what??(o.kind==="rx"?t.rxWhat:o.kind==="lab"?t.labWhat:t.imgWhat);
- const inTab=tab==="all"?orders:tab==="blood"?[]:orders.filter(o=>o.kind===tab);
+ const what=(o:Order)=>o.what??(o.kind==="rx"?t.rxWhat:o.kind==="lab"?t.labWhat:o.kind==="blood"?t.bloodWhat:t.imgWhat);
+ const inTab=tab==="all"?orders:orders.filter(o=>o.kind===tab);
  const q=query.trim().toLocaleLowerCase();
- const local=inTab.filter(o=>!q||[name(o.patientId),what(o),t[o.kind],stateLabel(o.status,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
- const shown=!q||tab==="blood"?local:[...new Map([...local,...found.filter(o=>tab==="all"||o.kind===tab)].map(o=>[o.key,o])).values()]
+ const local=inTab.filter(o=>!q||[name(o.patientId),what(o),t[o.kind],stepWord(o)].some(x=>x.toLocaleLowerCase().includes(q)));
+ // A row found by the server and already in the list keeps the list's own row (it carries the version an action needs).
+ const shown=!q?local:[...new Map([...found.filter(o=>tab==="all"||o.kind===tab),...local].map(o=>[o.key,o])).values()]
   .sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
- const kinds:Kind[]=tab==="all"?["rx","lab","img"]:tab==="blood"?[]:[tab];
+ const kinds:Kind[]=tab==="all"?[...KINDS]:[tab];
  const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
  const anyReady=kinds.some(ready);
  const tile=(k:Kind)=>ready(k)?open(k):<span className={drawn.notYet}>{t.noCount}</span>;
  const newOrder=sidebar.includes(screenPath("M08-S03"))?screenPath("M08-S03"):sidebar.includes(screenPath("M11-S02"))?screenPath("M11-S02"):null;
- const progress=[...new Set(orders.map(o=>o.status).filter(Boolean))].map(s=>({key:s,label:stateLabel(s,lang),value:orders.filter(o=>o.status===s).length}));
+ const progress=[...new Set(orders.map(stepWord))].map(w=>({key:w,label:w,value:orders.filter(o=>stepWord(o)===w).length}));
+ // The four extra buttons: in "Other … screens" as drawn, or in the page head when the hospital sets it (doctorDesk.orderButtons).
+ const extras:ExtraButton[]=[{key:"hold",icon:Ban,label:t.hold,onClick:()=>setForm("hold")},{key:"tx",icon:Droplets,label:t.check,onClick:()=>setForm("tx")},
+  {key:"req",icon:Droplets,label:t.transfuse,onClick:()=>setForm("req")},{key:"bank",icon:Send,label:t.toBank,href:screenPath("M15-S03")}];
+ const inHead=desk.orderButtons==="PAGE_HEAD",units:ExtraButton={key:"units",icon:Droplet,label:t.unitsTitle,onClick:()=>setForm("units")};
+ // The panel follows the list: after a change it shows the row as it was read again.
+ const opened=chosen?[...orders,...found].find(o=>o.key===chosen)??null:null;
  return <Dw2Page data-drawn-orders="">
   <DrawnHead icon={ClipboardList} title={t.title} line={t.line} id="orders-title"
    actions={<>{newOrder&&<Link className={"button-primary "+drawn.headAction} href={newOrder} prefetch={false}><Plus aria-hidden="true"/>{t.newOrder}</Link>}
-    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("hold")}><Ban aria-hidden="true"/>{lang==="fr"?"Suspendre ou annuler un médicament":"Hold or cancel a medicine"}</button>
-    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("tx")}><Droplets aria-hidden="true"/>{lang==="fr"?"Contrôle transfusionnel au lit":"Bedside transfusion check"}</button>
-    <button type="button" className={"button-secondary "+drawn.headMinor} onClick={()=>setForm("req")}><Droplets aria-hidden="true"/>Transfusion</button>
-    <Link className={"button-secondary "+drawn.headMinor} href={screenPath("M15-S03")} prefetch={false}><Send aria-hidden="true"/>{lang==="fr"?"Envoyer à la banque de sang":"Send to blood bank"}</Link></>}/>
-  {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>setForm(null)}/>}
+    {inHead&&extras.map(({key,icon:I,label,onClick,href})=>href?<Link key={key} className={"button-secondary "+drawn.headMinor} href={href} prefetch={false}><I aria-hidden="true"/>{label}</Link>
+     :<button key={key} type="button" className={"button-secondary "+drawn.headMinor} onClick={onClick}><I aria-hidden="true"/>{label}</button>)}</>}/>
+  {toast}
+  {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
+  {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
+   onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setChosen(null);setForm("req");}}/>}
+  {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>{setForm(null);setAgain(n=>n+1);}}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
   {form==="req"&&<TransfusionRequestDrawer lang={lang} onClose={()=>setForm(null)} onSent={()=>setBloodAgain(n=>n+1)}
    patients={[...new Set(orders.map(o=>o.patientId))].map(id=>({id,label:name(id)}))}/>}
@@ -171,19 +231,18 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    {key:"rx",icon:Pill,label:t.rxOpen,value:tile("rx")},
    {key:"lab",icon:FlaskConical,label:t.labOpen,value:tile("lab")},
    {key:"img",icon:ScanLine,label:t.imgOpen,value:tile("img")},
-   {key:"blood",icon:Droplet,label:t.bloodOpen,value:bloodReqs.phase==="ready"?myBlood.filter(b=>b.status==="REQUESTED").length:<span className={drawn.notYet}>{t.noCount}</span>},
+   {key:"blood",icon:Droplet,label:t.bloodOpen,value:tile("blood")},
   ]}/>
   <ReturnedCard lang={lang} reads={returned} onBloodSent={()=>setBloodAgain(n=>n+1)}/>
   <DrawnTabs idPrefix="ord" label={t.tabs} active={tab} onChange={setTab} tabs={[
-   {key:"all",label:t.all,icon:ListTree,count:(["rx","lab","img"] as Kind[]).some(ready)?orders.length:undefined},
+   {key:"all",label:t.all,icon:ListTree,count:KINDS.some(ready)?orders.length:undefined},
    {key:"rx",label:t.rx,icon:Pill,count:ready("rx")?orders.filter(o=>o.kind==="rx").length:undefined},
    {key:"lab",label:t.lab,icon:FlaskConical,count:ready("lab")?orders.filter(o=>o.kind==="lab").length:undefined},
    {key:"img",label:t.img,icon:ScanLine,count:ready("img")?orders.filter(o=>o.kind==="img").length:undefined},
-   {key:"blood",label:t.blood,icon:Droplet},
+   {key:"blood",label:t.blood,icon:Droplet,count:ready("blood")?orders.filter(o=>o.kind==="blood").length:undefined},
   ]}/>
   <div id={"ord-panel-"+tab} role="tabpanel" aria-labelledby={"ord-tab-"+tab}>
    <DrawnCard icon={ClipboardList} title={t.list} titleId="ord-list-h">
-    {tab==="blood"?<BloodTab lang={lang} phase={bloodReqs.phase} requests={myBlood} name={name}/>:<>
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
       {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
@@ -195,65 +254,50 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
        <caption className="visually-hidden">{t.list}</caption>
        <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ClipboardList}/>{t.order}</th><th scope="col"><ThIcon icon={Clock}/>{t.ordered}</th>
         <th scope="col"><ThIcon icon={ListTree}/>{t.progress}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-       <tbody>{shown.map(o=>{const w=who[o.patientId];return <tr key={o.key}>
+       <tbody>{shown.map(o=>{const w=who[o.patientId],p=step(o),K=KIND_ICON[o.kind],hasResult=p.reached===3&&(o.kind==="lab"||o.kind==="img"),word=hasResult?t.result:t.open;return <tr key={o.key}>
         <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(o.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span></td>
-        <td data-label={t.order}><span className={drawnMore.who}><span>{what(o)}</span><small>{t[o.kind]}</small></span></td>
+        <td data-label={t.order}><span className={drawnMore.who}><span><K aria-hidden="true" width={18} height={18}/> {what(o)}</span><small>{t[o.kind]}</small></span></td>
         <td data-time="" data-label={t.ordered}>{o.at?showTime(o.at):"—"}</td>
-        <td data-label={t.progress}>{stateLabel(o.status,lang)}</td>
-        <td data-action=""><PatientTaskLink screen={SCREEN[o.kind]} patient={o.patientId} order={o.kind==="img"?undefined:o.id} className={"button-primary "+drawn.rowAction}
-         aria-label={t.open+": "+what(o)+", "+name(o.patientId)}><ClipboardList aria-hidden="true"/>{t.open}</PatientTaskLink></td>
+        <td data-label={t.progress}>{p.stopped?<StatePill tone="urg">{stepWord(o)}</StatePill>:<Steps steps={STEP_WORDS[o.kind][lang].map((label,i)=>({icon:STEP_ICONS[o.kind][i],label}))} reached={p.reached} word={stepWord(o)}/>}</td>
+        <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} onClick={()=>setChosen(o.key)}
+         aria-label={word+": "+what(o)+", "+name(o.patientId)}><Eye aria-hidden="true"/>{word}</button></td>
        </tr>;})}</tbody>
       </table></div>
      </>)}
-    </>}
+     {kinds.includes("rx")&&pharmacy!==null&&sent.some(id=>!(id in dispenses))&&<p className={drawnMore.none}>{fill(t.pharmacyPart,{a:sent.filter(id=>id in dispenses).length,n:sent.length})}</p>}
    </DrawnCard>
   </div>
-  <OtherScreens label={t.other} ids={ORDER_SCREENS} lang={lang}/>
+  <MoreScreens label={t.other} ids={ORDER_SCREENS} extras={inHead?[units]:[...extras,units]} lang={lang}/>
   {orders.length>0&&<DrawnCharts label={t.charts}>
-   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={[...(["rx","lab","img"] as Kind[]).filter(ready).map(k=>({key:k as string,label:t[k],value:orders.filter(o=>o.kind===k).length})),...(bloodReqs.phase==="ready"?[{key:"blood",label:t.blood,value:myBlood.length}]:[])]}/></DrawnChart>
+   <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRows label={t.byKind} rows={KINDS.filter(ready).map(k=>({key:k,label:t[k],value:orders.filter(o=>o.kind===k).length}))}/></DrawnChart>
    <DrawnChart icon={PieChart} title={t.howFar} data-chart="progress"><CountRows label={t.howFar} rows={progress}/></DrawnChart>
   </DrawnCharts>}
  </Dw2Page>;
 }
-/** Blood tab: first the doctor's own requests and how far each has got, with the blood bank's reason when it refused; then, as drawn, the hospital's blood units (blood-bank units read) with links into the gated blood-bank screens
- *  (M15-S03/S05/S06). The module gate stays off here: when M15 is not switched on, the read refuses and the tab says so;
- *  the links still open the gated screens, which answer honestly. No gate is enabled or invented. */
-function BloodTab({lang,phase,requests,name}:{lang:Lang;phase:ReadPhase;requests:MyBlood[];name:(id:string)=>string}){
+/** The hospital's blood units (blood-bank units read), opened from "Other … screens". The module gate stays with the blood bank: when it is off or the role
+ *  may not read them, the read refuses and this says so. */
+function BloodUnits({lang}:{lang:Lang}){
  const t=TEXT[lang];
  const [state,setState]=useState<{phase:"reading"|"ready"|"failed";rows:BloodUnit[]}>({phase:"reading",rows:[]});
  useEffect(()=>{let live=true;void bloodApi<BloodUnit[]>("GET","units",{query:{limit:200}}).then(r=>{if(!live)return;
   setState(r.ok&&Array.isArray(r.data)?{phase:"ready",rows:r.data}:{phase:"failed",rows:[]});});return()=>{live=false;};},[]);
  return <>
-  <h3>{t.reqTitle}</h3>
-  {phase==="reading"?<StateMessage kind="loading" message={t.reading}/>:phase==="denied"?<StateMessage kind="unavailable" message={fill(t.denied,{which:t.reqTitle})}/>:phase!=="ready"?<StateMessage kind="unavailable" message={t.reqFailed}/>
-   :requests.length===0?<p className={drawnMore.none}>{t.reqNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
-    <caption className="visually-hidden">{t.reqTitle}</caption>
-    <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={Droplet}/>{t.reqProduct}</th><th scope="col"><ThIcon icon={Clock}/>{t.ordered}</th>
-     <th scope="col"><ThIcon icon={ListTree}/>{t.progress}</th><th scope="col"><ThIcon icon={ClipboardList}/>{t.reqWhy}</th></tr></thead>
-    <tbody>{requests.map(b=><tr key={b.requestId}>
-     <td data-primary="" data-label={t.patient}>{name(b.patientRef.toLowerCase())}</td>
-     <td data-label={t.reqProduct}>{productWords(b.product,lang)} × {b.units}</td>
-     <td data-time="" data-label={t.ordered}>{b.createdAt?showTime(b.createdAt):"—"}</td>
-     <td data-label={t.progress}><span className={drawn.pill} data-tone={b.status==="REFUSED"?"urgent":"info"}>{stateLabel(b.status,lang)}</span></td>
-     <td data-label={t.reqWhy}>{b.refusalReason||"—"}</td>
-    </tr>)}</tbody>
-   </table></div>}
-  <h3>{t.unitsTitle}</h3>
   <p>{t.bloodLine}</p>
   <div className={drawnMore.none}>
-   <Link className="button-secondary" href={screenPath("M15-S03")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S03)</Link>{" "}
-   <Link className="button-secondary" href={screenPath("M15-S05")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S05)</Link>{" "}
-   <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{t.bloodGo} (M15-S06)</Link>
+   <Link className="button-secondary" href={screenPath("M15-S03")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Réservation du sang":"Blood reservation"}</Link>{" "}
+   <Link className="button-secondary" href={screenPath("M15-S05")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Délivrance du sang":"Blood issue"}</Link>{" "}
+   <Link className="button-secondary" href={screenPath("M15-S06")} prefetch={false}><Droplet aria-hidden="true"/>{lang==="fr"?"Suivi de transfusion":"Transfusion follow-up"}</Link>
   </div>
   {state.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
   {state.phase==="failed"&&<StateMessage kind="unavailable" message={t.bloodFailed}/>}
+  {state.rows.length>=200&&<p>{t.unitsCut}</p>}
   {state.phase==="ready"&&(state.rows.length===0?<p className={drawnMore.none}>{t.bloodNone}</p>:
    <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
-    <caption className="visually-hidden">{t.blood}</caption>
+    <caption className="visually-hidden">{t.unitsTitle}</caption>
     <thead><tr><th scope="col"><ThIcon icon={Droplet}/>{t.unit}</th><th scope="col"><ThIcon icon={ListTree}/>{t.group}</th>
      <th scope="col"><ThIcon icon={Clock}/>{t.stateCol}</th><th scope="col"><ThIcon icon={Clock}/>{t.expires}</th>
      <th scope="col"><ThIcon icon={MousePointerClick}/>{t.actionCol}</th></tr></thead>
-    <tbody>{state.rows.slice(0,50).map(u=><tr key={u.unitId}>
+    <tbody>{state.rows.map(u=><tr key={u.unitId}>
      <td data-primary="" data-label={t.unit}>{u.unitRef||u.unitId.slice(0,8)}<small>{u.productCode}</small></td>
      <td data-label={t.group}>{u.groupCode}</td>
      <td data-label={t.stateCol}>{stateLabel(u.state,lang)}</td>

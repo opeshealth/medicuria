@@ -11,7 +11,7 @@
  * delivered to the M37 inbox); the drawer shows when. "Remind" still sends an extra message at once (M37 compose).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
-import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,ClipboardList,Clock,Eye,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Plus,Send,User,X,Bell,ClipboardCheck} from "lucide-react";
+import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,Clock,Eye,FlaskConical,HeartPulse,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Phone,Pill as PillIcon,Plus,Send,Signature,User,X,Bell,ClipboardCheck} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../../kit";
@@ -33,6 +33,10 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const DONE=["PERFORMED","REVIEWED","CHECKED","VERIFIED"],CLOSED=[...DONE,"NOT_DONE","CANCELLED"];
 const urgentTask=(x:Task)=>["URGENT","STAT","ASAP"].includes(s(x.priority).toUpperCase());
 const isOpen=(x:Task)=>!CLOSED.includes(s(x.status).toUpperCase());
+/** The drawn icon of each kind of task (2-doctor.html tIcon), read from the task's kind and its words, in English or French. */
+const taskIcon=(x:Task)=>{const w=[x.categoryCode,x.categoryDisplay,x.description].map(s).join(" ");
+ return /result|review|r[ée]sultat|revoir/i.test(w)?FlaskConical:/\bsign\b|\bsigne[rz]\b|signature|summary|r[ée]sum[ée]|compte rendu/i.test(w)?Signature:/pressure|vital|temperature|tension|constante|temp[ée]rature/i.test(w)?HeartPulse
+  :/dose|medic|m[ée]dic|antimalarial|antipalud/i.test(w)?PillIcon:/\bcall|phone|appel|t[ée]l[ée]phon/i.test(w)?Phone:ListChecks;};
 type Tab="mine"|"missed"|"assigned"|"completed";
 const TEXT={
  en:{title:"Tasks",line:"What you must do, and what you asked others to do.",incident:"Report incident",newTask:"New task",tiles:"Tasks",forMe:"For me",urgent:"Urgent",missed:"Missed",
@@ -50,15 +54,15 @@ const TEXT={
   noRepeat:"Not connected yet: the task service has no repeating tasks.",noRemind:"Not connected yet: the task service has no reminder.",reminded:"Reminder sent",noComment:"Not connected yet: the task service keeps no comments.",
   noIncident:"Not connected yet: patient-safety incident reporting has no service.",created:"{n} created the task",assignedEv:"{n} gave it to {m}",accepted:"{n} accepted it",performed:"{n} did it",
   notDone:"{n} recorded it was not done",cancelledEv:"{n} cancelled it",escalated:"It was escalated",verified:"{n} checked it",someone:"Someone",you:"You",none:"No task in this list."},
- fr:{title:"Tâches",line:"Ce que vous devez faire, et ce que vous avez demandé aux autres.",incident:"Signaler un incident",newTask:"Nouvelle tâche",tiles:"Tâches",forMe:"Pour moi",urgent:"Urgentes",missed:"Manquées",
-  waitingFor:"J’attends",completed:"Terminées",tabs:"Listes de tâches",mine:"Qui me sont confiées",assigned:"Que j’ai confiées",doFirst:"Urgent — à faire d’abord",other:"Autres tâches",from:"De",givenTo:"Confiée à",
-  due:"Échéance",me:"Moi",late:"Manquée · {t} de retard",routine:"Routine",done:"Fait",details:"Détails",remind:"Relancer",wardLevel:"Tout le service",what:"vos tâches",whatMine:"les tâches que vous avez confiées",
-  charts:"Graphiques des tâches",byUrgency:"Tâches ouvertes par urgence",doneOpen:"Faites et ouvertes",open:"ouvertes",openWord:"Ouvertes",doneWord:"Faites",task:"Tâche",openRecord:"Ouvrir le dossier du patient",item:"Élément",
-  to:"À",instructions:"Consignes",noInstructions:"Aucune consigne écrite",lateLine:"Elle a {t} de retard. Faites-la maintenant, donnez la raison, ou signalez-la.",reportIncident:"Signaler comme incident",
-  record:"Noter ce que vous avez fait",result:"Résultat",note:"Note, ou raison si vous ne la faites pas",markDone:"Marquer comme faite",writeFirst:"Écrivez d’abord le résultat ou une note",comments:"Commentaires",noComments:"Pas encore de commentaire.",
-  add:"Ajouter",history:"Historique",pass:"Confier à quelqu’un d’autre",reassign:"Réattribuer",cancel:"Annuler la tâche",cancelReason:"Raison de l’annulation",choose:"Choisir",recorded:"Tâche terminée",
+ fr:{title:"Tâches",line:"Ce que vous devez faire et ce que vous avez demandé.",incident:"Signaler un incident",newTask:"Nouvelle tâche",tiles:"Tâches",forMe:"Pour moi",urgent:"Urgentes",missed:"Manquées",
+  waitingFor:"J’attends",completed:"Terminées",tabs:"Listes de tâches",mine:"Attribuées à moi",assigned:"Que j’ai confiées",doFirst:"Urgent — à faire d’abord",other:"Autres tâches",from:"De",givenTo:"Confiée à",
+  due:"Échéance",me:"Moi",late:"Manquée · {t} de retard",routine:"Normal",done:"Fait",details:"Détails",remind:"Rappeler",wardLevel:"Tout le service",what:"vos tâches",whatMine:"les tâches que vous avez confiées",
+  charts:"Graphiques des tâches",byUrgency:"Tâches ouvertes par urgence",doneOpen:"Faites et ouvertes",open:"ouvertes",openWord:"Ouvertes",doneWord:"Faites",task:"Tâche",openRecord:"Ouvrir le dossier patient",item:"Élément",
+  to:"À",instructions:"Instructions",noInstructions:"Aucune consigne écrite",lateLine:"Elle a {t} de retard. Faites-la maintenant, donnez la raison, ou signalez-la.",reportIncident:"Signaler comme incident",
+  record:"Noter ce que vous avez fait",result:"Résultat",note:"Note, ou raison si vous ne la faites pas",markDone:"Marquer comme faite",writeFirst:"Écrivez d’abord le résultat ou une note",comments:"Commentaires",noComments:"Aucun commentaire.",
+  add:"Ajouter",history:"Historique",pass:"Passer à quelqu’un d’autre",reassign:"Réattribuer",cancel:"Annuler la tâche",cancelReason:"Raison de l’annulation",choose:"Choisir",recorded:"Tâche terminée",
   passed:"Tâche confiée à {n}",cancelled:"Tâche annulée",refused:"Non enregistré : ",saving:"Enregistrement…",remindNow:"Relancer maintenant",stopRepeat:"Arrêter la répétition",stopDone:"Répétition arrêtée.",repeatBad:"Choisissez la fréquence et le nombre de fois (2 à 366).",repeatNote:"À chaque fois qu’elle est faite, la prochaine occurrence est créée.",what2:"Ce qu’il faut faire",
-  patientOpt:"Patient (facultatif)",noPatient:"Aucun patient",giveTo:"La confier à",howOften:"Fréquence",firstTime:"Première fois (heure)",times:"Nombre de fois",priority:"Priorité",assign:"Confier",
+  patientOpt:"Patient (facultatif)",noPatient:"Aucun patient",giveTo:"La confier à",howOften:"Fréquence",firstTime:"Première heure",times:"Nombre de fois",priority:"Priorité",assign:"Attribuer",
   once:"Une fois",daily:"Tous les jours",weekly:"Toutes les semaines",noTaskService:"Pas encore relié : le service des tâches reçoit une nouvelle tâche du chef de service, avec un service et un type de tâche ; une tâche d’un médecin à un collègue n’a pas de service.",
   remindSent:"Rappel envoyé à {n}.",remindFailed:"Le rappel n’a pas pu être envoyé. Réessayez.",scopePatient:"Pour un patient",scopeWard:"Tout le service",dueAt:"Échéance",category:"Type de tâche",
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",needFull:"Écrivez quoi faire, choisissez qui le fait, un type de tâche et l’échéance.",taskGiven:"Tâche confiée à {n}.",refused2:"Non enregistré : ",
@@ -110,7 +114,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
    say(r.ok?fill(t.remindSent,{n:name(x.assignedTo)??"—"}):t.remindFailed);}catch{say(t.remindFailed);}};
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
   return <div key={id+(side?"g":"m")} className={cx.item}>
-   <span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={ClipboardList}/></span>
+   <span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={taskIcon(x)}/></span>
    <span className={cx.itemMain}><b>{s(x.description)||s(x.categoryDisplay)||"—"}</b><small>{UUID.test(pid)?patientLabel(who[pid]?{...who[pid],age:null}:undefined,lang):t.wardLevel}</small></span>
    <span className={cx.itemFrom}><small>{side?t.givenTo:t.from}</small><span className={cx.f}><b>{side?name(x.assignedTo)??"—":x.assignedBy?name(x.assignedBy)??"—":"—"}</b></span></span>
    <span className={cx.itemDue}><small>{t.due}</small><b><Ic icon={Clock}/> {s(x.dueAt)?showTime(s(x.dueAt)):"—"}</b></span>
@@ -193,7 +197,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   switch(s(e.type).toUpperCase()){case "CREATED":return fill(t.created,{n});case "ASSIGNED":return fill(t.assignedEv,{n,m});case "ACCEPTED":return fill(t.accepted,{n});
    case "PERFORMED":return fill(t.performed,{n});case "NOT_DONE":return fill(t.notDone,{n});case "CANCELLED":return fill(t.cancelledEv,{n});case "VERIFIED":return fill(t.verified,{n});case "ESCALATED":return t.escalated;default:return s(e.type);}};
  return <Drawer title={t.task} onClose={onClose} lang={lang}>
-  <div className={cx.who}><span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={ClipboardList}/></span>
+  <div className={cx.who}><span className={cx.ico} data-tone={urgent?"urg":undefined} aria-hidden="true"><Ic icon={taskIcon(task)}/></span>
    <span><b className={cx.n}>{s(task.description)||s(task.categoryDisplay)||"—"}</b>
     <span className={cx.rowActs}>{urgent?<Pill tone="urg" icon={AlertTriangle}>{priorityLabel(s(task.priority).toUpperCase(),lang)}</Pill>:<Pill tone="rou">{t.routine}</Pill>}
      <Pill tone={open?"warn":"ok"}>{open?t.openWord:t.done}</Pill>{late!==null&&<Pill tone="urg">{fill(t.late,{t:lateBy(late,lang)})}</Pill>}</span></span></div>
@@ -235,12 +239,12 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
 /** "New task", as drawn, wired to the nursing task service's directed-task commands (the same path the inpatient drawer uses):
  *  a patient task (patient + visit) or a whole-ward task, an ACTIVE governed task kind, one command id per intent. Repeating
  *  tasks ("How often / First time / Number of times") have no service field: drawn, disabled, with the reason. */
-export function NewTask({lang,people,prefill,onClose,onDone}:{lang:Lang;people:{ref:string;name:string}[];prefill?:{assignee?:string;patient?:string;encounter?:string};onClose:()=>void;onDone:(m:string)=>void}){
+export function NewTask({lang,people,prefill,onClose,onDone}:{lang:Lang;people:{ref:string;name:string}[];prefill?:{assignee?:string;patient?:string;encounter?:string;what?:string;urgent?:boolean};onClose:()=>void;onDone:(m:string)=>void}){
  const t=TEXT[lang];
  const facility=useFacilityProfile();
  const [scope,setScope]=useState<"patient"|"ward">(prefill?.patient?"patient":"ward");
  const [patient,setPatient]=useState(prefill?.patient??""),[encounter,setEncounter]=useState(prefill?.encounter??""),[ward,setWard]=useState("");
- const [what,setWhat]=useState(""),[ins,setIns]=useState(""),[to,setTo]=useState(prefill?.assignee??""),[due,setDue]=useState(""),[pri,setPri]=useState("ROUTINE");
+ const [what,setWhat]=useState((prefill?.what??"").slice(0,500)),[ins,setIns]=useState(""),[to,setTo]=useState(prefill?.assignee??""),[due,setDue]=useState(""),[pri,setPri]=useState(prefill?.urgent?"URGENT":"ROUTINE");
   const [often,setOften]=useState("ONCE"),[firstHour,setFirstHour]=useState("08"),[times,setTimes]=useState("3");
  const [policies,setPolicies]=useState<{rows:Record<string,unknown>[];failed:boolean}|null>(null),[policy,setPolicy]=useState("");
  const [busy,setBusy]=useState(false),[error,setError]=useState("");

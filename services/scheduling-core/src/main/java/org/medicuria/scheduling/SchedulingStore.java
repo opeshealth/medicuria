@@ -29,10 +29,13 @@ public class SchedulingStore {
  public record ResourceNames(long expectedVersion,String nameEn,String nameFr){}
  public record Slot(UUID resourceId,Instant startsAt,Instant endsAt){}
  /** reason (V563) is optional free text told to reception (not a diagnosis); returned only to m02:read_patient holders. */
- public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason){
+ public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason,String visitType){
+  public Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason){this(patientRef,proofId,slotId,additionalSlotIds,proxyRef,reason,null);}
   public Booking(UUID patientRef,UUID proofId,UUID slotId){this(patientRef,proofId,slotId,null,null,null);}
   public Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef){this(patientRef,proofId,slotId,additionalSlotIds,proxyRef,null);}
  }
+ /** What a visit is for (V568), as drawn for the doctor. Optional: an appointment without one is shown as "Not recorded". */
+ static final Set<String> VISIT_TYPES=Set.of("CONSULTATION","FOLLOW_UP","RESULTS_REVIEW","PROCEDURE");
  /** Trims optional free text; blank becomes null; outside [min,max] characters is refused with the given code (the database checks the same bounds). */
  static String optionalText(String v,int min,int max,String code){
   if(v==null)return null;
@@ -249,7 +252,7 @@ public class SchedulingStore {
    a.cell(),a.facility(),resource.get("id"),slot.get("starts_at"),slot.get("ends_at"),qualification,qualification);
   if(covering.isEmpty())throw new Denied("roster_unavailable");
  }
- private static final Set<String> RESTRICTED=Set.of("patient_ref","reason","proof_id","creator_id","last_actor","created_by","updated_by");
+ private static final Set<String> RESTRICTED=Set.of("patient_ref","reason","visit_type","consultation_started_by","proof_id","creator_id","last_actor","created_by","updated_by");
  /** Minimum-necessary projection: patient linkage and staff identifiers are returned only to holders of m02:read_patient. */
  private static Map<String,Object> project(Actor a,Map<String,Object> row){
   if(a.grants().contains("m02:read_patient"))return row;
@@ -408,7 +411,7 @@ public class SchedulingStore {
  public Map<String,Object> appointment(Actor a,UUID id){
   a.require("m02:read");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,p.reason,s.starts_at,s.ends_at,r.id AS resource_id,"+RESOURCE_NAMES+",r.resource_type,r.location,"+REMINDER_STATE+" "+
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,p.reason,p.visit_type,p.consultation_started_at,s.starts_at,s.ends_at,r.id AS resource_id,"+RESOURCE_NAMES+",r.resource_type,r.location,"+REMINDER_STATE+" "+
     "FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
     "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
     "WHERE p.cell_id=? AND p.facility_id=? AND p.id=?",a.cell(),a.facility(),id);
@@ -423,7 +426,10 @@ public class SchedulingStore {
    putNames(out,m);
    // Where / Reason / Reminders for the reception panel; reason is patient-told text, so only with m02:read_patient.
    out.put("location",m.get("location")==null?null:str(m.get("location")));
-   if(a.grants().contains("m02:read_patient"))out.put("reason",m.get("reason")==null?null:str(m.get("reason")));
+   if(a.grants().contains("m02:read_patient")){
+    out.put("reason",m.get("reason")==null?null:str(m.get("reason")));out.put("visitType",m.get("visit_type"));
+   }
+   out.put("consultationStartedAt",instant(m.get("consultation_started_at")));
    out.put("reminderState",str(m.get("reminderState")));
    var closed=jdbc.queryForList("SELECT reason_code FROM medicuria_schedule.appointment_closure_reasons WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id);
    if(!closed.isEmpty())out.put("closureReasonCode",str(closed.get(0).get("reason_code")));
@@ -467,7 +473,7 @@ public class SchedulingStore {
    String join=" FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
     "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<?";
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.reason,s.starts_at,s.ends_at,"+RESOURCE_NAMES+",r.resource_type"+join+" ORDER BY s.starts_at,p.id LIMIT ?",
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.reason,p.visit_type,p.consultation_started_at,s.starts_at,s.ends_at,"+RESOURCE_NAMES+",r.resource_type"+join+" ORDER BY s.starts_at,p.id LIMIT ?",
     a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),limit+1);
    List<Map<String,Object>> items=new ArrayList<>();
    for(var m:rows.subList(0,Math.min(limit,rows.size()))){
@@ -477,7 +483,8 @@ public class SchedulingStore {
     out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
     out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));putNames(out,m);
     // What the patient told reception: only to a caller who may read patients, as on the other appointment reads.
-    if(patient)out.put("reason",m.get("reason"));
+    if(patient){out.put("reason",m.get("reason"));out.put("visitType",m.get("visit_type"));}
+    out.put("consultationStartedAt",instant(m.get("consultation_started_at")));
     items.add(out);
    }
    Map<String,Object> counts=new TreeMap<>();long total=0;
@@ -502,6 +509,81 @@ public class SchedulingStore {
    out.put("bookedByService",byService);
    out.put("bookedByServiceNames",serviceNames);
    out.put("bookedByServiceLimited",false);
+   return out;
+  });
+ }
+
+ private static String instant(Object at){return at==null?null:((Timestamp)at).toInstant().toString();}
+ /** Most appointments, and most free slots, one diary answers. Past it the reply says truncated: a list is never cut without saying so. */
+ private static final int DIARY_ROWS=1000;
+ /**
+  * The doctor's clinic diary (read only): the appointments and the free slots of a window of at most 8 days, earliest first.
+  * Whose diary: the resource asked for; else every active resource the caller staffs (staff-resource map, or an unrevoked roster shift in
+  * the window). A caller linked to none gets the whole facility's appointments with scope FACILITY and no free slots, so that the page can
+  * ask for a clinic. Free means what availability() means: open, still to come, not booked, not held, and covered by a shift when required.
+  * viewerMay names the appointment commands this caller's own permissions allow; every command checks again.
+  */
+ public Map<String,Object> diary(Actor a,Instant from,Instant to,UUID resourceId){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).compareTo(Duration.ofDays(8))>0)throw new Denied("invalid_window");
+  boolean patient=a.grants().contains("m02:read_patient");
+  Timestamp f=Timestamp.from(from),t=Timestamp.from(to);
+  return scoped(a,()->{
+   String pick="SELECT r.id,"+RESOURCE_NAMES+",r.resource_type,r.location FROM medicuria_schedule.resources r WHERE r.cell_id=? AND r.facility_id=? AND r.status='ACTIVE' AND ";
+   List<Map<String,Object>> clinics=resourceId!=null
+    ?jdbc.queryForList(pick+"r.id=?",a.cell(),a.facility(),resourceId)
+    :jdbc.queryForList(pick+"(EXISTS(SELECT 1 FROM medicuria_schedule.staff_resource_map m WHERE m.cell_id=r.cell_id AND m.facility_id=r.facility_id AND m.resource_id=r.id AND m.staff_ref=? AND m.active) "+
+      "OR EXISTS(SELECT 1 FROM medicuria_schedule.roster_shifts x WHERE x.cell_id=r.cell_id AND x.facility_id=r.facility_id AND x.resource_id=r.id AND x.staff_ref=? AND x.revoked_at IS NULL "+
+      "AND x.starts_at<? AND x.ends_at>?)) ORDER BY r.resource_code",a.cell(),a.facility(),a.id(),a.id(),t,f);
+   if(resourceId!=null&&clinics.isEmpty())throw new Denied("not_found");
+   String ids=clinics.isEmpty()?null:"{"+String.join(",",clinics.stream().map(c->str(c.get("id"))).toList())+"}";
+   var rows=jdbc.queryForList("SELECT ap.id,ap.status,ap.version,ap.patient_ref,ap.reason,ap.visit_type,ap.consultation_started_at,p.id AS slot_id,p.starts_at,p.ends_at,p.resource_id,"+
+    RESOURCE_NAMES+",r.location,"+SLOT_PRACTITIONER+" FROM medicuria_schedule.slots p"+RESOURCE_JOIN+
+    " JOIN medicuria_schedule.appointments ap ON ap.cell_id=p.cell_id AND ap.facility_id=p.facility_id AND ap.slot_id=p.id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.starts_at>=? AND p.starts_at<? AND (?::uuid[] IS NULL OR p.resource_id=ANY(?::uuid[])) ORDER BY p.starts_at,ap.id LIMIT ?",
+    a.cell(),a.facility(),f,t,ids,ids,DIARY_ROWS+1);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var m:rows.subList(0,Math.min(DIARY_ROWS,rows.size()))){
+    Map<String,Object> one=new LinkedHashMap<>();
+    one.put("appointmentId",str(m.get("id")));one.put("status",str(m.get("status")));one.put("version",((Number)m.get("version")).longValue());
+    one.put("slotId",str(m.get("slot_id")));one.put("startsAt",instant(m.get("starts_at")));one.put("endsAt",instant(m.get("ends_at")));
+    one.put("consultationStartedAt",instant(m.get("consultation_started_at")));
+    one.put("resourceId",str(m.get("resource_id")));one.put("resourceCode",str(m.get("resource_code")));putNames(one,m);one.put("location",m.get("location"));
+    // The same minimum-necessary rule as the other reads: who the patient is, why they come and who sees them only with m02:read_patient.
+    if(patient){
+     one.put("patientRef",str(m.get("patient_ref")));one.put("reason",m.get("reason"));one.put("visitType",m.get("visit_type"));
+     one.put("practitionerId",m.get("practitionerId")==null?null:str(m.get("practitionerId")));
+    }
+    items.add(one);
+   }
+   List<Map<String,Object>> open=new ArrayList<>();
+   if(ids!=null)open.addAll(jdbc.queryForList("SELECT p.id,p.starts_at,p.ends_at,p.resource_id FROM medicuria_schedule.slots p"+RESOURCE_JOIN+
+    " WHERE p.cell_id=? AND p.facility_id=? AND p.resource_id=ANY(?::uuid[]) AND p.status='OPEN' AND p.starts_at>clock_timestamp() AND p.starts_at>=? AND p.starts_at<? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_schedule.appointments x WHERE x.cell_id=p.cell_id AND x.facility_id=p.facility_id AND x.slot_id=p.id AND x.status IN('REQUESTED','CONFIRMED','ARRIVED')) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_schedule.appointment_extra_slots x WHERE x.cell_id=p.cell_id AND x.facility_id=p.facility_id AND x.slot_id=p.id AND x.released_at IS NULL) "+
+    "AND (NOT r.roster_required OR EXISTS(SELECT 1 FROM medicuria_schedule.roster_shifts x WHERE x.cell_id=p.cell_id AND x.facility_id=p.facility_id AND x.resource_id=p.resource_id AND x.revoked_at IS NULL "+
+    "AND x.starts_at<=p.starts_at AND x.ends_at>=p.ends_at AND (r.required_qualification IS NULL OR r.required_qualification=ANY(x.qualifications)))) "+
+    "ORDER BY p.starts_at,p.id LIMIT ?",a.cell(),a.facility(),ids,f,t,DIARY_ROWS+1));
+   List<Map<String,Object>> free=new ArrayList<>();
+   for(var m:open.subList(0,Math.min(DIARY_ROWS,open.size()))){
+    Map<String,Object> one=new LinkedHashMap<>();
+    one.put("slotId",str(m.get("id")));one.put("startsAt",instant(m.get("starts_at")));one.put("endsAt",instant(m.get("ends_at")));one.put("resourceId",str(m.get("resource_id")));
+    free.add(one);
+   }
+   List<Map<String,Object>> named=new ArrayList<>();
+   for(var c:clinics){
+    Map<String,Object> one=new LinkedHashMap<>();
+    one.put("resourceId",str(c.get("id")));one.put("resourceCode",str(c.get("resource_code")));one.put("resourceType",str(c.get("resource_type")));putNames(one,c);one.put("location",c.get("location"));
+    named.add(one);
+   }
+   List<String> may=new ArrayList<>();
+   for(var c:List.of(Map.entry("m02:book","book"),Map.entry("m02:confirm","confirm"),Map.entry("m02:arrive","arrive"),Map.entry("m02:no_show","no-show"),
+     Map.entry("m02:cancel","cancel"),Map.entry("m02:fulfil","start")))if(a.grants().contains(c.getKey()))may.add(c.getValue());
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("from",from.toString());out.put("to",to.toString());
+   out.put("scope",resourceId!=null?"RESOURCE":clinics.isEmpty()?"FACILITY":"OWN");
+   out.put("resources",named);out.put("items",items);out.put("free",free);
+   out.put("truncated",rows.size()>DIARY_ROWS||open.size()>DIARY_ROWS);out.put("viewerMay",may);
    return out;
   });
  }
@@ -636,9 +718,10 @@ public class SchedulingStore {
    }
    UUID uuid=UUID.randomUUID();
    String reason=optionalText(req.reason(),2,500,"invalid_booking");
+   if(req.visitType()!=null&&!VISIT_TYPES.contains(req.visitType()))throw new Denied("invalid_booking");
    jdbc.update("INSERT INTO medicuria_schedule.appointments(id,cell_id,facility_id,patient_ref,proof_id,"+
-    "slot_id,creator_id,last_actor,reason) VALUES(?,?,?,?,?,?,?,?,?)",
-    uuid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.slotId(),a.id(),a.id(),reason);
+    "slot_id,creator_id,last_actor,reason,visit_type) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    uuid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.slotId(),a.id(),a.id(),reason,req.visitType());
    for(UUID e:extra)jdbc.update("INSERT INTO medicuria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id,held_by) VALUES(?,?,?,?,?)",
     a.cell(),a.facility(),uuid,e,a.id());
    audit(a,key,"appointment",uuid,"REQUEST",1);
@@ -690,6 +773,23 @@ public class SchedulingStore {
      a.cell(),a.facility(),id);
    audit(a,key,"appointment",id,next,request.expectedVersion()+1,request.reasonCode());
    return result(200,id,next,request.expectedVersion()+1);
+  });
+ }
+ /**
+  * The drawn step "With doctor" (V568): the consultation of an arrived patient begins. The appointment stays ARRIVED; the time and the
+  * person are stamped once. Needs m02:fulfil, the permission of whoever completes the visit, and a proof that still holds (V013).
+  */
+ public Reply startConsultation(Actor a,UUID key,UUID id,Version req){
+  a.require("m02:fulfil");
+  if(req==null)throw new Denied("invalid_version");
+  return command(a,key,"CONSULTATION_START",List.of(id,req),()->{
+   var appt=row(a,"appointments",id);v(appt,req.expectedVersion());
+   if(!"ARRIVED".equals(appt.get("status"))||appt.get("consultation_started_at")!=null)throw new Denied("invalid_transition");
+   patient(a,(UUID)appt.get("proof_id"),(UUID)appt.get("patient_ref"));
+   jdbc.update("UPDATE medicuria_schedule.appointments SET consultation_started_at=clock_timestamp(),consultation_started_by=?,version=version+1,"+
+    "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",a.id(),a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"appointment",id,"CONSULTATION_STARTED",req.expectedVersion()+1);
+   return result(200,id,"ARRIVED",req.expectedVersion()+1);
   });
  }
  private record HoldMove(UUID previous,UUID replacement){}
@@ -798,15 +898,25 @@ public class SchedulingStore {
    patient(a,(UUID)w.get("proof_id"),(UUID)w.get("patient_ref"));
    checkSlot(a,(UUID)w.get("offered_slot_id"));
    UUID appt=UUID.randomUUID();
+   // The follow-up a doctor asked for with this entry (V569): its reason goes with the appointment, and it is linked below.
+   var asked=jdbc.queryForList("SELECT id,version,reason FROM medicuria_schedule.follow_ups WHERE cell_id=? AND facility_id=? AND waitlist_id=? AND status='OPEN' AND appointment_id IS NULL FOR UPDATE",
+    a.cell(),a.facility(),id);
    jdbc.update("INSERT INTO medicuria_schedule.appointments(id,cell_id,facility_id,patient_ref,proof_id,"+
-    "slot_id,creator_id,last_actor) VALUES(?,?,?,?,?,?,?,?)",
+    "slot_id,creator_id,last_actor,reason,visit_type) VALUES(?,?,?,?,?,?,?,?,?,?)",
     appt,a.cell(),a.facility(),w.get("patient_ref"),w.get("proof_id"),
-    w.get("offered_slot_id"),a.id(),a.id());
+    w.get("offered_slot_id"),a.id(),a.id(),asked.isEmpty()?null:asked.get(0).get("reason"),asked.isEmpty()?null:"FOLLOW_UP");
    jdbc.update("UPDATE medicuria_schedule.waitlist SET status='BOOKED',appointment_id=?,"+
     "updated_by=?,version=version+1,updated_at=clock_timestamp() "+
     "WHERE cell_id=? AND facility_id=? AND id=?",appt,a.id(),a.cell(),a.facility(),id);
    audit(a,key,"appointment",appt,"REQUEST",1);
    audit(a,key,"waitlist",id,"BOOKED",request.expectedVersion()+1);
+   // The doctor then reads "Booked", and later "Came" or "Did not come", from the appointment itself.
+   if(!asked.isEmpty()){
+    UUID follow=(UUID)asked.get(0).get("id");long next=((Number)asked.get(0).get("version")).longValue()+1;
+    jdbc.update("UPDATE medicuria_schedule.follow_ups SET appointment_id=?,version=?,last_actor=? WHERE cell_id=? AND facility_id=? AND id=?",
+     appt,next,a.id(),a.cell(),a.facility(),follow);
+    audit(a,key,"follow_up",follow,"link",next);
+   }
    return result(200,id,"BOOKED",request.expectedVersion()+1);
   });
  }

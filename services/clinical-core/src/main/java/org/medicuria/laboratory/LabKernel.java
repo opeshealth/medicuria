@@ -63,12 +63,14 @@ public final class LabKernel {
     if (m.contains("lab_config_one_active") || m.contains("lab_config_one_proposed")) return "proposal_pending";
     if (m.contains("lab_result_verifications_tenant_id_facility_id_result_id_key")) return "already_decided";
     if (m.contains("lab_reports_tenant_id_facility_id_amends_report_id_key") || m.contains("report_version_key")) return "report_already_exists";
-    if (m.contains("source_message_id")) return "source_message_conflict";
+    if (m.contains("source_message_id") || m.contains("lab_analyser_messages_one_per_source_message")) return "source_message_conflict";
+    if (m.contains("lab_config_retirements_one_open")) return "proposal_pending";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified", "acceptance_required", "phone_ack_off", "supervisor_required", "retirement_proposal_required"))
      if (m.contains(code)) return code;
-    if (m.contains("separation of duties")) return "separation_of_duties";
+    if (m.contains("separation of duties") || m.contains("lab_analyser_messages_two_people")) return "separation_of_duties";
+    if (m.contains("lab_config_retirements_two_people")) return "self_review_refused";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("(H05)")) return "critical_notification_missing";
     // lab_result_verifications_guard: this decision read ENTERED, then a rival decision committed before its INSERT reached the trigger
@@ -156,6 +158,8 @@ public final class LabKernel {
   */
  public static final String FACILITY = "lab:facility";
  static boolean facilityWide(TrustedAccessContext a) { return a.capabilities().contains(FACILITY); }
+ /** The laboratory supervisor of the drawing: whoever may propose or approve the laboratory's catalogue and settings. */
+ static boolean supervisor(TrustedAccessContext a) { return a.capabilities().contains("lab:config_propose") || a.capabilities().contains("lab:config_review"); }
  static boolean inScope(TrustedAccessContext a, UUID patient) { return facilityWide(a) || a.permittedPatientIds().contains(patient); }
  static void requireScope(TrustedAccessContext a, UUID patient) { if (!inScope(a, patient)) throw new Refused("not_found"); }
 

@@ -599,6 +599,10 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (hand-off review by reading; nothing compiled or tested): the new permission triage:confirm_outcome lets a person record OUTCOME_CONFIRMED only, never assess or treat; the demo medical director gets it with triage:read. The web proxy passes party, sealNumber, dueMinutes and the observation review setting. The waiting-room display also shows laboratory calls."
+    },
+    {
+      "date": "2026-12-21",
+      "note": "Engineering only (nothing compiled or tested): the doctor's My work. New reads GET consultation-queue/my-stages (own patients waiting for results, own consultations finished today) and GET/POST consultation-queue/home-settings (V1171, R1171), contract medicuria-m03-doctor-home-v1.json; queue rows carry recordNumber (contract 1.6.0). The home fills the tabs Awaiting investigations, Results ready and Completed, counts today's orders and shows the record number. The All workflows link is a setting, off by default. Facility queue and doctor's queue ask the consent service for several patients at once and use fewer database trips; every check per patient is unchanged. Speed not measured."
     }
   ]
 }

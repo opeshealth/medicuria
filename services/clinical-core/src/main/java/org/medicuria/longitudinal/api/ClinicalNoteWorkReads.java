@@ -7,5 +7,5 @@ package org.medicuria.longitudinal.api;
 public final class ClinicalNoteWorkReads {
  private ClinicalNoteWorkReads(){}
  public static final String CONSULTATIONS_SIGNED="SELECT count(*) FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND signer_id=? AND signed_at>=? AND signed_at<?";
- public static final String TOP_DIAGNOSES="SELECT code_system,code,count(*) FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND recorded_by=? AND recorded_at>=? AND recorded_at<? AND status<>'ENTERED_IN_ERROR' GROUP BY 1,2 ORDER BY 3 DESC,2 LIMIT 5";
+ public static final String TOP_DIAGNOSES="SELECT code_system,code,count(*),max(display) FROM encounter_diagnoses WHERE tenant_id=? AND facility_id=? AND recorded_by=? AND recorded_at>=? AND recorded_at<? AND status<>'ENTERED_IN_ERROR' GROUP BY 1,2 ORDER BY 3 DESC,2 LIMIT 5";
 }

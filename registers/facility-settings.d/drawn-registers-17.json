@@ -114,5 +114,23 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "Owner rule: extra gates default to off and never block an ambulance dispatch by default. A hospital may switch it on (two-person change); while on, a dispatch needs the vehicle check reference, stamped on the step and enforced by the database (V1270)."
+ },
+ {
+  "key": "referral_letter_on_each_row",
+  "module": "M16",
+  "labelEn": "Print letter on each row of the doctor's referral lists",
+  "labelFr": "Imprimer la lettre depuis chaque ligne des listes de références du médecin",
+  "type": "BOOLEAN",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_letter_on_each_row, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "The approved doctor drawing prints the letter from the open referral, so the default is off; a hospital that prints many letters may show the button on each row. Changed as a two-person proposal (V563)."
  }
 ]

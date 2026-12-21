@@ -17,7 +17,7 @@
  * discharge is authorised.
  */
 import {useEffect,useRef,useState} from "react";
-import {BedDouble,Check,ClipboardPlus,LogOut,Send,ShieldCheck,X} from "lucide-react";
+import {BedDouble,Check,ClipboardPlus,LogOut,Send,X} from "lucide-react";
 import {confirmAccessible} from "../../kit";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
@@ -44,7 +44,7 @@ const TEXT={
   pendingTransfer:"Transfer requested, waiting for acceptance by a different person.",acceptedTransfer:"Transfer accepted, waiting to be recorded.",
   noAdmission:"No admission is requested for this visit.",noTransfer:"No transfer is requested for this visit.",confirmApprove:"Approve this admission? You must not be the person who requested it.",
   confirmAccept:"Accept this transfer?",confirmCancel:"Cancel this transfer request?",confirmRecord:"Record that the patient has moved?",confirmAuthorise:"Authorise this discharge? Authorising ends the visit."},
- fr:{admissionTitle:"Évaluation d’admission",transferTitle:"Coordination des transferts",planningTitle:"Préparation de la sortie",authorTitle:"Autorisation de sortie",
+ fr:{admissionTitle:"Évaluation à l’admission",transferTitle:"Coordination du transfert",planningTitle:"Planification de sortie",authorTitle:"Autorisation de sortie",
   patient:"Patient",encounter:"Visite",choosePatient:"Choisissez d’abord un patient.",reason:"Motif d’admission *",breathing:"Respiration /min",oxygen:"Oxygène %",temperature:"Température °C",consented:"Le patient ou la famille a consenti à l’admission",needConsent:"Cochez que le patient ou la famille a consenti à l’admission.",condNow:"État actuel et soins pendant le déplacement *",ward:"Service",condition:"État à l’admission",stable:"Stable",unstable:"Instable",plan:"Plan",
   admit:"Admettre",approve:"Approuver l’admission",proposeBed:"Proposer le lit",bed:"Lit",chooseBed:"Choisissez un lit libre dans ce service.",
   from:"De",to:"Vers",transferReason:"Motif du transfert *",escort:"Escorte nécessaire",escortNo:"Non",escortYes:"Oui",transferWhy:"Non connecté : le service des transferts ne garde que le service de destination ; le motif, l’état et les soins pendant le déplacement, et une escorte ne peuvent pas être envoyés avec la demande.",

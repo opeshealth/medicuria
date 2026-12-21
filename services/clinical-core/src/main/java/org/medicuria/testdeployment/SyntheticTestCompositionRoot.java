@@ -238,6 +238,11 @@ public final class SyntheticTestCompositionRoot {
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // As in production: laboratory days are hospital days, and its lists carry age and sex.
+  laboratory.inZone(facilityZone::of).withPatientFacts((a,ids,at)->{
+   var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
+   patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
+   return out;});
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"), same handler as production.
   var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.forActor(a).open()),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);

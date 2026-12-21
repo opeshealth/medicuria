@@ -44,6 +44,13 @@ export function urgentItems(data:Data):Urgent[];
 export function criticalResults(data:Data):Result[];
 export function attentionItems(data:Data):Urgent[];
 export function queueCounts(rows:QueueTicket[]|undefined):{waiting:number;inConsultation:number};
+/** The stages after the consultation has started (consultation-queue/my-stages). `partial`: the read was cut or imaging may not be read, so patients may be missing. */
+export type Stages={investigations:{patientId:string;encounterId:string|null;orders:{id:string;name:string|null;at:string|null}[]}[];completed:{entryId:string;patientId:string;encounterId:string|null;endedAt:string|null}[];hidden:number;partial:boolean};
+export type Expected={itemId:string;orderId:string;patientId:string;encounterId:string|null;name:string|null};
+export type AwaitingPatient={patientId:string;encounterId:string|null;names:string[];since:string|null};
+export function parseStages(body:unknown):Stages|null;
+export function parseExpected(body:unknown):Expected[]|null;
+export function awaitingPatients(stages:Stages["investigations"]|null|undefined,expected:Expected[]|null|undefined):AwaitingPatient[];
 export const URGENT_LEVELS:readonly string[];
 export type Acuity="urgent"|"routine"|"unset";
 export function queueAcuity(entry:{emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}|null|undefined):Acuity;

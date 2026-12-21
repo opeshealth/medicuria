@@ -86,7 +86,7 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
 export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
  const svcScope=scope==="mine"?"mine":"unit";
- const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope);
+ const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope+"&limit=100");
  if(!r.ok)return {rows:null,failed:true,status:r.status};
  const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
  if(!items)return {rows:null,failed:true};

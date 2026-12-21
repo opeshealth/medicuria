@@ -143,8 +143,10 @@ public final class LabSendoutService {
    if (row == null) throw new Refused("not_found");
    if (!from.contains((String) row[0])) throw new Refused("sendout_state");
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now);
+   // Attaching an outside result to the record is a validation: lab.resultReleaseRoles applies to it as well (V1178).
+   boolean asSupervisor = "REVIEWED".equals(kind) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
+   exec(c, "INSERT INTO lab_sendout_events (tenant_id,facility_id,event_id,command_id,sendout_id,event_kind,courier_name,transport_temperature,container_count,result_text,their_report_no,report_matches,note,performed_by,performed_at,as_supervisor,report_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), id, command, sendoutId, kind, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], a.actorId(), now, asSupervisor, fields.length > 7 ? fields[7] : null);
    exec(c, "UPDATE lab_sendouts SET status=?, version=version+1 WHERE sendout_id=?", to, sendoutId);
    k.outbox(c, a, "lab_sendout", sendoutId, (Integer) row[1] + 1L, eventType, command, Map.of("sendoutId", sendoutId.toString(), "eventId", id.toString()));
    // A reviewed outside result is part of the order (LabOrderService.orderDetail, outsideResults); the ordering doctor is told of it.
@@ -167,10 +169,14 @@ public final class LabSendoutService {
  }
 
  public Result recordResult(TrustedAccessContext a, UUID command, UUID sendoutId, String result, String theirReportNo, Instant now) {
+  return recordResult(a, command, sendoutId, result, theirReportNo, null, now);
+ }
+ /** {@code reportDocument}: the id of the scan of their report in the hospital's document store (V1178), null when none was attached. The file never passes here. */
+ public Result recordResult(TrustedAccessContext a, UUID command, UUID sendoutId, String result, String theirReportNo, UUID reportDocument, Instant now) {
   String res = text(result, 2000), no = optText(theirReportNo, 80);
-  String d = digest("lab.sendout.result", sendoutId.toString(), res, String.valueOf(no));
+  String d = digest("lab.sendout.result", sendoutId.toString(), res, String.valueOf(no) + (reportDocument == null ? "" : "|" + reportDocument));
   return step(a, command, sendoutId, "lab:result_enter", "lab.sendout.result", "RESULT_RECEIVED", Set.of("SENT"), "RESULT_RECEIVED", "lab.sendout.result_received",
-   new Object[]{null, null, null, res, no, null, null}, d, now);
+   new Object[]{null, null, null, res, no, null, null, reportDocument}, d, now);
  }
 
  public Result review(TrustedAccessContext a, UUID command, UUID sendoutId, boolean matches, String comment, Instant now) {
@@ -197,9 +203,9 @@ public final class LabSendoutService {
     "FROM lab_sendouts s JOIN lab_outside_laboratories l ON l.outside_lab_id = s.outside_lab_id ORDER BY s.requested_at DESC, s.sendout_no DESC LIMIT 300",
     LabRows.map("sendoutId", "sendoutNo", "orderId", "patientId", "testText", "outsideLabId", "outsideLabName", "reasonCode", "resultDueOn", "quotedPrice", "status", "requestedBy", "requestedAt"));
    for (var row : rows) {
-    row.put("events", query(c, "SELECT event_id, event_kind, courier_name, transport_temperature, container_count, result_text, their_report_no, report_matches, note, performed_by, performed_at " +
+    row.put("events", query(c, "SELECT event_id, event_kind, courier_name, transport_temperature, container_count, result_text, their_report_no, report_matches, note, performed_by, performed_at, report_document_id " +
      "FROM lab_sendout_events WHERE sendout_id = ? ORDER BY performed_at, event_id",
-     LabRows.map("eventId", "eventKind", "courierName", "transportTemperature", "containerCount", "resultText", "theirReportNo", "reportMatches", "note", "performedBy", "performedAt"),
+     LabRows.map("eventId", "eventKind", "courierName", "transportTemperature", "containerCount", "resultText", "theirReportNo", "reportMatches", "note", "performedBy", "performedAt", "reportDocumentId"),
      UUID.fromString(String.valueOf(row.get("sendoutId")))));
    }
    return rows;

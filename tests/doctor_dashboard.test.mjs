@@ -306,7 +306,7 @@ test("welcome card, large actions, count tiles and follow-ups say only what was 
  assert.ok(actions.indexOf("Consult next patient")<actions.indexOf("Find patient")&&actions.indexOf("Find patient")<actions.indexOf("Resume consultation"));
  assert.match(actions,/class="btn p bigAction" data-primary="true" data-doctor-attend="true"(?![^>]*disabled)/,"Consult next patient is the primary and is enabled");
  assert.match(actions,/Next: Name not available|Next: patient No\. 7/,"the next patient is said before pressing");
- assert.match(actions,/data-doctor-resume="true" disabled=""[\s\S]*You have no consultation in progress\./,"a colleague's consultation is not resumed from here");
+ assert.match(actions,/data-doctor-resume="true"(?![^>]*disabled)[\s\S]*You have no consultation in progress\./,"nothing of one's own in progress: the button opens Consultations and never a colleague's consultation");
  const tiles=html.slice(html.indexOf("data-doctor-counts"),html.indexOf('class="board"'));
  assert.match(tiles,/Waiting<\/h3><p class="tileValue">2<\/p>/);assert.match(tiles,/In consultation<\/h3><p class="tileValue">1<\/p>/);
  // Awaiting investigations reads the lab's expected results: on the server render it is still reading, never a zero and never "not connected".
@@ -337,7 +337,7 @@ test("FINAL drawing: top line, day button in the queue head, View all, charts an
   assert.equal((html.match(new RegExp(">"+t.viewAll+"<","g"))||[]).length,3,"View all on the three cards");
   assert.match(html.slice(html.indexOf('id="doctor-followups"')),/^[^]*?href="\/workforce\/appointments\/waitlist-and-rescheduling"/,"Follow-ups View all opens the drawn menu's follow-ups page");
   assert.match(html.slice(html.indexOf('id="doctor-attention"')),/^[^]*?href="\/workforce\/admissions\/encounter-worklist\?list=needs"/,"Needs attention View all opens Patients to attend");
-  assert.match(html,/data-chart="hours" data-phase="(?:ready|empty|loading|off|denied|unavailable|login)"/,"Patients by hour today follows the clinic read");assert.match(html,/data-chart="orders" data-phase="not-connected"[\s\S]*?data-not-connected=""/);
+  assert.match(html,/data-chart="hours" data-phase="(?:ready|empty|loading|off|denied|unavailable|login)"/,"Patients by hour today follows the clinic read");assert.match(html,/data-chart="orders" data-phase="loading"/,"Today's orders is read: reading first, never a zero");
   assert.doesNotMatch(html,/data-kind="unavailable"/,"no yellow banner on the drawn home");
   const ring=html.slice(html.indexOf('data-chart="acuity"'),html.indexOf('data-chart="orders"'));
   assert.match(ring,/<text[^>]*>3<\/text>/,"three waiting (the one in consultation is not)");

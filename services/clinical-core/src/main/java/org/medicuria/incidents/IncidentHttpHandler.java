@@ -37,6 +37,8 @@ public final class IncidentHttpHandler {
  private static final int MAX_BYTES=32768;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final java.util.regex.Pattern FOLLOW_UP=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(B)+"/("+U+")/(assign|close)");
+ /** V1180: information added to one report, and the caller's own unfinished report. */
+ private static final java.util.regex.Pattern ADDITIONS=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(B)+"/("+U+")/additions");
  private final BearerAdmission bearer;
  private final NursingHttpHandler.ScopedConnections connections;
  private final NursingModuleGate gate;
@@ -89,7 +91,9 @@ public final class IncidentHttpHandler {
    java.util.regex.Matcher fu=FOLLOW_UP.matcher(path);
    boolean isFollowUp=fu.matches();
    if(isFollowUp&&!x.getRequestMethod().equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
-   if(!isSettings&&!isReports&&!isFollowUp){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   java.util.regex.Matcher ad=ADDITIONS.matcher(path);
+   boolean isAdditions=ad.matches(),isDrafts=path.equals(B+"/drafts");
+   if(!isSettings&&!isReports&&!isFollowUp&&!isAdditions&&!isDrafts){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    boolean read=method.equals("GET");
    if(!read&&!method.equals("POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -131,6 +135,15 @@ public final class IncidentHttpHandler {
    }
    var svc=new IncidentJdbc(connections,authRef.get());
    try{
+    if(isAdditions||isDrafts){
+     var extras=new IncidentDraftsAndAdditions(connections,authRef.get());
+     if(read){send(x,200,ok(isDrafts?extras.draft(a):extras.additions(a,UUID.fromString(ad.group(1)))),rid);return;}
+     allow(body,isDrafts?Set.of("commandId","expectedVersion","content"):Set.of("commandId","text"),Set.of());
+     var res=isDrafts?extras.saveDraft(a,uuid(body.get("commandId")),num(body,"expectedVersion"),body.get("content"))
+      :extras.add(a,uuid(body.get("commandId")),UUID.fromString(ad.group(1)),text(body,"text"));
+     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
+     send(x,res.replayed()?200:201,ok(m),rid);return;
+    }
     if(isSettings&&read){send(x,200,ok(svc.settings(a)),rid);return;}
     if(isSettings){
      allow(body,Set.of("commandId","expectedVersion","reviewDueHours","immediateAlertSeverities","reasonCode"),Set.of());

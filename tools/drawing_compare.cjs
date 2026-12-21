@@ -60,7 +60,7 @@ function diff(d, b) {
       const draw = await (await b.newContext(opt)).newPage(), web = await (await b.newContext(opt)).newPage();
       await draw.goto("file:///" + path.resolve(cfg.drawing).replace(/\\/g, "/")); await draw.waitForTimeout(1200);
       if (cfg.drawingRole) { await draw.selectOption("#cx-role", cfg.drawingRole); await draw.waitForTimeout(300); } // drawings that hold several roles
-      await web.goto(WEB + "/login?lang=" + lang); await web.selectOption("select:has(option[value='" + cfg.role + "'])", cfg.role);
+      await web.goto(WEB + "/login?lang=" + lang).catch(() => web.goto(WEB + "/login?lang=" + lang)); await web.selectOption("select:has(option[value='" + cfg.role + "'])", cfg.role);
       await Promise.all([web.waitForURL(/\/workforce/, { timeout: 40000 }), web.evaluate(r => document.querySelector("option[value='" + r + "']").closest("form").requestSubmit(), cfg.role)]);
       await web.context().addCookies([{ name: cfg.langCookie || LANG_COOKIE, value: lang, url: WEB }]);
       const nav = async name => { // the drawing understands its own clicks in English only, so every step starts there
@@ -73,7 +73,9 @@ function diff(d, b) {
         seenLists[name + " " + lang] = { D, B };
         result[name + " " + lang] = D && B && !note ? diff(D, B) : { error: note || (D ? "build page not read: " + web.url() : "drawing page not read") };
         fs.writeFileSync(path.join(out, "differences.json"), JSON.stringify(result, null, 1)); };
-      const open = async url => { await web.goto(WEB + url + (url.includes("?") ? "&" : "?") + "lang=" + lang, { waitUntil: "domcontentloaded" }); await web.waitForSelector(cfg.ready || "main h1, main h2", { timeout: 15000 }).catch(() => {}); 
+      // A busy PC can drop one connection: a page is asked for three times before it counts as a failure.
+      const visit = async u => { for (let i = 1; ; i++) try { return await web.goto(u, { waitUntil: "domcontentloaded" }); } catch (e) { if (i === 3) throw e; await web.waitForTimeout(3000); } };
+      const open = async url => { await visit(WEB + url + (url.includes("?") ? "&" : "?") + "lang=" + lang); await web.waitForSelector(cfg.ready || "main h1, main h2", { timeout: 15000 }).catch(() => {}); 
         // A page is read only when its text has stopped growing (names and lists arrive one after another), 12 seconds at most.
         for (let last = -1, still = 0, until = Date.now() + 12000; still < 4 && Date.now() < until;) { await web.waitForTimeout(600); const n = await web.evaluate(() => (document.querySelector("main") || document.body).innerText.length); still = n === last ? still + 1 : 0; last = n; } };
       for (const [name, url] of Object.entries(cfg.pages)) {

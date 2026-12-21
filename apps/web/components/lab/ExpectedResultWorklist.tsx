@@ -5,7 +5,7 @@
  * this list; a role without access simply does not see the section.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Check,ChevronLeft,ChevronRight,ClipboardCheck,PhoneCall,RefreshCw,RotateCw,Send,X} from "lucide-react";
+import {CalendarClock,Check,ChevronLeft,ChevronRight,ClipboardCheck,PhoneCall,RefreshCw,RotateCw,Send,X} from "lucide-react";
 import {Badge,FacilityDateTimeInput,Field,FormSection,InFrontDialog,Panel,StateMessage,TabList,TabPanel,WithInFrontConfirm,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
@@ -20,19 +20,19 @@ const copy={
  en:{title:"Results I am waiting for",intro:"Each ordered test stays here until its report arrives. A hand-over takes effect when the other clinician accepts it.",views:"Follow-up lists",
   assigned:"Assigned to me",offered:"Offered to me",overdue:"Overdue",refresh:"Refresh list",retry:"Try again",waiting:"Loading…",empty:"Nothing waiting here.",
   unavailable:"The list could not be loaded. Nothing was changed.",stale:"The list could not be refreshed, so it may be out of date.",signin:"Sign in again to see your list.",
-  choose:"Review",close:"Close",patient:"Patient",test:"Test",owner:"Clinician responsible",time:"Due",noDue:"No due date yet",late:"Overdue",action:"Action",
+  choose:"Review",close:"Close",patient:"Patient",test:"Test",owner:"Clinician responsible",time:"Due",noDue:"No due date",late:"Late",onTime:"On time",state:"State",notSet:"Not set",action:"Action",dueBtn:"Set due date",chaseBtn:"Record follow-up",offerBtn:"Hand over",
   policy:"Approved policy reference and version",policyHint:"As written in the hospital's approved policy.",last:"Last follow-up",pending:"Offered to",
-  planSection:"Set the date the result is due",deadline:"Due date and time",plan:"Record due date",
+  planSection:"Date the result is due",deadline:"Due date and time",plan:"Record due date",
   offerSection:"Hand over to another clinician",person:"Receiving clinician",pick:"Choose a clinician",send:"Offer hand-over",
   noDirectory:"The list of clinicians could not be read, so a hand-over cannot be offered.",noneAvailable:"No other clinician is registered.",
   accept:"Accept responsibility",acceptConfirm:"Accept responsibility for following this result?",decline:"Decline",
-  chaseSection:"Record a follow-up with the laboratory",outcome:"What happened",pickOutcome:"Choose what happened",contacted:"Laboratory contacted",missed:"No answer",escalated:"Escalated",contact:"Record follow-up",
+  chaseSection:"Follow up with the laboratory",outcome:"What happened",pickOutcome:"Choose what happened",contacted:"Laboratory contacted",missed:"No answer",escalated:"Escalated",contact:"Record follow-up",
   saved:"Saved.",conflict:"This item changed. Check it again before acting.",unknown:"No answer was received. The list was refreshed: check the item before trying again.",refused:"Not saved. Refresh the list and check your access.",
   next:"Next page",prev:"Previous page"},
  fr:{title:"Résultats que j’attends",intro:"Chaque examen demandé reste ici jusqu’à l’arrivée de son compte rendu. Un transfert prend effet lorsque l’autre clinicien l’accepte.",views:"Listes de suivi",
   assigned:"Sous ma responsabilité",offered:"Proposés à mon attention",overdue:"En retard",refresh:"Actualiser la liste",retry:"Réessayer",waiting:"Chargement…",empty:"Rien en attente ici.",
   unavailable:"La liste n’a pas pu être chargée. Rien n’a été modifié.",stale:"La liste n’a pas pu être actualisée ; elle n’est peut-être plus à jour.",signin:"Reconnectez-vous pour consulter votre liste.",
-  choose:"Examiner",close:"Fermer",patient:"Patient",test:"Examen",owner:"Clinicien responsable",time:"Échéance",noDue:"Pas encore d’échéance",late:"En retard",action:"Action",
+  choose:"Examiner",close:"Fermer",patient:"Patient",test:"Examen",owner:"Clinicien responsable",time:"Échéance",noDue:"Pas d’échéance",late:"En retard",onTime:"Dans les délais",state:"État",notSet:"Non définie",action:"Action",dueBtn:"Fixer l’échéance",chaseBtn:"Noter un suivi",offerBtn:"Transmettre",
   policy:"Référence et version de la politique approuvée",policyHint:"Telle qu’elle figure dans la politique approuvée de l’hôpital.",last:"Dernier suivi",pending:"Proposé à",
   planSection:"Fixer la date à laquelle le résultat est attendu",deadline:"Date et heure d’échéance",plan:"Enregistrer l’échéance",
   offerSection:"Transférer à un autre clinicien",person:"Clinicien destinataire",pick:"Choisir un clinicien",send:"Proposer le transfert",
@@ -45,6 +45,8 @@ const copy={
 type Language=keyof typeof copy;
 const VIEWS=["assigned","offered","overdue"] as const;
 type View=(typeof VIEWS)[number];
+/** What the opened item is for: one of the three drawn buttons, or the answer to a hand-over offered to the reader. */
+type Task="due"|"chase"|"offer"|"answer";
 type Row={itemId:string;orderId:string;patientId:string;testCode:string;ownerId:string;offeredTo:string|null;revision:number;dueAt:string|null;policyRef:string|null;relationship:"OWNER"|"OFFERED";timing:"EXPECTED"|"OVERDUE"|"POLICY_REQUIRED";lastChaseOutcome:string|null;lastChasedAt:string|null};
 const OUTCOMES=["CONTACTED_LAB","NO_RESPONSE","ESCALATED"] as const;
 const POLICY_REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,159}$/;
@@ -69,6 +71,7 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
  const [view,setView]=useState<View>("assigned"),[trail,setTrail]=useState<string[]>([]);
  const [lists,setLists]=useState<Record<View,Row[]>|null>(null),[later,setLater]=useState<Row[]|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"failed"|"signin"|"hidden">("loading"),[stale,setStale]=useState(false);
+ const [task,setTask]=useState<Task>("chase");
  const [selected,setSelected]=useState(""),[notice,setNotice]=useState<"saved"|"conflict"|"unknown"|"refused"|null>(null),[saving,setSaving]=useState(false);
  const [due,setDue]=useState(""),[policy,setPolicy]=useState(""),[recipient,setRecipient]=useState(""),[outcome,setOutcome]=useState("");
  const [testNames,setTestNames]=useState<Record<string,string>>({});
@@ -97,7 +100,7 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
  const nameOf=(code:string)=>testNames[code]??plainCode(code);
  const row=items.find(i=>i.itemId===selected),people=directory.people.filter(p=>p.practitionerId!==row?.ownerId);
  const labelOutcome=(value:string|null)=>value==="CONTACTED_LAB"?t.contacted:value==="NO_RESPONSE"?t.missed:value==="ESCALATED"?t.escalated:"—";
- function select(id:string){setSelected(id);setNotice(null);setDue("");setPolicy("");setRecipient("");setOutcome("");}
+ function select(id:string,next:Task="chase"){setSelected(id);setTask(next);setNotice(null);setDue("");setPolicy("");setRecipient("");setOutcome("");}
  function go(next:View,cursors:string[]){setView(next);setTrail(cursors);setLater(null);select("");}
  async function send(action:string,fields:Record<string,string>={}){
   if(!row||pending.current)return;
@@ -128,9 +131,15 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
     {!items.length?<StateMessage kind="empty" message={t.empty}/>:<WorklistTable caption={t[view]} rows={items} rowKey={item=>item.itemId} rowTone={item=>item.timing==="OVERDUE"?"urgent":undefined} columns={[
      {key:"patient",label:t.patient,render:item=>patientName(item.patientId)},
      {key:"test",label:t.test,render:item=>nameOf(item.testCode)},
-     {key:"due",label:t.time,render:item=>item.dueAt?<>{showTime(item.dueAt)} {item.timing==="OVERDUE"&&<Badge tone="urgent">{t.late}</Badge>}</>:<Badge tone="warning">{t.noDue}</Badge>},
-     {key:"owner",label:t.owner,render:item=>staffName(directory,item.ownerId,lang)},
-     {key:"action",label:t.action,render:item=><button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId)}><ClipboardCheck aria-hidden="true"/>{t.choose}</button>},
+     {key:"due",label:t.time,render:item=>item.dueAt?showTime(item.dueAt):t.notSet},
+     {key:"state",label:t.state,render:item=><Badge tone={item.timing==="OVERDUE"?"urgent":item.dueAt?"info":"warning"}>{item.timing==="OVERDUE"?t.late:item.dueAt?t.onTime:t.noDue}</Badge>},
+     // Drawn: three buttons a row, each opening its own form. A due date is recorded once (V452), so its button goes when the date is set. An item
+     // offered to the reader has one button, to accept or decline it.
+     {key:"action",label:t.action,render:item=><span className={css.rowActions}>{item.relationship==="OFFERED"
+      ?<button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId,"answer")}><ClipboardCheck aria-hidden="true"/>{t.choose}</button>
+      :<>{!item.dueAt&&<button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId,"due")}><CalendarClock aria-hidden="true"/>{t.dueBtn}</button>}
+       <button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId,"chase")}><PhoneCall aria-hidden="true"/>{t.chaseBtn}</button>
+       <button type="button" className={css.secondary} aria-haspopup="dialog" onClick={()=>select(item.itemId,"offer")}><Send aria-hidden="true"/>{t.offerBtn}</button></>}</span>},
     ]}/>}
     {(trail.length>0||items.length===PAGE)&&<div className={css.rowActions}>
      {trail.length>0&&<button type="button" className={css.secondary} onClick={()=>go(view,trail.slice(0,-1))}><ChevronLeft aria-hidden="true"/>{t.prev}</button>}
@@ -153,25 +162,25 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
      <button type="button" className={css.primary} onClick={()=>void (inFront??ask)({title:t.accept,message:`${t.acceptConfirm} ${patientName(row.patientId)} · ${nameOf(row.testCode)}`,confirmLabel:t.accept,tone:"primary"}).then(ok=>{if(ok)void send("accept");})}><Check aria-hidden="true"/>{t.accept}</button>
      <button type="button" className={css.secondary} onClick={()=>void send("decline")}><X aria-hidden="true"/>{t.decline}</button>
     </div>:<>
-     {!row.dueAt&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(dueOk)void send("plan",{dueAt:new Date(due).toISOString(),policyRef:policy.trim()});}}>
+     {task==="due"&&!row.dueAt&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(dueOk)void send("plan",{dueAt:new Date(due).toISOString(),policyRef:policy.trim()});}}>
       <FormSection legend={t.planSection} columns={2}>
        <FacilityDateTimeInput id="lab-expected-due" label={t.deadline} lang={lang} mode="iso" required value={due} onChange={setDue}/>
        <Field label={t.policy} lang={lang} required hint={t.policyHint}><input id="lab-expected-policy" maxLength={160} value={policy} autoComplete="off" spellCheck={false} onChange={e=>setPolicy(e.target.value)}/></Field>
        <div className="form-actions"><button type="submit" className={css.primary} disabled={!dueOk}><Check aria-hidden="true"/>{t.plan}</button></div>
       </FormSection>
      </form>}
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(OUTCOMES.some(v=>v===outcome))void send("chase",{outcome});}}>
+     {task==="chase"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(OUTCOMES.some(v=>v===outcome))void send("chase",{outcome});}}>
       <FormSection legend={t.chaseSection}>
        <Field label={t.outcome} lang={lang} required><select id="lab-expected-outcome" value={outcome} onChange={e=>setOutcome(e.target.value)}><option value="">{t.pickOutcome}</option>{OUTCOMES.map(o=><option key={o} value={o}>{labelOutcome(o)}</option>)}</select></Field>
-       <div className="form-actions"><button type="submit" className={row.dueAt?css.primary:css.secondary} disabled={!outcome}><PhoneCall aria-hidden="true"/>{t.contact}</button></div>
+       <div className="form-actions"><button type="submit" className={css.primary} disabled={!outcome}><PhoneCall aria-hidden="true"/>{t.contact}</button></div>
       </FormSection>
-     </form>
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(mayOffer)void send("offer",{recipientId:recipient});}}>
+     </form>}
+     {task==="offer"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(mayOffer)void send("offer",{recipientId:recipient});}}>
       <FormSection legend={t.offerSection} note={directory.state==="unavailable"?t.noDirectory:directory.state==="ok"&&!people.length?t.noneAvailable:undefined}>
        <Field label={t.person} lang={lang} required><select id="lab-expected-person" value={recipient} disabled={directory.state!=="ok"||!people.length} onChange={e=>setRecipient(e.target.value)}><option value="">{t.pick}</option>{people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName}</option>)}</select></Field>
-       <div className="form-actions"><button type="submit" className={css.secondary} disabled={!mayOffer}><Send aria-hidden="true"/>{t.send}</button></div>
+       <div className="form-actions"><button type="submit" className={css.primary} disabled={!mayOffer}><Send aria-hidden="true"/>{t.send}</button></div>
       </FormSection>
-     </form>
+     </form>}
     </>}
    </>}</WithInFrontConfirm>}
    </InFrontDialog>

@@ -24,9 +24,32 @@ public final class NursingHandoverJdbc {
   public Result(UUID handoverId,String status,boolean replayed){this(handoverId,status,replayed,List.of());}
  }
  public record Sbar(String situation,String background,String assessment,String recommendation){}
+ /**
+  * V1175: what the patients of one drawn handover share (one number, the shift, the general message, the ward), and what this patient still
+  * waits for. The caller sends the same sendId with every patient of one handover; without one, the handover is a send of its own.
+  */
+ public record Envelope(UUID sendId,String shiftLabel,String generalMessage,UUID wardId,String waitingFor){
+  public static final Envelope NONE=new Envelope(null,null,null,null,null);
+ }
  private final BedOccupancyJdbc.Connections connections;private final NursingContext context;private final ShiftAuthority shifts;private final BedOccupancyJdbc bedApi;private final String authRef;
  public NursingHandoverJdbc(BedOccupancyJdbc.Connections connections,NursingContext context,ShiftAuthority shifts,BedOccupancyJdbc bedApi,String authorizationRef){
   this.connections=Objects.requireNonNull(connections);this.context=Objects.requireNonNull(context);this.shifts=Objects.requireNonNull(shifts);this.bedApi=Objects.requireNonNull(bedApi);this.authRef=NursingDb.authRef(authorizationRef);
+ }
+ /** Background and Assessment may be left empty, as drawn (V1175). */
+ private static String optional(String s){if(s==null||s.isBlank())return "";return part(s);}
+ /**
+  * Writes the send once and checks that every later patient of it has the same sender, receiver, shift and message. The database gives the number.
+  */
+ private static void send(Connection c,TrustedAccessContext a,UUID sendId,UUID receiver,String shift,String general,String authRef,Instant now) throws SQLException {
+  NursingDb.exec(c,"INSERT INTO nursing_handover_sends (tenant_id,facility_id,send_id,handover_number,sender_id,receiver_id,shift_label,general_message,authorization_ref,sent_at) VALUES (?,?,?,1,?,?,?,?,?,?) ON CONFLICT (tenant_id,facility_id,send_id) DO NOTHING",
+   a.tenantId(),a.facilityId(),sendId,a.actorId(),receiver,shift,general,authRef,now);
+  try(PreparedStatement s=c.prepareStatement("SELECT sender_id,receiver_id,shift_label,general_message FROM nursing_handover_sends WHERE send_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,sendId);
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next())throw new Refused("unavailable");
+    if(!a.actorId().equals(r.getObject(1,UUID.class))||!receiver.equals(r.getObject(2,UUID.class))||!Objects.equals(shift,r.getString(3))||!Objects.equals(general,r.getString(4)))throw new Refused("command_id_reused");
+   }
+  }
  }
  private static String part(String s){if(s==null||s.isBlank()||s.length()>1000)throw new Refused("invalid_handover");return s.strip();}
 
@@ -34,21 +57,27 @@ public final class NursingHandoverJdbc {
   return submit(a,command,encounter,patient,receiver,sbar,outstandingTasks,List.of(),now);
  }
  public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,List<UUID> dueDoses,Instant now){
+  return submit(a,command,encounter,patient,receiver,sbar,outstandingTasks,dueDoses,Envelope.NONE,now);
+ }
+ public Result submit(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID receiver,Sbar sbar,List<UUID> outstandingTasks,List<UUID> dueDoses,Envelope env,Instant now){
   NursingDb.need(a,"nursing_handover:submit");
   if(receiver==null||sbar==null||outstandingTasks==null||outstandingTasks.size()>50||new HashSet<>(outstandingTasks).size()!=outstandingTasks.size())throw new Refused("invalid_handover");
   if(dueDoses==null||dueDoses.size()>50||new HashSet<>(dueDoses).size()!=dueDoses.size())throw new Refused("invalid_handover");
   if(receiver.equals(a.actorId()))throw new Refused("maker_checker_violation");
-  String s1=part(sbar.situation()),b=part(sbar.background()),as=part(sbar.assessment()),rec=part(sbar.recommendation());
+  String s1=part(sbar.situation()),b=optional(sbar.background()),as=optional(sbar.assessment()),rec=part(sbar.recommendation());
+  UUID sendId=env.sendId()==null?command:env.sendId();
+  String shiftLabel=optPart(env.shiftLabel(),80),general=optPart(env.generalMessage(),1000),waiting=optPart(env.waitingFor(),500);
   UUID senderShift=shifts.covering(a.actorId(),now).orElseThrow(()->new Refused("not_on_shift")).shiftId();
   String tasksJson=NursingJson.canonical(outstandingTasks.stream().map(UUID::toString).sorted().toList());
   String dosesJson=NursingJson.canonical(dueDoses.stream().map(UUID::toString).sorted().toList());
   return NursingDb.tx(connections,c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT handover_id,encounter_id,patient_id,receiver_id,situation,background,assessment,recommendation,outstanding_task_ids::text,status,due_dose_ids::text FROM nursing_handovers WHERE command_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT handover_id,encounter_id,patient_id,receiver_id,situation,background,assessment,recommendation,outstanding_task_ids::text,status,due_dose_ids::text,waiting_for,send_id FROM nursing_handovers WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
      if(!encounter.equals(r.getObject(2,UUID.class))||!patient.equals(r.getObject(3,UUID.class))||!receiver.equals(r.getObject(4,UUID.class))||!s1.equals(r.getString(5))||!b.equals(r.getString(6))||!as.equals(r.getString(7))||!rec.equals(r.getString(8))
         ||!tasksJson.equals(NursingJson.canonical(NursingJson.parse(r.getString(9).getBytes(java.nio.charset.StandardCharsets.UTF_8))))
-        ||!dosesJson.equals(NursingJson.canonical(NursingJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8)))))throw new Refused("command_id_reused");
+        ||!dosesJson.equals(NursingJson.canonical(NursingJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+        ||!Objects.equals(waiting,r.getString(12))||(r.getObject(13)!=null&&!sendId.equals(r.getObject(13,UUID.class))))throw new Refused("command_id_reused");
      return new Result(r.getObject(1,UUID.class),r.getString(10),true);
     }}
    }
@@ -67,9 +96,10 @@ public final class NursingHandoverJdbc {
      try(ResultSet r=s.executeQuery()){if(!r.next()||!patient.equals(r.getObject(1,UUID.class)))throw new Refused("invalid_dose_reference");}
     }
    }
+   send(c,a,sendId,receiver,shiftLabel,general,authRef,now);
    UUID id=UUID.randomUUID();
-   NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb)",
-    a.tenantId(),a.facilityId(),id,command,patient,encounter,a.actorId(),receiver,senderShift,s1,b,as,rec,tasksJson,authRef,now,dosesJson);
+   NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids,send_id,ward_id,waiting_for) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,patient,encounter,a.actorId(),receiver,senderShift,s1,b,as,rec,tasksJson,authRef,now,dosesJson,sendId,env.wardId(),waiting);
    NursingDb.outbox(c,a,"nursing_handover",id,1,"nursing_handover.submitted",command,authRef,null);
    return new Result(id,"SUBMITTED",false);
   });
@@ -134,6 +164,8 @@ public final class NursingHandoverJdbc {
   m.put("status",r.getString(11));m.put("complete","ACKNOWLEDGED".equals(r.getString(11)));m.put("submittedAt",NursingDb.iso(r,12));m.put("decidedBy",r.getString(13));m.put("decidedAt",NursingDb.iso(r,14));m.put("decisionReasonCode",r.getString(15));
   m.put("dueDoseIds",NursingJson.parse(r.getString(16).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   m.put("transferredTaskIds",r.getString(17)==null?null:NursingJson.parse(r.getString(17).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  m.put("sendId",r.getString(18));long number=r.getLong(19);m.put("number",r.wasNull()?null:number);
+  m.put("shiftLabel",r.getString(20));m.put("generalMessage",r.getString(21));m.put("wardId",r.getString(22));m.put("waitingFor",r.getString(23));m.put("stability",r.getString(24));
   return m;
  }
  /** The ids of a stored jsonb array of uuid strings (written only by this service). */
@@ -144,7 +176,13 @@ public final class NursingHandoverJdbc {
   List<String> out=new ArrayList<>();for(Object o:l){if(!(o instanceof String s))throw new Refused("unavailable");out.add(s);}
   return out;
  }
- private static final String COLS="handover_id,encounter_id,patient_id,sender_id,receiver_id,situation,background,assessment,recommendation,outstanding_task_ids::text,status,submitted_at,decided_by,decided_at,decision_reason_code,due_dose_ids::text,transferred_task_ids::text";
+ private static final String COLS="handover_id,encounter_id,patient_id,sender_id,receiver_id,situation,background,assessment,recommendation,outstanding_task_ids::text,status,submitted_at,decided_by,decided_at,decision_reason_code,due_dose_ids::text,transferred_task_ids::text"
+  // V1175: the number, shift and general message of the send (a ward handover written before V1175 keeps its own shift and message), the ward,
+  // what is awaited, and the newest stability judgement (V612) or the one written with the handover.
+  +",send_id,(SELECT x.handover_number FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id)"
+  +",COALESCE((SELECT x.shift_label FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id),(SELECT w.shift_label FROM nursing_ward_handovers w WHERE w.tenant_id=nursing_handovers.tenant_id AND w.facility_id=nursing_handovers.facility_id AND w.batch_id=nursing_handovers.ward_batch_id))"
+  +",COALESCE((SELECT x.general_message FROM nursing_handover_sends x WHERE x.tenant_id=nursing_handovers.tenant_id AND x.facility_id=nursing_handovers.facility_id AND x.send_id=nursing_handovers.send_id),(SELECT w.general_message FROM nursing_ward_handovers w WHERE w.tenant_id=nursing_handovers.tenant_id AND w.facility_id=nursing_handovers.facility_id AND w.batch_id=nursing_handovers.ward_batch_id))"
+  +",ward_id,waiting_for,COALESCE((SELECT m.stability FROM nursing_handover_stability_marks m WHERE m.tenant_id=nursing_handovers.tenant_id AND m.facility_id=nursing_handovers.facility_id AND m.handover_id=nursing_handovers.handover_id ORDER BY m.recorded_at DESC,m.mark_id LIMIT 1),stability)";
 
  public Map<String,Object> get(TrustedAccessContext a,UUID id){
   NursingDb.need(a,"nursing_handover:read");
@@ -238,6 +276,7 @@ public final class NursingHandoverJdbc {
    SettingsNow cur=settingsNow(c,a);
    UUID batchId=UUID.randomUUID();
    int created=0;
+   send(c,a,batchId,receiver,label,general,authRef,now); // V1175: a ward handover has a number too
    String questionsJson=NursingJson.canonical(wardQuestions);
    for(BedRow bed:bedsPreRead){
     WardPatient entry=byEncounter.get(bed.encounter());
@@ -264,8 +303,8 @@ public final class NursingHandoverJdbc {
     }
     String tasksJson=NursingJson.canonical(tasks.stream().map(UUID::toString).sorted().toList());
     String todosJson=NursingJson.canonical(pTodos);
-    NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids,ward_batch_id,ward_id,stability,todos,waiting_for) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb,?,?,?,?,?::jsonb,?)",
-     a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift,sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,"[]",batchId,wardId,stab,todosJson,pWaiting);
+    NursingDb.exec(c,"INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,outstanding_task_ids,status,authorization_ref,submitted_at,due_dose_ids,ward_batch_id,ward_id,stability,todos,waiting_for,send_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,'SUBMITTED',?,?,?::jsonb,?,?,?,?::jsonb,?,?)",
+     a.tenantId(),a.facilityId(),UUID.randomUUID(),UUID.nameUUIDFromBytes((command+"|"+bed.encounter()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),bed.patient(),bed.encounter(),a.actorId(),receiver,senderShift,sit,bkg==null?"":bkg,ass==null?"":ass,rec,tasksJson,authRef,now,"[]",batchId,wardId,stab,todosJson,pWaiting,batchId);
     created++;
    }
    if(created==0)throw new Refused("invalid_handover");

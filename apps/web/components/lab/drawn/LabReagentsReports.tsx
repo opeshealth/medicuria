@@ -9,22 +9,27 @@
  * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import Link from "next/link";
-import {ClipboardCheck,Download,PackagePlus,Printer,Send,Trash2} from "lucide-react";
+import {ClipboardCheck,Download,FileDown,PackagePlus,Printer,Send,Trash2} from "lucide-react";
 import {useLab,useTestNames,rows,s,when,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useStaffNames} from "../../notes/use-staff-names";
 import {plainCode} from "../lab-text";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {call} from "../../../lib/facility-configuration/api";
+import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {OperationsError,call} from "../../../lib/facility-configuration/api";
+import {call as hrCall} from "../../../lib/hr/client";
+import {commandIds} from "../../../lib/nursing/task-direction";
+import {createRequest,failure,getCatalogue,getRequestUnits,type RequestUnit} from "../../../lib/stock-requests/api";
+import {refusalText} from "../../../lib/stock-requests/labels";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
-import {pages as css} from "../lab-classes";
+import {pages as css,f} from "../lab-classes";
+import {SidePanel} from "./SidePanel";
 import {LabPaperPreview} from "../LabPaperPreview";
 import "../lab-print.css";
 import {printWithRelease} from "../../print/print-release";
@@ -38,26 +43,42 @@ const statusOf=(lot:StockLot,t:LabPageText):[string,string]=>{
  if(lot.low)return [css.warn,t.rgStatusLow];
  return [css.ok,t.rgStatusOk];
 };
+/** Drawn "Exp 03/2027"; a lot that is expired or about to expire shows its full day, as drawn. */
+const expiryText=(lot:StockLot)=>{
+ const day=/^(\d{4})-(\d{2})-(\d{2})/.exec(lot.expiryDate);if(!day)return lot.expiryDate||"—";
+ return (lot.statusWord==="EXPIRED"||lot.statusWord==="EXPIRING"?day[3]+"/":"")+day[2]+"/"+day[1];
+};
+/** No usable answer came back, so the stores may have done it: the same command id must be sent again. */
+const noAnswer=(e:unknown)=>!(e instanceof OperationsError)||e.status>=500||e.message==="operations_unavailable";
+/** The last day of "This week" (Sunday), from the hospital's own day. */
+const endOfWeek=(iso:string)=>{const d=new Date(iso+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+(7-d.getUTCDay())%7);return d.toISOString().slice(0,10);};
+
 type FormKind="count"|"receive"|"discard"|null;
 export function Reagents({t}:{t:LabPageText}){
  const {lang,t:lt}=useLab();
+ useFacilityProfile();
  const stock=useLabStock();
+ /** One command id per intent, kept until the stores answer: trying again after a lost reply never records twice. */
+ const cmds=useRef(commandIds(()=>uuidV4())).current;
  const [form,setForm]=useState<FormKind>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[done,setDone]=useState(false);
  const [lotKey,setLotKey]=useState(""),[counted,setCounted]=useState("");
  const [itemId,setItemId]=useState(""),[lotNumber,setLotNumber]=useState(""),[expiry,setExpiry]=useState(""),[supplier,setSupplier]=useState("");
  const [reason,setReason]=useState(""),[witness,setWitness]=useState("");
  const lots=stock.lots??[];
- const items=(stock.items??[]).filter(r=>["LAB","REAGENT","ANALYS","TEST","STRIP","TUBE","CULTURE"].some(m=>s((r.fields as Row)?.sku).toUpperCase().includes(m)||s((r.fields as Row)?.title).toUpperCase().includes(m)));
+ // Every laboratory item of the stores, by the hospital's own words (setting m11.reagent_store_categories).
+ const items=stock.labItems??[];
  const picked=lots.find(l=>lotKey===l.itemId+"|"+l.lot+"|"+l.bin);
  const open=(kind:FormKind,key="")=>{setForm(kind);setLotKey(key);setErr("");setDone(false);setCounted("");setReason("");setWitness("");};
- const fail=()=>setErr(t.rgErrOps);
+ const fail=(e:unknown)=>setErr(noAnswer(e)?t.rgNoReply:t.rgErrOps);
  const submitCount=async()=>{
   if(!picked||!/^\d+$/.test(counted.trim())){setErr(t.rgCounted);return;}
   setBusy(true);setErr("");
+  const body={lot:picked.lot,bin:picked.bin,countedOnHand:Number(counted.trim())},intent={item:picked.itemId,...body};
   try{
-   await call("integrations/M22/stock-counts/"+picked.itemId,{method:"POST",body:{lot:picked.lot,bin:picked.bin,countedOnHand:Number(counted.trim()),commandId:uuidV4()}});
+   await call("integrations/M22/stock-counts/"+picked.itemId,{method:"POST",body:{...body,commandId:cmds.id("count",intent)}});
+   cmds.done("count",intent);
    setDone(true);setForm(null);stock.reload();
-  }catch{fail();}finally{setBusy(false);}
+  }catch(e){if(!noAnswer(e))cmds.done("count",intent);fail(e);}finally{setBusy(false);}
  };
  const submitReceive=async()=>{
   if(!itemId||!lotNumber.trim()){setErr(t.rgLotNumber);return;}
@@ -65,21 +86,51 @@ export function Reagents({t}:{t:LabPageText}){
   try{
    await call("M22/stores/items/"+itemId+"/lots",{method:"POST",body:{lot:lotNumber.trim(),expiryDate:expiry||null,supplierRef:supplier.trim()||null}});
    setDone(true);setForm(null);stock.reload();
-  }catch{fail();}finally{setBusy(false);}
+  }catch(e){fail(e);}finally{setBusy(false);}
  };
  const submitDiscard=async()=>{
-  if(!picked||!reason.trim()||!witness.trim()){setErr(t.rgReason);return;}
+  if(!picked||!reason.trim()||!witness.trim()){setErr(t.rgReason+" · "+t.rgWitness);return;}
   setBusy(true);setErr("");
+  const zero={lot:picked.lot,bin:picked.bin,countedOnHand:0},intent={item:picked.itemId,...zero};
   try{
-   await call("integrations/M22/stock-counts/"+picked.itemId,{method:"POST",body:{lot:picked.lot,bin:picked.bin,countedOnHand:0,commandId:uuidV4()}});
-   const counts=await call<Row[]>("M22/stores/stock-counts?limit=50");
-   const mine=rows(counts).filter(c=>s(c.itemId)===picked.itemId&&s(c.lot)===picked.lot&&s(c.bin)===picked.bin&&s(c.state)==="PENDING")
-    .sort((a,b)=>s(b.countedAt??b.createdAt).localeCompare(s(a.countedAt??a.createdAt)))[0];
-   if(!mine){setErr(t.rgErrOps+" "+t.rgCountNote);return;}
-   await call("M22/stores/stock-counts/"+s(mine.countId)+"/adjustment",{method:"POST",
-    body:{reasonCode:"EXPIRED_WRITE_OFF",narrative:(reason.trim()+" — "+witness.trim()).slice(0,500),commandId:uuidV4()}});
+   // Two commands: the zero count, then the write-off proposed from it. The count keeps its id until both are answered, so trying again
+   // after the second one failed returns the same count and never makes another.
+   let count:Row;
+   try{count=await call<Row>("integrations/M22/stock-counts/"+picked.itemId,{method:"POST",body:{...zero,commandId:cmds.id("discard-count",intent)}});}
+   catch(e){if(!noAnswer(e))cmds.done("discard-count",intent);throw e;}
+   if(!s(count.countId)){setErr(t.rgErrOps+" "+t.rgCountNote);return;}
+   const proposal={reasonCode:"EXPIRED_WRITE_OFF",narrative:(reason.trim()+" — "+witness.trim()).slice(0,500)},second={count:s(count.countId),...proposal};
+   try{await call("M22/stores/stock-counts/"+s(count.countId)+"/adjustment",{method:"POST",body:{...proposal,commandId:cmds.id("discard-adjust",second)}});}
+   catch(e){if(!noAnswer(e))cmds.done("discard-adjust",second);setErr(t.rgDiscardHalf);return;}
+   cmds.done("discard-count",intent);cmds.done("discard-adjust",second);
    setDone(true);setForm(null);stock.reload();
-  }catch{fail();}finally{setBusy(false);}
+  }catch(e){fail(e);}finally{setBusy(false);}
+ };
+ // ---- drawn "Request from store": one item asked from the hospital store through the stock request system (M22), which decides who may ask.
+ const [asking,setAsking]=useState(false),[units,setUnits]=useState<RequestUnit[]|null>(null),[extra,setExtra]=useState<{id:string;title:string}[]>([]);
+ const [rq,setRq]=useState({item:"",unit:"",quantity:"",needed:"week",note:""}),[rqErr,setRqErr]=useState(""),[sent,setSent]=useState("");
+ // The laboratory's own items; the department catalogue only when this person may not read the stores' item list.
+ const requestItems=useMemo(()=>[...new Map([...(stock.lots??[]).map(l=>({id:l.itemId,title:l.title})),...items.map(r=>({id:s(r.id),title:s((r.fields as Row)?.title)})),...extra].filter(x=>x.id).map(x=>[x.id,x])).values()]
+  .sort((a,b)=>a.title.localeCompare(b.title)),[stock.lots,items,extra]);
+ const refusal=(e:unknown)=>refusalText(lang,failure(e).code);
+ const ask=(item="")=>{
+  setRq({item,unit:units?.length===1?units[0].unitCode:"",quantity:"",needed:"week",note:""});setRqErr("");setSent("");setAsking(true);
+  if(!units)getRequestUnits().then(list=>{setUnits(list);if(list.length===1)setRq(x=>({...x,unit:x.unit||list[0].unitCode}));if(!list.length)setRqErr(t.rgNoUnit);},e=>setRqErr(refusal(e)));
+  else if(!units.length)setRqErr(t.rgNoUnit);
+  if(!item&&!requestItems.length)getCatalogue().then(list=>setExtra(list.map(x=>({id:x.stockItemId,title:x.title}))),e=>setRqErr(refusal(e)));
+ };
+ const submitRequest=async()=>{
+  const quantity=Number(rq.quantity);
+  if(!rq.item||!Number.isInteger(quantity)||quantity<1){setRqErr(t.rgRequestNeed);return;}
+  if(!rq.unit){setRqErr(units&&!units.length?t.rgNoUnit:t.rgUnitAsking);return;}
+  const today=facilityToday();
+  // The service needs a reason; the drawn note is optional, so an empty note says what the request is.
+  const body={unitCode:rq.unit,neededBy:rq.needed==="today"?today:endOfWeek(today),priority:"ROUTINE" as const,reason:rq.note.trim()||t.rgRequestDefault,lines:[{stockItemId:rq.item,quantity}],submit:true};
+  setBusy(true);setRqErr("");
+  try{
+   const made=await createRequest({...body,commandId:cmds.id("request",body)});
+   cmds.done("request",body);setAsking(false);setSent(made.requestNo);
+  }catch(e){if(!noAnswer(e))cmds.done("request",body);setRqErr(refusal(e));}finally{setBusy(false);}
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
   <div key={id}><label htmlFor={id}>{label}</label><input id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
@@ -93,10 +144,27 @@ export function Reagents({t}:{t:LabPageText}){
    <button type="button" className={css.chip} disabled={busy||!lots.length} onClick={()=>open("count",lotKey)}><ClipboardCheck aria-hidden="true"/>{t.stockCount}</button>
    <button type="button" className={css.chip} disabled={busy} onClick={()=>open("receive")}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
    <span className={css.spacer}/>
-   <Link className={css.chip+" "+css.chipPrimary} href={STOCK_NEW}><Send aria-hidden="true"/>{t.requestFromStore}</Link>
+   <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} aria-haspopup="dialog" onClick={()=>ask()}><Send aria-hidden="true"/>{t.requestFromStore}</button>
   </div>
   <p className={css.hint}>{t.rgMarkerNote}</p>
   {done&&<p className={css.okNote} role="status">{lt.saved}</p>}
+  {sent&&<p className={css.okNote} role="status">{t.rgRequestSent} <Link href={"/workforce/stock-requests/"+sent}>{sent}</Link></p>}
+  <SidePanel open={asking} onClose={()=>setAsking(false)} title={t.requestFromStore} closeLabel={t.close}>
+   <label htmlFor="rq-item">{t.rgItem}</label>
+   <select id="rq-item" className={css.input} value={rq.item} onChange={e=>setRq({...rq,item:e.target.value})}>
+    <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>{requestItems.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select>
+   {units&&units.length>1&&<><label htmlFor="rq-unit">{t.rgUnitAsking}</label>
+    <select id="rq-unit" className={css.input} value={rq.unit} onChange={e=>setRq({...rq,unit:e.target.value})}>
+     <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>{units.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}</select></>}
+   {input("rq-qty",t.rgQuantity,rq.quantity,e=>setRq({...rq,quantity:e.target.value}),{type:"number",min:1,step:1,inputMode:"numeric"})}
+   <label htmlFor="rq-when">{t.rgNeeded}</label>
+   <select id="rq-when" className={css.input} value={rq.needed} onChange={e=>setRq({...rq,needed:e.target.value})}><option value="week">{t.periods.week}</option><option value="today">{t.periods.today}</option></select>
+   {input("rq-note",t.rgNote,rq.note,e=>setRq({...rq,note:e.target.value}),{maxLength:500})}
+   {rqErr&&<p className={css.err} role="alert">{rqErr}</p>}
+   <div className={f.acts}>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void submitRequest()}><Send aria-hidden="true"/>{t.rgSendRequest}</button>
+    <Link className={css.chip} href={STOCK_NEW}>{t.rgFullRequest}</Link></div>
+  </SidePanel>
   {form==="count"&&<div className={css.formBox} aria-label={t.rgCountTitle}>
    <h3 className={css.secTitle}>{t.rgCountTitle}</h3>
    <div className={css.formGrid}>{lotSelect("rg-count-lot")}{input("rg-counted",t.rgCounted,counted,e=>setCounted(e.target.value),{type:"number",min:0,inputMode:"numeric"})}</div>
@@ -109,7 +177,7 @@ export function Reagents({t}:{t:LabPageText}){
   {form==="receive"&&<div className={css.formBox} aria-label={t.rgReceiveTitle}>
    <h3 className={css.secTitle}>{t.rgReceiveTitle}</h3>
    <div className={css.formGrid}>
-    <div><label htmlFor="rg-item">{t.cols.test}</label>
+    <div><label htmlFor="rg-item">{t.rgItem}</label>
      <select id="rg-item" className={css.input} value={itemId} onChange={e=>setItemId(e.target.value)}>
       <option value="">{lang==="fr"?"Choisir…":"Choose…"}</option>
       {items.map(r=><option key={s(r.id)} value={s(r.id)}>{s((r.fields as Row)?.title)} · {s((r.fields as Row)?.sku)}</option>)}
@@ -121,7 +189,7 @@ export function Reagents({t}:{t:LabPageText}){
    <p className={css.hint}>{t.rgReceiveNote}</p>
    {err&&<p className={css.err} role="alert">{err}</p>}
    <div className={css.bar} style={{marginTop:12}}>
-    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy||!itemId} onClick={()=>void submitReceive()}><PackagePlus aria-hidden="true"/>{t.receiveDelivery}</button>
+    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy||!itemId} onClick={()=>void submitReceive()}><PackagePlus aria-hidden="true"/>{t.rgAddToStock}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setForm(null)}>{t.cancel}</button></div>
   </div>}
   {form==="discard"&&picked&&<div className={css.formBox} aria-label={t.rgDiscardTitle}>
@@ -141,14 +209,14 @@ export function Reagents({t}:{t:LabPageText}){
    :lots.length?<div>{lots.map(l=>{
     const [tone,word]=statusOf(l,t),key=l.itemId+"|"+l.lot+"|"+l.bin;
     return <DrawnRow key={key} c="1fr 120px 130px 110px 130px 150px" children={[
-     <b key="n">{l.title}<small>{l.sku} · {l.bin}{l.unit?" · "+l.unit:""}</small></b>,
+     <b key="n" title={[l.sku,l.bin].filter(Boolean).join(" · ")}>{l.title}</b>,
      <span key="l">{t.rgLot} {l.lot}</span>,
-     <span key="q">{t.rgQty} {l.onHand}</span>,
+     <span key="q">{l.onHand}{l.unit?" "+l.unit:""}</span>,
      <span key="s" className={css.pill+" "+tone}>{word}</span>,
-     <span key="e">{t.rgExpiry} {l.expiryDate||"—"}</span>,
+     <span key="e">{t.rgExp} {expiryText(l)}</span>,
      l.statusWord==="EXPIRED"
       ?<button key="a" type="button" className={css.chip} disabled={busy} onClick={()=>open("discard",key)}><Trash2 aria-hidden="true"/>{t.rgDiscard}</button>
-      :<Link key="a" className={css.chip} href={STOCK_NEW}><Send aria-hidden="true"/>{t.rgRequestMore}</Link>]} />;
+      :<button key="a" type="button" className={css.chip} disabled={busy} aria-haspopup="dialog" onClick={()=>ask(l.itemId)}><Send aria-hidden="true"/>{t.rgRequestMore}</button>]} />;
    })}</div>
    :<EmptyLine>{stock.failed?lt.listFailedTitle:t.rgNoStock}</EmptyLine>}
   {stock.failed&&stock.lots&&<EmptyLine>{lt.refreshFailed}</EmptyLine>}
@@ -156,22 +224,37 @@ export function Reagents({t}:{t:LabPageText}){
 }
 
 // ---------------- Reports ----------------
-type ReportTable={head:string[];rows:string[][];note?:string};
+type ReportTable={head:string[];rows:string[][];note?:string;/** The drawn Total row, last. */total?:string[]};
+const sum=(list:Row[],key:string)=>list.reduce((n,r)=>n+(Number(r[key])||0),0);
 export function Reports({t}:{t:LabPageText}){
  const {lang,get,t:lt}=useLab();
- const facility=useFacilityProfile() as {name?:string|null};
+ const facility=useFacilityProfile();
  const [period,setPeriod]=useState<"today"|"week"|"month">("today");
  const [report,setReport]=useState(0);
  const [section,setSection]=useState("");
+ // Drawn From, To and Section: chosen hospital days, both included; empty means the period button decides.
+ const [range,setRange]=useState({from:"",to:"",sec:""});
+ const ranged=Boolean(range.from&&range.to);
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false);
  const [printedAt,setPrintedAt]=useState(""),[previewAt,setPreviewAt]=useState("");
  const model=usePrintLetterhead(lang);
  const testNames=useTestNames();
+ // The section of each test, from the hospital's own active test list.
+ const [sectionOf,setSectionOf]=useState<Record<string,string>>({});
+ useEffect(()=>{if(report!==1)return;let live=true;
+  void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(live&&r)setSectionOf(Object.fromEntries(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.sectionCode)])));});
+  return()=>{live=false;};},[report,get]);
+ // Drawn "prepared by": the signed-in person's own staff record; left out when there is none.
+ const [person,setPerson]=useState("");
+ useEffect(()=>{let live=true;
+  void hrCall<{linked?:boolean;employment?:{givenName?:string|null;familyName?:string|null}}>("GET","me/profile").then(r=>{
+   if(live&&r.ok&&r.data?.linked)setPerson([r.data.employment?.givenName,r.data.employment?.familyName].filter(Boolean).join(" "));});
+  return()=>{live=false;};},[]);
  const stock=useLabStock();
  const load=useCallback(async()=>{
-  const r=await get<Row>("reports/"+period,true);
+  const r=await get<Row>(ranged?"reports/range/"+range.from+"_"+range.to+(range.sec?"/"+range.sec:""):"reports/"+period,true);
   if(r&&typeof r==="object"){setData(r);setFailed(false);}else{setData(null);setFailed(true);}
- },[get,period]);
+ },[get,period,range,ranged]);
  useEffect(()=>{void load();},[load]);
  // Money (drawn Tests billed, Paid, Free programmes): billing's own narrow read GET lab-money for the same window as the laboratory figures.
  const [money,setMoney]=useState<Row[]|null|"refused">(null);
@@ -185,10 +268,13 @@ export function Reports({t}:{t:LabPageText}){
  useEffect(()=>{
   if(!printedAt)return;
   document.body.dataset.labPrint="reports";
-  const done=()=>{delete document.body.dataset.labPrint;setPrintedAt("");};
+  // A PDF saved from the print window takes the page title as its file name.
+  const title=document.title;document.title=t.reportNames[report]+" "+facilityToday();
+  const done=()=>{delete document.body.dataset.labPrint;document.title=title;setPrintedAt("");};
   window.addEventListener("afterprint",done,{once:true});
   const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_STOCK_REPORT",documentRef:""}));
-  return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
+  return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;document.title=title;};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[printedAt]);
  const totals=(data?.totals??{}) as Row;
  const byTest=rows(data?.byTest);
@@ -198,15 +284,19 @@ export function Reports({t}:{t:LabPageText}){
  const staff=useStaffNames();
  const staffName=(id:unknown)=>staff.people.find(p=>p.practitionerId.toLowerCase()===s(id).toLowerCase())?.displayName??"—";
  const statTarget=Number(data?.statTurnaroundMinutes);
+ const oneCurrency=Array.isArray(money)&&new Set(money.map(r=>s(r.currency))).size===1;
  const build=():ReportTable=>{
   switch(report){
    case 0:{
-    const total=Number(totals.requested)||0;
+    // Shares are of all samples of the period, whichever type is shown.
+    const total=sum(byType,"requested"),share=(n:number)=>total?Math.round(n/total*100)+" %":"—";
     const list=byType.filter(r=>!section||s(r.specimenTypeCode)===section);
     return {note:t.repSectionNote,head:[t.repSpecimenType,t.repRequested,t.repReceived,t.repRejected,t.repMedian,t.repShare],
-     rows:list.map(r=>[plainCode(s(r.specimenTypeCode),lang)||"—",num(r.requested),num(r.received),num(r.rejected),minutes(r.medianReceiptToReleaseMinutes,lang),total?Math.round(Number(r.requested)/total*100)+" %":"—"])};}
-   case 1:return {head:[t.cols.test,t.repOrdered,t.repEntered,t.repVerified,t.repAbnormal,lt.flags.CRITICAL,t.repNotDone],
-    rows:byTest.map(r=>[testNames(r.testCode),num(r.ordered),num(r.entered),num(r.verified),num(r.abnormal),num(r.critical),num(r.notDone)])};
+     rows:list.map(r=>[plainCode(s(r.specimenTypeCode),lang)||"—",num(r.requested),num(r.received),num(r.rejected),minutes(r.medianReceiptToReleaseMinutes,lang),share(Number(r.requested)||0)]),
+     total:list.length?[t.repTotal,num(sum(list,"requested")),num(sum(list,"received")),num(sum(list,"rejected")),section?"—":minutes(totals.medianReceiptToReleaseMinutes,lang),share(sum(list,"requested"))]:undefined};}
+   case 1:return {head:[t.cols.code,t.cols.test,t.cols.section,t.repDone,t.repAbnormal,lt.flags.CRITICAL,t.repNotDone,t.repOrdered,t.repEntered],
+    // The drawn seven columns first (done = validated); ordered and entered, which the report already gave, stay at the end.
+    rows:byTest.map(r=>[s(r.testCode),testNames(r.testCode),sectionOf[s(r.testCode)]?plainCode(sectionOf[s(r.testCode)],lang):"—",num(r.verified),num(r.abnormal),num(r.critical),num(r.notDone),num(r.ordered),num(r.entered)])};
    case 2:return {head:[t.repPriority,t.repOrdered,t.repStageReqCollect,t.repStageCollectReceive,t.repStageReceiveResult,t.repStageResultVerify,t.repStageVerifyRelease,t.repStageTotal,t.repWithinTarget],
     rows:rows(data?.timeByPriority).map(r=>[plainCode(s(r.priority),lang),num(r.orders),minutes(r.requestToCollectMinutes,lang),minutes(r.collectToReceiveMinutes,lang),minutes(r.receiveToResultMinutes,lang),minutes(r.resultToVerifyMinutes,lang),minutes(r.verifyToReleaseMinutes,lang),minutes(r.totalMinutes,lang),r.withinTargetPct==null?"—":num(r.withinTargetPct)+" %"])};
    case 3:return {head:[t.repTime,lt.accession,t.repSpecimenType,t.repReason,t.repPatient,t.repRejectedBy,t.repCollectedAgain],
@@ -216,7 +306,7 @@ export function Reports({t}:{t:LabPageText}){
      const ack=r.acknowledgedAt&&r.criticalAt?minutes((Date.parse(s(r.acknowledgedAt))-Date.parse(s(r.criticalAt)))/60000,lang):"—";
      return [when(r.criticalAt),patient(r.patientId),testNames(r.testCode),
       [plainCode(s(r.analyteCode),lang),s(r.valueNumeric)||s(r.valueText),s(r.unit),plainCode(s(r.interpretation),lang)].filter(Boolean).join(" "),
-      r.readBackConfirmed===true?t.repYes:t.repNo,num(r.attempts),r.readBackConfirmed===true?t.repYes:t.repNo,ack,r.escalatedAt?when(r.escalatedAt):"—"];})};
+      staffName(r.recipientId),num(r.attempts),r.readBackConfirmed===true?t.repYes:t.repNo,ack,r.escalatedAt?when(r.escalatedAt):"—"];})};
    case 5:{
     const now=Date.now();
     return {head:[lt.accession,t.repPatient,t.repTests,t.repPriority,t.repStep,t.repWaitingSince+" ("+t.repLateSamples+")"],
@@ -228,28 +318,46 @@ export function Reports({t}:{t:LabPageText}){
     rows:rows(data?.staff).map(r=>[staffName(r.actorId),num(r.collected),num(r.received),num(r.entered),num(r.verified),num(r.rejected),num(r.criticalCalls)])};
    case 7:{const list=rows(data?.qc);return {head:[t.repAnalyzer,t.repRuns,t.repPassed,t.repWarnings,t.repFailed,t.repActionTaken],
     rows:list.map(r=>[s(r.analyzerCode),num(r.runs),num(r.passed),num(r.warnings),num(r.failed),s(r.actionTaken)||"—"]),note:list.length?"":t.repNoQc};}
-   case 8:return {note:t.repReagentNote,head:[t.repReagent,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
-    rows:(stock.lots??[]).map(l=>[l.title,"—","—","—","—",num(l.onHand),l.expiryDate||"—",l.daysToExpiry==null?"—":String(l.daysToExpiry)])};
+   case 8:return {note:t.repReagentNote,head:[t.repReagent,t.rgLot,t.repOpening,t.repReceivedStock,t.repUsed,t.repDiscarded,t.repLeft,t.rgExpiry,t.repDaysLeft],
+    // Days left means days of stock. The stores give no use per day, so it stays a dash: days to expiry would read as a wrong forecast.
+    rows:(stock.lots??[]).map(l=>[l.title,l.lot||"—","—","—","—","—",num(l.onHand),l.expiryDate||"—","—"])};
    default:return Array.isArray(money)
     ?{note:money.length?"":t.repMoneyNone,head:[t.cols.test,t.repTestsBilledMoney,t.repAmount,t.repPaid,t.repFreeProgrammes],
-      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)])}
+      rows:money.map(r=>[s(r.description)||s(r.chargeCode),num(r.testsBilled),amount(r.billedMinor,r.currency),amount(r.paidMinor,r.currency),num(r.freeTests)]),
+      // Amounts are added only when every line is in the same currency.
+      total:money.length?[t.repTotal,num(sum(money,"testsBilled")),oneCurrency?amount(sum(money,"billedMinor"),money[0].currency):"—",oneCurrency?amount(sum(money,"paidMinor"),money[0].currency):"—",num(sum(money,"freeTests"))]:undefined}
     :{note:t.repMoneyNote,head:[t.cols.test,t.repTestsBilled,t.repAmount],
-    rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"])};
+    rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"]),total:byTest.length?[t.repTotal,num(sum(byTest,"verified")),"—"]:undefined};
   }
  };
  const table=build();
+ // Drawn under Daily summary, on screen, on paper and in the export: where the requests of the period came from.
+ const origins=rows(data?.byRequestingUnit);
+ const origin:ReportTable|null=report===0&&origins.length?{head:[t.repWhereFrom,t.repOrdered,t.repVerified],rows:origins.map(r=>[s(r.requestingUnit)||t.repNotRecorded,num(r.orders),num(r.verified)]),
+  total:[t.repTotal,num(sum(origins,"orders")),num(sum(origins,"verified"))]}:null;
+ const all=(x:ReportTable)=>x.total?[...x.rows,x.total]:x.rows;
+ /** The drawn line under a report, also printed: hospital, laboratory, report, period, who prepared it. */
+ const windowWords=ranged?t.from+" "+range.from+" "+t.to.toLowerCase()+" "+range.to+(range.sec?" · "+plainCode(range.sec,lang):""):t.periods[period];
+ const signature=[facility.values.hospitalName,t.preparedFor,t.reportNames[report],windowWords,person?t.repPreparedBy.toLowerCase()+" "+person:""].filter(Boolean).join(" · ");
  const csv=()=>{
   const esc=(v:string)=>`"${v.replaceAll('"','""')}"`;
-  const body="\uFEFF"+[table.head,...table.rows].map(r=>r.map(esc).join(",")).join("\r\n");
+  const body="\uFEFF"+[table.head,...all(table),...(origin?[[],origin.head,...all(origin)]:[])].map(r=>r.map(esc).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([body],{type:"text/csv;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download=`laboratory-${period}-${report+1}.csv`;a.click();URL.revokeObjectURL(url);
+  const a=document.createElement("a");a.href=url;a.download=`laboratory-${ranged?range.from+"_"+range.to:period}-${report+1}.csv`;a.click();URL.revokeObjectURL(url);
  };
+ const totalRow=(x:ReportTable)=>x.total&&<tr>{x.total.map((c,j)=><td key={j}><b>{c}</b></td>)}</tr>;
  const sections=[...new Set(byType.map(r=>s(r.specimenTypeCode)).filter(Boolean))];
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.repWindow}>
-   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={period===p} onClick={()=>{setPeriod(p);}}>{t.periods[p]}</button>)}
+   {(["today","week","month"] as const).map(p=><button key={p} type="button" className={css.chip} aria-pressed={!ranged&&period===p} onClick={()=>{setPeriod(p);setRange({from:"",to:"",sec:""});}}>{t.periods[p]}</button>)}
+   <input type="date" className={css.input} aria-label={lang==="fr"?"Du":"From"} max={facilityToday()} value={range.from} onChange={e=>setRange({...range,from:e.target.value})}/>
+   <input type="date" className={css.input} aria-label={lang==="fr"?"Au":"To"} min={range.from||undefined} value={range.to} onChange={e=>setRange({...range,to:e.target.value})}/>
+   <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:range.from||facilityToday(),to:range.to||facilityToday(),sec:e.target.value})}>
+    <option value="">{lang==="fr"?"Toutes les sections":"All sections"}</option>{(Array.isArray(data?.sections)?data.sections as string[]:range.sec?[range.sec]:[]).map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</select>
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" title={t.print} onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!data} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
+   {/* The browser makes the PDF: this goes straight to its print window. */}
+   <button type="button" className={css.chip} disabled={!data||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
    <button type="button" className={css.chip} disabled={!data} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
@@ -263,32 +371,26 @@ export function Reports({t}:{t:LabPageText}){
   {!data?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>
    :<>
     {report===0&&<Tiles values={[[num(totals.requested),t.reportTiles[0]],[num(totals.released),t.reportTiles[1]],[minutes(totals.medianReceiptToReleaseMinutes,lang),t.reportTiles[2]],[num(totals.rejected),t.reportTiles[3]]]} />}
-    {report===0?<div>{byType.filter(r=>!section||s(r.specimenTypeCode)===section).map(r=>{
-     const total=Number(totals.requested)||0,share=total?Math.round(Number(r.requested)/total*100):0;
-     return <DrawnRow key={s(r.specimenTypeCode)} c="200px 1fr 70px 150px" children={[
-      <b key="n">{plainCode(s(r.specimenTypeCode),lang)}</b>,
-      <span key="b"><span className={css.shareBar} style={{display:"block"}}><span className={css.shareFill} style={{display:"block",width:share+"%"}}/></span></span>,
-      <span key="p">{share} %</span>,
-      <span key="m">{t.repMedian} {minutes(r.medianReceiptToReleaseMinutes,lang)}</span>]} />;})}</div>
-    :table.rows.length?<DrawnTable label={t.reportNames[report]} head={table.head}>
-     {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}
+    {table.rows.length?<DrawnTable label={t.reportNames[report]} head={table.head}>
+     {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(table)}
     </DrawnTable>:<EmptyLine>{t.noRows}</EmptyLine>}
     {table.note&&<p className={css.hint}>{table.note}</p>}
-    {report===9&&rows(data?.byRequestingUnit).length>0&&<DrawnTable label={t.repWhereFrom} head={[t.repWhereFrom,t.repOrdered,t.repVerified]}>
-     {rows(data?.byRequestingUnit).map((r,i)=><tr key={i}><td><b>{s(r.requestingUnit)||t.repNotRecorded}</b></td><td>{num(r.orders)}</td><td>{num(r.verified)}</td></tr>)}
+    {origin&&<DrawnTable label={t.repWhereFrom} head={origin.head}>
+     {origin.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(origin)}
     </DrawnTable>}
    </>}
-  <p className={css.foot}>{[facility.name,t.preparedFor,t.repPreparedBy,data?`${showTime(s(data.periodStart))} – ${showTime(s(data.periodEnd))}`:t.periods[period]].filter(Boolean).join(" · ")}</p>
+  <p className={css.foot}>{signature}</p>
   {(printedAt||previewAt)&&data&&(()=>{
    const stamp=printedAt||previewAt;
-   const line=[facility.name,t.preparedFor,`${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))}`].filter(Boolean).join(" · ");
-   const grid=<><table><thead><tr>{table.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-    <tbody>{table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>{table.note&&<p>{table.note}</p>}</>;
+   const line=signature+` (${showTime(s(data.periodStart))} - ${showTime(s(data.periodEnd))})`;
+   const sheet=(x:ReportTable)=><table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+    <tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}{totalRow(x)}</tbody></table>;
+   const grid=<>{sheet(table)}{origin&&sheet(origin)}{table.note&&<p>{table.note}</p>}</>;
    const paper=<>
     <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
     <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp)}/>
     <p>{line}</p>{grid}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)}/>
+    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp)} printedBy={person||null}/>
    </>;
    return <>
     {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}

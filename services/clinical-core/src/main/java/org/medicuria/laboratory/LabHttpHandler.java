@@ -49,6 +49,33 @@ public final class LabHttpHandler implements HttpHandler {
   define();
  }
 
+ // ------------------------------------------------------------------ what the composition root adds (both optional, set once at start-up)
+ /** Age and sex of patients the caller may already see, by patient; the root answers it from the patient module, so no laboratory code reads those tables. */
+ @FunctionalInterface public interface PatientFacts { Map<UUID, Map<String, Object>> of(TrustedAccessContext a, Set<UUID> patients, Instant now); }
+ private volatile java.util.function.Function<TrustedAccessContext, java.time.ZoneId> zone = a -> java.time.ZoneOffset.UTC;
+ private volatile PatientFacts facts;
+ /** The hospital's time zone decides which day it is in the reports, tiles and control summary. Without it they count UTC days, as before. */
+ public LabHttpHandler inZone(java.util.function.Function<TrustedAccessContext, java.time.ZoneId> facilityZone) { this.zone = Objects.requireNonNull(facilityZone); return this; }
+ public LabHttpHandler withPatientFacts(PatientFacts source) { this.facts = Objects.requireNonNull(source); return this; }
+ private java.time.ZoneId zone(Ctx x) { return zone.apply(x.a()); }
+ /** Adds administrativeSex, ageYears and ageEstimated to rows that name a patient. The rows were already limited to the caller's patients; without a source they stay as they are. */
+ private List<Map<String, Object>> people(Ctx x, List<Map<String, Object>> rows) {
+  PatientFacts source = facts;
+  if (source == null || rows.isEmpty()) return rows;
+  Set<UUID> patients = new HashSet<>();
+  for (var row : rows) if (row.get("patientId") != null) patients.add(UUID.fromString(String.valueOf(row.get("patientId"))));
+  var found = source.of(x.a(), patients, x.now());
+  for (var row : rows) { var p = row.get("patientId") == null ? null : found.get(UUID.fromString(String.valueOf(row.get("patientId")))); if (p != null) row.putAll(p); }
+  return rows;
+ }
+ @SuppressWarnings("unchecked") private Out orders(Ctx x, String status, UUID patient) {
+  var page = new LabOrderService(x.k()).listOrdersPage(x.a(), status, patient);
+  people(x, (List<Map<String, Object>>) page.get("orders"));
+  return new Out(200, page);
+ }
+ private static Instant optInstant(Map<String, Object> b, String k) { return b.get(k) == null ? null : instant(b, k); }
+ private static int version(Map<String, Object> b) { Integer v = optInt(b, "expectedVersion"); if (v == null) throw new IllegalArgumentException("expectedVersion"); return v; }
+
  // ------------------------------------------------------------------ body helpers
  private static UUID uuid(Object v) { if (!(v instanceof String s) || !s.matches(U)) throw new IllegalArgumentException("uuid"); return UUID.fromString(s); }
  private static UUID optUuid(Map<String, Object> b, String k) { return b.get(k) == null ? null : uuid(b.get(k)); }
@@ -113,6 +140,15 @@ public final class LabHttpHandler implements HttpHandler {
    return created(res(new LabConfigService(x.k()).review(x.a(), command(x.body()), x.id(1), decision.equals("ACTIVATE"), optText(x.body(), "note"), x.now())));
   });
   post("/config/versions/(" + U + ")/retire", s(), s(), x -> created(res(new LabConfigService(x.k()).retire(x.a(), command(x.body()), x.id(1), x.now()))));
+  // Propose to retire, approved by a different person (V1178).
+  get("/config/retirements", x -> new Out(200, new LabConfigService(x.k()).retirements(x.a())));
+  post("/config/versions/(" + U + ")/retirement", s("sourceRef"), s("note"), x ->
+   created(res(new LabConfigService(x.k()).proposeRetirement(x.a(), command(x.body()), x.id(1), text(x.body(), "sourceRef"), optText(x.body(), "note"), x.now()))));
+  post("/config/retirements/(" + U + ")/review", s("decision"), s("note"), x -> {
+   String decision = text(x.body(), "decision");
+   if (!decision.equals("APPROVE") && !decision.equals("REJECT")) throw new IllegalArgumentException("decision");
+   return created(res(new LabConfigService(x.k()).reviewRetirement(x.a(), command(x.body()), x.id(1), decision.equals("APPROVE"), optText(x.body(), "note"), x.now())));
+  });
 
   // ---- hospital order-flow settings (V498): read and changed by the administrator who holds clinical:order_flow_settings. They cover the
   // laboratory and imaging hand-off; they live on this handler because the laboratory order is the first to read them.
@@ -138,9 +174,9 @@ public final class LabHttpHandler implements HttpHandler {
    var o = new LabOrderService.NewOrder(uuid(b.get("patientId")), uuid(b.get("encounterId")), text(b, "priority"), list(b, "tests"), optText(b, "indication"), optText(b, "collectionConstraints"), optText(b, "requestingUnit"));
    return created(res(new LabOrderService(x.k()).createOrder(x.a(), command(b), o, x.now())));
   });
-  get("/orders", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), null, null))));
-  get("/orders/status/([A-Z_]{4,30})", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), x.m().group(1), null))));
-  get("/patients/(" + U + ")/orders", x -> new Out(200, Map.of("orders", new LabOrderService(x.k()).listOrders(x.a(), null, x.id(1)))));
+  get("/orders", x -> orders(x, null, null));
+  get("/orders/status/([A-Z_]{4,30})", x -> orders(x, x.m().group(1), null));
+  get("/patients/(" + U + ")/orders", x -> orders(x, null, x.id(1)));
   get("/orders/(" + U + ")", x -> new Out(200, new LabOrderService(x.k()).orderDetail(x.a(), x.id(1))));
   // expectedVersion (optional): the version of the order / specimen the user acted on; a row changed since is refused with stale_version (409).
   post("/orders/(" + U + ")/accept", s(), s("expectedVersion"), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), optInt(x.body(), "expectedVersion"), x.now()))));
@@ -174,16 +210,26 @@ public final class LabHttpHandler implements HttpHandler {
    created(res(new LabOrderService(x.k()).receive(x.a(), command(x.body()), x.id(1), text(x.body(), "labelReadback"), bool(x.body(), "conditionAcceptable"), optInt(x.body(), "expectedVersion"), x.now()))));
   post("/specimens/(" + U + ")/reject", s("reasonCode"), s("note", "expectedVersion"), x ->
    created(res(new LabOrderService(x.k()).reject(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), optText(x.body(), "note"), optInt(x.body(), "expectedVersion"), x.now()))));
-  get("/worklist", x -> new Out(200, Map.of("specimens", new LabOrderService(x.k()).worklist(x.a()))));
+  get("/worklist", x -> new Out(200, Map.of("specimens", people(x, new LabOrderService(x.k()).worklist(x.a())))));
 
   // ---- slice 3: result entry, inbound submission contract, verification
   Set<String> entryReq = s("testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt = s("unit", "methodCode", "analyzerCode");
+  Set<String> submitOpt = new HashSet<>(entryOpt);
+  submitOpt.add("machineNote");
   post("/specimens/(" + U + ")/results", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).enter(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
-  routes.add(new Route("POST", Pattern.compile("^" + BASE + "/results/submissions$"), s("sourceSystem", "sourceMessageId", "accessionNo", "testCode", "analyteCode", "valueKind", "value", "observedAt"), entryOpt, x -> {
+  routes.add(new Route("POST", Pattern.compile("^" + BASE + "/results/submissions$"), s("sourceSystem", "sourceMessageId", "accessionNo", "testCode", "analyteCode", "valueKind", "value", "observedAt"), submitOpt, x -> {
    Map<String, Object> b = x.body();
-   var sub = new LabResultService.Submission(text(b, "sourceSystem"), text(b, "sourceMessageId"), text(b, "accessionNo"), entry(b));
-   return created(res(new LabResultService(x.k()).submit(x.a(), sub, x.now())));
+   var sub = new LabResultService.Submission(text(b, "sourceSystem"), text(b, "sourceMessageId"), text(b, "accessionNo"), entry(b), optText(b, "machineNote"));
+   var done = new LabAnalyserInboxService(x.k()).submit(x.a(), sub, x.now());
+   return new Out(done.result().replayed() ? 200 : 201, Map.of("id", done.result().id().toString(), "replay", done.result().replayed(), "held", done.held()));
   }));
+  // Messages whose sample number is unknown (V1179): matched to a sample by a person who says how they checked, or closed with a reason.
+  get("/analyser-messages", x -> new Out(200, new LabAnalyserInboxService(x.k()).messages(x.a())));
+  get("/analyser-connections", x -> new Out(200, new LabAnalyserInboxService(x.k()).connections(x.a(), zone(x), x.now())));
+  post("/analyser-messages/(" + U + ")/match", s("accessionNo", "checkedHow"), s(), x ->
+   created(res(new LabAnalyserInboxService(x.k()).match(x.a(), command(x.body()), x.id(1), text(x.body(), "accessionNo"), text(x.body(), "checkedHow"), x.now()))));
+  post("/analyser-messages/(" + U + ")/reject", s("reasonCode"), s(), x ->
+   created(res(new LabAnalyserInboxService(x.k()).reject(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), x.now()))));
   post("/results/(" + U + ")/supersede", entryReq, entryOpt, x -> created(res(new LabResultService(x.k()).supersede(x.a(), command(x.body()), x.id(1), entry(x.body()), x.now()))));
   post("/results/(" + U + ")/verifications", s("decision"), s("note"), x ->
    created(res(new LabResultService(x.k()).verify(x.a(), command(x.body()), x.id(1), text(x.body(), "decision"), optText(x.body(), "note"), x.now()))));
@@ -197,8 +243,8 @@ public final class LabHttpHandler implements HttpHandler {
   get("/orders/(" + U + ")/results", x -> new Out(200, new LabResultService(x.k()).forOrder(x.a(), x.id(1))));
   get("/results/(" + U + ")", x -> new Out(200, new LabResultService(x.k()).forResult(x.a(), x.id(1))));
   // What waits for a second person, with values and corrections of released reports.
-  get("/results/pending", x -> new Out(200, Map.of("results", new LabResultService(x.k()).pending(x.a()))));
-  get("/results/submissions", x -> new Out(200, Map.of("submissions", new LabResultService(x.k()).pendingSubmissions(x.a()))));
+  get("/results/pending", x -> new Out(200, Map.of("results", people(x, new LabResultService(x.k()).pending(x.a())))));
+  get("/results/submissions", x -> new Out(200, Map.of("submissions", people(x, new LabResultService(x.k()).pendingSubmissions(x.a())))));
 
   // ---- slice 4: critical results (H05); delivery and escalation are M37's
   get("/critical", x -> new Out(200, Map.of("notifications", new LabCriticalService(x.k()).list(x.a(), false))));
@@ -237,9 +283,30 @@ public final class LabHttpHandler implements HttpHandler {
   post("/analyzers/(" + U + ")/fault", s("usable"), s("note"), x -> created(res(new LabEquipmentService(x.k()).fault(x.a(), command(x.body()), x.id(1), bool(x.body(), "usable"), optText(x.body(), "note"), x.now()))));
   post("/analyzers/(" + U + ")/service", s(), s("note", "nextServiceOn"), x -> created(res(new LabEquipmentService(x.k()).serviceDone(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), optText(x.body(), "nextServiceOn"), x.now()))));
   post("/analyzers/(" + U + ")/return", s(), s("note"), x -> created(res(new LabEquipmentService(x.k()).returnToService(x.a(), command(x.body()), x.id(1), optText(x.body(), "note"), x.now()))));
-  get("/reports/today", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "TODAY", x.now())));
-  get("/reports/week", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "WEEK", x.now())));
-  get("/reports/month", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "MONTH", x.now())));
+  get("/reports/today", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "TODAY", zone(x), x.now())));
+  get("/reports/week", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "WEEK", zone(x), x.now())));
+  get("/reports/month", x -> new Out(200, new LabAggregateService(x.k()).summary(x.a(), "MONTH", zone(x), x.now())));
+  // From, To and Section of the drawn reports. Paths only: this adapter takes no query string. Dates are hospital days, both included.
+  get("/reports/range/([0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2})", x -> new Out(200, new LabAggregateService(x.k()).range(x.a(), x.m().group(1), null, zone(x), x.now())));
+  get("/reports/range/([0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2})/([A-Za-z0-9_-]{1,64})", x -> new Out(200, new LabAggregateService(x.k()).range(x.a(), x.m().group(1), x.m().group(2), zone(x), x.now())));
+  get("/day-figures", x -> new Out(200, new LabAggregateService(x.k()).dayFigures(x.a(), zone(x), x.now())));
+  // ---- V1178: the daily control plan and the laboratory's own task list
+  get("/qc-summary", x -> new Out(200, new LabQcPlanService(x.k()).summary(x.a(), zone(x), x.now())));
+  post("/qc-plan", s("analyzerCode", "controlLevel", "daily", "expectedVersion"), s("controlName", "targetValue", "tolerance", "unit"), x -> {
+   Map<String, Object> b = x.body();
+   var plan = new LabQcPlanService.Plan(text(b, "analyzerCode"), text(b, "controlLevel"), bool(b, "daily"), optText(b, "controlName"), optText(b, "targetValue"), optText(b, "tolerance"), optText(b, "unit"));
+   return created(res(new LabQcPlanService(x.k()).change(x.a(), command(b), plan, version(b), x.now())));
+  });
+  get("/tasks", x -> new Out(200, new LabTaskService(x.k()).list(x.a(), x.now())));
+  post("/tasks", s("what", "taskKind", "priority"), s("note", "dueAt", "assigneeId"), x -> {
+   Map<String, Object> b = x.body();
+   return created(res(new LabTaskService(x.k()).create(x.a(), command(b), text(b, "what"), text(b, "taskKind"), text(b, "priority"), optText(b, "note"), optInstant(b, "dueAt"), optUuid(b, "assigneeId"), x.now())));
+  });
+  // Without assigneeId the task goes back to "Not assigned".
+  post("/tasks/(" + U + ")/assign", s("expectedVersion"), s("assigneeId", "dueAt"), x ->
+   created(res(new LabTaskService(x.k()).assign(x.a(), command(x.body()), x.id(1), optUuid(x.body(), "assigneeId"), optInstant(x.body(), "dueAt"), version(x.body()), x.now()))));
+  post("/tasks/(" + U + ")/progress", s("progress", "expectedVersion"), s(), x ->
+   created(res(new LabTaskService(x.k()).progress(x.a(), command(x.body()), x.id(1), text(x.body(), "progress"), version(x.body()), x.now()))));
   // ---- send-outs to outside laboratories (V620): the outside laboratory register and the send-out record
   get("/outside-labs", x -> new Out(200, Map.of("outsideLabs", new LabSendoutService(x.k()).labs(x.a()))));
   post("/outside-labs", s("name"), s("testsDone", "telephone"), x ->
@@ -254,19 +321,22 @@ public final class LabHttpHandler implements HttpHandler {
   });
   post("/sendouts/(" + U + ")/dispatch", s("courierName", "transportTemperature"), s("containerCount"), x ->
    created(res(new LabSendoutService(x.k()).dispatch(x.a(), command(x.body()), x.id(1), text(x.body(), "courierName"), text(x.body(), "transportTemperature"), optInt(x.body(), "containerCount"), x.now()))));
-  post("/sendouts/(" + U + ")/result", s("resultText"), s("theirReportNo"), x ->
-   created(res(new LabSendoutService(x.k()).recordResult(x.a(), command(x.body()), x.id(1), text(x.body(), "resultText"), optText(x.body(), "theirReportNo"), x.now()))));
+  post("/sendouts/(" + U + ")/result", s("resultText"), s("theirReportNo", "reportDocumentId"), x ->
+   created(res(new LabSendoutService(x.k()).recordResult(x.a(), command(x.body()), x.id(1), text(x.body(), "resultText"), optText(x.body(), "theirReportNo"), optUuid(x.body(), "reportDocumentId"), x.now()))));
   post("/sendouts/(" + U + ")/review", s("reportMatches"), s("comment"), x ->
    created(res(new LabSendoutService(x.k()).review(x.a(), command(x.body()), x.id(1), bool(x.body(), "reportMatches"), optText(x.body(), "comment"), x.now()))));
   post("/sendouts/(" + U + ")/cancel", s("reason"), s(), x ->
    created(res(new LabSendoutService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reason"), x.now()))));
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
-  post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement"), x -> {
+  post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement",
+    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories"), x -> {
    Map<String, Object> b = x.body();
    Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
-   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), text(b, "reasonCode"), version, x.now())));
+   var department = new LabSettingsService.Department(optText(b, "resultReleaseRoles"), optBool(b, "retireSecondPerson"), optInt(b, "urgentTurnaroundMinutes"), optBool(b, "showSampleTypesTab"),
+    optBool(b, "showEquipmentAdministration"), optBool(b, "showControlRunTable"), optText(b, "settingsVisibleTo"), optText(b, "stockRequestsPage"), b.get("reagentStoreCategories") == null ? null : list(b, "reagentStoreCategories"));
+   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, text(b, "reasonCode"), version, x.now())));
   });
  }
 
@@ -308,12 +378,12 @@ public final class LabHttpHandler implements HttpHandler {
  static int statusFor(String code) {
   switch (code) {
    case "module_not_authorized": return 503;
-   case "permission_denied": case "forbidden": case "separation_of_duties": case "verifier_not_qualified": case "not_recipient": return 403;
+   case "permission_denied": case "forbidden": case "separation_of_duties": case "verifier_not_qualified": case "not_recipient": case "supervisor_required": case "not_assignee": return 403;
    case "not_found": return 404;
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": return 409;
+   case "self_review_refused": case "self_receipt_refused": case "results_incomplete": case "no_verified_amendment": case "acceptance_required": case "phone_ack_off": case "report_superseded": case "qc_failed": case "analyzer_out_of_service": case "stale_version": case "sendout_state": case "outside_lab_not_active": case "report_mismatch": case "retirement_proposal_required": case "task_state": case "message_state": return 409;
    case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "receiver_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch":
    case "analyzer_not_registered": case "invalid_qc": case "invalid_equipment": case "invalid_settings": case "invalid_period": return 422;

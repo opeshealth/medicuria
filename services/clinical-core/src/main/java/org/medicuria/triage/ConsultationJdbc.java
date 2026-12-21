@@ -4,7 +4,10 @@ import java.security.SecureRandom;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.imaging.api.ImagingOrderReads;
+import org.medicuria.laboratory.api.LabOrderReads;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -193,6 +196,88 @@ public final class ConsultationJdbc {
  /** The consultations this member of staff started and has not finished, oldest first: what the chart reopens after a reload. One more than is shown is read, so the caller can tell that there are more. */
  public List<Entry> inConsultationBy(UUID staff){
   return tx(c->SafetySql.query(c,ENTRY+"WHERE e.state='IN_CONSULTATION' AND e.started_by=? ORDER BY e.started_at,e.entry_id LIMIT "+(OWN_CONSULTATIONS+1),ConsultationJdbc::entry,staff));
+ }
+ // ---- the doctor's own stages (My work: "Awaiting investigations" and "Completed")
+ /** A laboratory order or imaging request this doctor made whose result is not there yet. {@code kind}: lab or imaging. */
+ public record WaitingOrder(String kind,UUID orderId,UUID patient,String name,String status,Instant orderedAt){}
+ /** A consultation this doctor started: in progress, or finished with the time it ended. */
+ public record OwnTicket(UUID entryId,UUID patient,UUID encounterId,String state,Instant startedAt,Instant endedAt){}
+ public record OwnStages(List<OwnTicket> tickets,List<WaitingOrder> waiting,boolean truncated){}
+ /** The laboratory states before a verified result, and the imaging states before a verified report. A cancelled order is in neither list. */
+ private static final Set<String> LAB_WAITING=Set.of("REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","RECOLLECT_REQUIRED"),
+  IMAGING_WAITING=Set.of("REQUESTED","SCHEDULED","ACQUIRED","REPORTED");
+ /** The most orders of one kind read at once; past it the answer says it is cut. */
+ private static final int ORDERS_MAX=2000;
+ /**
+  * The consultations this member of staff started or finished since {@code since} (one still in progress is kept whatever its age) and, for those patients,
+  * the tests and scans they ordered since then that have no result yet. Orders are read through the public reads of M11 and M12, never their
+  * tables, and each kind only when the caller may read it. Patients outside the caller's care are not read at all.
+  */
+ public OwnStages ownStages(TrustedAccessContext a,Instant since,boolean lab,boolean imaging){
+  return tx(c->{
+   var tickets=SafetySql.query(c,"SELECT entry_id,patient_id,encounter_id,state,started_at,ended_at FROM consultation_queue_entries "
+     +"WHERE tenant_id=? AND facility_id=? AND started_by=? AND (started_at>=? OR ended_at>=? OR state='IN_CONSULTATION') AND state IN ('IN_CONSULTATION','COMPLETED') ORDER BY started_at DESC,entry_id",
+    r->new OwnTicket(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),instant(r,5),instant(r,6)),a.tenantId(),a.facilityId(),a.actorId(),since,since)
+    .stream().filter(t->a.permittedPatientIds().contains(t.patient())).toList();
+   var patients=new LinkedHashSet<UUID>();
+   for(var t:tickets)patients.add(t.patient());
+   var waiting=new ArrayList<WaitingOrder>();
+   boolean cut=false;
+   if(lab){
+    var orders=LabOrderReads.ordersFor(c,a.tenantId(),a.facilityId(),patients,since,null,ORDERS_MAX+1);
+    cut=orders.size()>ORDERS_MAX;
+    for(var o:orders)if(a.actorId().equals(o.orderedBy())&&LAB_WAITING.contains(o.status()))
+     waiting.add(new WaitingOrder("lab",o.orderId(),o.patientId(),o.display()!=null?o.display():o.code(),o.status(),o.orderedAt()));
+   }
+   if(imaging){
+    var orders=ImagingOrderReads.ordersFor(c,a.tenantId(),a.facilityId(),patients,since,null,ORDERS_MAX+1);
+    cut|=orders.size()>ORDERS_MAX;
+    for(var o:orders)if(a.actorId().equals(o.orderedBy())&&IMAGING_WAITING.contains(o.status()))
+     waiting.add(new WaitingOrder("imaging",o.orderId(),o.patientId(),o.display()!=null?o.display():o.code(),o.status(),o.orderedAt()));
+   }
+   return new OwnStages(tickets,waiting,cut);
+  });
+ }
+ // ---- the doctor's home settings (V1171), registered as m03.doctorHome.*
+ public static final String HOME_LINK_KEY="m03.doctorHome.showAllWorkflows",HOME_LOOKBACK_KEY="m03.doctorHome.orderLookback";
+ /** Install defaults (keep in step with the register): the drawing has no "All workflows" link; orders are followed for 30 days, 1 to 90 allowed. */
+ public static final boolean SHOW_ALL_WORKFLOWS_DEFAULT=false;
+ public static final int LOOKBACK_DEFAULT=30,LOOKBACK_MAX=90;
+ private static final Pattern SETTING_REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
+ /** The settings in force: version 0 (with no author) while the facility uses the install defaults. */
+ public record HomeSettings(boolean showAllWorkflows,int orderLookback,long version,Instant changedAt,UUID changedBy,String reasonCode){}
+ public record HomeSettingsOutcome(boolean replayed,long version){}
+ private static HomeSettings homeSettings(Connection c) throws SQLException {
+  // Row level security limits the rows to the connection's tenant and facility.
+  return SafetySql.one(c,"SELECT show_all_workflows,order_lookback,version,changed_at,changed_by,reason_code FROM consultation_home_settings ORDER BY version DESC LIMIT 1",
+   r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getLong(3),instant(r,4),r.getObject(5,UUID.class),r.getString(6)))
+   .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,0,null,null,null));
+ }
+ public HomeSettings homeSettings(){return tx(c->homeSettings(c));}
+ /**
+  * A new version of the home settings (consultation:manage at the caller). {@code seenVersion} is the version the administrator saw (0 = the
+  * defaults); another version in force is {@code stale_revision}. The same command with the same values answers as a replay, with other values
+  * {@code conflict}. The settings row and its audit row are written in one transaction. No outbox event: nothing outside this service acts on it.
+  */
+ public HomeSettingsOutcome changeHomeSettings(TrustedAccessContext a,UUID command,long seenVersion,boolean showAllWorkflows,int orderLookback,String reasonCode,Instant now){
+  if(command==null||seenVersion<0||orderLookback<1||orderLookback>LOOKBACK_MAX||reasonCode==null||!SETTING_REASON.matcher(reasonCode).matches())throw new IllegalArgumentException("settings");
+  return tx(c->{
+   // One writer per facility at a time, so versions stay gap-free.
+   SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"m03-home-settings|"+a.tenantId()+"|"+a.facilityId());
+   var replay=SafetySql.one(c,"SELECT show_all_workflows,order_lookback,version,changed_by,reason_code FROM consultation_home_settings WHERE command_id=?",
+    r->new HomeSettings(r.getBoolean(1),r.getInt(2),r.getLong(3),null,r.getObject(4,UUID.class),r.getString(5)),command);
+   if(replay.isPresent()){
+    var o=replay.get();
+    if(o.version()!=seenVersion+1||o.showAllWorkflows()!=showAllWorkflows||o.orderLookback()!=orderLookback||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new Refused("conflict");
+    return new HomeSettingsOutcome(true,o.version());
+   }
+   if(homeSettings(c).version()!=seenVersion)throw new Refused("stale_revision");
+   long version=seenVersion+1;
+   SafetySql.exec(c,"INSERT INTO consultation_home_settings(tenant_id,facility_id,version,command_id,show_all_workflows,order_lookback,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,showAllWorkflows,orderLookback,reasonCode,a.actorId(),now);
+   audit(c,a,a.facilityId(),null,"home.settings_changed",reasonCode+"; showAllWorkflows="+showAllWorkflows+"; orderLookback="+orderLookback,now);
+   return new HomeSettingsOutcome(false,version);
+  });
  }
  /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name. */
  public List<Staff> staffRegister(){

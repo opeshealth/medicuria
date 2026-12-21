@@ -31,6 +31,8 @@ public class ReferralStore{
  }
  public record LinkRequest(UUID encounterRef,UUID appointmentRef){}
  public record EscalationRequest(String level,String reasonCode){}
+ /** One notice between the two hospitals of a referral (V563). kind: RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED (receiving side) or REMINDER (referring side). */
+ public record NoticeRequest(String kind,String message,String capacityCode,String reasonCode,Instant appointmentAt){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
  private final TransactionTemplate transaction;private final String expectedRole;
  private final org.medicuria.privacyclient.PrivacyGate privacy;
@@ -146,6 +148,18 @@ public class ReferralStore{
  private Reply result(int status,UUID id,String state,long version){
   return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
  }
+ /** What the notices (V563) say about a listed referral. A refused and resent referral starts again: while it is SENT only notices of the present version count. */
+ static final String NOTICE_COLUMNS=notice("max(n.recorded_at)","n.kind='RECEIVED'","received_at")+
+  notice("max(n.recorded_at)","n.kind='REMINDER'","reminded_at")+
+  notice("max(n.recorded_at)","n.kind='INFORMATION_REQUEST'","information_requested_at")+
+  // the newest answer of the receiving hospital: ACCEPTED or DECLINED
+  notice("(array_agg(n.kind ORDER BY n.recorded_at DESC))[1]","n.kind IN('ACCEPTED','DECLINED')","receiver_answer")+
+  // 'EMERGENCY' sorts before 'URGENT', so min() is the highest level raised; it stays for the whole life of the referral
+  ",(SELECT min(n.level) FROM medicuria_referral.referral_notices n WHERE n.cell_id=referrals.cell_id AND n.sender_facility=referrals.facility_id AND n.referral_id=referrals.id) AS raised_urgency";
+ private static String notice(String value,String kinds,String name){
+  return ",(SELECT "+value+" FROM medicuria_referral.referral_notices n WHERE n.cell_id=referrals.cell_id AND n.sender_facility=referrals.facility_id "+
+   "AND n.referral_id=referrals.id AND "+kinds+" AND (n.referral_version=referrals.version OR referrals.status<>'SENT')) AS "+name;
+ }
  public List<Map<String,Object>> list(Actor a,int limit){return list(a,limit,null);}
  public List<Map<String,Object>> list(Actor a,int limit,String status){
   a.require("m16:read");
@@ -172,7 +186,7 @@ public class ReferralStore{
     after=java.sql.Timestamp.from(java.time.Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
    }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Problem("invalid_cursor");}
   }
-  final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side";
+  final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side,creator_id"+NOTICE_COLUMNS;
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
     ?jdbc.queryForList("SELECT "+columns+" FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,limit+1)
@@ -424,6 +438,9 @@ public class ReferralStore{
     event,a.cell(),a.facility(),id,"ESCALATED",((Number)r.get("version")).longValue(),a.id(),key);
    jdbc.update("INSERT INTO medicuria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
     event,a.cell(),a.facility(),id,"m16.referral.escalated",encode(Map.of("id",id.toString(),"escalationId",eid.toString(),"level",req.level())));
+   // Once the referral has left, the receiving hospital sees the new urgency too. The escalation above is its audit and outbox record.
+   if(Set.of("SENT","ACCEPTED","TRANSFERRED","ATTENDED").contains((String)r.get("status")))
+    insertNotice(a,id,a.facility(),(UUID)r.get("recipient_facility"),((Number)r.get("version")).longValue(),"URGENT",req.level(),new NoticeRequest("URGENT",null,null,req.reasonCode(),null));
    return new Reply(201,Map.of("escalationId",eid.toString(),"referralId",id.toString(),"level",req.level()));
   });
  }
@@ -449,6 +466,75 @@ public class ReferralStore{
  public List<Map<String,Object>> escalations(Actor a,UUID id){
   a.require("m16:read");
   return scoped(a,()->jdbc.queryForList("SELECT id,level,reason_code,raised_by,raised_at,acknowledged_by,acknowledged_at FROM medicuria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? ORDER BY raised_at DESC,id",a.cell(),a.facility(),id));
+ }
+ private static final Set<String> RECEIVER_NOTICES=Set.of("RECEIVED","INFORMATION_REQUEST","ACCEPTED","DECLINED");
+ /**
+  * Records one notice about a referral that is SENT. The receiving hospital confirms receipt, asks for more information or gives its answer
+  * (m16:receiving_review); the referring hospital reminds (m16:send). The referral row is never changed here: ACCEPTED or DECLINED is the
+  * receiver's answer, and the referral still needs its issued receiving proof to move on (act, accept or reject).
+  */
+ public Reply notice(Actor a,UUID key,UUID id,NoticeRequest req){
+  if(req==null||req.kind()==null||!(RECEIVER_NOTICES.contains(req.kind())||"REMINDER".equals(req.kind())))throw new Problem("invalid_notice");
+  boolean receiver=RECEIVER_NOTICES.contains(req.kind());
+  a.require(receiver?"m16:receiving_review":"m16:send");
+  String message=req.message()==null||req.message().isBlank()?null:req.message().strip();
+  if(message!=null&&(message.length()>1000||message.chars().anyMatch(c->c<32&&c!='\n'||c==127)))throw new Problem("invalid_message");
+  if(message==null&&Set.of("INFORMATION_REQUEST","DECLINED").contains(req.kind()))throw new Problem("message_required");
+  if(req.capacityCode()!=null)code(req.capacityCode());
+  if(req.reasonCode()!=null)code(req.reasonCode());
+  boolean accepted="ACCEPTED".equals(req.kind());
+  if(accepted&&req.appointmentAt()==null)throw new Problem("appointment_required");
+  if(!accepted&&req.appointmentAt()!=null)throw new Problem("invalid_notice");
+  NoticeRequest clean=new NoticeRequest(req.kind(),message,req.capacityCode(),req.reasonCode(),req.appointmentAt());
+  return command(a,key,"NOTICE",List.of(id,clean),()->{
+   // Checked inside the command, so a retry after a lost reply still gets its first answer when the time has passed since.
+   if(accepted&&!req.appointmentAt().isAfter(clock.instant()))throw new Problem("invalid_appointment");
+   var rows=jdbc.queryForList("SELECT facility_id,recipient_facility,status,version FROM medicuria_referral.referrals WHERE cell_id=? AND id=? AND "+
+    (receiver?"recipient_facility":"facility_id")+"=?",a.cell(),id,a.facility());
+   if(rows.isEmpty())throw new Problem("not_found");
+   var r=rows.get(0);
+   if(!"SENT".equals(r.get("status")))throw new Problem("invalid_transition");
+   UUID sender=(UUID)r.get("facility_id"),recipient=(UUID)r.get("recipient_facility");
+   long version=((Number)r.get("version")).longValue();
+   if(receiver){
+    // One person at a time per referral on the receiving side, so the receipt is written once.
+    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,16))::text","m16|notice|"+id);
+    var kinds=jdbc.queryForList("SELECT kind FROM medicuria_referral.referral_notices WHERE cell_id=? AND sender_facility=? AND referral_id=? AND referral_version=?",
+     String.class,a.cell(),sender,id,version);
+    if(kinds.contains("ACCEPTED")||kinds.contains("DECLINED"))throw new Problem("already_answered");
+    boolean received=kinds.contains("RECEIVED"),receipt="RECEIVED".equals(req.kind());
+    if(received&&receipt)return new Reply(200,Map.of("id",id.toString(),"kind","RECEIVED","version",version));
+    // Whoever answers has received it: the receipt is recorded first, as its own step.
+    if(!received&&!receipt)recordNotice(a,key,id,sender,recipient,version,new NoticeRequest("RECEIVED",null,null,null,null));
+   }
+   recordNotice(a,key,id,sender,recipient,version,clean);
+   return new Reply(201,Map.of("id",id.toString(),"kind",clean.kind(),"version",version));
+  });
+ }
+ /** The notice with its audit and outbox rows, in the caller's transaction. The message text stays out of the event. */
+ private void recordNotice(Actor a,UUID key,UUID id,UUID sender,UUID recipient,long version,NoticeRequest n){
+  UUID nid=insertNotice(a,id,sender,recipient,version,n.kind(),null,n),event=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+   event,a.cell(),a.facility(),id,"NOTICE_"+n.kind(),version,a.id(),key);
+  jdbc.update("INSERT INTO medicuria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
+   event,a.cell(),a.facility(),id,"m16.referral.notice_recorded",encode(Map.of("id",id.toString(),"noticeId",nid.toString(),"kind",n.kind(),"version",version)));
+ }
+ private UUID insertNotice(Actor a,UUID id,UUID sender,UUID recipient,long version,String kind,String level,NoticeRequest n){
+  UUID nid=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_referral.referral_notices(id,cell_id,facility_id,sender_facility,recipient_facility,referral_id,referral_version,kind,message,level,capacity_code,reason_code,appointment_at,recorded_by) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",nid,a.cell(),a.facility(),sender,recipient,id,version,kind,n.message(),level,n.capacityCode(),n.reasonCode(),
+   n.appointmentAt()==null?null:java.sql.Timestamp.from(n.appointmentAt()),a.id());
+  return nid;
+ }
+ /** Every notice of one referral, newest first, for either of its two hospitals. 404 for anyone else. */
+ public List<Map<String,Object>> notices(Actor a,UUID id){
+  a.require("m16:read");
+  return scoped(a,()->{
+   if(jdbc.queryForList("SELECT 1 FROM medicuria_referral.referrals WHERE cell_id=? AND id=? AND (facility_id=? OR recipient_facility=?)",a.cell(),id,a.facility(),a.facility()).isEmpty())
+    throw new Problem("not_found");
+   return jdbc.queryForList("SELECT id,kind,message,level,capacity_code,reason_code,appointment_at,referral_version,recorded_by,recorded_at,(facility_id=sender_facility) AS from_sender "+
+    "FROM medicuria_referral.referral_notices WHERE cell_id=? AND referral_id=? ORDER BY recorded_at DESC,id",a.cell(),id);
+  });
  }
  private static Object[] params(String target,Actor actor,UUID id,UUID proof){
   var args=new ArrayList<Object>();

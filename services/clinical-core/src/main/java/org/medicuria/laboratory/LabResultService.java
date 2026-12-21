@@ -47,10 +47,13 @@ public final class LabResultService {
    this(testCode, analyteCode, valueKind, value, unit, methodCode, observedAt, null);
   }
  }
- public record Submission(String sourceSystem, String sourceMessageId, String accessionNo, Entry entry) {}
+ /** {@code machineNote}: the flag text the machine itself sent (V1179), null when it sent none. It is shown, never interpreted. */
+ public record Submission(String sourceSystem, String sourceMessageId, String accessionNo, Entry entry, String machineNote) {
+  public Submission(String sourceSystem, String sourceMessageId, String accessionNo, Entry entry) { this(sourceSystem, sourceMessageId, accessionNo, entry, null); }
+ }
  public record Interpretation(String interpretation, UUID referencePolicyId, UUID criticalPolicyId) {}
 
- private static void validate(Entry e) {
+ static void validate(Entry e) {
   if (e == null || e.testCode() == null || !CODE.matcher(e.testCode()).matches() || e.analyteCode() == null || !CODE.matcher(e.analyteCode()).matches()
       || e.observedAt() == null || (e.methodCode() != null && !CODE.matcher(e.methodCode()).matches())
    || (e.analyzerCode() != null && !CODE.matcher(e.analyzerCode()).matches()) || e.value() == null) throw new Refused("invalid_result");
@@ -86,8 +89,13 @@ public final class LabResultService {
   return new Interpretation(interp, ref == null ? null : (UUID) ref[0], crit == null ? null : (UUID) crit[0]);
  }
 
+ /** One analyser message matched to a sample by a person (LabAnalyserInboxService): an ENTERED result in that person's name, so another person verifies it. */
+ UUID enterMatched(Connection c, TrustedAccessContext a, UUID command, UUID specimenId, Entry e, Instant now) throws SQLException {
+  return insertResult(c, a, command, specimenId, e, "MANUAL_ENTRY", null, null, null, null, null, null, now);
+ }
+
  private UUID insertResult(Connection c, TrustedAccessContext a, UUID command, UUID specimenId, Entry e, String source, String sourceSystem, String sourceMessageId,
-                           UUID supersedes, UUID amends, String amendReason, Instant now) throws SQLException {
+                           String machineNote, UUID supersedes, UUID amends, String amendReason, Instant now) throws SQLException {
   Object[] sp = one(c, "SELECT status, order_id, patient_id FROM lab_specimens WHERE specimen_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, specimenId);
   if (sp == null) throw new Refused("not_found");
   if (!"RECEIVED".equals(sp[0])) throw new Refused("specimen_not_received");
@@ -107,10 +115,10 @@ public final class LabResultService {
   Interpretation i = evaluate(c, e);
   UUID id = UUID.randomUUID();
   boolean quantity = "QUANTITY".equals(e.valueKind());
-  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?)",
+  exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,source_message_id,payload_digest,reference_policy_id,critical_policy_id,interpretation,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,machine_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ENTERED',?,?,?,?,?,?)",
    a.tenantId(), a.facilityId(), id, command, orderId, specimenId, patientId, e.testCode(), e.analyteCode(), e.valueKind(), quantity ? new BigDecimal(e.value()) : null, quantity ? null : e.value().strip(),
    quantity ? e.unit() : null, e.methodCode(), e.observedAt(), source, sourceSystem, sourceMessageId, digestOf("payload", specimenId.toString(), e, source + sourceSystem + sourceMessageId),
-   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now);
+   i.referencePolicyId(), i.criticalPolicyId(), i.interpretation(), supersedes, amends, amendReason, a.actorId(), now, machineNote);
   k.outbox(c, a, "lab_result", id, 1, "lab.result.entered", command, Map.of("resultId", id.toString(), "orderId", orderId.toString(), "specimenId", specimenId.toString()));
   LabOrderService.recompute(c, k, a, orderId, command, now);
   return id;
@@ -123,10 +131,16 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.result.enter", d);
    if (done != null) return new Result(done, true);
-   UUID id = insertResult(c, a, command, specimenId, e, "MANUAL_ENTRY", null, null, null, null, null, now);
+   UUID id = insertResult(c, a, command, specimenId, e, "MANUAL_ENTRY", null, null, null, null, null, null, now);
    k.audit(c, a, ref, command, "lab.result.enter", "lab_result", id, id, d);
    return new Result(id, false);
   });
+ }
+
+ static String machineNote(String v) {
+  if (v == null || v.isBlank()) return null;
+  if (v.strip().length() > 200) throw new Refused("invalid_result");
+  return v.strip();
  }
 
  /** Inbound contract (M36 gateway or any attributed source): idempotent per (sourceSystem, sourceMessageId); held ENTERED until a different, qualified human verifies it. */
@@ -135,14 +149,15 @@ public final class LabResultService {
   if (s == null || s.sourceSystem() == null || !SOURCE.matcher(s.sourceSystem()).matches() || s.sourceMessageId() == null || !MESSAGE.matcher(s.sourceMessageId()).matches()
       || s.accessionNo() == null || !ACCESSION.matcher(s.accessionNo()).matches()) throw new Refused("invalid_result");
   validate(s.entry());
+  String machineNote = machineNote(s.machineNote());
   UUID command = UUID.nameUUIDFromBytes(("lab.result.submit|" + a.tenantId() + "|" + a.facilityId() + "|" + s.sourceSystem() + "|" + s.sourceMessageId()).getBytes(StandardCharsets.UTF_8));
-  String d = digestOf("lab.result.submit", s.accessionNo() + "|" + s.sourceSystem() + "|" + s.sourceMessageId(), s.entry(), "");
+  String d = digestOf("lab.result.submit", s.accessionNo() + "|" + s.sourceSystem() + "|" + s.sourceMessageId(), s.entry(), machineNote == null ? "" : machineNote);
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.result.submit", d);
    if (done != null) return new Result(done, true);
    UUID specimen = one(c, "SELECT specimen_id FROM lab_specimens WHERE accession_no = ?", r -> r.getObject(1, UUID.class), s.accessionNo());
    if (specimen == null) throw new Refused("not_found");
-   UUID id = insertResult(c, a, command, specimen, s.entry(), "INBOUND_SUBMISSION", s.sourceSystem(), s.sourceMessageId(), null, null, null, now);
+   UUID id = insertResult(c, a, command, specimen, s.entry(), "INBOUND_SUBMISSION", s.sourceSystem(), s.sourceMessageId(), machineNote, null, null, null, now);
    k.audit(c, a, ref, command, "lab.result.submit", "lab_result", id, id, d);
    return new Result(id, false);
   });
@@ -165,7 +180,7 @@ public final class LabResultService {
    if (!"ENTERED".equals(o[0])) throw new Refused("result_state");
    if (!o[2].equals(e.testCode()) || !o[3].equals(e.analyteCode())) throw new Refused("invalid_result");
    exec(c, "UPDATE lab_results SET status='SUPERSEDED', closed_by=?, closed_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), now, resultId);
-   UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, resultId, null, null, now);
+   UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, null, resultId, null, null, now);
    k.outbox(c, a, "lab_result", resultId, 2, "lab.result.superseded", command, Map.of("resultId", resultId.toString()));
    k.audit(c, a, ref, command, "lab.result.supersede", "lab_result", resultId, id, d);
    return new Result(id, false);
@@ -230,9 +245,11 @@ public final class LabResultService {
     if (a.actorId().equals(accepter)) throw new Refused("separation_of_duties");
     if (accepter == null && LabSettingsService.current(c).analyserSecondPerson()) throw new Refused("acceptance_required");
    }
+   // lab.resultReleaseRoles: a return for re-entry is not a validation, so only VERIFIED asks for the supervisor.
+   boolean asSupervisor = "VERIFIED".equals(decision) ? LabSettingsService.requireReleaseRole(c, a) : supervisor(a);
    // the database re-checks separation of duties and the LAB_RESULT_VERIFIER qualification in this insert; a concurrent second decision hits the unique key
-   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at);
+   exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at,as_supervisor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at, asSupervisor);
    if ("VERIFIED".equals(decision)) {
     if (exec(c, "UPDATE lab_results SET status='VERIFIED', verified_by=?, verified_at=? WHERE result_id=? AND status='ENTERED'", a.actorId(), at, resultId) != 1) throw new Refused("result_state");
     if (r[5] != null && exec(c, "UPDATE lab_results SET status='AMENDED', closed_by=?, closed_at=? WHERE result_id=? AND status='VERIFIED'", a.actorId(), at, r[5]) != 1) throw new Refused("result_state");
@@ -266,7 +283,7 @@ public final class LabResultService {
    if (!"VERIFIED".equals(o[0])) throw new Refused("result_state");
    if (!o[2].equals(e.testCode()) || !o[3].equals(e.analyteCode())) throw new Refused("invalid_result");
    if (one(c, "SELECT 1 FROM lab_results WHERE amends_result_id = ? AND status IN ('ENTERED','VERIFIED')", r -> 1, resultId) != null) throw new Refused("amendment_pending");
-   UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, null, resultId, reasonCode, now);
+   UUID id = insertResult(c, a, command, (UUID) o[1], e, "MANUAL_ENTRY", null, null, null, null, resultId, reasonCode, now);
    k.audit(c, a, ref, command, "lab.result.amend", "lab_result", resultId, id, d);
    return new Result(id, false);
   });
@@ -279,7 +296,7 @@ public final class LabResultService {
   */
  public List<Map<String, Object>> pending(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> query(c, "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
+  return k.tx(c -> { var rows = query(c, "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
     + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
     + "CASE WHEN r.status = 'VERIFIED' THEN 'CORRECTED_REPORT' WHEN r.source = 'INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ? THEN 'ACCEPTANCE' ELSE 'VALIDATION' END "
     + "FROM lab_results r JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
@@ -292,24 +309,33 @@ public final class LabResultService {
     + "ORDER BY r.entered_at, r.result_id LIMIT 500",
    LabRows.map("resultId", "orderId", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "interpretation", "status", "source", "enteredBy", "enteredAt",
     "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor"),
-   LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+   LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   rows.forEach(LabOrderService::putRecordNumber);
+   return rows; });
  }
 
  /**
-  * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED and not accepted yet, newest first, at most 200,
+  * Analyser results waiting for review: inbound submissions (source INBOUND_SUBMISSION) still ENTERED and not accepted yet, newest first, at most 500,
   * each with its sample's accession number. Read-only; only patients in the caller's scope are listed (row-level security applies too).
   */
  public List<Map<String, Object>> pendingSubmissions(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> {
-   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.order_id,r.specimen_id,s.accession_no,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source_system,r.interpretation,r.status,r.entered_at FROM lab_results r JOIN lab_specimens s ON s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.specimen_id=r.specimen_id WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' AND NOT EXISTS (SELECT 1 FROM lab_result_acceptances ac WHERE ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id) ORDER BY r.entered_at DESC, r.result_id LIMIT 200",
-    LabRows.map("resultId", "orderId", "specimenId", "accessionNo", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "sourceSystem", "interpretation", "status", "enteredAt"));
+   List<Map<String, Object>> rows = query(c, "SELECT r.result_id,r.order_id,r.specimen_id,s.accession_no,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.method_code,r.observed_at,r.source_system,r.interpretation,r.status,r.entered_at,r.machine_note,c.lower_bound,c.upper_bound,pv.value_numeric,pv.value_text,pv.unit,pv.observed_at "
+    + "FROM lab_results r JOIN lab_specimens s ON s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.specimen_id=r.specimen_id "
+    + "LEFT JOIN lab_config_versions c ON c.tenant_id=r.tenant_id AND c.facility_id=r.facility_id AND c.config_id=r.reference_policy_id "
+    + "LEFT JOIN LATERAL (SELECT p.value_numeric,p.value_text,p.unit,p.observed_at FROM lab_results p WHERE p.tenant_id=r.tenant_id AND p.facility_id=r.facility_id AND p.patient_id=r.patient_id "
+    + "AND p.test_code=r.test_code AND p.analyte_code=r.analyte_code AND p.order_id<>r.order_id AND p.status='VERIFIED' AND p.value_kind<>'NOT_PERFORMED' AND p.observed_at<r.observed_at "
+    + "ORDER BY p.observed_at DESC, p.result_id LIMIT 1) pv ON true WHERE r.source='INBOUND_SUBMISSION' AND r.status='ENTERED' AND NOT EXISTS (SELECT 1 FROM lab_result_acceptances ac WHERE ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id) ORDER BY r.entered_at DESC, r.result_id LIMIT 500",
+    LabRows.map("resultId", "orderId", "specimenId", "accessionNo", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "sourceSystem", "interpretation", "status", "enteredAt",
+     "machineNote", "referenceLower", "referenceUpper", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt"));
    List<Map<String, Object>> out = new ArrayList<>();
    for (var m : rows) {
     Object p = m.get("patientId");
     UUID patient = p instanceof UUID u ? u : p == null ? null : UUID.fromString(p.toString());
     if (patient == null || !inScope(a, patient)) continue;
     if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");
+    LabOrderService.putRecordNumber(m);
     out.add(m);
    }
    return out;
@@ -336,6 +362,8 @@ public final class LabResultService {
      "acceptedBy", "acceptedAt", "acceptanceNote", "criticalToldTo", "previousValueNumeric", "previousValueText", "previousUnit", "previousObservedAt", "acceptanceRequired"),
     LabSettingsService.current(c).analyserSecondPerson(), orderId);
    for (var m : rows) if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");
+   // Names for the signature lines of the printed report; null when the person is not in the staff register.
+   LabOrderService.putStaffNames(c, rows, "enteredBy", "enteredByName", "verifiedBy", "verifiedByName", "acceptedBy", "acceptedByName");
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");

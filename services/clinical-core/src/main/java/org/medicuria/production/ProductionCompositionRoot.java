@@ -387,7 +387,12 @@ public final class ProductionCompositionRoot {
   var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock));
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
-  var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
+  var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get))
+    // Laboratory days are hospital days; age and sex on the laboratory lists come from the same patient facts as the doctor's queue.
+    .inZone(facilityZone::of).withPatientFacts((a,ids,at)->{
+     var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
+     patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
+     return out;});
   // Doctor order search: composes the M08, M11 and M12 api reads; each kind only when its own gate is on.
   var orderSearchLab=new LabModuleGate(env::get);
   var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.open(a),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock);

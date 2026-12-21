@@ -89,7 +89,7 @@ public class ReferralApplication{
     case "identity_denied","grant_expired"->401;
     case "grant_denied","permission_denied","independent_checker_required","consent_denied"->403;
     case "not_found"->404;
-    case "invalid_transition","stale_version","evidence_unavailable","idempotency_collision",
+    case "invalid_transition","stale_version","already_answered","evidence_unavailable","idempotency_collision",
          "proof_wrong_scope","evidence_request_already_decided","evidence_not_issued","evidence_claim_changed",
          "setting_proposal_open","setting_already_decided"->409;
     case "command_outcome_unavailable","db_role_denied","consent_unavailable","consent_not_configured","evidence_issuer_not_configured",

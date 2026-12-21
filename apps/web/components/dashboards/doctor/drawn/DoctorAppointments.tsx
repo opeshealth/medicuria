@@ -1,196 +1,357 @@
 "use client";
 /**
- * Appointments, exactly as drawn (2-doctor.html, menu "Appointments", 13 Dec 2026): Book appointment, the four tiles (Booked, Arrived,
- * Completed, Free times), the seven day buttons ("Fri 4 Dec · n booked"), the tabs Day / List and the diary (time, then the patient with
- * the purpose and the state, or "Free — book this time"); a patient opens the appointment detail (drawn generic screen).
+ * Appointments, exactly as drawn (2-doctor.html, menu "Appointments", last layer): Book appointment, the four tiles (Booked, Arrived,
+ * Completed, Free times), the seven day buttons ("Fri 4 Dec · n booked"), the tabs Day / List, the diary with every booking and every
+ * "Free — book this time", the panel "Appointment · name", the booking in four steps, the slip, the other screen and the two charts.
  *
- * Read: the scheduling service's appointments over the seven drawn days (/api/scheduling/proxy/appointments/day, at most 100). Free times and
- * the purpose of a visit are not sent by the service: drawn with the reason. Book appointment books through the scheduling service (resource, free slot, checked patient identity; one key per intent).
+ * Read: the clinic diary of the scheduling service over the seven drawn days (/api/scheduling/proxy/appointments/diary, V568). It is the
+ * diary of the clinic the doctor staffs. A doctor who is linked to no clinic sees the hospital's appointments and chooses a clinic to see
+ * its free times. Slot length and clinic hours are the published slots; nothing is worked out here.
+ * Every button is the service's own command with the appointment's version; the service says which commands this person may use (viewerMay).
  */
 import {useEffect,useMemo,useRef,useState} from "react";
-import {CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,DoorOpen,LayoutDashboard,List,MoveRight,User,Ban} from "lucide-react";
-import {api,uuid as uuidRe} from "../../../../lib/scheduling/client";
+import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,LayoutDashboard,List,Loader,Lock,
+ MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
+import {api,serviceName,uuid as uuidRe,type Result} from "../../../../lib/scheduling/client";
 import {CLOSURE_REASONS,reasonLabel} from "../../../../lib/scheduling/reason-codes";
+import {VISIT_TYPES,addDays,diaryUrl,parseDiary,refusalWords,sameDay,stepOf,visitWord,type Diary,type DiaryItem,type VisitType} from "../../../../lib/scheduling/diary";
+import {useClinics,type Clinics} from "../../../../lib/scheduling/hooks";
 import {actionTitle,appointmentActions,confirmationText} from "../../../scheduling/appointment-detail.mjs";
 import {confirmAccessible} from "../../kit";
-import {serverMessage} from "../../../../lib/clinical/server-message";
-import {ResourceSelect,SlotDayPicker,kindName,type ResourceList} from "../../../scheduling/pickers";
+import {ResourceSelect,SlotDayPicker} from "../../../scheduling/pickers";
 import {IdentityProofIssue} from "../../../registry/IdentityProofIssue";
-import {uuidV4} from "../../../../lib/uuid";
-import {facilityDay} from "../../../../lib/facility-format";
-import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
-import {usePatientIdentities} from "../../../shared-pickers/pickers";
+import {printElement} from "../../../consultation/print-document";
+import {facilityClockIn,facilityDay} from "../../../../lib/facility-format";
+import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {useStaffDirectory,type StaffDirectory} from "../../../../lib/hr/staff-directory";
+import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
-import {Acts,Btn,Card,Drawer,Head,Ic,Page,Panel,PatientWho,Pill,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,type Lang,type Tone} from "./Kit";
+import {Acts,Bars,Btn,Card,Chart,Charts,Cols,Detail,Drawer,Field,Head,Ic,More,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,dayWords,fill,useLang,useToast,type Icon,type Lang,type Tone} from "./Kit";
+import a from "./appointments.module.css";
 
-type Appt={id:string;patientId:string|null;status:string;startsAt:string;version:number|null};
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function parseAppointments(body:unknown):Appt[]|null{
- const items=body&&typeof body==="object"&&Array.isArray((body as {items?:unknown}).items)?(body as {items:unknown[]}).items:null;
- if(!items)return null;
- return items.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object").filter(r=>typeof r.appointmentId==="string"&&typeof r.startsAt==="string"&&Number.isFinite(Date.parse(r.startsAt as string)))
-  .map(r=>({id:String(r.appointmentId),patientId:typeof r.patientRef==="string"&&UUID.test(r.patientRef)?r.patientRef.toLowerCase():null,status:String(r.status??"").toUpperCase(),startsAt:String(r.startsAt),version:typeof r.version==="number"?r.version:null}));
-}
 const TEXT={
  en:{title:"Appointments",line:"Your clinic diary. Click a patient for details, or a free time to book.",book:"Book appointment",tiles:"Appointments",booked:"Booked",arrived:"Arrived",completed:"Completed",
-  free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",requested:"Booked",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
-  what:"the appointments",noFree:"Free times are the open slots of a resource: choose the resource when you book.",noBook:"Not connected yet: booking from this page has no service.",none:"No appointment on this day.",open:"Open",
-  detailTitle:"Appointment detail",patient:"Patient",dateTime:"Date and time",purpose:"Purpose",purposeNone:"The purpose is not sent with the appointment.",resource:"Resource",status:"Where they are",reason:"Reason",noReason:"No reason",
-  keep:"Keep",move:"Move",cancelAppt:"Cancel",saved:"Saved.",bookedDone:"Appointment booked.",refused:"Not recorded: ",needSlot:"Choose a free slot first.",needPatient:"Check the patient's identity first.",
-  needResource:"Choose a resource first.",noActions:"No further action is possible for this appointment.",slotLabel:"Free slot",bookTitle:"Book appointment",close:"Close",back:"Back to the diary",
-  freeRead:"Free times are read for the chosen resource.",openPatient:"Open patient summary"},
- fr:{title:"Rendez-vous",line:"Votre agenda de consultation. Cliquez sur un patient pour le détail, ou sur un créneau libre pour réserver.",book:"Prendre un rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
-  free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",requested:"Réservé",withDoctor:"Avec le médecin",cancelled:"Annulé",missed:"Absent",
-  what:"les rendez-vous",noFree:"Les créneaux libres sont ceux d’une ressource : choisissez la ressource au moment de réserver.",noBook:"Pas encore relié : réserver depuis cette page n’a pas de service.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir",
-  detailTitle:"Détail du rendez-vous",patient:"Patient",dateTime:"Date et heure",purpose:"Motif",purposeNone:"Le motif n’est pas envoyé avec le rendez-vous.",resource:"Ressource",status:"Où en est le patient",reason:"Motif",noReason:"Aucun motif",
-  keep:"Garder",move:"Déplacer",cancelAppt:"Annuler",saved:"Enregistré.",bookedDone:"Rendez-vous réservé.",refused:"Non enregistré : ",needSlot:"Choisissez d’abord un créneau libre.",needPatient:"Contrôlez d’abord l’identité du patient.",
-  needResource:"Choisissez d’abord une ressource.",noActions:"Aucune autre action n’est possible pour ce rendez-vous.",slotLabel:"Créneau libre",bookTitle:"Prendre un rendez-vous",close:"Fermer",back:"Retour à l’agenda",
-  freeRead:"Les créneaux libres sont lus pour la ressource choisie.",openPatient:"Ouvrir le résumé du patient"},
+  free:"Free times",week:"Days",nBooked:"{n} booked",view:"Diary view",day:"Day",list:"List",withDoctor:"With doctor",cancelled:"Cancelled",missed:"Did not come",
+  what:"the appointments",noFree:"Choose a clinic to see its free times.",none:"No appointment on this day.",open:"Open",bookFree:"Free — book this time",listOf:"{day} — list",
+  clinic:"Clinic",notLinked:"Your account is not linked to a clinic, so the appointments of the whole hospital are shown. Choose a clinic to see its free times. An administrator links you to your clinic on Resource availability.",
+  tooMany:"There are more appointments than this page can show. Choose one clinic to see all of its appointments.",
+  time:"Time",patient:"Patient",type:"Type",where:"Where they are",action:"Action",other:"Other appointments screens",detail:"Appointment detail",charts:"Appointment charts",perDay:"Booked per day",whyCome:"Why they come",
+  panel:"Appointment · {n}",dateTime:"Date and time",doctor:"Doctor",room:"Room",problem:"Problem on record",phone:"Phone",onRecord:"On the patient record",
+  checkIn:"Check in",start:"Start consultation",move:"Reschedule",noShow:"Did not come",slip:"Print slip",record:"Open record",cancelWhy:"Reason, needed to cancel",cancel:"Cancel appointment",again:"Book again",
+  noCheckIn:"Reception checks patients in. Your account may not do it.",notToday:"A patient is checked in on the day of the appointment.",noRight:"Your account may not do this. Ask Reception.",
+  checkedIn:"Patient checked in",markedMissed:"Marked as did not come",cancelledSaid:"Appointment cancelled. No message was sent: tell the patient.",choose:"Choose",needReason:"Choose the reason first.",
+  slipTitle:"Appointment slip",print:"Print",date:"Date"},
+ fr:{title:"Rendez-vous",line:"Votre agenda. Cliquez un patient, ou un créneau libre.",book:"Prendre rendez-vous",tiles:"Rendez-vous",booked:"Réservés",arrived:"Arrivés",completed:"Terminés",
+  free:"Créneaux libres",week:"Jours",nBooked:"{n} réservés",view:"Vue de l’agenda",day:"Jour",list:"Liste",withDoctor:"Chez le médecin",cancelled:"Annulé",missed:"Absent",
+  what:"les rendez-vous",noFree:"Choisissez une consultation pour voir ses créneaux libres.",none:"Aucun rendez-vous ce jour-là.",open:"Ouvrir",bookFree:"Libre — réserver ce créneau",listOf:"{day} — liste",
+  clinic:"Consultation",notLinked:"Votre compte n’est relié à aucune consultation : les rendez-vous de tout l’hôpital sont affichés. Choisissez une consultation pour voir ses créneaux libres. Un administrateur vous relie à votre consultation dans Disponibilité des ressources.",
+  tooMany:"Il y a plus de rendez-vous que cette page ne peut en montrer. Choisissez une consultation pour voir tous les siens.",
+  time:"Heure",patient:"Patient",type:"Type",where:"Où en est le patient",action:"Action",other:"Autres écrans des rendez-vous",detail:"Détail du rendez-vous",charts:"Graphiques des rendez-vous",perDay:"Réservés par jour",whyCome:"Motifs de visite",
+  panel:"Rendez-vous · {n}",dateTime:"Date et heure",doctor:"Médecin",room:"Salle",problem:"Problème au dossier",phone:"Téléphone",onRecord:"Dans le dossier du patient",
+  checkIn:"Enregistrer l’arrivée",start:"Commencer la consultation",move:"Reporter",noShow:"N’est pas venu",slip:"Imprimer le bon",record:"Ouvrir le dossier",cancelWhy:"Motif, nécessaire pour annuler",cancel:"Annuler le rendez-vous",again:"Réserver de nouveau",
+  noCheckIn:"L’accueil enregistre les arrivées. Votre compte ne le permet pas.",notToday:"L’arrivée s’enregistre le jour du rendez-vous.",noRight:"Votre compte ne le permet pas. Demandez à l’accueil.",
+  checkedIn:"Arrivée du patient enregistrée",markedMissed:"Noté comme absent",cancelledSaid:"Rendez-vous annulé. Aucun message n’a été envoyé : prévenez le patient.",choose:"Choisir",needReason:"Choisissez d’abord le motif.",
+  slipTitle:"Bon de rendez-vous",print:"Imprimer",date:"Date"},
+} as const;
+type Words=(typeof TEXT)[Lang];
+/** Booking and rescheduling: the four drawn steps. */
+const BOOK={
+ en:{steps:["Patient","Visit","Date and time","Confirm"],title:"Book appointment",moveTitle:"Reschedule",reason:"Reason",back:"Back",next:"Next",confirm:"Confirm booking",confirmMove:"Confirm the new time",booked:"{n} booked for {d}",moved:"{n} moved to {d}",
+  needPatient:"Choose a patient and confirm the identity first.",needTime:"Choose a free time.",shortReason:"Write at least two letters for the reason, or leave it empty.",later:"Another date",sooner:"Back to these days",noSlot:"No time is published on this day.",
+  patient:"Patient",visit:"Visit",date:"Date",time:"Time",doctor:"Doctor",slot:"Free time",clinic:"Clinic",remind:"Send a reminder to the patient’s phone",remindOff:"Reminders by message are not switched on in this hospital.",reading:"Reading the time…",taken:"taken",times:"Times",days:"Days",types:"Visit"},
+ fr:{steps:["Patient","Visite","Date et heure","Confirmer"],title:"Prendre rendez-vous",moveTitle:"Reporter",reason:"Motif",back:"Retour",next:"Suivant",confirm:"Confirmer la réservation",confirmMove:"Confirmer le nouvel horaire",booked:"{n} : rendez-vous le {d}",moved:"{n} : reporté au {d}",
+  needPatient:"Choisissez d’abord un patient et confirmez son identité.",needTime:"Choisissez un créneau libre.",shortReason:"Écrivez au moins deux lettres pour le motif, ou laissez-le vide.",later:"Une autre date",sooner:"Revenir à ces jours",noSlot:"Aucun créneau n’est publié ce jour-là.",
+  patient:"Patient",visit:"Visite",date:"Date",time:"Heure",doctor:"Médecin",slot:"Créneau libre",clinic:"Consultation",remind:"Envoyer un rappel sur le téléphone du patient",remindOff:"Les rappels par message ne sont pas activés dans cet hôpital.",reading:"Lecture du créneau…",taken:"pris",times:"Heures",days:"Jours",types:"Visite"},
 } as const;
 const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
+/** "Fri 4 Dec", as the drawing writes a day. */
+const dayName=(day:string,lang:Lang)=>DAYS[lang][new Date(day+"T00:00:00Z").getUTCDay()]+" "+dayWords(day,lang,false);
 export const APPOINTMENT_SCREENS:readonly GenericScreen[]=[
  {en:"Appointment calendar",fr:"Agenda des rendez-vous",lineEn:"Your clinic today",lineFr:"Votre consultation du jour",icon:CalendarDays},
  {en:"Appointment detail",fr:"Détail du rendez-vous",lineEn:"Change, move or cancel",lineFr:"Modifier, déplacer ou annuler",icon:CalendarDays},// the form is AppointmentDetailDrawn below
 ];
-function stateOf(status:string,t:(typeof TEXT)[Lang]):{word:string;tone:Tone}{
- if(status==="ARRIVED")return {word:t.arrived,tone:"rou"};
- if(status==="FULFILLED")return {word:t.completed,tone:"ok"};
- if(status==="CANCELLED")return {word:t.cancelled,tone:"grey"};
- if(status==="NO_SHOW")return {word:t.missed,tone:"urg"};
- return {word:t.requested,tone:"rou"};
+/** The drawn icon of each visit type; a visit whose type was not recorded has the neutral one. */
+const TYPE_ICON:Record<string,Icon>={CONSULTATION:Stethoscope,FOLLOW_UP:History,RESULTS_REVIEW:FlaskConical,PROCEDURE:Bandage};
+const typeIcon=(code:string|null):Icon=>TYPE_ICON[code??""]??Shapes;
+const steps=(t:Words)=>[{icon:CalendarCheck,label:t.booked},{icon:DoorOpen,label:t.arrived},{icon:Stethoscope,label:t.withDoctor},{icon:CircleCheck,label:t.completed}];
+/** The state word and its colour: ended appointments red, as drawn. */
+function stateOf(x:DiaryItem,t:Words):{word:string;tone:Tone}{
+ if(x.status==="CANCELLED")return {word:t.cancelled,tone:"urg"};
+ if(x.status==="NO_SHOW")return {word:t.missed,tone:"urg"};
+ const at=stepOf(x);
+ return {word:steps(t)[at].label,tone:at===3?"ok":at===2?"warn":"rou"};
 }
-const live=(a:Appt)=>a.status!=="CANCELLED";
+/** Booked, as the drawing counts it: neither cancelled nor missed. */
+const live=(x:DiaryItem)=>stepOf(x)>=0;
+/** What the booking opens with: a free time from the diary, a patient to book again, or an appointment to move. */
+type Asked={slot?:Chosen;patient?:string;move?:DiaryItem};
+type Chosen={slotId:string;startsAt:string};
 
 export function DoctorAppointments({lang:asked,initialSub=0}:{lang?:Lang;initialSub?:number}){
  const hospital=useFacilityProfile();
  const lang=useLang(asked),t=TEXT[lang];
- const zone=hospital.timeZone??null;
+ const zone=hospital.timeZone??null,today=facilityToday();
  const [sub,setSub]=useState(initialSub);
- const days=useMemo(()=>{const now=new Date(),out:{key:string;date:Date}[]=[];for(let i=0;i<7;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,12);out.push({key:facilityDay(d,zone),date:d});}return out;},[zone]);
- const url=useMemo(()=>{const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+7);
-  return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(from.toISOString())+"&to="+encodeURIComponent(to.toISOString())+"&limit=100";},[]);
- const read=useJsonRead<Appt[]>(url,parseAppointments);
- const all=useMemo(()=>(read.data??[]).slice().sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)),[read.data]);
- const [chosen,setChosen]=useState(0),[view,setView]=useState<"day"|"list">("day"),[booking,setBooking]=useState(false),[bookMsg,setBookMsg]=useState("");
- const dayKey=days[chosen]?.key??"";
- const onDay=all.filter(a=>facilityDay(a.startsAt,zone)===dayKey);
- const who=usePatientIdentities(all.map(a=>a.patientId).filter((x):x is string=>!!x));
- const ready=read.phase==="ready";
- const n=(f:(a:Appt)=>boolean)=>ready?onDay.filter(f).length:null;
- const label=(d:{date:Date})=>DAYS[lang][d.date.getDay()]+" "+dayWords(facilityDay(d.date,zone),lang,false);
- const shown=view==="day"?onDay:all;
- if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}><AppointmentDetailDrawn lang={lang} zone={zone} appts={all.filter(a=>appointmentActions(a.status).length>0)} who={who}/></GenericDrawn><div className={cx.end}/></Page>;
+ const days=useMemo(()=>Array.from({length:7},(_,i)=>addDays(today,i)),[today]);
+ const [clinic,setClinic]=useState(""),[tick,setTick]=useState(0);
+ // zone is a dependency because the first and last instant of a hospital day depend on it.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ const url=useMemo(()=>diaryUrl(today,7,clinic||null),[today,clinic,zone]);
+ const read=useJsonRead<Diary>(url,parseDiary,tick);
+ const diary=read.data,ready=read.phase==="ready";
+ const all=useMemo(()=>diary?.items??[],[diary]);
+ const [day,setDay]=useState(""),[view,setView]=useState<"day"|"list">("day");
+ const [booking,setBooking]=useState<Asked|null>(null),[openId,setOpenId]=useState<string|null>(null);
+ const [toast,say]=useToast();
+ const shownDay=days.includes(day)?day:today;
+ const onDay=all.filter(x=>sameDay(x.startsAt,shownDay,zone)),freeOnDay=(diary?.free??[]).filter(x=>sameDay(x.startsAt,shownDay,zone));
+ const who=usePatientIdentities(all.map(x=>x.patientId).filter((x):x is string=>!!x));
+ const staff=useStaffDirectory();
+ // A clinic is chosen by a doctor who is linked to none; the list of clinics is read only then, and for a booking.
+ const unlinked=diary?.scope==="FACILITY"||!!clinic;
+ const clinics=useClinics(unlinked||booking!==null);
+ const n=(f:(x:DiaryItem)=>boolean)=>ready?onDay.filter(f).length:null;
+ const reload=()=>setTick(x=>x+1);
+ const chosen=all.find(x=>x.id===openId)??null;
+ const strip=<More label={t.other}><Btn icon={CalendarDays} onClick={()=>setSub(1)}>{t.detail}</Btn></More>;
+ if(sub>0)return <Page data-drawn-doctor="appointments-other"><GenericDrawn item={{en:"Appointments",fr:"Rendez-vous"}} icon={CalendarDays} screens={APPOINTMENT_SCREENS} sub={sub} onSub={setSub} lang={lang}><Unread phase={read.phase} lang={lang} what={t.what}/><AppointmentDetailDrawn lang={lang} zone={zone} appts={all.filter(x=>appointmentActions(x.status).length>0)} who={who} onChanged={reload}/></GenericDrawn><div className={cx.end}/></Page>;
+ /** The diary: every booking and every free time of the day, by the clock. */
+ const lines=[...onDay.map(x=>({at:x.startsAt,item:x,free:null})),...freeOnDay.map(x=>({at:x.startsAt,item:null,free:x}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
  return <Page data-drawn-doctor="appointments">
-  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking(true)}>{t.book}</Btn>}/>
-  {bookMsg&&<p role="status">{bookMsg}</p>}
+  <Head icon={LayoutDashboard} title={t.title} line={t.line} id="ap-title" actions={<Btn primary icon={CalendarPlus} onClick={()=>setBooking({})}>{t.book}</Btn>}/>
+  {toast}
   <Tiles label={t.tiles} items={[
-   {key:"booked",icon:CalendarCheck,label:t.booked,value:n(a=>live(a)),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(a=>a.status==="ARRIVED"),why:t.what},
-   {key:"completed",icon:CircleCheck,label:t.completed,value:n(a=>a.status==="FULFILLED"),why:t.what},{key:"free",icon:CalendarDays,label:t.free,value:null,why:t.noFree}]}/>
-  <ul className={cx.week} aria-label={t.week}>{days.map((d,i)=><li key={d.key}><button type="button" className={cx.dayBtn} aria-pressed={i===chosen} onClick={()=>setChosen(i)}>
-   <b><Ic icon={CalendarDays}/> {label(d)}</b><small>{ready?fill(t.nBooked,{n:all.filter(a=>live(a)&&facilityDay(a.startsAt,zone)===d.key).length}):"—"}</small></button></li>)}</ul>
-  <Tabs idPrefix="ap" label={t.view} active={view} onChange={setView} tabs={[{key:"day",label:t.day,icon:CalendarDays},{key:"list",label:t.list,icon:LayoutDashboard}]}/>
+   {key:"booked",icon:CalendarCheck,label:t.booked,value:n(live),why:t.what},{key:"arrived",icon:DoorOpen,label:t.arrived,value:n(x=>stepOf(x)===1),why:t.what},
+   {key:"completed",icon:CircleCheck,label:t.completed,value:n(x=>stepOf(x)===3),why:t.what},{key:"free",icon:CalendarDays,label:t.free,value:ready&&diary?.scope!=="FACILITY"?freeOnDay.length:null,why:t.noFree}]}/>
+  {unlinked&&<div className={a.clinic}><p className={cx.note}>{t.notLinked}</p><ResourceSelect label={t.clinic} lang={lang} list={clinics} value={clinic} onChange={v=>{setClinic(v);setOpenId(null);}}/></div>}
+  <ul className={cx.week} aria-label={t.week}>{days.map(d=><li key={d}><button type="button" className={cx.dayBtn} aria-pressed={d===shownDay} onClick={()=>setDay(d)}>
+   <b><Ic icon={CalendarDays}/> {dayName(d,lang)}</b><small>{ready?fill(t.nBooked,{n:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length}):"—"}</small></button></li>)}</ul>
+  <Tabs idPrefix="ap" label={t.view} active={view} onChange={setView} tabs={[{key:"day",label:t.day,icon:CalendarDays},{key:"list",label:t.list,icon:List}]}/>
   <Panel idPrefix="ap" active={view}>
-   <Card icon={CalendarClock} title={view==="day"&&days[chosen]?label(days[chosen]):t.list} id="ap-day-h">
+   <Card icon={CalendarClock} title={view==="day"?dayName(shownDay,lang):fill(t.listOf,{day:dayName(shownDay,lang)})} id="ap-day-h">
     <Unread phase={read.phase} lang={lang} what={t.what}/>
-    {ready&&(shown.length===0?<p className={cx.empty}>{t.none}</p>:
-     <ol className={cx.lines}>{shown.map(a=>{const st=stateOf(a.status,t),time=showTime(a.startsAt,view==="day"?{part:"time"}:{});
-      return <li key={a.id} className={cx.line}><b>{time}</b>
-       {a.patientId?<PatientTaskLink screen="M01-S03" patient={a.patientId} className={cx.slot} aria-label={t.openPatient+": "+time}><Ic icon={User}/><span><PatientWho who={who[a.patientId]} lang={lang}/></span><small>{t.status}:</small> <Pill tone={st.tone}>{st.word}</Pill><Ic icon={ChevronRight}/></PatientTaskLink>:<span className={cx.slot}><Ic icon={User}/><span>—</span><small>{t.status}:</small> <Pill tone={st.tone}>{st.word}</Pill></span>}</li>;})}</ol>)}
-    <p className={cx.why}>{t.noFree}</p>
+    {ready&&diary?.truncated&&<p role="status" className={cx.note}>{t.tooMany}</p>}
+    {ready&&view==="day"&&(lines.length===0?<p className={cx.empty}>{t.none}</p>:
+     <ol className={cx.lines}>{lines.map(l=>{const time=showTime(l.at,{part:"time"});
+      if(l.free){const slot=l.free;return <li key={slot.slotId} className={cx.line}><b>{time}</b><button type="button" className={a.free} aria-label={time+" · "+t.bookFree} onClick={()=>setBooking({slot})}><Ic icon={Plus}/> {t.bookFree}</button></li>;}
+      const x=l.item,st=stateOf(x,t);
+      return <li key={x.id} className={cx.line}><b>{time}</b><button type="button" className={cx.slot} onClick={()=>setOpenId(x.id)}>
+       <Ic icon={User}/><span>{x.patientId?<PatientWho who={who[x.patientId]} lang={lang}/>:"—"}</span><span className={a.kind}><Ic icon={typeIcon(x.visitType)}/> {visitWord(x.visitType,lang)}</span><Pill tone={st.tone}>{st.word}</Pill><Ic icon={ChevronRight}/></button></li>;})}</ol>)}
+    {ready&&view==="list"&&<Table lang={lang} caption={fill(t.listOf,{day:dayName(shownDay,lang)})} empty={onDay.length===0} cols={[{icon:Clock,label:t.time},{icon:User,label:t.patient},{icon:Shapes,label:t.type},{icon:Loader,label:t.where},{icon:MousePointerClick,label:t.action}]}>
+     {onDay.map(x=>{const st=stateOf(x,t);return <tr key={x.id}><td><b>{showTime(x.startsAt,{part:"time"})}</b></td><td>{x.patientId?<PatientWho who={who[x.patientId]} lang={lang}/>:"—"}</td>
+      <td><Ic icon={typeIcon(x.visitType)}/> {visitWord(x.visitType,lang)}</td><td>{live(x)?<Steps steps={steps(t)} reached={stepOf(x)} word={st.word}/>:<Pill tone={st.tone}>{st.word}</Pill>}</td>
+      <td><span data-row-actions=""><Btn primary icon={Eye} onClick={()=>setOpenId(x.id)}>{t.open}</Btn></span></td></tr>;})}
+    </Table>}
    </Card>
   </Panel>
+  {strip}
+  <Charts label={t.charts}>
+   <Chart icon={CalendarDays} title={t.perDay}>{ready?<Cols label={t.perDay} rows={days.map(d=>({key:d,label:dayWords(d,lang,false),value:all.filter(x=>live(x)&&sameDay(x.startsAt,d,zone)).length,tone:"blue" as const}))}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>
+   <Chart icon={MessageSquare} title={t.whyCome}>{ready?<Bars label={t.whyCome} rows={[...VISIT_TYPES.map(v=>v.code as string),""].map(code=>({key:code||"none",label:visitWord(code,lang),value:all.filter(x=>live(x)&&(x.visitType??"")===code).length,tone:"blue" as const})).filter(r=>r.key!=="none"||r.value>0)}/>:<Unread phase={read.phase} lang={lang} what={t.what}/>}</Chart>
+  </Charts>
   <div className={cx.end}/>
-  {booking&&<BookAppointment lang={lang} zone={zone} onClose={()=>setBooking(false)} onDone={m=>{setBooking(false);setBookMsg(m);}}/>}
-  <span hidden><List/></span>
+  {chosen&&!booking&&<AppointmentPanel key={chosen.id} x={chosen} t={t} lang={lang} zone={zone} today={today} may={diary?.may??[]} who={who} staff={staff} hospital={hospital.values.hospitalName??""}
+   onClose={()=>setOpenId(null)} onDone={m=>{setOpenId(null);say(m);reload();}} onStale={reload} onBook={b=>{setOpenId(null);setBooking(b);}}/>}
+  {booking&&<BookAppointment lang={lang} zone={zone} days={days} diary={diary} first={shownDay} asked={booking} clinics={clinics} staff={staff}
+   onClose={()=>setBooking(null)} onDone={(m,at)=>{setBooking(null);const d=facilityDay(at,zone);if(days.includes(d))setDay(d);say(m);reload();}} onStale={reload}/>}
  </Page>;
 }
 
-/** "Book appointment", as drawn: the patient's identity proof (M01→M02, the scheduling workbench's own flow), a resource,
- *  then its real free slots (availability route). One idempotency key per booking intent. */
-function BookAppointment({lang,zone,onClose,onDone}:{lang:Lang;zone:string|null;onClose:()=>void;onDone:(m:string)=>void}){
- const t=TEXT[lang];
- const [patientRef,setPatientRef]=useState(""),[proofId,setProofId]=useState(""),[resourceId,setResourceId]=useState(""),[slotId,setSlotId]=useState("");
- const [list,setList]=useState<ResourceList>({rows:[],ready:false,failure:null});
- const [busy,setBusy]=useState(false),[error,setError]=useState("");
- const intent=useRef<{k:string;id:string}|null>(null);
- useEffect(()=>{let live=true;void api<import("../../../../lib/scheduling/client").Row[]>("GET","resources",{query:{limit:100}}).then(r=>{if(live)setList(r.ok?{rows:r.data,ready:true,failure:null}:{rows:[],ready:false,failure:{status:r.status,code:r.error}});});return()=>{live=false;};},[]);
- const book=async()=>{
-  if(!proofId||!uuidRe.test(patientRef)){setError(t.needPatient);return;}
-  if(!uuidRe.test(resourceId)){setError(t.needResource);return;}
-  if(!uuidRe.test(slotId)){setError(t.needSlot);return;}
-  const payload={patientRef,proofId,slotId};const ks=JSON.stringify(payload);
-  if(intent.current?.k!==ks)intent.current={k:ks,id:uuidV4()};
-  setBusy(true);setError("");
-  const r=await api<{id?:string}>("POST","appointments",{body:payload,idempotencyKey:intent.current.id});
-  setBusy(false);
-  if(!r.ok){if(r.status>0&&r.status<500)intent.current=null;setError(t.refused+r.error);return;}
-  intent.current=null;onDone(t.bookedDone);};
- return <Drawer title={t.bookTitle} onClose={onClose} lang={lang}>
-  <IdentityProofIssue id="ap-proof" lang={lang} purpose="BOOK" onProof={(pid,pref)=>{setProofId(pid);setPatientRef(pref);setSlotId("");}}/>
-  <ResourceSelect label={t.resource} lang={lang} list={list} value={resourceId} required error={undefined} onChange={v=>{setResourceId(v);setSlotId("");}}/>
-  <p className={cx.why}>{t.freeRead}</p>
-  <SlotDayPicker id="ap-slot" label={t.slotLabel} lang={lang} resource={resourceId} value={slotId} onChange={setSlotId}
-   dayOf={(iso:string)=>facilityDay(iso,zone)} dayLabel={(d:string)=>dayWords(d,lang)} hhmm={(iso:string)=>showTime(iso,{part:"time"})} required/>
+/** The doctor of an appointment, from the shift or the staff-clinic link; the clinic's name while no person is known. */
+const doctorOf=(x:DiaryItem|undefined,staff:StaffDirectory,lang:Lang):string=>staff.find(x?.practitionerId)?.displayName||(x?serviceName(x,lang):"")||"—";
+
+/**
+ * side("Appointment · name"): the steps, the details and the drawn buttons. Did not come and Cancel ask first and name the patient. A booking
+ * that was never confirmed is confirmed by the same press, because the service lets only a confirmed one arrive or be missed.
+ */
+function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,onDone,onStale,onBook}:{x:DiaryItem;t:Words;lang:Lang;zone:string|null;today:string;may:string[];who:ReturnType<typeof usePatientIdentities>;
+ staff:StaffDirectory;hospital:string;onClose:()=>void;onDone:(m:string)=>void;onStale:()=>void;onBook:(b:Asked)=>void}){
+ const [busy,setBusy]=useState(""),[error,setError]=useState(""),[reason,setReason]=useState(""),[slip,setSlip]=useState(false);
+ const sheet=useRef<HTMLDivElement>(null);
+ const at=stepOf(x),open=at>=0&&at<3,st=stateOf(x,t);
+ const name=patientLabel(x.patientId&&who[x.patientId]?{...who[x.patientId],age:null}:undefined,lang);
+ const when=dayName(facilityDay(x.startsAt,zone),lang)+", "+showTime(x.startsAt,{part:"time"}),room=x.location||serviceName(x,lang)||"—";
+ const isToday=sameDay(x.startsAt,today,zone);
+ const can=(...names:string[])=>names.every(k=>may.includes(k));
+ const needsConfirm=x.status==="REQUESTED";
+ /** Sends one command; the confirmation of a new booking goes first when that command needs it. */
+ const act=async(action:"arrive"|"no-show"|"cancel",said:string,reasonCode?:string)=>{
+  if(action!=="arrive"&&!(await confirmAccessible(confirmationText({action,patient:name,when,reason:reasonCode?reasonLabel(CLOSURE_REASONS,reasonCode,lang):undefined,lang}),lang,{title:actionTitle(action,lang),confirmLabel:action==="cancel"?t.cancel:t.noShow,tone:"danger"})))return;
+  setBusy(action);setError("");
+  let version=x.version,r:Result<{version?:number}>|null=null;
+  if(needsConfirm&&action!=="cancel"){r=await api<{version?:number}>("POST","appointments/"+x.id+"/confirm",{body:{expectedVersion:version}});if(r.ok)version=r.data.version??version+1;}
+  if(!r||r.ok)r=await api<{version?:number}>("POST","appointments/"+x.id+"/"+action,{body:{expectedVersion:version,...(reasonCode?{reasonCode}:{})}});
+  setBusy("");
+  if(r.ok){onDone(said);return;}
+  setError(refusalWords(r.error,lang));
+  if(r.status===409)onStale();
+ };
+ const cancel=()=>{if(!reason){setError(t.needReason);return;}void act("cancel",t.cancelledSaid,reason);};
+ /** The consultation opens at once. The step "With doctor" is stamped beside it, when this person may write it; it never holds the doctor up. */
+ const started=()=>{if(at===1&&can("start"))void api("POST","appointments/"+x.id+"/start",{body:{expectedVersion:x.version}});};
+ const record=x.patientId&&<PatientTaskLink screen="M01-S03" patient={x.patientId} className={cx.sm}><Ic icon={FolderOpen}/>{t.record}</PatientTaskLink>;
+ if(slip)return <Drawer title={t.slipTitle} onClose={()=>setSlip(false)} lang={lang}>
+  <Btn primary icon={Printer} onClick={()=>{if(sheet.current)printElement(sheet.current,t.slipTitle,lang);}}>{t.print}</Btn><div className={cx.gap10}/>
+  <div ref={sheet} className={cx.sheet}>{hospital&&<h2 className={cx.sheetTitle}>{hospital}</h2>}<h3>{t.slipTitle}</h3>
+   <Detail lang={lang} rows={[[t.patient,name],[t.date,dayName(facilityDay(x.startsAt,zone),lang)],[t.time,showTime(x.startsAt,{part:"time"})],[t.doctor,doctorOf(x,staff,lang)],[t.room,room]]}/></div>
+ </Drawer>;
+ return <Drawer title={fill(t.panel,{n:name})} onClose={onClose} lang={lang}>
+  {x.patientId&&<PatientWho who={who[x.patientId]} lang={lang}/>}
+  <div className={a.stand}>{at<0?<Pill tone={st.tone}>{st.word}</Pill>:<Steps steps={steps(t)} reached={at} word={st.word}/>}</div>
+  <Detail lang={lang} rows={[[t.dateTime,when],[t.type,visitWord(x.visitType,lang)+(x.reason?" · "+x.reason:"")],[t.doctor,doctorOf(x,staff,lang)],[t.room,room],[t.problem,t.onRecord],[t.phone,t.onRecord]]}/>
+  {open?<>
+   <Acts>
+    {at===0?<Btn primary icon={DoorOpen} busy={busy!==""} why={!isToday?t.notToday:can("arrive",...(needsConfirm?["confirm"]:[]))?null:t.noCheckIn} onClick={()=>void act("arrive",t.checkedIn)}>{t.checkIn}</Btn>
+     :x.patientId&&<PatientTaskLink screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
+    {at===0&&<Btn icon={CalendarClock} why={can("book")?null:t.noRight} onClick={()=>onBook({move:x})}>{t.move}</Btn>}
+    {at===0&&<Btn icon={UserX} busy={busy!==""} why={can("no-show",...(needsConfirm?["confirm"]:[]))?null:t.noRight} onClick={()=>void act("no-show",t.markedMissed)}>{t.noShow}</Btn>}
+    <Btn icon={Printer} onClick={()=>setSlip(true)}>{t.slip}</Btn>
+    {record}
+   </Acts>
+   {at===0&&isToday&&!can("arrive")&&<p className={cx.note}>{t.noCheckIn}</p>}
+   <div className={cx.gap10}/>
+   <Field id="ap-why" label={t.cancelWhy}><select id="ap-why" className={cx.in} value={reason} disabled={!can("cancel")} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
+    {CLOSURE_REASONS.filter(r=>r.code!=="PATIENT_DID_NOT_ATTEND"&&r.code!=="RESCHEDULED").map(r=><option key={r.code} value={r.code}>{reasonLabel(CLOSURE_REASONS,r.code,lang)}</option>)}</select></Field>
+   <Acts><Btn icon={X} busy={busy!==""} why={can("cancel")?null:t.noRight} onClick={cancel}>{t.cancel}</Btn></Acts>
+   {!can("cancel")&&<p className={cx.note}>{t.noRight}</p>}
+  </>:<Acts><Btn primary icon={CalendarPlus} onClick={()=>onBook({patient:x.patientId??undefined})}>{t.again}</Btn>{record}</Acts>}
   {error&&<p role="alert">{error}</p>}
-  <Acts><Btn icon={Ban} onClick={onClose}>{t.close}</Btn><Btn primary icon={CalendarPlus} busy={busy} onClick={()=>void book()}>{t.book}</Btn></Acts>
  </Drawer>;
 }
+
+/**
+ * bookPanel(): Patient, Visit, Date and time, Confirm. The proof of identity (M01) sits inside Patient, because no appointment is booked without
+ * it. Moving an appointment opens at Date and time: its patient, visit and proof stay as they are. Another date than the seven days, or a
+ * doctor linked to no clinic, uses the shared free-time picker (31 days).
+ */
+function BookAppointment({lang,zone,days,diary,first,asked,clinics,staff,onClose,onDone,onStale}:{lang:Lang;zone:string|null;days:string[];diary:Diary|null;first:string;asked:Asked;clinics:Clinics;staff:StaffDirectory;
+ onClose:()=>void;onDone:(m:string,at:string)=>void;onStale:()=>void}){
+ const t=BOOK[lang],move=asked.move;
+ const [step,setStep]=useState(move?2:0);
+ const [patientRef,setPatientRef]=useState(move?.patientId??""),[proofId,setProofId]=useState("");
+ const [type,setType]=useState<VisitType>("CONSULTATION"),[reason,setReason]=useState("");
+ const [day,setDay]=useState(asked.slot?facilityDay(asked.slot.startsAt,zone):move&&days.includes(facilityDay(move.startsAt,zone))?facilityDay(move.startsAt,zone):first);
+ const [slot,setSlot]=useState<Chosen|null>(asked.slot??null);
+ const mine=diary&&diary.scope!=="FACILITY"?diary.clinics:[];
+ const [resourceId,setResourceId]=useState(move?.resourceId??mine[0]?.id??""),[later,setLater]=useState(mine.length===0);
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const who=usePatientIdentities(patientRef?[patientRef]:[]);
+ const name=patientLabel(patientRef&&who[patientRef]?{...who[patientRef],age:null}:undefined,lang);
+ // The shared picker gives only the slot; its time is read so that Confirm can show it.
+ const asking=useRef("");
+ useEffect(()=>()=>{asking.current="closed";},[]);
+ const pickLater=(id:string)=>{
+  asking.current=id;setSlot(null);setError("");
+  if(uuidRe.test(id))void api<{starts_at?:string}>("GET","slots/"+id).then(r=>{if(asking.current!==id)return;if(r.ok&&r.data.starts_at)setSlot({slotId:id,startsAt:r.data.starts_at});else setError(refusalWords(r.ok?"invalid_response":r.error,lang));});
+ };
+ const sorted=[...(diary?.free??[]).filter(x=>sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:true})),
+  ...(diary?.items??[]).filter(x=>x.status!=="CANCELLED"&&x.status!=="NO_SHOW"&&sameDay(x.startsAt,day,zone)&&(!move||x.resourceId===move.resourceId)).map(x=>({at:x.startsAt,slotId:x.slotId,free:false}))].sort((p,q)=>Date.parse(p.at)-Date.parse(q.at));
+ const next=()=>{
+  setError("");
+  if(step===0&&(!proofId||!uuidRe.test(patientRef))){setError(t.needPatient);return;}
+  if(step===1&&reason.trim().length===1){setError(t.shortReason);return;}
+  if(step===2&&!slot){setError(t.needTime);return;}
+  setStep(step+1);
+ };
+ const save=async()=>{
+  if(!slot)return;
+  setBusy(true);setError("");
+  const r=move?await api("POST","appointments/"+move.id+"/reschedule",{body:{expectedVersion:move.version,slotId:slot.slotId}})
+   :await api("POST","appointments",{body:{patientRef,proofId,slotId:slot.slotId,visitType:type,...(reason.trim()?{reason:reason.trim()}:{})}});
+  setBusy(false);
+  if(r.ok){onDone(fill(move?t.moved:t.booked,{n:name,d:dayName(facilityDay(slot.startsAt,zone),lang)+", "+showTime(slot.startsAt,{part:"time"})}),slot.startsAt);return;}
+  setError(refusalWords(r.error,lang));
+  if(r.status===409){onStale();if(/slot|conflict|roster/.test(r.error)){setSlot(null);setStep(2);}}
+ };
+ const icons:Icon[]=[User,Shapes,CalendarClock,CircleCheck];
+ const slotClinic=diary?.free.find(x=>x.slotId===slot?.slotId)?.resourceId??resourceId;
+ const doctor=doctorOf(diary?.items.find(x=>x.resourceId===slotClinic&&!!x.practitionerId),staff,lang);
+ const clinicRow=mine.find(c=>c.id===slotClinic)??clinics.rows.find(c=>c.id===slotClinic);
+ const clinicName=(clinicRow?serviceName(clinicRow,lang):"")||(move?serviceName(move,lang):"")||"—";
+ const visit=move?move.visitType:type;
+ return <Drawer title={move?t.moveTitle:t.title} onClose={onClose} lang={lang}>
+  <ol className={a.steps}>{t.steps.map((s,i)=><li key={s} data-at={i===step?"now":i<step?"done":undefined} aria-current={i===step?"step":undefined}><Ic icon={i<step?Check:icons[i]}/>{s}</li>)}</ol>
+  {/* Kept in the page while another step is shown, so that going back does not ask for the identity again. */}
+  {!move&&<div hidden={step!==0}><IdentityProofIssue id="ap-proof" lang={lang} purpose="BOOK" initialPatient={asked.patient} onProof={(pid,pref)=>{setProofId(pid);setPatientRef(pref);}}/></div>}
+  {step===1&&<>
+   <div className={a.types} role="group" aria-label={t.types}>{VISIT_TYPES.map(v=><button key={v.code} type="button" className={a.pick} aria-pressed={type===v.code} onClick={()=>setType(v.code)}><Ic icon={typeIcon(v.code)}/><b>{v[lang]}</b></button>)}</div>
+   <Field id="ap-reason" label={t.reason}><input id="ap-reason" className={cx.in} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></>}
+  {step===2&&(later?<>
+    {!move&&mine.length!==1&&<ResourceSelect label={t.clinic} lang={lang} required list={mine.length?{ready:true,failure:null,rows:clinics.rows.filter(r=>mine.some(c=>c.id===r.id)).concat(mine.filter(c=>!clinics.rows.some(r=>r.id===c.id)).map(asRow))}:clinics} value={resourceId} onChange={v=>{setResourceId(v);setSlot(null);}}/>}
+    <SlotDayPicker id="ap-slot" label={t.slot} lang={lang} resource={resourceId} value={slot?.slotId??""} onChange={pickLater} exclude={move?[move.slotId]:[]}
+     dayOf={(iso:string)=>facilityDay(iso,zone)} dayLabel={(d:string)=>dayName(d,lang)} hhmm={(iso:string)=>showTime(iso,{part:"time"})} required/>
+    {mine.length>0&&<Btn icon={CalendarDays} onClick={()=>{setLater(false);setSlot(null);}}>{t.sooner}</Btn>}
+   </>:<>
+    <div className={a.days} role="group" aria-label={t.days}>{days.map(d=><button key={d} type="button" className={a.pick} aria-pressed={d===day} onClick={()=>{setDay(d);setSlot(null);}}><Ic icon={CalendarDays}/> {dayName(d,lang)}</button>)}
+     <button type="button" className={a.pick} onClick={()=>{setLater(true);setSlot(null);}}><Ic icon={CalendarPlus}/> {t.later}</button></div>
+    {sorted.length===0?<p className={cx.empty}>{t.noSlot}</p>:<div className={a.times} role="group" aria-label={t.times}>{sorted.map(x=>{const time=showTime(x.at,{part:"time"});return x.free
+     ?<button key={x.slotId} type="button" className={a.pick} aria-pressed={slot?.slotId===x.slotId} onClick={()=>setSlot({slotId:x.slotId,startsAt:x.at})}><Ic icon={Clock}/> {time}</button>
+     :<span key={x.slotId+x.at} className={a.taken}><Ic icon={Lock}/> {time}<span className={cx.why}> {t.taken}</span></span>;})}</div>}
+   </>)}
+  {step===3&&slot&&<>
+   <Detail lang={lang} rows={[[t.patient,name],[t.visit,visitWord(visit,lang)],[t.date,dayName(facilityDay(slot.startsAt,zone),lang)],[t.time,showTime(slot.startsAt,{part:"time"})],[t.doctor,doctor==="—"?clinicName:doctor],[t.reason,(move?move.reason:reason.trim())||"—"]]}/>
+   {/* Messages to patients are never switched on from here: the drawn choice is shown, off, with its reason. */}
+   <label className={a.remind}><input type="checkbox" checked={false} disabled readOnly aria-describedby="ap-remind-off"/>{t.remind}</label><small id="ap-remind-off">{t.remindOff}</small></>}
+  {error&&<p role="alert">{error}</p>}
+  <div className={a.ends}>{step>(move?2:0)?<Btn icon={ArrowLeft} onClick={()=>{setError("");setStep(step-1);}}>{t.back}</Btn>:<span/>}
+   {step<3?<Btn primary icon={ArrowRight} onClick={next}>{t.next}</Btn>:<Btn primary icon={Check} busy={busy} onClick={()=>void save()}>{move?t.confirmMove:t.confirm}</Btn>}</div>
+ </Drawer>;
+}
+/** A clinic of the diary as a row of the shared resource list. */
+const asRow=(c:Diary["clinics"][number])=>({id:c.id,status:"ACTIVE",version:1,created_at:"",resource_code:c.resource_code??undefined,name_en:c.name_en,name_fr:c.name_fr});
 export default DoctorAppointments;
 
 const DT={
- en:{patient:"Patient",choose:"Choose an appointment",date:"Date",time:"Time",purpose:"Purpose",purposeWhy:"The scheduling service does not keep the purpose of a visit.",action:"Action",keep:"Keep",move:"Move",cancel:"Cancel",
+ en:{patient:"Patient",choose:"Choose an appointment",date:"Date",time:"Time",purpose:"Purpose",action:"Action",keep:"Keep",move:"Move",cancel:"Cancel",
   reason:"Reason",save:"Save",kept:"Nothing changed: the appointment is kept.",moved:"The appointment was moved.",cancelled:"The appointment was cancelled.",needAppt:"Choose an appointment first.",
-  needReason:"Choose why it is cancelled.",needWhen:"Give the new date and time.",noSlot:"No free time of this clinic at that date and time.",stale:"Someone changed this appointment: choose it again.",refused:"Refused: ",reading:"Reading the appointment…"},
- fr:{patient:"Patient",choose:"Choisir un rendez-vous",date:"Date",time:"Heure",purpose:"Motif",purposeWhy:"Le service des rendez-vous ne garde pas le motif de la visite.",action:"Action",keep:"Garder",move:"Déplacer",cancel:"Annuler",
+  needReason:"Choose why it is cancelled.",needWhen:"Give the new date and time.",noSlot:"No free time of this clinic at that date and time."},
+ fr:{patient:"Patient",choose:"Choisir un rendez-vous",date:"Date",time:"Heure",purpose:"Motif",action:"Action",keep:"Garder",move:"Déplacer",cancel:"Annuler",
   reason:"Motif",save:"Enregistrer",kept:"Rien n’a changé : le rendez-vous est gardé.",moved:"Le rendez-vous a été déplacé.",cancelled:"Le rendez-vous a été annulé.",needAppt:"Choisissez d’abord un rendez-vous.",
-  needReason:"Choisissez pourquoi il est annulé.",needWhen:"Donnez la nouvelle date et l’heure.",noSlot:"Aucun créneau libre de cette consultation à cette date et heure.",stale:"Quelqu’un a modifié ce rendez-vous : choisissez-le à nouveau.",refused:"Refusé : ",reading:"Lecture du rendez-vous…"},
+  needReason:"Choisissez pourquoi il est annulé.",needWhen:"Donnez la nouvelle date et l’heure.",noSlot:"Aucun créneau libre de cette consultation à cette date et heure."},
 } as const;
 /** "Appointment detail", as drawn: Patient, Date, Time, Purpose, Action (Keep, Move, Cancel), Reason; Save. Move and Cancel are the scheduling
- *  service's own reschedule and cancel commands (one key per intent, the appointment's version); the cancel reason is the governed closure code. */
-function AppointmentDetailDrawn({lang,zone,appts,who}:{lang:Lang;zone:string|null;appts:Appt[];who:ReturnType<typeof usePatientIdentities>}){
+ *  service's own reschedule and cancel commands with the appointment's version; the cancel reason is the governed closure code. */
+function AppointmentDetailDrawn({lang,zone,appts,who,onChanged}:{lang:Lang;zone:string|null;appts:DiaryItem[];who:ReturnType<typeof usePatientIdentities>;onChanged:()=>void}){
  const t=DT[lang];
  const [id,setId]=useState(""),[action,setAction]=useState<"keep"|"move"|"cancel">("keep"),[date,setDate]=useState(""),[time,setTime]=useState(""),[reason,setReason]=useState("");
  const [busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState("");
- const keys=useRef<Record<string,string>>({});
- const a=appts.find(x=>x.id===id);
- const pick=(v:string)=>{setId(v);setMsg("");setError("");const x=appts.find(y=>y.id===v);setDate(x?facilityDay(x.startsAt,zone):"");setTime(x?showTime(x.startsAt,{part:"time"}):"");};
- const send=async(route:string,body:object)=>{const k=route+"|"+JSON.stringify(body);const key=(keys.current[k]??=uuidV4());
-  const r=await api<unknown>("POST",route,{body,idempotencyKey:key});if(r.ok||(r.status>=400&&r.status<500))delete keys.current[k];return r;};
+ const x=appts.find(y=>y.id===id);
+ const pick=(v:string)=>{setId(v);setMsg("");setError("");const y=appts.find(z=>z.id===v);setDate(y?facilityDay(y.startsAt,zone):"");setTime(y?facilityClockIn(y.startsAt,zone):"");};
  const save=async()=>{
   setMsg("");setError("");
-  if(!a){setError(t.needAppt);return;}
+  if(!x){setError(t.needAppt);return;}
   if(action==="keep"){setMsg(t.kept);return;}
   if(action==="cancel"&&!reason){setError(t.needReason);return;}
   if(action==="move"&&(!date||!time)){setError(t.needWhen);return;}
   setBusy(true);
   try{
-   if(action==="cancel"){const r=await send("appointments/"+a.id+"/cancel",{expectedVersion:a.version,reasonCode:reason});
-    if(!r.ok){setError(r.status===409||r.status===412?t.stale:t.refused+serverMessage(r.error,lang));return;}setMsg(t.cancelled);return;}
-   const one=await api<{resourceId?:string}>("GET","appointments/"+a.id);
-   const res=one.ok?one.data?.resourceId:null;if(!res||!uuidRe.test(res)){setError(t.refused+serverMessage(one.ok?"not_found":one.error,lang));return;}
+   if(action==="cancel"){const r=await api("POST","appointments/"+x.id+"/cancel",{body:{expectedVersion:x.version,reasonCode:reason}});
+    if(!r.ok){setError(refusalWords(r.error,lang));if(r.status===409)onChanged();return;}setMsg(t.cancelled);onChanged();return;}
+   if(!x.resourceId){setError(t.noSlot);return;}
    const base=Date.parse(date+"T00:00:00Z");
-   const av=await api<{slots?:{slotId:string;startsAt:string}[]}>("GET","resources/"+res+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
-   const slot=av.ok?(av.data?.slots??[]).find(x=>facilityDay(x.startsAt,zone)===date&&showTime(x.startsAt,{part:"time"})===time)?.slotId:null;
+   const av=await api<{slots?:{slotId:string;startsAt:string}[]}>("GET","resources/"+x.resourceId+"/availability",{query:{from:new Date(base-86400000).toISOString(),to:new Date(base+2*86400000).toISOString(),limit:100}});
+   if(!av.ok){setError(refusalWords(av.error,lang));return;}
+   const slot=(av.data?.slots??[]).find(y=>facilityDay(y.startsAt,zone)===date&&facilityClockIn(y.startsAt,zone)===time)?.slotId;
    if(!slot){setError(t.noSlot);return;}
-   const r=await send("appointments/"+a.id+"/reschedule",{expectedVersion:a.version,slotId:slot});
-   if(!r.ok){setError(r.status===409||r.status===412?t.stale:t.refused+serverMessage(r.error,lang));return;}setMsg(t.moved);
+   const r=await api("POST","appointments/"+x.id+"/reschedule",{body:{expectedVersion:x.version,slotId:slot}});
+   if(!r.ok){setError(refusalWords(r.error,lang));if(r.status===409)onChanged();return;}setMsg(t.moved);onChanged();
   }finally{setBusy(false);}
  };
  return <form className={cx.card} onSubmit={e=>{e.preventDefault();void save();}} data-drawn-form="appointment-detail">
   <div className={cx.formGrid}>
    <div><label htmlFor="ad-p">{t.patient}</label><select id="ad-p" className={cx.in} value={id} onChange={e=>pick(e.target.value)}><option value="">{t.choose}</option>
-    {appts.map(x=><option key={x.id} value={x.id}>{showTime(x.startsAt)+" · "+(x.patientId?(who[x.patientId]?.name??"…"):"—")}</option>)}</select></div>
+    {appts.map(y=><option key={y.id} value={y.id}>{showTime(y.startsAt)+" · "+(y.patientId?(who[y.patientId]?.name??"…"):"—")}</option>)}</select></div>
    <div><label htmlFor="ad-d">{t.date}</label><input id="ad-d" type="date" className={cx.in} value={date} disabled={action!=="move"} onChange={e=>setDate(e.target.value)}/></div>
    <div><label htmlFor="ad-t">{t.time}</label><input id="ad-t" type="time" className={cx.in} value={time} disabled={action!=="move"} onChange={e=>setTime(e.target.value)}/></div>
-   <div><label htmlFor="ad-u">{t.purpose}</label><input id="ad-u" className={cx.in} value="" disabled aria-describedby="ad-u-why"/><small id="ad-u-why" className={cx.why}>{t.purposeWhy}</small></div>
+   <div><label htmlFor="ad-u">{t.purpose}</label><input id="ad-u" className={cx.in} value={x?visitWord(x.visitType,lang)+(x.reason?" · "+x.reason:""):""} readOnly/></div>
    <div><label htmlFor="ad-a">{t.action}</label><select id="ad-a" className={cx.in} value={action} onChange={e=>{setAction(e.target.value as "keep"|"move"|"cancel");setMsg("");setError("");}}>
     <option value="keep">{t.keep}</option><option value="move">{t.move}</option><option value="cancel">{t.cancel}</option></select></div>
    <div className={cx.full}><label htmlFor="ad-r">{t.reason}</label><select id="ad-r" className={cx.in} value={reason} disabled={action!=="cancel"} onChange={e=>setReason(e.target.value)}>
-    <option value="">—</option>{CLOSURE_REASONS.filter(x=>x.code!=="PATIENT_DID_NOT_ATTEND"&&x.code!=="RESCHEDULED").map(x=><option key={x.code} value={x.code}>{reasonLabel(CLOSURE_REASONS,x.code,lang)}</option>)}</select></div>
+    <option value="">—</option>{CLOSURE_REASONS.filter(r=>r.code!=="PATIENT_DID_NOT_ATTEND"&&r.code!=="RESCHEDULED").map(r=><option key={r.code} value={r.code}>{reasonLabel(CLOSURE_REASONS,r.code,lang)}</option>)}</select></div>
   </div>
   <div className={cx.formActs}><Btn primary icon={Check} type="submit" busy={busy}>{t.save}</Btn></div>
-  <p role="status" aria-live="polite">{msg}</p>{error&&<p role="alert" className={cx.why}>{error}</p>}
+  <p role="status" aria-live="polite">{msg}</p>{error&&<p role="alert">{error}</p>}
  </form>;
 }

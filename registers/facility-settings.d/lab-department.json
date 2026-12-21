@@ -1,0 +1,567 @@
+[
+ {
+  "key": "lab.resultReleaseRoles",
+  "module": "M11",
+  "labelEn": "Who may validate and release results",
+  "labelFr": "Qui peut valider et libérer les résultats",
+  "type": "enum",
+  "values": [
+   "SUPERVISOR_AND_TECHNICIANS",
+   "SUPERVISOR_ONLY"
+  ],
+  "default": "SUPERVISOR_AND_TECHNICIANS",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: Settings, Who may validate and release, the drawn choice is supervisor and technicians. It only narrows: the validation permission, the qualified verifier register and the second person always apply. SUPERVISOR_ONLY also needs a permission to propose or approve the laboratory catalogue. The service and the database (V1178 triggers) read the same row.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "resultReleaseRoles",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "resultReleaseRoles",
+      "labelEn": "Who may validate and release",
+      "labelFr": "Qui peut valider et libérer",
+      "type": "select",
+      "required": true,
+      "options": [
+       "SUPERVISOR_AND_TECHNICIANS",
+       "SUPERVISOR_ONLY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.retireSecondPerson",
+  "module": "M11",
+  "labelEn": "A second person approves the retirement of a test or limit",
+  "labelFr": "Une seconde personne approuve le retrait d’une analyse ou d’une limite",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: Test catalog, Propose to retire, Send for approval. Default ON: a version is retired only through a proposal another person approved; the database (V1178) checks the same. Off: a reviewer retires at once.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "retireSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "retireSecondPerson",
+      "labelEn": "A second person approves a retirement (tick = on)",
+      "labelFr": "Une seconde personne approuve un retrait (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.urgentTurnaroundMinutes",
+  "module": "M11",
+  "labelEn": "Turnaround target for an urgent sample (minutes)",
+  "labelFr": "Délai cible pour un échantillon urgent (minutes)",
+  "type": "integer",
+  "default": 120,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: Reports, Time taken: the urgent row has a within-target share and an urgent sample is listed as late. The drawing gives no number; the default is a common laboratory target of two hours from request. A routine order is late only against the time to result its tests carry in the catalogue.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "urgentTurnaroundMinutes",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "urgentTurnaroundMinutes",
+      "labelEn": "Urgent turnaround target (minutes, 1 to 10080)",
+      "labelFr": "Délai cible urgent (minutes, de 1 à 10080)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.settingsVisibleTo",
+  "module": "M11",
+  "labelEn": "Who sees the laboratory settings page",
+  "labelFr": "Qui voit la page des paramètres du laboratoire",
+  "type": "enum",
+  "values": [
+   "SUPERVISOR_ONLY",
+   "ALL_LABORATORY"
+  ],
+  "default": "SUPERVISOR_ONLY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: the Settings item of the menu is for the supervisor only. This decides what is shown; changing a setting always needs its permission.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "settingsVisibleTo",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "settingsVisibleTo",
+      "labelEn": "Who sees the laboratory settings",
+      "labelFr": "Qui voit les paramètres du laboratoire",
+      "type": "select",
+      "required": true,
+      "options": [
+       "SUPERVISOR_ONLY",
+       "ALL_LABORATORY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.showSampleTypesTab",
+  "module": "M11",
+  "labelEn": "Show the Sample types tab of the test catalogue",
+  "labelFr": "Afficher l’onglet Types d’échantillon du catalogue",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: the final drawing of the catalogue has no Sample types tab. The built tab is kept and shown when a hospital switches it on.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "showSampleTypesTab",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "showSampleTypesTab",
+      "labelEn": "Show the Sample types tab (tick = on)",
+      "labelFr": "Afficher l’onglet Types d’échantillon (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.showEquipmentAdministration",
+  "module": "M11",
+  "labelEn": "Show Register analyzer, Maintenance done and Return to service",
+  "labelFr": "Afficher Enregistrer un analyseur, Maintenance faite et Remise en service",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: the Equipment page does not draw these buttons. They are kept and shown when a hospital switches them on. The page still shows Register analyzer while no analyzer is registered, and Return to service on a machine that is out of service, so nobody is stuck.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "showEquipmentAdministration",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "showEquipmentAdministration",
+      "labelEn": "Show the equipment administration buttons (tick = on)",
+      "labelFr": "Afficher les boutons d’administration des équipements (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.showControlRunTable",
+  "module": "M11",
+  "labelEn": "Show the table of control runs",
+  "labelFr": "Afficher le tableau des contrôles réalisés",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: the Quality control page does not draw a table of runs. The built table is kept and shown when a hospital switches it on.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "showControlRunTable",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "showControlRunTable",
+      "labelEn": "Show the table of control runs (tick = on)",
+      "labelFr": "Afficher le tableau des contrôles réalisés (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.stockRequestsPage",
+  "module": "M11",
+  "labelEn": "Which stock request page the laboratory opens",
+  "labelFr": "Page de demandes de stock ouverte par le laboratoire",
+  "type": "enum",
+  "values": [
+   "SHARED",
+   "LABORATORY"
+  ],
+  "default": "SHARED",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: the laboratory uses the shared stock request pages. LABORATORY opens the laboratory's own page instead; both are kept.",
+  "table": "lab_settings_versions",
+  "state": "form_here",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "stockRequestsPage",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "stockRequestsPage",
+      "labelEn": "Stock request page",
+      "labelFr": "Page de demandes de stock",
+      "type": "select",
+      "required": true,
+      "options": [
+       "SHARED",
+       "LABORATORY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "m11.reagent_store_categories",
+  "module": "M11",
+  "labelEn": "Words that mark a stores item as the laboratory's",
+  "labelFr": "Mots qui rattachent un article du magasin au laboratoire",
+  "type": "list",
+  "default": [
+   "LAB",
+   "REAGENT",
+   "ANALYS",
+   "TEST KIT",
+   "STRIP",
+   "TUBE",
+   "CULTURE"
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Drawing 6-laboratory.html: Reagents lists the laboratory's items. The stores (M22) have no department on an item, so an item whose code or name holds one of these words is listed. The default is the word list that was written in the code. The API takes it as a list of 1 to 40 words of at most 40 characters.",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "reagentStoreCategories"
+  }
+ }
+]

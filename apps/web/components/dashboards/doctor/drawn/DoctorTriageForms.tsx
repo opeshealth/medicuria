@@ -20,7 +20,7 @@
  * Every refusal is the service's answer, said in words; nothing is recorded locally as done.
  */
 import {useEffect,useRef,useState} from "react";
-import {Check,ClipboardPlus,Save,TriangleAlert} from "lucide-react";
+import {Check,ClipboardPlus,Save} from "lucide-react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {buildObservations} from "../../../../lib/triage-vitals.mjs";
@@ -28,7 +28,7 @@ import {commandLedger,sendTriageSteps} from "../../../../lib/triage-handoff.mjs"
 import {againSteps} from "../../../../lib/nursing/carry-out.mjs";
 import {TriageCasePicker,type TriageRow} from "../../../shared-pickers/pickers";
 import {deriveProgress} from "../../../triage/TriageCommandPanel";
-import {Acts,Btn,Field,Unread,cx,useLang,type Lang} from "./Kit";
+import {Btn,Field,cx,useLang,type Lang} from "./Kit";
 
 const TEXT={
  en:{intakeTitle:"Emergency intake",patientRef:"Patient name or MRN",patientRefHint:"A registered patient's record number, or a name for a person not yet registered. An unknown person is registered provisionally; a name or number that is not a record number is registered as the name.",
@@ -46,16 +46,16 @@ const TEXT={
   e409:"The case is not at a step that allows this. The queue was read again.",e412:"Someone else updated this case. Nothing from this press was recorded; check, then try again.",
   e422:"The values were refused. Check them and try again.",e503:"The service did not answer. Your entries are kept; press again and nothing is recorded twice.",
   partial:"Some entries were saved before the error. Check the case before pressing again.",reassessHint:"The readings you type are written in the reassessment findings, with what changed."},
- fr:{intakeTitle:"Accueil des urgences",patientRef:"Nom du patient ou n° de dossier",patientRefHint:"Le numéro de dossier d’un patient enregistré, ou un nom pour une personne pas encore enregistrée. Une personne inconnue est enregistrée provisoirement ; un nom ou numéro qui n’est pas un numéro de dossier est enregistré comme nom.",
-  arrivalMode:"Mode d’arrivée",walkIn:"Sans rendez-vous",referred:"Adressé",transfer:"Transfert",appointment:"Rendez-vous",complaint:"Plainte principale",danger:"Signes de danger immédiat",
+ fr:{intakeTitle:"Admission en urgence",patientRef:"Nom du patient ou n° de dossier",patientRefHint:"Le numéro de dossier d’un patient enregistré, ou un nom pour une personne pas encore enregistrée. Une personne inconnue est enregistrée provisoirement ; un nom ou numéro qui n’est pas un numéro de dossier est enregistré comme nom.",
+  arrivalMode:"Mode d’arrivée",walkIn:"Sans rendez-vous",referred:"Orienté",transfer:"Transfert",appointment:"Rendez-vous",complaint:"Plainte principale",danger:"Signes de danger immédiat",
   priority:"Priorité",urgent:"Urgent",stat:"STAT",priorityWhy:"La priorité est définie après l’évaluation de triage signée, par un clinicien. Elle n’est pas envoyée avec l’arrivée.",
   register:"Enregistrer l’arrivée",registered:"Arrivée enregistrée. Le patient est dans la file de triage.",alreadyRegistered:"Cette arrivée était déjà enregistrée ; le résultat initial est affiché.",
   intakeDenied:"Votre rôle ne peut pas enregistrer cette arrivée, ou le patient n’est pas ouvert ici.",intakeFailed:"L’arrivée n’a pas été confirmée. Rien n’a été enregistré deux fois : appuyez à nouveau pour terminer.",
   needPatient:"Saisissez d’abord le nom du patient ou son numéro de dossier.",complaintSaved:"La plainte a été enregistrée sur le dossier.",complaintFailed:"L’arrivée est enregistrée, mais la plainte n’a pas été enregistrée. Notez-la dans l’évaluation de triage.",
   assessTitle:"Évaluation de triage",patient:"Patient",temp:"Température (°C)",bp:"Tension artérielle",bpHint:"Systolique/diastolique, par exemple 118/76.",pulse:"Pouls",resp:"Fréquence respiratoire",spo2:"SpO₂ (%)",pain:"Douleur (0–10)",
-  oxygen:"Respiration",oxygenNone:"Sélectionner",roomAir:"À l’air ambiant",onOxygen:"Sous oxygène",notes:"Notes et réponses du triage",acuity:"Gravité",signTriage:"Signer le triage",
+  oxygen:"Respiration",oxygenNone:"Sélectionner",roomAir:"À l’air ambiant",onOxygen:"Sous oxygène",notes:"Notes et réponses du triage",acuity:"Priorité",signTriage:"Signer le triage",
   acuityWhy:"La gravité vient de la politique de priorité de l’hôpital et est définie par un second clinicien après la signature.",noPolicy:"L’hôpital n’a pas encore publié ses niveaux de priorité.",
-  reassessTitle:"Réévaluation de triage",changed:"Ce qui a changé",newAcuity:"Nouvelle gravité",saveReassessment:"Enregistrer la réévaluation",saved:"Réévaluation enregistrée.",signed:"Évaluation de triage signée.",
+  reassessTitle:"Réévaluation du triage",changed:"Ce qui a changé",newAcuity:"Nouvelle gravité",saveReassessment:"Enregistrer la réévaluation",saved:"Réévaluation enregistrée.",signed:"Évaluation de triage signée.",
   needCase:"Choisissez d’abord un patient.",needChanged:"Écrivez d’abord ce qui a changé.",needVitals:"Saisissez le motif ou au moins une mesure.",badBp:"La tension demande les deux chiffres, le plus petit en second.",
   breathFirst:"Indiquez si le patient respire à l’air ambiant ou sous oxygène avant d’enregistrer la SpO₂.",e401:"Votre session est terminée. Reconnectez-vous.",e404:"Votre rôle ne permet pas cette action, ou le patient n’est plus ouvert ici.",
   e409:"Le dossier n’est pas à une étape qui permet cette action. La file a été relue.",e412:"Quelqu’un d’autre a modifié ce dossier. Rien de cet appui n’a été enregistré ; vérifiez, puis réessayez.",

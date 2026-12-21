@@ -11,14 +11,18 @@ export function validSegments(parts: unknown): parts is string[] {
 }
 /** V1120 follow-up of one incident: POST <incidentId>/assign or <incidentId>/close (incident:manage, checked by the service). */
 const FOLLOW_UP = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(assign|close)$/;
+/** V1180: information added to one report (GET and POST), and the caller's own unfinished report (drafts, GET and POST). */
+const ADDITIONS = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/additions$/;
 export function policy(method: "GET" | "POST", route: string) {
   if (FOLLOW_UP.test(route)) return method === "POST";
-  return route === "reports" || route === "settings";
+  return route === "reports" || route === "settings" || route === "drafts" || ADDITIONS.test(route);
 }
 export function upstreamRoute(route: string) {
   const f = FOLLOW_UP.exec(route);
   if (f) return "/api/v1/clinical/incidents/" + f[1] + "/" + f[2];
-  return "/api/v1/clinical/incidents" + (route === "settings" ? "/settings" : "");
+  const added = ADDITIONS.exec(route);
+  if (added) return "/api/v1/clinical/incidents/" + added[1] + "/additions";
+  return "/api/v1/clinical/incidents" + (route === "settings" ? "/settings" : route === "drafts" ? "/drafts" : "");
 }
 export function scopedQuery(method: "GET" | "POST", route: string, search: URLSearchParams) {
   if (search.size === 0) return new URLSearchParams();

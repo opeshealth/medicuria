@@ -33,18 +33,18 @@ const TEXT={
  en:{open:"Open",waitingW:"Waiting",calledW:"Called",withDoctor:"With doctor",active:"Admitted",planned:"Discharge planned",queueWhat:"the consultation queue",visitsWhat:"your visits",
   noService:"Not sent by the queue",charts:"Queue charts",minutes:"Waiting minutes by patient",acuity:"Acuity of those waiting",urgent:"Urgent",routine:"Routine",waiting:"waiting",more:"More",triageSummary:"View triage summary",handTo:"Hand over to a colleague",dna:"Mark as did not attend",
   triageNc:"Open the patient from the queue list to read the triage answers.",dnaNc:"Choose the patient in the Queue and handover list to mark them as not attended.",dnaReason:"Did not attend",dnaDone:"Recorded: the patient has left the queue as did not attend.",dnaStale:"The ticket changed. The list was read again; try once more.",dnaNo:"Not recorded. Only the clinician at this point or the queue manager can do this.",dnaLost:"No answer from the service. Press again to send the same request."},
- fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Avec le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
-  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Gravité des patients en attente",urgent:"Urgent",routine:"Routine",waiting:"en attente",more:"Plus",triageSummary:"Voir le tri",handTo:"Transférer à un collègue",dna:"Marquer absent",
+ fr:{open:"Ouvrir",waitingW:"En attente",calledW:"Appelé",withDoctor:"Chez le médecin",active:"Hospitalisé",planned:"Sortie prévue",queueWhat:"la file de consultation",visitsWhat:"vos visites",
+  noService:"Non envoyé par la file",charts:"Graphiques de la file",minutes:"Minutes d’attente par patient",acuity:"Priorité des patients en attente",urgent:"Urgent",routine:"Normal",waiting:"en attente",more:"Plus",triageSummary:"Voir le tri",handTo:"Transférer à un collègue",dna:"Marquer absent",
   triageNc:"Ouvrez le patient depuis la liste de la file pour lire les réponses du tri.",dnaNc:"Choisissez le patient dans la liste File et transmission pour le marquer absent.",dnaReason:"Absent à l’appel",dnaDone:"Enregistré : le patient a quitté la file comme absent.",dnaStale:"Le ticket a changé. La liste a été relue ; réessayez.",dnaNo:"Non enregistré. Seul le soignant de ce point ou le gestionnaire de la file peut le faire.",dnaLost:"Pas de réponse du service. Appuyez encore pour renvoyer la même demande."},
 } as const;
 /** G["Patient queue"] of the drawing, in the drawn order. */
 export const PATIENT_QUEUE_SCREENS:readonly GenericScreen[]=[
  {en:"Triage queue",fr:"File de triage",lineEn:"Patients waiting after triage, most urgent first",lineFr:"Patients en attente après le triage, les plus urgents d’abord",icon:ClipboardPlus},
  {en:"Queue and handover",fr:"File et transmission",lineEn:"Move a patient to another clinician or service",lineFr:"Confier un patient à un autre soignant ou service",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"With",fr:"Avec"},{en:"Service",fr:"Service"},{en:"State",fr:"État"}]}},
- {en:"Encounter worklist",fr:"Liste des séjours",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
- {en:"Emergency intake",fr:"Accueil des urgences",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert},
+ {en:"Encounter worklist",fr:"Liste des rencontres",lineEn:"Open visits you are responsible for",lineFr:"Les visites ouvertes dont vous êtes responsable",icon:User,list:{actionEn:"Open",actionFr:"Ouvrir",cols:[{en:"Patient",fr:"Patient"},{en:"Visit",fr:"Visite"},{en:"Started",fr:"Début"},{en:"State",fr:"État"}]}},
+ {en:"Emergency intake",fr:"Admission en urgence",lineEn:"Register an arrival that cannot wait",lineFr:"Enregistrer une arrivée qui ne peut pas attendre",icon:TriangleAlert},
  {en:"Triage assessment",fr:"Évaluation de triage",lineEn:"Vital signs, questions asked and acuity",lineFr:"Constantes, questions posées et gravité",icon:ClipboardPlus},
- {en:"Triage reassessment",fr:"Réévaluation de triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus},
+ {en:"Triage reassessment",fr:"Réévaluation du triage",lineEn:"Repeat triage for a patient still waiting",lineFr:"Refaire le triage d’un patient qui attend encore",icon:ClipboardPlus},
 ];
 type Visit={encounterId:string;patientId:string;stage:string;kind:string;startedAt:string|null};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,7 +92,7 @@ export function DoctorPatientQueue({lang:asked,initialSub=0}:{lang?:Lang;initial
    <td><PatientWho who={who[v.patientId]} lang={lang}/></td><td>{KIND[lang][v.kind.toUpperCase() as keyof typeof KIND.en]??"—"}</td><td>{v.startedAt?showTime(v.startedAt):"—"}</td><td>{state(v.stage)}</td><td>{open(v.patientId,v.encounterId)}</td></tr>)}),
  };
  return <Page data-drawn-doctor="patient-queue">
-  <GenericDrawn item={{en:"Patient queue",fr:"File des patients"}} icon={Users} screens={PATIENT_QUEUE_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>
+  <GenericDrawn item={{en:"Patient queue",fr:"File d’attente"}} icon={Users} screens={PATIENT_QUEUE_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>
    {sub===3?<EmergencyIntakeDrawn lang={lang}/>:sub===4?<TriageAssessmentDrawn lang={lang}/>:sub===5?<TriageReassessmentDrawn lang={lang}/>:<ConsultationQueue lang={lang} variant="page" onRead={setRead}/>}
   </GenericDrawn>
   {sub===0&&read?.state==="ready"&&<Charts label={t.charts}>

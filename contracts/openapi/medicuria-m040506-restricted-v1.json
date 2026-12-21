@@ -582,6 +582,23 @@
                             ],
                             "format": "uuid",
                             "description": "The note this one amends, or null"
+                          },
+                          "secondReviewRequired": {
+                            "type": "boolean",
+                            "description": "The note needs a second person's review before it is signed (V513). Optional for older servers."
+                          },
+                          "author": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Who wrote the note. Optional for older servers."
+                          },
+                          "signedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "When the note was signed; null until then. Optional for older servers."
                           }
                         }
                       }

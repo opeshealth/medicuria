@@ -2740,13 +2740,13 @@
          },
          "background": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
+          "maxLength": 1000,
+          "description": "May be empty (V1175)"
          },
          "assessment": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
+          "maxLength": 1000,
+          "description": "May be empty (V1175)"
          },
          "recommendation": {
           "type": "string",
@@ -2769,6 +2769,31 @@
            "format": "uuid"
           },
           "description": "V497: M08 dose ids of the same patient named as due; identifiers only"
+         },
+         "sendId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "V1175: the same id for every patient of one handover; they share the number. Without it the handover is a send of its own"
+         },
+         "shiftLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "V1175: the shift, for example Day to Night"
+         },
+         "generalMessage": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "V1175: the message for the whole handover"
+         },
+         "wardId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "V1175: the ward the handover is about"
+         },
+         "waitingFor": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "V1175: what is still awaited for this patient"
          }
         }
        }
@@ -2885,7 +2910,7 @@
   "/api/v1/clinical/nursing/my-handovers": {
    "get": {
     "operationId": "listMyHandovers",
-    "summary": "Open handovers addressed to the caller",
+    "summary": "Open handovers addressed to the caller. V1175: every handover read also gives sendId, number (one sequence per hospital; null for a handover written before V1175), shiftLabel, generalMessage, wardId, waitingFor and stability (the newest judgement).",
     "x-kind": "ho.inbox",
     "security": [
      {
@@ -3990,6 +4015,395 @@
      },
      "409": {
       "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handover-draft": {
+   "get": {
+    "operationId": "getHandoverDraft",
+    "summary": "V1175: the handover the signed-in person is still writing: {revision, savedAt, content}; content is null when there is none. Only its author can read it. Needs nursing_handover:submit.",
+    "x-kind": "hoDraft.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The caller's own draft",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "revision",
+          "savedAt",
+          "content"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "savedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "content": {
+           "type": [
+            "object",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "saveHandoverDraft",
+    "summary": "V1175: keeps the caller's handover draft (one per person). Nothing is handed over. Idempotent by commandId; version_conflict when another window saved first. Needs nursing_handover:submit.",
+    "x-kind": "hoDraft.save",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedRevision",
+         "content"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The revision the caller saw; 0 when there was no draft"
+         },
+         "content": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The form as typed so far; every field may be missing. The whole body is at most 32768 bytes.",
+          "properties": {
+           "wardId": {
+            "type": "string",
+            "format": "uuid"
+           },
+           "receiverId": {
+            "type": "string",
+            "format": "uuid"
+           },
+           "shiftLabel": {
+            "type": "string",
+            "maxLength": 80
+           },
+           "generalMessage": {
+            "type": "string",
+            "maxLength": 1000
+           },
+           "patients": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "encounterId",
+              "patientId",
+              "include"
+             ],
+             "properties": {
+              "encounterId": {
+               "type": "string",
+               "format": "uuid"
+              },
+              "patientId": {
+               "type": "string",
+               "format": "uuid"
+              },
+              "include": {
+               "type": "boolean"
+              },
+              "stability": {
+               "type": "string",
+               "enum": [
+                "STABLE",
+                "WATCH",
+                "UNSTABLE"
+               ]
+              },
+              "situation": {
+               "type": "string",
+               "maxLength": 1000
+              },
+              "background": {
+               "type": "string",
+               "maxLength": 1000
+              },
+              "assessment": {
+               "type": "string",
+               "maxLength": 1000
+              },
+              "recommendation": {
+               "type": "string",
+               "maxLength": 1000
+              },
+              "todos": {
+               "type": "string",
+               "maxLength": 1000,
+               "description": "To do, one per line"
+              },
+              "waitingFor": {
+               "type": "string",
+               "maxLength": 500
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "revision",
+          "savedAt",
+          "replay"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "savedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "revision",
+          "savedAt",
+          "replay"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "savedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handover-draft/clear": {
+   "post": {
+    "operationId": "clearHandoverDraft",
+    "summary": "V1175: empties the caller's handover draft after the handover was sent. Idempotent by commandId. Needs nursing_handover:submit.",
+    "x-kind": "hoDraft.clear",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedRevision"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The revision the caller saw; 0 when there was no draft"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay, or nothing to empty",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "revision",
+          "savedAt",
+          "replay"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "savedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Emptied",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "revision",
+          "savedAt",
+          "replay"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "savedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
      },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
@@ -6669,6 +7083,129 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/doctor-own-report-settings": {
+   "get": {
+    "operationId": "getDoctorOwnReportSettings",
+    "summary": "Facility settings m10.doctorOwnReport.* (V1177): the review target in minutes and the By when words of the doctor's own report. Needs clinical:workflow_rules.",
+    "x-kind": "ownReport.settings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "reviewTargetMinutes, criticalResultBy, overdueTaskBy, unsignedDocumentBy, openConsultationBy, incidentBy, version, changedAt, changedBy, reasonCode"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "503": {
+      "description": "unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeDoctorOwnReportSettings",
+    "summary": "A new version of the doctor's own report settings (clinical:workflow_rules). Append-only; audit row and outbox event nursing.doctor_report_settings_changed in the same transaction; same command id replays.",
+    "x-kind": "ownReport.changeSettings",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reviewTargetMinutes",
+         "criticalResultBy",
+         "overdueTaskBy",
+         "unsignedDocumentBy",
+         "openConsultationBy",
+         "incidentBy",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reviewTargetMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10080
+         },
+         "criticalResultBy": {
+          "type": "string",
+          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+         },
+         "overdueTaskBy": {
+          "type": "string",
+          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+         },
+         "unsignedDocumentBy": {
+          "type": "string",
+          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+         },
+         "openConsultationBy": {
+          "type": "string",
+          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+         },
+         "incidentBy": {
+          "type": "string",
+          "enum": ["AT_ONCE", "TODAY", "END_OF_SHIFT", "HOSPITAL_POLICY"]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "201": {
+      "description": "New version stored"
+     },
+     "400": {
+      "description": "Malformed request or unknown field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "409": {
+      "description": "Conflict: stale version or reused command id"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/task-reopen-settings": {
    "get": {
     "operationId": "getTaskReopenSettings",
@@ -7182,6 +7719,37 @@
               "null"
              ],
              "minimum": 0
+            },
+            "resultsReviewedOnTime": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Of resultsReviewed, those acknowledged within reportRules.reviewTargetMinutes of their release (V1177)."
+            }
+           }
+          },
+          "reportRules": {
+           "type": "object",
+           "description": "Hospital settings m10.doctorOwnReport.* in force (V1177).",
+           "properties": {
+            "reviewTargetMinutes": {
+             "type": "integer",
+             "minimum": 5,
+             "maximum": 10080
+            },
+            "criticalResultBy": {
+             "type": "string"
+            },
+            "overdueTaskBy": {
+             "type": "string"
+            },
+            "unsignedDocumentBy": {
+             "type": "string"
+            },
+            "openConsultationBy": {
+             "type": "string"
+            },
+            "incidentBy": {
+             "type": "string"
             }
            }
           },
@@ -7212,6 +7780,13 @@
              },
              "code": {
               "type": "string"
+             },
+             "display": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The name recorded with the diagnosis."
              },
              "count": {
               "type": "integer",

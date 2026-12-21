@@ -51,16 +51,21 @@ export type StockLot={itemId:string;sku:string;title:string;lot:string;bin:strin
  expiryDate:string;daysToExpiry:number|null;statusWord:string;low:boolean;unit:string|null};
 /** Items the hospital marked for the laboratory in the stores (code or name), as the page says in words. */
 const LAB_MARKER=/\bLAB\b|REAGEN|ANALYS|TEST[\s-]?KIT|STRIP|TUBE|CULTURE|GLUCOSE|HAEMO|HEMO/i;
-export type StoresRead={items:Row[]|null;lots:StockLot[]|null;failed:boolean};
+/** labItems: the stores items the hospital's own words mark as laboratory items, with or without a lot. */
+export type StoresRead={items:Row[]|null;labItems:Row[]|null;lots:StockLot[]|null;failed:boolean};
 /**
  * The laboratory-marked stores lots: the expiry report (every lot with its quantity and expiry) joined to the
  * reorder report (what is low) and the item list (what the item is called and its unit), all through the
  * operations proxy the stock office uses. A failed read is reported as failed, never as an empty shelf.
  */
 export function useLabStock():StoresRead&{reload:()=>void}{
- const [state,setState]=useState<StoresRead>({items:null,lots:null,failed:false});
+ const [state,setState]=useState<StoresRead>({items:null,labItems:null,lots:null,failed:false});
  const load=useCallback(async()=>{
   try{
+   // The hospital's own words for a laboratory item (setting m11.reagent_store_categories); the built-in list only when it cannot be read.
+   const chosen=await fetch("/api/lab/proxy/lab-settings",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json() as Promise<{reagentStoreCategories?:unknown}>:null).catch(()=>null);
+   const marks=Array.isArray(chosen?.reagentStoreCategories)?(chosen.reagentStoreCategories as unknown[]).map(x=>s(x).toUpperCase()).filter(Boolean):[];
+   const ours=(text:string)=>marks.length?marks.some(m=>m==="LAB"?/\bLAB\b/i.test(text):text.toUpperCase().includes(m)):LAB_MARKER.test(text);
    const [itemRows,expiry,reorder]=await Promise.all([
     call<Row[]>("M22/items?limit=100"),
     call<Row[]>("M22/stores/reports/expiry?limit=100"),
@@ -76,9 +81,10 @@ export function useLabStock():StoresRead&{reload:()=>void}{
     return {itemId:s(r.itemId),sku:s(r.sku)||s(f.sku),title:s(r.title)||s(f.title),lot:s(r.lot),bin:s(r.bin),
      onHand:Number(r.onHand??0),reserved:Number(r.reserved??0),held:Number(r.held??0),expiryDate:s(r.expiryDate),
      daysToExpiry:days,statusWord,low:lowIds.has(s(r.itemId)),unit:typeof f.unit==="string"?f.unit:null};
-   }).filter(l=>LAB_MARKER.test(l.sku+" "+l.title));
-   setState({items,lots,failed:false});
-  }catch{setState(prev=>({items:prev.items,lots:prev.lots,failed:true}));}
+   }).filter(l=>ours(l.sku+" "+l.title));
+   const labItems=items.filter(r=>{const x=(r.fields??{}) as Row;return ours(s(x.sku)+" "+s(x.title));});
+   setState({items,labItems,lots,failed:false});
+  }catch{setState(prev=>({items:prev.items,labItems:prev.labItems,lots:prev.lots,failed:true}));}
  },[]);
  useEffect(()=>{void load();},[load]);
  return {...state,reload:()=>void load()};

@@ -7,6 +7,8 @@ package org.medicuria.triage.api;
  */
 public final class ConsultationWorkReads {
  private ConsultationWorkReads(){}
+ /** Why the patient came, by visit: the latest queue ticket of each visit that has a reason. Binds: tenant, facility, patients (uuid[]), visits (uuid[]). Returns encounter_id, reason_for_visit. */
+ public static final String REASONS_BY_VISIT="SELECT DISTINCT ON (encounter_id) encounter_id,reason_for_visit FROM consultation_queue_entries WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND encounter_id=ANY(?) AND reason_for_visit IS NOT NULL ORDER BY encounter_id,started_at DESC NULLS LAST,entry_id";
  public static final String PATIENTS_SEEN="SELECT count(DISTINCT patient_id) FROM consultation_queue_entries WHERE tenant_id=? AND facility_id=? AND started_by=? AND started_at>=? AND started_at<?";
  public static final String AVERAGE_WAIT="SELECT round(avg(extract(epoch FROM (started_at-queued_at))/60.0))::bigint FROM consultation_queue_entries WHERE tenant_id=? AND facility_id=? AND started_by=? AND started_at>=? AND started_at<? AND started_at>=queued_at";
  public static final String SEEN_BY_DAY="SELECT (started_at AT TIME ZONE ?)::date AS d,count(DISTINCT patient_id) FROM consultation_queue_entries WHERE tenant_id=? AND facility_id=? AND started_by=? AND started_at>=? AND started_at<? GROUP BY 1 ORDER BY 1";

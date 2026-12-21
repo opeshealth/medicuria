@@ -464,7 +464,7 @@
            "$ref": "#/components/schemas/WardSetup"
           }
          },
-         "description": "Each occupied bed carries nextRoundDueAt: the last round of the current stay (or the start of the stay when there is none) plus the ward's approved roundingHours; null when no frequency is approved, the bed is free, or the rounds could not be read."
+         "description": "Each occupied bed carries nextRoundDueAt: the last round of the current stay (or the start of the stay when there is none) plus the ward's approved roundingHours; null when no frequency is approved, the bed is free, or the rounds could not be read. reservation (V1176) is {encounterId, patientId} of the admission a free bed is held for (the bed proposed on that visit), else null; it is released with the encounter command encounter.release_bed_proposal."
         }
        }
       }

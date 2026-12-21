@@ -244,7 +244,7 @@ test("each home renders real rows, links to canonical screens and its urgent str
  }
  const lab=view("laboratory","en",labReads());
  // Owner's approved laboratory drawing (12 December): its quick actions open real screens; what has no source says so and no button pretends to work.
- for(const screen of ["M11-S02","M11-S05","M11-S06","M11-S07","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
+ for(const screen of ["M11-S01","M11-S05","M11-S09"])assert.ok(lab.includes('href="'+screenPath(screen)+'"'),"laboratory quick action opens "+screen);
  assert.equal((lab.match(/Not available yet:/g)||[]).length,1,"the one list with no source (the stock read is connected since 14 Dec) says it is not available yet");assert.equal((lab.match(/Trend not available yet/g)||[]).length,4,"no made-up trend");assert.equal((lab.match(/<button type="button" class="lhTile" disabled=""/g)||[]).length,0,"every drawn tile is on (owner order 14 Dec 2026)");
  // Updated 2026-12-13: the drawn pharmacy home has no interventions or register panels; they are on Dispensing (exceptions) and Returns & Waste (movements).
  assert.doesNotMatch(view("pharmacy","en",pharmacyReads()),/id="diag-interventions"|id="diag-register"/);

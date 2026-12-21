@@ -24,7 +24,7 @@ public class ReceivedReferralsApi{
  static List<Map<String,Object>> receivedFor(ReferralStore store,JdbcTemplate jdbc,Actor a,int limit){
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
-  var rows=store.scoped(a,()->jdbc.queryForList("SELECT id,patient_ref,facility_id AS from_facility,reason_code,status,version,urgency,response_deadline,created_at,updated_at,owner_side "+
+  var rows=store.scoped(a,()->jdbc.queryForList("SELECT id,patient_ref,facility_id AS from_facility,reason_code,status,version,urgency,response_deadline,created_at,updated_at,owner_side"+ReferralStore.NOTICE_COLUMNS+" "+
    "FROM medicuria_referral.referrals WHERE cell_id=? AND recipient_facility=? AND facility_id<>? ORDER BY created_at DESC,id LIMIT ?",
    a.cell(),a.facility(),a.facility(),limit));
   List<Map<String,Object>> out=new ArrayList<>();

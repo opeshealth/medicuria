@@ -1,0 +1,29 @@
+/*
+ * The parts of the drawn Appointments page that the drawing writes as inline style (2-doctor.html, V["Appointments"] and bookPanel()):
+ * the four step boxes of the booking, the choice tiles, the free line of the diary. App tokens only; flat, 1px borders.
+ * The doubled class outweighs the drawing's own `.dw-2 button` reset.
+ */
+/* The four boxes: Patient, Visit, Date and time, Confirm. Done light blue, current navy, to come white. */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;list-style:none}
+.steps>li{display:grid;justify-items:center;gap:2px;border:1px solid var(--border);border-radius:8px;padding:7px;text-align:center;font-size:12.5px;font-weight:700;background:var(--surface);color:var(--text)}
+.steps>li[data-at="done"]{background:var(--selected-bg);border-color:var(--navy)}
+.steps>li[data-at="now"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+/* The choice tiles: visit type two to a row, days in a wrapping row, times four to a row. */
+.types{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.days{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.times{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pick.pick{border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);padding:10px;min-height:44px;text-align:left;cursor:pointer}
+.pick.pick[aria-pressed="true"]{border-color:var(--navy);background:var(--selected-bg);font-weight:700}
+.types .pick>svg{display:block;font-size:24px;color:var(--navy);margin-bottom:4px}
+.types .pick>b{display:block}
+.taken{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--surface-subtle);border-radius:9px;padding:10px;min-height:44px;color:var(--muted)}
+/* A free time in the diary: a dashed line button. */
+.free.free{width:100%;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface);padding:5px 12px;min-height:44px;color:var(--muted);font-size:13px;text-align:left;cursor:pointer}
+.free.free:hover{border-color:var(--navy);color:var(--text)}
+.kind{min-width:150px}
+.ends{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:14px}
+.stand{border:1px solid var(--border);border-radius:9px;padding:12px;margin:10px 0}
+.remind{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:400}
+.clinic{max-width:420px;margin-bottom:10px}
+@media(max-width:859px){.times{grid-template-columns:repeat(3,1fr)}.types,.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:767px){.pick.pick,.free.free,.taken{min-height:48px}}

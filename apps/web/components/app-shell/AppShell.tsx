@@ -71,7 +71,8 @@ const MENU_SECTIONS=roleNav.sections as Record<string,MenuSection[]|undefined>;
  * gap: the extra pixels the drawing leaves above an item or a section. Labels and destinations only: they grant nothing, and every page re-authorises. */
 /* setting: a drawn item a hospital setting can hide (for example m01.reception.stockRequestsScreen): read from "read" ({settings:[{key,value}]}),
  * hidden while its value equals hideWhen; shown when the setting cannot be read, which is the registered default. Hides only, grants nothing. */
-type DrawnItemSetting={key:string;hideWhen:string;read:string};
+/* showWhen: the opposite rule, for an item the drawing hides by default: shown only while the value equals showWhen, hidden while unread. */
+type DrawnItemSetting={key:string;hideWhen?:string;showWhen?:string;read:string};
 type DrawnItem={en:string;fr:string;icon:string;ids?:string[];href?:string;area?:string;count?:"critical"|"pharmacyQueue";match?:"exact";gap?:number;setting?:DrawnItemSetting};
 /** after: items the drawing places below Help (the 13 December drawings end with "Stock requests"); the same rules as section items. */
 /** brand: the drawing's wordmark beside MEDICURIA (laboratory drawing: a round icon and "LAB"); words and an icon only. */
@@ -403,8 +404,11 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   if(!settingReads)return;
   let live=true;
   for(const url of settingReads.split("\n"))void fetch(url,{credentials:"same-origin",headers:{accept:"application/json"}}).then(r=>r.ok?r.json():null).then((body:{settings?:{key?:unknown;value?:unknown}[]}|null)=>{
-   if(!live||!Array.isArray(body?.settings))return;
-   const found:Record<string,string>={};for(const e of body.settings)if(typeof e?.key==="string"&&typeof e.value==="string")found[e.key]=e.value;
+   if(!live||!body)return;
+   const found:Record<string,string>={};
+   if(Array.isArray(body.settings)){for(const e of body.settings)if(typeof e?.key==="string"&&typeof e.value==="string")found[e.key]=e.value;}
+   // The laboratory settings answer is a plain object (settingsShown: true or false), not a list of keys.
+   else for(const [key,value] of Object.entries(body))if(typeof value==="string"||typeof value==="boolean")found[key]=String(value);
    setMenuSettings(old=>({...old,...found}));
   }).catch(()=>{/* unreadable: the registered default (shown) applies */});
   return()=>{live=false;};
@@ -413,7 +417,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  // (m01.facility.installationType); a hosted server, or a setting that could not be read, stays plain "Online".
  const onPremises=drawnShell&&menuSettings["m01.facility.installationType"]==="ON_PREMISES";
  const connectionWord=!online?t.offline:onPremises?t.onlineLocal:t.online;
- const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&menuSettings[item.setting.key]===item.setting.hideWhen;
+ const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&(item.setting.showWhen!==undefined?menuSettings[item.setting.key]!==item.setting.showWhen:menuSettings[item.setting.key]===item.setting.hideWhen);
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
  // for it with "match":"exact": e.g. pharmacy Settings (?view=settings) is not shown as Medication Review, which has the same page.

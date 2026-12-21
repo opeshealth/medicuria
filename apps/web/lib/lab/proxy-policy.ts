@@ -6,6 +6,8 @@
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const K="[A-Z_]{4,30}";
+/** Two hospital days, yyyy-MM-dd_yyyy-MM-dd (the From and To of the reports). */
+const RANGE="[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^orders$"),
@@ -32,6 +34,13 @@ const GET_ROUTES:RegExp[]=[
  // Send-outs to outside laboratories (V620).
  new RegExp("^outside-labs$"),
  new RegExp("^sendouts$"),
+ // V1178 and V1179: chosen dates and section, dashboard tiles, control plan, tasks, proposals to retire, analyser messages without a known sample.
+ new RegExp("^reports/range/"+RANGE+"(?:/[A-Za-z0-9_-]{1,64})?$"),
+ new RegExp("^day-figures$"),
+ new RegExp("^qc-summary$"),
+ new RegExp("^tasks$"),
+ new RegExp("^config/retirements$"),
+ new RegExp("^analyser-(?:messages|connections)$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -54,6 +63,12 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^outside-labs/"+U+"/(approve|retire)$"),
  new RegExp("^sendouts$"),
  new RegExp("^sendouts/"+U+"/(dispatch|result|review|cancel)$"),
+ new RegExp("^config/versions/"+U+"/retirement$"),
+ new RegExp("^config/retirements/"+U+"/review$"),
+ new RegExp("^analyser-messages/"+U+"/(match|reject)$"),
+ new RegExp("^qc-plan$"),
+ new RegExp("^tasks$"),
+ new RegExp("^tasks/"+U+"/(assign|progress)$"),
 ];
 export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
 export const LAB_GET_ROUTE_COUNT=GET_ROUTES.length;

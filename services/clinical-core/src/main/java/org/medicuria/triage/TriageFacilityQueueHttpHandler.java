@@ -21,6 +21,19 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
  private static final int MAX_PATIENTS=2000,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=1000,PARALLEL=8;
+ /**
+  * Why the list was slow: for each patient it waits for the consent service (M32), then the database, then the payment service (M19), and only
+  * eight patients at a time went through all three. The two services are waits on the network, so more of them may be open at once; the
+  * database keeps its limit of {@value #PARALLEL}. Both limits are shared by all requests, so several boards together never take more
+  * database connections than one did. What is read and checked for each patient is unchanged.
+  */
+ private static final int NETWORK_PARALLEL=32;
+ private final java.util.concurrent.Semaphore network=new java.util.concurrent.Semaphore(NETWORK_PARALLEL),database=new java.util.concurrent.Semaphore(PARALLEL);
+ /** Runs one wait under its limit and always gives the place back. */
+ private static <T> T within(java.util.concurrent.Semaphore limit,java.util.function.Supplier<T> work){
+  limit.acquireUninterruptibly();
+  try{return work.get();}finally{limit.release();}
+ }
  /** Case ids per patient for the given patients (only patients with a case), each read under its own patient scope. */
  @FunctionalInterface public interface CaseIds { Map<UUID,List<UUID>> of(UUID tenant,UUID facility,Collection<UUID> patients,int limit,boolean onlyOpen); }
  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final CaseIds cases;private final TriageAuthenticatedReadGateway reader;private final Clock clock;
@@ -72,27 +85,27 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
     if(visited++==MAX_PATIENTS){truncated=true;break;}
     work.add(entry);
    }
-   // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, a few at a time.
+   // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, within the two limits above.
    // Any failure other than a per-patient denial still fails the whole request closed, as before.
    final UUID fStation=station;final Instant fAfter=after;
    final TriagePaymentClearance payment=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE?clearance:null;
    final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger(MAX_CLEARANCE_READS);
    boolean[] cut={false};
-   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(Math.min(PARALLEL,Math.max(1,work.size())))){
+   try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
     List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
     for(var entry:work){
      final UUID patient=entry.getKey();List<UUID> all=entry.getValue();
      if(all.size()>MAX_CASES_PER_PATIENT)cut[0]=true;
      final List<UUID> ids=all.size()>MAX_CASES_PER_PATIENT?all.subList(0,MAX_CASES_PER_PATIENT):all;
      futures.add(pool.submit(()->{
-      var proof=evidence.resolve(actor,patient,"triage:read",now);
+      var proof=within(network,()->evidence.resolve(actor,patient,"triage:read",now));
       if(proof==null||proof.isEmpty())return List.<Item>of();
       try{
        List<Item> out=new ArrayList<>();
-       for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter).summaries()){
+       for(var s:within(database,()->reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter)).summaries()){
         if(payment!=null&&needsClearance(s)&&reads.getAndDecrement()>0){
          TriagePaymentClearance.Answer live;
-         try{live=payment.current(actor,patient,s.id());}catch(RuntimeException unavailable){live=TriagePaymentClearance.Answer.UNAVAILABLE;}
+         try{live=within(network,()->payment.current(actor,patient,s.id()));}catch(RuntimeException unavailable){live=TriagePaymentClearance.Answer.UNAVAILABLE;}
          out.add(new Item(patient,s,live==null?TriagePaymentClearance.Answer.UNAVAILABLE:live,now));
         }else out.add(new Item(patient,s));
        }

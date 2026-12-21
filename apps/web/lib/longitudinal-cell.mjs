@@ -49,14 +49,16 @@ const validAudit=(b,after,limit)=> {
  if(!keys(b,["history","nextRevision"])||!Array.isArray(b.history)||b.history.length>limit)return false;
  let last=after;
  for(const row of b.history){
-  if(!keys(row,["revision","operation","at","digest"])||!validNumber(row.revision)||row.revision<=last||
+  // The server also names who did it: a user id, or empty when it was not recorded.
+  if(!keys(row,"actor" in Object(row)?["revision","operation","at","digest","actor"]:["revision","operation","at","digest"])||"actor" in row&&row.actor!==""&&!validUuid(row.actor)||!validNumber(row.revision)||row.revision<=last||
    !clinicalOperation.test(row.operation)||!validTime(row.at)||!sha256.test(row.digest))return false;
   last=row.revision;
  }
  return b.nextRevision===null||(validNumber(b.nextRevision)&&b.nextRevision===last&&b.history.length===limit);
 };
 const validNoteIndex=(b,limit)=>keys(b,["notes","nextId"])&&Array.isArray(b.notes)&&b.notes.length<=limit&&
- b.notes.every(n=>keys(n,["id","status","title","confidential","parent"])&&validUuid(n.id)&&(n.parent===null||validUuid(n.parent))&&
+ b.notes.every(n=>keys(n,["id","status","title","confidential","parent",...["secondReviewRequired","author","signedAt"].filter(k=>k in Object(n))])&&(!("secondReviewRequired" in n)||typeof n.secondReviewRequired==="boolean")&&
+ (!("author" in n)||validUuid(n.author))&&(!("signedAt" in n)||n.signedAt===null||validTime(n.signedAt))&&validUuid(n.id)&&(n.parent===null||validUuid(n.parent))&&
  noteStatuses.has(n.status)&&validText(n.title,160)&&typeof n.confidential==="boolean")&&
  new Set(b.notes.map(n=>n.id)).size===b.notes.length&&
  (b.nextId===null||validUuid(b.nextId)&&b.notes.length===limit&&b.notes.at(-1)?.id===b.nextId);

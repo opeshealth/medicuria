@@ -205,9 +205,9 @@
 .hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
 .hbarTrack{display:block;background:var(--neutral-bg);border-radius:4px;height:10px}
 .hbarFill{display:block;height:10px;border-radius:4px;background:var(--navy)}
-.hbar:nth-of-type(2) .hbarFill{background:var(--chart-blue)}
-.hbar:nth-of-type(3) .hbarFill{background:var(--chart-green)}
-.hbar:nth-of-type(4) .hbarFill{background:var(--chart-amber)}
+.hbar[data-kind="lab"] .hbarFill{background:var(--chart-blue)}
+.hbar[data-kind="imaging"] .hbarFill{background:var(--chart-green)}
+.hbar[data-kind="blood"] .hbarFill{background:var(--chart-amber)}
 /* The drawn icon sizes inside tabs and column heads (font-size 1.15em / 1.2em on the drawing's glyphs) are the SVG's 1.15em / 1.2em box. */
 .footer{font-size:12px;margin:10px 0 36px;color:var(--muted)}
 /* 18 Dec: the drawing-2 list card wrapper; a lead list spans the row. */

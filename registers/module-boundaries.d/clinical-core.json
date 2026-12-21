@@ -68,7 +68,8 @@
       "dependsOn": [
         "M01",
         "M04",
-        "M11"
+        "M11",
+        "M12"
       ]
     },
     {
@@ -104,6 +105,8 @@
         "org.medicuria.longitudinal"
       ],
       "tables": [
+        "doctor_desk_settings",
+        "doctor_result_reviews",
         "encounter_diagnoses",
         "encounters",
         "note_*",
@@ -112,6 +115,7 @@
       ],
       "dependsOn": [
         "M01",
+        "M03",
         "M04",
         "M08",
         "M11",

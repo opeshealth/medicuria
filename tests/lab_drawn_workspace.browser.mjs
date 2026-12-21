@@ -123,7 +123,7 @@ try{
 
  // A wrong verified result is corrected by a new version (kept pending owner decision, patient safety): reachable from the released report.
  await page.getByRole("button",{name:/^Released \(/}).click();await page.getByRole("button",{name:"Open report",exact:true}).click();
- await dialog().getByRole("button",{name:"Correct",exact:true}).click();
+ await dialog().getByRole("button",{name:"Correct report",exact:true}).click();
  await dialog().locator("#la-new").fill("5.5");await dialog().locator("#la-why").selectOption("Wrong value typed");
  await dialog().getByRole("button",{name:"Send for validation",exact:true}).click();
  await page.getByRole("status").filter({hasText:"Correction waits for validation"}).waitFor();
@@ -133,7 +133,7 @@ try{
 
  // French, then a 375px phone with the side panel open.
  await page.evaluate(()=>window.__lang("fr"));await view("samples","Échantillons");
- await page.getByRole("button",{name:/^Tous \(/}).waitFor();await page.getByRole("button",{name:"Réceptionner",exact:true}).click();
+ await page.getByRole("button",{name:/^Tout \(/}).waitFor();await page.getByRole("button",{name:"Réceptionner",exact:true}).click();
  await dialog().getByRole("heading",{name:"Réceptionner l’échantillon",exact:true}).waitFor();pass();
  await page.setViewportSize({width:375,height:812});await page.waitForTimeout(100);
  assert.deepEqual(await fitsPhone(page,'[role="dialog"]'),{page:true,panel:true,small:[]});pass();

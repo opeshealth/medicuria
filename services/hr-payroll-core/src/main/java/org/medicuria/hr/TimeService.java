@@ -179,8 +179,17 @@ public class TimeService {
     var entry=m("startsAt",row.get("startsAt"),"endsAt",row.get("endsAt"),"status",row.get("status"));
     if("shift".equals(row.get("kind")))shifts.add(entry);else attendance.add(entry);
    }
+   // Who answers outside hours that day ("My workday"): on-call duties a second person confirmed, the reader's own department first.
+   // Name, department and hours only; the telephone number stays with human resources and the switchboard.
+   var onCall=db.rows("""
+       SELECT s.given_name,s.family_name,r.fields->>'dept' AS department,r.fields->>'hours' AS hours
+       FROM medicuria_hr.staff_records r JOIN medicuria_hr.staff s ON s.id=r.staff_id
+       WHERE r.kind='oncall' AND s.status<>'TERMINATED' AND r.status='CONFIRMED' AND r.fields->>'date'=?
+       ORDER BY (s.department_id IS NOT DISTINCT FROM (SELECT min(self.department_id::text)::uuid FROM medicuria_hr.self_staff() self)) DESC,
+         r.fields->>'dept',s.family_name,s.given_name,r.id
+       """,day.toString());
    var summary=rows.getFirst();
-   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"timeZone",zone.getId(),"shifts",shifts,"attendance",attendance,
+   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"onCall",onCall,"timeZone",zone.getId(),"shifts",shifts,"attendance",attendance,
     "lastGate",summary.get("enteredAt")==null?null:m("enteredAt",summary.get("enteredAt"),"exitedAt",summary.get("exitedAt")),
     "witnessOrigin",summary.get("witnessOrigin"));
   });

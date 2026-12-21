@@ -130,14 +130,6 @@
    "reason": "Example in a form label; the stored time zone is the facility's own."
   },
   {
-   "file": "apps/web/components/dashboards/doctor/drawn/DoctorFollowUps.tsx",
-   "kind": "duration",
-   "text": "90*86400000",
-   "count": 1,
-   "category": "technical_timeout",
-   "reason": "How far back the follow-ups list is read. The service returns at most 100 rows, oldest due date first, so the read starts 90 days back; no rule depends on it."
-  },
-  {
    "file": "apps/web/components/dashboards/office/ReceptionPages.tsx",
    "kind": "duration",
    "text": "90*86400000",
@@ -3975,6 +3967,30 @@
    "reason": "Registered industry default (lab.statTurnaroundMinutes, registers/facility-settings.d/lab-turnaround.json, default 60) applied only until the hospital sets its own STAT target in lab_settings_versions (V512); the setting itself is changed through POST /lab/lab-settings."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabSettingsService.java",
+   "kind": "duration",
+   "text": "DEFAULT_URGENT_MINUTES = 120",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Registered default (lab.urgentTurnaroundMinutes, registers/facility-settings.d/lab-department.json, default 120) applied only until the hospital sets its own urgent target (V1178)."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabAggregateService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Yesterday, for the drawn comparison of today with the day before; calendar arithmetic in the hospital time zone, not a hospital choice."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabAggregateService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "End of the last chosen report day (midnight of the next day); calendar arithmetic, not a hospital choice."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
    "kind": "duration",
    "text": "plusDays(1)",
@@ -4853,6 +4869,70 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Lease and back-off of the background sender of imaging alerts, the same values as the other senders."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/DoctorReportSettings.java",
+   "kind": "duration",
+   "text": "MIN_MINUTES=5",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Smallest value the setting accepts; the value itself is chosen by the hospital."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/DoctorReportSettings.java",
+   "kind": "duration",
+   "text": "MAX_MINUTES=10080",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Largest value the setting accepts (one week); the value itself is chosen by the hospital."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/FollowUpStore.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "End of the chosen calendar day, not a hospital choice."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(8)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Largest window one diary read may ask for: a week and its edges."
+  },
+  {
+   "file": "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The follow-ups read accepts at most 90 days; same window as the Follow-ups page."
+  },
+  {
+   "file": "apps/web/components/dashboards/doctor/drawn/report-data.ts",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The follow-ups read accepts at most 90 days; same window as the Follow-ups page."
+  },
+  {
+   "file": "apps/web/components/dashboards/doctor/drawn/report-data.ts",
+   "kind": "duration",
+   "text": "reviewTargetMinutes:60",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Registered default of the doctor's report review target, shown until the hospital's own value is read."
+  },
+  {
+   "file": "apps/web/lib/scheduling/proxy-policy.ts",
+   "kind": "duration",
+   "text": "8 * 86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Largest window one diary read may ask for, the same as the service."
   }
  ]
 }

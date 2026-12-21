@@ -24,13 +24,15 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /adt/outcomes/{id}/confirm {commandId}               POST /adt/outcomes/{id}/withdraw {}
  *   GET  /adt/admission-requests                               admissions waiting for approval or a bed, with the ward asked and the reason (V1163)
  *   POST /adt/encounters/{id}/admission-request {commandId,patientId,reason[,wardId]}   the ward asked and the reason of a request
+ *   GET  /adt/doctor-rounds                                    when a doctor last saw each of the caller's own stays (V1176)
+ *   POST /adt/encounters/{id}/doctor-round {commandId,patientId,noteId}   a ward round note was saved on the stay
  *   GET  /adt/encounters/{id}/consent                         POST {commandId,patientId,decision,basis,evidenceRef}
  *   GET  /adt/wards/{id}/staff-grants                         POST {staffId,privilege[,validUntil]}
  *   POST /adt/staff-grants/{id}/revoke {}
  */
 public final class AdtWorkflowHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay|outcomes-confirmed)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent|admission-request)|(outcomes)(?:/("+U+")/(confirm|withdraw))?|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke)|(admission-requests))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay|outcomes-confirmed)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent|admission-request|doctor-round)|(outcomes)(?:/("+U+")/(confirm|withdraw))?|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke)|(admission-requests)|(doctor-rounds))$");
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;private final EncounterAdmissionGateway gateway;private final GatedPlacementGuard.PatientGate patients;
  public AdtWorkflowHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
   this.patients=Objects.requireNonNull(patients,"patient gate required");
@@ -74,13 +76,14 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    String kind;UUID id=null;int days=0;
    if(m.group(1)!=null)kind="census";
    else if(m.group(16)!=null)kind="admission-requests";
+   else if(m.group(17)!=null)kind="doctor-rounds";
    else if(m.group(2)!=null){kind=m.group(2);days=Integer.parseInt(m.group(3));}
    else if(m.group(4)!=null){kind="encounter-"+m.group(6);id=UUID.fromString(m.group(5));}
    else if(m.group(7)!=null&&m.group(8)==null)kind="outcome-pending";
    else if(m.group(7)!=null){kind="outcome-"+m.group(9);id=UUID.fromString(m.group(8));}
    else if(m.group(10)!=null){kind="grants";id=UUID.fromString(m.group(11));}
    else{kind="grant-revoke";id=UUID.fromString(m.group(14));}
-   boolean getRoute=kind.equals("census")||kind.equals("admission-requests")||kind.equals("outcome-pending")||kind.equals("throughput")||kind.equals("length-of-stay")||kind.equals("outcomes-confirmed");
+   boolean getRoute=kind.equals("census")||kind.equals("admission-requests")||kind.equals("doctor-rounds")||kind.equals("outcome-pending")||kind.equals("throughput")||kind.equals("length-of-stay")||kind.equals("outcomes-confirmed");
    boolean both=kind.equals("encounter-outcome")||kind.equals("encounter-consent")||kind.equals("grants");
    boolean read=getRoute||(both&&method.equals("GET"));
    if(!(read?method.equals("GET"):method.equals("POST"))){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -113,6 +116,11 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
       if(!body.keySet().containsAll(Set.of("commandId","patientId","reason"))||!Set.of("commandId","patientId","reason","wardId").containsAll(body.keySet()))throw new IllegalArgumentException("fields");
       var o=svc.recordAdmissionRequest(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),body.get("wardId")==null?null:uuid(body.get("wardId")),text(body,"reason"),now);
       send(x,o.replayed()?200:201,"{\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);}
+     case "doctor-rounds"->send(x,200,render(svc.doctorRounds(a)),rid);
+     case "encounter-doctor-round"->{
+      allow(body,"commandId","patientId","noteId");
+      var o=svc.recordDoctorRound(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("noteId")),now);
+      send(x,o.replayed()?200:201,"{\"roundId\":"+json(o.roundId().toString())+",\"replay\":"+o.replayed()+"}",rid);}
      case "outcome-pending"->send(x,200,render(svc.pendingOutcomes(a)),rid);
      case "throughput"->send(x,200,render(svc.throughput(a,now,days)),rid);
      case "length-of-stay"->send(x,200,render(svc.lengthOfStay(a,now,days)),rid);

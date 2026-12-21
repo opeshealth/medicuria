@@ -15,17 +15,19 @@ HANDLER = (LAB / "LabHttpHandler.java").read_text(encoding="utf-8")
 OUT = ROOT / "contracts/openapi/medicuria-m11-laboratory-v1.json"
 BASE = "/api/v1/clinical/lab"
 UUID_RE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# two hospital days, yyyy-MM-dd_yyyy-MM-dd (the report filters)
+RANGE_RE = "[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}-[0-9]{2}-[0-9]{2}"
 
 # (METHOD, normalised path) -> (operationId, summary, capability, events)
 META = {
     ("GET", "/config/{kind}"): ("listLabConfiguration", "Governed configuration versions of one kind (ships empty)", "lab:read", []),
     ("POST", "/config/{kind}"): ("proposeLabConfiguration", "Propose a configuration version (maker); cites its source", "lab:config_propose", ["lab.config.proposed"]),
     ("POST", "/config/versions/{id}/review"): ("reviewLabConfiguration", "Activate or reject a proposal (checker, must differ from the maker)", "lab:config_review", ["lab.config.activated", "lab.config.rejected"]),
-    ("POST", "/config/versions/{id}/retire"): ("retireLabConfiguration", "Retire the active version", "lab:config_review", ["lab.config.retired"]),
+    ("POST", "/config/versions/{id}/retire"): ("retireLabConfiguration", "Retire the active version at once; refused with retirement_proposal_required unless the hospital switched lab.retireSecondPerson off (V1178)", "lab:config_review", ["lab.config.retired"]),
     ("POST", "/orders"): ("requestLabOrder", "Request a laboratory order (FHIR ServiceRequest shape)", "lab:order", ["lab.order.requested"]),
-    ("GET", "/orders"): ("listLabOrders", "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)", "lab:read", []),
-    ("GET", "/orders/status/{status}"): ("listLabOrdersByStatus", "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)", "lab:read", []),
-    ("GET", "/patients/{id}/orders"): ("listLabOrdersOfPatient", "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted), releasedAt (when its first report was released, null when none) and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise)", "lab:read", []),
+    ("GET", "/orders"): ("listLabOrders", "Latest orders of the facility. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count", "lab:read", []),
+    ("GET", "/orders/status/{status}"): ("listLabOrdersByStatus", "Orders in one derived status. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count", "lab:read", []),
+    ("GET", "/patients/{id}/orders"): ("listLabOrdersOfPatient", "Orders of one patient. Each order row gives testCodes (its ordered test codes, sorted), testNames (the hospital's own name of each, in the same order), specimenTypeCodes, accessionNos (sample numbers issued, rejected ones left out), patientRecordNumber, releasedAt (when its first report was released, null when none), one main result (mainResultTestCode, mainResultAnalyteCode, mainResultValueKind, mainResultValueNumeric or mainResultValueText, mainResultUnit, mainResultInterpretation, and mainResultStatus: ENTERED is not validated yet), administrativeSex, ageYears and ageEstimated where the patient register is connected and, for an order the laboratory returned to the doctor, returnReasonCode, returnNote and returnedAt (null otherwise). At most 500 rows, newest first; total is the full count", "lab:read", []),
     ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens; each specimen gives collectedByName, the collector's registered practitioner name (null when not collected or not registered), never a staff id, and collectedByMe, whether the caller collected it. returnReasonCode, returnNote and returnedAt give the laboratory's return to the doctor (null otherwise; also on the order lists); itemIds are the billing references of the ordered tests; outsideResults are the reviewed outside laboratory results attached to the order", "lab:read", []),
     ("POST", "/orders/{id}/accept"): ("acceptLabOrder", "Laboratory accepts the order; specimen ids and accession numbers are issued", "lab:specimen", ["lab.order.accepted", "lab.specimen.created"]),
     ("POST", "/orders/{id}/call"): ("callLabPatient", "Record a call of the patient to the collection point (CALLED or NO_ANSWER) while a specimen is awaited; never moves the order. The order reads give lastCalledAt, lastCallOutcome and lastCalledByName (registered name, never a staff id)", "lab:specimen", ["lab.patient.called"]),
@@ -33,10 +35,10 @@ META = {
     ("POST", "/outside-labs"): ("proposeOutsideLaboratory", "Propose an outside laboratory; a different person approves it (V620)", "lab:config_propose", ["lab.outside_lab.proposed"]),
     ("POST", "/outside-labs/{id}/approve"): ("approveOutsideLaboratory", "Approve a proposed outside laboratory; never by its proposer (V620)", "lab:config_review", ["lab.outside_lab.approved"]),
     ("POST", "/outside-labs/{id}/retire"): ("retireOutsideLaboratory", "Stop using an outside laboratory (status change, never deleted) (V620)", "lab:config_review", ["lab.outside_lab.retired"]),
-    ("GET", "/sendouts"): ("listSendouts", "Tests sent to outside laboratories, newest first, with their events (V620)", "lab:read", []),
+    ("GET", "/sendouts"): ("listSendouts", "Tests sent to outside laboratories, newest first, with their events (V620); the result event gives reportDocumentId, the scan of their report in the document store (V1178)", "lab:read", []),
     ("POST", "/sendouts"): ("createSendout", "Send a test of an existing order to an ACTIVE outside laboratory (TO_SEND) (V620)", "lab:specimen", ["lab.sendout.requested"]),
     ("POST", "/sendouts/{id}/dispatch"): ("dispatchSendout", "Hand the sample to the courier (SENT) (V620)", "lab:specimen", ["lab.sendout.dispatched"]),
-    ("POST", "/sendouts/{id}/result"): ("recordSendoutResult", "Record the outside result as written on their report (RESULT_RECEIVED) (V620)", "lab:result_enter", ["lab.sendout.result_received"]),
+    ("POST", "/sendouts/{id}/result"): ("recordSendoutResult", "Record the outside result as written on their report (RESULT_RECEIVED) (V620); reportDocumentId names the scan of the report in the document store, never the file itself (V1178)", "lab:result_enter", ["lab.sendout.result_received"]),
     ("POST", "/sendouts/{id}/review"): ("reviewSendout", "Review the outside report and attach it to the record (REVIEWED); refused with report_mismatch when it does not match (V620)", "lab:verify", ["lab.sendout.reviewed", "lab.notice.outside_result"]),
     ("POST", "/sendouts/{id}/cancel"): ("cancelSendout", "Cancel a send-out before its result is received (V620)", "lab:specimen", ["lab.sendout.cancelled"]),
     ("POST", "/orders/{id}/return"): ("returnLabOrderToDoctor", "Return a REQUESTED order to the ordering doctor (closes it as CANCELLED, reason RETURNED_TO_DOCTOR; append-only return row, V860). A caller without the facility-wide laboratory view (lab:facility) needs lab:order instead", "lab:specimen", ["lab.order.returned", "lab.notice.order_returned"]),
@@ -57,15 +59,15 @@ META = {
     ("POST", "/specimens/{id}/collect"): ("collectSpecimen", "Positive identification: two distinct verified identifiers and the label accession read back", "lab:specimen", ["lab.specimen.collected"]),
     ("POST", "/specimens/{id}/receive"): ("receiveSpecimen", "Receipt at the bench: label read back, condition acceptable", "lab:specimen", ["lab.specimen.received"]),
     ("POST", "/specimens/{id}/reject"): ("rejectSpecimen", "Reject at receipt with a governed reason; the recollection specimen is created", "lab:specimen", ["lab.specimen.rejected", "lab.specimen.created", "lab.order.recollect_required", "lab.notice.specimen_rejected"]),
-    ("GET", "/worklist"): ("getBenchWorklist", "Received specimens awaiting results (no analyzer binding: M36)", "lab:read", []),
+    ("GET", "/worklist"): ("getBenchWorklist", "Received specimens awaiting results (no analyzer binding: M36), at most 500, with requestedAt (when the order was placed) beside receivedAt, testNames, patientRecordNumber and, where the patient register is connected, administrativeSex, ageYears and ageEstimated", "lab:read", []),
     ("POST", "/specimens/{id}/results"): ("enterLabResult", "Enter a raw result (FHIR Observation shape); flags only from governed policies", "lab:result_enter", ["lab.result.entered", "lab.order.processed"]),
-    ("POST", "/results/submissions"): ("submitInboundLabResult", "Inbound contract for the analyzer gateway (M36): idempotent per source message, source-attributed, held for verification", "lab:result_submit", ["lab.result.entered"]),
+    ("POST", "/results/submissions"): ("submitInboundLabResult", "Inbound contract for the analyzer gateway (M36): idempotent per source message, source-attributed, held for verification. machineNote is the flag text of the machine. A message whose sample number is unknown is kept for a person to match (held=true, V1179)", "lab:result_submit", ["lab.result.entered", "lab.analyser_message.received"]),
     ("POST", "/results/{id}/supersede"): ("supersedeLabResult", "Correct an unverified entry", "lab:result_enter", ["lab.result.superseded", "lab.result.entered"]),
     ("POST", "/results/{id}/verifications"): ("verifyLabResult", "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database). An analyser result nobody accepted is refused with acceptance_required unless the hospital switched lab.analyserSecondPerson off", "lab:verify", ["lab.result.verified", "lab.result.returned", "lab.critical.created", "lab.order.verified"]),
     ("POST", "/results/{id}/accept"): ("acceptAnalyserResult", "Accept a waiting analyser result (V1167): it stays ENTERED and waits for validation by another person. A critical value needs criticalToldTo. A holder of lab:verify may accept too; whoever accepts cannot verify (separation_of_duties)", "lab:result_enter", ["lab.result.accepted"]),
     ("GET", "/results/pending"): ("listPendingLabResults", "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value", "lab:read", []),
     ("POST", "/results/{id}/amendments"): ("amendLabResult", "Amend a verified result with a new entry that must itself be verified", "lab:amend", ["lab.result.entered", "lab.result.amended"]),
-    ("GET", "/orders/{id}/results"): ("listLabResults", "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED", "lab:read", []),
+    ("GET", "/orders/{id}/results"): ("listLabResults", "Results of an order with provenance: valueNumeric or valueText by valueKind, acceptance of an analyser value (acceptedBy, acceptanceRequired), the registered names of who entered, accepted and verified (enteredByName, acceptedByName, verifiedByName, null when not registered) and the previous verified value of the same analyte; delta reported NOT_CONFIGURED", "lab:read", []),
     ("GET", "/results/{id}"): ("getLabResultOrder", "The order a result belongs to (result id and order id only), in the care scope of the caller", "lab:read", []),
     ("GET", "/critical"): ("listCriticalNotifications", "All critical-result notifications", "lab:read", []),
     ("GET", "/critical/open"): ("listOpenCriticalNotifications", "Open and escalated critical-result notifications, each with its calls (attemptLog) and what the reader may record (canRecordCall, canRecordPhoneAcknowledgement, canAcknowledge)", "lab:read", []),
@@ -76,29 +78,47 @@ META = {
     ("GET", "/critical/sweep/last"): ("getLastCriticalSweep", "When the critical-result escalation sweep last ran in this facility (read-only)", "lab:read", []),
     ("POST", "/critical/sweep"): ("sweepCriticalEscalations", "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)", "lab:critical_sweep", ["lab.critical.escalated"]),
     ("POST", "/orders/{id}/report"): ("releaseLabReport", "Release the first report of a fully verified order (FHIR DiagnosticReport shape); M31 lineage by reference", "lab:release", ["lab.report.released"]),
-    ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order", "lab:read", []),
+    ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order, with the registered names of who released and who acknowledged (releasedByName, acknowledgedByName)", "lab:read", []),
     ("POST", "/reports/{id}/acknowledge"): ("acknowledgeLabReport", "Closed-loop acknowledgement that a clinician read the latest released report version (once per version; a repeat replays)", "lab:order", []),
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
     ("GET", "/qc-runs"): ("listQcRuns", "Quality-control runs of the facility, newest first (V512)", "lab:read", []),
     ("POST", "/qc-runs"): ("recordQcRun", "Record one quality-control run; the outcome is derived from measured value, target and tolerance when all three are given", "lab:result_enter", ["lab.qc.recorded"]),
-    ("GET", "/results/submissions"): ("listPendingAnalyzerResults", "Analyser results waiting for review: inbound submissions still ENTERED (newest first, at most 200), patients in the caller scope only; read-only", "lab:read", []),
+    ("GET", "/results/submissions"): ("listPendingAnalyzerResults", "Analyser results waiting for review: inbound submissions still ENTERED (newest first, at most 500), patients in the caller scope only; read-only. Each gives machineNote, the reference bounds (referenceLower, referenceUpper) and the previous verified value of the same analyte (previousValueNumeric or previousValueText, previousUnit, previousObservedAt)", "lab:read", []),
     ("GET", "/analyzers"): ("listAnalyzers", "Registered analyzers with their latest QC outcome and recent equipment events (V512)", "lab:read", []),
     ("POST", "/analyzers"): ("registerAnalyzer", "Register an analyzer of this laboratory", "lab:config_propose", ["lab.analyzer.registered"]),
     ("POST", "/analyzers/{id}/fault"): ("reportAnalyzerFault", "Record an analyzer fault; an unusable machine leaves service", "lab:result_enter", ["lab.equipment.event", "lab.notice.analyser_fault"]),
     ("POST", "/analyzers/{id}/service"): ("recordAnalyzerService", "Record maintenance done and the next service date", "lab:result_enter", ["lab.equipment.event"]),
     ("POST", "/analyzers/{id}/return"): ("returnAnalyzerToService", "Return an analyzer to service after a fault (not after a failed control)", "lab:result_enter", ["lab.equipment.event"]),
-    ("GET", "/reports/today"): ("labReportToday", "Drawn laboratory reports for today (UTC day to now): totals, by specimen type and test, stage times, rejected, critical, staff activity, QC", "lab:read", []),
-    ("GET", "/reports/week"): ("labReportWeek", "Drawn laboratory reports for this week (from Monday, UTC)", "lab:read", []),
-    ("GET", "/reports/month"): ("labReportMonth", "Drawn laboratory reports for this month (UTC)", "lab:read", []),
-    ("GET", "/lab-settings"): ("getLabSettings", "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default)", "lab:read", []),
+    ("GET", "/reports/today"): ("labReportToday", "Drawn laboratory reports for today (from midnight in the hospital time zone, given as timeZone): totals, by section, specimen type, test and requesting unit, stage times, late samples against the STAT, urgent and catalogue targets, rejected with reasons and shares, critical, staff activity, QC by analyzer and by control level. Lists hold at most 500 rows; pendingTotal and criticalTotal are the full counts", "lab:read", []),
+    ("GET", "/reports/week"): ("labReportWeek", "Drawn laboratory reports for this week (from Monday, hospital time zone)", "lab:read", []),
+    ("GET", "/reports/month"): ("labReportMonth", "Drawn laboratory reports for this month (hospital time zone)", "lab:read", []),
+    ("GET", "/lab-settings"): ("getLabSettings", "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories. readerIsSupervisor and settingsShown say what applies to the caller", "lab:read", []),
     ("POST", "/lab-settings"): ("changeLabSettings", "Store a new version of the laboratory settings with a reason (optimistic version). A switch that is not sent keeps its value", "lab:config_propose", ["lab.settings.changed"]),
+    ("GET", "/config/retirements"): ("listLabRetirementProposals", "Proposals to retire a configuration version, open ones first, with what they would retire (V1178)", "lab:read", []),
+    ("GET", "/analyser-messages"): ("listAnalyserMessages", "Analyser messages whose sample number the laboratory does not know, WAITING first, then MATCHED and REJECTED (V1179). Facility-wide laboratory view (lab:facility) only. At most 500; total and waiting are the full counts", "lab:read", []),
+    ("GET", "/analyser-connections"): ("listAnalyserConnections", "Connection log: each source with its last message and today's count, and the latest messages (at most 500; total is the full count). Reports what arrived, never whether a line is up. Needs lab:facility too", "lab:read", []),
+    ("GET", "/reports/range/{range}"): ("labReportRange", "The drawn laboratory reports between two hospital days, both included (yyyy-MM-dd_yyyy-MM-dd, at most one year)", "lab:read", []),
+    ("GET", "/reports/range/{range}/{section}"): ("labReportRangeSection", "The same reports for one laboratory section (sectionCode of the test catalogue). Quality control belongs to analyzers and is not cut by section", "lab:read", []),
+    ("GET", "/day-figures"): ("getLabDayFigures", "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. Needs lab:facility too", "lab:read", []),
+    ("GET", "/qc-summary"): ("getQcSummary", "Quality control today against the daily control plan: analyzersPlanned, analyzersDone, controlsDue, failedToday, warningsThisWeek, and each planned control with its target, tolerance and today's run (V1178)", "lab:read", []),
+    ("GET", "/tasks"): ("listLabTasks", "Laboratory tasks, open ones first: every task for the facility-wide laboratory view or the supervisor, otherwise the caller's own. At most 500; total is the full count (V1178)", "lab:read", []),
+    ("POST", "/config/versions/{id}/retirement"): ("proposeLabRetirement", "Propose to retire an active version, with its source and a note; nothing changes until another person approves (V1178)", "lab:config_propose", ["lab.retirement.proposed"]),
+    ("POST", "/config/retirements/{id}/review"): ("reviewLabRetirement", "APPROVE retires the version in the same step, REJECT needs a note; never by the proposer (V1178)", "lab:config_review", ["lab.retirement.approved", "lab.retirement.rejected", "lab.config.retired"]),
+    ("POST", "/analyser-messages/{id}/match"): ("matchAnalyserMessage", "Tie a waiting message to a received sample and say how it was checked: the value becomes an ENTERED result in the caller's name, so another person verifies it (V1179). Needs lab:facility too", "lab:result_enter", ["lab.analyser_message.matched", "lab.result.entered"]),
+    ("POST", "/analyser-messages/{id}/reject"): ("rejectAnalyserMessage", "Close a waiting message that belongs to no sample, with a reason; it stays on record (V1179). Needs lab:facility too", "lab:result_enter", ["lab.analyser_message.rejected"]),
+    ("POST", "/qc-plan"): ("changeQcPlan", "Set the daily control of one analyzer and level (new version; expectedVersion 0 when there was none). daily false ends it (V1178)", "lab:config_propose", ["lab.qc_plan.changed"]),
+    ("POST", "/tasks"): ("createLabTask", "Write a laboratory task and give it to a person or to nobody yet (V1178)", "lab:config_propose", ["lab.task.created"]),
+    ("POST", "/tasks/{id}/assign"): ("assignLabTask", "Give an open task to another person, or to nobody when assigneeId is not sent (V1178)", "lab:config_propose", ["lab.task.assigned"]),
+    ("POST", "/tasks/{id}/progress"): ("progressLabTask", "STARTED or DONE by the person the task is given to; CANCELLED by the laboratory supervisor (V1178)", "lab:read", ["lab.task.progressed"]),
 }
-INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion", "statTurnaroundMinutes", "readyInMinutes"}
-BOOLEAN = {"conditionAcceptable", "readBackConfirmed", "qcStopOnFail", "usable", "analyserSecondPerson", "phoneAcknowledgement"}
-ARRAY = {"tests", "identifiersVerified"}
+INTEGER = {"revision", "timerSeconds", "m31DocumentVersion", "expectedVersion", "statTurnaroundMinutes", "readyInMinutes", "urgentTurnaroundMinutes"}
+BOOLEAN = {"conditionAcceptable", "readBackConfirmed", "qcStopOnFail", "usable", "analyserSecondPerson", "phoneAcknowledgement",
+           "daily", "retireSecondPerson", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable"}
+ARRAY = {"tests", "identifiersVerified", "reagentStoreCategories"}
 DATETIME = {"dueAt", "collectedAt", "observedAt"}
-UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId", "reachedStaffId"}
-ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "qcOutcome": ["PASSED", "WARNING", "FAILED"], "callOutcome": ["CALLED", "NO_ANSWER"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId", "reachedStaffId", "assigneeId", "reportDocumentId"}
+ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "qcOutcome": ["PASSED", "WARNING", "FAILED"], "callOutcome": ["CALLED", "NO_ANSWER"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"],
+        "taskKind": ["BENCH", "SAMPLES", "QUALITY_CONTROL", "EQUIPMENT", "STOCK", "OTHER"], "progress": ["STARTED", "DONE", "CANCELLED"], "resultReleaseRoles": ["SUPERVISOR_AND_TECHNICIANS", "SUPERVISOR_ONLY"], "settingsVisibleTo": ["SUPERVISOR_ONLY", "ALL_LABORATORY"], "stockRequestsPage": ["SHARED", "LABORATORY"]}
 
 
 def strings(expr: str):
@@ -190,7 +210,7 @@ def routes():
 
 
 def norm_path(raw: str):
-    return raw.replace("(" + UUID_RE + ")", "(U)").replace("([A-Z_]{4,30})", "(KIND)")
+    return raw.replace("(" + UUID_RE + ")", "(U)").replace("([A-Z_]{4,30})", "(KIND)").replace("(" + RANGE_RE + ")", "(RANGE)").replace("([A-Za-z0-9_-]{1,64})", "(SECTION)")
 
 
 def final_template(path: str):
@@ -198,7 +218,7 @@ def final_template(path: str):
         return "/config/{kind}"
     if path == "/orders/status/(KIND)":
         return "/orders/status/{status}"
-    return path.replace("(U)", "{id}")
+    return path.replace("(U)", "{id}").replace("(RANGE)", "{range}").replace("(SECTION)", "{section}")
 
 
 def prop(name: str):
@@ -221,7 +241,7 @@ def prop(name: str):
     if name in ENUM and ENUM[name]:
         return {"type": "string", "enum": ENUM[name]}
     if name == "decision":
-        return {"type": "string", "description": "ACTIVATE | REJECT on configuration review; VERIFIED | RETURNED on result verification"}
+        return {"type": "string", "description": "ACTIVATE | REJECT on configuration review; APPROVE | REJECT on a proposal to retire; VERIFIED | RETURNED on result verification"}
     if name.endswith("Digest"):
         return {"type": "string", "pattern": "^[0-9a-f]{64}$"}
     return {"type": "string", "maxLength": 400}

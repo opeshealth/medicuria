@@ -1,6 +1,6 @@
 "use client";
 /**
- * Team & roster, exactly as drawn (2-doctor.html, menu "Team & roster", 13 Dec 2026): Messages above the head, the head "Team & roster" with the
+ * Team & roster, exactly as drawn (2-doctor.html, menu "Team & roster", 13 Dec 2026): Messages under the head, the head "Team & roster" with the
  * department, the tabs On duty now / Week roster / All staff / Cover & swaps, the lists (Staff, Area, Shift today, Phone, Action: Assign task;
  * the week grid with Print roster; My swap requests with Ask for a swap) and "Who is on this week".
  *
@@ -37,10 +37,10 @@ const TEXT={
   phone:"Phone",action:"Action",assign:"Assign task",off:"Off",weekOf:"Week of {d}",print:"Print roster",mySwaps:"My swap requests",askSwap:"Ask for a swap",date:"Date",myShift:"My shift",coverBy:"Cover by",state:"State",
   chart:"Who is on this week",people:"people",what:"the staff and the roster",noArea:"No department is recorded for this person in the staff directory.",noTask:"Not connected yet: a doctor's task to a colleague has no service.",
   noSwap:"Your swap requests could not be read. This does not mean there are none.",noSwaps:"No swap request.",swapShift:"Shift to give",swapTo:"Colleague who covers",swapWhy:"Reason (at least 5 characters)",swapSend:"Send the request",swapSent:"Swap request sent. A roster reviewer decides.",swapFailed:"Not sent: ",noOwn:"Your account is not linked to a staff record, so no swap can be asked.",noShift:"You have no shift on the current published roster.",noMsg:"Not connected yet: messages have no service.",noRoster:"No published roster covers today.",roster:"Department roster",printNow:"Print"},
- fr:{title:"Équipe et planning",dept:"Service de {d}.",messages:"Messages",tabs:"Listes de l’équipe",duty:"De garde maintenant",week:"Planning de la semaine",all:"Tout le personnel",cover:"Remplacements et échanges",staff:"Personnel",area:"Lieu",shift:"Garde du jour",
-  phone:"Téléphone",action:"Action",assign:"Confier une tâche",off:"Repos",weekOf:"Semaine du {d}",print:"Imprimer le planning",mySwaps:"Mes demandes d’échange",askSwap:"Demander un échange",date:"Date",myShift:"Ma garde",coverBy:"Remplacé par",state:"État",
-  chart:"Qui travaille cette semaine",people:"personnes",what:"le personnel et le planning",noArea:"Aucun service n’est enregistré pour cette personne dans l’annuaire du personnel.",noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",
-  noSwap:"Vos demandes d’échange n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a aucune.",noSwaps:"Aucune demande d’échange.",swapShift:"Garde à céder",swapTo:"Collègue qui remplace",swapWhy:"Motif (au moins 5 caractères)",swapSend:"Envoyer la demande",swapSent:"Demande d’échange envoyée. Un responsable du planning décide.",swapFailed:"Non envoyée : ",noOwn:"Votre compte n’est pas lié à une fiche du personnel : aucun échange ne peut être demandé.",noShift:"Vous n’avez aucune garde sur le planning publié en cours.",noMsg:"Pas encore relié : la messagerie n’a pas de service.",noRoster:"Aucun planning publié ne couvre aujourd’hui.",roster:"Planning du service",printNow:"Imprimer"},
+ fr:{title:"Équipe et planning",dept:"Service de {d}.",messages:"Messages",tabs:"Listes de l’équipe",duty:"En service maintenant",week:"Planning de la semaine",all:"Tout le personnel",cover:"Remplacements et échanges",staff:"Personnel",area:"Zone",shift:"Poste aujourd’hui",
+  phone:"Téléphone",action:"Action",assign:"Attribuer une tâche",off:"Repos",weekOf:"Semaine du {d}",print:"Imprimer le planning",mySwaps:"Mes demandes d’échange",askSwap:"Demander un échange",date:"Date",myShift:"Mon poste",coverBy:"Remplacé par",state:"État",
+  chart:"Qui est de service cette semaine",people:"personnes",what:"le personnel et le planning",noArea:"Aucun service n’est enregistré pour cette personne dans l’annuaire du personnel.",noTask:"Pas encore relié : une tâche d’un médecin à un collègue n’a pas de service.",
+  noSwap:"Vos demandes d’échange n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a aucune.",noSwaps:"Aucune demande d’échange.",swapShift:"Garde à céder",swapTo:"Collègue qui remplace",swapWhy:"Motif (au moins 5 caractères)",swapSend:"Envoyer la demande",swapSent:"Demande d’échange envoyée. Un responsable du planning décide.",swapFailed:"Non envoyée : ",noOwn:"Votre compte n’est pas lié à une fiche du personnel : aucun échange ne peut être demandé.",noShift:"Vous n’avez aucune garde sur le planning publié en cours.",noMsg:"Pas encore relié : la messagerie n’a pas de service.",noRoster:"Aucun planning publié ne couvre aujourd’hui.",roster:"Planning du département",printNow:"Imprimer"},
 } as const;
 const DAYS={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
 
@@ -91,8 +91,9 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
   {people.filter(p=>matches(q,p.name,p.role)).map(p=><tr key={p.id}><td><Who name={p.name} line={p.role}/></td>{week.map(d=>{const s=list.find(x=>x.staffId===p.id&&facilityDay(x.startsAt,zone)===d.key);return <td key={d.key}>{s?span(s):t.off}</td>;})}</tr>)}
  </Table>;
  return <Page data-drawn-doctor="team">
-  <Links label={t.messages}><Btn icon={MessageSquare} href={screenPath("M37-S03")}>{t.messages}</Btn></Links>
   <Head icon={UsersRound} title={t.title} line={dept?fill(t.dept,{d:dept}):undefined} id="tm-title"/>
+  {/* Page buttons under the title, at the right (drawn .mc-actions). */}
+  <Links label={t.messages}><Btn icon={MessageSquare} href={screenPath("M37-S03")}>{t.messages}</Btn></Links>
   <Tabs variant="screens" idPrefix="tm" label={t.tabs} active={tab} onChange={setTab} tabs={[
    {key:"duty",label:t.duty,icon:Clock,count:ready&&Array.isArray(shifts)?onDuty.length:null},{key:"week",label:t.week,icon:CalendarDays},{key:"all",label:t.all,icon:UsersRound,count:ready?people.length:null},{key:"cover",label:t.cover,icon:Repeat}]}/>
   <Panel idPrefix="tm" active={tab}>
@@ -102,7 +103,7 @@ export function DoctorTeam({lang:asked,initialTab="duty"}:{lang?:Lang;initialTab
       {swaps.map(w=><tr key={w.id}><td>{dayWords(facilityDay(w.startsAt,zone),lang)}</td><td>{showTime(w.startsAt,{part:"time"})+(w.endsAt?"–"+showTime(w.endsAt,{part:"time"}):"")}</td><td>{w.colleague||"—"}</td><td>{SWAP_STATE[lang][w.status as keyof typeof SWAP_STATE.en]??w.status}</td></tr>)}
      </Table>}</Card>
    :<Card icon={tab==="week"?CalendarDays:Clock} title={tab==="week"?fill(t.weekOf,{d:dayWords(week[0].key,lang,false)}):tab==="duty"?t.duty:t.all} id="tm-list" actions={tab==="week"?<Btn icon={Printer} onClick={()=>setDlg("print")}>{t.print}</Btn>:undefined}>
-     <ListBar q={q} onQ={setQ} shown={tab==="week"?people.length:rows.length} total={tab==="week"?people.length:rows.length} lang={lang}/>
+     <ListBar q={q} onQ={setQ} shown={rows.length} total={tab==="duty"?onDuty.length:people.length} lang={lang}/>
      <Unread phase={staff.phase} lang={lang} what={t.what}/>
      {rosters.phase==="ready"&&!current&&<p className={cx.empty}>{t.noRoster}</p>}
      {ready&&(tab==="week"?weekTable:staffTable)}

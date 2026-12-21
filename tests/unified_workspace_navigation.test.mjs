@@ -251,7 +251,7 @@ test("doctor, nurse, reception, laboratory, pharmacy, cashier, billing and finan
    const rail=sidebar(render({language,statuses:allAvailable(),extra:{roleProfile:profile}}));
    assert.match(rail,new RegExp('data-role-menu="'+profile+'" data-drawn-menu'));
    assert.deepEqual(sectionLabels(rail),plan.sections.filter(s=>s.en).map(s=>s[language]),profile+" "+language+": drawn section titles");
-   assert.deepEqual(drawnItems(rail),[...plan.sections.flatMap(s=>s.items.map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
+   assert.deepEqual(drawnItems(rail),[...plan.sections.flatMap(s=>s.items.filter(i=>!i.setting?.showWhen).map(i=>i[language])),...(plan.after??[]).map(i=>i[language])],profile+" "+language+": drawn items in the drawn order, then those drawn below Help");
    assert.ok(rail.includes("<span>"+plan.home[language]+"</span>"),profile+" "+language+": drawn home label");
    assert.equal(/data-shell-help/.test(rail),plan.help,profile+": Help at the foot only where drawn");
    assert.doesNotMatch(rail,/class="allAreasToggle"/,"All work areas is in the account menu, not on the drawn sidebar");
