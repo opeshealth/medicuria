@@ -365,6 +365,8 @@ public class ReferralStore{
    }
    if("AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
       "SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
+      // Nobody answers a referral they wrote themselves; V566 enforces the same rule in the database.
+      Set.of("ACCEPTED","REJECTED").contains(target)&&a.id().equals(r.get("creator_id"))||
       "TRANSFERRED".equals(target)&&a.id().equals(r.get("acceptance_actor"))||
       "CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
     throw new Problem("independent_checker_required");

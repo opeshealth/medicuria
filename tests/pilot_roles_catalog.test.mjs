@@ -21,7 +21,7 @@ test("pilot roles name known personas, one audience each, with well-formed permi
 
 test("nobody who enters something also holds the permission that checks it",()=>{
  const never={
-  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize","m16:receiving_review"],
+  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize"],
   wardnurse:["medication:witness","medication:authorize","nursing_plan:publish","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
   registrar:["nursing_task:perform","nursing_task:create","nursing_task:assign","nursing_task:read","nursing_task:verify","nursing_task:cancel","patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
   billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],
@@ -33,6 +33,15 @@ test("nobody who enters something also holds the permission that checks it",()=>
   wardmanager:["nursing_plan:write","nursing_handover:submit","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
+});
+
+// Owner decision 21 December 2026: a doctor may answer a received referral, but never one they wrote: the server and V566 refuse it.
+test("a doctor may answer a referral, never their own",()=>{
+ assert.ok(held("clinician").has("m16:receiving_review"));
+ const java=readFileSync(new URL("../services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",import.meta.url),"utf8");
+ assert.match(java,/Set\.of\("ACCEPTED","REJECTED"\)\.contains\(target\)&&a\.id\(\)\.equals\(r\.get\("creator_id"\)\)/);
+ const sql=readFileSync(new URL("../services/referrals-core/db/migration/V566__m16_no_self_answer.sql",import.meta.url),"utf8");
+ assert.match(sql,/NEW\.acceptance_actor=NEW\.creator_id/);
 });
 
 // Drawing 4-reception, Tasks: Start, Done and Reopen. The narrow permission reaches department tasks only; the server holds the rule.

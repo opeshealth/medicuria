@@ -29,7 +29,6 @@ clinician|content||m30:formulary_read,m30:terminology_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue.
 clinician|pharmacy||pharmacy.question.reply
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue; the medication service still decides which prescriptions.
-clinician|pharmacy||pharmacy.question.reply
 # Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
 # keeps the stock list. This is the maker half only: approving an entry and putting it in force stay with the medical director, and the
 # service refuses anyone approving an entry they wrote. Before this, only the medical director could add or correct a medicine.
@@ -128,7 +127,6 @@ registrar|operations||m37:inbox,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 pharmacist|pharmacy||pharmacy.reserve
 # Doctor: answers the pharmacist's question and reads the pharmacy's hold, substitution and stop on a prescription this doctor may open (checked by the medication service). Never the queue, stock or dispensing.
-clinician|pharmacy||pharmacy.question.reply
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
@@ -225,10 +223,9 @@ financechecker|clinical|care|patient:read,patient:search
 surveillancemaker|clinical|care|patient:read,patient:search
 surveillancechecker|clinical|care|patient:read,patient:search
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and confirms an emergency outcome as the second person.
-contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess
+contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess,triage:confirm_outcome
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and, as the second person, confirms an
 # emergency outcome. triage:confirm_outcome allows that one record only; it does not allow assessing, treating or proposing an outcome.
-contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:confirm_outcome
 # Medication administration: whoever gives or witnesses a dose sees the patient's allergies first (read only).
 marnurse|clinical||allergy:read,attachment:read
 marwitness|clinical||allergy:read
@@ -315,9 +312,8 @@ financemaker|operations||m19:read
 # Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
 cashier|insurance||m20:read
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim. The person who asks (insurance clerk or claims officer, m20:cancel) never holds m20:settle.
-billingapprover|insurance||m20:read,m20:settle
+billingapprover|insurance||m20:read,m20:settle,m20:writeoff_decide
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim, never one they asked for. m20:writeoff_decide records no money.
-billingapprover|insurance||m20:read,m20:writeoff_decide
 # Finance manager's money buttons (drawing 1), owner decision 21 December 2026: New bill and New reconciliation (m19:post), Propose new and
 # Change settings (m19:config). m19:finance_manager marks the job so the M19 settings finance_manager_may_* (shipped 1) can switch each off.
 # Nobody approves their own: config approval refuses the proposer (maker_checker_violation); the job holds no m19:refund_approve for its own bills.
