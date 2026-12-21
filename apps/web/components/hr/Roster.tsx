@@ -120,7 +120,8 @@ function Inner(){
      <DwTools>
       <ActionButton icon={ListChecks} label={t("ro.check")} reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
       <ActionButton need={M24.rosterManage} icon={Send} tone="primary" label={t("ro.submit")} confirmFor={rosterName} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
-      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
+      {/* The person who made the roster never publishes it: the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
+      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
       <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
       <PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}

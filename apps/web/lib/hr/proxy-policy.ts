@@ -40,7 +40,7 @@ const POST_ROUTES = [
  `staff/${uuid}/payment-account`, `staff/${uuid}/details`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
  `rosters/${uuid}/(?:submit|review|revise)`, "roster-swaps", `roster-swaps/${uuid}/decision`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
  `leave-requests/${uuid}/decision`, "leave-types", "holidays", "rule-sets", `rule-sets/${uuid}/decision`, "periods", `periods/${uuid}/runs`, "adjustments",
- `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|decision|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
+ `adjustments/${uuid}/decision`, `runs/${uuid}/(?:submit|check|decision|reversal|export|payments|reconcile)`, `payments/${uuid}/confirmation`,
  "staff-records", `staff-records/${uuid}/steps`,
  // payroll registers V525-V529
  "advances", `advances/${uuid}/(?:decision|stop|repayments)`, "part-month-pay", `part-month-pay/${uuid}/check`, "final-settlements", `final-settlements/${uuid}/(?:check|decision)`,

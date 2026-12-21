@@ -78,5 +78,37 @@
     "screenId": "M12-S05",
     "permission": "imaging:settings-admin",
     "effect": "immediate"
+  },
+  {
+    "key": "m12.acquisition.machineRequired",
+    "labelEn": "The machine used must be named when a scan is recorded",
+    "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+    "default": true,
+    "basis": "Approved drawing 8-imaging.html, Record scan: \"Machine used\" is marked required; dose and quality records need the machine.",
+    "module": "M12",
+    "type": "boolean",
+    "scope": "facility",
+    "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
+    "screenId": "M12-S05",
+    "permission": "imaging:settings-admin",
+    "effect": "immediate"
+  },
+  {
+    "key": "m12.display.dateLocale",
+    "labelEn": "Date format of imaging screens (empty follows the user's language)",
+    "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
+    "default": "",
+    "basis": "Industry default: dates follow the user's language (fr-FR for French, en-GB for English); a hospital may fix one locale.",
+    "module": "M12",
+    "type": "string",
+    "scope": "facility",
+    "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/imaging/settings",
+    "writeApi": "POST /api/v1/imaging/settings",
+    "screenId": "M12-S05",
+    "permission": "imaging:settings-admin",
+    "effect": "immediate"
   }
 ]

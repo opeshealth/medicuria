@@ -88,7 +88,7 @@ export function WorkHome(){
     <DwCard title={t("Waiting for me","En attente pour moi")}>
      {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
       w.items.length?<><WaitingTable items={w.items} limit={8}/>{w.items.length>8&&<Btn label={`${t("View all","Tout voir")} (${w.items.length})`} icon={Inbox} href={HR_PATH.waiting}/>}</>:
-      <DwEmpty>{t("Nothing is waiting for you in the lists that are connected.","Rien ne vous attend dans les listes reliées.")}</DwEmpty>}
+      <DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
      {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
      {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} of your lists have no service yet, so their waiting items are not counted.`,`${w.unconnected} de vos listes n’ont pas encore de service : leurs éléments en attente ne sont pas comptés.`)}/>}
     </DwCard>
@@ -116,10 +116,10 @@ export function WaitingPage(){
  const kinds=useMemo(()=>[...new Set(w.items.map(x=>x.c.key))],[w.items]);
  const shown=w.items.filter(x=>kind==="All"||x.c.key===kind);
  return <>
-  <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first, one queue per kind of work.","Les plus anciens d’abord, une file par type de travail.")} icon={icon("Inbox")}/>
+  <DwHead title={t("Waiting for me","En attente pour moi")} sub={t("Oldest first.","Les plus anciens d’abord.")} icon={icon("Inbox")}/>
   <div className="cx-card">
    {kinds.length>0&&<DwChips label={t("Kind of work","Type de travail")} value={kind} onChange={setKind} chips={[{key:"All",label:t("All","Tous"),count:w.items.length},...kinds.map(k=>({key:k,label:pick(col(k)!.title,lang),count:w.items.filter(x=>x.c.key===k).length}))]}/>}
-   {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you in the lists that are connected.","Rien ne vous attend dans les listes reliées.")}</DwEmpty>}
+   {w.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:shown.length?<WaitingTable items={shown}/>:<DwEmpty>{t("Nothing is waiting for you.","Rien ne vous attend.")}</DwEmpty>}
   </div>
   {w.failed>0&&<p className="fnote">{t(`${w.failed} connected lists did not answer.`,`${w.failed} listes reliées n’ont pas répondu.`)}</p>}
   {w.unconnected>0&&<NotConnected reason={t(`${w.unconnected} lists you can see have no service yet; their waiting items are not counted.`,`${w.unconnected} listes visibles n’ont pas encore de service ; leurs éléments en attente ne sont pas comptés.`)}/>}

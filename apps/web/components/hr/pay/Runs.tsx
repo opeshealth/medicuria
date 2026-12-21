@@ -96,6 +96,7 @@ export function RunDetail({id}:{id:string}){
  const history:TimelineItem[]=[
   {what:t("run.h.calculated"),when:r.createdAt?fmtTime(lang,r.createdAt):undefined,by:who(r.preparedBy)},
   ...(r.submittedBy||r.submittedAt?[{what:t("run.h.submitted"),when:r.submittedAt?fmtTime(lang,r.submittedAt):undefined,by:who(r.submittedBy)}]:[]),
+  ...(r.checkedBy||r.checkedAt?[{what:t("run.h.checked"),when:r.checkedAt?fmtTime(lang,r.checkedAt):undefined,by:who(r.checkedBy)}]:[]),
   ...(r.approvedBy||r.approvedAt?[{what:r.status==="REJECTED"?t("run.h.rejected"):t("run.h.approved"),when:r.approvedAt?fmtTime(lang,r.approvedAt):undefined,by:who(r.approvedBy),note:r.status==="REJECTED"?r.decisionNote:undefined}]:[]),
   ...(r.reversedBy||r.reversedAt?[{what:t("run.h.reversed"),when:r.reversedAt?fmtTime(lang,r.reversedAt):undefined,by:who(r.reversedBy),note:r.decisionNote}]:[]),
  ];
@@ -107,7 +108,11 @@ export function RunDetail({id}:{id:string}){
    <DwPill tone={runTone(r.status)}>{enumLabel(lang,"run",r.status)}</DwPill>
    {r.status==="CALCULATED"&&<><PayBtn kind="p" label={t("run.submit")} icon={Send} need={M24.payrollPrepare} busy={cmd.busy} confirmFor={label} onClick={()=>void step("submit",{expectedVersion:r.version},t("run.submitted"))}/>
     <PayBtn label={t("run.delete")} icon={Trash2} reason={t("run.deleteOff")}/></>}
-   {r.status==="SUBMITTED"&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label}
+   {/* A 3-step run goes to the accountant first ("Checked: send to director"), then the director approves; a 2-step run is approved at once. */}
+   {r.status==="SUBMITTED"&&r.approvalSteps===3&&!r.checkedBy&&<><PayBtn kind="p" label={t("run.check")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):null}
+     onClick={()=>void step("check",{expectedVersion:r.version},t("run.checked"))}/>
+    <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
+   {r.status==="SUBMITTED"&&!(r.approvalSteps===3&&!r.checkedBy)&&<><PayBtn kind="p" label={t("run.approve")} icon={Check} need={M24.payrollApprove} busy={cmd.busy} confirmFor={label} reason={r.preparedByMe===true?t("run.selfPrepared"):null}
      onClick={()=>void step("decision",{expectedVersion:r.version,approve:true},t("c.approved"))}/>
     <PayBtn label={t("run.sendBack")} icon={Undo2} need={M24.payrollApprove} onClick={()=>setDlg("refuse")}/></>}
    {(r.status==="REJECTED"||r.status==="REVERSED")&&period?.status==="OPEN"&&<PayBtn kind="p" label={t("run.recalc")} icon={RefreshCw} need={M24.payrollPrepare} busy={cmd.busy}
@@ -118,7 +123,6 @@ export function RunDetail({id}:{id:string}){
   </>}/>
   <ActionFail failure={cmd.failure} onReload={()=>{run.reload();cmd.clear();}}/>
   {(r.status==="REJECTED"||r.status==="REVERSED")&&r.decisionNote&&<Alert title={t("run.sentBack")} text={r.decisionNote}/>}
-  <NotConnected reason={t("run.thirdStep")}/>
   <Kpis items={[
    {label:t("c.gross"),value:r.totalGross!==undefined?`${showMoney(r.totalGross,lang)} ${c}`:"—",icon:Banknote},
    {label:t("run.netToPay"),value:`${showMoney(r.totalNet,lang)} ${c}`,icon:Wallet,tone:"ok"},

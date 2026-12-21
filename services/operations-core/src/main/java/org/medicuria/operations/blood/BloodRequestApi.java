@@ -19,8 +19,9 @@ public final class BloodRequestApi {
  public BloodRequestApi(WorkforceGrantAdmission admission,BloodRequestStore store){this.admission=admission;this.store=store;}
  @GetMapping
  public List<RequestView> list(@RequestParam(required=false)UUID patientRef,@RequestParam(required=false)String status,
-  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
-  return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit);
+  @RequestParam(defaultValue="50")int limit,@RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
+  // offset lets the screen read on past one page, so a long request list is never cut silently.
+  return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit,offset);
  }
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public RequestView create(@RequestBody NewRequest request,@AuthenticationPrincipal Jwt jwt){

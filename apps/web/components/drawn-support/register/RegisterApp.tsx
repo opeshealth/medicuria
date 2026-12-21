@@ -260,7 +260,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,onClose,onDone}:{spec:RegS
  };
  return <InFrontDialog open onClose={onClose} title={title} icon={step?iconOf(step.icon):Plus} size="form" placement="side" lang={lang} busy={busy}>
   <div className={css.regForm}><form className="cx-form" noValidate onSubmit={submit}>
-   {row&&<p><b>{row.id}</b></p>}
+   {row&&<p><b>{show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
    {step?.second&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}

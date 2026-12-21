@@ -163,6 +163,7 @@ const ERR:Record<string,[string,string]>={
  attendance_overlap:["Attendance overlaps: recalculate the run.","Présences en double : recalculez la paie."],
  reversal_requires_correction:["Money was already confirmed: a correcting run is needed.","Des paiements sont confirmés : une paie rectificative est nécessaire."],
  decider_must_be_independent:["Another person must decide: nobody decides their own request.","Une autre personne doit décider : personne ne décide sa propre demande."],
+ decider_is_subject:["Nobody approves their own request.","Personne n’approuve sa propre demande."],
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],
  content_digest_mismatch:["The file changed while it was being sent. Attach it again.","Le fichier a changé pendant l’envoi. Joignez-le à nouveau."],

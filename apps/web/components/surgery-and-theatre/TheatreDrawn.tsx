@@ -17,7 +17,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -132,7 +132,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
  const week=useMemo(()=>{
   const days=new Map<string,number>();
   for(const c of openCases){if(!c.scheduledStart)continue; const d=new Date(c.scheduledStart); if(Number.isNaN(d.getTime()))continue;
-   const key=d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short"}); days.set(key,(days.get(key)??0)+1);}
+   const key=d.toLocaleDateString(locale==="fr"?"fr-FR":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:facilityZone()??undefined}); days.set(key,(days.get(key)??0)+1);}
   return [...days.entries()];
  },[openCases,locale]);
  const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",who(c.patientRef),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);

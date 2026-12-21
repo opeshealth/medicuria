@@ -22,6 +22,7 @@ paths:
         - {name: status, in: query, required: false, schema: {type: string, enum: [REGISTERED, ELIGIBLE, COLLECTED, DEFERRED]}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
         - {name: awaitingIntake, in: query, required: false, description: 'V1292: true lists only collected bags not yet received as a blood unit, oldest first', schema: {type: boolean, default: false}}
+        - {name: offset, in: query, required: false, description: 'Rows to skip, so the screen reads every page and never cuts the list silently', schema: {type: integer, minimum: 0, default: 0}}
       responses:
         '200': {description: Donors, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodDonor'}}}}}
         '400': {$ref: '#/components/responses/Error'}

@@ -138,6 +138,8 @@ public class PayrollService {
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   // Nobody approves an allowance, overtime or change about themselves, even when somebody else raised it (V1536 enforces it in the database too)
+   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",x.get("staffId"),a.id()).isEmpty())throw new Violation("decider_is_subject");
    // FOR SHARE serialises with calculate(), which holds the period FOR UPDATE: a run cannot appear between this check and the approval
    if(!"OPEN".equals(db.one("SELECT status FROM medicuria_hr.pay_periods WHERE id=? FOR SHARE",x.get("periodId")).get("status")))throw new Violation("period_locked");
    if(d.approve()&&!db.rows("SELECT 1 FROM medicuria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",x.get("periodId")).isEmpty())throw new Violation("run_already_live");
@@ -262,7 +264,9 @@ public class PayrollService {
   return db.command(a,cmd,"RUN_SUBMIT|"+id,t,()->{
    Map<String,Object> run=lockRun(id,t.expectedVersion());
    if(!"CALCULATED".equals(run.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   // The hospital's number of approval steps (2: officer and director; 3: officer, accountant and director) is stamped now, so the run keeps it (V1537)
+   int steps=(int)FacilitySettings.number(FacilitySettings.current(db),"pay_run_approval_steps");
+   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,approval_steps=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),steps,id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
    return new Reply(200,runView(id,false));
   });
@@ -285,12 +289,31 @@ public class PayrollService {
  private boolean doubleCounts(UUID run,UUID staff){
   return Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT medicuria_hr.run_double_counts_attendance(?::uuid,?::uuid)",Boolean.class,run,staff));
  }
+ /** The accountant's check of a 3-step run ("Checked: send to director"). Status stays SUBMITTED; checked_by records who checked.
+  *  Never the preparer or the sender; the director who approves afterwards must be another person again (V1537 enforces the same). */
+ public Reply check(Actor a,UUID cmd,UUID id,Transition t){
+  a.require(Perm.PAYROLL_APPROVE);
+  return db.command(a,cmd,"RUN_CHECK|"+id,t,()->{
+   Map<String,Object> run=lockRun(id,t.expectedVersion());
+   if(!"SUBMITTED".equals(run.get("status"))||run.get("checkedBy")!=null)throw new Violation("invalid_transition");
+   Object steps=run.get("approvalSteps");
+   if(steps==null||((Number)steps).intValue()!=3)throw new Violation("invalid_transition",List.of("NO_CHECK_STEP"));
+   if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("reviewer_must_be_independent");
+   db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET checked_by=?,checked_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   db.audit(a,cmd,"PAYROLLRUN",id,"CHECK","SUBMITTED","SUBMITTED",t.expectedVersion()+1,m("step","CHECKED"));
+   return new Reply(200,runView(id,false));
+  });
+ }
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"RUN_DECIDE|"+id,d,()->{
    Map<String,Object> run=lockRun(id,d.expectedVersion());
    if(!"SUBMITTED".equals(run.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("approver_must_be_independent");
+   // A 3-step run is approved only after the accountant's check, and by somebody other than the checker (a refusal may come at either step)
+   if(a.id().equals(run.get("checkedBy")))throw new Violation("approver_must_be_independent");
+   Object steps=run.get("approvalSteps");
+   if(d.approve()&&steps!=null&&((Number)steps).intValue()==3&&run.get("checkedBy")==null)throw new Violation("invalid_transition",List.of("CHECK_REQUIRED"));
    if(!d.approve()){
     if(d.note()==null||d.note().isBlank()||d.note().length()>300)throw new Violation("reason_required");
     db.jdbc.update("UPDATE medicuria_hr.payroll_runs SET status='REJECTED',decision_note=?,approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",d.note().strip(),a.id(),id);
@@ -344,6 +367,8 @@ public class PayrollService {
   a.require(Perm.PAYROLL_READ);
   return db.scoped(a,()->{
    Map<String,Object> r=runView(id,true);
+   // True when the reader prepared or submitted this run; the approve button then shows "You prepared it." (approval is still refused on the server).
+   r.put("preparedByMe",a.id().equals(r.get("preparedBy"))||a.id().equals(r.get("submittedBy")));
    r.put("adjustments",db.rows("SELECT id,staff_id,kind,amount,reason,status,requested_by,approved_by,version,corrects_run_id FROM medicuria_hr.pay_adjustments WHERE period_id=? ORDER BY created_at",r.get("periodId")));
    r.put("variance",variance(r));
    r.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM medicuria_hr.audit_events WHERE aggregate_type='PAYROLLRUN' AND aggregate_id=? ORDER BY occurred_at,event_id",id));

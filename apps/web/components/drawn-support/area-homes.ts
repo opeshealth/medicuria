@@ -113,12 +113,15 @@ const toAnswer=(d:Data)=>d.received.filter(r=>upper(r.status)==="SENT"&&!str(r.r
 const referral=(r:Row,state:Both,tone:Tone,needs:boolean,urgent=false):Item=>({key:str(r.id),title:str(r.recipient_facility),patientRef:str(r.patient_ref),ref:short(r.id),state,tone,needs,urgent,at:str(r.updated_at)||null});
 const overdue=(r:Row)=>upper(r.status)==="SENT"&&!!str(r.response_deadline)&&Date.parse(str(r.response_deadline))<Date.now();
 const GROUP=(s:string,list:string[])=>list.includes(s);
-const referrals:HomeSpec={id:"M16",dw:17,role:b("Referral coordinator","Coordinateur des références"),first:b("Referral worklist","Liste des références"),sources:[REFERRALS,RECEIVED,F_RPREP,F_RACCEPT,F_RHAND,F_RFOLLOW],areas:[
- {id:"toSend",label:b("Referral preparation","Préparation des références"),icon:Send,target:"M16-S02",sources:["referrals","form-rprep"],
+const referrals:HomeSpec={id:"M16",dw:17,role:b("Referral coordinator","Coordinatrice des références"),first:b("Referral worklist","Références à traiter"),sources:[REFERRALS,RECEIVED,F_RPREP,F_RACCEPT,F_RHAND,F_RFOLLOW],areas:[
+ // Drawing 17 coordinator menu starts with the Referral worklist (rworklist): referrals other hospitals sent here that wait for this hospital's answer.
+ // They used to be counted under Acceptance; they are now counted here only, so each item shows once in Work waiting.
+ {id:"worklist",label:b("Referral worklist","Références à traiter"),icon:Inbox,target:"M16-S01",sources:["received"],pick:d=>toAnswer(d)},
+ {id:"toSend",label:b("Referral preparation","Préparer une référence"),icon:Send,target:"M16-S02",sources:["referrals","form-rprep"],
   pick:d=>[...forms(d["form-rprep"],["NEW","PENDING"],"f1",always),...d.referrals.filter(r=>GROUP(upper(r.status),["DRAFT","AUTHORIZED","REJECTED"])).map(r=>referral(r,upper(r.status)==="REJECTED"?b("Refused","Refusée"):upper(r.status)==="DRAFT"?b("Draft","Brouillon"):b("To send","À envoyer"),upper(r.status)==="REJECTED"?"urg":"warn",true,upper(r.status)==="REJECTED"))]},
  {id:"waiting",label:b("Acceptance","Acceptation"),icon:Hourglass,target:"M16-S03",sources:["referrals","received","form-raccept"],
-  pick:d=>[...toAnswer(d),...forms(d["form-raccept"],["PENDING"],"f0",always),...d.referrals.filter(r=>upper(r.status)==="SENT").map(r=>referral(r,overdue(r)?b("Overdue","En retard"):b("Awaiting reply","En attente de réponse"),overdue(r)?"urg":"rou",overdue(r),overdue(r)))]},
- {id:"accepted",label:b("Transition handover","Transmission du patient"),icon:UserCheck,target:"M16-S04",sources:["referrals","form-rhandover"],
+  pick:d=>[...forms(d["form-raccept"],["PENDING"],"f0",always),...d.referrals.filter(r=>upper(r.status)==="SENT").map(r=>referral(r,overdue(r)?b("Overdue","En retard"):b("Awaiting reply","En attente de réponse"),overdue(r)?"urg":"rou",overdue(r),overdue(r)))]},
+ {id:"accepted",label:b("Transition handover","Transmission au départ"),icon:UserCheck,target:"M16-S04",sources:["referrals","form-rhandover"],
   pick:d=>[...forms(d["form-rhandover"],["NEW","SENT"],"f4",always),...d.referrals.filter(r=>upper(r.status)==="ACCEPTED").map(r=>referral(r,b("Accepted","Acceptée"),"ok",true))]},
  {id:"followup",label:b("Follow-up and closure","Suivi et clôture"),icon:FolderCheck,target:"M16-S05",sources:["referrals","form-rfollow"],
   pick:d=>[...forms(d["form-rfollow"],["OPEN","ALERT"],"f0",always),...d.referrals.filter(r=>GROUP(upper(r.status),["TRANSFERRED","ATTENDED"])).map(r=>referral(r,upper(r.status)==="ATTENDED"?b("Attended","Reçu en consultation"):b("Transferred","Transféré"),"rou",true))]},
@@ -134,7 +137,19 @@ const waitingAssignment=(d:Data):Item[]=>{
  const taken=new Set(d["form-assign"].map(r=>str(r.source_case)));
  return forms(d["form-trequest"].filter(r=>!taken.has(str(r.id))),["PROGRESS"],"f2",always).map(i=>({...i,key:"assign-"+i.key,state:b("To assign","À affecter"),tone:"warn"}));
 };
-const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur des transports"),first:b("Transport dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TREQ,F_ASSIGN,F_TRIPS,F_EXC],areas:[
+/** Vehicle checks and trip costs of the fleet registers (V622), read through the operations proxy as the register pages read them. */
+const CHECKS:Source={id:"checks",url:"/api/operations/proxy/M25/transport/vehicle-checks?limit=100"};
+const COSTS:Source={id:"costs",url:"/api/operations/proxy/M25/transport/costs?limit=100"};
+/** A new check waits for its signature; a reported fault (FAULT) is the dispatcher's to fix and is urgent: the vehicle must not go out. */
+const checksArea:Area={id:"checks",label:b("Vehicle checks","Contrôles des véhicules"),icon:CircleCheck,target:"/workforce/transport/vehicle-checks",sources:["checks"],
+ pick:d=>d.checks.filter(r=>["NEW","FAULT"].includes(upper(r.status))).map((r):Item=>{const fault=upper(r.status)==="FAULT";
+  return {key:"check-"+str(r.checkId),title:str(r.registration)||short(r.checkId),ref:short(r.checkId),state:fault?b("Fault reported","Panne signalée"):b("To sign","À signer"),
+   tone:fault?"urg":"warn",needs:true,urgent:fault,at:str(r.createdAt)||null};})};
+/** A trip cost waits for the director's approval (second person); the crew and dispatcher see it as waiting, the director as work to do. */
+const costItems=(d:Data,needs:boolean):Item[]=>d.costs.filter(r=>upper(r.decision||"PENDING")==="PENDING").map(r=>({key:"cost-"+str(r.costId),title:short(r.tripId),ref:short(r.costId),
+ state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs,at:str(r.recordedAt)||null}));
+const costsArea=(needs:boolean):Area=>({id:"tripcost",label:b("Trip costs","Coûts des trajets"),icon:FolderCheck,target:"/workforce/transport/trip-costs",sources:["costs"],pick:d=>costItems(d,needs)});
+const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulateur"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TREQ,F_ASSIGN,F_TRIPS,F_EXC,CHECKS,COSTS],areas:[
  {id:"requested",label:b("Dispatch board","Tableau de régulation"),icon:Ambulance,target:"/workforce/transport/dispatch-board",sources:["trips"],
   pick:d=>tripsOf(d).filter(r=>["REQUESTED","OPEN","PENDING","SCHEDULED"].includes(upper(r.status))).map(r=>trip(r,b("To dispatch","À affecter"),"warn",true))},
  // Drawing 17 (dispatcher menu: board trequest assign trips exceptions fleet tripcost): the 2nd and 3rd tiles are Transport requests and Dispatch assignment (W4, 18 Dec).
@@ -142,10 +157,12 @@ const transport:HomeSpec={id:"M25",dw:17,role:b("Transport dispatcher","Régulat
   pick:d=>[...forms(d["form-trequest"],["NEW","PROGRESS"],"f2",s=>s==="NEW"),...tripsOf(d).filter(r=>!["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,b("Open","Ouverte"),"rou",false))]},
  {id:"assign",label:b("Dispatch assignment","Affectation"),icon:UserCheck,target:"/workforce/transport/dispatch-assignment",sources:["trips","form-trequest","form-assign"],
   pick:d=>[...waitingAssignment(d),...forms(d["form-assign"],["NEW","OK"],"f1",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))).map(r=>trip(r,b("Assigned","Affectée"),"rou",false))]},
- {id:"active",label:b("Trips and handover","Courses et remise"),icon:Send,target:"/workforce/transport/trips-and-handover",sources:["trips","form-trips"],
+ {id:"active",label:b("Trips and handover","Trajets et remise"),icon:Send,target:"/workforce/transport/trips-and-handover",sources:["trips","form-trips"],
   pick:d=>[...forms(d["form-trips"],["SENT","PROGRESS"],"f0",always),...tripsOf(d).filter(r=>["DISPATCHED","ASSIGNED","ACCEPTED","EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"].includes(upper(r.status))).map(r=>trip(r,["DISPATCHED","ASSIGNED","ACCEPTED"].includes(upper(r.status))?b("Assigned","Affectée"):b("On the road","En route"),"rou",false))]},
  {id:"history",label:b("Delays and exceptions","Retards et incidents"),icon:Clock,target:"/workforce/transport/delays-and-exceptions",sources:["trips","form-exceptions"],
   pick:d=>[...forms(d["form-exceptions"],["OPEN","ALERT"],"f0",always),...tripsOf(d).filter(r=>["COMPLETED","CLOSED","DELIVERED","CANCELLED"].includes(upper(r.status))).map(r=>trip(r,upper(r.status)==="CANCELLED"?b("Cancelled","Annulée"):b("Completed","Terminée"),upper(r.status)==="CANCELLED"?"off":"ok",false))]},
+ // Dispatcher menu of drawing 17 also lists fleet checks and trip costs: a reported fault is the dispatcher's to fix (Fault fixed).
+ checksArea,costsArea(false),
 ]};
 
 const WORKLIST:Source={id:"worklist",url:"/api/nutrition/proxy/worklist"};
@@ -212,16 +229,23 @@ const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et
  pick:d=>[...forms(d["form-appeals"],["NEW","SENT","PENDING"],"f0",s=>s!=="SENT"),...d.claims.filter(r=>upper(r.status)==="ADJUDICATED"&&Number(r.approved_minor)<Number(r.total_minor)).map(r=>ins(r,b("New","Nouveau"),"urg",true,true))]};
 /** Payers and plans: the drawing's first insurance page (menu: payers eligibility preauth tracking claims submissions appeals); a count, nothing to do. */
 const payersArea:Area={id:"payers",label:b("Payers and plans","Assureurs et régimes"),icon:Globe2,target:DESK+"payers-and-plans",sources:["payers"],
- pick:d=>d.payers.map(r=>({key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),state:b("Active","Actif"),tone:"ok" as Tone,needs:false,at:null}))};
-const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envoi et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims","form-submissions"],
+ pick:d=>d.payers.map(r=>{const on=["ACTIVE","IN_USE"].includes(upper(r.status))||r.active===true;
+  return {key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),state:on?b("Active","Actif"):b("Off","Désactivé"),tone:(on?"ok":"off") as Tone,needs:false,at:null};})};
+const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envois et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims","form-submissions"],
  pick:d=>[...forms(d["form-submissions"],["SENT","ALERT"],"f0",s=>s==="ALERT"),...d.claims.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("Waiting for the insurer","En attente de l’assureur"),"rou",false))]};
 const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Payers and plans","Assureurs et régimes"),sources:[PAYERS,COVERS,AUTHS,CLAIMS,F_ELIG,F_TRACK,F_CLAIMS,F_SUBS,F_APPEALS],
  areas:[payersArea,eligibilityArea,authArea,trackArea,claimArea,submissionArea,appealArea]};
-const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Claim preparation","Préparation des factures assurance"),sources:[CLAIMS,F_CLAIMS,F_APPEALS],areas:[claimArea,appealArea]};
+/** Payers switched off wait for the director's Reactivate (second person, drawing 17). */
+const payersOffArea:Area={id:"payers",label:b("Payers and plans","Assureurs et régimes"),icon:Globe2,target:DESK+"payers-and-plans",sources:["payers"],
+ pick:d=>d.payers.filter(r=>!(["ACTIVE","IN_USE"].includes(upper(r.status))||r.active===true)).map(r=>({key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),ref:short(r.id),
+  state:b("Off","Désactivé"),tone:"off" as Tone,needs:true,at:str(r.updated_at)||null}))};
+// Director menu of drawing 17: tripcost payers claims appeals; the trip cost approval is the director's step.
+const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Trip costs","Coûts des trajets"),sources:[COSTS,PAYERS,CLAIMS,F_CLAIMS,F_APPEALS],areas:[costsArea(true),payersOffArea,claimArea,appealArea]};
 const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Referral preparation","Préparer une référence"),sources:[REFERRALS,AUTHS,RECEIVED,F_RPREP,F_RACCEPT,F_RFOLLOW],
  areas:[authArea,area(referrals,"toSend"),area(referrals,"waiting"),area(referrals,"followup")]};
-const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TRIPS,F_EXC],
- areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history")]};
+const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_TRIPS,F_EXC,CHECKS,COSTS],
+ // Crew menu of drawing 17: board trips exceptions checks tripcost.
+ areas:[area(transport,"requested"),area(transport,"active"),area(transport,"history"),checksArea,costsArea(false)]};
 
 // Roles of drawings 18 and 19 whose job differs from their area's default home: the kitchen lead (not the dietitian), the coverage officer and the finance officer (not the programme lead).
 const kitchen:HomeSpec={id:"M26-kitchen",dw:18,role:b("Kitchen lead","Chef de cuisine"),first:b("Meal production","Production des repas"),sources:[WORKLIST],areas:[

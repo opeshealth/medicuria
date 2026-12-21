@@ -43,7 +43,7 @@ export function TheatreRegisters(){
  const why=(en:string,fr:string)=>pick(l,en,fr);
  const OPERATED=["IN_PROCEDURE","RECOVERY","COMPLETED"];
  const side=(v:string)=>v==="LEFT"?why("Left","Gauche"):v==="RIGHT"?why("Right","Droit"):v==="BILATERAL"?why("Both sides","Bilatéral"):v==="MIDLINE"?why("Midline","Ligne médiane"):"—";
- const prio=(v:string)=>v==="EMERGENCY"?why("Emergency","Urgence vitale"):v==="URGENT"?why("Urgent","Urgent"):v==="ELECTIVE"?why("Planned","Programmé"):dash(v);
+ const prio=(v:string)=>v==="EMERGENCY"?why("Emergency","Urgence"):v==="URGENT"?why("Urgent","Urgent"):v==="ELECTIVE"?why("Planned","Programmé"):dash(v);
  const opRows=()=>(operated??cases).filter(c=>OPERATED.includes(c.state)).sort((a,b)=>(a.scheduledStart??"").localeCompare(b.scheduledStart??"")).map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",ref(c.patientRef),proc(c.procedureCode),side(c.laterality),prio(c.priority),c.roomCode?room(c.roomCode):"—",stateLabel(c.state,l)]);
  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):why("Waiting for release","En attente de libération");
  const cycleRows=(cycles.data?.items??[]).map(c=>[c.code,c.sterilizerName,c.programme,showTime(c.startedAt),String(c.setIds.length),c.indicator==="PASS"?w("Pass"):c.indicator==="FAIL"?w("Fail"):"—",cycleWord(c.state)]);

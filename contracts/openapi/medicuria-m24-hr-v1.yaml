@@ -3840,6 +3840,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /runs/{id}/check:
+    post:
+      operationId: runCheck
+      summary: Run check by the accountant
+      description: 'Requires `m24:payroll_approve`. The accountant''s check of a sent run whose stamped approval_steps is 3 (setting pay_run_approval_steps):
+        status stays SUBMITTED and checkedBy is recorded. Never the preparer or the sender (reviewer_must_be_independent); the approver must then
+        be another person (approver_must_be_independent). A 3-step run cannot be approved before this check (invalid_transition, CHECK_REQUIRED).'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
   /runs/{id}/decision:
     post:
       operationId: runDecision
@@ -6749,7 +6784,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: permission_denied, grant_denied or an independence rule (*_must_be_independent)
+      description: permission_denied, grant_denied, an independence rule (*_must_be_independent) or decider_is_subject (nobody decides a pay record about themselves)
       content:
         application/json:
           schema:

@@ -22,6 +22,7 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass} from "../drawn-work/DrawnWor
 import {DueRow,Grid2,Hero,HeroLink,NotConnected,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
+import {useStaffNames} from "../signing/Signatures";
 import {WARD_ROUTES} from "./ward-routes";
 
 import {wardRoleFor,type WardRole} from "./ward-routes";
@@ -97,6 +98,26 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
+ /* The drawn Reason column: the admission reason with the responsible doctor under it, from each stay's details (GET beds stay-details, the read
+    the ward record uses). Read four at a time; a stay whose details cannot be read keeps "—". */
+ const staff=useStaffNames();
+ const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null}>>({});
+ useEffect(()=>{
+  let live=true;const ids=occupied.map(b=>b.encounterId).filter((x):x is string=>!!x);
+  void (async()=>{
+   const found:Record<string,{reason:string;doctor:string|null}>={};
+   for(let i=0;i<ids.length;i+=4){
+    await Promise.all(ids.slice(i,i+4).map(async id=>{
+     const r=await bff<{details?:{admissionReason?:string;responsibleDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
+     const d=r.ok?r.data?.details:null;
+     if(d&&typeof d.admissionReason==="string")found[id]={reason:d.admissionReason,doctor:typeof d.responsibleDoctorId==="string"?d.responsibleDoctorId:null};
+    }));
+    if(!live)return;
+   }
+   if(live)setStayWhy(found);
+  })();
+  return()=>{live=false;};
+ },[occupied]);
  const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
  const now=Date.now();
  const today=facilityDay(now,profile.timeZone);
@@ -113,11 +134,13 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
 
  const first=occupied[0];
  const m=role==="midwife",c=role==="clerk";
+ // Open goes to the patient's ward record, as drawn; the record needs the patient and the stay to read and save.
  const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
-  b.bed,<b key="n">{who(b.patientId)}</b>,"—",
+  b.bed,<b key="n">{who(b.patientId)}</b>,
+  b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}</small></>}</span>:"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
-  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={screenPath("M04-S04")+"?ward="+(wards.find(x=>x.ward===b.wardLabel)?.wardId??"")}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
+  b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={"/workforce/wards/views/record?"+new URLSearchParams({patientId:b.patientId.toLowerCase(),bed:b.bed,...(b.encounterId?{encounter:b.encounterId.toLowerCase()}:{})}).toString()}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));
  return frame(<>
   <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
    <HeroLink primary icon={m?HeartPulse:c?UserPlus:Play} label={m?w("Labour ward"):c?w("Admissions"):w("Next patient")} href={m?WARD_ROUTES.maternity+"?view=labour":c?screenPath("M04-S03"):first?screenPath("M04-S04"):screenPath("M04-S04")}/>
@@ -125,7 +148,8 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    {!c&&<HeroLink icon={m?HeartPulse:UserPlus} label={m?w("Antenatal clinic"):w("Admissions")} href={m?WARD_ROUTES.maternity+"?view=anc":screenPath("M04-S03")}/>}
   </Hero>
   <Kpis label={w("On the wards")} items={[
-   {key:"on",icon:Users,label:w("On the wards"),value:occupied.length,href:screenPath("M04-S01")},
+   // "On the wards" counts from the occupancy totals of every ward, not from the bed lists read below (those stop at 12 wards).
+   {key:"on",icon:Users,label:w("On the wards"),value:wards.reduce((n,x)=>n+x.occupied,0),href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:freeBeds,tone:"ok",href:screenPath("M04-S04")},
    {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:Array.isArray(requests)?requests.length:"—",tone:"warn",href:screenPath("M04-S03")},
    m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
@@ -149,7 +173,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
        <span key="a" className="cx-row"><PatientTaskLink screen="M04-S03" patient={x.patientId} encounter={x.encounterId} className="button-secondary b"><Play aria-hidden="true"/><span>{w("Open")}</span></PatientTaskLink>
         {x.state==="WAITING_FOR_BED"&&<PatientTaskLink screen="M04-S04" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><Bed aria-hidden="true"/><span>{w("Give a bed")}</span></PatientTaskLink>}</span>]}))}/>}
     </Card>
-   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}</Card>}
+   :<Card id="wh-pat" title={w("Patients on the ward")}>{patientRows.length===0?<Empty>{w("Nobody here.")}</Empty>:<Table caption={w("Patients on the ward")} cols={[w("Bed"),w("Patient"),w("Reason"),w("Alerts"),w("State"),""]} rows={patientRows}/>}{wards.length>12&&<p className="fnote">{pick(l,"Patients of the first 12 wards are listed; open the bed board for the others.","Les patients des 12 premiers services sont listés ; ouvrez le tableau des lits pour les autres.")}</p>}</Card>}
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>

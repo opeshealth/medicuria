@@ -167,14 +167,17 @@ public final class BloodRequestStore {
  }
 
  /** The blood bank (m15:read) sees every request of the facility; a requester without m15:read sees only their own. */
- public List<RequestView> list(OperationWorkflow.Actor a,UUID patientRef,String status,int limit){
+ public List<RequestView> list(OperationWorkflow.Actor a,UUID patientRef,String status,int limit){return list(a,patientRef,status,limit,0);}
+ /** The same list read from a later page (offset), so callers can read every request instead of the first page only. */
+ public List<RequestView> list(OperationWorkflow.Actor a,UUID patientRef,String status,int limit,int offset){
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  if(offset<0)throw new WorkflowViolation("invalid_limit");
   boolean bank=a.permissions().contains("m15:read");
   if(!bank)a.require("m15:request");
   if(status!=null&&!STATUSES.contains(status))throw new WorkflowViolation("invalid_blood_action");
   return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? "+
-   "AND (? OR requested_by=?) AND (?::uuid IS NULL OR patient_ref=?::uuid) AND (?::text IS NULL OR status=?::text) ORDER BY created_at DESC,request_id DESC LIMIT ?",
-   BloodRequestStore::row,a.cell(),a.facility(),bank,a.actor(),patientRef,patientRef,status,status,limit));
+   "AND (? OR requested_by=?) AND (?::uuid IS NULL OR patient_ref=?::uuid) AND (?::text IS NULL OR status=?::text) ORDER BY created_at DESC,request_id DESC LIMIT ? OFFSET ?",
+   BloodRequestStore::row,a.cell(),a.facility(),bank,a.actor(),patientRef,patientRef,status,status,limit,offset));
  }
 
  /** ACKNOWLEDGE or REFUSE ("Cannot supply", with a reason; blood bank, m15:reserve, never the requester) or CANCEL (the requester). Optimistic version; replay-safe per command id. */

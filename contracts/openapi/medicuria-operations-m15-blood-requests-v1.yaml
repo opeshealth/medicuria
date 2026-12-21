@@ -22,6 +22,7 @@ paths:
         - {name: patientRef, in: query, required: false, schema: {type: string, format: uuid}}
         - {name: status, in: query, required: false, schema: {type: string, enum: [REQUESTED, ACKNOWLEDGED, CROSSMATCHED, RESERVED, ISSUED, CLOSED, CANCELLED, REFUSED]}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: offset, in: query, required: false, description: 'Rows to skip, so the screen reads every page and never cuts the list silently', schema: {type: integer, minimum: 0, default: 0}}
       responses:
         '200': {description: Requests, newest first, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodRequest'}}}}}
         '400': {$ref: '#/components/responses/Error'}

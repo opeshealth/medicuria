@@ -126,14 +126,17 @@ public final class BloodDonorStore {
 
  public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit){return list(a,status,limit,false);}
  /** awaitingIntake: only collected bags that the blood bank has not received as a unit yet, oldest first (the intake page's incoming work). */
- public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit,boolean awaitingIntake){
+ public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit,boolean awaitingIntake){return list(a,status,limit,awaitingIntake,0);}
+ /** The same list read from a later page (offset), so callers can read every donor instead of the first page only. */
+ public List<DonorView> list(OperationWorkflow.Actor a,String status,int limit,boolean awaitingIntake,int offset){
   a.require("m15:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  if(offset<0)throw new WorkflowViolation("invalid_limit");
   if(status!=null&&!Set.of("REGISTERED","ELIGIBLE","COLLECTED","DEFERRED").contains(status))throw new WorkflowViolation("invalid_blood_donor");
   return scoped(a,()->corrected(a,jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_donors WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?::text)"
    +(awaitingIntake?" AND status='COLLECTED' AND NOT EXISTS(SELECT 1 FROM medicuria_operations.blood_units u WHERE u.cell_id=blood_donors.cell_id AND u.facility_id=blood_donors.facility_id"
-    +" AND (u.unit_ref=blood_donors.bag_ref OR u.origin_ref=blood_donors.bag_ref)) ORDER BY created_at,donor_id LIMIT ?"
-    :" ORDER BY created_at DESC,donor_id DESC LIMIT ?"),BloodDonorStore::row,a.cell(),a.facility(),status,status,limit)));
+    +" AND (u.unit_ref=blood_donors.bag_ref OR u.origin_ref=blood_donors.bag_ref)) ORDER BY created_at,donor_id LIMIT ? OFFSET ?"
+    :" ORDER BY created_at DESC,donor_id DESC LIMIT ? OFFSET ?"),BloodDonorStore::row,a.cell(),a.facility(),status,status,limit,offset)));
  }
 
  /** ELIGIBLE (inside the facility limits, else refused with donor_not_eligible), COLLECT (needs a bag number) or DEFER (needs a reason). */

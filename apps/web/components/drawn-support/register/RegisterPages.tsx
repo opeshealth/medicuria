@@ -85,7 +85,7 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
  const editable=connected&&(area==="blood"?!!m15.data?.canEdit:Object.values(s17.data).some(x=>x?.canEdit));
  const send=async()=>{
   if(busy||!dirty.length)return;
-  if(why.trim().length<3){setMsg(r.fillIn+r.reasonChange);return;}
+  if(why.trim().length<3){setMsg(r.sayWhy);return;}
   setBusy(true);setMsg("");
   try{
    for(const k of dirty17){
@@ -123,8 +123,8 @@ export function RegisterSettings({area,workingSettings}:{area:Area;workingSettin
       :row.type==="chips"?(st?<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} value={shown(row.k)} spellCheck={false} onChange={e=>setDraft(d=>({...d,[row.k]:e.target.value}))}/></div>:<div className="su-chips"><em>{r.valueUnread}</em></div>)
       :<div className="su-in"><input disabled={!on} aria-label={row.label[lang]} placeholder={st?undefined:r.valueUnread} value={st?shown(row.k):undefined} onChange={st?e=>setDraft(d=>({...d,[row.k]:e.target.value})):undefined} type={row.type==="number"?"number":"text"}/>{row.unit&&<b>{row.unit[lang]}</b>}</div>}</div>;})}
    </section>
-   <div className="su-bar"><span>{dirty.length?(lang==="fr"?`${dirty.length} changement(s) non envoyé(s)`:`${dirty.length} unsent change(s)`):(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
-    <input disabled={!editable} placeholder={r.reasonChange} aria-label={r.reasonChange} value={why} onChange={e=>setWhy(e.target.value)}/>
+   <div className="su-bar"><span>{dirty.length?(lang==="fr"?`${dirty.length} changement(s) non enregistré(s)`:`${dirty.length} unsaved change(s)`):(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
+    <input disabled={!editable} placeholder={r.reasonChange} aria-label={r.reasonShort} value={why} onChange={e=>setWhy(e.target.value)}/>
     <button type="button" className="button-secondary b" disabled={!editable||!dirty.length} onClick={()=>{setDraft({});setD17({});setWhy("");setMsg("");}}>{r.discard}</button>
     <button type="button" className="button-primary b" disabled={!editable||!dirty.length||busy} onClick={()=>void send()}>{r.sendApproval}</button></div>
    {msg&&<p className="note" role="status">{msg}</p>}
@@ -236,6 +236,6 @@ export function RegisterNotifications({area,workingSettings}:{area:Area;workingS
     <td data-l={r.notifWhen}>{m37When(n.at)}</td>
     <td data-l={r.notifMessage}>{n.read?n.title:<b>{n.title}</b>}{!n.read&&<> <button type="button" className="button-secondary b" onClick={()=>void inbox.ack(n.id).then(()=>inbox.reload())}>{fr?"Marquer lu":"Mark read"}</button></>}</td>
     <td data-l={r.notifPriority}><span className={cx("pill",n.urgent?"urg":n.read?"rou":"warn")}>{n.urgent?"Urgent":n.read?(fr?"Lu":"Read"):(fr?"Nouveau":"New")}</span></td></tr>)
-    :<tr><td colSpan={3}><div className="cx-empty" role="status"><CircleCheck aria-hidden="true"/><b>{inbox.phase==="loading"?r.loading:inbox.phase==="ready"?r.nothing:off}</b></div></td></tr>}</tbody></table></div>
+    :<tr><td colSpan={3}><div className="cx-empty" role="status"><CircleCheck aria-hidden="true"/><b>{inbox.phase==="loading"?r.loading:inbox.phase==="ready"?r.noNotice:off}</b></div></td></tr>}</tbody></table></div>
  </div></Wrap>;
 }

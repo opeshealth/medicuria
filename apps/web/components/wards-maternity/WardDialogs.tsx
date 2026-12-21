@@ -46,8 +46,8 @@ export function pickTest(versions:{testCode:string;display?:string;status?:strin
 }
 
 export const WARD_DIALOGS={
- handover:{title:["Ward handover","Transmission du service"],ok:["Save","Enregistrer"],icon:Plus,button:["Write handover","Écrire la transmission"],primary:true,
-  fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"text",label:["Risks, pending work and changes","Risques, travail en attente et changements"],type:"textarea",required:true}],
+ handover:{title:["Ward handover","Relève"],ok:["Save","Enregistrer"],icon:Plus,button:["Write handover","Rédiger"],primary:true,
+  fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"text",label:["Risks, pending work and changes","Risques et travail restant"],type:"textarea",required:true}],
   why:["no service stores ward handovers yet.","aucun service n’enregistre encore les transmissions."],
   // V515 handover note to the ward's nurses (POST nursing/handover-notes, nursing_handover:submit or nursing_handover_note:write on the server).
   save:async(v,commandId,l)=>{
@@ -58,7 +58,7 @@ export const WARD_DIALOGS={
    if(r.ok&&typeof window!=="undefined")window.dispatchEvent(new Event(HANDOVER_CHANGED));
    return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not leave ward handovers.","Votre rôle ne peut pas laisser de transmissions."]):tr(l,["The handover was not saved; try again.","La transmission n’a pas été enregistrée ; réessayez."]);
   }},
- stock:{title:["New stock request","Nouvelle demande de stock"],ok:["Send","Envoyer"],icon:Plus,button:["New request","Nouvelle demande"],primary:true,
+ stock:{title:["New stock request","Nouvelle demande"],ok:["Send","Envoyer"],icon:Plus,button:["New request","Nouvelle demande"],primary:true,
   fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"item",label:["Item","Article"],required:true},{name:"qty",label:["Quantity","Quantité"],type:"number",required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
   why:["ward stock requests are not yet sent to the stock office service from this page.","les demandes de stock du service ne sont pas encore envoyées au magasin depuis cette page."],
   // M22 department request (m22:request and unit membership checked by the server): the ward's request unit, the stock list item named, submitted at once.
@@ -77,7 +77,7 @@ export const WARD_DIALOGS={
     return null;
    }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
   }},
- action:{title:["Action taken","Action menée"],ok:["Save","Enregistrer"],icon:Check,button:["Record action","Noter l’action"],
+ action:{title:["Action taken","Action faite"],ok:["Save","Enregistrer"],icon:Check,button:["Record action","Noter l’action"],
   fields:[{name:"done",label:["What was done","Ce qui a été fait"],type:"textarea",required:true}],
   why:["no inpatient-stay service stores ward actions yet.","aucun service de séjour n’enregistre encore les actions du service."],
   // A note on a nursing task (POST nursing/tasks/{id}/comments) when the page names one; otherwise a V515 handover note to the ward's nurses naming the patient.
@@ -89,7 +89,7 @@ export const WARD_DIALOGS={
     return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
    }
    const who=(ctx?.patient??"").trim();
-   const body=(tr(l,["Action taken","Action menée"])+(who?" — "+who:"")+": "+oneLine(done));
+   const body=(tr(l,["Action taken","Action faite"])+(who?" — "+who:"")+": "+oneLine(done));
    if(body.length>1000)return tr(l,["Too long: 1000 characters at most.","Trop long : 1000 caractères au plus."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body});
    return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
@@ -124,11 +124,11 @@ export const WARD_DIALOGS={
  send:{title:["Send","Envoyer"],ok:["Send","Envoyer"],icon:Send,button:["Send","Envoyer"],
   fields:[{name:"checked",label:["I have checked this","J’ai vérifié"],type:"checkbox"}],
   why:["no ward order service exists yet.","aucun service de demandes du service n’existe encore."]},
- attach:{title:["Attach a file","Joindre un fichier"],ok:["Attach","Joindre"],icon:Paperclip,button:["Attach","Joindre"],
+ attach:{title:["Attach a file","Joindre"],ok:["Attach","Joindre"],icon:Paperclip,button:["Attach","Joindre"],
   fields:[{name:"file",label:["File","Fichier"],type:"file",required:true}],
   why:["no ward order service stores files yet.","aucun service de demandes du service ne stocke encore de fichiers."]},
- admission:{title:["Request an admission","Demander une admission"],ok:["Send request","Envoyer la demande"],icon:UserPlus,button:["Request an admission","Demander une admission"],
-  fields:[{name:"name",label:["Patient name","Nom du patient"],required:true},{name:"record",label:["Record number","Numéro de dossier"],required:true},
+ admission:{title:["Request an admission","Demander une admission"],ok:["Send request","Envoyer"],icon:UserPlus,button:["Request an admission","Demander une admission"],
+  fields:[{name:"name",label:["Patient name","Nom"],required:true},{name:"record",label:["Record number","Dossier"],required:true},
    {name:"sex",label:["Sex","Sexe"],type:"select",required:true,options:[["male",["Male","Masculin"]],["female",["Female","Féminin"]]]},
    {name:"age",label:["Age","Âge"],type:"number",required:true},{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},
    {name:"doctor",label:["Doctor","Médecin"],required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
@@ -169,8 +169,8 @@ export const WARD_DIALOGS={
   }},
  rule:{title:["Propose a rule","Proposer une règle"],ok:["Send for approval","Envoyer pour approbation"],icon:ClipboardPlus,button:["Propose a rule","Proposer une règle"],
   fields:[{name:"code",label:["Category code","Code de catégorie"],required:true},{name:"minutes",label:["Minutes before overdue","Minutes avant retard"],type:"number",required:true},
-   {name:"critical",label:["Critical task (escalates)","Tâche critique (alerte)"],type:"checkbox"},{name:"escalate",label:["Minutes overdue before escalation","Minutes de retard avant alerte"],type:"number"},
-   {name:"second",label:["A second nurse must verify","Un second infirmier vérifie"],type:"checkbox"},{name:"policy",label:["Hospital policy document","Document de politique de l’hôpital"],required:true}],
+   {name:"critical",label:["Critical task (escalates)","Tâche critique (escalade)"],type:"checkbox"},{name:"escalate",label:["Minutes overdue before escalation","Minutes avant escalade"],type:"number"},
+   {name:"second",label:["A second nurse must verify","Vérification par un second infirmier"],type:"checkbox"},{name:"policy",label:["Hospital policy document","Document de politique"],required:true}],
   why:["ward task rules are not yet stored in the facility settings service.","les règles de tâches ne sont pas encore enregistrées dans le service des paramètres."],
   // V661: proposed here, applied only once a different person approves it (Ward settings › Task rules).
   save:async(v,commandId,l)=>{

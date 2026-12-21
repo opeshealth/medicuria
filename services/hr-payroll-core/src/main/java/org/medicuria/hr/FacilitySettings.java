@@ -24,6 +24,11 @@ public class FacilitySettings {
   SettingSpec.number("payroll_cutoff_day","Last day of the month on which changes are taken into that month's pay","Dernier jour du mois où les changements entrent dans la paie du mois",20,1,31),
   // Look-ahead of the HR home's "expiring soon" card: contracts ending and licences expiring within this many days. 90 days is usual HR notice practice.
   SettingSpec.number("hr_expiry_warning_days","Days ahead the HR home warns of contracts ending and licences expiring","Nombre de jours d’avance pour signaler les contrats et autorisations qui arrivent à échéance",90,1,3650),
+  // Drawing 9 Leave settings (Entitlement and notice; Cover on duty). Defaults follow the drawing and Cameroon practice:
+  // 18 working days earned a year (1.5 a month, Labour Code art. 89), 15 days' notice before planned leave, at least 1 person on duty per shift.
+  SettingSpec.number("leave_days_earned_per_year","Days earned a year","Jours acquis par an",18,0,60),
+  SettingSpec.number("leave_notice_days","Notice before leave (days)","Préavis (jours)",15,0,180),
+  SettingSpec.number("leave_min_on_duty_per_shift","Minimum on duty per shift (the roster warns below this)","Effectif minimum par poste (le planning alerte en dessous)",1,0,500),
   SettingSpec.number("thirteenth_month_enabled","Pay a 13th month (1 = yes, 0 = no)","Verser un 13e mois (1 = oui, 0 = non)",0,0,1),
   // Payroll registers (V525-V529): advances and court deductions, part-month pay, final settlement. Cameroon-standard defaults; each hospital sets its own.
   SettingSpec.number("advance_max_months","Longest repayment of an advance or deduction, in months","Durée maximale de remboursement d’une avance ou retenue, en mois",12,1,120),

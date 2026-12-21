@@ -177,7 +177,8 @@ export function liveAct(reg:string,en:string,status?:string):LiveAct|null{
  if(reg==="advances"){
   if(en==="Approve")return decide("decision",true);
   if(en==="Refuse")return decide("decision",false,["Why it is refused","Motif du refus"]);
-  if(en==="Stop")return {path:"stop",note:["Why it is stopped","Motif de l’arrêt"],body:(v,n)=>({expectedVersion:v,reason:n})};
+  // Drawn words are "Stop deduction"; the server step (POST advances/{id}/stop) needs a written reason and is audited.
+  if(en==="Stop deduction"||en==="Stop")return {path:"stop",note:["Why it is stopped","Motif de l’arrêt"],body:(v,n)=>({expectedVersion:v,reason:n})};
  }
  if(reg==="part-month"&&en==="Send back")return decide("check",false,["What must be corrected","Ce qui doit être corrigé"]);
  if(reg==="settlement"){

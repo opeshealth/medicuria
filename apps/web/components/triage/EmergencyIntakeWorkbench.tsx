@@ -14,6 +14,7 @@ import {useConfirmDialog} from "../dashboards/kit";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {knownHits,knownEmergencyBody} from "../../lib/triage/emergency-known.mjs";
+import {useEdSettings} from "../dashboards/triage/emergency/ed-events";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
 const ARRIVAL=["WALK_IN","AMBULANCE","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -69,10 +70,22 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  useFacilityProfile();
  const {ask,dialog}=useConfirmDialog(lang);
+ // E28/E29: the emergency settings (V711, changed on Emergency settings) choose which arrival modes the drawn form offers and
+ // which common concerns it suggests. Only the codes the intake service accepts (ARRIVAL, its closed set) are offered; when the
+ // settings cannot be read, or list none of those codes, the drawn order is kept so registration is never blocked.
+ const edSet=useEdSettings(embedded);
+ const setting=edSet.value&&typeof edSet.value==="object"?edSet.value:null;
+ const allowedModes=(setting?.arrivalModes??[]).filter((m):m is Arrival=>(ARRIVAL as readonly string[]).includes(m));
+ const modeOptions:readonly Arrival[]=allowedModes.length?allowedModes:DRAWN_ORDER;
+ const concernOptions:readonly string[]=setting&&setting.commonConcerns.length?setting.commonConcerns:CONCERN_PRESETS[lang];
  const [f,setF]=useState(emptyArrival);
  const [pending,setPending]=useState<{body:string;csrf:string}|null>(null);
  const sending=useRef(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice|null>(null),[done,setDone]=useState<Done|null>(null);
+ // Keep the chosen mode valid when the settings arrive without the default one.
+ useEffect(()=>{if(embedded&&!modeOptions.includes(f.arrival)&&!done)setF(x=>({...x,arrival:modeOptions[0]}));
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[modeOptions.join("|")]);
  const [touched,setTouched]=useState(false);
  // Drawn "Known patient": the name typed is searched in the registry (the doctor screens' search); choosing a hit records the arrival of that
  // patient through the existing routine intake (patient-scoped access evidence), not a new provisional record.
@@ -215,13 +228,13 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    <fieldset disabled={locked} className={styles.fieldsetReset}>
     <label><span>{t.dKnown}</span><select name="known" value={f.known} onChange={e=>set("known")(e.target.value)}><option value="">—</option>{hits.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></label>
     <label><span>{t.dArrival} *</span><select name="arrival" required value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>
-     {DRAWN_ORDER.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
+     {modeOptions.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
     <label htmlFor="ei-name"><span>{t.dName}</span><input id="ei-name" name="name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
     <label><span>{t.dSex}</span><select name="sex" value={f.sex} onChange={e=>set("sex")(e.target.value as ""|"male"|"female")}><option value="">—</option><option value="male">{t.male}</option><option value="female">{t.female}</option></select></label>
     <label htmlFor="ei-age"><span>{t.dAge}</span><input id="ei-age" name="age" type="number" min={0} max={130} step={1} inputMode="numeric" value={f.age} autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined}
      onChange={e=>{const v=e.target.value;if(!locked)setF(s=>({...s,age:v,birth:v.trim()?"ESTIMATED_AGE":"UNKNOWN"}));}}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label>
     <label htmlFor="ei-concern-in"><span>{t.dConcern}</span><input id="ei-concern-in" name="concern" list="ei-cl" maxLength={500} value={concern} autoComplete="off" onChange={e=>{setConcern(e.target.value);setConcernState("");}}/>
-     <datalist id="ei-cl">{CONCERN_PRESETS[lang].map(x=><option key={x} value={x}/>)}</datalist></label>
+     <datalist id="ei-cl">{concernOptions.map(x=><option key={x} value={x}/>)}</datalist></label>
     <label><span>{t.dKin}</span><input name="kin" type="text" maxLength={200} autoComplete="off" value={f.kin} onChange={e=>set("kin")(e.target.value)}/></label>
    </fieldset>
    <button className="button-primary b" type="submit" disabled={busy}><Check aria-hidden="true"/><span>{busy?t.sending:pending?t.retry:t.dSubmit}</span></button>
@@ -257,7 +270,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
     <div><dt>{t.sumAt}</dt><dd>{showTime(done.at)}</dd></div>
    </dl>
    <div className={styles.presets} role="group" aria-label={t.concernQuick}>
-    {CONCERN_PRESETS[lang].map(preset=><button key={preset} type="button" className={styles.presetChip} disabled={concernState==="busy"||concernState==="ok"} onClick={()=>appendConcern(preset)}><Plus aria-hidden="true"/>{preset}</button>)}
+    {concernOptions.map(preset=><button key={preset} type="button" className={styles.presetChip} disabled={concernState==="busy"||concernState==="ok"} onClick={()=>appendConcern(preset)}><Plus aria-hidden="true"/>{preset}</button>)}
    </div>
    <label className={styles.field} htmlFor="ei-concern">{t.concern} <span className={styles.hint}>{t.concernHint}</span>
     <textarea id="ei-concern" rows={2} maxLength={500} value={concern} disabled={concernState==="busy"||concernState==="ok"} onChange={e=>{setConcern(e.target.value);setConcernState("");}}/></label>

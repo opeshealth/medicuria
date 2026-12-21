@@ -514,6 +514,8 @@ public class TimeService {
   a.require(Perm.ROSTER_READ);
   return db.scoped(a,()->{
    Map<String,Object> r=new LinkedHashMap<>(roster(id));
+   // Tells the screen that the reader made this roster, so Approve and publish can show why it is refused (the review itself still refuses it).
+   r.put("createdByMe",a.id().equals(r.get("createdBy")));
    r.put("shifts",db.rows("SELECT s.id,s.template_id,t.code AS template_code,s.staff_id,st.staff_number,st.family_name,s.starts_at,s.ends_at,s.overtime,s.overtime_authorized_by "+
     "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.shift_templates t ON t.id=s.template_id LEFT JOIN medicuria_hr.staff st ON st.id=s.staff_id WHERE s.roster_id=? ORDER BY s.starts_at,st.family_name NULLS LAST",id));
    return r;

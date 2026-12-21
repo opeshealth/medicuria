@@ -3,10 +3,10 @@ import type {Lang} from "../support-text";
 
 export const R={
  en:{
-  all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
+  sayWhy:"Say why, in a few words.",noNotice:"No notice yet.",all:"All",search:"Search this list",searchAria:"Search",sort:"Sort",asListed:"As listed",byName:"By name",export:"Export",printList:"Print list",nothing:"Nothing here.",
   state:"State",open:"Open",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",correct:"Correct details",correctWhy:"Reason for the correction",
   print:"Print",attach:"Attach",attachFile:"Attach a file",file:"File",chooseFile:"Choose a file.",reasonNote:"Reason or note",checked:"I have checked this",
-  second:"A different person from the one who did the last step must do this. The service refuses the same person.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
+  second:"Another person must do this.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
   zero:"Zero or more.",none:"Nothing recorded.",noFile:"No file.",by:"By",when:"When",what:"What",
   loading:"Reading the list…",unreadable:"This list could not be read, so it is not shown as empty.",login:"Sign in again to continue.",denied:"Your job does not include this list.",
   off:"This area is not switched on for this hospital.",retry:"Try again",offline:"You are offline. Nothing was saved.",
@@ -21,7 +21,7 @@ export const R={
   welcome:"Welcome back,",
   reports:"Reports",reportsSub:"Each register by state, with a printed copy.",settings:"Settings",settingsSub:"Chosen at installation; a change needs a second person.",
   help:"Help",helpSub:"How this workspace works.",commonTasks:"Common tasks",
-  notifications:"Notifications",notificationsSub:"Messages for your work.",notifWhen:"When",notifMessage:"Message",notifPriority:"Priority",markAllRead:"Mark all read",notifOff:"No notification service is connected to this workspace yet, so no message can be listed or marked read.",
+  notifications:"Notifications",notificationsSub:"Urgent ones cannot be turned off.",notifWhen:"When",notifMessage:"Message",notifPriority:"Priority",markAllRead:"Mark all read",notifOff:"No notification service is connected to this workspace yet, so no message can be listed or marked read.",
   settingsRead:"You can read these settings. Your job cannot change them.",discard:"Discard",sendApproval:"Send for approval",
   settingsOff:"The values below are not connected: this page shows the drawn settings only. Change the working settings on the existing settings screen.",
   settingsOpen:"Open the working settings",alwaysOn:"Always on",reasonChange:"Reason for the change",valueUnread:"Not read",
@@ -39,10 +39,10 @@ export const R={
   mandatory:"Required",
  },
  fr:{
-  all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
+  sayWhy:"Dites pourquoi, en quelques mots.",noNotice:"Aucun avis pour le moment.",all:"Tous",search:"Chercher",searchAria:"Chercher",sort:"Trier",asListed:"Ordre initial",byName:"Par nom",export:"Exporter",printList:"Imprimer la liste",nothing:"Rien ici.",
   state:"État",open:"Ouvrir",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",correct:"Corriger",correctWhy:"Motif de la correction",
   print:"Imprimer",attach:"Joindre",attachFile:"Joindre un fichier",file:"Fichier",chooseFile:"Choisissez un fichier.",reasonNote:"Motif ou note",checked:"J’ai vérifié",
-  second:"Une autre personne que celle de l’étape précédente doit le faire. Le service refuse la même personne.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",
+  second:"Une autre personne doit le faire.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",
   zero:"Zéro ou plus.",none:"Rien d’enregistré.",noFile:"Aucun fichier.",by:"Par",when:"Quand",what:"Quoi",
   loading:"Lecture de la liste…",unreadable:"Cette liste n’a pas pu être lue ; elle n’est donc pas présentée comme vide.",login:"Reconnectez-vous pour continuer.",denied:"Votre fonction ne donne pas accès à cette liste.",
   off:"Cette rubrique n’est pas activée pour cet hôpital.",retry:"Réessayer",offline:"Vous êtes hors connexion. Rien n’a été enregistré.",
@@ -57,7 +57,7 @@ export const R={
   welcome:"Bon retour,",
   reports:"Rapports",reportsSub:"Chaque registre par état, imprimable.",settings:"Paramètres",settingsSub:"Choisis à l’installation ; un changement exige une seconde personne.",
   help:"Aide",helpSub:"Fonctionnement.",commonTasks:"Tâches courantes",
-  notifications:"Notifications",notificationsSub:"Messages pour votre travail.",notifWhen:"Quand",notifMessage:"Message",notifPriority:"Priorité",markAllRead:"Tout marquer comme lu",notifOff:"Aucun service de notification n’est encore connecté à cet espace : aucun message ne peut être listé ni marqué comme lu.",
+  notifications:"Notifications",notificationsSub:"Les urgentes ne peuvent pas être désactivées.",notifWhen:"Quand",notifMessage:"Message",notifPriority:"Priorité",markAllRead:"Tout marquer lu",notifOff:"Aucun service de notification n’est encore connecté à cet espace : aucun message ne peut être listé ni marqué comme lu.",
   settingsRead:"Lecture seule : votre poste ne permet pas de les modifier.",discard:"Annuler",sendApproval:"Envoyer pour approbation",
   settingsOff:"Les valeurs ci-dessous ne sont pas connectées : cette page montre seulement les paramètres dessinés. Modifiez les paramètres réels sur l’écran de paramètres existant.",
   settingsOpen:"Ouvrir les paramètres réels",alwaysOn:"Toujours actif",reasonChange:"Motif du changement",valueUnread:"Non lu",

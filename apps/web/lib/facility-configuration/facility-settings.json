@@ -6018,6 +6018,46 @@
   }
  },
  {
+  "key": "m12.acquisition.machineRequired",
+  "labelEn": "The machine used must be named when a scan is recorded",
+  "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+  "default": true,
+  "basis": "Approved drawing 8-imaging.html, Record scan: \"Machine used\" is marked required; dose and quality records need the machine.",
+  "module": "M12",
+  "type": "boolean",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/settings",
+  "writeApi": "POST /api/v1/imaging/settings",
+  "screenId": "M12-S05",
+  "permission": "imaging:settings-admin",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "read": "/api/imaging/proxy/settings"
+  }
+ },
+ {
+  "key": "m12.display.dateLocale",
+  "labelEn": "Date format of imaging screens (empty follows the user's language)",
+  "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
+  "default": "",
+  "basis": "Industry default: dates follow the user's language (fr-FR for French, en-GB for English); a hospital may fix one locale.",
+  "module": "M12",
+  "type": "string",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/settings",
+  "writeApi": "POST /api/v1/imaging/settings",
+  "screenId": "M12-S05",
+  "permission": "imaging:settings-admin",
+  "effect": "immediate",
+  "state": "working",
+  "web": {
+   "read": "/api/imaging/proxy/settings"
+  }
+ },
+ {
   "key": "m12.pacs.viewerUrl",
   "module": "M12",
   "labelEn": "Viewer address",
@@ -10593,6 +10633,75 @@
   }
  },
  {
+  "key": "leave_days_earned_per_year",
+  "module": "M24",
+  "labelEn": "Days earned a year",
+  "labelFr": "Jours acquis par an",
+  "type": "INTEGER",
+  "default": 18,
+  "min": 0,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Drawing 9 Leave settings 'Days earned a year'. 18 working days (1.5 a month) is the Cameroon Labour Code minimum; each hospital or agreement may grant more.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "leave_notice_days",
+  "module": "M24",
+  "labelEn": "Notice before leave (days)",
+  "labelFr": "Préavis (jours)",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 0,
+  "max": 180,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Drawing 9 Leave settings 'Notice before leave'. Fifteen days is common hospital practice for planned leave so the roster can be covered.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "leave_min_on_duty_per_shift",
+  "module": "M24",
+  "labelEn": "Minimum on duty per shift (the roster warns below this)",
+  "labelFr": "Effectif minimum par poste (le planning alerte en dessous)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 500,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Drawing 9 Leave settings 'Cover on duty'. At least one person per shift; department-level minimums remain in the coverage requirements register.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
   "key": "hr_occupational_health_visible_to_hr",
   "module": "M24",
   "labelEn": "HR staff readers also see confidential staff files and occupational-health details (1 = yes, 0 = no); every read is audited",
@@ -11428,6 +11537,52 @@
   "effect": "immediate",
   "clinical": false,
   "basis": "The drawn grade grid has steps 0 to 12, a common public-sector pattern; stamped on each grade (V522).",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "advance_max_months",
+  "module": "M24",
+  "labelEn": "Longest repayment of an advance or deduction, in months",
+  "labelFr": "Durée maximale de remboursement d’une avance ou retenue, en mois",
+  "type": "INTEGER",
+  "default": 12,
+  "min": 1,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Read by hr-payroll-core FacilitySettings/PayRegisterService and stamped on each advance (V525 max_months, CHECK advance_within_months); a year is the usual Cameroon practice.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "advance_max_percent_of_base",
+  "module": "M24",
+  "labelEn": "Most that may be taken each month for an advance or deduction, as a percentage of the monthly base salary",
+  "labelFr": "Retenue mensuelle maximale pour une avance ou saisie, en pourcentage du salaire de base",
+  "type": "INTEGER",
+  "default": 33,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "Drawing 11-payroll.html refuses a monthly deduction over one third of pay (\"Over one third of gross pay.\"); 33 % is that limit. Read by PayRegisterService and stamped on each advance (V525 max_percent, CHECK advance_within_percent), so PostgreSQL enforces the value in force.",
   "state": "working",
   "web": {
    "read": "/api/hr/proxy/facility-settings"

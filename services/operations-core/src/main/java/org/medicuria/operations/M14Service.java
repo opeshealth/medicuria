@@ -460,8 +460,12 @@ public final class M14Service {
  // ---------- anaesthesia (S04) ----------
  public Map<String,Object> recordAnaesthesia(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:anaesthesia");
-  String kind=oneOf(b.get("entryKind"),Set.of("ASSESSMENT","RECORD"),"invalid_entry_kind"),field=code(b.get("fieldCode"),"invalid_field");
+  // NOTE (a note with its reason) and SIGNATURE (signing the chart, once per case) are drawn chart actions; they carry fixed
+  // field codes, and the database guard (V1307) enforces the same rule, including the single signature.
+  String kind=oneOf(b.get("entryKind"),Set.of("ASSESSMENT","RECORD","NOTE","SIGNATURE"),"invalid_entry_kind");
+  String field=kind.equals("NOTE")?"NOTE":kind.equals("SIGNATURE")?"CHART":code(b.get("fieldCode"),"invalid_field");
   String value=text(b.get("value"),"invalid_value",500,true);Instant at=instant(b.get("observedAt"),"invalid_time");
+  if(kind.equals("SIGNATURE")&&b.get("correctsEntryId")!=null)throw new WorkflowViolation("invalid_correction");
   UUID corrects=b.get("correctsEntryId")==null?null:uuid(b.get("correctsEntryId"),"invalid_correction");
   Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("kind",kind);req.put("field",field);req.put("value",value);req.put("at",at.toString());req.put("corr",corrects==null?"":corrects.toString());
   UUID id=UUID.randomUUID();

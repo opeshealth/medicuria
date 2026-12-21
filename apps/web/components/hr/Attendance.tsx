@@ -142,6 +142,8 @@ function Inner(){
 
   <TabPanel idPrefix="at" tabKey="leave" active={tab==="leave"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.tab.leave")}>
+    {/* A fixed rule, never a setting (AGENTS 5): the leave service refuses a decision by the person the leave is for. */}
+    <p role="note"><strong>{t("lv.selfRule")}</strong></p>
     <TabList idPrefix="lv-status" label={t("common.status")} active={lstatus} onChange={x=>{setLstatus(x);setLpage(0);}}
      tabs={[{key:"",label:t("common.any")},...LEAVE_STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"leave",x),count:leaveCounts[x]}))]}/>
     <div aria-busy={leaves.phase==="loading"}>

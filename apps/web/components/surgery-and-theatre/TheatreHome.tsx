@@ -23,7 +23,7 @@ import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
 import {useCssdHome} from "./TheatreCssd";
 import {dash,screenForState,useTheatreCases,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
 
-const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmier de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmier de salle de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Cadre de service"]};
+const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
 const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
 
 export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){

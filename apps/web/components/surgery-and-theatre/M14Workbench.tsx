@@ -50,8 +50,8 @@ const WORDS={
   idLoading:"Loading patient details…",configure:"Theatre configuration",recordPhase:"Record the answered items",waitingTitle:"Emergency exceptions waiting for a second person",notYet:"Not checked yet",pickOne:"Answer at least one item.",naNote:"Add a note for every item marked not applicable.",born:"Born",ageRecorded:"Recorded age",years:"yrs",record:"Record",external:"External reference",
   tabReadiness:"Readiness",tabAnaesthesia:"Anaesthesia",tabOperation:"Operation record",tabRecovery:"Recovery",caseTabs:"Case steps",
   back:"Back to the list",ownerHere:"This step is recorded on its own screen:",openThere:"Open it",readingCase:"Reading the case…",allergy:"Allergy",
-  notConnected:"Not connected: ",setsWhy:"no sterile-set service exists yet, so a set cannot be reserved or traced here.",incidentWhy:"no theatre incident service exists yet.",
-  docsWhy:"no document service for this paper exists yet.",implantsWhy:"implants have no register yet; only specimens, counts and team are recorded.",
+  notConnected:"Not connected: ",
+  docsWhy:"no document service for this paper exists yet.",
   noConsent:"No consent proof on file.",teamNote:"The team is named on the operation record.",docPreview:"Print preview",none:"—"},
  fr:{signIn:"Connectez-vous pour continuer.",signInLink:"Se connecter",denied:"Vous n’avez pas accès à cet écran. Adressez-vous à votre administrateur.",
   unavailable:"La liste du bloc opératoire n’a pas pu être chargée. Rien n’a été modifié.",notAllowed:"Vous n’êtes pas autorisé à effectuer cette étape.",
@@ -62,8 +62,8 @@ const WORDS={
   idLoading:"Chargement des coordonnées du patient…",configure:"Configuration du bloc opératoire",recordPhase:"Enregistrer les éléments renseignés",waitingTitle:"Exceptions d’urgence en attente d’une seconde personne",notYet:"Pas encore vérifié",pickOne:"Renseignez au moins un élément.",naNote:"Ajoutez une note pour chaque élément non applicable.",born:"Né(e) le",ageRecorded:"Âge enregistré",years:"ans",record:"Dossier",external:"Référence externe",
   tabReadiness:"Préparation",tabAnaesthesia:"Anesthésie",tabOperation:"Compte rendu opératoire",tabRecovery:"Réveil",caseTabs:"Étapes du dossier",
   back:"Retour à la liste",ownerHere:"Cette étape s’enregistre sur son propre écran :",openThere:"L’ouvrir",readingCase:"Lecture du dossier…",allergy:"Allergie",
-  notConnected:"Non connecté : ",setsWhy:"aucun service de boîtes stériles n’existe encore : une boîte ne peut pas être réservée ni tracée ici.",incidentWhy:"aucun service d’incidents du bloc n’existe encore.",
-  docsWhy:"aucun service de documents n’existe encore pour ce papier.",implantsWhy:"les implants n’ont pas encore de registre ; seuls prélèvements, comptes et équipe sont enregistrés.",
+  notConnected:"Non connecté : ",
+  docsWhy:"aucun service de documents n’existe encore pour ce papier.",
   noConsent:"Aucune preuve de consentement au dossier.",teamNote:"L’équipe est nommée dans le compte rendu opératoire.",docPreview:"Aperçu avant impression",none:"—"},
 } as const;
 /** The case opened on one theatre screen stays open on the next one. Kept in memory only; a ?case= address opens it directly. */
@@ -140,7 +140,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // The request a booking answers; once the case exists the request is ended with it, so it leaves the waiting list.
  const [fromRequest,setFromRequest]=useState<{id:string}|null>(null);
  const [closing,setClosing]=useState<string>("");
- const [ncForm,setNcForm]=useState<""|"set"|"incident"|"implant"|"chart">("");
+ const [ncForm,setNcForm]=useState<""|"chart">("");
  const [sheetOpen,setSheetOpen]=useState("");
 
  const fail=useCallback((e:unknown)=>{
@@ -274,13 +274,11 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const section=(title:string,children:ReactNode,id?:string)=><Card id={id??"m14-"+title.replace(/\W+/g,"-")} title={title}>{children}</Card>;
  const tbl=(caption:string,head:string[],rows:ReactNode[][],empty:string)=>rows.length===0?<Empty>{empty}</Empty>:<DTable caption={caption} cols={head} rows={rows.map((r,i)=>({key:String(i),cells:r}))}/>;
  const nc=(why:string)=><Line>{x.notConnected+why}</Line>;
- const ncButtons=(kind:"set"|"incident"|"implant"|"chart",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
+ // Only the timed anaesthesia chart is still without a service; sterile sets, incidents and implants are wired on their own cards.
+ const ncButtons=(kind:"chart",text:string,icon:ReactNode)=><div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>setNcForm(kind)}>{icon}<span>{text}</span></button></div>;
  const ncDialog=ncForm&&(()=>{
-  const fs:FieldSpec[]=ncForm==="set"?[{name:"set",label:w("Set"),type:"select",required:true,options:[]}]
-   :ncForm==="chart"?[{name:"record",label:w("Patient record"),required:true},{name:"times",label:w("Times, separated by commas"),required:true}]
-   :ncForm==="implant"?[{name:"implant",label:w("Implant"),required:true},{name:"lot",label:w("Lot or serial number"),required:true}]
-   :[{name:"kind",label:w("Kind"),type:"select",required:true,options:["Wrong count","Equipment failure","Burn or pressure injury","Medicine error","Wrong site near miss","Other"].map(k=>[k,w(k)] as [string,string])},{name:"what",label:w("What happened and what was done"),type:"textarea",required:true}];
-  return <FormDialog title={ncForm==="set"?w("Reserve a sterile set"):ncForm==="chart"?w("New chart"):ncForm==="implant"?w("Implant"):w("Report an incident")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={ncForm==="set"?x.setsWhy:ncForm==="chart"?(l==="fr"?"aucun service ne prépare encore une feuille d’anesthésie à heures fixes ; les mesures s’ajoutent une à une dans l’anesthésie.":"no service prepares a timed anaesthesia chart yet; readings are added one by one under Anaesthesia."):ncForm==="implant"?x.implantsWhy:x.incidentWhy} onClose={()=>setNcForm("")}/>;
+  const fs:FieldSpec[]=[{name:"record",label:w("Patient record"),required:true},{name:"times",label:w("Times, separated by commas"),required:true}];
+  return <FormDialog title={w("New chart")} ok={w("Save")} fields={fs} lang={l} close={w("Close")} notConnected={(l==="fr"?"aucun service ne prépare encore une feuille d’anesthésie à heures fixes ; les mesures s’ajoutent une à une dans l’anesthésie.":"no service prepares a timed anaesthesia chart yet; readings are added one by one under Anaesthesia.")} onClose={()=>setNcForm("")}/>;
  })();
  const pill=(st:unknown)=><Pill tone={st==="PRE_OP_VERIFIED"?"done":st==="IN_PROCEDURE"?"info":st==="COMPLETED"?"done":st==="CANCELLED"?"idle":"waiting"}>{state(st)}</Pill>;
 
@@ -612,7 +610,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {screen==="M14-S04"&&<>
     {worklist(["BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
     {caseDialog(caseRow&&details&&{anaes:<>
-     {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
+     {section(w("Anaesthesia record"),tbl(t.anaesthesia,[t.entryKind,t.field,t.value,t.observedAt,t.by,t.correctionOf],details.anaesthesia.map(a=>[a.entryKind==="NOTE"?(locale==="fr"?"Note":"Note"):a.entryKind==="SIGNATURE"?(locale==="fr"?"Signature":"Signature"):state(a.entryKind),a.entryKind==="NOTE"||a.entryKind==="SIGNATURE"?"—":label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId),a.correctsEntryId?(()=>{const o=details.anaesthesia.find(x2=>x2.entryId===a.correctsEntryId);return o?label("MONITORING_FIELD",o.fieldCode)+" · "+when(o.observedAt):"—";})():"—"]),w("No entry yet.")))}
      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
        const fl=label("MONITORING_FIELD",String(f.get("field")||""));
@@ -626,7 +624,26 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        {F(t.value+" *",<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
        <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
        {F(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,true)}</>)}
-      {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>})}</>}
+      {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form>
+     {/* Drawing 13, anaesthesia chart: "Add a note" (with its reason) and "Sign the chart" (once, with a confirmation).
+         Both are append-only entries on the same endpoint (V1307); the server and the database refuse a second signature. */}
+     {(()=>{const signed=details.anaesthesia.find(a=>a.entryKind==="SIGNATURE");return <>
+      <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+        const note=String(f.get("note")||"").trim(),why=String(f.get("why")||"").trim();
+        if(!note||!why){setNotice({kind:"error",text:locale==="fr"?"Écrivez la note et sa raison.":"Write the note and its reason."});return;}
+        act("cases/"+selected+"/anaesthesia",{entryKind:"NOTE",value:(note+" — "+why).slice(0,500),observedAt:new Date().toISOString()},reset);})}>
+       <h3>{locale==="fr"?"Ajouter une note":"Add a note"}</h3>
+       {fields(<>
+        {F((locale==="fr"?"Note":"Note")+" *",<textarea name="note" required maxLength={400}/>,true)}
+        {F((locale==="fr"?"Raison":"Reason")+" *",<input name="why" type="text" required maxLength={90} autoComplete="off"/>,true)}</>)}
+       {submit(locale==="fr"?"Ajouter la note":"Add the note",<Plus aria-hidden="true"/>,disabled,true)}</form>
+      {signed
+       ?<Line>{(locale==="fr"?"Feuille signée par ":"Chart signed by ")+staff(signed.clinicianId)+" · "+when(signed.observedAt)}</Line>
+       :<div className="cx-row"><button type="button" className="button-primary b" disabled={disabled||busy||details.anaesthesia.length===0}
+         onClick={()=>ask(locale==="fr"?"Signer la feuille d’anesthésie":"Sign the anaesthesia chart",locale==="fr"?"Une fois signée, la feuille ne se modifie plus ; une correction reste une nouvelle entrée.":"Once signed the chart is closed for edits; a correction is still a new entry.",
+          ()=>act("cases/"+selected+"/anaesthesia",{entryKind:"SIGNATURE",value:"SIGNED",observedAt:new Date().toISOString()}))}>
+         <CheckCheck aria-hidden="true"/><span>{locale==="fr"?"Signer la feuille":"Sign the chart"}</span></button></div>}
+     </>;})()}</>})}</>}
 
    {screen==="M14-S05"&&<>
     {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}

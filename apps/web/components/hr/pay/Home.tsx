@@ -40,7 +40,7 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
   const waiting=submitted+pendAdj+pendAcc+draftRules;
   const ready=runs.phase==="ready"&&adj.phase==="ready";
   const steps:[string,"done"|"todo"|"off"][]=[
-   [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],[t("home.s3"),"off"],
+   [t("home.s1"),ready&&pendAdj===0?"done":"todo"],[t("home.s2"),last?"done":"todo"],[t("home.s3"),last&&(last.checkedBy||["APPROVED","RECONCILED"].includes(last.status))?"done":last?.approvalSteps===2?"done":"todo"],
    [t("home.s4"),last&&["APPROVED","RECONCILED"].includes(last.status)?"done":"todo"],
    [t("home.s5"),(pays.data?.items.length??0)>0?"done":"todo"],[t("home.s6"),last?.status==="RECONCILED"?"done":"todo"]];
   const attention:[string,number,string][]=[[t("approvals.runs"),submitted,"approvals"],[t("approvals.changes"),pendAdj,"approvals"],[t("approvals.accounts"),pendAcc,"approvals"],[t("approvals.rates"),draftRules,"approvals"]];
@@ -62,7 +62,6 @@ function OfficeHome({role}:{role:Exclude<keyof typeof ROLE_TITLE,"staff">}){
       <thead><tr><th scope="col">{t("home.step")}</th><th scope="col">{t("c.state")}</th></tr></thead>
       <tbody>{steps.map(([label,s],i)=><tr key={i}><td data-l={t("home.step")}><div><b>{i+1}.</b> {label}</div></td>
        <td data-l={t("c.state")}><div>{(runs.phase==="loading"||adj.phase==="loading")&&s!=="off"?<DwPill tone="rou">{t("c.loading")}</DwPill>:s==="done"?<DwPill tone="ok">{t("c.done")}</DwPill>:s==="off"?<DwPill tone="rou">{t("nc.title")}</DwPill>:<DwPill tone="warn">{t("c.toDo")}</DwPill>}</div></td></tr>)}</tbody></table></div>
-     <p className="fnote">{t("home.stepsNote")}</p>
     </DwCard>
     <DwCard title={t("home.costByDept")}><DeptChart/></DwCard>
    </div><div>

@@ -4,7 +4,7 @@
  * a scanned bag or a patient identifier the drawn form does not carry stay on the working screen (the "classic" link), never guessed.
  * M15 is a gated module: a 503 module_not_authorized reads as "not switched on", never as an empty list.
  */
-import {allUnits,api,type LabResult,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
+import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
 import {asRows,b,day,fromClient,str,upper,words} from "./connect-util";
 import {bff,csrfHeader} from "../../../lib/clinical-bff";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
@@ -18,6 +18,17 @@ const WHY_NONE:Bi=b("the blood bank service keeps no record of this register.","
 const unitRow=(u:Unit,st:string,v:Record<string,string>):RegRow=>({id:u.unitRef,key:u.unitId,st,version:u.version,raw:u,patientRef:u.reservation?.patientRef,
  v:{...v},at:u.receivedAt,log:[]});
 const expired=(u:Unit)=>u.expired===true;
+/** Every donor or request that matches, read 200 at a time with offset, so a long list is never cut at the first page without saying so. */
+async function allPages<T>(route:string,query:Record<string,string>={}):Promise<Result<T[]>>{
+ const out:T[]=[];
+ for(let offset=0;;offset+=200){
+  const r=await api<T[]>("GET",route,{query:{...query,limit:200,offset}});
+  if(!r.ok)return r;
+  if(!Array.isArray(r.data))return {ok:false,status:503,error:"invalid_response"};
+  out.push(...r.data);
+  if(r.data.length<200)return {ok:true,data:out,status:r.status};
+ }
+}
 /** Registered staff names by id. An empty map when the list cannot be read: the caller then shows the short staff reference. */
 async function staffNames():Promise<Map<string,string>>{
  const r=await bff<{practitioners?:{practitionerId:string;displayName:string}[]}>("diagnoses","GET","practitioners/all");
@@ -105,7 +116,7 @@ const units:Connector={
 const intakeState=(u:Unit)=>upper(u.state)==="QUARANTINED"?"REJECTED":(u.screeningResults??0)>0?"PENDING":"HELD";
 const intake:Connector={
  read:async()=>{
-  const [open,bags]=await Promise.all([allUnits({open:"true"}),api<Donor[]>("GET","donors",{query:{awaitingIntake:"true",limit:200}})]);
+  const [open,bags]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"})]);
   const r=fromClient(open,list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
    unitRow(u,intakeState(u),{f0:str(u.originRef)&&u.originRef!=="NOT_RECORDED"?str(u.originRef):u.unitRef,f1:day(u.collectedAt),f2:productWord(u.productCode),f3:u.groupCode,f4:str(u.storageCode)||str(u.intakeStorageCode)})));
   if(r.phase!=="ready")return r;
@@ -271,7 +282,7 @@ const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const donors:Connector={
- read:async()=>fromClient(await api<Donor[]>("GET","donors",{query:{limit:200}}),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
+ read:async()=>fromClient(await allPages<Donor>("donors"),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
   at:x.createdAt??null,log:[],v:{f0:x.name,f1:upper(x.sex)==="MALE"?"Male":"Female",f2:String(x.ageYears),f3:str(x.telephone),f4:x.screeningAnswers,f5:String(x.haemoglobinGdl),f6:str(x.bagRef)}}))),
  create:async(input:Input):Promise<ActResult>=>{
   const r=await sendOnce("donors",{name:str(input.f0).trim(),sex:str(input.f1)==="Male"?"MALE":"FEMALE",ageYears:Number(input.f2),
@@ -308,7 +319,7 @@ const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|bo
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
 const requests:Connector={
- read:async()=>{const [list,names]=await Promise.all([api<BloodReq[]>("GET","requests",{query:{limit:200}}),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
+ read:async()=>{const [list,names]=await Promise.all([allPages<BloodReq>("requests"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
   version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:x.refusalReason?[{at:x.decidedAt??null,what:b("Cannot supply","Indisponible"),note:x.refusalReason}]:[],
   v:{f0:"",f1:lineOf(x.indication,"Ward"),f2:productWord(x.product),f3:String(x.units),f4:Object.keys(URGENCY).find(k=>URGENCY[k]===x.urgency)??words(x.urgency),f5:indicationOf(x.indication),
    f6:lineOf(x.indication,"Prescriber")||nameOf(names,x.requestedBy),f7:String(x.consentRecorded===true)}})));},

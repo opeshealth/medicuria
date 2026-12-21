@@ -21,6 +21,7 @@ import {payHref} from "./routes";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {payslipParts,type MyPayslips} from "../../../lib/hr/my-payslips";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
+import {SettingProposals} from "../../operations/SettingProposals";
 
 /* ---------------------------------------------------------------- payslips */
 export function Payslips(){
@@ -183,6 +184,9 @@ export function PaySettings(){
     <PayBtn label={t("settings.discard")} icon={CircleCheck} reason={changed.length?null:t("settings.nothingToDiscard")} onClick={()=>{setDraft({});setErr(null);}}/>
     <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} need={M24.rosterManage} busy={busy} reason={changed.length?null:t("settings.noChange")} onClick={()=>void send()}/></div></div>
   </div>
+  {/* Changes waiting for a second person (drawing 9-hr: "Change waiting for approval", "Approve change"). The service refuses the proposer
+      (approver_must_be_independent) and the panel explains why the proposer's own buttons are refused. */}
+  <SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/>
  </>;
 }
 

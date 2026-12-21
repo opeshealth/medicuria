@@ -38,7 +38,7 @@ export function Reports(){
     <Btn label={t("Establishment table","Tableau des emplois")} icon={Printer} disabled title={off("establishment")}/>
     <Btn label={t("Leave register","Registre des congés")} icon={Printer} onClick={leaveDoc} disabled={!leave.rows.length} title={t("No leave request to print","Aucune demande de congé à imprimer")}/>
     <Btn label={t("Licence register","Registre des autorisations")} icon={Printer} disabled title={off("licences")}/>
-    <Btn label={t("Export staff figures","Exporter les chiffres du personnel")} icon={Download} onClick={exportStaff} disabled={!byDept.length} title={t("No figures yet","Pas encore de chiffres")}/>
+    <Btn label={t("Export staff figures","Exporter les effectifs")} icon={Download} onClick={exportStaff} disabled={!byDept.length} title={t("No figures yet","Pas encore de chiffres")}/>
    </Row>
    <NotConnected reason={t("Establishment and licence registers need lists the HR service does not serve yet; their buttons stay off.","Les registres des emplois et des autorisations exigent des listes que le service RH ne sert pas encore ; leurs boutons restent éteints.")}/>
   </DwCard>

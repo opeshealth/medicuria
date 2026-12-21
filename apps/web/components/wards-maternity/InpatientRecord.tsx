@@ -155,7 +155,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
    // V820: diet, allergies and resuscitation status as a new revision (only a prescriber changes the status; the server refuses others).
    const d=await bff("beds","POST","stay-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,expectedRevision:sd.revision,admissionReason:cur?.admissionReason??"",responsibleDoctorId:cur?.responsibleDoctorId??null,
     diet:(v.diet??"").trim().slice(0,200),allergies:(v.allergy??"").trim().slice(0,300),resuscitationStatus:code}});
-   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change le statut de réanimation."]):refused(d.status);
+   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change ce statut."]):refused(d.status);
    if((stay.bed.meta?.iso??"NONE")!==iso){
     const r=await bff("beds","POST","bed-meta/"+stay.bed.bedId.toLowerCase(),{body:{expectedRevision:stay.bed.metaRevision??0,...m,iso}});
     if(!r.ok)return refused(r.status);}
@@ -175,7 +175,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
   // M06 observations (same commands as the nurse's Record vital signs): each reading is captured, sourced and sent for verification.
   // SpO2 is not saved here: the drawn form does not ask room air or oxygen, and the service keeps them as different readings.
   if(k==="vitals")return async v=>{
-   const bp=/^\s*(\d{2,3})\s*\/\s*(\d{2,3})\s*$/.exec(v.bp??"");if(!bp||Number(bp[2])>=Number(bp[1]))return tr(l,["Write the pressure as 120/80.","Écrivez la tension comme 120/80."]);
+   const bp=/^\s*(\d{2,3})\s*\/\s*(\d{2,3})\s*$/.exec(v.bp??"");if(!bp||Number(bp[2])>=Number(bp[1]))return tr(l,["Write the pressure as 120/80.","Format 120/80."]);
    const at=new Date().toISOString();
    const readings:[string,string,string][]=[["BODY_TEMPERATURE",String(v.temp).replace(",","."),"°C"],["BP_SYSTOLIC",bp[1],"mmHg"],["BP_DIASTOLIC",bp[2],"mmHg"],["HEART_RATE",String(v.hr),"/min"],["RESPIRATORY_RATE",String(v.rr),"/min"]];
    const base="/api/clinical/longitudinal/"+p+"/"+e;
@@ -346,7 +346,7 @@ export function InpatientRecord({patient,bed,patientId,encounter}:{patient?:stri
      points={[...(read.cards[0]??[])].reverse().filter(r=>Number.isFinite(Number(r[4]))&&r[4]!=="—").map(r=>({label:r[0].slice(11),value:Number(r[4])}))}/>}
     {T.key==="notes"&&Array.isArray(notes)&&notes.length>0&&<Kv rows={notes}/>}
     {/* r.attach: files of this stay, kept in the document store on the hospital backup server or drive (operations V1140, owner ward-record). */}
-    {T.key==="docs"&&i===1&&ids&&<StoredDocuments owner="ward-record" subject={encounter!.toLowerCase()} lang={l==="fr"?"fr":"en"} label={tr(l,["Attach file","Joindre un fichier"])}/>}
+    {T.key==="docs"&&i===1&&ids&&<StoredDocuments owner="ward-record" subject={encounter!.toLowerCase()} lang={l==="fr"?"fr":"en"} label={tr(l,["Attach file","Joindre"])}/>}
     {T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0&&<Kv rows={sd.history.map(h=>[hhmm(h.at)+" · "+staff(h.by),tr(l,HISTORY_KIND[h.kind]??[h.kind,h.kind])+(h.detail?" · "+h.detail:"")] as [string,string])}/>}
     {!(read.cards[i]?.length)&&!(T.key==="docs"&&i===1&&ids)&&!(T.key==="vitals"&&i===1&&read.connected&&!read.loading)&&!(T.key==="notes"&&Array.isArray(notes)&&notes.length>0)&&!(T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0)&&<Empty>{read.loading?tr(l,["Loading…","Chargement…"]):tr(l,c.empty)}</Empty>}
    </Card>)}
@@ -392,7 +392,7 @@ function useStays(kind:"transfers"|"discharges"):StayRead{
  },[kind]);
  return rows;
 }
-const LEFT_LABEL:Record<string,[string,string]>={DISCHARGED:["Discharged","Sorti"],LEFT_AGAINST_ADVICE:["Left against advice","Sorti contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
+const LEFT_LABEL:Record<string,[string,string]>={DISCHARGED:["Discharged","Sorti"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
 /** Stays ended in the hospital's "Left list days" window (facility setting m04.wards.leftListDays, V660; install default 30), then
  *  adt/outcomes-confirmed/{days} (bed:read). A setting that cannot be read falls back to the install default. */
 function useLeft(on:boolean):StayRead{
@@ -632,7 +632,7 @@ function useRoundNotes(stay:StayBed|"none"|null,encounter?:string,n=0):[string,s
 const VITALS=["8480-6","8462-4","8867-4","9279-1","8310-5","2708-6"] as const;
 type PlanMeta={planId:string;version:number;status:string;approvedRevision:number|null;content:Record<string,unknown>;label:string};
 type Outcome={outcomeId:string;patientId:string;outcome:string;status:string;reason:string;proposedBy:string|null;proposedAt:string;confirmedBy:string|null;confirmedAt:string|null};
-const OUTCOME_WORD:Record<string,[string,string]>={DISCHARGED:["Home or other place (discharged)","Sortie"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis médical"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
+const OUTCOME_WORD:Record<string,[string,string]>={DISCHARGED:["Home or other place (discharged)","Sortie"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
 type TabRead={planRevision?:number;outcome?:Outcome;plans?:PlanMeta[];tasks?:{taskId:string;version:number;label:string}[];connected:boolean;loading:boolean;cards:Record<number,string[][]>;kv?:Record<number,string[]>;why?:[string,string]};
 const hhmm=(iso:unknown)=>typeof iso==="string"&&iso.length>=16?iso.slice(0,10)+" "+iso.slice(11,16):"—";
 /** One tab's read (also used to build the printed documents). */
@@ -736,7 +736,7 @@ function TaskRulesCard({l}:{l:L}){
  return <Card id="ws-task-rules" title={tr(l,["Task rules","Règles de tâches"])}>
   {(rows==="denied"||rows==="unavailable")&&<NotConnected lang={l} why={rows==="denied"?tr(l,["your role may not read the task rules.","votre rôle ne peut pas lire les règles."]):tr(l,["the bed service did not answer; try again later.","le service des lits n’a pas répondu ; réessayez plus tard."])}/>}
   {msg&&<p className="fnote" role="alert">{msg}</p>}
-  <Table caption={tr(l,["Task rules","Règles de tâches"])} cols={[tr(l,["Category","Catégorie"]),tr(l,["Overdue after","Retard après"]),tr(l,["Escalation","Alerte"]),tr(l,["Second nurse","Second infirmier"]),tr(l,["Policy","Politique"]),tr(l,["State","État"]),""]}
+  <Table caption={tr(l,["Task rules","Règles de tâches"])} cols={[tr(l,["Category","Catégorie"]),tr(l,["Overdue after","En retard après"]),tr(l,["Escalation","Alerte"]),tr(l,["Second nurse","Second infirmier"]),tr(l,["Policy","Politique"]),tr(l,["State","État"]),""]}
    rows={list.map(x=>({key:x.ruleId,cells:[x.categoryCode,x.minutesBeforeOverdue+" min",x.critical&&x.escalateAfterMinutes?x.escalateAfterMinutes+" min":"—",x.secondNurseVerifies?tr(l,["Yes","Oui"]):tr(l,["No","Non"]),x.policyReference,tr(l,STATE[x.state]??[x.state,x.state]),
     x.state==="PROPOSED"?<span key="a" className="cx-row"><button type="button" className="button-secondary b" onClick={()=>void decide(x,"APPROVE")}><Check aria-hidden="true"/>{tr(l,["Approve","Approuver"])}</button><button type="button" className="button-secondary b" onClick={()=>void decide(x,"DECLINE")}><X aria-hidden="true"/>{tr(l,["Decline","Refuser"])}</button></span>
     :x.state==="ACTIVE"?<RetireRuleButton key="r" l={l} rule={{ruleId:x.ruleId,version:x.version}} onDone={()=>setN(k=>k+1)}/>:""]}))}/>

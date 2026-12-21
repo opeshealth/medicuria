@@ -105,6 +105,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.pay_advances SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -119,6 +120,7 @@ public class PayRegisterService {
    if(version(x)!=s.expectedVersion())throw new Violation("stale_version");
    if(!"APPROVED".equals(x.get("status")))throw new Violation("invalid_transition");
    String why=text(s.reason(),3,300,"reason_required");
+   notSubject(x);
    db.jdbc.update("UPDATE medicuria_hr.pay_advances SET status='STOPPED',stopped_by=?,stopped_at=clock_timestamp(),stop_reason=?,version=version+1 WHERE id=?",a.id(),why,id);
    db.audit(a,cmd,"PAYADVANCE",id,"STOP","APPROVED","STOPPED",s.expectedVersion()+1,m());
    return new Reply(200,advance(id));
@@ -231,6 +233,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"ENTERED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy")))throw new Violation("reviewer_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.part_month_pay SET status=?,checked_by=?,checked_at=clock_timestamp(),check_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -335,6 +338,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"ENTERED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy")))throw new Violation("reviewer_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"CHECKED":"SENT_BACK";
    db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status=?,checked_by=?,checked_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note(),id);
@@ -350,6 +354,7 @@ public class PayRegisterService {
    if(version(x)!=d.expectedVersion())throw new Violation("stale_version");
    if(!"CHECKED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("enteredBy"))||a.id().equals(x.get("checkedBy")))throw new Violation("approver_must_be_independent");
+   notSubject(x);
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve())db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status='APPROVED',approved_by=?,approved_at=clock_timestamp(),decision_note=coalesce(?,decision_note),version=version+1 WHERE id=?",a.id(),d.note(),id);
    else db.jdbc.update("UPDATE medicuria_hr.final_settlements SET status='SENT_BACK',decision_note=?,version=version+1 WHERE id=?",d.note(),id);
@@ -380,6 +385,11 @@ public class PayRegisterService {
  // ---------------------------------------------------------------- pay questions (V529)
  private static final String Q_COLS="q.id,q.staff_id,q.pay_month,q.question,q.status,q.asked_by,q.answer,q.answered_by,q.answered_at,q.version,q.created_at,s.staff_number,s.given_name,s.family_name";
  private static final String Q_FROM=" FROM medicuria_hr.pay_questions q JOIN medicuria_hr.staff s ON s.id=q.staff_id";
+ /** Nobody checks, approves or stops a pay record about themselves (drawing 11: "Nobody approves their own request."), even when
+  *  somebody else entered it. Never a setting; V1536 refuses the same write in the database. */
+ private void notSubject(Map<String,Object> x){
+  self().ifPresent(own->{if(own.equals(x.get("staffId")))throw new Violation("decider_is_subject");});
+ }
  private Optional<UUID> self(){
   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
   return own.size()==1?Optional.of((UUID)own.getFirst().get("id")):Optional.empty();
