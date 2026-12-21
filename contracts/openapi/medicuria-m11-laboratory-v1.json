@@ -1126,6 +1126,45 @@
     ]
    }
   },
+  "/api/v1/clinical/lab/results/pending": {
+   "get": {
+    "operationId": "listPendingLabResults",
+    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value",
+    "x-required-capability": "lab:read",
+    "x-outbox-events": [],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/results/submissions": {
    "get": {
     "operationId": "listPendingAnalyzerResults",
@@ -3707,6 +3746,88 @@
     }
    }
   },
+  "/api/v1/clinical/lab/results/{id}/accept": {
+   "post": {
+    "operationId": "acceptAnalyserResult",
+    "summary": "Accept a waiting analyser result (V1167): it stays ENTERED and waits for validation by another person. A critical value needs criticalToldTo. A holder of lab:verify may accept too; whoever accepts cannot verify (separation_of_duties)",
+    "x-required-capability": "lab:result_enter",
+    "x-outbox-events": [
+     "lab.result.accepted"
+    ],
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, separation-of-duties or qualification refusal"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
+     },
+     "422": {
+      "description": "Refused by governed configuration (including configuration_empty) or by validation"
+     },
+     "503": {
+      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
+     },
+     "201": {
+      "description": "Created; 200 with replay=true when the command id was already applied"
+     },
+     "415": {
+      "description": "Content-Type must be application/json"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "criticalToldTo": {
+          "type": "string",
+          "maxLength": 400
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/clinical/lab/results/{id}/amendments": {
    "post": {
     "operationId": "amendLabResult",
@@ -5048,127 +5169,6 @@
         }
        }
       }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/results/{id}/accept": {
-   "post": {
-    "operationId": "acceptAnalyserResult",
-    "summary": "Accept a waiting analyser result (V1167): it stays ENTERED and waits for validation by another person. A critical value needs criticalToldTo. A holder of lab:verify may accept too; whoever accepts cannot verify (separation_of_duties)",
-    "x-required-capability": "lab:result_enter",
-    "x-outbox-events": [
-     "lab.result.accepted"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "criticalToldTo": {
-          "type": "string",
-          "maxLength": 400
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 400
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/clinical/lab/results/pending": {
-   "get": {
-    "operationId": "listPendingLabResults",
-    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value",
-    "x-required-capability": "lab:read",
-    "x-outbox-events": [],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "200": {
-      "description": "OK"
      }
     }
    }

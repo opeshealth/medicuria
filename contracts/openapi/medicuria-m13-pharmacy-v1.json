@@ -2405,32 +2405,6 @@
     "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
    }
   },
-  "/api/v1/pharmacy/supplier-returns": {
-   "get": {
-    "operationId": "supplierReturnList",
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "OK"
-     },
-     "401": {
-      "description": "identity_denied"
-     },
-     "403": {
-      "description": "permission_denied"
-     },
-     "503": {
-      "description": "module_not_authorized"
-     }
-    },
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
-   }
-  },
   "/api/v1/pharmacy/movements": {
    "get": {
     "operationId": "movementList",
@@ -3641,6 +3615,32 @@
      },
      "409": {
       "description": "business refusal, stable code"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   }
+  },
+  "/api/v1/pharmacy/supplier-returns": {
+   "get": {
+    "operationId": "supplierReturnList",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
      },
      "503": {
       "description": "module_not_authorized"

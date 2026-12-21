@@ -8,6 +8,8 @@ CORE = ROOT / 'services/clinical-core/db'
 
 P = '/api/v1/clinical/adt'
 ROUTES = {
+    # V1163: the ward and reason of an admission request, and the list reception and the ward read
+    ('GET', P + '/admission-requests'), ('POST', P + '/encounters/{id}/admission-request'),
     ('GET', P + '/census'), ('GET', P + '/throughput/{id}'), ('GET', P + '/length-of-stay/{id}'),
     ('GET', P + '/encounters/{id}/outcome'), ('POST', P + '/encounters/{id}/outcome'),
     ('GET', P + '/outcomes'), ('POST', P + '/outcomes/{id}/confirm'), ('POST', P + '/outcomes/{id}/withdraw'),
@@ -45,6 +47,7 @@ WARD_FIELDS = {
 FIELDS = {
     'proposeEncounterOutcome': {'commandId', 'patientId', 'outcome', 'reason'}, 'confirmEncounterOutcome': {'commandId'},
     'withdrawEncounterOutcome': set(), 'recordAdmissionConsent': {'commandId', 'patientId', 'decision', 'basis', 'evidenceRef'},
+    'recordAdmissionRequestDetails': {'commandId', 'patientId', 'reason', 'wardId'},
     'grantWardPrivilege': {'staffId', 'privilege', 'validUntil'}, 'revokeWardPrivilege': set(),
 }
 FIELDS = FIELDS | {k: v for k, (_, v) in WARD_FIELDS.items()}

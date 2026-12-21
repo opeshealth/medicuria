@@ -44,7 +44,7 @@ function validate(record,now,isIssuance=false){
   !Number.isSafeInteger(record.issuedAt)||!Number.isSafeInteger(record.expiresAt)||
   record.issuedAt>now+5000||record.issuedAt<now-(isIssuance?60000:MAX_LIFETIME)||
   record.expiresAt<=now||record.expiresAt>record.issuedAt+MAX_LIFETIME||
-  !Array.isArray(record.capabilities)||record.capabilities.length<1||record.capabilities.length>64||
+  !Array.isArray(record.capabilities)||record.capabilities.length<1||record.capabilities.length>128||
   new Set(record.capabilities).size!==record.capabilities.length||
   !record.capabilities.every(x=>typeof x==="string"&&CAP.test(x)))deny();
 }
