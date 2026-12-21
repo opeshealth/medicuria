@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-21T13:12:48+00:00",
-  "mainShaInspected": "3525372cceeb5d48920f18a1d05be348e9d93e70",
+  "generatedAtUtc": "2026-12-21T15:35:27+00:00",
+  "mainShaInspected": "aa908e8447c8e80860730a229343066df0074708",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -252,7 +252,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 24,
+      "codeSignals": 26,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -275,7 +275,7 @@
     },
     {
       "id": "M03",
-      "codeSignals": 60,
+      "codeSignals": 62,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
         "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
@@ -284,11 +284,11 @@
         "services/clinical-core/db/migration/V1157__m03_appointment_arrivals_and_arrival_settings.sql",
         "services/clinical-core/db/migration/V1160__m03_arrival_booking_reason.sql",
         "services/clinical-core/db/migration/V1169__m03_emergency_handover_mortuary_and_review_due.sql",
+        "services/clinical-core/db/migration/V1171__m03_doctor_home_settings.sql",
         "services/clinical-core/db/migration/V219__m03_triage_open_work_flag.sql",
         "services/clinical-core/db/migration/V420__m03_triage_open_work_rewiden.sql",
         "services/clinical-core/db/migration/V421__m03_consultation_points_and_queue.sql",
-        "services/clinical-core/db/migration/V451__m03_triage_open_patient_index.sql",
-        "services/clinical-core/db/migration/V453__m03_triage_statistics_counts.sql"
+        "services/clinical-core/db/migration/V451__m03_triage_open_patient_index.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -301,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 41,
+      "codeSignals": 43,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -310,11 +310,11 @@
         "services/clinical-core/db/migration/V043__m04_encounter_worklist_index.sql",
         "services/clinical-core/db/migration/V1163__m04_admission_request_details.sql",
         "services/clinical-core/db/migration/V1164__m04_death_sent_to_mortuary.sql",
+        "services/clinical-core/db/migration/V1176__m04_reserved_beds_and_doctor_rounds.sql",
         "services/clinical-core/db/migration/V450__m04_nutrition_context_projection.sql",
         "services/clinical-core/db/migration/V454__m04_bed_service_history.sql",
         "services/clinical-core/db/migration/V480__m04_worklist_pending_adt_steps.sql",
-        "services/clinical-core/db/migration/V481__m04_ward_rounds_and_bed_markers.sql",
-        "services/clinical-core/db/migration/V482__m04_ward_setup_and_round_frequency.sql"
+        "services/clinical-core/db/migration/V481__m04_ward_rounds_and_bed_markers.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -324,20 +324,20 @@
     },
     {
       "id": "M05",
-      "codeSignals": 13,
+      "codeSignals": 20,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
         "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
         "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
+        "services/clinical-core/db/migration/V1172__m05_doctor_result_reviews.sql",
+        "services/clinical-core/db/migration/V1173__m05_doctor_desk_settings.sql",
+        "services/clinical-core/db/migration/V1174__m05_own_consultations_index.sql",
+        "services/clinical-core/db/migration/V1177__m05_own_documents_and_m10_doctor_report_settings.sql",
         "services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql",
         "services/clinical-core/db/migration/V218__m05_note_signature_worklist_index.sql",
         "services/clinical-core/db/migration/V335__m05_diagnosis_onset.sql",
         "services/clinical-core/db/migration/V800__m05_patient_contact_calls.sql",
-        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R177__m05_practitioner_registry_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R218__m05_note_signature_worklist_index_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -434,7 +434,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 33,
+      "codeSignals": 39,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -445,9 +445,9 @@
         "services/clinical-core/db/migration/V1159__m10_reception_desk_tasks.sql",
         "services/clinical-core/db/migration/V1165__m10_nurse_reports_to_the_doctor.sql",
         "services/clinical-core/db/migration/V1166__m10_nurse_report_settings.sql",
-        "services/clinical-core/db/migration/V496__m10_nursing_task_direction.sql",
-        "services/clinical-core/db/migration/V497__m10_nursing_handover_carry_over.sql",
-        "services/clinical-core/db/migration/V515__m10_handover_ward_batches_and_notes.sql"
+        "services/clinical-core/db/migration/V1175__m10_handover_number_and_drafts.sql",
+        "services/clinical-core/db/migration/V1177__m05_own_documents_and_m10_doctor_report_settings.sql",
+        "services/clinical-core/db/migration/V1180__m10_incident_drafts_and_additions.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -457,20 +457,20 @@
     },
     {
       "id": "M11",
-      "codeSignals": 35,
+      "codeSignals": 39,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
         "services/clinical-core/db/migration/V092__m11_lab_results_and_verification.sql",
         "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
         "services/clinical-core/db/migration/V1167__m11_analyser_acceptance_and_phoned_critical_acknowledgement.sql",
+        "services/clinical-core/db/migration/V1178__m11_lab_department_work_and_settings.sql",
+        "services/clinical-core/db/migration/V1179__m11_analyser_messages.sql",
         "services/clinical-core/db/migration/V143__m11_pinned_analyte_panel.sql",
         "services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql",
         "services/clinical-core/db/migration/V452__m11_expected_result_actions.sql",
         "services/clinical-core/db/migration/V472__m11_lab_report_acknowledgements.sql",
-        "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql",
-        "services/clinical-core/db/migration/V483__m11_lab_patient_calls.sql",
-        "services/clinical-core/db/migration/V512__m11_lab_qc_equipment_settings.sql"
+        "services/clinical-core/db/migration/V474__m11_critical_attempt_receiver.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -572,7 +572,7 @@
     },
     {
       "id": "M16",
-      "codeSignals": 16,
+      "codeSignals": 17,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
