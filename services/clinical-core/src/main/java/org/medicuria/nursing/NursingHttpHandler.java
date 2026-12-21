@@ -79,6 +79,8 @@ public final class NursingHttpHandler implements HttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.scopedShifts=Objects.requireNonNull(shifts);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
 
+ /** A UTC instant from the query. Browsers and proxies send the colons encoded (%3A), so it is decoded first. */
+ private static Instant instant(String v){return Instant.parse(java.net.URLDecoder.decode(v.replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8));}
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
@@ -132,9 +134,9 @@ public final class NursingHttpHandler implements HttpHandler {
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
        else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
-       else if(p[0].equals("from"))fromQ=Instant.parse(p[1]);
-       else if(p[0].equals("to"))toQ=Instant.parse(p[1]);
-       else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=Instant.parse(p[1]);
+       else if(p[0].equals("from"))fromQ=instant(p[1]);
+       else if(p[0].equals("to"))toQ=instant(p[1]);
+       else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=instant(p[1]);
        else if(p[0].equals("zone")&&kind.equals("totals.mine")&&p[1].matches("[A-Za-z][A-Za-z0-9_%+-]{0,80}"))zoneQ=java.net.URLDecoder.decode(p[1].replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8);
       else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      }catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
