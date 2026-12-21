@@ -49,7 +49,7 @@ export function HomePage({role,known,user}:{role:RoleId;known:boolean;user?:stri
   </div>
   {unread.map(id=><p key={id} className={css.bad} role="status">{label(id)}: {w.unread} <button type="button" className="button-secondary b" onClick={reload}><span>{w.retry}</span></button></p>)}
   <div className="cx-kpis">
-   <div className={cx("cx-kpi",todo.length?"warn":"ok")}><span><Clock aria-hidden="true"/></span><div><small>{w.waiting}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></div>
+   <Link href={hrefOf(mine[0])} className="cx-kpi warn"><span><Clock aria-hidden="true"/></span><div><small>{w.waiting}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
    {mine.slice(0,3).map(id=>{const I=iconOf(SPEC.screens[id].icon);return <Link key={id} href={hrefOf(id)} className="cx-kpi"><span><I aria-hidden="true"/></span><div><small>{label(id)}</small><b>{countOf(id)}</b></div></Link>;})}
   </div>
   <div className="stack">
@@ -82,7 +82,7 @@ export function ReportsPage({role}:{role:RoleId}){
    if(r?.phase==="ready"){const m=new Map<string,number>();r.items.forEach(x=>m.set(x.st,(m.get(x.st)??0)+1));m.forEach((n,k)=>rows.push([stateLabel(k,lang).text,n]));}
    const ok=r?.phase==="ready";
    return <Card key={id} title={pick(s.n,lang)} extra={<button type="button" className="button-secondary b" disabled={!ok||!r.items.length} onClick={()=>r&&preview.open(registerDoc(s,r.items,lang))}><Printer aria-hidden="true"/><span>{w.register}</span></button>}>
-    {!connectorOf(id)?<NotConnected lang={lang} why={w.notConnected}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.nothingYet}/>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
+    {!connectorOf(id)?<NotConnected lang={lang} why={lang==="en"?"No service gives this register yet.":"Aucun service ne donne encore ce registre."}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.nothingYet}/>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
   {preview.node}
  </Frame>;
 }
@@ -97,7 +97,7 @@ export function NoticesPage(){
  const off=inbox.phase==="denied"?(fr?"Vous n’avez pas accès à vos notifications.":"You do not have access to your notifications."):(fr?"Vos notifications n’ont pas pu être lues. Rien n’a été modifié.":"Your notifications could not be read. Nothing was changed.");
  return <Frame area="notices">
   <Head icon="bell" title={w.notifications} sub={w.notificationsSub}>
-   <Link className="button-secondary b" href={hrefOf("settings")}><SettingsIcon aria-hidden="true"/><span>{w.settings}</span></Link>
+   <Link className="button-secondary b" href={hrefOf("notices")+"?view=settings"}><SettingsIcon aria-hidden="true"/><span>{w.settings}</span></Link>
    <button type="button" className="button-secondary b" disabled={inbox.phase!=="ready"||!unread} onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}><CheckCheck aria-hidden="true"/><span>{w.markAll}</span></button>
   </Head>
   {problem&&<p className="note" role="alert">{problem}</p>}
@@ -117,7 +117,7 @@ export function HelpPage({role}:{role:RoleId}){
  const lang=useLang(),w=W[lang];
  const SPEC=useSpec();
  return <Frame area="help"><Head icon="help-circle" title={w.help} sub={w.helpSub}/>
-  <Card title={w.common}><Kv rows={menuOf(role).map(id=>[pick(SPEC.screens[id].n,lang),pick(SPEC.screens[id].sub,lang)] as [string,string])}/></Card></Frame>;
+  <Card title={w.common}><Kv rows={Object.keys(SPEC.screens).map(id=>[pick(SPEC.screens[id].n,lang),pick(SPEC.screens[id].sub,lang)] as [string,string])}/></Card></Frame>;
 }
 
 /** The drawn settings page: sections and rows with their words. The values live in the facility settings registry, so they are not shown here. */
@@ -129,13 +129,13 @@ export function SettingsPage({role,known,sectionId}:{role:RoleId;known:boolean;s
  const sec=SPEC.settings.find(x=>x.id===sectionId)??SPEC.settings[0];
  if(known&&!can)return <Frame area="settings"><NotAllowed lang={lang}/></Frame>;
  return <Frame area="settings">
-  <Head icon="settings" title={w.settings} sub={w.settingsSub}/>
+  <Head icon="settings" title={lang==="en"?"Settings":"Paramètres"} sub={w.settingsSub}/>
   <NotConnected lang={lang} why={w.settingsOff}/>
   <div className={css.settingsGrid}>
    <nav className={css.secNav} aria-label={w.settings}>{SPEC.settings.map(s=>{const I=iconOf(s.icon);return <Link key={s.id} className="button-secondary b" href={hrefOf("settings")+(s.id===SPEC.settings[0].id?"":"?section="+s.id)} aria-current={s.id===sec.id?"true":undefined}><I aria-hidden="true"/><span>{l2(s.name)}</span></Link>;})}</nav>
    <section className="cx-card"><div className="ch"><h2>{l2(sec.name)}</h2></div>{sec.desc&&<p className="fnote">{l2(sec.desc)}</p>}
     {!can&&<p className="fnote">{w.settingsRead}</p>}
-    {sec.rows.map(r=><div key={r.k} className={css.settingsRow}><div><b>{l2(r.label)}</b></div><span className={css.settingsVal}>{w.notRead}</span></div>)}</section>
+    {sec.rows.map(r=><div key={r.k} className={css.settingsRow}><div><b>{l2(r.label)}</b></div><span className={css.settingsVal}>{/* A safety rule the drawing marks as a lock is never a setting: it always reads Always on. */}{r.type==="lock"?(lang==="en"?"Always on":"Toujours actif"):w.notRead}</span></div>)}</section>
   </div>
  </Frame>;
 }

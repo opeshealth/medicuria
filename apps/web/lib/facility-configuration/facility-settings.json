@@ -6824,6 +6824,96 @@
   }
  },
  {
+  "key": "theatre_team_before_entry",
+  "module": "M14",
+  "labelEn": "The case team must be named before the operation starts (1 = yes, 0 = no)",
+  "labelFr": "L'équipe doit être nommée avant le début de l'intervention (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html: the team is named before the patient enters (WHO time out, team names). A safety check, so on by default. Stamped on the case at 'Start the operation' (start_team_required, V1315); the database trigger m14_case_start_prereq refuses the start without a named team (m14_team_missing).",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_first_count_before_incision",
+  "module": "M14",
+  "labelEn": "Every count item must have a first count before the incision (1 = yes, 0 = no)",
+  "labelFr": "Chaque élément compté doit avoir un premier comptage avant l'incision (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S03",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html counts: 'Counted' before the incision, then 'Counted at closing'. A safety check, so on by default. Stamped at the start (start_first_count_required, V1315); the database refuses the start while an active count item has no FIRST count (m14_first_count_missing). A first count never replaces the closing count (outcome gate).",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_medicine_allergy_tick",
+  "module": "M14",
+  "labelEn": "A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no)",
+  "labelFr": "Un médicament donné au bloc exige la case allergies vérifiées (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S04",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html: the allergy tick before a medicine. A safety check, so on by default. M14PeriopService refuses a MEDICINE entry without it (m14_allergy_check_missing); the setting is stamped on the row (allergy_check_required, V1315) and the database refuses the same.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
+  "key": "theatre_ward_manager_menu",
+  "module": "M14",
+  "labelEn": "Ward manager sees the theatre menu",
+  "labelFr": "Le responsable de service voit le menu du bloc",
+  "type": "CHOICE",
+  "default": "SHOWN",
+  "allowed": [
+   "SHOWN",
+   "HIDDEN"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Drawing 13-theatre.html gives the ward manager Theatre schedule, Book a procedure and Readiness; the ward manager's own menu (R07, drawing 14) has none. Shown as drawn; HIDDEN removes the three menu items (role-nav.json drawn R07). Hides only: what the job may do stays its M14 rights.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M14/facility-settings"
+  }
+ },
+ {
   "key": "m15.compat",
   "module": "M15",
   "labelEn": "Blood compatibility policy",
@@ -7405,6 +7495,26 @@
   "basis": "Request only; staff confirm in scheduling (M02). Install default from MEDICURIA_PORTAL_SETTING_*; changes kept in medicuria_portal.setting_changes (V319).",
   "web": {
    "read": "/api/patient-portal/proxy/admin/settings"
+  }
+ },
+ {
+  "key": "m18.phonePayments",
+  "module": "M18",
+  "labelEn": "Patients may pay bills on the phone",
+  "labelFr": "Paiement des factures sur le téléphone",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/me/bills (phonePayments)",
+  "writeApi": "Installation value MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS",
+  "screenId": "M18-S08",
+  "permission": "m18:portal_settings",
+  "effect": "restart",
+  "state": "working",
+  "basis": "Drawing 20 rule: payment is made at the cashier and the phone never takes money, so the default is off; portal-core refuses POST /me/bills/pay with phone_payments_off while it is off. The owner decides whether online payment is ever allowed.",
+  "web": {
+   "read": ""
   }
  },
  {
@@ -15182,6 +15292,50 @@
   "permission": "programmes:settings:manage",
   "effect": "immediate",
   "basis": "80% scheme and 20% patient co-payment (ticket modérateur) is the common split of francophone African health insurance schemes; each hospital sets its scheme's share at installation, audited.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.surveillance_weekly_report_day",
+  "module": "PROGRAMMES",
+  "labelEn": "Day the weekly surveillance report is due (ISO day: 1 Monday to 7 Sunday)",
+  "labelFr": "Jour où le rapport hebdomadaire de surveillance est dû (jour ISO : 1 lundi à 7 dimanche)",
+  "type": "integer",
+  "default": 1,
+  "min": 1,
+  "max": 7,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Default Monday follows the approved drawing 19-health-programmes (settings, Weekly report due) and the usual IDSR weekly calendar; each hospital sets the day its district asks for, audited.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.surveillance_zero_report_required",
+  "module": "PROGRAMMES",
+  "labelEn": "Require a zero report when a week has no case (0 off, 1 on)",
+  "labelFr": "Exiger un rapport zéro quand une semaine n'a aucun cas (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "SUR-F-P10",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "On by default as drawn in 19-health-programmes (settings, Require a zero report): IDSR practice asks for a zero report so a silent week is not mistaken for a missing one; a hospital may switch it off, audited.",
   "state": "working",
   "web": {
    "read": ""

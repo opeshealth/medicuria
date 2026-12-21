@@ -48,7 +48,8 @@ export function pickTest(versions:{testCode:string;display?:string;status?:strin
 export const WARD_DIALOGS={
  handover:{title:["Ward handover","Relève"],ok:["Save","Enregistrer"],icon:Plus,button:["Write handover","Rédiger"],primary:true,
   fields:[{name:"ward",label:["Ward","Service"],type:"select",required:true,options:WARDS},{name:"text",label:["Risks, pending work and changes","Risques et travail restant"],type:"textarea",required:true}],
-  why:["no service stores ward handovers yet.","aucun service n’enregistre encore les transmissions."],
+  // Handovers are saved as nursing handover notes (V515); this line only explains a refused save.
+  why:["the handover is saved as a nursing handover note for the ward's nurses.","la transmission est enregistrée comme note de relève pour les infirmiers du service."],
   // V515 handover note to the ward's nurses (POST nursing/handover-notes, nursing_handover:submit or nursing_handover_note:write on the server).
   save:async(v,commandId,l)=>{
    const ward=WARDS.find(([k])=>k===v.ward);const text=(ward?tr(l,ward[1])+": ":"")+oneLine(v.text);

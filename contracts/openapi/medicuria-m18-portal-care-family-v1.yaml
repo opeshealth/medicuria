@@ -105,6 +105,15 @@ paths:
       responses:
         '201': {description: Requested, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
         '422': {description: invalid_text, invalid_code, invalid_codes or invalid_date, content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /me/threads/{id}/close:
+    post:
+      summary: Close one of my conversations (drawing 20 "Close"); the messages are kept, the thread takes no more messages
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}, {name: subject, in: query, required: false, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Version'}}}}
+      responses:
+        '200': {description: Closed, content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
+        '404': {description: not_found, content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: thread_closed or stale_version, content: {application/json: {schema: {$ref: '#/components/schemas/Problem'}}}}
   /me/family/requests/{id}/withdraw:
     post:
       summary: Withdraw a pending request

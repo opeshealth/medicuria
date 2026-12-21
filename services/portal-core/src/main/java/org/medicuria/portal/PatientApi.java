@@ -104,6 +104,11 @@ public class PatientApi {
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
    @RequestHeader(value="Idempotency-Key",required=false)String key){
   return reply(patient.markRead(session(jwt),key(key),subject,id));}
+ /** Drawing 20 "Close" on a conversation: the patient closes their own thread; messages are kept. */
+ @PostMapping("/me/threads/{id}/close") public ResponseEntity<Object> closeThread(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.closeThread(session(jwt),key(key),subject,id,body.expectedVersion()));}
 
  @GetMapping("/me/queue-status") public ResponseEntity<Map<String,Object>> queueStatus(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.queueStatus(session(jwt),subject));}

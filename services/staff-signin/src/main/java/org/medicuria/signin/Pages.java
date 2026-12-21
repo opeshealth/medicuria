@@ -139,7 +139,7 @@ final class Pages {
     var b = drawn22(lang, Text.t(lang, "recover.title"), other, "/recover");
     b.append("<h1>").append(Text.t(lang, "recover.title")).append("</h1><p>").append(Text.t(lang, "recover.intro")).append("</p>");
     b.append("<form method=\"post\" action=\"/recover\" novalidate><input type=\"hidden\" name=\"csrf\" value=\"").append(esc(csrf)).append("\">");
-    field22(b, lang, "sid", "staff_id", "staff_id", "text", "username", typedId, error != null, null);
+    field22(b, lang, "sid", "staff_id", "recover.staff_id", "text", "username", typedId, error != null, null);
     b.append("<label for=\"how\">").append(Text.t(lang, "recover.how")).append("</label><select id=\"how\" name=\"how\" required aria-describedby=\"err\"><option value=\"\">")
         .append(Text.t(lang, "recover.choose")).append("</option>");
     for (String m : methods)

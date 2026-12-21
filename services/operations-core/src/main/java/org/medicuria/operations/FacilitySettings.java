@@ -329,6 +329,18 @@ public final class FacilitySettings {
    SettingSpec.codes("theatre_team_roles","Roles offered when the case team is named","Rôles proposés pour l'équipe de l'intervention",40,Set.of("SCRUB_NURSE","CIRCULATING_NURSE"),
     "SCRUB_NURSE","Scrub nurse","Instrumentiste","CIRCULATING_NURSE","Circulating nurse","Circulant","ASSISTANT","Assistant","Assistant"),
    SettingSpec.number("m14_consent_valid_days","Days a recorded consent stays valid","Jours de validité d'un consentement noté",30,1,365),
+   // Drawing 13 (V1315): the case team is named and the first count of every item is done before "Start the operation". Safety checks, so on
+   // by default; stamped on the case at the start and repeated by the database from the stamp.
+   SettingSpec.number("theatre_team_before_entry","The case team must be named before the operation starts (1 = yes, 0 = no)",
+    "L'équipe doit être nommée avant le début de l'intervention (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("theatre_first_count_before_incision","Every count item must have a first count before the incision (1 = yes, 0 = no)",
+    "Chaque élément compté doit avoir un premier comptage avant l'incision (1 = oui, 0 = non)",1,0,1),
+   // Drawing 13 gives the ward manager a theatre menu (Theatre schedule, Book a procedure, Readiness). Shown by default as drawn; a hospital
+   // whose ward managers do not book theatre hides it. It only hides menu items; what the job may do is still its M14 rights.
+   // Drawing 13 "Allergies checked" before a medicine is given in theatre or recovery (V1315). A safety check: on by default, stamped on the row.
+   SettingSpec.number("theatre_medicine_allergy_tick","A medicine given in theatre needs the allergies-checked tick (1 = yes, 0 = no)",
+    "Un médicament donné au bloc exige la case allergies vérifiées (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.choice("theatre_ward_manager_menu","Ward manager sees the theatre menu","Le responsable de service voit le menu du bloc","SHOWN","SHOWN","HIDDEN"),
    // Theatre case incidents (M14CaseRecordsService, V539): the kinds offered in "Report an incident". OTHER stays so any event can be reported.
    SettingSpec.codes("theatre_incident_kinds","Kinds of incident offered when one is reported on a theatre case","Types d'incident proposés lors d'un signalement sur une intervention",40,Set.of("OTHER"),
     "WRONG_COUNT","Wrong count","Comptage erroné","EQUIPMENT_FAILURE","Equipment failure","Panne d'équipement",

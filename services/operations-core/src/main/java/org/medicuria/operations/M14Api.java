@@ -36,6 +36,22 @@ public final class M14Api {
   try{f=from==null?null:Instant.parse(from);t=to==null?null:Instant.parse(to);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
   return service.listCases(actor(jwt),state,f,t,limit,offset);
  }
+ /** Hospital time zone for the summary's days (M02 when connected, else the deployment zone); never guessed. Set by Spring after construction. */
+ private FacilityZones zones=FacilityZones.fixed(null);
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){zones=FacilityZones.operations(facilityZone);}
+ /** Counts for the drawn theatre home and schedule (exact-theatre 19), read by the database. Dates arrive percent-encoded: decoded before parsing. */
+ @GetMapping("/cases/summary") public Map<String,Object> summary(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
+  Instant f,t;
+  try{f=Instant.parse(decoded(from));t=Instant.parse(decoded(to));}
+  catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
+  Actor a=actor(jwt);
+  // The zone is read outside the database transaction (FacilityZones contract); no zone means the summary is refused, not guessed.
+  java.time.ZoneId zone=zones.read(a.cell(),a.facility()).orElseThrow(()->new WorkflowViolation("facility_zone_not_configured"));
+  return service.caseSummary(a,f,t,zone);
+ }
+ /** A date still percent-encoded by a proxy (%3A) is decoded once; a plain one is left alone so a '+' offset is not turned into a space. */
+ private static String decoded(String v){return v.indexOf('%')<0?v:java.net.URLDecoder.decode(v.replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8);}
  @GetMapping("/cases/{id}") public Map<String,Object> details(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){return service.details(actor(jwt),id);}
  @PostMapping("/cases/{id}/schedule") public Map<String,Object> schedule(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.schedule(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/consent") public Map<String,Object> consent(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordConsent(actor(jwt),id,body);}

@@ -4661,7 +4661,7 @@
   },
   "R18S": {
    "name": "Staff member (phone)",
-   "en": "Patient portal support",
+   "en": "Staff member",
    "fr": "Support du portail patient",
    "groups": [
     {
@@ -8831,6 +8831,45 @@
        "area": "M04"
       },
       {
+       "en": "Theatre schedule",
+       "fr": "Programme",
+       "icon": "Calendar",
+       "ids": [
+        "M14-S01"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
+      },
+      {
+       "en": "Book a procedure",
+       "fr": "Programmer",
+       "icon": "CalendarPlus",
+       "ids": [
+        "M14-S02"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
+      },
+      {
+       "en": "Readiness",
+       "fr": "Préparation",
+       "icon": "ClipboardCheck",
+       "ids": [
+        "M14-S03"
+       ],
+       "setting": {
+        "key": "theatre_ward_manager_menu",
+        "hideWhen": "HIDDEN",
+        "read": "/api/operations/proxy/M14/facility-settings"
+       }
+      },
+      {
        "en": "Notifications",
        "fr": "Notifications",
        "icon": "Bell",
@@ -11435,7 +11474,7 @@
       {
        "en": "Cover tariffs",
        "fr": "Tarifs de couverture",
-       "icon": "Banknote",
+       "icon": "Coins",
        "href": "/workforce/programmes/health-financing/cover-tariffs",
        "area": "programmes"
       },
@@ -11682,7 +11721,11 @@
       {
        "en": "Installer",
        "fr": "Assistant d’installation",
-       "icon": "Rocket"
+       "icon": "Rocket",
+       "ids": [
+        "M18-S07"
+       ],
+       "href": "/workforce/patient-portal/proxy-access-management?section=installer"
       },
       {
        "en": "Reports",
@@ -11696,7 +11739,11 @@
       {
        "en": "Settings",
        "fr": "Paramètres",
-       "icon": "Settings"
+       "icon": "Settings",
+       "ids": [
+        "M18-S07"
+       ],
+       "href": "/workforce/patient-portal/proxy-access-management?section=portal"
       },
       {
        "en": "Notifications",
@@ -12841,21 +12888,21 @@
       {
        "en": "Community and event surveillance",
        "fr": "Surveillance communautaire",
-       "icon": "Megaphone",
+       "icon": "UsersRound",
        "href": "/workforce/programmes/surveillance/community-events",
        "area": "programmes"
       },
       {
        "en": "Community interventions",
        "fr": "Interventions communautaires",
-       "icon": "Heart",
+       "icon": "Truck",
        "href": "/workforce/programmes/malaria/community-interventions",
        "area": "programmes"
       },
       {
        "en": "Community visits",
        "fr": "Visites",
-       "icon": "MapPin",
+       "icon": "CalendarDays",
        "href": "/workforce/programmes/surveillance/community-visits",
        "area": "programmes"
       },

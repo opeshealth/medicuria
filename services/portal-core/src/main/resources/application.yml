@@ -39,3 +39,5 @@ medicuria:
       portal-open: ${MEDICURIA_PORTAL_SETTING_PORTAL_OPEN}
       results-release-hours: ${MEDICURIA_PORTAL_SETTING_RESULTS_RELEASE_HOURS}
       patient-appointment-requests: ${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS}
+      # Phone payment of bills (m18.phonePayments): off unless the installer sets it; payment is made at the cashier.
+      phone-payments: ${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:false}

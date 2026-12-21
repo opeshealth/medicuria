@@ -23,6 +23,18 @@ import css from "./admin-it.module.css";
 
 type Dlg=FormSpec|null;
 
+/**
+ * The drawing's second-person rule on screen: a step marked "second" is shown disabled, with "Another person must do this.", to the person
+ * who did the record's last step (its latest history line, or its requester when there is no history yet). The names are compared as shown,
+ * so this only helps the viewer; the service still refuses anyone deciding their own request, whatever the screen shows.
+ */
+function secondBlocked(a:ActDef,r:Row,user:string|null|undefined):boolean{
+ if(!a.second||!user)return false;
+ const last=r.log.length?r.log[r.log.length-1].by:(r.by??"");
+ return !!last&&last===user;
+}
+const anotherPerson=(lang:"en"|"fr")=>lang==="fr"?"Une autre personne doit le faire.":"Another person must do this.";
+
 /** The forms and tools of a register, shared by its list and its record page. */
 function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Record<string,unknown>[]){
  const {lang,ctx}=data,t=TEXT[lang];
@@ -39,7 +51,10 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. */
  const [trailVersion,setTrailVersion]=useState(0);
  const correct=(row:Row)=>setDlg(base(t.correct,t.save,{subject:row.title,fields:s.f,reason:true,reasonLabel:t.correctReason,row,
-  wire:{run:async(r,v)=>{const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
+  wire:{run:async(r,v)=>{
+   /* The drawing refuses a correction that changes nothing: the history can never be edited, so an empty correction line would stay for ever. */
+   if(!s.f.some(f=>String(v[f.k]??"").trim()!==String(r.v[f.k]??"").trim()))return {ok:false,code:"nothing_changed"};
+   const x=await correctRecord(page,r.key,v,typeof v.why==="string"?v.why:"");if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const attach=(row:Row,maxBytes?:number)=>setDlg(base(t.attachAFile,t.attach,{subject:row.title,fields:[{k:"file",en:"File",fr:"Fichier",type:"file",opts:"",req:true}],row,
   wire:{noReason:true,run:async(r,v)=>{const f=v.file;if(!(f instanceof File))return {ok:false,code:"file"};const x=await attachFile(page,r.key,f,maxBytes);if(x.ok)setTrailVersion(n=>n+1);return x;}}}));
  const tool=(x:ToolDef)=>{
@@ -60,7 +75,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  return {create,act,correct,attach,tool,node,say,trailVersion};
 }
 
-export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode}){
+export function RegisterPage({page,role,record,below,user}:{page:string;role:RoleKey;record?:string|null;below?:ReactNode;user?:string|null}){
  const s=SPEC.screens[page];
  const data=useAdminData([page]);
  const router=useRouter();
@@ -75,8 +90,8 @@ export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;
  const row=record?rows.find(r=>r.key===record):undefined;
  return <>
   <Dw15 className={css.root}>
-  {record&&row?<RecordView s={s} page={page} role={role} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
-   :<ListView s={s} page={page} role={role} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} data={data} forms={forms} preview={preview} onBack={()=>router.push(pageHref(page))}/>
+   :<ListView s={s} page={page} role={role} user={user} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
   {forms.node}{preview.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
@@ -85,7 +100,7 @@ export function RegisterPage({page,role,record,below}:{page:string;role:RoleKey;
  </>;
 }
 
-function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
+function ListView({s,page,role,user,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
  preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
  const {lang}=data,t=TEXT[lang];
  const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");
@@ -129,7 +144,8 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
       <td data-l={t.state}><div><Pill code={r.st} lang={lang}/></div></td>
       <td><div>
        <Btn label={t.open} icon="eye" onClick={()=>onOpen(r)}/>
-       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup onClick={()=>forms.act(first,r)}/>}
+       {first&&<Btn primary label={actLabel(first,lang)+(BINDINGS[page]?.acts?.[first.id]?.recordOnly?" — "+t.recordOnly:"")} icon={first.icon} haspopup
+        disabled={secondBlocked(first,r,user)} title={secondBlocked(first,r,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(first,r)}/>}
       </div></td></tr>;})}</tbody></table></div>
     :phase!=="ready"&&phase!=="none"?<PhaseMessage bare phase={phase as never} lang={lang} onRetry={()=>void data.reloadAll()}/>
     :<Empty text={ready?t.nothing:t.notConnectedList}/>}
@@ -141,7 +157,7 @@ function ListView({s,page,role,data,rows,phase,forms,preview,name,why,onOpen}:{s
  </>;
 }
 
-function RecordView({s,page,role,row,data,forms,preview,onBack}:{s:ScreenDef;page:string;role:RoleKey;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+function RecordView({s,page,role,user,row,data,forms,preview,onBack}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
  const {lang}=data,t=TEXT[lang];
  const name=bi(s.n,lang);
  const acts=actsFor(s,row,role);
@@ -161,7 +177,8 @@ function RecordView({s,page,role,row,data,forms,preview,onBack}:{s:ScreenDef;pag
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup onClick={()=>forms.act(a,row)}/>)}
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={actLabel(a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+     disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
     {canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>
    </>}/>

@@ -239,7 +239,7 @@ class PatientScreensPgTest {
   assertEquals("slots_unavailable",code(()->ps.freeSlots(sess(patientAcct),null,"TEST_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("service_not_configured",code(()->ps.freeSlots(sess(patientAcct),null,"UNKNOWN_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("billing_unavailable",code(()->ps.bills(sess(patientAcct),null)));
-  assertEquals("billing_unavailable",code(()->ps.startPayment(sess(patientAcct),UUID.randomUUID(),null,"INVOICE-REF-1")));
+  assertEquals("phone_payments_off",code(()->ps.startPayment(sess(patientAcct),UUID.randomUUID(),null,"INVOICE-REF-1")),"the phone never takes money unless the hospital switches it on");
   assertEquals("idempotency_key_required",code(()->ps.startPayment(sess(patientAcct),null,null,"INVOICE-REF-1")),"a payment never starts without a duplicate-request key");
  }
  @Test void preferencesAndCorrections(){

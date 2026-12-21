@@ -343,6 +343,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "description": "Added during the operation (V1077); the count is right when countBefore + countAdded = countAfter, otherwise a note is required."
+                  },
+                  "countPhase": {
+                    "enum": ["FIRST", "CLOSING"],
+                    "description": "V1315. FIRST: the count before incision, allowed from PRE_OP_VERIFIED, countBefore = countAfter and no countAdded (invalid_count). CLOSING (default): the count the outcome gate needs. With theatre_team_before_entry and theatre_first_count_before_incision on (default 1), start is refused with m14_team_missing or m14_first_count_missing (422). TEAM_MEMBER may also be recorded from PRE_OP_VERIFIED."
                   }
                 }
               }

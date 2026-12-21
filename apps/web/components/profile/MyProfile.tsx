@@ -103,7 +103,7 @@ export function MyProfile(){
     <Panel title={more[lang].prefsMore} icon={Settings}><NotYet lang={lang} what={more[lang].prefsMissing}/></Panel></>)}
    {panel("security",<Panel title={more[lang].securityTitle} icon={KeyRound} description={t.signinNote}>
     <Facts rows={[[more[lang].signinMethod,more[lang].signinValue]]}/>
-    {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a></p>}
+    {data.employment.staffId&&<p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{t.changePin}</a> <a className="button-secondary" href="/workforce/my-profile?view=workspace"><LayoutGrid aria-hidden="true"/>{t.changeWorkspace}</a></p>}
     <NotYet lang={lang} what={more[lang].sessionsMissing}/>
    </Panel>)}
   </>}

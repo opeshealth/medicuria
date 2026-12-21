@@ -12,6 +12,7 @@ import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText}
 import {pageHref} from "./nav";
 import {useAdminData} from "./useAdminData";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
+import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import css from "./admin-it.module.css";
 
 export function HomePage({role,user}:{role:RoleKey;user?:string|null}){
@@ -95,9 +96,22 @@ export function NoticesPage(){
  const [problem,setProblem]=useState("");
  const fr=lang==="fr";
  const unread=inbox.items.some(x=>!x.read);
+ /* Notification settings as drawn: ordinary messages are the person's own M37 delivery choices (saved at once); urgent ones are locked on.
+    The same toggles the shared drawn inbox (dashboards/dw/dw-inbox.tsx) uses, so nothing new is built. */
+ const [prefs,setPrefs]=useState(false);
+ const openNoticeSettings=()=>setPrefs(true);
+ if(prefs)return <Dw15 className={css.root}>
+  <p className="crumb"><button type="button" className="lnk" onClick={()=>setPrefs(false)}>{t.notices}</button> / {fr?"Réglages":"Settings"}</p>
+  <Head icon="settings" title={fr?"Réglages des notifications":"Notification settings"} sub={fr?"Choisissez ce que vous recevez. Effet immédiat.":"Choose what you receive. Changes apply at once."}/>
+  <div className="su"><div className="su-body"><section className="cx-card su-panel"><header><h2>{fr?"Messages désactivables":"Messages you can turn off"}</h2></header>
+   <M37PrefToggles lang={lang}/></section>
+   <section className="cx-card su-panel"><header><h2>{fr?"Messages urgents":"Urgent messages"}</h2></header>
+    <div className="su-row"><div><b>{fr?"Messages urgents":"Urgent messages"}</b><small>{fr?"Urgent : toujours actif.":"Urgent: cannot be turned off."}</small></div>
+     <span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span></div></section></div></div>
+ </Dw15>;
  return <Dw15 className={css.root}>
   <Head icon="bell" title={t.notices} sub={t.noticesSub} acts={<>
-   <Btn label={t.noticeSettings} icon="settings" disabled/><Btn label={t.markAllRead} icon="checks" disabled={inbox.phase!=="ready"||!unread}
+   <Btn label={t.noticeSettings} icon="settings" haspopup onClick={openNoticeSettings}/><Btn label={t.markAllRead} icon="checks" disabled={inbox.phase!=="ready"||!unread}
     onClick={()=>{setProblem("");void inbox.markAll().then(bad=>{if(bad)setProblem(fr?"Certaines notifications n’ont pas pu être marquées comme lues.":"Some notifications could not be marked read.");});}}/></>}/>
   {problem&&<p className="note" role="alert">{problem}</p>}
   <div className="cx-card">{inbox.phase==="ready"&&inbox.items.length?<div className="cx-tb"><table className="list-rows"><caption className="visually-hidden">{t.notices}</caption>
@@ -130,6 +144,8 @@ export function SettingsPage({role}:{role:RoleKey}){
  const why=t.settingsNote;
  const unit=(u:SettingUnit)=>u?(typeof u==="string"?u:bi(u,lang)):"";
  const sections=useMemo(()=>SPEC.settings,[]);
+ // No setting store sits behind this page yet (see settingsNote), so nothing is edited here and there is never an unsaved change.
+ const n=0;
  return <Dw15 className={css.root}>
   <Head icon="settings" title={t.settings} sub={t.settingsSub}/>
   <NotConnected lang={lang} text={t.notConnectedStep} why={why}/>
@@ -140,14 +156,16 @@ export function SettingsPage({role}:{role:RoleKey}){
    {!can&&<p className="su-note"><Ico name="eye"/>{lang==="fr"?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
    {sec.rows.map(r=>{
     const label=bi(r.label,lang);
+    // The stored value of this setting. None is read yet, so an on/off setting shows "—" rather than claiming Off.
+    const value=undefined as boolean|undefined;
     return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_")}><div><b>{label}</b><small>{r.help?bi(r.help,lang):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
-      :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled aria-label={label}/><span/><em>{t.off}</em></label>
+      :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled checked={value===true} aria-label={label}/><span/><em>{value===true?t.on:value===false?t.off:"—"}</em></label>
       :r.type==="select"?<select disabled aria-label={label}><option value="">—</option>{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{o[1]}</option>)}</select>
       :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} disabled aria-label={label}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
   </section>
-  {can&&<div className="su-bar"><span>{lang==="fr"?"Aucun changement":"No unsaved change"}</span>
+  {can&&<div className="su-bar"><span>{n?`${n} ${lang==="fr"?"changement(s) non enregistré(s)":"unsaved change(s)"}`:(lang==="fr"?"Aucun changement":"No unsaved change")}</span>
    <button type="button" className="button-secondary b" disabled><Ico name="arrow-back-up"/><span>{t.discard}</span></button>
    <button type="button" className="button-primary b" disabled title={why}><Ico name="check"/><span>{t.sendForApproval}</span></button></div>}
   </div></div>

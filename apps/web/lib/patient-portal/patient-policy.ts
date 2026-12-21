@@ -21,7 +21,7 @@ const GET_ROUTES=[
 ];
 const POST_ROUTES=[
  /^appointments$/,new RegExp("^appointments/"+id+"/(cancel|check-in)$"),/^threads$/,
- new RegExp("^threads/"+id+"/(messages|read|files)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,
+ new RegExp("^threads/"+id+"/(messages|read|files|close)$"),/^bills\/pay$/,/^preferences$/,/^corrections$/,
  // Drawing 20: My care "Mark as seen"; ask for family access and withdraw that request.
  /^care\/seen$/,/^family\/requests$/,new RegExp("^family/requests/"+id+"/withdraw$"),
  // Drawing 20 "Remove access": the patient ends a family member's access at once.

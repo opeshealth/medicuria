@@ -53,7 +53,7 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
  const star=(f:Field)=>f.req?" *":"";
  const control=(f:Field)=>{
   const name=id+f.k,v=vals[f.k]??"";
-  if(f.type==="select")return <select id={name} name={f.k} value={v} required={f.req} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}><option value="">-</option>{f.opts.map(o=><option key={o} value={o}>{L2(o,lang)}</option>)}</select>;
+  if(f.type==="select")return <select id={name} name={f.k} value={v} required={f.req} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{f.opts.map(o=><option key={o} value={o}>{L2(o,lang)}</option>)}</select>;
   if(f.type==="area")return <textarea id={name} name={f.k} rows={3} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
   return <input id={name} name={f.k} type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"decimal":undefined} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
  };

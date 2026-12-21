@@ -498,6 +498,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "allergiesChecked": {
+                    "type": "boolean",
+                    "description": "V1315 'Allergies checked' tick. A MEDICINE without it is refused (m14_allergy_check_missing, 422) while theatre_medicine_allergy_tick is on (default 1); ignored for FLUID."
+                  },
                   "correctsId": {
                     "type": "string",
                     "format": "uuid",

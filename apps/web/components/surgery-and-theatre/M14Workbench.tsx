@@ -87,6 +87,10 @@ async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>
  }
  return value as T;
 }
+/** The six lines of the ward's drawn "Before theatre" form, as M14WardLinkService.TICKS names them. */
+const WARD_TICKS=["nameBand","consentSigned","siteMarked","allergiesWritten","jewelleryRemoved","vitalsTaken"] as const;
+/** The ward preparations the case details carry (M14Service.details "wardPreparation"); empty when an older service leaves it out. */
+const wardPrep=(d:object):Record<string,unknown>[]=>{const v=(d as {wardPreparation?:unknown}).wardPreparation;return Array.isArray(v)?v as Record<string,unknown>[]:[];};
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
 const askedCase=()=>{if(typeof window==="undefined")return "";const v=new URLSearchParams(window.location.search).get("case")??"";return uuid.test(v)?v.toLowerCase():"";};
@@ -132,6 +136,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [surgeonId,setSurgeonId]=useState(""),[teamStaffId,setTeamStaffId]=useState("");
  const caseSets=useCssd<unknown[]>(selected?"cases/"+encodeURIComponent(selected)+"/sets":null);
  const teamRoles=useM14Setting<{code:string;en:string;fr:string}[]>("theatre_team_roles"),scoreToLeave=useM14Setting<number>("theatre_recovery_score_to_leave");
+ // Drawn "Consent given by" (V1315): the patient, or the next of kin whose name and relationship are then asked for.
+ const [consentGiver,setConsentGiver]=useState<""|"PATIENT"|"NEXT_OF_KIN">("");
+ // Before the start (V1315): name the team or record the first count of an item while the case is ready (PRE_OP_VERIFIED).
+ const [preKind,setPreKind]=useState<"TEAM_MEMBER"|"COUNT">("TEAM_MEMBER");
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
@@ -395,16 +403,24 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      })())}
      {section(w("Booking"),<Kv rows={[[w("Procedure"),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality)],[w("Surgeon"),staff(c.surgeonId)],[w("Room and time"),(c.roomCode?label("ROOM",c.roomCode):"—")+" · "+when(c.scheduledStart)],[w("Priority"),state(c.priority)]]}/>)}
      {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),roleWord(e.value)]),t.none))}<div className="cx-row">{drawnGo("op","Name the team",<Users aria-hidden="true"/>)}</div>
-     {(()=>{const miss=[proofs.length===0&&w("Consent"),d.readiness.length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
+     {(()=>{const miss=[proofs.length===0&&w("Consent"),d.readiness.length===0&&wardPrep(d).length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
        return caseRow?.state==="BOOKED"&&miss.length?<Line>{locale==="fr"?"Manque : ":"Missing: "}{miss.join(", ")}</Line>:null;})()}
      {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l}/>)}
      {section(w("Incidents on this case"),<CaseIncidents caseId={selected} lang={l}/>)}
     </>;}
    case "pre":return <>
     {ownerLink("pre")}
-    {section(w("Consent"),tbl(w("Consent"),[x.record,t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),t.met,when(p.validFrom)]),w("No consent yet.")))}
+    {section(w("Consent"),tbl(w("Consent"),[x.record,l==="fr"?"Donné par":"Given by",t.state,t.observedAt],proofs.map(p=>[s(p.externalRef),
+     // Who gave consent (V1315); an older proof without it shows a dash.
+     p.givenBy==="PATIENT"?(l==="fr"?"Le patient":"The patient"):p.givenBy==="NEXT_OF_KIN"?`${s(p.givenByName)} (${s(p.givenByRelationship)})`:t.none,t.met,when(p.validFrom)]),w("No consent yet.")))}
     {section(w("Anaesthesia assessment"),<AssessmentCard caseId={selected} lang={l}/>)}
     {section(w("Anaesthesia assessment")+" · "+t.field,tbl(w("Anaesthesia assessment"),[t.field,t.value,t.observedAt,t.by],d.anaesthesia.filter(a=>a.entryKind==="ASSESSMENT").map(a=>[label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),t.none))}<div className="cx-row">{drawnGo("pre","Update assessment",<ClipboardCheck aria-hidden="true"/>)}</div>
+    {/* 24: the ward nurse's "Before theatre" form (M14WardLinkService.recordPreparation) reaches theatre readiness: the six ticks and the
+        last food and drink, newest first, so theatre sees what the ward checked before confirming readiness. Read-only here; the ward records it. */}
+    {section(locale==="fr"?"Avant le bloc (service)":"Before theatre (ward)",tbl(locale==="fr"?"Avant le bloc (service)":"Before theatre (ward)",
+     [locale==="fr"?"Coché":"Ticked",locale==="fr"?"Dernier repas":"Last food",locale==="fr"?"Dernière boisson":"Last drink",t.by,t.observedAt],
+     wardPrep(d).map(p=>[WARD_TICKS.filter(k=>p[k]===true).length+" / "+WARD_TICKS.length,when(p.lastFoodAt),when(p.lastDrinkAt),staff(p.recordedBy),when(p.recordedAt)]),
+     locale==="fr"?"Le service n’a pas encore rempli « Avant le bloc ».":"The ward has not filled in Before theatre yet."))}
     <Line>{w("Readiness check")}: {d.readiness.length?when(d.readiness[d.readiness.length-1].reviewedAt??d.readiness[d.readiness.length-1].confirmedAt??d.readiness[d.readiness.length-1].recordedAt):"—"}</Line>
     {section(w("Tests and blood"),tbl(w("Tests and blood"),[t.investigations,t.equipment,t.observedAt],d.readiness.map(r=>[s(r.investigationsNote),s(r.equipmentNote),when(r.reviewedAt??r.confirmedAt??r.recordedAt)]),t.none))}<div className="cx-row">{drawnGo("pre","Record tests and blood",<FlaskConical aria-hidden="true"/>)}</div>
    </>;
@@ -521,7 +537,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {selected===""&&<TheatreDrawnHome embedded/>}
     {worklist(STATES)}
     {caseDialog(caseRow&&details&&{summary:<>
-     {caseRow.state==="PROPOSED"&&<form className="cx-form" noValidate onSubmit={form((f)=>{
+     {/* Drawn "Reschedule": a BOOKED case takes a new room and time through the same form and the same server checks (V081 allows BOOKED to BOOKED). */}
+     {["PROPOSED","BOOKED"].includes(String(caseRow.state))&&<form className="cx-form" noValidate onSubmit={form((f)=>{
        const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||""));
        // An empty end takes the procedure's usual minutes ("Usual minutes", V1072) after the start.
        const usual=(procs.find(p=>p.code===caseRow.procedureCode) as {usualMinutes?:number|null}|undefined)?.usualMinutes;
@@ -530,12 +547,12 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
        // A planned case is not booked in the past; an emergency may be booked as it happens.
        if(caseRow.priority!=="EMERGENCY"&&new Date(a).getTime()<Date.now()-300000){setNotice({kind:"error",text:w("The date is past.")});return;}
        act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
-      <h3>{t.schedule}</h3>
+      <h3>{caseRow.state==="BOOKED"?(locale==="fr"?"Reprogrammer":"Reschedule"):t.schedule}</h3>
       {fields(<>
        {F(t.room+" *",<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
        <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
        <FacilityDateTimeInput name="end" label={t.end} lang={locale}/></>,getFacilityZoneLabel(locale))}
-      {submit(t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
+      {submit(caseRow.state==="BOOKED"?(locale==="fr"?"Reprogrammer":"Reschedule"):t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
      {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const reason=String(f.get("reason")||"").trim();if(!reason)return;
        ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset),caseRow,true);})}>
@@ -559,11 +576,16 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      </div>
      {["PROPOSED","BOOKED"].includes(String(caseRow.state))&&proofs.length===0&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>
        ask(w13(locale==="fr"?"fr":"en","Record consent"),locale==="fr"?"Le formulaire signé devient la preuve de consentement de ce dossier.":"The signed form becomes this case's consent proof.",
-        ()=>act("cases/"+selected+"/consent",{formRef:f.get("form"),expectedVersion:V},reset)))}>
+        ()=>act("cases/"+selected+"/consent",{formRef:f.get("form"),givenBy:consentGiver,...(consentGiver==="NEXT_OF_KIN"?{givenByName:f.get("kinName"),givenByRelationship:f.get("kinRel")}:{}),expectedVersion:V},()=>{reset();setConsentGiver("");})))}>
       {/* Drawn "Record consent" (13-theatre.html, V781): the surgeon records the signed consent form; it becomes a consent proof. */}
       <h3>{w13(locale==="fr"?"fr":"en","Record consent")}</h3>
-      {fields(<>{F((locale==="fr"?"Référence du formulaire signé":"Signed form reference")+" *",<input name="form" type="text" required maxLength={160} autoComplete="off"/>)}</>)}
-      {submit(w13(locale==="fr"?"fr":"en","Record consent"),<ClipboardCheck aria-hidden="true"/>,disabled)}</form>}
+      {fields(<>{F((locale==="fr"?"Référence du formulaire signé":"Signed form reference")+" *",<input name="form" type="text" required maxLength={160} autoComplete="off"/>)}
+       {F((locale==="fr"?"Consentement donné par":"Consent given by")+" *",<select name="givenBy" required value={consentGiver} onChange={e=>setConsentGiver(e.target.value as ""|"PATIENT"|"NEXT_OF_KIN")}>
+        {choose}<option value="PATIENT">{locale==="fr"?"Le patient":"The patient"}</option><option value="NEXT_OF_KIN">{locale==="fr"?"Un proche":"The next of kin"}</option></select>)}
+       {consentGiver==="NEXT_OF_KIN"&&<>
+        {F((locale==="fr"?"Nom du proche":"Next of kin's name")+" *",<input name="kinName" type="text" required minLength={2} maxLength={160} autoComplete="off"/>)}
+        {F((locale==="fr"?"Lien avec le patient":"Relationship to the patient")+" *",<input name="kinRel" type="text" required minLength={2} maxLength={80} autoComplete="off"/>)}</>}</>)}
+      {submit(w13(locale==="fr"?"fr":"en","Record consent"),<ClipboardCheck aria-hidden="true"/>,disabled||consentGiver==="")}</form>}
      {caseRow.state==="BOOKED"&&<form className="cx-form" noValidate onSubmit={form((f,reset)=>{
        const proof=String(f.get("proof")||""),exc=String(f.get("exc")||"");
        ask(t.readinessTitle,t.readinessBody,()=>act("cases/"+selected+"/readiness",{identityConfirmed:identity.readiness===true,confirmedLaterality:f.get("site"),
@@ -603,6 +625,29 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {caseRow.state==="BOOKED"&&checklist("SIGN_IN")}
      {caseRow.state==="PRE_OP_VERIFIED"&&<>
       {checklist("TIME_OUT")}
+      {/* Drawn "team named before entry" and "first count before incision" (V1315): recorded while the case is ready, before the start.
+          The start is refused (m14_team_missing, m14_first_count_missing) while the hospital's settings ask for them (default on). */}
+      {(()=>{const firstDone=new Set(details.intraop.filter(e=>e.eventKind==="COUNT"&&e.countPhase==="FIRST").map(e=>String(e.itemCode)));
+       const missingFirst=activeOf(config,"COUNT_ITEM").filter(c=>!firstDone.has(c.code));
+       const team=details.intraop.filter(e=>e.eventKind==="TEAM_MEMBER");
+       return <>
+        {(team.length===0||missingFirst.length>0)&&<Line>{locale==="fr"?"Avant le début : ":"Before the start: "}{[team.length===0&&(locale==="fr"?"nommer l’équipe":"name the team"),
+         missingFirst.length>0&&(locale==="fr"?"premier comptage de ":"first count of ")+missingFirst.map(opt).join(", ")].filter(Boolean).join(" · ")}</Line>}
+        <form className="cx-form" noValidate onSubmit={form((f,reset)=>{
+          const body:Record<string,unknown>=preKind==="TEAM_MEMBER"?{eventKind:"TEAM_MEMBER",staffId:teamStaffId.trim(),value:f.get("value")}
+           :{eventKind:"COUNT",countPhase:"FIRST",itemCode:f.get("item"),countBefore:Number(f.get("counted")),countAfter:Number(f.get("counted"))};
+          act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
+         <h3>{locale==="fr"?"Équipe et premier comptage":"Team and first count"}</h3>
+         <p className="fnote">{locale==="fr"?"Les champs marqués * sont obligatoires.":"Fields marked * are required."}</p>
+         {fields(<>
+          {F(t.entryKind,<select name="preKind" value={preKind} onChange={e=>setPreKind(e.target.value as "TEAM_MEMBER"|"COUNT")}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{locale==="fr"?"Premier comptage":"First count"}</option></select>,true)}
+          {preKind==="TEAM_MEMBER"?<>
+           <StaffPicker id="m14-pre-team-staff" label={x.staffMember} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required/>
+           {F(t.role+" *",<select name="value" required>{choose}{(teamRoles??[]).map(r=><option key={r.code} value={r.code}>{locale==="fr"?r.fr:r.en}</option>)}</select>)}</>
+          :<>
+           {F(t.countItem+" *",<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
+           {F(w("Counted")+" *",<input name="counted" type="number" required min={0} step={1}/>)}</>}</>)}
+         {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled,true)}</form></>;})()}
       <div className="cx-row"><button className="button-primary b" type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}><Play aria-hidden="true"/><span>{t.startProcedure}</span></button></div></>}
      {caseRow.state!=="BOOKED"&&caseRow.state!=="PRE_OP_VERIFIED"&&readTab("who",details)}
     </>})}</>}

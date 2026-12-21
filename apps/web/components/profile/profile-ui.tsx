@@ -14,7 +14,7 @@ export type Credential={id:string;kind:string;title:string;number:string|null;is
 export type Employment={staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;departmentName?:string;positionTitle?:string;hireDate:string;terminationDate:string|null};
 
 const en={
- employment:"Employment",staffNumber:"Staff ID",name:"Name",department:"Department",position:"Position",status:"Employment status",hired:"Hire date",
+ employment:"Employment",changeWorkspace:"Change job or shift",staffNumber:"Staff ID",name:"Name",department:"Department",position:"Position",status:"Employment status",hired:"Hire date",
  changeHr:"To correct these details, contact human resources.",
  oldNumber:"Previous staff number",signin:"Signing in",signinNote:"You sign in with your staff ID and your password or PIN. Changing your PIN needs your password.",changePin:"Change my PIN",
  contacts:"Contacts and address",preferredName:"Preferred name",workPhone:"Work phone",personalPhone:"Personal phone",workEmail:"Work email",personalEmail:"Personal email",
@@ -33,7 +33,7 @@ const en={
  required:"Fill in this field.",notRecorded:"Not recorded",
 };
 const fr:typeof en={
- employment:"Emploi",staffNumber:"Matricule",name:"Nom",department:"Service",position:"Poste",status:"Statut d’emploi",hired:"Date d’embauche",
+ employment:"Emploi",changeWorkspace:"Changer de poste ou d’équipe",staffNumber:"Matricule",name:"Nom",department:"Service",position:"Poste",status:"Statut d’emploi",hired:"Date d’embauche",
  changeHr:"Pour corriger ces informations, contactez les ressources humaines.",
  oldNumber:"Ancien matricule",signin:"Connexion",signinNote:"Vous vous connectez avec votre matricule et votre mot de passe ou votre code PIN. Changer le code PIN demande votre mot de passe.",changePin:"Changer mon PIN",
  contacts:"Coordonnées et adresse",preferredName:"Nom d’usage",workPhone:"Téléphone professionnel",personalPhone:"Téléphone personnel",workEmail:"Courriel professionnel",personalEmail:"Courriel personnel",

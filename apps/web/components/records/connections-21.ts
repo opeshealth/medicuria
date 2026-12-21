@@ -11,7 +11,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bi} from "../support-clinics/register/text";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActResult,Both,Conn,Conns,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
-import {showTime} from "../../lib/facility-profile";
+import {showTime,facilityZone} from "../../lib/facility-profile";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 const link=(id:string)=>{try{return screenPath(id);}catch{return undefined;}};
@@ -37,7 +37,7 @@ const merges:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.merges))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.merges.map(m=>({id:m.requestId,ref:recordNumber(m.requestId),patientRef:m.targetPatientId,state:"PENDING",at:m.requestedAt,
-   values:{f0:"",f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
+   values:{f0:recordNumber(m.targetPatientId),f1:recordNumber(m.sourcePatientId),f2:m.evidenceRef}}))};
  },
  acts:{a0:decide(true),a1:decide(false)},
 };
@@ -55,7 +55,8 @@ async function pages(route:string,signal?:AbortSignal):Promise<{ok:true;rows:Sch
  }
  return {ok:true,rows};
 }
-const weekday=(iso:string)=>{const d=new Date(iso);return Number.isNaN(d.getTime())?"":bi(d.toLocaleDateString("en",{weekday:"long",timeZone:"UTC"}),d.toLocaleDateString("fr",{weekday:"long",timeZone:"UTC"}));};
+// The weekday is read in the hospital time zone (facility setting, default Africa/Douala); UTC only while the profile has not arrived.
+const weekday=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return "";const timeZone=facilityZone()??"UTC";return bi(d.toLocaleDateString("en",{weekday:"long",timeZone}),d.toLocaleDateString("fr",{weekday:"long",timeZone}));};
 const stopReason:FieldDef={k:"reasonCode",en:"Reason",fr:"Motif",type:"select",req:true,opts:BLOCK_REASONS.map(r=>[r.en,r.fr] as const)};
 const act=(r:{ok:boolean;status:number;error?:string}):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.error??"request_failed"};
 const availability:Conn={
@@ -83,7 +84,7 @@ const waitlist:Conn={
   const codes=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x.resource_code??""]));
   return {ok:true,rows:w.rows.map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,version:x.version,at:x.created_at,
    state:/ACCEPT|FULFIL/.test(x.status)?"DONE":/CANCEL|EXPIRE/.test(x.status)?"REJECTED":"NEW",
-   values:{f0:"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
+   values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
  },
  acts:{a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version},idempotencyKey:key}))},
 };
@@ -174,7 +175,7 @@ const obsverify:Conn={
    if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
    if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
    rows.push(...r.data.items.map(q=>({id:q.quarantineId,ref:recordNumber(q.quarantineId),patientRef:q.patientId,state:"NEW",at:q.at,
-    values:{f0:"",f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
+    values:{f0:recordNumber(q.patientId),f1:codeWords(q.code),f2:q.unit?codeWords(q.unit):"",f3:codeWords(q.reason),f4:showTime(q.at)}})));
    after=r.data.nextCursor;if(!after)break;
   }
   return {ok:true,rows};
@@ -200,7 +201,7 @@ const allergyfix:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.reconciliations))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.reconciliations.map(x=>({id:x.reconciliationId,ref:recordNumber(x.reconciliationId),patientRef:x.patientId,state:"PENDING",at:x.preparedAt,
-   values:{f0:"",f1:String(x.lineCount),f2:codeWords(x.declaredState),f3:codeWords(x.contextType)}}))};
+   values:{f0:recordNumber(x.patientId),f1:String(x.lineCount),f2:codeWords(x.declaredState),f3:codeWords(x.contextType)}}))};
  },
  acts:{a0:allergyDecide(true),a1:allergyDecide(false)},
 };
@@ -253,7 +254,7 @@ const duplicates:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.pairs))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.pairs.map(x=>({id:x.firstPatientId+":"+x.secondPatientId,ref:recordNumber(x.firstPatientId),patientRef:x.firstPatientId,state:"NEW",
-   values:{f0:"",f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
+   values:{f0:recordNumber(x.firstPatientId),f1:recordNumber(x.secondPatientId),f2:codeWords(x.basis),f3:""}}))};
  },
  // The second record is merged into the first; a different person decides the merge in Merge approval and history.
  acts:{a0:async(row,v,key)=>{
@@ -289,7 +290,7 @@ const obsfix:Conn={
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(c=>{encounters.set(c.correctionId,c.encounterId);
    return {id:c.correctionId,ref:recordNumber(c.correctionId),patientRef:c.patientId,state:"PENDING",at:c.recordedAt,
-    values:{f0:"",f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
+    values:{f0:recordNumber(c.patientId),f1:codeWords(c.code),f2:"",f3:c.correctedValue+(c.unit?" "+c.unit:""),f4:""}};})};
  },
  acts:{
   a0:(row,v,key)=>lifecycle(row,"observation.verify_correction",{observationId:row.id},key),
@@ -311,7 +312,7 @@ const medreassess:Conn={
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
   if(!Array.isArray(r.data?.items))return {ok:false,phase:"unavailable"};
   return {ok:true,rows:r.data.items.map(o=>({id:o.orderId,ref:recordNumber(o.orderId),patientRef:o.patientId,state:"OPEN",version:o.version,at:o.updatedAt,
-   values:{f0:"",f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
+   values:{f0:recordNumber(o.patientId),f1:o.medication??"",f2:o.startedAt?showTime(o.startedAt):"",f3:showTime(o.reviewDueAt)}}))};
  },
  acts:{
   // Continue: the prescriber records the reassessment; the order is unchanged.
@@ -338,7 +339,7 @@ const medfix:Conn={
   return {ok:true,rows:r.data.items.map(k=>{
    const amended=[k.doseValue?k.doseValue+(k.doseUnitCode?" "+k.doseUnitCode:""):"",k.routeCode?codeWords(k.routeCode):"",k.occurredAt?showTime(k.occurredAt):""].filter(Boolean).join(" · ");
    return {id:k.correctionId,ref:recordNumber(k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
-    values:{f0:"",f1:k.occurredAt?showTime(k.occurredAt):showTime(k.recordedAt),f2:recordNumber(k.doseId),
+    values:{f0:recordNumber(k.patientId),f1:k.occurredAt?showTime(k.occurredAt):showTime(k.recordedAt),f2:recordNumber(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
  },

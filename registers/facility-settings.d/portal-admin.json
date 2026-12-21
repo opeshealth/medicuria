@@ -49,5 +49,22 @@
   "effect": "immediate",
   "state": "working",
   "basis": "Request only; staff confirm in scheduling (M02). Install default from MEDICURIA_PORTAL_SETTING_*; changes kept in medicuria_portal.setting_changes (V319)."
+ },
+ {
+  "key": "m18.phonePayments",
+  "module": "M18",
+  "labelEn": "Patients may pay bills on the phone",
+  "labelFr": "Paiement des factures sur le téléphone",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "portal-core (M18)",
+  "readApi": "GET /api/v1/portal/me/bills (phonePayments)",
+  "writeApi": "Installation value MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS",
+  "screenId": "M18-S08",
+  "permission": "m18:portal_settings",
+  "effect": "restart",
+  "state": "working",
+  "basis": "Drawing 20 rule: payment is made at the cashier and the phone never takes money, so the default is off; portal-core refuses POST /me/bills/pay with phone_payments_off while it is off. The owner decides whether online payment is ever allowed."
  }
 ]

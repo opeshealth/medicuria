@@ -23,7 +23,7 @@ export function AdminItScreen({page,role,record,user,below}:{page:string;role:Ro
  if(page==="settings")return <SettingsPage role={role}/>;
  if(page==="notices")return <NoticesPage/>;
  if(page==="help")return <HelpPage role={role}/>;
- if(isRegister(page))return <RegisterPage page={page} role={role} record={record} below={below}/>;
+ if(isRegister(page))return <RegisterPage page={page} role={role} record={record} below={below} user={user}/>;
  return null;
 }
 

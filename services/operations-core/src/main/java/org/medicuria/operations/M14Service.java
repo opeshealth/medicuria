@@ -280,7 +280,12 @@ public final class M14Service {
     if(clashes(s,e,((java.sql.Timestamp)o.get("scheduled_start")).toInstant(),((java.sql.Timestamp)o.get("scheduled_end")).toInstant(),gap))throw new WorkflowViolation("m14_room_turnover_conflict");
    jdbc.update("UPDATE medicuria_operations.m14_cases SET state='BOOKED',version=version+1,room_code=?,scheduled_start=?,scheduled_end=?,turnover_minutes=? WHERE cell_id=? AND facility_id=? AND case_id=?",
     room,java.sql.Timestamp.from(s),java.sql.Timestamp.from(e),(int)gap,a.cell(),a.facility(),caseId);
-   audit(a,b.get("commandId"),caseId,null,"CASE_BOOKED",(String)c.get("state"),"BOOKED",v+1,req);
+   // Drawn "Reschedule": a case already BOOKED gets a new room and time through the same checks; it is audited as a reschedule and the
+   // case team is told, since the time they planned for has changed.
+   boolean again="BOOKED".equals(c.get("state"));
+   audit(a,b.get("commandId"),caseId,null,again?"CASE_RESCHEDULED":"CASE_BOOKED",(String)c.get("state"),"BOOKED",v+1,req);
+   if(again)tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Theatre case rescheduled / Intervention reprogrammée",
+    "Open the theatre schedule to see the new room and time. / Ouvrez le programme opératoire pour voir la nouvelle salle et l’heure.");
    return Map.of("caseId",caseId.toString(),"state","BOOKED","version",v+1);
   });
  }
@@ -292,14 +297,20 @@ public final class M14Service {
  public Map<String,Object> recordConsent(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:book");
   String form=text(b.get("formRef"),"invalid_consent",160,true);
-  Map<String,Object> req=Map.of("case",caseId.toString(),"form",form,"v",version(b.get("expectedVersion")));
+  // Drawn "Consent given by" (V1315): the patient, or the next of kin with their name and relationship to the patient.
+  String givenBy=oneOf(b.get("givenBy"),Set.of("PATIENT","NEXT_OF_KIN"),"invalid_consent_giver");
+  boolean kin=givenBy.equals("NEXT_OF_KIN");
+  String kinName=kin?text(b.get("givenByName"),"invalid_consent_giver",160,true):null,kinRel=kin?text(b.get("givenByRelationship"),"invalid_consent_giver",80,true):null;
+  if(kin&&(kinName.strip().length()<2||kinRel.strip().length()<2))throw new WorkflowViolation("invalid_consent_giver");
+  Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("form",form);req.put("v",version(b.get("expectedVersion")));
+  req.put("givenBy",givenBy);req.put("kinName",kinName==null?"":kinName);req.put("kinRel",kinRel==null?"":kinRel);
   return cmd(a,b.get("commandId"),"CONSENT",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED");
    long days=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","m14_consent_valid_days");
    UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_operations.m14_consent_proofs(proof_id,cell_id,facility_id,case_id,external_ref,issuer_ref,valid_from,valid_until,digest_sha256,recorded_by) "+
-    "VALUES(?,?,?,?,?,?,clock_timestamp(),clock_timestamp()+make_interval(days=>?),?,?)",id,a.cell(),a.facility(),caseId,form,"M14:"+a.actor(),(int)days,
-    sha(caseId+"|"+form+"|"+a.actor()),a.actor());
+   jdbc.update("INSERT INTO medicuria_operations.m14_consent_proofs(proof_id,cell_id,facility_id,case_id,external_ref,issuer_ref,valid_from,valid_until,digest_sha256,recorded_by,given_by,given_by_name,given_by_relationship) "+
+    "VALUES(?,?,?,?,?,?,clock_timestamp(),clock_timestamp()+make_interval(days=>?),?,?,?,?,?)",id,a.cell(),a.facility(),caseId,form,"M14:"+a.actor(),(int)days,
+    sha(caseId+"|"+form+"|"+a.actor()+"|"+givenBy+"|"+(kinName==null?"":kinName)),a.actor(),givenBy,kinName,kinRel);
    long v=((Number)c.get("version")).longValue();
    audit(a,b.get("commandId"),caseId,id.toString(),"CONSENT_RECORDED",(String)c.get("state"),(String)c.get("state"),v,req);
    return Map.of("caseId",caseId.toString(),"proofId",id.toString(),"version",v);
@@ -349,6 +360,38 @@ public final class M14Service {
    "ORDER BY c.scheduled_start NULLS LAST,c.created_at,c.case_id LIMIT ? OFFSET ?",a.cell(),a.facility(),state,state,
    from==null?null:java.sql.Timestamp.from(from),from==null?null:java.sql.Timestamp.from(from),to==null?null:java.sql.Timestamp.from(to),to==null?null:java.sql.Timestamp.from(to),limit,offset));
  }
+ /**
+  * Theatre summary (drawn home and schedule: Cases today, Ready, In recovery, Not ready, Cases by room, Week), counted by the database so
+  * nothing is cut off at a page of 100 (exact-theatre 19). Cases whose start falls in [from,to), counted by state, by room and state, and by
+  * day in the hospital's time zone; plus open cases with no time yet and booked cases not yet confirmed ready. At most 62 days per read.
+  */
+ public Map<String,Object> caseSummary(Actor a,Instant from,Instant to,java.time.ZoneId zone){
+  a.require("m14:read");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>62)throw new WorkflowViolation("invalid_range");
+  java.sql.Timestamp f=java.sql.Timestamp.from(from),t=java.sql.Timestamp.from(to);String z=zone.getId();
+  return store.scoped(a,()->{
+   Map<String,Object> m=new LinkedHashMap<>();
+   m.put("from",from.toString());m.put("to",to.toString());m.put("zone",z);
+   Map<String,Object> byState=new LinkedHashMap<>();
+   for(var r:jdbc.queryForList("SELECT state,count(*) AS n FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND scheduled_start>=? AND scheduled_start<? GROUP BY state ORDER BY state",a.cell(),a.facility(),f,t))
+    byState.put((String)r.get("state"),((Number)r.get("n")).longValue());
+   m.put("byState",byState);
+   m.put("byRoom",rows("SELECT room_code AS \"roomCode\",state,count(*) AS \"count\" FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND scheduled_start>=? AND scheduled_start<? "+
+    "GROUP BY room_code,state ORDER BY room_code,state",a.cell(),a.facility(),f,t));
+   // By day (hospital zone) and state, so "Cases today" and "Ready" today are both counted here; the screen leaves CANCELLED out.
+   m.put("byDay",rows("SELECT to_char((scheduled_start AT TIME ZONE ?)::date,'YYYY-MM-DD') AS \"day\",state,count(*) AS \"count\" FROM medicuria_operations.m14_cases "+
+    "WHERE cell_id=? AND facility_id=? AND scheduled_start>=? AND scheduled_start<? GROUP BY 1,2 ORDER BY 1,2",z,a.cell(),a.facility(),f,t));
+   // Not tied to the range: every open case still waiting for a room and time, and every booked case without a readiness confirmation.
+   Map<String,Object> open=new LinkedHashMap<>();
+   for(var r:jdbc.queryForList("SELECT state,count(*) AS n FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND state IN('PROPOSED','BOOKED','PRE_OP_VERIFIED','IN_PROCEDURE','RECOVERY') GROUP BY state ORDER BY state",a.cell(),a.facility()))
+    open.put((String)r.get("state"),((Number)r.get("n")).longValue());
+   m.put("openByState",open);
+   m.put("unscheduled",jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND state='PROPOSED'",Long.class,a.cell(),a.facility()));
+   m.put("notReady",jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m14_cases c WHERE c.cell_id=? AND c.facility_id=? AND c.state='BOOKED' AND NOT EXISTS("+
+    "SELECT 1 FROM medicuria_operations.m14_readiness_reviews r WHERE r.cell_id=c.cell_id AND r.facility_id=c.facility_id AND r.case_id=c.case_id)",Long.class,a.cell(),a.facility()));
+   return m;
+  });
+ }
  public Map<String,Object> details(Actor a,UUID caseId){
   a.require("m14:read");
   return store.scoped(a,()->{
@@ -361,11 +404,11 @@ public final class M14Service {
    Map<String,Object> ph=new LinkedHashMap<>();
    for(String p:new String[]{"SIGN_IN","TIME_OUT","SIGN_OUT"})ph.put(p,jdbc.queryForObject("SELECT medicuria_operations.m14_phase_status(?,?,?,?)",String.class,a.cell(),a.facility(),caseId,p));
    m.put("phaseStatus",ph);
-   m.put("consentProofs",rows("SELECT proof_id AS \"proofId\",external_ref AS \"externalRef\",issuer_ref AS \"issuerRef\",valid_from AS \"validFrom\",valid_until AS \"validUntil\",revoked_at AS \"revokedAt\" FROM medicuria_operations.m14_consent_proofs"+w+"ORDER BY valid_from",k));
+   m.put("consentProofs",rows("SELECT proof_id AS \"proofId\",external_ref AS \"externalRef\",issuer_ref AS \"issuerRef\",valid_from AS \"validFrom\",valid_until AS \"validUntil\",revoked_at AS \"revokedAt\",given_by AS \"givenBy\",given_by_name AS \"givenByName\",given_by_relationship AS \"givenByRelationship\" FROM medicuria_operations.m14_consent_proofs"+w+"ORDER BY valid_from",k));
    m.put("exceptions",rows("SELECT exception_id AS \"exceptionId\",scope,phase,reason_code AS \"reasonCode\",rationale,recorded_by AS \"recordedBy\",approved_by AS \"approvedBy\",approved_at AS \"approvedAt\",confirm_due_at AS \"confirmDueAt\",approval_note AS \"approvalNote\",(approved_at>confirm_due_at) AS \"confirmedLate\" FROM medicuria_operations.m14_emergency_exceptions"+w+"ORDER BY recorded_at",k));
    m.put("readiness",rows("SELECT review_id AS \"reviewId\",reviewer_id AS \"reviewerId\",confirmed_laterality AS \"confirmedLaterality\",consent_proof_id AS \"consentProofId\",consent_exception_id AS \"consentExceptionId\",investigations_note AS \"investigationsNote\",equipment_note AS \"equipmentNote\",reviewed_at AS \"reviewedAt\" FROM medicuria_operations.m14_readiness_reviews"+w+"ORDER BY reviewed_at",k));
    m.put("anaesthesia",rows("SELECT entry_id AS \"entryId\",entry_kind AS \"entryKind\",field_code AS \"fieldCode\",value_text AS \"value\",observed_at AS \"observedAt\",clinician_id AS \"clinicianId\",corrects_entry_id AS \"correctsEntryId\" FROM medicuria_operations.m14_anaesthesia_entries"+w+"ORDER BY observed_at,recorded_at",k));
-   m.put("intraop",rows("SELECT event_id AS \"eventId\",event_kind AS \"eventKind\",staff_id AS \"staffId\",item_code AS \"itemCode\",text_value AS \"value\",note,count_before AS \"countBefore\",count_added AS \"countAdded\",count_after AS \"countAfter\",specimen_no AS \"specimenNo\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_intraop_events"+w+"ORDER BY recorded_at",k));
+   m.put("intraop",rows("SELECT event_id AS \"eventId\",event_kind AS \"eventKind\",staff_id AS \"staffId\",item_code AS \"itemCode\",text_value AS \"value\",note,count_before AS \"countBefore\",count_added AS \"countAdded\",count_after AS \"countAfter\",specimen_no AS \"specimenNo\",count_phase AS \"countPhase\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_intraop_events"+w+"ORDER BY recorded_at",k));
    m.put("outcome",rows("SELECT completed_at AS \"completedAt\",summary,recorded_by AS \"recordedBy\" FROM medicuria_operations.m14_operative_outcomes"+w,k).stream().findFirst().orElse(null));
    m.put("recovery",rows("SELECT criterion_code AS \"criterionCode\",met,observation,aldrete_score AS \"aldreteScore\",assessed_by AS \"assessedBy\",assessed_at AS \"assessedAt\" FROM medicuria_operations.m14_recovery_assessments"+w+"ORDER BY assessed_at",k));
    m.put("canRequestHandover",a.permissions().contains("m14:handover"));
@@ -453,7 +496,13 @@ public final class M14Service {
   Map<String,Object> req=Map.of("case",caseId.toString(),"v",version(b.get("expectedVersion")));
   return cmd(a,b.get("commandId"),"START",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PRE_OP_VERIFIED");
-   return moved(a,b.get("commandId"),caseId,c,"IN_PROCEDURE","PROCEDURE_STARTED",req);
+   // Drawn "team named before entry" and "first count before incision" (V1315): the two facility settings (default on) are stamped on the
+   // case in the same update that starts it; the database trigger m14_case_start_prereq refuses the start from that stamp.
+   long v=((Number)c.get("version")).longValue();
+   if(jdbc.update("UPDATE medicuria_operations.m14_cases SET state='IN_PROCEDURE',version=version+1,start_team_required=?,start_first_count_required=? WHERE cell_id=? AND facility_id=? AND case_id=? AND version=?",
+     setting(a,"theatre_team_before_entry")==1,setting(a,"theatre_first_count_before_incision")==1,a.cell(),a.facility(),caseId,v)!=1)throw new WorkflowViolation("stale_version");
+   audit(a,b.get("commandId"),caseId,null,"PROCEDURE_STARTED",(String)c.get("state"),"IN_PROCEDURE",v+1,req);
+   return Map.of("caseId",caseId.toString(),"state","IN_PROCEDURE","version",v+1);
   });
  }
 
@@ -492,7 +541,11 @@ public final class M14Service {
    if(b.get("countAdded")!=null){if(!(b.get("countAdded") instanceof Number z)||z.doubleValue()!=z.intValue()||z.intValue()<0)throw new WorkflowViolation("invalid_count");added=z.intValue();}
    if(!countBalances(before,added,after)&&note==null)throw new WorkflowViolation("count_discrepancy_note_required");
   }
-  Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("kind",kind);req.put("staff",staff==null?"":staff.toString());req.put("item",item==null?"":item);
+  // Drawn "first count before incision" (V1315): a FIRST count is the number counted before the start (before = after, nothing added);
+  // it may be recorded once the case is ready. Any other count is a CLOSING count and is what the outcome gate needs.
+  String phase=kind.equals("COUNT")?(b.get("countPhase")==null?"CLOSING":oneOf(b.get("countPhase"),Set.of("FIRST","CLOSING"),"invalid_count")):null;
+  if("FIRST".equals(phase)&&(added!=null||!before.equals(after)))throw new WorkflowViolation("invalid_count");
+  Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("kind",kind);if(phase!=null)req.put("phase",phase);req.put("staff",staff==null?"":staff.toString());req.put("item",item==null?"":item);
   req.put("value",value==null?"":value);req.put("note",note==null?"":note);req.put("b",before==null?-1:before);req.put("a",after==null?-1:after);req.put("add",added==null?-1:added);
   if(kind.equals("TEAM_MEMBER")&&(staff==null||value==null))throw new WorkflowViolation("invalid_team_member");
   UUID id=UUID.randomUUID();final Integer fb=before,fa=after,fadd=added;
@@ -506,8 +559,8 @@ public final class M14Service {
    }
    // A specimen receives its own number here (drawn "it receives a number and a label"); nobody types it, so two pots never share one.
    String specimenNo=kind.equals("SPECIMEN")?nextSpecimenNo(a):null;
-   jdbc.update("INSERT INTO medicuria_operations.m14_intraop_events(event_id,cell_id,facility_id,case_id,event_kind,staff_id,item_code,text_value,note,count_before,count_after,count_added,specimen_no,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),caseId,kind,staff,item,value,note,fb,fa,fadd,specimenNo,a.actor());
+   jdbc.update("INSERT INTO medicuria_operations.m14_intraop_events(event_id,cell_id,facility_id,case_id,event_kind,staff_id,item_code,text_value,note,count_before,count_after,count_added,specimen_no,recorded_by,count_phase) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),caseId,kind,staff,item,value,note,fb,fa,fadd,specimenNo,a.actor(),phase);
    // Drawn: a wrong count is told at once to the surgeon, the theatre nurse and the anaesthetist.
    if(kind.equals("COUNT")&&!countBalances(fb,fadd,fa))tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Count is wrong: search before closing / Compte faux : chercher avant de fermer",
     "Open the operation record of the case."+inRoom(c)+" / Ouvrez le compte rendu opératoire de l’intervention."+inRoom(c));

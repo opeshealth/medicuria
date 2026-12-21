@@ -10,7 +10,7 @@ export const stepLabel=(s:Step,lang:Lang)=>lang==="en"?s.en:s.fr;
 
 export const dayText=(x:string)=>/^\d{4}-\d\d-\d\d/.test(x)?x.slice(8,10)+"/"+x.slice(5,7)+"/"+x.slice(0,4):x;
 export function showValue(f:Field,v:string|undefined,lang:Lang,words:{yes:string;no:string}){
- if(v===undefined||v===null||v==="")return "-";
+ if(v===undefined||v===null||v==="")return "—";
  if(f.type==="date")return dayText(v);
  if(f.type==="check")return v==="true"||v==="on"?words.yes:words.no;
  return L2(v,lang);

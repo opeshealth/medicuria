@@ -34,7 +34,8 @@ const SPECS:Record<"handover"|"orders"|"registers"|"stock",PageSpec>={
  stock:make(FileText,[Plus],{title:"Stock requests",sub:"What the ward asks the stock office for.",actions:["New request"],lists:[{cols:["Request","Item","State",""]}],
   missing:"ward stock requests are not yet listed here."},"les demandes de stock du service ne sont pas encore listées ici.","Ce que le service demande au magasin."),
  handover:make(FileText,[Plus],{title:"Ward handover",sub:"Risks, pending work and changes, written at the end of a shift.",actions:["Write handover"],lists:[{cols:["Ward","From","State",""]}],cards:["Patients on this ward"],
-  missing:"no service stores or lists ward handovers yet."},"aucun service n'enregistre ni ne liste encore les transmissions de service.","Risques, travail en attente et changements, écrits en fin de poste."),
+  // Handovers are saved and listed as nursing handover notes (V515) on the nursing handover screen.
+  missing:"ward handovers are saved and listed as nursing handover notes on the nursing handover screen."},"les transmissions du service sont enregistrées et listées comme notes de relève sur l'écran de relève infirmière.","Risques, travail en attente et changements, écrits en fin de poste."),
  orders:make(FlaskConical,[Plus],{title:"Tests, imaging and blood",sub:"Ordered from the ward, with the result and its files.",actions:["New order"],lists:[{cols:["What","Where","State",""]}],
   missing:"the ward cannot list or place these orders yet (laboratory, imaging and blood bank screens hold them)."},"le service ne peut pas encore lister ni passer ces demandes (elles sont dans les écrans du laboratoire, de l'imagerie et de la banque de sang).","Demandées depuis le service, avec le résultat et ses fichiers."),
  registers:make(ClipboardList,[Printer],{title:"Registers and reports",sub:"Documents first, then figures.",actions:["Print list"],cards:["Documents","By ward","Bed states","Admission states"],

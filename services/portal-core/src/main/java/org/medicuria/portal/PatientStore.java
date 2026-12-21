@@ -396,6 +396,18 @@ public class PatientStore {
    return new Reply(200,out);
   });
  }
+ /** Drawing 20 "Close": the patient (or a proxy with the messages scope) closes their own conversation. The messages
+  * stay (append-only); only the thread status moves OPEN -> CLOSED, with its audit record and outbox event in the same
+  * transaction (stepNoUpdatedAt). A closed thread takes no more messages from either side (thread_closed). */
+ public Reply closeThread(PatientSession s,UUID key,UUID requested,UUID thread,long expectedVersion){
+  Actor a=actor(s);
+  return store.command(a,key,"PATIENT_CLOSE_THREAD",List.of(thread,expectedVersion),()->{
+   UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
+   var t=owned("message_threads",a,thread,sub);
+   if(!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
+   return store.stepNoUpdatedAt(a,key,"message_threads","thread",thread,expectedVersion,"CLOSE","status='CLOSED'");
+  });
+ }
  /** Staff side: one conversation with its messages, for the care team that answers it. Reading message text needs
   * both m18:read and m18:message_reply, so a role that only verifies accounts never reads patient messages. */
  public Map<String,Object> staffThread(Actor staff,UUID id){
@@ -429,11 +441,20 @@ public class PatientStore {
  }
 
  // ---- S08 bills: external authority, fail closed
+ /** Hospital setting m18.phonePayments (registers/facility-settings.d/portal-admin.json). The drawing's rule is
+  * "Payment is made at the cashier. The phone never takes money", so the default is off: the portal then refuses
+  * to start a payment, whatever the screen sends. Only an installation value of true turns phone payment on. */
+ private volatile boolean phonePayments=false;
+ @org.springframework.beans.factory.annotation.Value("${medicuria.portal.settings.phone-payments:false}")
+ public void phonePayments(boolean on){this.phonePayments=on;}
  public Map<String,Object> bills(PatientSession s,UUID requested){
   Actor a=actor(s);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
-   return billing.statement(a.cell(),a.facility(),sub);
+   // The statement is copied so the screen also learns whether it may offer a payment button.
+   Map<String,Object> out=new LinkedHashMap<>(billing.statement(a.cell(),a.facility(),sub));
+   out.put("phonePayments",phonePayments);
+   return out;
   });
  }
  /** Currency display names for the patient's bills (I18N-10). Same billing authorization as the bills; read-only; only well-formed entries
@@ -498,6 +519,8 @@ public class PatientStore {
   Actor a=actor(s);ref(invoiceRef);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
+   // Refused on the server while the hospital keeps payment at the cashier (default), so no screen can bypass it.
+   if(!phonePayments)throw new Problem("phone_payments_off");
    return billing.startPayment(a.cell(),a.facility(),sub,invoiceRef,paymentKey);
   });
  }

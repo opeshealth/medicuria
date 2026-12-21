@@ -22,7 +22,7 @@ export const SCREEN_TEXT:Record<Screen,{name:Pair;sub:Pair}>={
  S04:{name:P("My appointments","Mes rendez-vous"),sub:P("Status, place, preparation and cancellation.","Statut, lieu, préparation, annulation.")},
  S05:{name:P("Messages to the care team","Messages"),sub:P("For questions, not emergencies.","Pour des questions, pas des urgences.")},
  S06:{name:P("Write a message","Écrire un message"),sub:P("For questions, not emergencies.","Pour des questions, pas des urgences.")},
- family:{name:P("Family access","Accès des proches"),sub:P("Who may see the record, what, and until when.","Qui voit quoi, jusqu'à quand.")},
+ family:{name:P("Family access","Accès des proches"),sub:P("Who may see the record, what, and until when.","Qui voit quoi, jusqu’à quand.")},
  S08:{name:P("My bills","Mes factures"),sub:P("Invoices, payments, balance and receipts.","Factures, paiements, solde, reçus.")},
  S09:{name:P("Preferences and corrections","Préférences"),sub:P("Language, how to reach you, privacy and corrections.","Langue, contact, confidentialité, corrections.")},
  reports:{name:P("Reports","Rapports"),sub:P("Each register by state, with a printed copy.","Chaque registre par état, imprimable.")},

@@ -72,7 +72,7 @@ public class PortalPlatform {
    HttpStatus status=switch(x.code()){
     case "identity_denied","grant_expired","patient_identity_unverified"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","independent_checker_required","consent_unverified","account_not_found",
-     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","consent_not_given","consent_withdrawn"->HttpStatus.FORBIDDEN;
+     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released","own_request","consent_not_given","consent_withdrawn","phone_payments_off"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release","duplicate_pending_change","change_not_pending","document_integrity_failed"->HttpStatus.CONFLICT;

@@ -226,7 +226,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
      <td data-l={w.open}><div><Btn ic="eye" label={w.open} href={href(id,r.id)}/>{a0&&<Btn kind="p" ic={a0.icon} label={pick([a0.en,a0.fr],lang)} onClick={()=>openAct(a0,r)}/>}</div></td></tr>;})}</tbody></table></div>
    :read.phase==="ready"?<Empty text={w.nothingHere}/>:read.phase==="noconn"?<Empty text={w.notConnected}/>:null}
   </div>
-  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={exportCsv}/><Btn ic="printer" label={w.printList} onClick={listPreview}/></div>}
+  {read.phase==="ready"&&<div className="listtools"><Btn ic="download" label={w.export} onClick={()=>{/* An empty list is not exported as an empty file: the drawing says so instead. */if(!rows.length){setToast(w.nothingToExport);return;}exportCsv();setToast(w.downloaded);}}/><Btn ic="printer" label={w.printList} onClick={()=>{if(!rows.length){setToast(w.nothingToPrint);return;}listPreview();}}/></div>}
   {dialogs}
  </>;
 }
@@ -366,6 +366,8 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
  const I=icon("settings"),why=pick(p.settingsWhy,lang);
  const toggles=p.toggles??{};
  const live=cur.rows.some(r=>r.type==="toggle"&&toggles[r.k]);
+ /** Only the drawing's setters (chief, director) may change settings; others read them. The service checks the job again on every write. */
+ const canSet=!!p.role&&spec.setters.includes(p.role);
  const [vals,setVals]=useState<Record<string,{on:boolean;version:number;secondPerson?:boolean;pending?:{id:string;on:boolean;reason:string}|null}|"failed">>({});
  const [draft,setDraft]=useState<Record<string,boolean>>({});
  const [reason,setReason]=useState("");
@@ -400,25 +402,26 @@ function Settings(p:WorkspaceProps&{lang:Lang;w:Words}){
   <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1>{w.settingsWord}</h1><p>{w.settingsSub}</p></div></div></div>
   {!live&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{why}</span></div>}
   {msg&&<div className="cx-note warn" role="alert"><span>{msg}</span></div>}
+  {!canSet&&<div className="cx-note" role="status"><span>{w.readOnly}</span></div>}
   {proposals.map(({k,p})=>{const row=spec.settings.flatMap(s=>s.rows).find(r=>r.k===k);return <div key={p.id} className="cx-note" role="status">
    <b>{row?pick(row.label,lang):k}: {p.on?(lang==="fr"?"activer":"switch on"):(lang==="fr"?"désactiver":"switch off")}</b><span>{p.reason}</span>
    <span className="cx-row"><button type="button" className="button-primary b" disabled={busy} onClick={()=>void decide(k,p.id,true)}><span>{lang==="fr"?"Approuver":"Approve"}</span></button>
    <button type="button" className="button-secondary b" disabled={busy} onClick={()=>void decide(k,p.id,false)}><span>{lang==="fr"?"Refuser":"Refuse"}</span></button></span></div>;})}
-  <div className="su"><nav className="su-nav" aria-label={w.settingsWord}>{spec.settings.map(s=>{const SI=icon(s.icon);return <button key={s.id} type="button" aria-current={s===cur} onClick={()=>setSec(s.id)}><SI aria-hidden="true"/><span>{pick(s.name,lang)}</span></button>;})}</nav>
+  <div className="su"><nav className="su-nav" aria-label={w.settingsSections}>{spec.settings.map(s=>{const SI=icon(s.icon);return <button key={s.id} type="button" aria-current={s===cur} onClick={()=>setSec(s.id)}><SI aria-hidden="true"/><span>{pick(s.name,lang)}</span></button>;})}</nav>
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{pick(cur.name,lang)}</h2></header>
     {cur.rows.map(r=><div key={r.k} className="su-row"><div><b>{pick(r.label,lang)}</b>{toggles[r.k]?.note&&<p className="fnote">{pick(toggles[r.k].note!,lang)}</p>}</div>
      {r.type==="lock"?<span className="su-lock">{w.alwaysOn}</span>
       :r.type==="toggle"&&toggles[r.k]?(()=>{const v=vals[r.k];const on=draft[r.k]??(typeof v==="object"?v.on:false);
-       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy} aria-label={pick(r.label,lang)}
+       return <label className="su-in"><input type="checkbox" role="switch" checked={on} disabled={typeof v!=="object"||busy||!canSet} aria-label={pick(r.label,lang)}
         onChange={e=>{const x=e.currentTarget.checked;setDraft(d=>({...d,[r.k]:x}));}}/>{v==="failed"?<b>{w.settingsNone}</b>:v===undefined?<b>…</b>:null}</label>;})()
       :r.type==="chips"?<div className="su-chips">{(r.chips??[]).map(c=><span key={c[0]}>{pick(c,lang)}<button type="button" disabled aria-label={(lang==="fr"?"Retirer ":"Remove ")+pick(c,lang)} title={w.chipsOff}>×</button></span>)}</div>
       :<div className="su-in"><input type="text" disabled value="" placeholder={w.settingsNone} aria-label={pick(r.label,lang)}/>{r.unit&&<b>{pick(r.unit,lang)}</b>}</div>}</div>)}
    </section>
-   {live?<div className="su-bar"><span>{changed.length?String(changed.length):w.settingsNone}</span><input value={reason} onChange={e=>setReason(e.currentTarget.value)} maxLength={512} placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
-    <button type="button" className="button-secondary b" disabled={!changed.length||busy} onClick={()=>{setDraft({});setReason("");}}><span>{w.discard}</span></button>
-    <button type="button" className="button-primary b" disabled={!changed.length||reason.trim().length<3||busy} onClick={()=>void save()}><span>{approval?w.sendForApproval:w.save}</span></button></div>
+   {live?<div className="su-bar"><span>{changed.length?changed.length+" "+w.unsaved:w.noUnsaved}</span><input value={reason} onChange={e=>setReason(e.currentTarget.value)} maxLength={512} placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
+    <button type="button" className="button-secondary b" disabled={!changed.length||busy} title={changed.length?undefined:w.nothingToDiscard} onClick={()=>{setDraft({});setReason("");}}><span>{w.discard}</span></button>
+    <button type="button" className="button-primary b" disabled={!changed.length||reason.trim().length<3||busy} title={changed.length?(reason.trim().length<3?w.reasonForChange:undefined):w.changeFirst} onClick={()=>void save()}><span>{approval?w.sendForApproval:w.save}</span></button></div>
    :<div className="su-bar"><span>{w.settingsNone}</span><input disabled placeholder={w.reasonForChange} aria-label={w.reasonForChange}/>
-    <button type="button" className="button-secondary b" disabled><span>{w.discard}</span></button>
+    <button type="button" className="button-secondary b" disabled title={w.nothingToDiscard}><span>{w.discard}</span></button>
     <button type="button" className="button-primary b" disabled title={why}><span>{w.sendForApproval}</span></button></div>}</div></div>
  </>;
 }
@@ -429,8 +432,13 @@ export function Workspace(p:WorkspaceProps){
  const lang:Lang=shellLang==="fr"?"fr":"en",w=wordsFor(lang);
  const Dw=DW[p.dw];
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
+ /* The drawn offline banner: shown while the browser reports no network, with the line saying entries wait on this device. */
+ const [offline,setOffline]=useState(false);
+ useEffect(()=>{const on=()=>setOffline(!navigator.onLine);on();window.addEventListener("online",on);window.addEventListener("offline",on);
+  return()=>{window.removeEventListener("online",on);window.removeEventListener("offline",on);};},[]);
  const sub=p.screen;
  return <Dw className={css.root}>
+  {offline&&<div className="cx-note warn" role="status"><b>{w.offlineBanner}</b><span>{w.offlineQueue}</span></div>}
   {sub==="home"?<Home {...p} lang={lang} w={w}/>
    :sub==="reports"?<Reports {...p} lang={lang} w={w}/>
    :sub==="help"?<Help {...p} lang={lang} w={w}/>

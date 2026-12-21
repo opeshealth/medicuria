@@ -528,6 +528,16 @@ extraQuery.push({test:p=>(/^M14\/registers\/(?:incidents|implants)$/).test(p),ke
 }});
 // Record consent on a theatre case (V781, M14Api POST cases/{id}/consent; commandId-idempotent, audited in the same transaction).
 extraPost.push(new RegExp("^M14/cases/"+uuid+"/consent$"));
+// Theatre summary counts (M14Api GET cases/summary, exact-theatre 19): from and to are required instants, checked here before the service.
+extraGet.push(/^M14\/cases\/summary$/);
+extraQuery.push({test:p=>p==="M14/cases/summary",keys:["from","to"],validate:(sp,url)=>{
+ for(const key of ["from","to"] as const){
+  const value=sp.get(key);
+  if(value===null||!isoInstant.test(value))return "invalid_range";
+  url.searchParams.set(key,value);
+ }
+ return null;
+}});
 // ===== proxy slot M14 register paging end =====
 // ===== proxy slot M22 office record steps begin =====
 // Drawn stock-office record steps (StockOfficeApi POST, commandId-idempotent; the service checks the permission, facility, second person,

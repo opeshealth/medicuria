@@ -69,8 +69,10 @@ export function RoleChoice(){
     <select id="rc-shift" disabled={off} aria-describedby={off?"rc-off":undefined} value={v.shift} onChange={e=>setV({...v,shift:e.target.value})}>
      <option value="">{off?"—":w.choose}</option>{opts?.shifts.map(s=><option key={s.id} value={s.id}>{s.code} {hm(s.startTime)}–{hm(s.endTime)}</option>)}</select>
     {off?<p id="rc-off" className="err" role="note">{failed?w.off:""}</p>:<p className="err" role="alert">{msg}</p>}
-    <div className="row"><button type="submit" className="go" disabled={off||busy}><LogIn aria-hidden="true" size={18}/> {w.enter}</button></div>
+    {/* Drawing 22 puts Sign out and Enter workspace in one row, Sign out first. Sign out still posts to the logout route
+        through the separate form below (form="rc-out"), so it never submits the workspace choice. */}
+    <div className="row"><button type="submit" form="rc-out"><LogOut aria-hidden="true" size={18}/> {w.out}</button><button type="submit" className="go" disabled={off||busy}><LogIn aria-hidden="true" size={18}/> {w.enter}</button></div>
    </form>
-   <form method="post" action="/api/auth/logout"><div className="row"><button type="submit"><LogOut aria-hidden="true" size={18}/> {w.out}</button></div></form>
+   <form id="rc-out" method="post" action="/api/auth/logout" hidden/>
   </section></main></Dw22>;
 }

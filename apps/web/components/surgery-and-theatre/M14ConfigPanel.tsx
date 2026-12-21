@@ -157,7 +157,10 @@ type M14Setting={key:string;labelEn:string;labelFr:string;value:unknown;min:numb
 type M14Proposal={proposalId:string;key:string;value:unknown;reason:string;proposedBy:string;status:string};
 type M14Settings={settings:M14Setting[];canEdit:boolean;twoPerson?:boolean;proposals?:M14Proposal[]};
 const SECTION_SETTINGS:Record<string,{key:string;drawn:string;unit?:[string,string];time?:boolean}[]>={
- rooms:[{key:"theatre_list_start_minutes",drawn:"Lists start at",time:true},{key:"theatre_turnover_minutes",drawn:"Time between two cases",unit:["min","min"]},{key:"settings_second_person",drawn:"Approve",unit:["1 = a second person approves, 0 = no","1 = une seconde personne approuve, 0 = non"]}],
+ rooms:[{key:"theatre_list_start_minutes",drawn:"Lists start at",time:true},{key:"theatre_turnover_minutes",drawn:"Time between two cases",unit:["min","min"]},{key:"settings_second_person",drawn:"Approve",unit:["1 = a second person approves, 0 = no","1 = une seconde personne approuve, 0 = non"]},
+  // V1315: the team is named and every item has a first count before "Start the operation" (safety checks, on by default).
+  {key:"theatre_team_before_entry",drawn:"Name the team",unit:["1 = before the start, 0 = no","1 = avant le début, 0 = non"]},
+  {key:"theatre_first_count_before_incision",drawn:"Counted",unit:["1 = before the incision, 0 = no","1 = avant l’incision, 0 = non"]}],
  recovery:[{key:"m14_consent_valid_days",drawn:"Record consent",unit:["days","jours"]},{key:"theatre_recovery_score_to_leave",drawn:"Recovery score needed to leave",unit:["/ 10","/ 10"]},
   {key:"theatre_consent_exception_confirm_hours",drawn:"Emergency consent exception confirmed within",unit:["hours","heures"]}],
  steril:[{key:"cssd_sterile_shelf_life_days",drawn:"Sterile shelf life",unit:["days","jours"]},{key:"cssd_set_max_pieces",drawn:"Number of pieces",unit:["pieces","pièces"]},
