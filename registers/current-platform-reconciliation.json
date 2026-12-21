@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-21T09:35:31+00:00",
-  "mainShaInspected": "c871adc7baf38706d3647ad79de474323d5ca372",
+  "generatedAtUtc": "2026-12-21T11:00:05+00:00",
+  "mainShaInspected": "73c520acdcf4b1da8d9bd9752d2a7a059563be76",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -411,16 +411,18 @@
     },
     {
       "id": "M09",
-      "codeSignals": 10,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V070__m09_medication_administration.sql",
         "services/clinical-core/db/migration/V1060__m09_dose_correction_countersign.sql",
+        "services/clinical-core/db/migration/V1161__m09_dose_entry_details_and_bedside_witness.sql",
         "services/clinical-core/db/migration/V147__m08_m09_content_pins.sql",
         "services/clinical-core/db/migration/V161__m09_controlled_manual_verification.sql",
         "services/clinical-core/db/migration/V162__m06_m09_facility_safety_settings.sql",
         "services/clinical-core/db/migration/V471__m08_interaction_screening_m09_witness_worklist.sql",
         "services/clinical-core/db/runtime-authority/R070__m09_medication_administration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R1060__m09_dose_correction_countersign_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R1161__m09_bedside_witness_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R147__m08_m09_content_pins_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql"
       ],
@@ -635,7 +637,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 43,
+      "codeSignals": 48,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/clinical-core/db/migration/V1144__m19_charge_capture_keyset_indexes.sql",
