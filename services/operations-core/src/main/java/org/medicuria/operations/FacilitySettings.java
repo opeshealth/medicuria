@@ -297,7 +297,11 @@ public final class FacilitySettings {
     "Une seule personne peut faire les étapes à deux personnes des registres de transport dessinés (1 = oui, 0 = non)",0,0,1),
    // Drawing 17 settings: when a hospital sets this to 1, a dispatch (assign a1) needs the vehicle check reference (default 0 = off; V1270 stamps it on the step).
    SettingSpec.number("vehicle_check_before_dispatch","Vehicle check needed before dispatch (1 = yes, 0 = no)",
-    "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1)));
+    "Contrôle du véhicule exigé avant le départ (1 = oui, 0 = non)",0,0,1),
+   SettingSpec.number("refuse_unfit_vehicle","Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no)",
+    "Refuser le départ d'un véhicule hors service ou avec une panne non réparée (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("vehicle_check_valid_hours","Hours a signed vehicle check stays valid for dispatch",
+    "Heures de validité d'un contrôle du véhicule signé pour le départ",24,1,168)));
   // M14 theatre sterilisation (M14CssdService, V538). Programmes of the hospital's sterilisers, the shelf life it gives a wrapped set after a
   // released cycle (stamped on the cycle at release) and whether a steriliser needs today's passing daily (Bowie-Dick) test before a cycle.
   // Release by a second person and a passing chemical indicator are safety rules of the database, never settings.
@@ -446,7 +450,7 @@ public final class FacilitySettings {
  /** Modules whose settings change only with a second person (V656): a change is proposed, and another holder of the edit permission decides it. */
  static final Set<String> TWO_PERSON=Set.of("M15");
  /** Single settings of other modules that also change only with a second person (module/key). */
- static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/vehicle_check_before_dispatch");
+ static final Set<String> TWO_PERSON_KEYS=Set.of("M25/register_single_person_allowed","M25/vehicle_check_before_dispatch","M25/refuse_unfit_vehicle","M25/vehicle_check_valid_hours");
  static boolean twoPerson(String module,String key){return TWO_PERSON.contains(module)||TWO_PERSON_KEYS.contains(module+"/"+key);}
  /** Modules where a second person is a hospital setting (settings_second_person, default 0). */
  static final Set<String> SECOND_PERSON_SETTING=Set.of("M14");

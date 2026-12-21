@@ -4965,6 +4965,22 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic for the drawn report period 'since the first day of last month'; not a hospital choice."
+  },
+  {
+   "file": "apps/web/components/stock-office/StockDrawnPages.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "ISO 4217 code XAF is shown with its local name FCFA; the currency itself comes from the form value and the hospital setting."
+  },
+  {
+   "file": "apps/web/components/stock-office/StockDrawnPages.tsx",
+   "kind": "currency",
+   "text": "FCFA",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Local name of ISO 4217 XAF, shown beside a money field; the currency comes from the form value."
   }
  ]
 }

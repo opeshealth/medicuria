@@ -842,7 +842,7 @@ public final class StockOfficeService {
  }
  public List<Map<String, Object>> complaints(OperationWorkflow.Actor a, int limit) {
   a.require("m22:read"); bounded(limit);
-  return store.scoped(a, () -> jdbc.queryForList("SELECT complaint_id::text AS \"complaintId\"," + recordNo("stock_quality_complaints", "complaint_id") + "item_id::text AS \"itemId\","
+  return store.scoped(a, () -> jdbc.queryForList("SELECT complaint_id::text AS \"complaintId\"," + recordNo("q", "complaint_id") /* the table is aliased q here, so its own name cannot qualify the column */ + "item_id::text AS \"itemId\","
     + "item_title AS \"itemTitle\",lot_code AS lot,description,status,reported_to AS \"reportedTo\",outcome,"
     // The drawn "Supplier" column (S305): the supplier recorded on the complained-of batch, by its register name when known.
     + "(SELECT COALESCE(s.fields->>'title',l.supplier_ref) FROM medicuria_operations.stock_lots l LEFT JOIN medicuria_operations.items s"

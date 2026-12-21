@@ -11528,6 +11528,54 @@
   }
  },
  {
+  "key": "refuse_unfit_vehicle",
+  "module": "M25",
+  "labelEn": "Refuse to dispatch a vehicle out of service or with an unfixed fault (1 = yes, 0 = no)",
+  "labelFr": "Refuser le départ d'un véhicule hors service ou avec une panne non réparée (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Safety check, on by default (AGENTS section 4): a vehicle the fleet register shows out of service, or with a vehicle check reported faulty and not yet fixed, is refused at Dispatch (TransportRegisterService.dispatchable). The dispatcher clears it with Back from service or Fault fixed. Turning it off is an administrator's audited two-person decision.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "vehicle_check_valid_hours",
+  "module": "M25",
+  "labelEn": "Hours a signed vehicle check stays valid for dispatch",
+  "labelFr": "Heures de validité d'un contrôle du véhicule signé pour le départ",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M25-S01",
+  "permission": "m25:dispatch",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Used only while vehicle_check_before_dispatch is on: the newest signed pre-shift check younger than this is written on the Dispatch step as its reference, so the drawn step (which has no reason field) is not refused. Default 24 hours: one check per day of service, the usual ambulance pre-shift practice.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
   "key": "position_stale_minutes",
   "module": "M25",
   "labelEn": "Minutes before a vehicle position is shown as stale",

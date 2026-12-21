@@ -31,7 +31,9 @@ import {Printer} from "lucide-react";
 
 type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number;
  /** V563 notices: when the other hospital received it, asked something, what it answered, and an urgency raised after sending. */
- receivedAt:string|null;askedAt:string|null;answer:string|null;raised:string|null};
+ receivedAt:string|null;askedAt:string|null;answer:string|null;raised:string|null;
+ /** A drawn "Referral preparation" form record (registers/rprep, 17-H9): its reason is the doctor's own words, and it opens on the drawn form. */
+ form?:boolean};
 const str=(v:unknown)=>typeof v==="string"&&v?v:null;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function parseRefs(body:unknown):Ref[]|null{
@@ -44,14 +46,35 @@ function parseRefs(body:unknown):Ref[]|null{
   receivedAt:str(r.received_at),askedAt:str(r.information_requested_at),answer:str(r.receiver_answer),raised:str(r.raised_urgency),
   at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}));
 }
+/**
+ * Drawn referral form records (registers/rprep): fields f1 "To", f2 "Reason". Their states map onto the referral words of this page:
+ * NEW is a draft, PENDING is signed and waits to be sent, SENT is sent, REJECTED is the patient's refusal (listed under Declined).
+ */
+const FORM_STATE:Record<string,string>={NEW:"DRAFT",PENDING:"AUTHORIZED",SENT:"SENT",REJECTED:"REJECTED"};
+function parseForms(body:unknown):Ref[]|null{
+ if(!Array.isArray(body))return null;
+ return body.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&typeof (r as Record<string,unknown>).id==="string").flatMap(r=>{
+  const status=FORM_STATE[String(r.status??"")];
+  if(!status)return [];
+  const f=r.fields&&typeof r.fields==="object"?r.fields as Record<string,unknown>:{};
+  return [{id:String(r.id),form:true,patientId:typeof r.patient_ref==="string"&&UUID.test(r.patient_ref)?r.patient_ref.toLowerCase():null,
+   to:typeof f.f1==="string"?f.f1:"",reason:typeof f.f2==="string"?f.f2:"",status,urgency:f.f5==="Emergency"?"EMERGENCY":null,
+   version:typeof r.version==="number"?r.version:0,receivedAt:null,askedAt:null,answer:null,raised:null,
+   at:typeof r.updated_at==="string"?r.updated_at:typeof r.created_at==="string"?r.created_at:null}];
+ });
+}
+/** The reason as shown: a coded reason in the reader's language, or the words typed on a drawn form. */
+const reasonText=(r:Ref,lang:Lang)=>r.form?r.reason:referralReasonLabel(r.reason,lang);
 type Tab="sent"|"answer"|"declined"|"closed";
+/** The drawn "Referral preparation" register page, where a form record is signed and sent (connect-referrals.ts, rprep). */
+const FORM_HREF="/workforce/referrals/referral-preparation";
 // A prepared referral (DRAFT, AUTHORIZED) is shown in Sent too, so it is never lost between "prepared" and "sent".
 const PREPARED=["DRAFT","AUTHORIZED"],SENT=["SENT","ACCEPTED","TRANSFERRED","ATTENDED"],DECLINED=["REJECTED"],CLOSED=["CLOSED","CANCELLED","WITHDRAWN"];
 const TEXT={
  en:{title:"Referrals",line:"Refer in one screen, then follow where it is",refer:"Refer a patient",tabs:"Referral lists",sent:"Sent",answer:"To answer",declined:"Declined",closed:"Closed",
   patient:"Patient",to:"Sent to",reason:"Reason",date:"Date",urgency:"Urgency",where:"Where it is",action:"Action",open:"Open",
   steps:["Sent","Received","Accepted","Seen"],urgent:"Urgent",emergency:"Emergency",routine:"Routine",search:"Search patient, MRN or service, then Enter",showing:"Showing {a}–{b} of {n}",readReply:"Read reply",
-  none:"No referral in this list.",receivedW:"Received",
+  none:"No referral in this list.",receivedW:"Received",forms:"referral forms",formsMore:"Only the newest {n} referral forms are shown.",
   letter:"Referral letter",charts:"Referral charts",sentReceived:"Sent and received",byUrgency:"Urgency",referrals:"referrals",src:"referrals",
   answerBtn:"Answer",proof:"Receiving proof",capacity:"What is available",refusal:"Reason for refusing",accept:"Record as accepted",decline:"Record as refused",
   deadline:"Reply expected by",acceptedOk:"Referral accepted.",rejectedOk:"Referral declined with its reason recorded.",refused:"Not recorded: ",needProof:"Choose the issued receiving proof first.",needCapacity:"Choose what is available first.",needRefusal:"Choose the reason for refusing first.",
@@ -71,7 +94,7 @@ const TEXT={
  fr:{title:"Orientations",line:"Orienter en un écran, puis suivre",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
   patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
   steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",emergency:"Urgence",routine:"Normal",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
-  none:"Aucune référence dans cette liste.",receivedW:"Reçues",
+  none:"Aucune référence dans cette liste.",receivedW:"Reçues",forms:"formulaires de référence",formsMore:"Seuls les {n} formulaires de référence les plus récents sont affichés.",
   letter:"Lettre de référence",charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"orientations",src:"références",
   answerBtn:"Répondre",proof:"Preuve de réception",capacity:"Ce qui est disponible",refusal:"Motif du refus",accept:"Enregistrer comme acceptée",decline:"Enregistrer comme refusée",
   deadline:"Réponse attendue avant le",acceptedOk:"Référence acceptée.",rejectedOk:"Référence refusée avec son motif enregistré.",refused:"Non enregistré : ",needProof:"Choisissez d’abord la preuve de réception émise.",needCapacity:"Choisissez d’abord ce qui est disponible.",needRefusal:"Choisissez d’abord le motif du refus.",
@@ -183,7 +206,9 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  // Referrals other facilities sent to this one (referrals-core V100): the "To answer" list and the received share of the chart.
  const inbound=useJsonRead<Ref[]>("/api/referrals/proxy/received?limit=100",parseRefs,tick);
  const received=useMemo(()=>inbound.data??[],[inbound.data]);
- const all=useMemo(()=>read.data??[],[read.data]);
+ // 17-H9: the drawn referral forms this hospital prepared are part of the doctor's own lists, beside the working records.
+ const forms=useJsonRead<Ref[]>("/api/referrals/proxy/registers/rprep?limit=100",parseForms,tick);
+ const all=useMemo(()=>[...(forms.data??[]),...(read.data??[])],[forms.data,read.data]);
  const who=usePatientIdentities([...all,...received].map(r=>r.patientId).filter((x):x is string=>!!x));
  const [tab,setTab]=useState<Tab>("sent"),[query,setQuery]=useState(""),[letter,setLetter]=useState<PreviewContent|null>(null);
  const ready=read.phase==="ready";
@@ -191,12 +216,12 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
  const lists:Record<Tab,Ref[]|null>={sent:of([...PREPARED,...SENT]),answer:inbound.phase==="ready"?received.filter(r=>["SENT","ACCEPTED","TRANSFERRED"].includes(r.status)&&r.answer!=="DECLINED"):null,declined:of(DECLINED),closed:of(CLOSED)};
  const list=lists[tab];
  const q=query.trim().toLocaleLowerCase();
- const shown=(list??[]).filter(r=>!q||[who[r.patientId??""]?.name??"",r.to,referralReasonLabel(r.reason,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
+ const shown=(list??[]).filter(r=>!q||[who[r.patientId??""]?.name??"",r.to,reasonText(r,lang)].some(x=>x.toLocaleLowerCase().includes(q)));
  const canPrepare=!!open("M16-S02");
  const done=(m:string)=>{setAnswering(null);setOpened(null);setReferring(false);setNotice(m);setTick(n=>n+1);};
  const nameOf=(r:Ref)=>r.patientId?patientLabel(who[r.patientId],lang):"—";
  const letterFor=(r:Ref):PreviewContent=>({title:t.letter,sections:[{heading:t.title,rows:[[t.patient,r.patientId?who[r.patientId]?.name??null:null],[r.received?t.from:t.to,r.to||null],
-  [t.reason,r.reason?referralReasonLabel(r.reason,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]}]});
+  [t.reason,r.reason?reasonText(r,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]}]});
  const sentAll=of([...PREPARED,...SENT,...DECLINED,...CLOSED]);
  const levels:Record<Level,number>={routine:0,urgent:0,emergency:0};
  for(const r of [...sentAll,...received])levels[levelOf(r)]++;
@@ -208,7 +233,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
   <div id={"rf2-panel-"+tab} role="tabpanel" aria-labelledby={"rf2-tab-"+tab}>
    <DrawnCard icon={tab==="answer"?Inbox:Send} title={{sent:t.sent,answer:t.answer,declined:t.declined,closed:t.closed}[tab]} titleId="rf2-list-h">
     {list===null?<ReadLines reads={[[t.src,inbound.phase]]} lang={lang}/>:<>
-     <ReadLines reads={[[t.src,tab==="answer"?inbound.phase:read.phase]]} lang={lang}/>
+     <ReadLines reads={tab==="answer"?[[t.src,inbound.phase]]:[[t.src,read.phase],[t.forms,forms.phase]]} lang={lang}/>
      {(tab==="answer"||ready)&&(list.length===0?<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:list.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
@@ -219,15 +244,16 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
        <tbody>{shown.map(r=>{const waiting=!!r.received&&r.status==="SENT"&&!r.answer,reply=r.status==="ATTENDED"||(!r.received&&r.status==="SENT"&&!!r.answer);return <tr key={r.id}>
         <td data-primary="" data-label={t.patient}>{r.patientId?<WhoCell who={who[r.patientId]} lang={lang}/>:"—"}</td>
         <td data-label={t.to}>{r.to||"—"}</td>
-        <td data-label={t.reason}>{r.reason?referralReasonLabel(r.reason,lang):"—"}</td>
+        <td data-label={t.reason}>{r.reason?reasonText(r,lang):"—"}</td>
         <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
         <td data-label={t.urgency}><Urgency r={r} lang={lang}/></td>
         <td data-label={t.where}><Where r={r} lang={lang}/></td>
-        <td data-action=""><button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
-         {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>
+        <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
+         {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>}
          {rowLetter&&<button type="button" className="button-secondary" onClick={()=>setLetter(letterFor(r))}><Printer aria-hidden="true"/>{t.print}</button>}</td>
        </tr>;})}</tbody>
       </table></div>
+      {tab!=="answer"&&(forms.data?.length??0)>=100&&<p className={drawnMore.none}>{fill(t.formsMore,{n:forms.data!.length})}</p>}
       {tab==="answer"&&received.length>=100&&<p className={drawnMore.none}>{fill(t.more,{n:received.length})}</p>}
       {tab!=="answer"&&read.cut&&<p className={drawnMore.none}>{fill(t.cut,{n:all.length})}</p>}
      </>)}

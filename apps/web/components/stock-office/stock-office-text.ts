@@ -2549,3 +2549,41 @@ export const STOCK_SPEC:Record<StockSpecPage,{en:PageText;fr:PageText}>={
 export const STOCK_EXISTING:Partial<Record<StockSpecPage,string>>={"items": "M22-S01", "reorder": "M22-S01", "batches-and-expiry": "M22-S01", "receiving-queue": "M22-S02", "transfers": "M22-S04", "returns": "M22-S04", "stock-counts": "M22-S05", "adjustments": "M22-S05", "purchase-requisitions": "M21-S01", "purchase-orders": "M21-S04", "three-way-match": "M21-S05", "invoice-matching": "M21-S05", "suppliers": "M21-S06", "quotations": "M21-S03"};
 /** Pages that belong to buying (procurement, M21): their address is /workforce/procurement/<page>; the rest are /workforce/stores/<page>. */
 export const PROCUREMENT_PAGES:readonly StockSpecPage[]=["budgets", "contracts", "invoice-matching", "purchase-orders", "purchase-requisitions", "quotations", "reorder", "supplier-categories", "supplier-statements", "suppliers", "three-way-match"];
+
+// ---------------- Resume and Help role (S342, S355, round 3) ----------------
+/** Session keys: the last stock office record opened (for "Resume" on My work) and the home role (for the Help steps). Kept for the
+ * browser tab only (sessionStorage): they are cleared when the tab closes and hold an address and a label, never patient data. */
+const RESUME_KEY="medicuria.stock.resume",ROLE_KEY="medicuria.stock.role";
+export type StockHomeRole="storekeeper"|"procurement"|"manager"|"auditor"|"requester";
+/** Remember the record just opened, so "Resume" on My work brings the person back to it. Only addresses inside the workforce app. */
+export function rememberStockRecord(href:string,label:string):void{
+ if(typeof window==="undefined"||!href.startsWith("/workforce/"))return;
+ try{window.sessionStorage.setItem(RESUME_KEY,JSON.stringify({href,label}));}catch{/* storage switched off: Resume stays off */}
+}
+/** The last record opened in this tab, or null. */
+export function lastStockRecord():{href:string;label:string}|null{
+ if(typeof window==="undefined")return null;
+ try{const v=JSON.parse(window.sessionStorage.getItem(RESUME_KEY)??"null") as {href?:unknown;label?:unknown}|null;
+  return v&&typeof v.href==="string"&&v.href.startsWith("/workforce/")?{href:v.href,label:typeof v.label==="string"?v.label:""}:null;}catch{return null;}
+}
+/** The home records which role it showed; Help reads it to show that role's steps (storekeeper when unknown). */
+export function rememberStockRole(role:StockHomeRole):void{if(typeof window==="undefined")return;try{window.sessionStorage.setItem(ROLE_KEY,role);}catch{/* ignore */}}
+export function lastStockRole():StockHomeRole{
+ if(typeof window==="undefined")return "storekeeper";
+ let v:string|null=null;try{v=window.sessionStorage.getItem(ROLE_KEY);}catch{/* ignore */}
+ return v==="procurement"||v==="manager"||v==="auditor"||v==="requester"?v:"storekeeper";
+}
+/** Drawn Help "Your day" steps for each role (PAGES.Help of 7-stock-office.html), English and French. */
+export const STOCK_HELP_STEPS:Record<StockHomeRole,{title:[string,string];steps:[string,string][]}>={
+ storekeeper:{title:["Storekeeper","Magasinier"],steps:[["Open Request queue. Urgent ones are first.","Ouvrez la file des demandes. Les urgentes sont en tête."],
+  ["Pick: the batch that expires first is offered.","Préparez : le lot qui périme en premier est proposé."],["Issue. The department confirms what arrived.","Servez. Le service confirme ce qui est arrivé."],
+  ["Receive deliveries against the purchase order.","Recevez les livraisons sur le bon de commande."],["Count without looking at system figures.","Comptez sans regarder les chiffres du système."]]},
+ manager:{title:["Stores manager","Responsable des magasins"],steps:[["Approve or reduce requests.","Approuvez ou réduisez les demandes."],["Inspect new deliveries.","Contrôlez les nouvelles livraisons."],
+  ["Approve counts, adjustments and disposals made by others.","Approuvez les inventaires, ajustements et destructions faits par d’autres."],["Keep items, stores and rules in Settings.","Tenez à jour les articles, magasins et règles dans Paramètres."]]},
+ procurement:{title:["Procurement officer","Responsable des achats"],steps:[["Start from Reorder.","Commencez par Réapprovisionnement."],
+  ["Requisition, quotations, comparison, purchase order.","Demande d’achat, devis, comparaison, bon de commande."],["Match the invoice to order and goods received.","Rapprochez la facture de la commande et de la réception."]]},
+ requester:{title:["Department requester","Demandeur du service"],steps:[["New request: add items, a kit, or what is below par.","Nouvelle demande : ajoutez des articles, un kit ou ce qui est sous le niveau."],
+  ["Follow it in My requests.","Suivez-la dans Mes demandes."],["Count the delivery and confirm receipt.","Comptez la livraison et confirmez la réception."],["Return what you do not need.","Retournez ce dont vous n’avez pas besoin."]]},
+ auditor:{title:["Auditor / approver","Auditeur / approbateur"],steps:[["Approve large orders and write-offs.","Approuvez les grosses commandes et les sorties pour perte."],
+  ["Check the stock ledger and audit trail.","Vérifiez le registre du stock et la piste d’audit."],["Print reports.","Imprimez les rapports."]]},
+};

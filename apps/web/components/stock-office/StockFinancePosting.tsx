@@ -36,7 +36,9 @@ function money(n:number|undefined,cur:string|null|undefined,fr:boolean){
  return new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(n);
 }
 
-export function FinancePostingButton({lang}:{lang:"en"|"fr"}){
+/** S362: with inHead the buttons are drawn bare, for the page head's own action row (the drawing places "Finance posting preview" in the
+ * stock ledger head); without it they keep their own action row, as on Reports. */
+export function FinancePostingButton({lang,inHead}:{lang:"en"|"fr";inHead?:boolean}){
  const fr=lang==="fr";const [open,setOpen]=useState<PreviewContent|null>(null);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState<string|null>(null);
  const month=lastMonth();const display=useStockDisplay();
@@ -69,10 +71,11 @@ export function FinancePostingButton({lang}:{lang:"en"|"fr"}){
   catch(e){const code=e instanceof OperationsError?e.message:"operations_unavailable";const t=REFUSAL[code];setStatus(t?(fr?t[1]:t[0]):(fr?"Échec de l’envoi : ":"Not sent: ")+code);}
   finally{setBusy(false);}
  };
- return <Dw7><div className="cx-acts">
+ const buttons=<>
   <button type="button" className="button-secondary b" onClick={()=>void preview()}><FileOutput aria-hidden="true"/><span>{fr?"Aperçu des écritures comptables":"Finance posting preview"}</span></button>
   {display("stock_show_send_to_finance")&&<button type="button" className="button-secondary b" disabled={busy} onClick={()=>void send()}><Send aria-hidden="true"/><span>{fr?"Envoyer à la comptabilité":"Send to finance"}</span></button>}
-  {status&&<span role="status">{status}</span>}
- </div>
+  {status&&<span role="status">{status}</span>}</>;
+ if(inHead)return <>{buttons}<DualPreview content={open} lang={lang} onClose={()=>setOpen(null)}/></>;
+ return <Dw7><div className="cx-acts">{buttons}</div>
   <DualPreview content={open} lang={lang} onClose={()=>setOpen(null)}/></Dw7>;
 }

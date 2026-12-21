@@ -11,6 +11,8 @@ import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat
 import {listRequests} from "../../lib/stock-requests/api";
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
+import {StockRing} from "./StockOfficeShared";
+import {rememberStockRecord} from "./stock-office-text";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -61,9 +63,21 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  if(rows===null)return <><Table caption={caption} cols={cols} rows={[]}/><StateMessage kind="unavailable" lang={lang} message={q.why?(fr?"Non connecté : ":"Not connected: ")+q.why[fr?1:0]:fr?"Non connecté : cette file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"Not connected: this queue could not be read. This does not mean it is empty."} onRetry={()=>setTick(t=>t+1)}/></>;
  if(!rows.length)return <Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty>;
  const I=q.icon;
- return <Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
+ // S352: the drawn card head "N waiting, urgent first" (queueCard() of the drawing) and its first 10 rows; the count names every row
+ // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
+ return <><QueueHead caption={caption} n={rows.length} lang={lang}/><Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
   <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r)}</small></span>,s(q.state(r)).replace(/_/g," ").toLowerCase()||"—",
-  <Link key="a" className={cx("button-primary",css.rowBtn)} href={q.href(r)}><I aria-hidden="true"/>{q.act[fr?1:0]}</Link>]}))}/>;
+  <Link key="a" className={cx("button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r),q.ref(r))}><I aria-hidden="true"/>{q.act[fr?1:0]}</Link>]}))}/></>;
+}
+
+/** The drawn queue card head: the queue name and "N waiting, urgent first" (S352). */
+export function QueueHead({caption,n,lang}:{caption:string;n:number;lang:Lang}){
+ return <div className={css.cardHead}><h2>{caption}</h2><small>{lang==="fr"?`${n} en attente, urgentes d’abord`:`${n} waiting, urgent first`}</small></div>;
+}
+/** Units issued per department from the ward-consumption read (GET office/ward-consumption, m22:read), largest first, top 10 (S347).
+ * Shared by every office home that draws "Issued to departments". null = could not be read. */
+export function issuedByDepartment(ward:Row[]|null):[string,number][]|null{
+ return ward?Object.entries(ward.filter(r=>s(r.kind)==="ISSUE").reduce<Record<string,number>>((m,r)=>{const u=s(r.unitCode)||"—";m[u]=(m[u]??0)+Number(r.issued??0);return m;},{})).sort((x,y)=>y[1]-x[1]).slice(0,10) as [string,number][]:null;
 }
 
 /** Drawn KPI tiles and chart cards of the stores manager, auditor/approver and department requester homes (drawing 7, PAGES["My work"] tiles).
@@ -101,13 +115,13 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   :[T("waiting",["Waiting for you","En attente de vous"],["decisions","décisions"],CheckCheck,"/workforce/stores/approval-queue"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports"),
    T("losses",["Losses this month","Pertes du mois"],["units: counts, damage, disposal","unités : inventaires, dommages, destruction"],TrendingDown,"/workforce/stores/stock-ledger"),T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
  const byCat=kpi&&Array.isArray(kpi.stockValueByCategory)?kpi.stockValueByCategory as Row[]:null;
- const issued=ward?Object.entries(ward.filter(r=>s(r.kind)==="ISSUE").reduce<Record<string,number>>((m,r)=>{const u=s(r.unitCode)||"—";m[u]=(m[u]??0)+Number(r.issued??0);return m;},{})).sort((x,y)=>y[1]-x[1]).slice(0,10) as [string,number][]:null;
+ const issued=issuedByDepartment(ward);
  const statuses=["DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED"];
  return <><Kpis label={fr?"Chiffres":"Figures"} items={items}/>
   <div className={css.grid}>{role==="requester"?<>
-   <Card id="req-by-status" title={fr?"Vos demandes par état":"Your requests by status"}>{mine?<Bars label={fr?"Vos demandes par état":"Your requests by status"} data={statuses.map(x=>[x.replace("_"," ").toLowerCase(),mine.filter(r=>s(r.status)===x).length] as [string,number])}/>:<Line>{NC}</Line>}</Card>
+   <Card id="req-by-status" title={fr?"Vos demandes par état":"Your requests by status"}>{mine?<StockRing label={fr?"Vos demandes par état":"Your requests by status"} data={statuses.map(x=>[x.replace("_"," ").toLowerCase(),mine.filter(r=>s(r.status)===x).length] as [string,number])}/>:<Line>{NC}</Line>}</Card>
    <Card id="req-par" title={fr?"Armoire par rapport au niveau":"Cupboard against par"}>{par&&par.length?<Bars label={fr?"Armoire par rapport au niveau":"Cupboard against par"} data={par.slice(0,10).map(r=>[s(r.title)||s(r.sku),Math.round(Number(r.cupboardQuantity??0)/Math.max(1,Number(r.parQuantity??1))*100)] as [string,number])}/>:<Line>{par?(fr?"Aucun niveau d’armoire.":"No cupboard par levels."):NC}</Line>}</Card></>
-   :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}>{byCat&&byCat.length?<Bars label={fr?"Valeur du stock par catégorie":"Stock value by category"} data={byCat.map(r=>[s(r.category).replace(/_/g," ").toLowerCase(),Math.round(Number(r.valueMinor??0))] as [string,number])}/>:<Line>{byCat?(fr?"Aucun article en stock n’a de coût enregistré.":"No item in stock has a recorded cost."):(fr?"Ces chiffres n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.":"These figures could not be read. This does not mean there are none.")}</Line>}</Card>
+   :<><Card id="mgr-value" title={fr?"Valeur du stock par catégorie":"Stock value by category"}>{byCat&&byCat.length?<StockRing label={fr?"Valeur du stock par catégorie":"Stock value by category"} data={byCat.slice(0,8).map(r=>[s(r.category).replace(/_/g," ").toLowerCase(),Math.round(Number(r.valueMinor??0))] as [string,number])}/>:<Line>{byCat?(fr?"Aucun article en stock n’a de coût enregistré.":"No item in stock has a recorded cost."):(fr?"Ces chiffres n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.":"These figures could not be read. This does not mean there are none.")}</Line>}</Card>
     <Card id="mgr-issued" title={fr?"Servi aux services":"Issued to departments"}>{issued&&issued.length?<Bars label={fr?"Servi aux services":"Issued to departments"} data={issued}/>:<Line>{issued?(fr?"Rien n’a encore été servi aux services.":"Nothing has been issued to departments yet."):(fr?"Ces chiffres n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.":"These figures could not be read. This does not mean there are none.")}</Line>}</Card></>}
   </div>
   {(role!=="requester")&&kpi&&<Line>{(fr?"Valeur du stock : quantité en stock × coût moyen pondéré":"Stock value: quantity on hand × weighted-average cost")+(kpi.stockValueCurrency?" ("+String(kpi.stockValueCurrency)+")":"")+(Number(kpi.stockValueUncostedItems??0)>0?(fr?" ; articles en stock sans coût, non comptés : ":"; items in stock with no cost, not counted: ")+String(kpi.stockValueUncostedItems):"")+"."}</Line>}

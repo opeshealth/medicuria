@@ -152,14 +152,15 @@ function SubstituteForm({r,med,done}:{r:Row;med:ReturnType<typeof useMedicineNam
   <Ok err={err} icon={Replace} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!to||why.trim().length<3)return setErr(say("Choose two different medicines and write the reason.","Choisissez deux médicaments différents et écrivez le motif."));
    void post("orders/"+s(r.orderRef).toLowerCase()+"/substitutions",{substituteProductCode:to,reason:why.trim()}).then(x=>x.ok?done(say("Substitution proposed","Substitution proposée")):setErr(refusalWords(x.error,lang)));}}>{say("Propose","Proposer")}</Ok></>;
 }
-/** Drawn "Release reserved stock": the stock goes back on the shelf. The release command takes no reason, so the reason is first kept
- *  as an audited note of the prescription; `noted` stops a second note when only the release has to be tried again. */
+/** Drawn "Release reserved stock": the stock goes back on the shelf. The reason travels in the release request itself, and the
+ *  service stores it on the dispense and in the release's audit record (P48). It is also kept as a note of the prescription so the
+ *  doctor sees it; `noted` stops a second note when only the release has to be tried again. */
 function ReleaseStockForm({r,patient,done}:{r:Row;patient:string;done:(m:string)=>void}){
  const {lang,say}=useSay();const {post,busy}=useIo();const [why,setWhy]=useState(""),[err,setErr]=useState("");const noted=useRef("");
  const go=async()=>{
   const reason=why.trim();if(reason.length<3)return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
   if(noted.current!==reason){const n=await post("orders/"+s(r.orderRef).toLowerCase()+"/notes",{note:say("Reserved stock released: ","Stock réservé libéré : ")+reason});if(!n.ok)return setErr(refusalWords(n.error,lang));noted.current=reason;}
-  const x=await post("dispenses/"+s(r.latestDispenseId).toLowerCase()+"/reservation-release",{});
+  const x=await post("dispenses/"+s(r.latestDispenseId).toLowerCase()+"/reservation-release",{reason});
   if(x.ok)done(say("Reservation released","Réservation libérée"));else setErr(refusalWords(x.error,lang));
  };
  return <><p>{patient}. {say("The stock goes back on the shelf.","Le stock retourne en rayon.")}</p>

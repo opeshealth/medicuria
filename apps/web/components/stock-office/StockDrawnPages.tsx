@@ -23,6 +23,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,getRequest,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS,officeRefusal} from "../../lib/stock-requests/labels";
 import {Bars,Chips,Empty,GoButton,Head,Kpis,Line,SearchBox,Table,Tabs,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {StockShell} from "./StockShell";
 import {StockFormBar} from "./StockDrawnForms";
 import {FinancePostingButton} from "./StockFinancePosting";
@@ -318,11 +319,28 @@ function FailureNote({read, w, lang, onRetry}: {read: Extract<Read, {state: "fai
  return <StateMessage kind={kind} lang={lang} message={msg} onRetry={kind === "unavailable" ? onRetry : undefined}/>;
 }
 
-function DetailPanel({row, lang, w, onClose, children}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode}) {
- const kv = Object.entries(row).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").slice(0, 14);
- return <section className={css.card} aria-label={w.detail}>
-  <div className={css.cardHead}><h2>{w.detail}</h2><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></div>
-  <dl className={css.kv}>{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
+/** S298: drawn labels for the record panel. Only fields with a label are shown; database keys and internal ids never are. */
+const DETAIL_LABELS: Record<string, [string, string]> = {
+ referenceCode: ["Reference", "Référence"], purchaseRef: ["Order", "Commande"], requestNo: ["Request", "Demande"], invoiceRef: ["Invoice", "Facture"],
+ contractRef: ["Contract", "Contrat"], returnRef: ["Return", "Retour"], receiptRef: ["Goods received note", "Bon de réception"],
+ title: ["Item", "Article"], itemTitle: ["Item", "Article"], sku: ["Code", "Code"], lot: ["Batch", "Lot"], bin: ["Bin", "Emplacement"],
+ storeCode: ["Store", "Magasin"], unitCode: ["Department", "Service"], supplierTitle: ["Supplier", "Fournisseur"], supplierName: ["Supplier", "Fournisseur"],
+ donor: ["Donor", "Donateur"], counterparty: ["Partner", "Partenaire"], quantity: ["Quantity", "Quantité"], available: ["Available", "Disponible"],
+ onHand: ["On hand", "En stock"], held: ["Held", "Retenu"], unit: ["Unit", "Unité"], restriction: ["Restriction", "Restriction"], reason: ["Reason", "Motif"],
+ note: ["Note", "Note"], description: ["Description", "Description"], costCentre: ["Category", "Catégorie"], programme: ["Programme", "Programme"],
+ dueDate: ["Due", "Échéance"], expiryDate: ["Expiry", "Péremption"], receivedAt: ["Received", "Reçu le"], createdAt: ["Recorded", "Enregistré le"],
+ occurredAt: ["Date", "Date"], recordedAt: ["Recorded", "Relevé le"], validFrom: ["From", "Du"], validUntil: ["Until", "Au"],
+ temperatureCelsius: ["Temperature (°C)", "Température (°C)"], method: ["Method", "Méthode"], certificateRef: ["Certificate", "Certificat"],
+};
+const DATE_KEYS = new Set(["dueDate", "expiryDate", "receivedAt", "createdAt", "occurredAt", "recordedAt", "validFrom", "validUntil"]);
+function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode; kind?: string}) {
+ const kv = Object.entries(row).filter(([k, v]) => DETAIL_LABELS[k] && v !== null && v !== "" && typeof v !== "object");
+ // Panel title: the kind of record and its number, as drawn.
+ const ref = str(row.referenceCode ?? row.purchaseRef ?? row.requestNo ?? row.invoiceRef ?? row.contractRef ?? row.returnRef ?? row.receiptRef ?? row.lot ?? row.title);
+ const head = [kind, ref].filter(Boolean).join(" · ") || w.detail;
+ return <section className={css.card} aria-label={head}>
+  <div className={css.cardHead}><h2>{head}</h2><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></div>
+  <dl className={css.kv}>{kv.map(([k, v]) => <div key={k}><dt>{DETAIL_LABELS[k][lang === "fr" ? 1 : 0]}</dt><dd>{DATE_KEYS.has(k) ? dayOf(v, lang) : String(v)}</dd></div>)}</dl>
   {children}
  </section>;
 }
@@ -335,7 +353,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
   submit: v => v.unitCode.trim() && v.temperatureCelsius.trim() ? {path: OFFICE + "temperature", body: {unitCode: v.unitCode.trim(), temperatureCelsius: Number(v.temperatureCelsius), freezer: v.freezer === "true", commandId: uuidV4()}} : null},
  donations: {fields: [
    {key: "donor", label: ["Donor", "Donateur"]}, {key: "itemTitle", label: ["Item", "Article"]},
-   {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "valueMinor", label: ["Value (minor units)", "Valeur (unités mineures)"], kind: "number"},
+   {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "valueMinor", label: ["Value", "Valeur"], kind: "number"},
    {key: "currency", label: ["Currency", "Devise"]}, {key: "expiryDate", label: ["Expiry", "Péremption"], kind: "date"},
    {key: "restriction", label: ["Restriction (required for short-dated)", "Restriction (requise si péremption courte)"], wide: true}],
   submit: v => v.donor.trim() && v.itemTitle.trim() && /^\d+$/.test(v.quantity.trim()) ? {path: OFFICE + "donations", body: {donor: v.donor.trim(), itemTitle: v.itemTitle.trim(), quantity: Number(v.quantity), valueMinor: v.valueMinor.trim() ? Number(v.valueMinor) : null, currency: v.currency.trim() || null, expiryDate: v.expiryDate || null, restriction: v.restriction.trim() || null, commandId: uuidV4()}} : null},
@@ -377,17 +395,17 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
   submit: v => v.nameEn.trim() && v.nameFr.trim() ? {path: BUY + "supplier-categories", body: {nameEn: v.nameEn.trim(), nameFr: v.nameFr.trim(), itemCategories: v.itemCategories.trim(), commandId: uuidV4()}} : null},
  budgets: {fields: [
    {key: "costCentre", label: ["Cost centre / category", "Centre de coût / catégorie"]}, {key: "currency", label: ["Currency", "Devise"]},
-   {key: "limitMinor", label: ["Budget (minor units)", "Budget (unités mineures)"], kind: "number"}],
+   {key: "limitMinor", label: ["Budget", "Budget"], kind: "number"}],
   submit: v => v.costCentre.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && /^\d+$/.test(v.limitMinor.trim()) ? {path: BUY + "budgets", body: {costCentre: v.costCentre.trim(), currency: v.currency.trim().toUpperCase(), limitMinor: Number(v.limitMinor), commandId: uuidV4()}} : null},
  contracts: {fields: [
    {key: "supplierId", label: ["Supplier", "Fournisseur"], kind: "suppliers"}, {key: "contractRef", label: ["Contract reference", "Référence du contrat"]},
-   {key: "currency", label: ["Currency", "Devise"]}, {key: "ceilingMinor", label: ["Ceiling (minor units, optional)", "Plafond (unités mineures, facultatif)"], kind: "number"},
+   {key: "currency", label: ["Currency", "Devise"]}, {key: "ceilingMinor", label: ["Ceiling (optional)", "Plafond (facultatif)"], kind: "number"},
    {key: "validFrom", label: ["From", "De"], kind: "date"}, {key: "validUntil", label: ["To", "Au"], kind: "date"}],
   submit: v => v.supplierId && v.contractRef.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && v.validFrom && v.validUntil ? {path: BUY + "suppliers/" + v.supplierId + "/contracts", body: {contractRef: v.contractRef.trim(), currency: v.currency.trim().toUpperCase(), ceilingMinor: v.ceilingMinor.trim() ? Number(v.ceilingMinor) : null, validFrom: v.validFrom, validUntil: v.validUntil, commandId: uuidV4()}} : null},
  "invoice-matching": {fields: [
    {key: "itemId", label: ["Order (requisition)", "Commande (demande d’achat)"], kind: "orders"},
    {key: "invoiceRef", label: ["Invoice reference", "Référence de la facture"]},
-   {key: "amountMinor", label: ["Invoice amount (minor units)", "Montant de la facture (unités mineures)"], kind: "number"},
+   {key: "amountMinor", label: ["Invoice amount", "Montant de la facture"], kind: "number"},
    {key: "currency", label: ["Currency", "Devise"]}],
   submit: v => v.itemId && v.invoiceRef.trim() && /^\d+$/.test(v.amountMinor.trim()) && /^[A-Za-z]{3}$/.test(v.currency.trim()) ? {path: "M21/procurement/" + v.itemId + "/invoice", body: {invoiceRef: v.invoiceRef.trim(), amountMinor: Number(v.amountMinor), currency: v.currency.trim().toUpperCase(), commandId: uuidV4()}} : null},
  transfers: {fields: [
@@ -433,7 +451,22 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
    freezeSensitive: v.freezeSensitive === "true", commandId: uuidV4()}} : null},
 };
 
-function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void}) {
+/** S301: decimal places of a currency (FCFA has none), so an amount typed in the hospital currency can be sent in minor units. */
+function currencyDigits(code: string): number {
+ try { return new Intl.NumberFormat("en", {style: "currency", currency: code}).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; }
+}
+/** S301: turn every "...Minor" amount typed in whole currency (for example 12 500 FCFA) into minor units before sending. */
+function toMinorUnits(vals: Record<string, string>): Record<string, string> {
+ const out = {...vals}; const cur = (vals.currency ?? "").trim().toUpperCase();
+ const digits = /^[A-Z]{3}$/.test(cur) ? currencyDigits(cur) : 0;
+ for (const k of Object.keys(out)) {
+  if (!k.endsWith("Minor") || !out[k]?.trim()) continue;
+  const typed = Number(out[k].replace(/\s/g, "").replace(",", "."));
+  if (Number.isFinite(typed) && typed >= 0) out[k] = String(Math.round(typed * 10 ** digits));
+ }
+ return out;
+}
+function RegisterForm({page, lang, w, onDone, onClose}: {page: StockSpecPage; lang: Lang; w: Words; onDone: () => void; onClose?: () => void}) {
  const form = FORMS[page]; const [vals, setVals] = useState<Record<string, string>>({});
  const [items, setItems] = useState<Row[]>([]); const [busy, setBusy] = useState(false);
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState(false);
@@ -448,7 +481,7 @@ function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang;
  if (!form) return null;
  const set = (k: string) => (e: {target: {value: string; checked?: boolean; type?: string}}) => setVals(o => ({...o, [k]: e.target.type === "checkbox" ? String(e.target.checked) : e.target.value}));
  async function submit() {
-  const callBody = form!.submit({unitCode: "", itemId: "", lot: "", bin: "", ...vals});
+  const callBody = form!.submit(toMinorUnits({unitCode: "", itemId: "", lot: "", bin: "", ...vals}));
   if (!callBody) { setProblem(lang === "fr" ? "Complétez les champs requis." : "Fill in the required fields."); return; }
   setBusy(true); setProblem(null);
   try { const saved = await post(callBody.path, callBody.body) as Row;
@@ -460,10 +493,10 @@ function RegisterForm({page, lang, w, onDone}: {page: StockSpecPage; lang: Lang;
  }
  // Create-form pickers start on "Choose…" as drawn (S300), not the list filter word "All".
  return <section className={css.card} aria-label={lang === "fr" ? "Nouvel enregistrement" : "New record"}>
-  <div className={css.cardHead}><h2>{lang === "fr" ? "Nouvel enregistrement" : "New record"}</h2></div>
+  <div className={css.cardHead}><h2>{lang === "fr" ? "Nouvel enregistrement" : "New record"}</h2>{onClose && <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button>}</div>
   {done && <p role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
-  <div className={css.fields}>{form.fields.map(f => <label key={f.key} className={cx(f.wide && "w", f.kind === "check" && "c")}>{f.label[lang === "fr" ? 1 : 0]}
+  <div className={css.fields}>{form.fields.map(f => <label key={f.key} className={cx(f.wide && "w", f.kind === "check" && "c")}>{f.label[lang === "fr" ? 1 : 0]}{f.key.endsWith("Minor") && /^[A-Za-z]{3}$/.test((vals.currency ?? "").trim()) ? ", " + ((vals.currency ?? "").trim().toUpperCase() === "XAF" ? "FCFA" : (vals.currency ?? "").trim().toUpperCase()) : ""}
    {f.kind === "check" ? <input type="checkbox" checked={vals[f.key] === "true"} onChange={set(f.key)}/>
     : f.kind === "select" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}>{(f.options ?? []).map(o => <option key={o[0]} value={o[0]}>{optWord(o, lang === "fr")}</option>)}</select>
     : f.kind === "items" ? <select className={css.select} value={vals[f.key] ?? ""} onChange={set(f.key)}><option value="">{lang === "fr" ? "Choisir…" : "Choose…"}</option>{items.map(r => <option key={str(r.itemId)} value={str(r.itemId)}>{str(r.title)} · {str(r.sku)}</option>)}</select>
@@ -483,6 +516,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [chip, setChip] = useState(0), [q, setQ] = useState(""), [pg, setPg] = useState(1);
  const [sel, setSel] = useState<Row | null>(null);
  const [tick, setTick] = useState(0);
+ const [formOpen, setFormOpen] = useState(false);
  // Issue notes and issued-vs-received come from the department request service.
  const deptPage = page === "issue-notes" || page === "issued-vs-received";
  const load = useCallback(async () => {
@@ -539,9 +573,13 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   return cfg ? cfg.cells(r, w, lang) : [];
  };
  const kpis = cfg?.kpis && data.state === "ok" && spec.kpis ? spec.kpis.map((label, i) => ({key: label, icon: STOCK_ICON[page], label, value: cfg.kpis!(rows, w, lang)[i] ?? "—"})) : null;
- const actionButtons = spec.actions?.length ? spec.actions.map(a => <span key={a} className={css.line}>{a}</span>) : undefined;
+ // S289/S290: the drawn head buttons are real buttons; on pages with a create form they open it in the drawn pop-up
+ // (same request as before). Pages without a form keep the words as plain text rather than a dead button.
+ const actionButtons = spec.actions?.length ? spec.actions.map(a => FORMS[page]
+  ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}>{a}</button>
+  : <span key={a} className={css.line}>{a}</span>) : undefined;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <button type="button" className={cx("button-secondary", css.btn)} disabled title={lang === "fr" ? "Le raccordement financier externe n’est pas connecté." : "External finance is not connected."}>{spec.actions?.[0]}</button> : actionButtons}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={spec.sub || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {((page === "items" && !rows.some(r => (num(r.stockValueMinor) ?? 0) > 0)) || page === "reports") && <p className={css.line} role="status">{w.noValue}</p>}
   {page === "controlled-register" && <p className={css.line} role="status">{lang === "fr" ? "Les médicaments contrôlés relèvent de la pharmacie ; seuls les articles du magasin marqués contrôlés apparaissent ici." : "Controlled medicines belong to pharmacy; only stores items flagged controlled appear here."}</p>}
@@ -572,8 +610,8 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
    {pages > 1 && <div className={css.pages}>{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-current={at === i + 1 ? "page" : undefined} onClick={() => setPg(i + 1)}>{i + 1}</button>)}</div>}
   </section>
   <StockFormBar page={page} lang={lang} row={sel ?? undefined}/>
-  {(page === "stock-ledger" || page === "reports") && <FinancePostingButton lang={lang}/>}
-  {sel && <DetailPanel row={sel} lang={lang} w={w} onClose={() => setSel(null)}>
+  {page === "reports" && <FinancePostingButton lang={lang}/>}
+  {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
    <StockFormBar page={page} lang={lang} record row={sel} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>
    {page === "returns" && str(sel.movementId) && <ReturnActions movementId={str(sel.movementId)} lang={lang} onDone={() => setTick(t => t + 1)}/>}
    {page === "loans-and-consignment" && <LoanActions row={sel} lang={lang} onDone={() => setTick(t => t + 1)}/>}
@@ -616,7 +654,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   {page === "reports" && <KpiPanel lang={lang}/>}
   {page === "reports" && <ReportCharts lang={lang}/>}
   {page === "suppliers" && <p className={css.line}><Link className={css.link} href="/workforce/stores/supplier-returns">{lang === "fr" ? "Retours fournisseurs : tous les fournisseurs" : "Supplier returns: all suppliers"}<ArrowRight aria-hidden="true"/></Link> · <Link className={css.link} href="/workforce/procurement/contracts">{lang === "fr" ? "Contrats : tous les fournisseurs" : "Contracts: all suppliers"}<ArrowRight aria-hidden="true"/></Link></p>}
-  <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>
+  {/* S290: the create form opens from the head button in the drawn pop-up; without a head button it stays on the page. */}
+  {FORMS[page] && spec.actions?.length
+   ? formOpen && <DrawnDialog label={lang === "fr" ? "Nouvel enregistrement" : "New record"} onClose={() => setFormOpen(false)}><RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)} onClose={() => setFormOpen(false)}/></DrawnDialog>
+   : <RegisterForm page={page} lang={lang} w={w} onDone={() => setTick(t => t + 1)}/>}
   {spec.cards?.map((c, i) => <p key={c} className={css.line} role="status">{c}: {page === "reports" ? w.noValue : w.partial}</p>)}
  </StockShell>;
 }
@@ -678,8 +719,9 @@ function ReceivingSecondList({lang, w}: {lang: Lang; w: Words}) {
   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}</h2></div>
   {orders.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : orders.state === "failed" ? <FailureNote read={orders} w={w} lang={lang} onRetry={() => void readRows(BUY + "orders?limit=100").then(setOrders)}/>
-   : waiting.length === 0 ? <><Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={["#", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={[]}/><Empty>{w.nothing}</Empty></>
-   : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={["#", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Commandé le" : "Ordered", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), dayOf(r.orderedAt, lang), <Link key="a" className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link>]}))}/>}
+   // S331: drawn headers Order, Supplier, Due; the due date is shown (never the order date).
+   : waiting.length === 0 ? <><Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={[]}/><Empty>{w.nothing}</Empty></>
+   : <Table caption={lang === "fr" ? "Commandes" : "Orders"} cols={[lang === "fr" ? "Commande" : "Order", lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Échéance" : "Due", ""]} rows={waiting.map((r, i) => ({key: rk(r, i), cells: [<b key="p">{str(r.purchaseRef)}</b>, str(r.supplierTitle) || str(r.supplierRef), (r.dueDate ?? r.dueOn) ? dayOf(r.dueDate ?? r.dueOn, lang) : "—", <Link key="a" className={cx("button-secondary", css.rowBtn)} href={"/workforce/procurement/purchase-orders/" + str(r.itemId)}>{w.open}</Link>]}))}/>}
  </section>;
 }
 function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => void}) {
@@ -702,23 +744,31 @@ function PeriodPanel({lang, w, onDone}: {lang: Lang; w: Words; onDone: () => voi
    URL.revokeObjectURL(url);
   } catch (e) { setProblem(e instanceof OperationsError ? e.message : "operations_unavailable"); }
  };
- return <section className={css.card} aria-label={L.checklist}>
-  <div className={css.cardHead}><h2>{L.checklist}</h2></div>
+ // S361: month names as drawn ("2026-11" reads "November 2026"), and each checklist line says "N open" or "Clear".
+ const monthName = (m: string) => { const d = new Date(m + "-01T00:00:00"); return /^\d{4}-\d{2}$/.test(m) && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {month: "long", year: "numeric"}).format(d) : m; };
+ const openWord = (v: unknown) => { const n = num(v); return n == null ? "—" : n === 0 ? pill(lang === "fr" ? "Rien en attente" : "Clear", "ok") : pill(lang === "fr" ? `${n} ouvert(s)` : `${n} open`, "warn"); };
+ const monthsTitle = lang === "fr" ? "Mois" : "Months";
+ return <><section className={css.card} aria-label={monthsTitle}>
+  <div className={css.cardHead}><h2>{monthsTitle}</h2></div>
   {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
   {periods.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : periods.state === "failed" ? <FailureNote read={periods} w={w} lang={lang} onRetry={load}/>
-   : <><Table caption={L.checklist} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
-     rows={periods.rows.map((r, i) => ({key: str(r.month) + i, cells: [<button key="m" type="button" className={css.link} onClick={() => setSelMonth(str(r.month))}>{str(r.month)}</button>, pill(str(r.state), str(r.state) === "CLOSED" && str(r.signedBy) ? "ok" : str(r.state) === "CLOSED" ? "warn" : ""), str(r.closedBy).slice(0, 8) || "—", str(r.signedBy).slice(0, 8) || "—",
+   : <><Table caption={monthsTitle} cols={[lang === "fr" ? "Mois" : "Month", lang === "fr" ? "État" : "State", lang === "fr" ? "Clôturé par" : "Closed by", lang === "fr" ? "Signé par" : "Signed by", ""]}
+     rows={periods.rows.map((r, i) => ({key: str(r.month) + i, cells: [<button key="m" type="button" className={css.link} aria-pressed={selMonth === str(r.month)} onClick={() => setSelMonth(str(r.month))}>{monthName(str(r.month))}</button>, pill(str(r.state), str(r.state) === "CLOSED" && str(r.signedBy) ? "ok" : str(r.state) === "CLOSED" ? "warn" : ""), str(r.closedBy).slice(0, 8) || "—", str(r.signedBy).slice(0, 8) || "—",
       str(r.state) === "OPEN" ? <button key="c" type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/close", {month: str(r.month), commandId: uuidV4()})}>{L.close}</button>
        : !r.signedBy ? <button key="s" type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act(OFFICE + "periods/sign", {month: str(r.month), commandId: uuidV4()})}>{L.sign}</button> : "—"]}))}/>
     {selMonth && <div className={css.bar}><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void exportPeriod(selMonth)}>{L.exportCsv}</button></div>}
-    {check && <dl className={css.kv}>
-     <div><dt>{L.waitingCounts}</dt><dd>{String(check.waitingCounts ?? "—")}</dd></div>
-     <div><dt>{L.pendingAdj}</dt><dd>{String(check.pendingAdjustments ?? "—")}</dd></div>
-     <div><dt>{L.openRecalls}</dt><dd>{String(check.openRecalls ?? "—")}</dd></div>
-     <div><dt>{L.returnsHeld}</dt><dd>{String(check.returnsAwaitingDecision ?? "—")}</dd></div></dl>}
    </>}
- </section>;
+ </section>
+ <section className={css.card} aria-label={L.checklist}>
+  <div className={css.cardHead}><h2>{L.checklist}{selMonth ? " · " + monthName(selMonth) : ""}</h2></div>
+  {check ? <dl className={css.kv}>
+     <div><dt>{L.waitingCounts}</dt><dd>{openWord(check.waitingCounts)}</dd></div>
+     <div><dt>{L.pendingAdj}</dt><dd>{openWord(check.pendingAdjustments)}</dd></div>
+     <div><dt>{L.openRecalls}</dt><dd>{openWord(check.openRecalls)}</dd></div>
+     <div><dt>{L.returnsHeld}</dt><dd>{openWord(check.returnsAwaitingDecision)}</dd></div></dl>
+   : <Empty>{selMonth ? w.nothing : (lang === "fr" ? "Choisissez un mois." : "Choose a month.")}</Empty>}
+ </section></>;
 }
 function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
  const tabs = lang === "fr" ? ["Stock", "Consommation", "Péremption", "Demandes", "Achats"] : ["Stock", "Usage", "Expiry", "Requests", "Buying"];
@@ -745,14 +795,57 @@ function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
   [lang === "fr" ? "Avis de rappel" : "Recall notice", lang === "fr" ? "Par rappel" : "Per recall", "/workforce/stores/recall-and-quarantine"],
   [lang === "fr" ? "Demande de devis" : "Request for quotation", lang === "fr" ? "Par demande d’achat" : "Per requisition", "/workforce/procurement/quotations"],
  ];
+ // S364/S365: list documents open their own print sheet, built from the page's existing list read.
+ // [title, for, list page whose read builds the sheet]. Per-record documents (issue note, transfer note…) keep
+ // their link to the page where each record is printed.
+ const F = lang === "fr";
+ const sheets: [string, string, StockSpecPage][] = [
+  [F ? "Écarts d’inventaire" : "Count variance report", F ? "Comptages" : "Counts", "count-reconciliation"],
+  [F ? "Valorisation du stock" : "Stock valuation", F ? "Tous les articles" : "All items", "items"],
+  [F ? "Consommation" : "Consumption", F ? "Par service" : "By department", "ward-consumption"],
+  [F ? "Stock disponible" : "Stock on hand", F ? "Tous les articles" : "All items", "items"],
+  [F ? "Mouvements" : "Movements", F ? "Registre" : "Ledger", "stock-ledger"],
+  [F ? "Commandes ouvertes" : "Open orders", F ? "Achats" : "Buying", "purchase-orders"],
+  [F ? "Demandes d’achat en cours" : "Outstanding requisitions", F ? "Achats" : "Buying", "purchase-requisitions"],
+  [F ? "Rapport des dons" : "Donor report", F ? "Dons" : "Donations", "donations"],
+  [F ? "Registre des articles contrôlés" : "Controlled register", F ? "Articles contrôlés" : "Controlled items", "controlled-register"],
+  [F ? "Rapport de rapprochement" : "Reconciliation report", F ? "Lots" : "Batches", "batch-trace"],
+  [F ? "Liste des fournisseurs" : "Supplier list", F ? "Fournisseurs" : "Suppliers", "suppliers"],
+  [F ? "Relevé fournisseur" : "Supplier statement", F ? "Fournisseurs" : "Suppliers", "supplier-statements"],
+  [F ? "Comparaison des devis" : "Quotation comparison", F ? "Devis" : "Quotations", "quotations"],
+ ];
+ const sheetGroups = [[1, 3, 4, 8, 9], [2], [], [0], [5, 6, 7, 10, 11, 12]];
+ const [sheet, setSheet] = useState<StockSpecPage | null>(null);
  const groups = [[0, 3, 4, 8, 9, 10], [3, 4], [1], [0, 2, 11, 12, 13], [5, 6, 7, 14]];
  const shown = docs.filter((_, i) => groups[tab].includes(i));
  return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
   <Tabs label={lang === "fr" ? "Rapports" : "Reports"} items={tabs.map((t, i) => ({key: String(i), label: t}))} active={String(tab)} onChange={k => setTab(+k)}/>
   <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Document" : "Document", lang === "fr" ? "Pour" : "For", ""]}
-   rows={shown.map(d => ({key: d[0], cells: [<b key="d">{d[0]}</b>, d[1], <Link key="a" className={cx("button-secondary", css.rowBtn)} href={d[2]}>{lang === "fr" ? "Aperçu" : "Preview"}<ArrowRight aria-hidden="true"/></Link>]}))}/>
+   rows={[...shown.map(d => ({key: d[0], cells: [<b key="d">{d[0]}</b>, d[1], <Link key="a" className={cx("button-secondary", css.rowBtn)} href={d[2]}>{lang === "fr" ? "Aperçu" : "Preview"}<ArrowRight aria-hidden="true"/></Link>]})),
+    ...sheets.filter((_, i) => sheetGroups[tab].includes(i)).map(d => ({key: "s" + d[0], cells: [<b key="d">{d[0]}</b>, d[1], <button key="a" type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => setSheet(d[2])}>{lang === "fr" ? "Aperçu" : "Preview"}<Printer aria-hidden="true"/></button>]}))]}/>
   {!hasValue && <p className={css.line}>{w.noValue}</p>}
+  {sheet && <ListSheet page={sheet} title={sheets.find(d => d[2] === sheet)?.[0] ?? ""} lang={lang} w={w} onClose={() => setSheet(null)}/>}
  </section>;
+}
+/** S365: printable sheet of a list page, from the same read the page itself uses (no new data, no sample numbers). */
+function ListSheet({page, title, lang, w, onClose}: {page: StockSpecPage; title: string; lang: Lang; w: Words; onClose: () => void}) {
+ const cfg = CFG[page]; const [read, setRead] = useState<Read>({state: "loading"});
+ useEffect(() => { if (cfg?.path) void readRows(cfg.path).then(setRead); else setRead({state: "ok", rows: []}); }, [cfg]);
+ const allCols = STOCK_SPEC[page][lang].lists?.[0]?.cols ?? [];
+ const cols = allCols.length && allCols[allCols.length - 1] === "" ? allCols.slice(0, -1) : allCols;
+ const limit = Number(/limit=(\d+)/.exec(cfg?.path ?? "")?.[1] ?? 0);
+ return <DrawnDialog label={title} onClose={onClose} wide>
+  <div className={css.cardHead}><h2>{title}</h2><span className={css.actions}>
+   <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => window.print()}><Printer aria-hidden="true"/> {lang === "fr" ? "Imprimer" : "Print"}</button>
+   <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></span></div>
+  <p className={css.line}>{dayOf(new Date().toISOString(), lang)}</p>
+  {read.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
+   : read.state === "failed" ? <FailureNote read={read} w={w} lang={lang} onRetry={() => cfg?.path && void readRows(cfg.path).then(setRead)}/>
+   : read.rows.length === 0 ? <><Table caption={title} cols={cols} rows={[]}/><Empty>{w.nothing}</Empty></>
+   : <><Table caption={title} cols={cols} rows={read.rows.map((r, i) => { const c = cfg ? cfg.cells(r, w, lang).slice(0, cols.length) : []; while (c.length < cols.length) c.push("—"); return {key: rk(r, i), cells: c}; })}/>
+    {/* Never cap silently: say so when the read returned its full page. */}
+    {limit > 0 && read.rows.length >= limit && <p className={css.line} role="status">{lang === "fr" ? `Les ${limit} premières lignes sont imprimées ; affinez la liste sur sa page pour le reste.` : `The first ${limit} lines are printed; narrow the list on its page for the rest.`}</p>}</>}
+ </DrawnDialog>;
 }
 type SettingRow = {key: string; labelEn?: string; labelFr?: string; type?: string; value?: unknown; version?: number; default?: unknown};
 function SettingsPanel({lang, w}: {lang: Lang; w: Words}) {

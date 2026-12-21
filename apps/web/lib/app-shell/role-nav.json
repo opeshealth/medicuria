@@ -1487,6 +1487,11 @@
        "href": "/workforce/nurse?view=my-patients",
        "en": "My patients",
        "fr": "Mes patients"
+      },
+      {
+       "href": "/workforce/surgery/recovery-and-handover",
+       "en": "Patients from theatre",
+       "fr": "Patients venant du bloc"
       }
      ]
     },
