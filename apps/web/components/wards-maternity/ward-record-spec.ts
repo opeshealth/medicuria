@@ -56,7 +56,15 @@ export const RECORD_FORMS:Record<string,RecordForm>={
  dcok:{key:"dcok",title:["Authorise discharge","Autoriser la sortie"],ok:["Authorise","Autoriser"],fields:[{name:"seen",label:["Someone will follow the awaited results","Les résultats seront suivis"],type:"checkbox"}]},
  dcback:{key:"dcback",title:["Send back","Renvoyer"],fields:[{name:"why",label:["What is missing","Ce qui manque"],type:"textarea",required:true}]},
  ama:{key:"ama",title:["Left against advice","Sortie contre avis médical"],fields:[{name:"risks",label:["Risks explained","Risques expliqués"],type:"textarea",required:true}]},
- death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure du décès"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée par le médecin"],type:"textarea",required:true}]},
+ death:{key:"death",title:["Record a death","Noter un décès"],fields:[{name:"time",label:["Time of death","Heure du décès"],type:"time",required:true},{name:"cause",label:["Cause as certified by the doctor","Cause certifiée par le médecin"],type:"textarea",required:true},
+  // What the doctor's signed confirmation (V518) needs before the deaths register and the mortuary can see this death.
+  {name:"identity",label:["I have confirmed the patient’s identity","J’ai confirmé l’identité du patient"],type:"checkbox"},
+  {name:"examined",label:["I have examined the patient","J’ai examiné le patient"],type:"checkbox"},
+  {name:"nosigns",label:["There are no signs of life","Il n’y a aucun signe de vie"],type:"checkbox"},
+  {name:"manner",label:["Manner of death","Nature du décès"],type:"select",required:true,options:opts([["Natural","Naturelle"],["Accident","Accident"],["Violence","Violence"],["Unknown","Inconnue"]])},
+  {name:"witness",label:["Witness present","Témoin présent"],required:true},
+  {name:"family",label:["The family has been told","La famille a été informée"],type:"checkbox"},
+  {name:"mortuary",label:["Body sent to the mortuary","Corps transféré à la morgue"],type:"checkbox"}]},
  // Drawing 3-nurse (3-F003/3-F004, addon 3-death.js): a nurse does not confirm a death; she reports it to the doctor on duty with what she saw.
  deathReport:{key:"deathReport",title:["Report a death to the doctor","Signaler un décès au médecin"],ok:["Call the doctor","Appeler le médecin"],note:["Only a doctor can confirm a death. This calls the doctor on duty and keeps your observations.","Seul un médecin peut constater un décès. Ceci appelle le médecin de garde et conserve vos observations."],fields:[
   {name:"t",label:["Time found","Heure de la constatation"],type:"time",required:true},{name:"o",label:["What you saw","Ce que vous avez observé"],type:"textarea",required:true},

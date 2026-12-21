@@ -1,10 +1,14 @@
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-export type Reservation={reservationId:string;patientRef:string;requestRef:string;status:string;reactionOpen:boolean;bedsideChecksPassed:number;issueReceiver:string|null;issuedAt:string|null};
+export type Reservation={reservationId:string;patientRef:string;requestRef:string;status:string;reactionOpen:boolean;bedsideChecksPassed:number;issueReceiver:string|null;issuedAt:string|null;
+ /** V1292: who received the bag on the ward, and when. */
+ wardReceivedBy?:string|null;wardReceivedAt?:string|null};
 export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null;
  /** V1260: where the unit came from (NOT_RECORDED when added without one) and the place intended at intake. */
- originRef?:string|null;intakeStorageCode?:string|null};
+ originRef?:string|null;intakeStorageCode?:string|null;
+ /** When the blood was collected, and how many screening results are recorded. */
+ collectedAt?:string|null;screeningResults?:number};
 export type Screening={testCode:string;resultCode:string;recordedBy:string;recordedAt:string};
 export type TxEvent={kind:string;observationCode:string|null;observationRef:string|null;actorId:string;recordedAt:string;
  reactionCategory?:string|null;reactionSeverity?:string|null;reactionSigns?:string[]|null;reactionOnsetAt?:string|null;transfusionStopped?:boolean|null;imputability?:string|null;note?:string|null;volumeMl?:number|null};
@@ -36,4 +40,16 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
   const err=value as {error?:unknown};
   return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
  }catch{return {ok:false,error:"blood_bank_unavailable",status:0};}
+}
+/** Every unit that matches, read page by page (200 at a time): a list is never cut short without saying so. */
+export async function allUnits(query:Record<string,string>={}):Promise<Result<Unit[]>>{
+ const seen=new Map<string,Unit>();
+ for(let offset=0;;offset+=200){
+  const r=await api<Unit[]>("GET","units",{query:{...query,limit:200,offset}});
+  if(!r.ok)return r;
+  if(!Array.isArray(r.data))return {ok:false,status:503,error:"invalid_response"};
+  // A unit that moved while the pages were read is kept once.
+  r.data.forEach(u=>seen.set(u.unitId,u));
+  if(r.data.length<200)return {ok:true,data:[...seen.values()],status:r.status};
+ }
 }

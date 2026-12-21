@@ -87,7 +87,7 @@ export function SupplierDetail({supplierId}: {supplierId: string}) {
     </section>
     {docsOpen && <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Documents de qualification" : "Qualification documents"}</h2></div>
-     {read.state.value.docs.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Type" : "Kind", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Valide jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
+     {read.state.value.docs.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Nature" : "Kind", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Valable jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
       rows={read.state.value.docs.map((d, i) => ({key: str(d.docRef) + i, cells: [str(d.doc_kind) || str(d.kind), str(d.doc_ref) || str(d.docRef), dayOf(d.valid_until || d.validUntil, lang), d.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Contrats" : "Contracts"}</h2></div>
      {read.state.value.contracts.length === 0 ? <Empty>{w.nothing}</Empty> : <Table caption={lang === "fr" ? "Contrats" : "Contracts"} cols={[lang === "fr" ? "Contrat" : "Contract", lang === "fr" ? "Période" : "Period", lang === "fr" ? "Plafond" : "Ceiling"]}
@@ -140,7 +140,7 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
       <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Devis reçus" : "Quotations received"}</h2>
        {comparison && <span className={css.count}>{lang === "fr" ? "Comparables" : "Comparable"}: {String(comparison.comparableQuotationCount ?? quotes.length)}{comparison.policyMinQuotes != null ? " · " + (lang === "fr" ? "minimum requis" : "policy minimum") + ": " + String(comparison.policyMinQuotes) : ""}</span>}</div>
       {quotes.length === 0 ? <Empty>{w.nothing}</Empty>
-       : <Table caption={lang === "fr" ? "Devis" : "Quotations"} cols={[lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Montant" : "Amount", lang === "fr" ? "Valide jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
+       : <Table caption={lang === "fr" ? "Devis" : "Quotations"} cols={[lang === "fr" ? "Fournisseur" : "Supplier", lang === "fr" ? "Référence" : "Reference", lang === "fr" ? "Montant" : "Amount", lang === "fr" ? "Valable jusqu’au" : "Valid until", lang === "fr" ? "État" : "State"]}
          rows={quotes.map((q, i) => ({key: str(q.quoteRef) + i, cells: [str(q.supplierRef).slice(0, 8), str(q.quoteRef), money(q.amountMinor ?? q.amount_minor, q.currency, lang), dayOf(q.validUntil ?? q.valid_until, lang), q.expired === true ? pill(lang === "fr" ? "Expiré" : "Expired", "urg") : pill(lang === "fr" ? "Valide" : "Valid", "ok")]}))}/>}
      </section>}
      {summary && summary.receipts.length > 0 && <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Réceptions" : "Goods receipts"}>
@@ -185,7 +185,7 @@ export function CountDetail({countId}: {countId: string}) {
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.title) + " · " + str(read.state.value.sku)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "Emplacement" : "Bin", str(read.state.value.bin)], [lang === "fr" ? "État" : "State", str(read.state.value.state)], [lang === "fr" ? "Demandé le" : "Requested", dayOf(read.state.value.requestedAt, lang)], [lang === "fr" ? "Signé par" : "Signed by", str(read.state.value.signedBy).slice(0, 8)], [lang === "fr" ? "Écart en valeur" : "Variance in value", read.state.value.varianceValueMinor != null && read.state.value.varianceValueMinor !== "" ? money(read.state.value.varianceValueMinor, read.state.value.costCurrency, lang) : "—"]]}/>
+     <KV rows={[[lang === "fr" ? "Article" : "Item", str(read.state.value.title) + " · " + str(read.state.value.sku)], ["Lot", str(read.state.value.lot)], [lang === "fr" ? "Casier" : "Bin", str(read.state.value.bin)], [lang === "fr" ? "État" : "State", str(read.state.value.state)], [lang === "fr" ? "Demandé" : "Requested", dayOf(read.state.value.requestedAt, lang)], [lang === "fr" ? "Signé par" : "Signed by", str(read.state.value.signedBy).slice(0, 8)], [lang === "fr" ? "Écart en valeur" : "Variance in value", read.state.value.varianceValueMinor != null && read.state.value.varianceValueMinor !== "" ? money(read.state.value.varianceValueMinor, read.state.value.costCurrency, lang) : "—"]]}/>
      <Line>{lang === "fr" ? "Le compteur ne voit pas le chiffre du système sur la feuille imprimée ; l’écart est calculé par le service." : "The counter does not see the system figure on the printed sheet; the variance is computed by the service."}</Line>
      {problem && <p className={css.crit} role="alert">{officeRefusal(lang,problem)}</p>}
      {str(read.state.value.state) === "REVIEWED" && !str(read.state.value.signedBy) &&
@@ -210,7 +210,7 @@ export function BatchDetail({lot}: {lot: string}) {
    : <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Mouvements du lot" : "Batch movements"}>
      <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Mouvements du lot" : "Batch movements"}</h2></div>
      {read.state.value.rows.length === 0 && !(Array.isArray(read.state.value.trace?.movements) && (read.state.value.trace!.movements as Row[]).length > 0) ? <Empty>{w.nothing}</Empty>
-      : <Table caption={lot} cols={[lang === "fr" ? "Date" : "Date", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Emplacement" : "Bin", lang === "fr" ? "Mouvement" : "Movement", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Référence" : "Reference"]}
+      : <Table caption={lot} cols={[lang === "fr" ? "Date" : "Date", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Mouvement" : "Movement", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Référence" : "Reference"]}
         rows={((read.state.value.trace?.movements as Row[] | undefined) ?? []).map((m, i) => ({key: str(m.movementId) + i, cells: [dayOf(m.occurredAt, lang), str(m.sku), str(m.bin), str(m.movement), str(m.quantity), str(m.referenceCode)]}))}/>}
      {read.state.value.rows.map((r, i) => <p key={i} className={css.line}>{str(r.title)} · {str(r.bin)}: {lang === "fr" ? "registre" : "ledger"} {num(r.ledgerNet) ?? "—"} / {lang === "fr" ? "rayon" : "shelf"} {num(r.onShelf) ?? "—"}{r.expiryDate ? " · " + (lang === "fr" ? "péremption" : "expiry") + " " + dayOf(r.expiryDate, lang) : ""}</p>)}
     </section>}
@@ -229,7 +229,7 @@ export function LoanDetail({loanId}: {loanId: string}) {
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
    : !read.state.value ? <Empty>{w.noRead}</Empty>
    : <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
-     <KV rows={[[lang === "fr" ? "Type" : "Kind", str(read.state.value.kind)], [lang === "fr" ? "Partenaire" : "Counterparty", str(read.state.value.counterparty)], [lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], [lang === "fr" ? "Quantité" : "Quantity", str(read.state.value.quantity)], [lang === "fr" ? "Échéance" : "Due date", dayOf(read.state.value.dueDate, lang)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)]]}/>
+     <KV rows={[[lang === "fr" ? "Nature" : "Kind", str(read.state.value.kind)], [lang === "fr" ? "Partenaire" : "Counterparty", str(read.state.value.counterparty)], [lang === "fr" ? "Article" : "Item", str(read.state.value.itemTitle)], [lang === "fr" ? "Quantité" : "Quantity", str(read.state.value.quantity)], [lang === "fr" ? "Échéance" : "Due date", dayOf(read.state.value.dueDate, lang)], [lang === "fr" ? "État" : "Status", str(read.state.value.status)]]}/>
      <div className={css.actions}>
       {str(read.state.value.status) === "PENDING_APPROVAL" && <><button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act("approve")}><Check aria-hidden="true"/>{w.approve}</button><button type="button" className={cx("button-secondary", css.rowBtn)} onClick={() => void act("cancel")}><X aria-hidden="true"/>{lang === "fr" ? "Annuler" : "Cancel"}</button></>}
       {str(read.state.value.status) === "OPEN" && <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => void act("return")}><RotateCcw aria-hidden="true"/>{lang === "fr" ? "Marquer rendu" : "Mark returned"}</button>}
@@ -312,9 +312,9 @@ export function IssueNotePrint({referenceCode}: {referenceCode: string}) {
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={lang === "fr" ? "Bon de sortie" : "Issue note"} number={referenceCode} date={dayOf(lines[0]?.issuedAt, lang)}
   facts={[[lang === "fr" ? "Total" : "Total", str(d.totalQuantity)], [lang === "fr" ? "Service destinataire" : "Destination unit", str(lines.find(l => l.destinationUnit)?.destinationUnit)]]}
-  cols={[lang === "fr" ? "Article" : "Item", "Lot", lang === "fr" ? "Emplacement" : "Bin", lang === "fr" ? "Quantité" : "Quantity"]}
+  cols={[lang === "fr" ? "Article" : "Item", "Lot", lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Quantité" : "Quantity"]}
   rows={lines.map(l => [<span key="t">{str(l.title)}<small> {str(l.sku)}</small></span>, str(l.lot), str(l.bin), str(l.quantity)])}
-  signs={[lang === "fr" ? "Servi par" : "Issued by", lang === "fr" ? "Reçu par" : "Received by"]}
+  signs={[lang === "fr" ? "Délivré par" : "Issued by", lang === "fr" ? "Reçu par" : "Received by"]}
   backHref={"/workforce/stores/issue-notes"}/>;
 }
 export function CountPrint({countId}: {countId: string}) {
@@ -325,7 +325,7 @@ export function CountPrint({countId}: {countId: string}) {
  const r = read.state.value;
  if (!r) return <Empty>{w.noRead}</Empty>;
  return <PrintShell lang={lang} title={lang === "fr" ? "Feuille de comptage" : "Count sheet"} number={countId.slice(0, 8)} date={dayOf(r.requestedAt, lang)}
-  facts={[[lang === "fr" ? "Emplacement" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", str(r.state)]]}
+  facts={[[lang === "fr" ? "Casier" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", str(r.state)]]}
   cols={[lang === "fr" ? "Article" : "Item", "Lot", lang === "fr" ? "Compté" : "Counted"]}
   rows={[[<span key="t">{str(r.title)}<small> {str(r.sku)}</small></span>, str(r.lot), ""]]}
   signs={[lang === "fr" ? "Compté par" : "Counted by", lang === "fr" ? "Approuvé par" : "Approved by"]}
@@ -335,10 +335,10 @@ export function CountPrint({countId}: {countId: string}) {
 // ---------------------------------------------------------------- drawn document prints (checklist 68)
 type OfficeKind = "STOCK_CARD" | "TEMPERATURE_LOG" | "RECALL_NOTICE" | "TRANSFER_NOTE" | "RETURN_NOTE" | "ADJUSTMENT" | "DISPOSAL_CERTIFICATE";
 const OFFICE_TITLES: Record<OfficeKind, [string, string]> = {
- STOCK_CARD: ["Stock card", "Fiche de stock"], TEMPERATURE_LOG: ["Temperature log", "Journal de température"],
- RECALL_NOTICE: ["Recall notice", "Avis de rappel"], TRANSFER_NOTE: ["Transfer note", "Bon de transfert"],
+ STOCK_CARD: ["Stock card", "Fiche de stock"], TEMPERATURE_LOG: ["Temperature log", "Relevé de température"],
+ RECALL_NOTICE: ["Recall notice", "Avis de rappel"], TRANSFER_NOTE: ["Transfer note", "Note de transfert"],
  RETURN_NOTE: ["Return note", "Bon de retour"], ADJUSTMENT: ["Adjustment", "Ajustement"],
- DISPOSAL_CERTIFICATE: ["Disposal certificate", "Certificat de destruction"],
+ DISPOSAL_CERTIFICATE: ["Disposal certificate", "Certificat d’élimination"],
 };
 export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docRef: string; backHref: string}) {
  const lang = useLang(), w = W[lang]; const fr = lang === "fr";
@@ -351,7 +351,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
  if (kind === "STOCK_CARD") {
   const card = (d.card ?? {}) as Row; const mvs = rowsOf(card.movements);
   facts = [[fr ? "Article" : "Item", `${str(card.title)} · ${str(card.sku)}`], [fr ? "Unité" : "Unit", str(card.unit)]];
-  cols = [fr ? "Date" : "Date", "Lot", fr ? "Emplacement" : "Bin", fr ? "Mouvement" : "Movement", fr ? "Quantité" : "Quantity", fr ? "Solde" : "Balance", fr ? "Référence" : "Reference"];
+  cols = [fr ? "Date" : "Date", "Lot", fr ? "Casier" : "Bin", fr ? "Mouvement" : "Movement", fr ? "Quantité" : "Quantity", fr ? "Solde" : "Balance", fr ? "Référence" : "Reference"];
   rows = mvs.map(m => [dayOf(m.occurredAt, lang), str(m.lot), str(m.bin), str(m.movement), str(m.quantity), str(m.balance), str(m.referenceCode)]);
   signs = [fr ? "Magasinier" : "Storekeeper"];
  } else if (kind === "TEMPERATURE_LOG") {
@@ -359,11 +359,11 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   facts = [[fr ? "Relevés" : "Readings", String(readings.length)]];
   cols = [fr ? "Date et heure" : "Date and time", fr ? "Unité" : "Unit", fr ? "Température" : "Temperature", fr ? "Par" : "By", fr ? "Résultat" : "Result"];
   rows = readings.map(r => [dayOf(r.recordedAt, lang), str(r.unitCode), `${str(r.temperatureCelsius)} °C`, str(r.recordedBy).slice(0, 8), str(r.result)]);
-  signs = [fr ? "Relevé par" : "Recorded by", fr ? "Contrôlé par" : "Checked by"];
+  signs = [fr ? "Saisi par" : "Recorded by", fr ? "Contrôlé par" : "Checked by"];
  } else if (kind === "RECALL_NOTICE") {
   const recall = (d.recall ?? {}) as Row; const lines = rowsOf(recall.lines); const dests = rowsOf(recall.destinations);
   facts = [["Lot", str(recall.lot)], [fr ? "Motif" : "Reason", str(recall.reason)], [fr ? "Bloqué ici" : "Held here", str(recall.heldQuantity)], [fr ? "État" : "State", str(recall.status)]];
-  cols = [fr ? "Emplacement" : "Bin", fr ? "Quantité bloquée" : "Held quantity"];
+  cols = [fr ? "Casier" : "Bin", fr ? "Quantité bloquée" : "Held quantity"];
   rows = lines.map(l => [str(l.bin), str(l.quantity)]);
   if (dests.length) { facts.push([fr ? "Services destinataires" : "Departments that received it", dests.map(x => str(x.unitRef)).join(", ")]); }
   signs = [fr ? "Lancé par" : "Started by", fr ? "Clôturé par" : "Closed by"];
@@ -376,7 +376,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
  } else if (kind === "RETURN_NOTE") {
   const lines = rowsOf(d.lines);
   facts = lines.length ? [[fr ? "Service" : "Unit", str(lines[0].unitRef)], [fr ? "État" : "Condition", str(lines[0].conditionCode)], [fr ? "Décision" : "Disposition", str(lines[0].disposition)]] : [];
-  cols = [fr ? "Article" : "Item", "Lot", fr ? "Emplacement" : "Bin", fr ? "Quantité" : "Quantity"];
+  cols = [fr ? "Article" : "Item", "Lot", fr ? "Casier" : "Bin", fr ? "Quantité" : "Quantity"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity)]);
   signs = [fr ? "Retourné par" : "Returned by", fr ? "Décidé par" : "Decided by"];
  } else if (kind === "ADJUSTMENT") {
@@ -388,7 +388,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
  } else {
   const lines = rowsOf(d.disposals);
   facts = lines.length ? [[fr ? "Méthode" : "Method", str(lines[0].method)], [fr ? "Certificat" : "Certificate", str(lines[0].certificateRef)], [fr ? "État" : "State", str(lines[0].status)]] : [];
-  cols = [fr ? "Article" : "Item", "Lot", fr ? "Emplacement" : "Bin", fr ? "Quantité" : "Quantity", fr ? "Motif" : "Reason"];
+  cols = [fr ? "Article" : "Item", "Lot", fr ? "Casier" : "Bin", fr ? "Quantité" : "Quantity", fr ? "Motif" : "Reason"];
   rows = lines.map(l => [`${str(l.title)} ${str(l.sku)}`, str(l.lot), str(l.bin), str(l.quantity), str(l.reason)]);
   signs = [fr ? "Approuvé par" : "Approved by", fr ? "Témoin" : "Witness"];
  }
@@ -401,7 +401,7 @@ export function RequisitionPrint({itemId}: {itemId: string}) {
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Demande d’achat" : "Purchase requisition")} number={str(d.itemId).slice(0, 8)}
-  facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Service" : "Department", str(d.departmentCode)], [lang === "fr" ? "Urgence" : "Urgency", str(d.urgencyCode)]]}
+  facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", str(d.costCentre)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)], [lang === "fr" ? "Urgence" : "Urgency", str(d.urgencyCode)]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity", lang === "fr" ? "Prix unitaire" : "Unit price"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang)])}
   signs={[lang === "fr" ? "Demandé par" : "Requested by", lang === "fr" ? "Approuvé par" : "Approved by"]}
@@ -414,7 +414,7 @@ export function RfqPrint({itemId}: {itemId: string}) {
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : []; const quotes = Array.isArray(d.quotations) ? d.quotations as Row[] : [];
  return <PrintShell lang={lang} title={str(d.titleEn) || (lang === "fr" ? "Demande de devis" : "Request for quotation")} number={str(d.itemId).slice(0, 8)}
-  facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Service" : "Department", str(d.departmentCode)]]}
+  facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Département" : "Department", str(d.departmentCode)]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity"]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity)])}
   signs={[lang === "fr" ? "Demandé par" : "Requested by"]}

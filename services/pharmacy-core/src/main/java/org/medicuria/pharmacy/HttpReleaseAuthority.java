@@ -158,7 +158,8 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
 
  private static final Set<String> ALLERGY_STATES=Set.of("HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED");
  /** GET /api/v1/clinical/patients/{id}/allergies on the same clinical service, with the acting user's exchanged token. Any failure is UNKNOWN. */
- @Override public String allergyState(Actor actor,UUID patient){
+ @Override public String allergyState(Actor actor,UUID patient){return allergyRead(actor,patient).state();}
+ @Override public AllergyRead allergyRead(Actor actor,UUID patient){
   try{
    gate.require();
    String token=exchange.tokenFor(actor);
@@ -166,14 +167,21 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
     .header("Authorization","Bearer "+token).header("Accept","application/json").GET().build();
    HttpResponse<InputStream> response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
    byte[] raw;try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
-   if(response.statusCode()!=200||raw.length>MAX_BODY)return "UNKNOWN";
+   if(response.statusCode()!=200||raw.length>MAX_BODY)return AllergyRead.UNKNOWN;
    JsonNode n=json.readTree(raw);
    String state=n==null?"":n.path("assessmentState").asString("");
-   if(!ALLERGY_STATES.contains(state))return "UNKNOWN";
-   if(!patient.toString().equals(n.path("patientId").asString("")))return "UNKNOWN";
-   return state;
-  }catch(InterruptedException e){Thread.currentThread().interrupt();return "UNKNOWN";}
-  catch(RuntimeException|IOException e){return "UNKNOWN";}
+   if(!ALLERGY_STATES.contains(state))return AllergyRead.UNKNOWN;
+   if(!patient.toString().equals(n.path("patientId").asString("")))return AllergyRead.UNKNOWN;
+   // The last change: the newest allergy entry in force. A review that adds nothing is not a change.
+   Instant changed=null;
+   for(JsonNode entry:n.path("entries"))changed=later(changed,entry.path("recordedAt").asString(""));
+   return new AllergyRead(state,changed);
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return AllergyRead.UNKNOWN;}
+  catch(RuntimeException|IOException e){return AllergyRead.UNKNOWN;}
+ }
+ /** The later of the two times; a time that cannot be read is left out and never hides the allergy state. */
+ private static Instant later(Instant known,String text){
+  try{Instant t=Instant.parse(text);return known==null||t.isAfter(known)?t:known;}catch(java.time.format.DateTimeParseException e){return known;}
  }
 
  /** GET /api/v1/medication/orders/{id} with the acting user's exchanged token. Only the status is used: 200 is yes, 403 and 404 are no, anything else refuses. */

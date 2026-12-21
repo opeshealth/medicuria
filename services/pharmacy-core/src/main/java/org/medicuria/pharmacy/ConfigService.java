@@ -40,6 +40,8 @@ public class ConfigService {
     for(Object c:l)if(!(c instanceof String s)||!seen.add(Domain.code(s,"invalid_configuration")))throw new Violation("invalid_configuration");
    }
    case "DISPENSING"->{
+    // PRESCRIPTION_GROUP_MINUTES takes {"minutes":0..1440}; 0 gives every medicine its own number.
+    if(body.keySet().equals(Set.of("minutes"))){if(!(body.get("minutes") instanceof Integer n)||n<0||n>1440)throw new Violation("invalid_configuration");return;}
     // PARTIAL_REASON_REQUIRED takes {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
     if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
@@ -56,6 +58,19 @@ public class ConfigService {
    }
   }
  }
+ /** The one field the body of each DISPENSING key carries; an unknown key is refused. */
+ private static String dispensingShape(String key){
+  return switch(key){
+   case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER->"required";
+   case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
+   case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR->"codes";
+   default->throw new Violation("invalid_code");
+  };
+ }
+ /** Known cases only, and NONE stands alone. */
+ private static boolean counsellingCases(Object codes){
+  return codes instanceof List<?> l&&DispenseService.COUNSELLING_CASES.containsAll(l)&&(!l.contains("NONE")||l.size()==1);
+ }
  private static String kind(String kind){if(!KINDS.contains(kind))throw new Violation("not_found");return kind;}
 
  public Reply propose(Actor a,UUID key,String kind,Propose b){
@@ -63,8 +78,9 @@ public class ConfigService {
   String ck=Domain.code(b.key(),"invalid_code");
   if(StatisticsService.LISTS_KIND.equals(kind)&&!STATISTICS_KEYS.contains(ck))throw new Violation("invalid_code");
   // The wait time and the lists are different shapes under one kind: each key takes only its own shape.
-  if(DispenseService.DISPENSING_KIND.equals(kind)&&!(DispenseService.PARTIAL_REASON_REQUIRED.equals(ck)?b.body().containsKey("required"):(DispenseService.PARTIAL_REASONS_KEY.equals(ck)||DispenseService.SECOND_CHECK_SCOPE.equals(ck))&&b.body().containsKey("codes")))throw new Violation("invalid_code");
+  if(DispenseService.DISPENSING_KIND.equals(kind)&&!b.body().containsKey(dispensingShape(ck)))throw new Violation("invalid_code");
   if(DispenseService.SECOND_CHECK_SCOPE.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!(b.body().get("codes") instanceof List<?> scope&&scope.size()==1&&DispenseService.SECOND_CHECK_SCOPES.contains(String.valueOf(scope.getFirst()))))throw new Violation("invalid_configuration");
+  if(DispenseService.COUNSELLING_REQUIRED_FOR.equals(ck)&&DispenseService.DISPENSING_KIND.equals(kind)&&!counsellingCases(b.body().get("codes")))throw new Violation("invalid_configuration");
   if(StatisticsService.LISTS_KIND.equals(kind)&&(StatisticsService.RELEASE_WAIT_HOURS.equals(ck)||StatisticsService.MOVEMENT_WAIT_HOURS.equals(ck))!=b.body().containsKey("hours"))throw new Violation("invalid_configuration");
   Domain.text(b.sourceCitation(),3,400,"invalid_text");
   return db.command(a,key,"config.propose."+kind,b,()->{

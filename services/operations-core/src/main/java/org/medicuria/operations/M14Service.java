@@ -33,7 +33,11 @@ public final class M14Service {
  private static final Pattern CODE=Pattern.compile("[A-Za-z0-9_.:-]{1,80}");
  private static final Pattern DB_CODE=Pattern.compile("(?m)ERROR:\\s+(m14_[a-z_]+)\\s*$");
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;
- public M14Service(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this.store=store;this.jdbc=jdbc;this.json=json;}
+ /** M37's api for messages to staff; null when the service is built by hand (tests), in which case no theatre notice is sent. */
+ private final org.medicuria.operations.api.SystemMessages notices;
+ public M14Service(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this(store,jdbc,json,null);}
+ @org.springframework.beans.factory.annotation.Autowired
+ public M14Service(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,org.medicuria.operations.api.SystemMessages notices){this.store=store;this.jdbc=jdbc;this.json=json;this.notices=notices;}
 
  // ---------- helpers ----------
  private static String sha(String s){
@@ -112,6 +116,34 @@ public final class M14Service {
   jdbc.update("INSERT INTO medicuria_operations.m14_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
    id,a.cell(),a.facility(),"m14."+action.toLowerCase(Locale.ROOT),json.writeValueAsString(p));
  }
+ // ---------- messages to staff (the drawn notify(...) of 13-theatre.html) ----------
+ /**
+  * Tells each named member of staff once, through M37's api and in the caller's transaction, so a notice is never sent for a step that was not
+  * saved. The person who did the step is left out. Internal inbox only; the words never carry the patient or a clinical value.
+  */
+ void tell(Actor a,Collection<UUID> people,String title,String body){
+  if(notices==null)return;
+  for(UUID person:new LinkedHashSet<>(people))if(person!=null&&!person.equals(a.actor()))notices.sendToStaff(a,MODULE_CODE,UUID.randomUUID(),person,title,body,"en");
+ }
+ private static final String MODULE_CODE="M14";
+ /** Staff on shift here now who hold one of these theatre rights: how the drawn "nurse", "anaesthetist", "recovery" and "sterilisation" are reached. */
+ List<UUID> onShift(Actor a,String... rights){
+  List<UUID> people=new ArrayList<>();
+  for(String right:rights)people.addAll(jdbc.queryForList("SELECT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND ?=ANY(permissions) "+
+   "AND shift_from<=clock_timestamp() AND shift_until>clock_timestamp() AND valid_until>clock_timestamp()",UUID.class,a.cell(),a.facility(),right));
+  return people;
+ }
+ /** The people of one case: its surgeon, the named team and who confirmed it ready. On shift or not, they must learn of a recall. */
+ List<UUID> caseTeam(Actor a,UUID caseId){
+  return jdbc.queryForList("SELECT surgeon_id FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND case_id=? "+
+   "UNION SELECT staff_id FROM medicuria_operations.m14_intraop_events WHERE cell_id=? AND facility_id=? AND case_id=? AND event_kind='TEAM_MEMBER' "+
+   "UNION SELECT reviewer_id FROM medicuria_operations.m14_readiness_reviews WHERE cell_id=? AND facility_id=? AND case_id=?",UUID.class,
+   a.cell(),a.facility(),caseId,a.cell(),a.facility(),caseId,a.cell(),a.facility(),caseId);
+ }
+ /** Surgeon and team of the case plus the on-shift holders of these rights. */
+ List<UUID> caseTeamAnd(Actor a,UUID caseId,String... rights){List<UUID> all=new ArrayList<>(caseTeam(a,caseId));all.addAll(onShift(a,rights));return all;}
+ /** " · Room 2" when the case has a room; it lets the reader find the case without naming the patient. */
+ static String inRoom(Map<String,Object> c){return c.get("room_code")==null?"":" · "+c.get("room_code");}
  /** M14 facility setting, stored value or shipped default (call inside the scoped transaction). */
  private long setting(Actor a,String key){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14",key);}
  /** Pure rules of the drawn settings rows (V1072/V1073), tested without a database. */
@@ -223,6 +255,10 @@ public final class M14Service {
    jdbc.update("INSERT INTO medicuria_operations.m14_cases(case_id,cell_id,facility_id,patient_ref,procedure_code,laterality,surgeon_id,priority,resource_needs,booked_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),patient,proc,lat,surgeon,pri,needs,a.actor());
    audit(a,b.get("commandId"),id,null,"CASE_PROPOSED",null,"PROPOSED",1L,req);
+   // Drawn: "New booking" to the theatre nurse and the anaesthetist; the surgeon is told too when somebody else booked.
+   boolean emergency="EMERGENCY".equals(pri);
+   tell(a,caseTeamAnd(a,id,"m14:intraop","m14:anaesthesia"),emergency?"EMERGENCY theatre booking / Programmation en URGENCE":"New theatre booking / Nouvelle programmation au bloc",
+    "Open the theatre schedule and give it a room and a time. / Ouvrez le programme opératoire et donnez une salle et une heure.");
    return Map.of("caseId",id.toString(),"state","PROPOSED","version",1L);
   });
  }
@@ -277,9 +313,26 @@ public final class M14Service {
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"PROPOSED","BOOKED","PRE_OP_VERIFIED");
    long v=((Number)c.get("version")).longValue();
    jdbc.update("UPDATE medicuria_operations.m14_cases SET state='CANCELLED',version=version+1,cancel_reason=? WHERE cell_id=? AND facility_id=? AND case_id=?",reason,a.cell(),a.facility(),caseId);
+   releaseReservedSets(a,b.get("commandId"),caseId);
    audit(a,b.get("commandId"),caseId,null,"CASE_CANCELLED",(String)c.get("state"),"CANCELLED",v+1,req);
    return Map.of("caseId",caseId.toString(),"state","CANCELLED","version",v+1);
   });
+ }
+ /**
+  * A cancelled case gives back every sterile set it still holds, so the set can be reserved for another case at once (V1290). A set already
+  * issued to theatre keeps its trace: it comes back through "Receive back from theatre". Same transaction, one history row and one audit row a set.
+  */
+ void releaseReservedSets(Actor a,Object commandId,UUID caseId){
+  for(var s:jdbc.queryForList("SELECT set_id,version,last_cycle_id FROM medicuria_operations.m14_cssd_sets WHERE cell_id=? AND facility_id=? AND reserved_case_id=? AND state='STERILE' ORDER BY set_id FOR UPDATE",a.cell(),a.facility(),caseId))
+   releaseSet(a,commandId,s,caseId);
+ }
+ /** Ends one reservation: the set stays STERILE and the case it was kept for is written on the history row (UNRESERVED). The caller holds the row lock. */
+ void releaseSet(Actor a,Object commandId,Map<String,Object> s,UUID caseId){
+  UUID setId=(UUID)s.get("set_id");long v=((Number)s.get("version")).longValue();
+  jdbc.update("UPDATE medicuria_operations.m14_cssd_sets SET reserved_case_id=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND set_id=?",a.cell(),a.facility(),setId);
+  jdbc.update("INSERT INTO medicuria_operations.m14_cssd_set_events(cell_id,facility_id,event_id,set_id,action,from_state,to_state,case_id,cycle_id,actor_id) VALUES(?,?,?,?,'UNRESERVED','STERILE','STERILE',?,?,?)",
+   a.cell(),a.facility(),UUID.randomUUID(),setId,caseId,s.get("last_cycle_id"),a.actor());
+  audit(a,commandId,caseId,"set:"+setId,"CSSD_SET_UNRESERVED","STERILE","STERILE",v+1,Map.of("set",setId.toString(),"case",caseId.toString()));
  }
  public List<Map<String,Object>> listCases(Actor a,String state,Instant from,Instant to,int limit){return listCases(a,state,from,to,limit,0);}
  /** Pages past the first 200 cases (the operation register reads every operated case): offset 0..1 000 000, same order as before. */
@@ -312,13 +365,18 @@ public final class M14Service {
    m.put("exceptions",rows("SELECT exception_id AS \"exceptionId\",scope,phase,reason_code AS \"reasonCode\",rationale,recorded_by AS \"recordedBy\",approved_by AS \"approvedBy\",approved_at AS \"approvedAt\",confirm_due_at AS \"confirmDueAt\",approval_note AS \"approvalNote\",(approved_at>confirm_due_at) AS \"confirmedLate\" FROM medicuria_operations.m14_emergency_exceptions"+w+"ORDER BY recorded_at",k));
    m.put("readiness",rows("SELECT review_id AS \"reviewId\",reviewer_id AS \"reviewerId\",confirmed_laterality AS \"confirmedLaterality\",consent_proof_id AS \"consentProofId\",consent_exception_id AS \"consentExceptionId\",investigations_note AS \"investigationsNote\",equipment_note AS \"equipmentNote\",reviewed_at AS \"reviewedAt\" FROM medicuria_operations.m14_readiness_reviews"+w+"ORDER BY reviewed_at",k));
    m.put("anaesthesia",rows("SELECT entry_id AS \"entryId\",entry_kind AS \"entryKind\",field_code AS \"fieldCode\",value_text AS \"value\",observed_at AS \"observedAt\",clinician_id AS \"clinicianId\",corrects_entry_id AS \"correctsEntryId\" FROM medicuria_operations.m14_anaesthesia_entries"+w+"ORDER BY observed_at,recorded_at",k));
-   m.put("intraop",rows("SELECT event_id AS \"eventId\",event_kind AS \"eventKind\",staff_id AS \"staffId\",item_code AS \"itemCode\",text_value AS \"value\",note,count_before AS \"countBefore\",count_added AS \"countAdded\",count_after AS \"countAfter\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_intraop_events"+w+"ORDER BY recorded_at",k));
+   m.put("intraop",rows("SELECT event_id AS \"eventId\",event_kind AS \"eventKind\",staff_id AS \"staffId\",item_code AS \"itemCode\",text_value AS \"value\",note,count_before AS \"countBefore\",count_added AS \"countAdded\",count_after AS \"countAfter\",specimen_no AS \"specimenNo\",recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_intraop_events"+w+"ORDER BY recorded_at",k));
    m.put("outcome",rows("SELECT completed_at AS \"completedAt\",summary,recorded_by AS \"recordedBy\" FROM medicuria_operations.m14_operative_outcomes"+w,k).stream().findFirst().orElse(null));
    m.put("recovery",rows("SELECT criterion_code AS \"criterionCode\",met,observation,aldrete_score AS \"aldreteScore\",assessed_by AS \"assessedBy\",assessed_at AS \"assessedAt\" FROM medicuria_operations.m14_recovery_assessments"+w+"ORDER BY assessed_at",k));
    m.put("canRequestHandover",a.permissions().contains("m14:handover"));
    m.put("handoverRequest",latestHandover(a,caseId).orElse(null));
    m.put("handoverHistory",rows("SELECT revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\",receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",reassign_reason AS \"reassignReason\" FROM medicuria_operations.m14_handover_requests"+w+"ORDER BY revision",k));
-   m.put("handover",rows("SELECT identity_confirmed AS \"identityConfirmed\",read_back AS \"readBack\",acknowledged_by AS \"acknowledgedBy\",destination_code AS \"destinationCode\",receiver_name AS \"receiverName\",receiver_id AS \"receiverId\",completed_by AS \"completedBy\",completed_at AS \"completedAt\" FROM medicuria_operations.m14_handovers"+w,k).stream().findFirst().orElse(null));
+   // The accepted handover keeps the four SBAR parts of the request it answers: the case page and the printed sheet read them here.
+   m.put("handover",rows("SELECT h.identity_confirmed AS \"identityConfirmed\",h.read_back AS \"readBack\",h.acknowledged_by AS \"acknowledgedBy\",h.destination_code AS \"destinationCode\",h.receiver_name AS \"receiverName\",h.receiver_id AS \"receiverId\",h.completed_by AS \"completedBy\",h.completed_at AS \"completedAt\","+
+    "q.situation,q.background,q.assessment,q.recommendation FROM medicuria_operations.m14_handovers h LEFT JOIN medicuria_operations.m14_handover_requests q ON q.cell_id=h.cell_id AND q.facility_id=h.facility_id AND q.case_id=h.case_id AND q.request_id=h.request_id "+
+    "WHERE h.cell_id=? AND h.facility_id=? AND h.case_id=?",k).stream().findFirst().orElse(null));
+   // The ward nurse's "Before theatre" checks (V1291), newest first: theatre sees them before it confirms the patient ready.
+   m.put("wardPreparation",rows("SELECT "+M14WardLinkService.PREP_COLS+" FROM medicuria_operations.m14_ward_preparations p WHERE p.cell_id=? AND p.facility_id=? AND p.case_id=? ORDER BY p.recorded_at DESC,p.preparation_id",k));
    m.put("audit",rows("SELECT action,from_state AS \"fromState\",to_state AS \"toState\",case_version AS version,actor_id AS \"actorId\",occurred_at AS \"occurredAt\" FROM medicuria_operations.m14_audit_events"+w+"ORDER BY occurred_at LIMIT 200",k));
    return m;
   });
@@ -442,11 +500,22 @@ public final class M14Service {
     requireTwoNurses(value,jdbc.queryForList("SELECT text_value FROM medicuria_operations.m14_intraop_events WHERE cell_id=? AND facility_id=? AND case_id=? AND event_kind='TEAM_MEMBER' AND staff_id=?",
      String.class,a.cell(),a.facility(),caseId,staff));
    }
-   jdbc.update("INSERT INTO medicuria_operations.m14_intraop_events(event_id,cell_id,facility_id,case_id,event_kind,staff_id,item_code,text_value,note,count_before,count_after,count_added,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),caseId,kind,staff,item,value,note,fb,fa,fadd,a.actor());
+   // A specimen receives its own number here (drawn "it receives a number and a label"); nobody types it, so two pots never share one.
+   String specimenNo=kind.equals("SPECIMEN")?nextSpecimenNo(a):null;
+   jdbc.update("INSERT INTO medicuria_operations.m14_intraop_events(event_id,cell_id,facility_id,case_id,event_kind,staff_id,item_code,text_value,note,count_before,count_after,count_added,specimen_no,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),caseId,kind,staff,item,value,note,fb,fa,fadd,specimenNo,a.actor());
+   // Drawn: a wrong count is told at once to the surgeon, the theatre nurse and the anaesthetist.
+   if(kind.equals("COUNT")&&!countBalances(fb,fadd,fa))tell(a,caseTeamAnd(a,caseId,"m14:intraop","m14:anaesthesia"),"Count is wrong: search before closing / Compte faux : chercher avant de fermer",
+    "Open the operation record of the case."+inRoom(c)+" / Ouvrez le compte rendu opératoire de l’intervention."+inRoom(c));
    audit(a,b.get("commandId"),caseId,kind,"INTRAOP_RECORDED",(String)c.get("state"),(String)c.get("state"),((Number)c.get("version")).longValue(),req);
-   return Map.of("eventId",id.toString());
+   return specimenNo==null?Map.of("eventId",id.toString()):Map.of("eventId",id.toString(),"specimenNo",specimenNo);
   });
+ }
+ /** Next specimen number of this facility, SP-000001 upwards; the lock makes two theatres recording at once take two numbers. */
+ private String nextSpecimenNo(Actor a){
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,0))::text","m14-specimen|"+a.cell()+"|"+a.facility());
+  long n=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m14_intraop_events WHERE cell_id=? AND facility_id=? AND specimen_no IS NOT NULL",Long.class,a.cell(),a.facility())+1;
+  return "SP-"+String.format(Locale.ROOT,"%06d",n);
  }
  /** Records the operative outcome and moves IN_PROCEDURE -> RECOVERY; DB gates require counts and the SIGN_OUT checklist (or an approved exception). */
  public Map<String,Object> recordOutcome(Actor a,UUID caseId,Map<String,Object> b){
@@ -457,6 +526,7 @@ public final class M14Service {
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"IN_PROCEDURE");
    jdbc.update("INSERT INTO medicuria_operations.m14_operative_outcomes(cell_id,facility_id,case_id,completed_at,summary,recorded_by) VALUES(?,?,?,?,?,?)",
     a.cell(),a.facility(),caseId,java.sql.Timestamp.from(done),summary,a.actor());
+   tell(a,onShift(a,"m14:recovery"),"Patient coming to recovery / Patient au réveil","Open Recovery and handover."+inRoom(c)+" / Ouvrez Réveil et transmission."+inRoom(c));
    return moved(a,b.get("commandId"),caseId,c,"RECOVERY","OUTCOME_RECORDED",req);
   });
  }
@@ -500,18 +570,37 @@ public final class M14Service {
  /** Handovers currently awaiting the signed-in receiver. Needs only m14:receive, so ward staff do not need the theatre record. */
  public List<Map<String,Object>> incomingHandovers(Actor a){
   a.require("m14:receive");
+  // Each handover carries what was given in theatre and the orders after the operation, so the receiver reads them before accepting.
   return store.scoped(a,()->rows("SELECT r.request_id AS \"requestId\",r.case_id AS \"caseId\",c.version,c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,"+
    "r.destination_code AS \"destinationCode\",r.receiver_name AS \"receiverName\",r.submitted_by AS \"submittedBy\",r.submitted_at AS \"submittedAt\","+
    "r.situation,r.background,r.assessment,r.recommendation FROM medicuria_operations.m14_handover_requests r "+
    "JOIN medicuria_operations.m14_cases c ON c.cell_id=r.cell_id AND c.facility_id=r.facility_id AND c.case_id=r.case_id AND c.state='RECOVERY' "+
    "WHERE r.cell_id=? AND r.facility_id=? AND r.receiver_id=? AND r.revision=(SELECT max(x.revision) FROM medicuria_operations.m14_handover_requests x "+
-   "WHERE x.cell_id=r.cell_id AND x.facility_id=r.facility_id AND x.case_id=r.case_id) ORDER BY r.submitted_at,r.request_id LIMIT 200",a.cell(),a.facility(),a.actor()));
+   "WHERE x.cell_id=r.cell_id AND x.facility_id=r.facility_id AND x.case_id=r.case_id) ORDER BY r.submitted_at,r.request_id LIMIT 200",a.cell(),a.facility(),a.actor()).stream().map(r->withTheatreCare(a,r)).toList());
  }
+ /**
+  * Adds to one case row the medicines and fluids given in theatre and recovery (a corrected line is left out, its correction is shown) and the
+  * "Orders after the operation" of the latest operation record. For the ward: the medicines are already given, so nobody gives them twice.
+  */
+ Map<String,Object> withTheatreCare(Actor a,Map<String,Object> row){
+  UUID caseId=UUID.fromString((String)row.get("caseId"));Object[] k={a.cell(),a.facility(),caseId};
+  Map<String,Object> m=new LinkedHashMap<>(row);
+  m.put("medications",rows("SELECT t.entry_id AS \"entryId\",t.kind,t.name,t.dose,t.route,t.given_at AS \"givenAt\",t.given_by AS \"givenBy\" FROM medicuria_operations.m14_medication_entries t WHERE t.cell_id=? AND t.facility_id=? AND t.case_id=? "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m14_medication_entries x WHERE x.cell_id=t.cell_id AND x.facility_id=t.facility_id AND x.corrects_entry_id=t.entry_id) ORDER BY t.given_at,t.entry_id",k));
+  m.put("postOp",rows("SELECT t.procedure_done AS \"procedureDone\",t.blood_loss_ml AS \"bloodLossMl\",t.post_op_orders AS \"orders\",t.recorded_by AS \"recordedBy\",t.recorded_at AS \"recordedAt\" FROM medicuria_operations.m14_operative_notes t "+
+   "WHERE t.cell_id=? AND t.facility_id=? AND t.case_id=? ORDER BY t.recorded_at DESC,t.note_id LIMIT 1",k).stream().findFirst().orElse(null));
+  return m;
+ }
+ /** The inbox recognises this title and opens Recovery and handover (PersonalInbox.tsx); keep the two in step. */
+ static final String HANDOVER_TITLE="Patient to accept from theatre / Patient à accepter du bloc";
  /**
   * Queues an M37 internal message to the named receiver through the existing message path (its own audit, outbox and delivery queue) in
   * the caller's transaction. It carries no patient or clinical content. The sender needs no general m37 permission for this one message.
   */
  private void notifyReceiver(Actor a,UUID requestId,UUID receiverId){
+  // Through M37's api the message has a template and is really delivered. The older direct item stays only for a service built without the api.
+  if(notices!=null){notices.sendToStaff(a,MODULE_CODE,requestId,receiverId,HANDOVER_TITLE,
+   "Open Recovery and handover, confirm who the patient is and accept. / Ouvrez Réveil et transmission, vérifiez l’identité du patient et acceptez.","en");return;}
   store.create(new Actor(a.actor(),a.cell(),a.facility(),Set.of("m37:create")),"M37",new OperationsApi.NewItem("MESSAGE",Map.of(
    "title","Surgical handover awaiting acknowledgement","recipientRef",receiverId.toString(),"templateRef","M14_HANDOVER_REQUEST","channel","internal"),requestId));
  }

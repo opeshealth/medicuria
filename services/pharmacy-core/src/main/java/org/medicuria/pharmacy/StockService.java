@@ -15,6 +15,8 @@ import org.medicuria.pharmacy.Domain.*;
 public class StockService {
  public record NewBatch(String productCode,String batchNo,String expiryDate,String unit){}
  public record Hold(String reason){}
+ /** Why the batch may be used again. Optional in the contract so an older caller still works; the drawn screen requires it. */
+ public record ReleaseQuarantine(String reason){}
  public record NewMovement(String movementType,UUID batchId,String locationCode,String quantity,String sourceRef,String reasonCode){}
  public record Decide(boolean approve,String note){}
  public record UseFirst(boolean useFirst,String reason){}
@@ -44,21 +46,23 @@ public class StockService {
   return db.command(a,key,"batch.quarantine",List.of(batch,b),()->{
    String from=status(batch);
    if(!"ACTIVE".equals(from))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE "+S+"batches SET status='QUARANTINED',status_reason=?,quarantined_by=?,quarantine_released_by=NULL,row_version=row_version+1 WHERE batch_id=?",b.reason(),a.id(),batch);
+   db.jdbc.update("UPDATE "+S+"batches SET status='QUARANTINED',status_reason=?,quarantined_by=?,quarantine_released_by=NULL,quarantine_release_reason=NULL,row_version=row_version+1 WHERE batch_id=?",b.reason(),a.id(),batch);
    db.audit(a,key,"BATCH",batch,"QUARANTINED",from,"QUARANTINED",m());
    return new Reply(200,m("batchId",batch,"status","QUARANTINED"));
   });
  }
 
- /** Returns a batch to use: must be a different person from the one who quarantined it. */
- public Reply releaseQuarantine(Actor a,UUID key,UUID batch){
+ /** Returns a batch to use: must be a different person from the one who quarantined it. The reason is kept on the batch and in the audit record. */
+ public Reply releaseQuarantine(Actor a,UUID key,UUID batch){return releaseQuarantine(a,key,batch,null);}
+ public Reply releaseQuarantine(Actor a,UUID key,UUID batch,ReleaseQuarantine b){
   a.require(Perm.STOCK_APPROVE);
-  return db.command(a,key,"batch.release",batch,()->{
+  String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,200,"invalid_text").strip();
+  return db.command(a,key,"batch.release",reason==null?batch:List.of(batch,reason),()->{
    Map<String,Object> row=db.one("SELECT status,quarantined_by FROM "+S+"batches WHERE batch_id=? FOR UPDATE",batch);
    if(!"QUARANTINED".equals(row.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(row.get("quarantinedBy")))throw new Violation("approver_must_be_independent");
-   db.jdbc.update("UPDATE "+S+"batches SET status='ACTIVE',status_reason=NULL,quarantine_released_by=?,row_version=row_version+1 WHERE batch_id=?",a.id(),batch);
-   db.audit(a,key,"BATCH",batch,"QUARANTINE_RELEASED","QUARANTINED","ACTIVE",m());
+   db.jdbc.update("UPDATE "+S+"batches SET status='ACTIVE',status_reason=NULL,quarantine_released_by=?,quarantine_release_reason=?,row_version=row_version+1 WHERE batch_id=?",a.id(),reason,batch);
+   db.audit(a,key,"BATCH",batch,"QUARANTINE_RELEASED","QUARANTINED","ACTIVE",reason==null?m():m("reason",reason));
    return new Reply(200,m("batchId",batch,"status","ACTIVE"));
   });
  }
@@ -201,13 +205,26 @@ public class StockService {
 
  public List<Map<String,Object>> stock(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available "+
-   "FROM "+S+"batches b LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id LIMIT 500"));
+  return db.scoped(a,()->db.rows("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available,r.reorder_level "+
+   "FROM "+S+"batches b LEFT JOIN "+S+"medicine_reference r ON r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id LIMIT 500"));
+ }
+ /**
+  * The pharmacy's own low stock (drawn "Low stock"): medicines whose usable stock is at or below the reorder level of the approved hospital reference.
+  * Usable: an active batch that is not expired, without what is reserved. Different units are never added together: one line for each unit.
+  * A medicine with a level and no batch at all is listed with 0. A medicine without an approved level is not judged.
+  */
+ public List<Map<String,Object>> lowStock(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT r.product_code,r.medicine_class,u.unit,coalesce(u.available,0) AS available,r.reorder_level FROM "+S+"medicine_reference r LEFT JOIN ("+
+   "SELECT b.cell_id,b.facility_id,b.product_code,b.unit,sum(CASE WHEN b.status='ACTIVE' AND b.expiry_date>? THEN s.on_hand-s.reserved ELSE 0 END) AS available FROM "+S+"batches b "+
+   "LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id GROUP BY b.cell_id,b.facility_id,b.product_code,b.unit) u "+
+   "ON u.cell_id=r.cell_id AND u.facility_id=r.facility_id AND u.product_code=r.product_code "+
+   "WHERE r.status='ACTIVE' AND r.reorder_level IS NOT NULL AND coalesce(u.available,0)<=r.reorder_level ORDER BY coalesce(u.available,0),r.product_code",db.today()));
  }
  public Map<String,Object> batch(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT batch_id,product_code,batch_no,expiry_date,unit,status,status_reason,quarantined_by,quarantine_released_by,use_first,use_first_reason,use_first_by,use_first_at,created_by,created_at FROM "+S+"batches WHERE batch_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT batch_id,product_code,batch_no,expiry_date,unit,status,status_reason,quarantined_by,quarantine_released_by,quarantine_release_reason,use_first,use_first_reason,use_first_by,use_first_at,created_by,created_at FROM "+S+"batches WHERE batch_id=?",id));
    out.put("balances",db.rows("SELECT location_code,on_hand,reserved FROM "+S+"stock_balances WHERE batch_id=? ORDER BY location_code",id));
    out.put("ledger",db.rows("SELECT entry_id,location_code,entry_type,on_hand_delta,reserved_delta,movement_id,dispense_id,actor_id,created_at FROM "+S+"stock_ledger WHERE batch_id=? ORDER BY created_at DESC LIMIT 200",id));
    return out;

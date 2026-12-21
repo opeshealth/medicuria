@@ -17,8 +17,9 @@ public final class BloodApi {
  private final BloodStore store;
  public BloodApi(WorkforceAdmission admission,BloodStore store){this.admission=admission;this.store=store;}
  @GetMapping("/units")
- public List<UnitView> list(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
-  return store.list(admission.requireAuthoritativeGrant(jwt),state,limit);
+ public List<UnitView> list(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit,@RequestParam(defaultValue="0")int offset,
+  @RequestParam(defaultValue="false")boolean open,@RequestParam(required=false)String unitRef,@RequestParam(required=false)UUID patientRef,@AuthenticationPrincipal Jwt jwt){
+  return store.list(admission.requireAuthoritativeGrant(jwt),state,limit,offset,open,unitRef,patientRef);
  }
  /** M15 settings form: blood bank authority rows are proposed here and used only after a second person approves them. */
  @GetMapping("/policy-proposals")

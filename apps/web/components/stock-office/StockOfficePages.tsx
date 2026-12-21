@@ -66,8 +66,8 @@ export function StockScan(){
     <button type="button" className={cx("button-primary",css.btn)} disabled={busy||!code.trim()} onClick={()=>void go()}>{fr?"Rechercher":"Look up"}</button></div>
    {failed?<StateMessage kind="unavailable" lang={lang} message={fr?"Cette recherche n’a pas pu être lue.":"This lookup could not be read."} onRetry={()=>void go()}/>
     :rows===null?<Empty>{fr?"Scannez un code pour voir le stock correspondant.":"Scan a code to see matching stock."}</Empty>
-    :rows.length===0?<><Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Emplacement":"Bin",fr?"Disponible":"Available",""]}rows={[]}/><Empty>{fr?"Aucun stock pour ce code.":"No stock for this code."}</Empty></>
-    :<Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Emplacement":"Bin",fr?"Disponible":"Available",fr?"Péremption":"Expiry",""]}
+    :rows.length===0?<><Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Casier":"Bin",fr?"Disponible":"Available",""]}rows={[]}/><Empty>{fr?"Aucun stock pour ce code.":"No stock for this code."}</Empty></>
+    :<Table caption={fr?"Scanner":"Scan"} cols={[fr?"Article":"Item",fr?"Lot":"Batch",fr?"Casier":"Bin",fr?"Disponible":"Available",fr?"Péremption":"Expiry",""]}
      rows={rows.map((r,i)=>({key:str(r.itemId)+str(r.lot)+i,cells:[<span key="t"><b>{str(r.title)}</b><small className={css.sub}>{str(r.sku)}</small></span>,str(r.lot),str(r.bin),typeof r.available==="number"?r.available:"—",str(r.expiryDate)||"—",
       <Link key="o" className={cx("button-secondary",css.rowBtn)} href={"/workforce/stores/items/"+str(r.itemId)}>{fr?"Ouvrir":"Open"}</Link>]}))}/>}
      </section>
@@ -101,14 +101,14 @@ const HOME={
   cards:{manager:[],auditor:[],requester:[],storekeeper:["Stock value by category","Issued to departments"],procurement:["Budget used, %","Supplier on-time delivery"]},
   missing:"Not available yet: ",noList:"no list of this exists yet.",noFigure:"this figure is not given by any service yet.",noActivity:"no activity list exists yet.",noAlerts:"no stock alerts exist yet.",
   nothing:"Nothing waiting.",pick:"Pick",issue:"Issue",open:"Open",waitingTime:"Waiting",adjQ:(n:number)=>`${n} adjustment(s) waiting for approval.`,quarQ:(n:number)=>`${n} quarantined batch(es) held.`,coldQ:(n:number)=>`${n} cold-chain alarm(s) in the log.`,vitalOut:(t:string)=>`Vital item out of stock: ${t}`},
- fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Rechercher",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
+ fr:{welcome:"Bon retour,",takeNext:"Prendre la demande suivante",find:"Trouver",resume:"Reprendre",resumeNone:"Rien à reprendre : ouvrez d’abord un dossier.",
   storekeeper:"Magasinier",procurement:"Responsable des achats",manager:"Responsable des magasins",auditor:"Auditeur / approbateur",requester:"Demandeur",record:"Dossier",state:"État",when:"Quand",who:"Qui",what:"Objet",alerts:"Alertes",latest:"Activité récente",
-  kpis:{manager:[],auditor:[],requester:[],storekeeper:[["À préparer","demandes approuvées"],["À servir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmés ou bientôt","lots"]],
+  kpis:{manager:[],auditor:[],requester:[],storekeeper:[["À prélever","demandes approuvées"],["À sortir","préparées"],["Livraisons attendues","bons de commande"],["Stock bas","articles"],["Périmé ou bientôt périmé","lots"]],
    procurement:[["À acheter","bas et non commandés"],["Commandes ouvertes",""],["Factures à rapprocher",""],["Budget restant","toutes catégories"]]},
-  tabs:{manager:["File d’approbation","File des demandes","File d’inspection"],auditor:["File d’approbation","File des visas"],requester:["File des demandes","File des livraisons","File de réapprovisionnement"],storekeeper:["File des demandes","File de préparation","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
+  tabs:{manager:["File d’approbation","File des demandes","File d’inspection"],auditor:["File d’approbation","File des visas"],requester:["File des demandes","File des livraisons","File de réapprovisionnement"],storekeeper:["File des demandes","File de prélèvement","File de réception","File des retours","File des transferts","File des inventaires et destructions"],procurement:["File des achats","File des devis","File des commandes","File des livraisons","File des factures"]},
   cards:{manager:[],auditor:[],requester:[],storekeeper:["Valeur du stock par catégorie","Servi aux services"],procurement:["Budget utilisé, %","Livraisons des fournisseurs à temps"]},
   missing:"Pas encore disponible : ",noList:"aucune liste n’existe encore.",noFigure:"aucun service ne donne encore ce chiffre.",noActivity:"aucune liste d’activité n’existe encore.",noAlerts:"aucune alerte du magasin n’existe encore.",
-  nothing:"Rien en attente.",pick:"Préparer",issue:"Servir",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
+  nothing:"Rien en attente.",pick:"Prélever",issue:"Sortie",open:"Ouvrir",waitingTime:"Attente",adjQ:(n:number)=>`${n} ajustement(s) en attente d’approbation.`,quarQ:(n:number)=>`${n} lot(s) en quarantaine bloqués.`,coldQ:(n:number)=>`${n} alarme(s) de chaîne du froid dans le journal.`,vitalOut:(t:string)=>`Article vital en rupture : ${t}`},
 };
 const KPI_ICONS:Record<HomeRole,Icon[]>={manager:[],auditor:[],requester:[],storekeeper:[ShoppingBasket,FileOutput,Truck,Box,CalendarClock],procurement:[ShoppingCart,ReceiptText,ReceiptText,PiggyBank]};
 

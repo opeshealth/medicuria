@@ -73,7 +73,9 @@ export function Tabs<K extends string>({tabs,active,onChange,label}:{tabs:{key:K
 /** list(): search, chips with counts, sortable columns and pages, in the drawing's own table. A null `rows` has not been read. */
 export type Col<R>={head:string;cell:(r:R)=>ReactNode;sort?:(r:R)=>string|number};
 export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,label,urgent}:{rows:R[]|null;cols:Col<R>[];keyOf:(r:R)=>string;chips?:{key:string;text:string;off?:string}[];chipOf?:(r:R)=>string|string[];search:(r:R)=>string;per?:number;empty:string;open?:(r:R)=>void;label:string;urgent?:(r:R)=>boolean}){
- const {say}=useSay();
+ const {say}=useSay();const io=useContext(IoContext);
+ // The drawing says which way the list was sorted (a list outside the pharmacy frame has no message area and stays silent).
+ const sortBy=(k:number)=>{const next=sort===k+1?-(k+1):k+1;setSort(next);io?.toast(next>0?say("Sorted A to Z","Trié de A à Z"):say("Sorted Z to A","Trié de Z à A"));};
  const [q,setQ]=useState(""),[chip,setChip]=useState("All"),[sort,setSort]=useState(0),[page,setPage]=useState(0);
  const all=rows??[];
  let shown=all.filter(r=>!q||search(r).toLowerCase().includes(q.toLowerCase()));
@@ -84,10 +86,10 @@ export function List<R>({rows,cols,keyOf,chips,chipOf,search,per=8,empty,open,la
  const pages=Math.max(1,Math.ceil(shown.length/per)),at=Math.min(page,pages-1);
  const offId=useId();
  return <>
-  <div className={css.bar}><input className={css.q} type="search" aria-label={say("Search this list","Rechercher dans cette liste")} placeholder={say("Search this list...","Rechercher dans cette liste...")} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/>
+  <div className={css.bar}><input className={css.q} type="search" aria-label={say("Search this list","Chercher dans la liste")} placeholder={say("Search this list...","Chercher dans la liste...")} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/>
    {chipRow.map(c=><button key={c.key} type="button" className={cx(css.b,chip===c.key&&css.p)} aria-pressed={chip===c.key} disabled={Boolean(c.off)} aria-describedby={c.off?offId:undefined} onClick={()=>{setChip(c.key);setPage(0);}}>{c.text} ({c.off?"—":count(c.key)})</button>)}
    {chipRow.some(c=>c.off)&&<span id={offId} className={css.srOnly}>{chipRow.find(c=>c.off)?.off}</span>}</div>
-  <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>{setSort(v=>v===k+1?-(k+1):k+1);}}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
+  <table className={cx("list-rows",css.tbl)} aria-label={label}><thead><tr>{cols.map((c,k)=><th key={k} scope="col" aria-sort={Math.abs(sort)===k+1?(sort>0?"ascending":"descending"):undefined}>{c.sort?<button type="button" style={{fontWeight:700}} onClick={()=>sortBy(k)}>{c.head} <ArrowUpDown aria-hidden="true"/></button>:c.head}</th>)}</tr></thead>
    <tbody>{rows===null?<tr><td colSpan={cols.length} role="status">{say("Loading pharmacy records…","Chargement des dossiers de la pharmacie…")}</td></tr>
     :shown.length?shown.slice(at*per,at*per+per).map(r=><tr key={keyOf(r)} data-row={keyOf(r)} className={urgent?.(r)?css.rurg:undefined} tabIndex={open?0:undefined} onClick={open?e=>{if(!(e.target as HTMLElement).closest("button,a,input,select"))open(r);}:undefined} onKeyDown={open?e=>{if(e.key==="Enter"&&e.target===e.currentTarget)open(r);}:undefined}>{cols.map((c,j)=><td key={j} data-label={c.head||undefined}>{c.cell(r)}</td>)}</tr>)
     :<tr><td colSpan={cols.length}>{empty}</td></tr>}</tbody></table>

@@ -28,8 +28,8 @@ export const DEPT_TABS:RequestStatus[]=["DRAFT","HEAD_APPROVAL","SUBMITTED","APP
 export const OFFICE_STATUS:Record<Lang,Record<RequestStatus,string>>={
  en:{DRAFT:"Draft",HEAD_APPROVAL:"Head approval",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picked",ISSUED:"Issued",PART_ISSUED:"Issued",
   RECEIVED:"Received",REJECTED:"Rejected",CANCELLED:"Cancelled"},
- fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Envoyée",APPROVED:"Approuvée",PICKED:"Préparée",ISSUED:"Servie",PART_ISSUED:"Servie",
-  RECEIVED:"Reçue",REJECTED:"Refusée",CANCELLED:"Annulée"},
+ fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Transmis",APPROVED:"Approuvé",PICKED:"Prélevé",ISSUED:"Délivré",PART_ISSUED:"Délivré",
+  RECEIVED:"Reçu",REJECTED:"Rejeté",CANCELLED:"Annulé"},
 };
 export const OFFICE_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"warning",APPROVED:"good",PICKED:"neutral",ISSUED:"warning",
  PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"urgent"};
@@ -41,12 +41,12 @@ export type OfficeChip="ALL"|"URGENT"|"DRAFT"|"SUBMITTED"|"APPROVED"|"PICKED"|"I
 export const OFFICE_CHIPS:OfficeChip[]=["ALL","URGENT","DRAFT","SUBMITTED","APPROVED","PICKED","ISSUED","PART_RECEIVED","RECEIVED","REJECTED","BACK_ORDER"];
 export const OFFICE_CHIP_LABEL:Record<Lang,Record<OfficeChip,string>>={
  en:{ALL:"All",URGENT:"Urgent",DRAFT:"Draft",SUBMITTED:"Submitted",APPROVED:"Approved",PICKED:"Picked",ISSUED:"Issued",PART_RECEIVED:"Part received",RECEIVED:"Received",REJECTED:"Rejected",BACK_ORDER:"Back-order"},
- fr:{ALL:"Toutes",URGENT:"Urgentes",DRAFT:"Brouillon",SUBMITTED:"Envoyées",APPROVED:"Approuvées",PICKED:"Préparées",ISSUED:"Servies",PART_RECEIVED:"Reçues en partie",RECEIVED:"Reçues",REJECTED:"Refusées",BACK_ORDER:"Reliquat"},
+ fr:{ALL:"Tout",URGENT:"Urgent",DRAFT:"Brouillon",SUBMITTED:"Transmis",APPROVED:"Approuvé",PICKED:"Prélevé",ISSUED:"Délivré",PART_RECEIVED:"Reçu en partie",RECEIVED:"Reçu",REJECTED:"Rejeté",BACK_ORDER:"Reliquat"},
 };
 
 export const PRIORITY:Record<Lang,Record<Priority,string>>={
  en:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Emergency"},
- fr:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Urgence"},
+ fr:{ROUTINE:"Normal",URGENT:"Urgent",EMERGENCY:"Urgence"},
 };
 export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"neutral",URGENT:"warning",EMERGENCY:"urgent"};
 
@@ -207,8 +207,8 @@ export const TEXT={
   signs:["Requester","Storekeeper","Received by"],
  },
  fr:{
-  stockRequests:"Demandes de stock",deptSub:(unit:string)=>`${unit} · demandes envoyées au magasin`,allUnits:"Toutes mes unités",unit:"Service",
-  all:"Tout",search:"Chercher un numéro, article ou motif",searchList:"Rechercher dans cette liste",of:(a:number,b:number)=>`${a} sur ${b}`,
+  stockRequests:"Demandes de stock",deptSub:(unit:string)=>`${unit} · demandes envoyées au magasin`,allUnits:"Toutes mes unités",unit:"Département",
+  all:"Tout",search:"Chercher un numéro, article ou motif",searchList:"Chercher dans la liste",of:(a:number,b:number)=>`${a} sur ${b}`,
   request:"Demande",items:"Articles",itemsCount:(n:number)=>n===1?"1 article":`${n} articles`,moreItems:(n:number)=>`et ${n} de plus`,noItems:"Aucun article",neededBy:"Requis pour le",priority:"Priorité",status:"État",reason:"Motif",
   open:"Ouvrir",previous:"Précédent",next:"Suivant",page:(a:number,b:number)=>`Page ${a} sur ${b}`,loading:"Chargement…",reload:"Recharger",tryAgain:"Réessayer",
   notYet:"Pas encore disponible",notYetList:"Pas encore disponible : le service des demandes de stock n’est pas connecté.",
@@ -229,36 +229,36 @@ export const TEXT={
   issuedNotReceived:(n:number,unit:string)=>`${n} ${unit} délivrés, pas encore reçus`,receivedOf:(name:string)=>`Quantité reçue de ${name}`,
   shortReason:"Motif de la livraison incomplète",recordReceipt:"Enregistrer la réception",notYetBtn:"Pas encore",
   headTitle:"Décision du chef de service",headLead:"Approuvez pour l’envoyer au magasin, ou refusez-la avec un motif.",
-  headApprove:"Approuver",headReject:"Refuser",
+  headApprove:"Approuver",headReject:"Rejeter",
   facts:{neededBy:"Requis pour le",priority:"Priorité",reason:"Motif"},
   lineCols:["Article","Unité","Demandé","Approuvé","Délivré","Reçu"],timeline:"Historique",noHistory:"Rien d’enregistré pour l’instant.",
-  requestQueue:"File des demandes",requestQueueSub:"Les demandes approuvées sont préparées premier périmé, premier sorti, puis servies",
+  requestQueue:"File des demandes",requestQueueSub:"Les demandes approuvées sont prélevées au premier périmé, puis sorties",
   approvalQueue:"Demandes à approuver",approvalQueueSub:"Un demandeur ne peut jamais approuver sa propre demande",
-  queueCols:["Demande","Service","Pour le","Lignes","Statut",""],noQueue:"Aucune demande",
+  queueCols:["Demande","Département","Requis pour le","Lignes","État",""],noQueue:"Aucune demande",
   urgent:"Urgent",backOrder:"Reliquat",backOrderQty:(n:number)=>`Reliquat ${n}`,
-  rowApprove:"Approuver",rowPick:"Préparer",rowIssue:"Servir",rowBackOrder:"Reliquat",
-  approve:"Approuver",reject:"Refuser",pickFefo:"Préparer (premier périmé d’abord)",issueToDept:"Servir le service",undoPick:"Annuler la préparation",
-  createBackOrder:"Créer le reliquat",requisition:"Bon de demande",pickList:"Liste de préparation",issueNote:"Bon de sortie",
-  steps:["Envoyée","Approuvée","Préparée","Servie","Réception confirmée"],
-  officeLineCols:["Article","Demandé","Approuvé","Disponible","Lots préparés","Servi","Reçu"],linesTitle:"Lignes",recordTitle:"Dossier",
-  kv:{reason:"Motif",head:"Chef de service",approvedBy:"Approuvée par",approvalNote:"Note",issueNote:"Bon de sortie",issuedBy:"Servie par",carriedBy:"Transportée par",
-   receivedBy:"Reçue par",shortReason:"Livraison incomplète",backOrder:"Reliquat",rejection:"Motif du refus",cancelled:"Motif de l’annulation",
+  rowApprove:"Approuver",rowPick:"Prélever",rowIssue:"Sortie",rowBackOrder:"Reliquat",
+  approve:"Approuver",reject:"Rejeter",pickFefo:"Préparer (premier périmé d’abord)",issueToDept:"Servir le service",undoPick:"Annuler la préparation",
+  createBackOrder:"Créer le reliquat",requisition:"Bon de demande",pickList:"Liste de prélèvement",issueNote:"Bon de sortie",
+  steps:["Transmis","Approuvé","Prélevé","Délivré","Réception confirmée"],
+  officeLineCols:["Article","Demandé","Approuvé","Disponible","Lots préparés","Délivré","Reçu"],linesTitle:"Lignes",recordTitle:"Dossier",
+  kv:{reason:"Motif",head:"Chef de service",approvedBy:"Approuvée par",approvalNote:"Note",issueNote:"Bon de sortie",issuedBy:"Délivré par",carriedBy:"Transportée par",
+   receivedBy:"Reçu par",shortReason:"Livraison incomplète",backOrder:"Reliquat",rejection:"Motif du refus",cancelled:"Motif de l’annulation",
    notRequired:"Non exigé par le paramètre"},
   approveTitle:(no:string)=>`Approuver ${no}`,approveLead:"Modifiez une quantité pour approuver moins que demandé.",
   approveLine:(name:string,asked:number,avail:number|null)=>`${name} (demandé ${asked}${avail===null?"":`, magasin ${avail}`})`,
   lineNote:"Note pour cette ligne (facultatif)",approveNote:"Motif (facultatif, à donner si vous réduisez une quantité)",
   rejectTitle:(no:string)=>`Refuser ${no}`,rejectReason:"Motif (le service le verra)",
   pickTitle:(no:string)=>`Préparer ${no}`,pickLead:"Les lots sont choisis premier périmé, premier sorti. Le stock périmé, en quarantaine ou rappelé n’est jamais proposé. Une ligne incomplète devient un reliquat.",
-  pickCols:["Article","Lot","Emplacement","Péremption","Quantité"],noExpiry:"Sans péremption",nothingToPick:"Rien d’utilisable à préparer.",confirmPick:"Confirmer la préparation",
+  pickCols:["Article","Lot","Casier","Expire","Quantité"],noExpiry:"Sans péremption",nothingToPick:"Rien d’utilisable à préparer.",confirmPick:"Confirmer la préparation",
   backOrderLead:"Le reliquat reste sur ce dossier : préparez ce qui est encore dû, puis servez-le.",
-  issueTitle:(no:string)=>`Servir ${no}`,issueLead:"Le stock quitte le magasin maintenant. Le service confirme ensuite ce qui est arrivé.",carriedByField:"Transporté par",issueBtn:"Servir",
+  issueTitle:(no:string)=>`Servir ${no}`,issueLead:"Le stock quitte le magasin maintenant. Le service confirme ensuite ce qui est arrivé.",carriedByField:"Transporté par",issueBtn:"Sortie",
   undoTitle:"Annuler la préparation ? Les lots réservés retournent en rayon.",undoConfirm:"Annuler la préparation",close:"Fermer",
-  done:{saved:"Brouillon enregistré",sent:"Demande envoyée",cancelled:"Demande annulée",received:"Réception confirmée",approved:"Approuvée",rejected:"Refusée",picked:"Préparée",
-   undone:"Préparation annulée",issued:"Servie",head:"Décision enregistrée"},
-  printTitle:"Demande de stock",pickTitlePrint:"Liste de préparation",issueTitlePrint:"Bon de sortie",printBack:"Retour",printNow:"Imprimer",
-  printFacts:{no:"Numéro",unit:"Service",by:"Demandeur",date:"Date",needed:"Pour le",priority:"Priorité",status:"Statut",reason:"Motif",issueRef:"Bon de sortie",carried:"Transporté par"},
-  printCols:["Code","Article","Unité","Demandé","Servi","Reçu"],pickPrintCols:["Code","Article","Lot","Emplacement","Péremption","Quantité"],
-  signs:["Demandeur","Magasinier","Réceptionnaire"],
+  done:{saved:"Brouillon enregistré",sent:"Demande envoyée",cancelled:"Demande annulée",received:"Réception confirmée",approved:"Approuvé",rejected:"Rejeté",picked:"Prélevé",
+   undone:"Préparation annulée",issued:"Délivré",head:"Décision enregistrée"},
+  printTitle:"Demande de stock",pickTitlePrint:"Liste de prélèvement",issueTitlePrint:"Bon de sortie",printBack:"Retour",printNow:"Imprimer",
+  printFacts:{no:"Numéro",unit:"Service",by:"Demandé par",date:"Date",needed:"Requis pour le",priority:"Priorité",status:"Statut",reason:"Motif",issueRef:"Bon de sortie",carried:"Transporté par"},
+  printCols:["Code","Article","Unité","Demandé","Délivré","Reçu"],pickPrintCols:["Code","Article","Lot","Casier","Expire","Quantité"],
+  signs:["Demandeur","Magasinier","Reçu par"],
  },
 };
 /** The department's printed request, as drawn: every label in French and English on the same sheet, whatever the screen's language. */

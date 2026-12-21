@@ -58,7 +58,7 @@ public class InsuranceRegisterStore{
    ev,a.cell(),a.facility(),id,outward?"m20.register.outward_held":"m20.register."+action,encode(p));
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
-  "amount_minor,currency,version,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+  "amount_minor,currency,version,source_case::text AS source_case,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
   m.put("created_at",String.valueOf(r.get("created_at")));m.put("updated_at",String.valueOf(r.get("updated_at")));return m;
@@ -77,14 +77,66 @@ public class InsuranceRegisterStore{
  public List<Map<String,Object>> preauthorisations(Actor a,int limit){
   a.require("m20:read");int l=Math.max(1,Math.min(limit,100));
   return store.scoped(a,()->jdbc.queryForList("SELECT id::text AS id,patient_ref::text AS patient_ref,payer_id::text AS payer_id,status,amount_minor,currency,version,fields->>'f5' AS requested_to,"+
-   "fields->>'f1' AS payer_name FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen='preauth' ORDER BY updated_at DESC LIMIT ?",a.cell(),a.facility(),l)).stream().map(r->{
+   // The payer's limit is what the officer wrote on the tracking record of this request (newest first), never the hospital's own estimate.
+   "(SELECT t.amount_minor FROM "+S+"register_cases t WHERE t.cell_id=c.cell_id AND t.facility_id=c.facility_id AND t.source_case=c.id AND t.screen='tracking' AND t.amount_minor IS NOT NULL "+
+   " AND t.currency IS NOT DISTINCT FROM c.currency ORDER BY t.created_at DESC LIMIT 1) AS approved_limit,"+
+   "fields->>'f1' AS payer_name FROM "+S+"register_cases c WHERE cell_id=? AND facility_id=? AND screen='preauth' ORDER BY updated_at DESC LIMIT ?",a.cell(),a.facility(),l)).stream().map(r->{
     Map<String,Object> m=new LinkedHashMap<>();
     String st=String.valueOf(r.get("status"));
     m.put("id",r.get("id"));m.put("status",switch(st){case "NEW"->"DRAFT";case "SENT"->"SUBMITTED";case "OK"->"APPROVED";case "REJECTED"->"DENIED";default->st;});
     m.put("patient_ref",r.get("patient_ref"));m.put("payer_id",r.get("payer_id"));m.put("payer_name",r.get("payer_name"));m.put("estimate_minor",r.get("amount_minor"));
-    m.put("approved_minor","OK".equals(st)?r.get("amount_minor"):null);m.put("currency",r.get("currency"));m.put("requested_to",r.get("requested_to"));
+    m.put("approved_minor","OK".equals(st)?r.get("approved_limit"):null);m.put("currency",r.get("currency"));m.put("requested_to",r.get("requested_to"));
     m.put("version",r.get("version"));m.put("overdue",false);m.put("source","REGISTER");return m;
    }).toList();
+ }
+ private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
+ /** The authorisation request a typed number names (its first 8 characters, as the lists show it). Null unless exactly one matches. */
+ private Map<String,Object> request(Actor a,String typed){
+  var m=NUMBER.matcher(typed==null?"":typed);
+  if(!m.find())return null;
+  var l=jdbc.queryForList("SELECT id,patient_ref FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen='preauth' AND left(id::text,8)=? LIMIT 2",
+   a.cell(),a.facility(),m.group(1).toLowerCase(Locale.ROOT));
+  return l.size()==1?l.getFirst():null;
+ }
+ /** A key of its own for a record that a step makes on the next page, so a retry of the step never makes a second one. */
+ private static UUID derived(UUID key,String what){return UUID.nameUUIDFromBytes((key+"|"+what).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+ /**
+  * "Send to payer" opens the request on Authorisation tracking, joined to it. The answer is due after the hospital's payer_chase_days, the same
+  * wait after which the officer is reminded. The approved limit stays empty: only the payer's answer gives it.
+  */
+ private void track(Actor a,UUID key,UUID id,Map<String,Object> c){
+  UUID t=UUID.randomUUID(),k=derived(key,"tracking");String start=(String)def("tracking").get("start_status");
+  String due=jdbc.queryForObject("SELECT (current_date+?::int)::text",String.class,numberNow(a));
+  jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,created_by,command_id,last_actor,source_case) VALUES(?,?,?,'tracking',?,?::jsonb,?,?,?,?,?,?)",
+   t,a.cell(),a.facility(),start,encode(new TreeMap<>(Map.of("f0",id.toString().substring(0,8).toUpperCase(Locale.ROOT),"f1",due))),c.get("patient_ref"),c.get("payer_id"),a.id(),k,a.id(),id);
+  event(a,k,t,"tracking","created",start,1,false);
+ }
+ /**
+  * "Record covered" gives the cashier and the claim a cover to read, as the working screen does (InsuranceStore.createCoverage): same permission,
+  * active payer, one row per patient, payer and policy. Returns why there is none otherwise; the check itself is still recorded.
+  */
+ private String cover(Actor a,UUID key,Map<String,Object> c){
+  Map<String,Object> f=decode(String.valueOf(c.get("fields")));
+  if(!a.permissions().contains("m20:coverage"))return "NO_PERMISSION";
+  Object patient=c.get("patient_ref");if(patient==null)return "PATIENT_NOT_LINKED";
+  Object payer=c.get("payer_id");
+  if(payer==null){
+   var p=jdbc.queryForList("SELECT id FROM "+S+"payers WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND lower(name)=lower(?)",a.cell(),a.facility(),String.valueOf(f.get("f1")));
+   if(p.size()==1)payer=p.getFirst().get("id");
+  }
+  if(payer==null||jdbc.queryForList("SELECT 1 FROM "+S+"payers WHERE cell_id=? AND facility_id=? AND id=? AND status='ACTIVE' FOR UPDATE",a.cell(),a.facility(),payer).isEmpty())return "PAYER_NOT_ACTIVE";
+  String policy=String.valueOf(f.get("f2")),holder=String.valueOf(f.get("f3"));
+  java.time.LocalDate from,to;
+  try{from=java.time.LocalDate.parse(String.valueOf(f.get("f4")));to=java.time.LocalDate.parse(String.valueOf(f.get("f5")));}
+  catch(java.time.format.DateTimeParseException e){return "DATES_NOT_VALID";}
+  if(to.isBefore(from)||policy.length()>80||holder.length()>80)return "DATES_NOT_VALID";
+  if(!jdbc.queryForList("SELECT 1 FROM "+S+"coverages WHERE cell_id=? AND facility_id=? AND patient_ref=? AND payer_id=? AND policy_ref=? AND coverage_from=? AND coverage_to=? AND status='ACTIVE'",
+   a.cell(),a.facility(),patient,payer,policy,from,to).isEmpty())return "ALREADY_RECORDED";
+  UUID id=UUID.randomUUID();
+  jdbc.update("INSERT INTO "+S+"coverages(id,cell_id,facility_id,patient_ref,payer_id,policy_ref,member_ref,holder_ref,coverage_from,coverage_to,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+   id,a.cell(),a.facility(),patient,payer,policy,policy,holder,from,to,a.id());
+  event(a,derived(key,"coverage"),id,"coverage","created","ACTIVE",1,false);
+  return "CREATED";
  }
  public Reply create(Actor a,UUID key,CreateRequest r){
   if(r==null||r.fields()==null)throw new Problem("invalid_request");
@@ -108,9 +160,12 @@ public class InsuranceRegisterStore{
     var p=jdbc.queryForList("SELECT id FROM "+S+"payers WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND lower(name)=lower(?)",a.cell(),a.facility(),f.get("f1"));
     if(p.size()==1)payer=(UUID)p.getFirst().get("id");
    }
+   // "Follow a request" names the authorisation request by its number: join the two, so the limit written here is the request's.
+   var follows="tracking".equals(sc)?request(a,f.get("f0")):null;
+   UUID patient=r.patientRef()!=null||follows==null?r.patientRef():(UUID)follows.get("patient_ref");
    UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
-   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor) "+
-    "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),r.patientRef(),payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id());
+   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor,source_case) "+
+    "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),patient,payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id(),follows==null?null:follows.get("id"));
    event(a,key,id,sc,"created",start,1,false);
    return new Reply(201,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
@@ -140,6 +195,11 @@ public class InsuranceRegisterStore{
    jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
    event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
+   if("preauth".equals(sc)&&"a0".equals(r.step()))track(a,key,id,c);
+   if("eligibility".equals(sc)&&"a0".equals(r.step())){
+    var done=shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id));
+    done.put("coverage",cover(a,key,c));return new Reply(200,done);
+   }
    return new Reply(200,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
  }

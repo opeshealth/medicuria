@@ -139,6 +139,8 @@ public final class BloodRequestStore {
   var r=cur.getFirst();String from=(String)r.get("status");
   if(!patient.equals(r.get("patient_ref")))throw new WorkflowViolation("blood_request_patient_mismatch");
   if(to.equals(from))return;
+  // A request for several units is ISSUED from its first bag on; its further bags leave it there (V1292 checks how many are still due).
+  if("RESERVED".equals(to)&&"ISSUED".equals(from))return;
   if(!canMove(from,to))throw new WorkflowViolation("invalid_state_transition");
   long v=((Number)r.get("version")).longValue()+1;
   jdbc.update("UPDATE medicuria_operations.blood_requests SET status=?,version=? WHERE cell_id=? AND facility_id=? AND request_id=?",to,v,a.cell(),a.facility(),id);
@@ -149,6 +151,19 @@ public final class BloodRequestStore {
   String payload="{\"requestId\":\""+id+"\",\"module\":\"M15\",\"version\":"+v+",\"action\":\""+to+"\",\"urgency\":\""+r.get("urgency")+"\",\"unitId\":\""+unitId+"\"}";
   jdbc.update("INSERT INTO medicuria_operations.blood_request_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
    evt,a.cell(),a.facility(),"BLOOD_REQUEST_"+to,payload);
+ }
+
+ /**
+  * The number staff read on the request list is the first 8 characters of the request. Typed at reservation, it is turned into the full
+  * request when exactly one live request of this same patient starts with it; anything else is kept as written.
+  */
+ static String fullRef(JdbcTemplate jdbc,OperationWorkflow.Actor a,String written,UUID patient){
+  String w=written.toLowerCase(Locale.ROOT);
+  if(w.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))return w;
+  if(!w.matches("[0-9a-f]{8}"))return written;
+  var l=jdbc.queryForList("SELECT request_id::text FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? AND patient_ref=? AND left(request_id::text,8)=? "
+   +"AND status NOT IN('CLOSED','CANCELLED','REFUSED')",String.class,a.cell(),a.facility(),patient,w);
+  return l.size()==1?l.getFirst():written;
  }
 
  /** The blood bank (m15:read) sees every request of the facility; a requester without m15:read sees only their own. */

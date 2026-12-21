@@ -8,10 +8,19 @@
 import {useState,type ReactNode} from "react";
 import {Printer,X} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} from "../../print/Letterhead";
-import {docMeta,docTable,shelfLines,type DocData,type DocId} from "./prints-data";
+import {docMeta,docTable,shelfLines,type DocData,type DocId,type DocTable} from "./prints-data";
 import {css} from "./kit";
 import {printWithRelease} from "../../print/print-release";
+import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {useStaffNames} from "../../notes/use-staff-names";
 
+/** The shelf label's facts, each on its own line as drawn. */
+function ShelfFacts({lines}:{lines:string[]}){return <div style={{fontSize:16}}>{lines.map((l,i)=>i===0?<p key={i}><b>{l}</b></p>:<p key={i}>{l}</p>)}</div>;}
+/** The rows of a document as drawn: a warning when it is not final, the patient or the totals, the table or tables, the closing line. */
+function Content({table}:{table:DocTable}){
+ return <>{table.banner&&<div className={css.dup}>{table.banner}</div>}{table.lead&&<p><b>{table.lead}</b></p>}
+  <Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>;
+}
 const copies=new Map<string,number>();
 const sizeOf=(paper:string)=>paper==="A4"?"A4":paper==="A5"?"A5":paper==="80mm"?"r80":"label";
 
@@ -20,7 +29,11 @@ function Table({head,rows}:{head:string[];rows:string[][]}){
   <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>Néant · None</td></tr>}</tbody></table>;
 }
 
-export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
+export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en"|"fr";data:DocData;onClose:()=>void}){
+ useFacilityProfile();const staff=useStaffNames();
+ // Every paper: today at the hospital, moments on the hospital's clock, and staff by name (a short reference while the name cannot be read).
+ const data:DocData={...given,today:facilityToday()||given.today,clock:(v,part)=>{try{return showTime(String(v),part?{part}:{});}catch{return String(v);}},
+  staff:id=>staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase())?.displayName??""};
  const meta=docMeta(docId);
  const [docLang,setDocLang]=useState<"en"|"fr">(lang);
  const [view,setView]=useState<"paper"|"screen">("paper");
@@ -36,10 +49,8 @@ export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr"
   {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
   <p><b>{meta.fr.toUpperCase()}</b><br/>{meta.en}</p>
   <p>N° {num} · {data.today}</p>
-  {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><p style={{fontSize:16}}><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
-   :<><Table head={table.head} rows={table.rows}/>
-    {table.second&&<><Table head={table.second.head} rows={table.second.rows}/></>}
-    {table.note&&<p>{table.note}</p>}</>}
+  {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
+   :<Content table={table}/>}
  </>;
  return <div role="dialog" aria-modal="true" aria-label={meta.en} className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div className={`${css.box} ${css.wide}`}>
@@ -58,8 +69,8 @@ export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr"
     <h3>{docLang==="fr"?meta.fr:meta.en}</h3>
     <p>N° {num} · {data.today}</p>
     {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
-    {shelf?<><p style={{fontSize:20,fontWeight:800}}>{shelf.headline}</p><p><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
-     :<><Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>}
+    {shelf?<><p style={{fontSize:20,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
+     :<Content table={table}/>}
    </div>}
    <div className={`${css.preview} ${view==="screen"?css.paperOff:""}`}>
     {meta.paper==="100x75"||meta.paper==="80mm"
@@ -71,8 +82,8 @@ export function DocPreview({docId,lang,data,onClose}:{docId:DocId;lang:"en"|"fr"
         <PrintTitle title={docLang==="fr"?meta.fr:meta.en} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
         <p>N° {num} · {data.today}</p>
         {printed>0&&<div className={css.dup}>DUPLICATA · DUPLICATE #{printed}</div>}
-        {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><p style={{fontSize:16}}><b>{shelf.lines[0]}</b><br/>{shelf.lines.slice(1).join("\n")}</p></>
-         :<><Table head={table.head} rows={table.rows}/>{table.second&&<Table head={table.second.head} rows={table.second.rows}/>}{table.note&&<p>{table.note}</p>}</>}
+        {shelf?<><p style={{fontSize:22,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
+         :<Content table={table}/>}
         <PrintSigns paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
         <PrintFooter model={model} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
        </article>}

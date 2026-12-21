@@ -12,10 +12,29 @@ JAVA = ROOT / "services/pharmacy-core/src/main/java/org/medicuria/pharmacy"
 OUT = ROOT / "contracts/openapi/medicuria-m13-pharmacy-v1.json"
 BASE = "/api/v1/pharmacy"
 MAPPING = re.compile(r'@(Get|Post|Put)Mapping\("([^"]+)"\)\s*\n\s*public ResponseEntity<[^\n]*?> (\w+)\(([^\n]*)\)\{')
-BODY = re.compile(r"@RequestBody (?:\w+\.)?(\w+) b")
+BODY = re.compile(r"@RequestBody(?:\(required=false\))? (?:\w+\.)?(\w+) b")
 # Request fields a caller may leave out: an older feed relay does not send the prescriber's own status word.
 OPTIONAL = {"sourceStatus"}
+# The same, for one record only: an older screen sends no reason, and a count scope has only the parts that narrow it.
+OPTIONAL_IN = {("ReleaseReservation", "reason"), ("ReleaseQuarantine", "reason"), ("StartCount", "locationCode"), ("StartCount", "medicineClass")}
 NOTES = {
+    "releaseReservation": "Frees the reserved stock. reason (3 to 400 letters) is kept on the dispense and in the audit record; the drawn screen asks for it.",
+    "releaseQuarantine": ("Returns a batch to use; a different person from the one who quarantined it. reason (3 to 200 letters) is kept on the batch and in the "
+                          "audit record; the drawn screen asks for it."),
+    "retryStop": ("Sends the settled outcome of a stop to the prescribing service again when it did not confirm it. 409 invalid_transition unless the exception is a "
+                  "STOP_REQUESTED one already RESOLVED by two people. Answers stopConfirmationStatus PENDING or CONFIRMED."),
+    "lowStock": ("Medicines whose usable stock (active, not expired, not reserved) is at or below the reorder level of the approved reference: productCode, "
+                 "medicineClass, unit, available, reorderLevel. One line for each unit; a medicine without an approved level is not listed."),
+    "startCount": ("Scope: productCode, locationCode (one shelf), medicineClass (group of the approved reference), any mix, or all stock when all are empty. "
+                   "409 count_scope_too_large above 2000 lines; no_stock_to_count when nothing matches."),
+    "dispenseList": ("The dispenses of this facility, unfinished ones first, then the latest handed over, at most 500. Each carries orderedQuantity, partialReasonCode, "
+                     "batchNo, prescriptionNumber and, once handed over, handedOverAt, handedOverBy and recipientRef."),
+    "reportSummary": ("Figures of 1, 7 or 30 days ending today, and the same handed-over figures of the period before (previous). byClass groups by the medicine class of the "
+                      "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."),
+    "handover": ("409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER "
+                 "before the stock was reserved."),
+    "reserve": ("Reserves on the earliest-expiring eligible batch. A patient who needs counselling (setting DISPENSING/COUNSELLING_REQUIRED_FOR) is put on the "
+                "counselling list in the same transaction, once for an order, with topic NEW_MEDICINE or CONTROLLED_MEDICINE."),
     "openQuestions": ("Prescriptions with a question waiting for the prescriber: questionId, orderRef and askedAt only. "
                       "Permission pharmacy.read or pharmacy.question.reply."),
     "orderCare": ("The pharmacy side of one prescription: holds, substitutions, questions with answers, and stops with what was done. "
@@ -92,7 +111,9 @@ def build():
                 if prm["name"] == "kind":
                     prm["description"] = ("Governed configuration kind: PRODUCT_CONTROL, MOVEMENT_REASONS, RECIPIENT_CHECKS, PREPARATION_CHECKS, "
                                           "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, "
-                                          "PARTIAL_REASONS {\"codes\":[...]} and SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}; "
+                                          "PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, "
+                                          "COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, "
+                                          "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean} and PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}; "
                                           "defaults apply until a version is approved).")
         if method == "resolve":
             op["description"] = ("A different authorized worker confirms the local outcome. For a locally resolved stop, "
@@ -103,7 +124,8 @@ def build():
                     "status": {"const": "RESOLVED"}, "m08StopResolved": {"type": "boolean"},
                     "stopConfirmationStatus": {"enum": ["PENDING", "CONFIRMED"]}}}}}
         if method == "exceptionList":
-            op["description"] = "Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED."
+            op["description"] = ("Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED. Each row names its patient (patientRef, patientLabel) "
+                                 "and medicine; showing names is audited as a disclosure.")
         if method == "sweep":
             op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
                                  "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
@@ -114,6 +136,15 @@ def build():
                                                      "hold, question and review state, plus the queue flags")
             op["responses"]["200"]["content"] = {"application/json": {"schema": {"type": "array", "items": {
                 "type": "object", "additionalProperties": True, "properties": {
+                    "receivedAt": {"type": ["string", "null"], "format": "date-time", "description": "when the order first reached the pharmacy"},
+                    "updatedAt": {"type": "string", "format": "date-time", "description": "when the current version arrived"},
+                    "prescriptionNumber": {"type": ["string", "null"],
+                                           "description": "pharmacy number shared by the orders of one patient that arrived together (setting DISPENSING/PRESCRIPTION_GROUP_MINUTES); "
+                                                          "display only; null for an order received before numbers existed"},
+                    "prescriptionItems": {"type": "integer", "description": "how many medicines carry this prescription number"},
+                    "allergyChangedAt": {"type": ["string", "null"], "format": "date-time", "description": "newest allergy entry in force, when the clinical record could be read"},
+                    "allergyAfterOrder": {"type": "boolean",
+                                          "description": "an allergy was recorded after this version of the order arrived and no pharmacist reviewed it since (drawn reason on Medication Review)"},
                     "stopRequested": {"type": "boolean", "description": "the prescriber stopped this order or a release already given; it cannot be handed over"},
                     "orderStopId": {"type": ["string", "null"], "format": "uuid",
                                     "description": "stop to confirm with POST /stops/{id}/confirmation; null when the stop is a STOP_REQUESTED exception settled by two people"},
@@ -133,12 +164,13 @@ def build():
                                  "ran=false when it never ran; otherwise lastRunAt, ranBy, configured, opened and escalated.")
         body = BODY.search(params)
         if body:
-            type_prefix = re.search(r"@RequestBody (\w+)\.", params).group(1)
+            type_prefix = re.search(r"@RequestBody(?:\(required=false\))? (\w+)\.", params).group(1)
             fields = split_fields(known[(type_prefix, body.group(1))])
-            op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {
+            optional = {n for _, n in fields if n in OPTIONAL or (body.group(1), n) in OPTIONAL_IN}
+            op["requestBody"] = {"required": "@RequestBody(required=false)" not in params, "content": {"application/json": {"schema": {
                 "type": "object", "additionalProperties": False,
-                "required": [n for _, n in fields if n not in OPTIONAL],
-                "properties": {n: {"type": ["string", "null"]} if n in OPTIONAL else schema_type(t) for t, n in fields}}}}}
+                "required": [n for _, n in fields if n not in optional],
+                "properties": {n: {"type": ["string", "null"]} if n in optional else schema_type(t) for t, n in fields}}}}}
         paths.setdefault(BASE + path, {})[verb] = op
     return {"openapi": "3.1.0",
             "info": {"title": "Medicuria M13 pharmacy dispensing and medication inventory (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)", "version": "1.0.0"},

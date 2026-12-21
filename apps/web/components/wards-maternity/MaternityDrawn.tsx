@@ -20,7 +20,8 @@
 import {Baby,BedDouble,Check,ClipboardCheck,Download,HeartPulse,Printer} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {bff} from "../../lib/clinical-bff";
+import {bff,uuid} from "../../lib/clinical-bff";
+import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -84,7 +85,7 @@ const T={
 } as const;
 
 type WardRow={wardId:string;ward:string;name?:string;specialty?:string;wardNumber?:string;floor?:string;wing?:string;roundingHours?:number|null};
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;assignedAt:string|null;meta?:{evs?:string}|null};
 type MatWard={ward:WardRow;beds:BedRow[]};
 type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
 
@@ -119,6 +120,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [readings,setReadings]=useState<Reading[]>([]);
  const [matErr,setMatErr]=useState<string|null>(null);
  const [birthSel,setBirthSel]=useState<string|null>(null);
+ const [bedNote,setBedNote]=useState<string|null>(null);
  const [checks,setChecks]=useState<PostnatalCheck[]>([]);
  const [care,setCare]=useState<NewbornCare[]>([]);
  const [careBusy,setCareBusy]=useState<NewbornCareItem|null>(null);
@@ -206,10 +208,15 @@ const w=(s:string)=>w14(locale,s);
   const pad2=(x:number)=>String(x).padStart(2,"0");
   const localDate=(iso:string)=>{const d=new Date(iso);return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());};
   const localTime=(iso:string)=>{const d=new Date(iso);return pad2(d.getHours())+":"+pad2(d.getMinutes());};
+  /** The beds a woman in labour can be given on this page: in service, free and clean, or already held by a woman of the pregnancy list. */
+  const bedChoices=(matWards??[]).flatMap(m=>m.beds.filter(b=>b.status!=="OUT_OF_SERVICE"&&(b.assignmentId?preg.some(p=>p.patientId===b.patientId):(b.meta?.evs??"CLEAN")==="CLEAN"))
+   .map(b=>({key:b.bedId,wardId:m.ward.wardId,label:(((matWards??[]).length>1?(m.ward.ward+" "):"")+b.bed).slice(0,40),patientId:b.patientId})));
   const sel=(name:string,label:string,opts:[string,string][]):FieldSpec=>({name,label,type:"select",required:true,options:opts});
   const fieldsFor=(k:MaternityFormKey,base:FieldSpec[]):FieldSpec[]=>{
    if(k==="pregnancy")return base.map(f=>f.name==="record"?{...f,value:ancEpisode?who(ancEpisode.patient_ref):""}:f.name==="age"?{...f,required:false}:f);
-   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)])),...base];
+   if(k==="labstart")return [sel("pregnancyId",w("Woman"),preg.filter(p=>!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)).map(p=>[p.pregnancyId,matWho(p.patientId)])),
+    // A bed of the hospital's own maternity wards: the free ones, and the beds these women already hold. Typed only when no board can be read.
+    ...base.map(f=>f.name==="bed"&&bedChoices.length?{...f,type:"select" as const,options:bedChoices.map(b=>[b.key,b.label+(b.patientId?" · "+matWho(b.patientId):"")] as [string,string])}:f)];
    if(k==="birth"&&!labourSel)return [sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...base];
    if(k==="caesarean"&&!labourSel)return [sel("labourId",w("Woman"),activeLabours.map(x=>[x.labourId,matWho(x.patientId)+" · "+x.bed])),...base];
    if(k==="pncheck"&&!birthSel)return [sel("birthId",w("Mother"),births.map(b=>[b.birthId,matWho(b.motherPatientId)+" · "+showTime(b.bornAt)])),...base];
@@ -223,6 +230,23 @@ const w=(s:string)=>w14(locale,s);
    return base;
   };
   const n=(v:string)=>v===""?null:Number(v);
+  /** Puts the woman on the admissions list when she holds no bed yet: the request on her open visit, with the maternity ward asked, so that the
+   *  bed is really given and the bed board no longer shows it as free by mistake. Returns words when it could not be done; the labour is kept. */
+  const askBed=async(patient:string,choice:{wardId:string;label:string}|undefined):Promise<string|null>=>{
+   const lost=(en:string,fr:string)=>why("The labour is saved, but the bed is NOT taken on the bed board: "+en,"Le travail est enregistré, mais le lit n’est PAS pris sur le tableau des lits : "+fr);
+   const wl=await bff<{items?:{encounterId:string;stage:string}[]}>("beds","GET","encounter-worklist-patient/"+patient.toLowerCase());
+   if(!wl.ok)return lost("her visit could not be read. Tell the admissions desk.","sa visite n’a pas pu être lue. Prévenez les admissions.");
+   const open=(wl.data?.items??[]).filter(x=>x.stage==="ACTIVE"&&uuid.test(x.encounterId));
+   if(open.length!==1)return lost("she has no single open visit. Ask the reception to open one, then the admissions desk.","elle n’a pas une seule visite ouverte. Demandez à l’accueil d’en ouvrir une, puis aux admissions.");
+   const enc=open[0].encounterId.toLowerCase(),reason=why("In labour","En travail")+(choice?" · "+w("Bed")+" "+choice.label:"");
+   const place=await bff("beds","GET","placement/"+enc);if(place.ok)return ""; // she already holds another bed: nothing to ask, she is moved with a transfer
+   const s=await readEncounterSummary(patient,enc);
+   if(!("revision" in s))return lost("her visit could not be read. Tell the admissions desk.","sa visite n’a pas pu être lue. Prévenez les admissions.");
+   if(!s.adt?.admissionRequested){
+    const r=await postEncounterCommand(patient,enc,"adt-commands","encounter.request_admission",{reason},s.revision,intent);
+    if(!r.ok)return lost("the admission could not be requested. Tell the admissions desk.","l’admission n’a pas pu être demandée. Prévenez les admissions.");}
+   const d=await bff("beds","POST","admission-request/"+enc,{idempotencyKey:intent,body:{commandId:intent,patientId:patient.toLowerCase(),wardId:choice?.wardId??null,reason}});
+   return d.ok?null:lost("the ward asked could not be saved. Tell the admissions desk.","le service demandé n’a pas pu être enregistré. Prévenez les admissions.");};
   const submit=async(k:MaternityFormKey,v:Record<string,string>):Promise<string|null>=>{
    const post=(path:string,body:Record<string,unknown>)=>maternity<unknown>("POST",path,{body,commandId:intent});
    const need=why("Open a woman's record first.","Ouvrez d'abord le dossier d'une patiente.");
@@ -232,7 +256,17 @@ const w=(s:string)=>w14(locale,s);
     case "background":if(!ancPreg)return need;if(!v.hiv)return pick(locale,"Fill in: ","Renseignez : ")+w("HIV");
      r=await post("pregnancies/"+ancPreg.pregnancyId+"/background",{expectedVersion:ancPreg.backgroundVersion,hivStatus:v.hiv,risk:v.risk||null});break;
     case "visit":if(!ancPreg)return need;r=await post("pregnancies/"+ancPreg.pregnancyId+"/visits",{bloodPressure:v.bp,weightKg:n(v.weight),fundalHeightCm:n(v.fundal),fetalHeartRate:n(v.fhr),note:v.note||null,nextVisitOn:v.next});break;
-    case "labstart":r=await post("labours",{pregnancyId:v.pregnancyId,bed:v.bed,membranes:v.membranes});break;
+    case "labstart":{
+     const choice=bedChoices.find(b=>b.key===v.bed),woman=preg.find(p=>p.pregnancyId===v.pregnancyId)?.patientId;
+     if(choice?.patientId&&choice.patientId!==woman)return why("Another woman holds this bed. Choose another bed.","Une autre patiente occupe ce lit. Choisissez un autre lit.");
+     r=await post("labours",{pregnancyId:v.pregnancyId,bed:choice?.label??v.bed,membranes:v.membranes});
+     if(r.ok&&woman&&!choice?.patientId){
+      // The same form id again: saving once more replays the labour and only tries the bed request again.
+      const bad=await askBed(woman,choice);
+      setBedNote(bad===""?why("She already holds another bed. Request a transfer to move her to this one.","Elle occupe déjà un autre lit. Demandez un transfert pour la déplacer vers celui-ci."):bad??why("Admission requested: the admissions desk gives the bed.","Admission demandée : les admissions attribuent le lit."));
+      if(bad)return bad;
+     }else if(r.ok)setBedNote(null);
+     break;}
     case "reading":if(!labourSel)return need;r=await post("labours/"+labourSel+"/readings",{dilationCm:n(v.cm),fetalHeartRate:n(v.fhr),contractionsPer10Min:n(v.contr),bloodPressure:v.bp,note:v.note||null});break;
     case "birth":{const lab=labourSel??v.labourId;if(!lab)return need;
      r=await post("labours/"+lab+"/birth",{mode:v.how,outcome:v.outcome,babySex:v.sex,weightGrams:n(v.weight),apgar1:n(v.a1),apgar5:n(v.a5),bloodLossMl:n(v.loss),placentaComplete:v.placenta==="1",perineum:v.perineum||null});break;}
@@ -364,6 +398,7 @@ const w=(s:string)=>w14(locale,s);
      {key:"free",icon:BedDouble,label:t.free,value:freeTotal}]}/>
     <Card id="lab-list" title={w("Labour ward")}>
      {matError}
+     {bedNote&&<p className="fnote" role="status">{bedNote}</p>}
      <Table caption={w("Labour ward")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={activeLabours.map(x=>({key:x.labourId,cells:[
       <b key="w">{matWho(x.patientId)}</b>,showTime(x.startedAt),x.lastDilationCm==null?"—":x.lastDilationCm+" cm",x.lastFetalHeartRate==null?"—":String(x.lastFetalHeartRate),
       <span key="s" className={cx("pill",(x.lastAlert||x.theatreCalledAt)&&"warn")}>{x.lastAlert?why("Check now","À vérifier"):x.theatreCalledAt?w("Sent to theatre"):stateLabel(x.state,locale)}</span>,

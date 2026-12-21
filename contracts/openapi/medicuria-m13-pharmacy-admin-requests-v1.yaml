@@ -10,6 +10,7 @@ paths:
   /api/v1/pharmacy/admin-requests:
     get:
       operationId: listAdminRequests
+      description: Read with pharmacy.read (what the pharmacy asked) or pharmacy.admin_request.handle (the hospital administrator, who has no other pharmacy right).
       responses:
         '200':
           description: The latest 200 requests of this facility
@@ -43,7 +44,7 @@ paths:
   /api/v1/pharmacy/admin-requests/{requestId}/close:
     post:
       operationId: closeAdminRequest
-      description: The administrator (pharmacy.config.review) records what was done. Nobody closes their own request; a closed request is final.
+      description: The administrator (pharmacy.admin_request.handle, or pharmacy.config.review) records what was done. Nobody closes their own request; a closed request is final.
       parameters:
         - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}

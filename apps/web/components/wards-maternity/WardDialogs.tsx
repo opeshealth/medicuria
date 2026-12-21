@@ -25,6 +25,11 @@ type Spec={title:Bi;ok:Bi;icon:LucideIcon;button:Bi;fields:F[];why:Bi;primary?:b
 /** What the page knows about the patient or task the form is about. */
 export type WardCtx={patient?:string;taskId?:string};
 
+/** The note service keeps one line and refuses line breaks: what was written on several lines is joined, never cut. */
+const oneLine=(x:string|undefined)=>(x??"").trim().replace(/\s*[\r\n]+\s*/g," / ").replace(/\t/g," ");
+/** Sent when a ward handover was written, so that the open list reads itself again. */
+export const HANDOVER_CHANGED="ward-handover-changed";
+
 /** The patient's id from a typed patient ID or an exact legal name with one match (registry search); "denied" when the role may not search. */
 export async function findPatient(record:string):Promise<string|"denied"|null>{
  if(uuid.test(record))return record.toLowerCase();
@@ -46,9 +51,11 @@ export const WARD_DIALOGS={
   why:["no service stores ward handovers yet.","aucun service n’enregistre encore les transmissions."],
   // V515 handover note to the ward's nurses (POST nursing/handover-notes, nursing_handover:submit or nursing_handover_note:write on the server).
   save:async(v,commandId,l)=>{
-   const ward=WARDS.find(([k])=>k===v.ward);const text=((ward?tr(l,ward[1])+": ":"")+(v.text??"").trim()).slice(0,1000);
-   if(!(v.text??"").trim())return tr(l,["Write the handover first.","Écrivez d’abord la transmission."]);
+   const ward=WARDS.find(([k])=>k===v.ward);const text=(ward?tr(l,ward[1])+": ":"")+oneLine(v.text);
+   if(!oneLine(v.text))return tr(l,["Write the handover first.","Écrivez d’abord la transmission."]);
+   if(text.length>1000)return tr(l,["The handover is too long (1000 characters at most). Shorten it or write a second one.","La transmission est trop longue (1000 caractères au plus). Raccourcissez-la ou écrivez-en une seconde."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body:text});
+   if(r.ok&&typeof window!=="undefined")window.dispatchEvent(new Event(HANDOVER_CHANGED));
    return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not leave ward handovers.","Votre rôle ne peut pas laisser de transmissions."]):tr(l,["The handover was not saved; try again.","La transmission n’a pas été enregistrée ; réessayez."]);
   }},
  stock:{title:["New stock request","Nouvelle demande de stock"],ok:["Send","Envoyer"],icon:Plus,button:["New request","Nouvelle demande"],primary:true,
@@ -82,7 +89,8 @@ export const WARD_DIALOGS={
     return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
    }
    const who=(ctx?.patient??"").trim();
-   const body=(tr(l,["Action taken","Action menée"])+(who?" — "+who:"")+": "+done).slice(0,1000);
+   const body=(tr(l,["Action taken","Action menée"])+(who?" — "+who:"")+": "+oneLine(done));
+   if(body.length>1000)return tr(l,["Too long: 1000 characters at most.","Trop long : 1000 caractères au plus."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body});
    return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
   }},

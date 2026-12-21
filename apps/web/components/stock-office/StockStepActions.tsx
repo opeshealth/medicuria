@@ -49,8 +49,8 @@ function useReasonCodes(key:string,fr:boolean):[string,string][]{
 
 function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";
- const fields:FieldSpec[]=[{name:"unitCode",label:fr?"Service":"Unit",required:true},{name:"neededBy",label:fr?"Pour le":"Needed by",type:"date",required:true},
-  {name:"priority",label:fr?"Priorité":"Priority",type:"select",required:true,value:"ROUTINE",options:[["ROUTINE",fr?"Normale":"Routine"],["URGENT",fr?"Urgente":"Urgent"],["EMERGENCY",fr?"Urgence vitale":"Emergency"]]},
+ const fields:FieldSpec[]=[{name:"unitCode",label:fr?"Service":"Unit",required:true},{name:"neededBy",label:fr?"Requis pour le":"Needed by",type:"date",required:true},
+  {name:"priority",label:fr?"Priorité":"Priority",type:"select",required:true,value:"ROUTINE",options:[["ROUTINE",fr?"Normal":"Routine"],["URGENT",fr?"Urgent":"Urgent"],["EMERGENCY",fr?"Urgence":"Emergency"]]},
   {name:"reason",label:fr?"Motif":"Reason",type:"textarea",required:true,value:fr?"Remise à niveau du service":"Unit top-up to par"}];
  return <FormDialog lang={lang} title={fr?"Demander ce qui est sous le niveau":"Request what is below par"} fields={fields} ok={fr?"Demander":"Request"} close={fr?"Fermer":"Close"} onClose={onClose}
   onSubmit={async v=>{try{await call(OFFICE+"par-levels/request-below-par",{method:"POST",body:{unitCode:v.unitCode?.trim().toUpperCase(),neededBy:v.neededBy,priority:v.priority,reason:v.reason,submit:true,commandId:uuidV4()}});onClose();return null;}
@@ -89,7 +89,7 @@ function RecordReason({kind,lang,onClose}:{kind:"COUNT"|"WARD_CONSUMPTION";lang:
  const fields:FieldSpec[]=[kind==="COUNT"?{name:"subjectRef",label:fr?"Comptage (référence)":"Count (reference)",required:true}:{name:"subjectRef",label:fr?"Service":"Unit",required:true},
   ...(kind==="WARD_CONSUMPTION"?[{name:"month",label:fr?"Mois (AAAA-MM)":"Month (YYYY-MM)",required:true} as FieldSpec]:[]),
   {name:"reasonCode",label:fr?"Motif":"Reason",type:"select",required:true,options:opts},{name:"narrative",label:fr?"Commentaire":"Note",type:"textarea"}];
- return <FormDialog lang={lang} title={fr?"Enregistrer le motif":"Record reason"} fields={fields} ok={fr?"Enregistrer":"Save"} close={fr?"Fermer":"Close"} onClose={onClose}
+ return <FormDialog lang={lang} title={fr?"Noter le motif":"Record reason"} fields={fields} ok={fr?"Enregistrer":"Save"} close={fr?"Fermer":"Close"} onClose={onClose}
   onSubmit={async v=>{try{await call(OFFICE+"variance-reasons",{method:"POST",body:{kind,subjectRef:v.subjectRef?.trim(),month:v.month||null,reasonCode:v.reasonCode,narrative:v.narrative||null,commandId:uuidV4()}});onClose();return null;}
    catch(e){return say(code(e),fr);}}}/>;
 }

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.wardlist.WardObservationSettings;
 
 /**
  * M04 ward / bed / occupancy authority on PostgreSQL: the cross-case, atomic bed booking that the encounter aggregate delegates to an external
@@ -124,6 +125,30 @@ public final class BedOccupancyJdbc {
    }
   }
  }
+ /** A bed's current markers (V481): cleaning, isolation, cohort rule, acuity and expected discharge; revision 0 means none was ever set. */
+ private record Marks(long revision,String cleaning,String isolation,String cohort,String acuity,java.sql.Date expectedDischarge){}
+ private Marks marks(Connection c,UUID bed) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT revision,cleaning,isolation,cohort,acuity,expected_discharge FROM ward_bed_markers WHERE bed_id=? ORDER BY revision DESC LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,bed);
+   try(ResultSet r=s.executeQuery()){return r.next()?new Marks(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getDate(6)):new Marks(0,"CLEAN","NONE","ANY","STANDARD",null);}
+  }
+ }
+ /** Appends the next revision of the bed's markers. The bed row is already locked by the caller, so no other writer can take the same revision. */
+ private void mark(Connection c,TrustedAccessContext a,UUID bed,Marks old,String cleaning,String isolation,String acuity,java.sql.Date expectedDischarge,UUID command,Instant now) throws SQLException {
+  exec(c,"INSERT INTO ward_bed_markers (tenant_id,facility_id,bed_id,revision,cleaning,isolation,cohort,acuity,expected_discharge,changed_at,changed_by) VALUES (?,?,?,?,?,?,?,?,?::date,?,?)",
+   a.tenantId(),a.facilityId(),bed,old.revision()+1,cleaning,isolation,old.cohort(),acuity,expectedDischarge==null?null:expectedDischarge.toString(),now,a.actorId());
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'bed_markers',?,?,'bed.markers_changed',1,?,'{}'::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),bed,old.revision()+1,command);
+ }
+ /**
+  * The patient has left this bed (14-wards-maternity: "A freed bed shows as To clean"). It is marked to clean, and the marks that belonged to the
+  * patient (isolation, acuity, expected discharge) are taken off so that they do not wrongly follow the next one. The bed's own cohort rule stays.
+  */
+ private Marks freed(Connection c,TrustedAccessContext a,UUID bed,UUID command,Instant now) throws SQLException {
+  Marks old=marks(c,bed);
+  mark(c,a,bed,old,"DIRTY","NONE","STANDARD",null,command,now);
+  return old;
+ }
  private Placement place(Connection c,TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now,PlacementGuard.Kind kind) throws SQLException {
   Placement done=replay(c,command,bed,encounter,patient);if(done!=null)return done;
   Bed b=lockBed(c,bed);
@@ -132,6 +157,8 @@ public final class BedOccupancyJdbc {
   checkPatient(c,patient);
   guard.check(c,a,kind,b.wardId(),bed,encounter,patient);
   if(occupied(c,bed))throw new Refused("bed_occupied");
+  // Ward setting "A bed is cleaned before it is used again" (m04.wards.cleanBeforeReuse, on at installation).
+  if(!"CLEAN".equals(marks(c,bed).cleaning())&&WardObservationSettings.cleanBeforeReuse(c,a))throw new Refused("bed_not_clean");
   UUID id=UUID.randomUUID();
   exec(c,"INSERT INTO bed_assignments (tenant_id,facility_id,assignment_id,command_id,bed_id,encounter_id,patient_id,assigned_at,assigned_by) VALUES (?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),id,command,bed,encounter,patient,now,a.actorId());
@@ -154,7 +181,7 @@ public final class BedOccupancyJdbc {
   }
   Bed b=lockedBedAlready?null:lockBed(c,bed);
   if(exec(c,"UPDATE bed_assignments SET release_command_id=?,released_at=?,released_by=?,release_reason=? WHERE assignment_id=? AND released_at IS NULL",command,now,a.actorId(),reason,assignment)!=1)throw new Refused("already_released");
-  if(b!=null){bump(c,bed,b.revision(),b.status());outbox(c,a,bed,b.revision()+1,"bed.released",command);}
+  if(b!=null){bump(c,bed,b.revision(),b.status());outbox(c,a,bed,b.revision()+1,"bed.released",command);freed(c,a,bed,command,now);}
   return bed;
  }
  /** Package-private: used by the ADT outcome workflow, inside ITS transaction on the same scoped connection, to end the encounter's active stay (if any). */
@@ -205,7 +232,14 @@ public final class BedOccupancyJdbc {
    Bed from=lockBed(c,fromBed);
    if(exec(c,"UPDATE bed_assignments SET release_command_id=?,released_at=?,released_by=?,release_reason=? WHERE assignment_id=? AND released_at IS NULL",command,now,a.actorId(),reason,current)!=1)throw new Refused("already_released");
    bump(c,fromBed,from.revision(),from.status());outbox(c,a,fromBed,from.revision()+1,"bed.released",command);
-   return place(c,a,command,toBed,encounter,patient,now,PlacementGuard.Kind.TRANSFER);
+   Marks carried=freed(c,a,fromBed,command,now);
+   Placement placed=place(c,a,command,toBed,encounter,patient,now,PlacementGuard.Kind.TRANSFER);
+   // The precautions, acuity and expected discharge belong to the patient: they move to the new bed with the patient.
+   if(!"NONE".equals(carried.isolation())||!"STANDARD".equals(carried.acuity())||carried.expectedDischarge()!=null){
+    Marks to=marks(c,toBed);
+    mark(c,a,toBed,to,to.cleaning(),"NONE".equals(carried.isolation())?to.isolation():carried.isolation(),carried.acuity(),carried.expectedDischarge(),command,now);
+   }
+   return placed;
   });
  }
 
@@ -222,6 +256,12 @@ public final class BedOccupancyJdbc {
    outbox(c,a,bed,b.revision()+1,inService?"bed.in_service":"bed.out_of_service",UUID.randomUUID());
    return b.revision()+1;
   });
+ }
+
+ /** The approved ward setting "Hours between nursing rounds", or null when none is approved or it cannot be read (a board read never depends on it). */
+ Integer approvedRoundHours(TrustedAccessContext a){
+  need(a,"bed:read");
+  try{return tx(c->WardObservationSettings.approvedRoundHours(c,a));}catch(Refused r){return null;}
  }
 
  public Map<String,Object> placementOf(TrustedAccessContext a,UUID encounter){

@@ -119,8 +119,9 @@ Object.assign(STOCK_WIRES,{
  "issue-notes/regular":signForm(true,"n",true),
  "returns/newret":reg("RETURN","returns",{subject:"lot",need:["q","why"]}),
  "batches-and-expiry/balchk":reg("BALANCE_CHECK","batches-and-expiry",{witness:"ph",need:["q"]}),
- "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{need:["why"]}),
- "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{need:["why"]}),
+ /** 07-H16: both hold the batch of the open record (its lot code, always from the service): the service refuses either without it. */
+ "batches-and-expiry/quar":reg("QUARANTINE","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
+ "batches-and-expiry/recall":reg("BATCH_RECALL","batches-and-expiry",{rowKeys:["lot"],need:["why"]}),
  "batches-and-expiry/newsret":reg("SUPPLIER_RETURN","batches-and-expiry",{subject:"lot",need:["sup","q","why"]}),
  "supplier-returns/newsret":reg("SUPPLIER_RETURN","supplier-returns",{subject:"lot",need:["sup","q","why"]}),
  "supplier-returns/credit":reg("CREDIT_NOTE","supplier-returns",{need:["cn"]}),
@@ -155,8 +156,8 @@ const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,category
  email:t(v.email)||null,address:t(v.address)||null,taxNumber:t(v.niu)||null});
 /** Drawn document choice -> V021 document register kind. */
 const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Tax clearance":"TAX_CERTIFICATE","Product authorisation":"LICENCE","Quality certificate":"QUALITY_CERTIFICATE"};
-/** Drawn forms the generator lists as page forms but the drawing opens from one record (supplier, comparison): shown on the record. */
-export const RECORD_FORMS:ReadonlySet<string>=new Set(["suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
+/** Drawn forms the generator lists as page forms but the drawing opens from one record (batch, supplier, comparison): shown on the record. */
+export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
 Object.assign(STOCK_WIRES,{
  "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
  "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);

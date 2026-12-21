@@ -7003,11 +7003,11 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
       {
        "en": "Reorder",
-       "fr": "Réapprovisionnement",
+       "fr": "Réapprovisionner",
        "icon": "ShoppingCart",
        "href": "/workforce/procurement/reorder",
        "area": "M21"
@@ -7048,13 +7048,6 @@
        "area": "M21"
       },
       {
-       "en": "Supplier returns",
-       "fr": "Retours fournisseurs",
-       "icon": "PackageMinus",
-       "href": "/workforce/stores/supplier-returns",
-       "area": "M22"
-      },
-      {
        "en": "Suppliers",
        "fr": "Fournisseurs",
        "icon": "Store",
@@ -7066,13 +7059,6 @@
        "fr": "Catégories de fournisseurs",
        "icon": "Shapes",
        "href": "/workforce/procurement/supplier-categories",
-       "area": "M21"
-      },
-      {
-       "en": "Contracts",
-       "fr": "Contrats",
-       "icon": "FileBadge",
-       "href": "/workforce/procurement/contracts",
        "area": "M21"
       },
       {
@@ -7113,7 +7099,7 @@
     },
     {
      "en": "Reconciliation",
-     "fr": "Rapprochements",
+     "fr": "Rapprochement",
      "items": [
       {
        "en": "Three-way match",
@@ -7171,7 +7157,7 @@
       },
       {
        "en": "Picking queue",
-       "fr": "File de préparation",
+       "fr": "File de prélèvement",
        "icon": "ShoppingBasket",
        "href": "/workforce/stores/picking-queue",
        "area": "M22"
@@ -7185,7 +7171,7 @@
       },
       {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -7206,7 +7192,7 @@
       },
       {
        "en": "Loans and consignment",
-       "fr": "Prêts et dépôts",
+       "fr": "Prêts et consignation",
        "icon": "Replace",
        "href": "/workforce/stores/loans-and-consignment",
        "area": "M22"
@@ -7233,7 +7219,7 @@
       },
       {
        "en": "Stores and bins",
-       "fr": "Magasins et emplacements",
+       "fr": "Magasins et casiers",
        "icon": "Warehouse",
        "href": "/workforce/stores/stores-and-bins",
        "area": "M22"
@@ -7273,13 +7259,6 @@
        "area": "M21"
       },
       {
-       "en": "Supplier returns",
-       "fr": "Retours fournisseurs",
-       "icon": "PackageMinus",
-       "href": "/workforce/stores/supplier-returns",
-       "area": "M22"
-      },
-      {
        "en": "Donations",
        "fr": "Dons",
        "icon": "HeartHandshake",
@@ -7308,14 +7287,14 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
       },
       {
        "en": "Disposal",
-       "fr": "Destruction",
+       "fr": "Élimination",
        "icon": "Trash2",
        "href": "/workforce/stores/disposal",
        "area": "M22"
@@ -7329,7 +7308,7 @@
       },
       {
        "en": "Store inspections",
-       "fr": "Inspections du magasin",
+       "fr": "Inspections des magasins",
        "icon": "ClipboardCheck",
        "href": "/workforce/stores/store-inspections",
        "area": "M22"
@@ -7338,32 +7317,32 @@
     },
     {
      "en": "Reconciliation",
-     "fr": "Rapprochements",
+     "fr": "Rapprochement",
      "items": [
       {
        "en": "Count reconciliation",
-       "fr": "Rapprochement des inventaires",
+       "fr": "Rapprochement d’inventaire",
        "icon": "Diff",
        "href": "/workforce/stores/count-reconciliation",
        "area": "M22"
       },
       {
        "en": "Issued vs received",
-       "fr": "Servi et reçu",
+       "fr": "Sorti contre reçu",
        "icon": "ArrowRightLeft",
        "href": "/workforce/stores/issued-vs-received",
        "area": "M22"
       },
       {
        "en": "Controlled register",
-       "fr": "Registre des produits contrôlés",
+       "fr": "Registre des stupéfiants",
        "icon": "LockKeyhole",
        "href": "/workforce/stores/controlled-register",
        "area": "M22"
       },
       {
        "en": "Batch trace",
-       "fr": "Traçabilité des lots",
+       "fr": "Traçabilité de lot",
        "icon": "Route",
        "href": "/workforce/stores/batch-trace",
        "area": "M22"
@@ -13078,9 +13057,29 @@
    "help": false,
    "sections": [
     {
+     "en": null,
+     "fr": null,
+     "items": [
+      {
+       "en": "Scan",
+       "fr": "Scanner",
+       "icon": "ScanBarcode",
+       "href": "/workforce/stores/scan",
+       "area": "M22"
+      }
+     ]
+    },
+    {
      "en": "Requests",
      "fr": "Demandes",
      "items": [
+      {
+       "en": "Request queue",
+       "fr": "File des demandes",
+       "icon": "Inbox",
+       "href": "/workforce/stores/request-queue",
+       "area": "M22"
+      },
       {
        "en": "Approval queue",
        "fr": "File d’approbation",
@@ -13089,8 +13088,15 @@
        "area": "M22"
       },
       {
+       "en": "Issue notes",
+       "fr": "Bons de sortie",
+       "icon": "FileOutput",
+       "href": "/workforce/stores/issue-notes",
+       "area": "M22"
+      },
+      {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -13107,6 +13113,13 @@
        "fr": "Retours",
        "icon": "Undo2",
        "href": "/workforce/stores/returns",
+       "area": "M22"
+      },
+      {
+       "en": "Loans and consignment",
+       "fr": "Prêts et consignation",
+       "icon": "Replace",
+       "href": "/workforce/stores/loans-and-consignment",
        "area": "M22"
       }
      ]
@@ -13131,7 +13144,7 @@
       },
       {
        "en": "Stores and bins",
-       "fr": "Magasins et emplacements",
+       "fr": "Magasins et casiers",
        "icon": "Warehouse",
        "href": "/workforce/stores/stores-and-bins",
        "area": "M22"
@@ -13154,11 +13167,11 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
       {
        "en": "Reorder",
-       "fr": "Réapprovisionnement",
+       "fr": "Réapprovisionner",
        "icon": "ShoppingCart",
        "href": "/workforce/procurement/reorder",
        "area": "M21"
@@ -13183,6 +13196,20 @@
        "icon": "Truck",
        "href": "/workforce/stores/receiving-queue",
        "area": "M22"
+      },
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
+      {
+       "en": "Supplier categories",
+       "fr": "Catégories de fournisseurs",
+       "icon": "Shapes",
+       "href": "/workforce/procurement/supplier-categories",
+       "area": "M21"
       }
      ]
     },
@@ -13206,14 +13233,14 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
       },
       {
        "en": "Disposal",
-       "fr": "Destruction",
+       "fr": "Élimination",
        "icon": "Trash2",
        "href": "/workforce/stores/disposal",
        "area": "M22"
@@ -13223,6 +13250,89 @@
        "fr": "Grand livre du stock",
        "icon": "BookOpen",
        "href": "/workforce/stores/stock-ledger",
+       "area": "M22"
+      },
+      {
+       "en": "Period close",
+       "fr": "Clôture de période",
+       "icon": "Lock",
+       "href": "/workforce/stores/period-close",
+       "area": "M22"
+      },
+      {
+       "en": "Quality complaints",
+       "fr": "Réclamations qualité",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/stores/quality-complaints",
+       "area": "M22"
+      },
+      {
+       "en": "Store inspections",
+       "fr": "Inspections des magasins",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/stores/store-inspections",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "items": [
+      {
+       "en": "Count reconciliation",
+       "fr": "Rapprochement d’inventaire",
+       "icon": "Diff",
+       "href": "/workforce/stores/count-reconciliation",
+       "area": "M22"
+      },
+      {
+       "en": "Issued vs received",
+       "fr": "Sorti contre reçu",
+       "icon": "ArrowRightLeft",
+       "href": "/workforce/stores/issued-vs-received",
+       "area": "M22"
+      },
+      {
+       "en": "Three-way match",
+       "fr": "Rapprochement à trois",
+       "icon": "GitCompare",
+       "href": "/workforce/procurement/three-way-match",
+       "area": "M21"
+      },
+      {
+       "en": "Ward consumption",
+       "fr": "Consommation des unités",
+       "icon": "Activity",
+       "href": "/workforce/stores/ward-consumption",
+       "area": "M22"
+      },
+      {
+       "en": "Controlled register",
+       "fr": "Registre des stupéfiants",
+       "icon": "LockKeyhole",
+       "href": "/workforce/stores/controlled-register",
+       "area": "M22"
+      },
+      {
+       "en": "Supplier statements",
+       "fr": "Relevés fournisseurs",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/procurement/supplier-statements",
+       "area": "M21"
+      },
+      {
+       "en": "Stock and accounts",
+       "fr": "Stock et comptabilité",
+       "icon": "Calculator",
+       "href": "/workforce/stores/stock-and-accounts",
+       "area": "M22"
+      },
+      {
+       "en": "Batch trace",
+       "fr": "Traçabilité de lot",
+       "icon": "Route",
+       "href": "/workforce/stores/batch-trace",
        "area": "M22"
       }
      ]
@@ -13240,7 +13350,7 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/stores/settings",
        "area": "M22"
@@ -13301,7 +13411,7 @@
      "items": [
       {
        "en": "Ward par levels",
-       "fr": "Niveaux des unités",
+       "fr": "Niveaux des services",
        "icon": "Layers",
        "href": "/workforce/stores/ward-par-levels",
        "area": "M22"
@@ -13315,7 +13425,7 @@
       },
       {
        "en": "Recall and quarantine",
-       "fr": "Rappels et quarantaine",
+       "fr": "Rappel et quarantaine",
        "icon": "OctagonAlert",
        "href": "/workforce/stores/recall-and-quarantine",
        "area": "M22"
@@ -13361,8 +13471,8 @@
      "fr": "Contrôle",
      "items": [
       {
-       "en": "Approvals",
-       "fr": "Approbations",
+       "en": "Approval queue",
+       "fr": "File d’approbation",
        "icon": "SquareCheck",
        "href": "/workforce/stores/approval-queue",
        "area": "M22"
@@ -13382,10 +13492,107 @@
        "area": "M22"
       },
       {
+       "en": "Period close",
+       "fr": "Clôture de période",
+       "icon": "Lock",
+       "href": "/workforce/stores/period-close",
+       "area": "M22"
+      },
+      {
        "en": "Audit trail",
        "fr": "Piste d’audit",
        "icon": "History",
        "href": "/workforce/stores/audit-trail",
+       "area": "M22"
+      },
+      {
+       "en": "Loans and consignment",
+       "fr": "Prêts et consignation",
+       "icon": "Replace",
+       "href": "/workforce/stores/loans-and-consignment",
+       "area": "M22"
+      },
+      {
+       "en": "Quality complaints",
+       "fr": "Réclamations qualité",
+       "icon": "MessageSquareWarning",
+       "href": "/workforce/stores/quality-complaints",
+       "area": "M22"
+      },
+      {
+       "en": "Store inspections",
+       "fr": "Inspections des magasins",
+       "icon": "ClipboardCheck",
+       "href": "/workforce/stores/store-inspections",
+       "area": "M22"
+      },
+      {
+       "en": "Issue notes",
+       "fr": "Bons de sortie",
+       "icon": "FileOutput",
+       "href": "/workforce/stores/issue-notes",
+       "area": "M22"
+      }
+     ]
+    },
+    {
+     "en": "Reconciliation",
+     "fr": "Rapprochement",
+     "items": [
+      {
+       "en": "Count reconciliation",
+       "fr": "Rapprochement d’inventaire",
+       "icon": "Diff",
+       "href": "/workforce/stores/count-reconciliation",
+       "area": "M22"
+      },
+      {
+       "en": "Issued vs received",
+       "fr": "Sorti contre reçu",
+       "icon": "ArrowRightLeft",
+       "href": "/workforce/stores/issued-vs-received",
+       "area": "M22"
+      },
+      {
+       "en": "Three-way match",
+       "fr": "Rapprochement à trois",
+       "icon": "GitCompare",
+       "href": "/workforce/procurement/three-way-match",
+       "area": "M21"
+      },
+      {
+       "en": "Ward consumption",
+       "fr": "Consommation des unités",
+       "icon": "Activity",
+       "href": "/workforce/stores/ward-consumption",
+       "area": "M22"
+      },
+      {
+       "en": "Controlled register",
+       "fr": "Registre des stupéfiants",
+       "icon": "LockKeyhole",
+       "href": "/workforce/stores/controlled-register",
+       "area": "M22"
+      },
+      {
+       "en": "Supplier statements",
+       "fr": "Relevés fournisseurs",
+       "icon": "FileSpreadsheet",
+       "href": "/workforce/procurement/supplier-statements",
+       "area": "M21"
+      },
+      {
+       "en": "Stock and accounts",
+       "fr": "Stock et comptabilité",
+       "icon": "Calculator",
+       "href": "/workforce/stores/stock-and-accounts",
+       "area": "M22"
+      },
+      {
+       "en": "Batch trace",
+       "fr": "Traçabilité de lot",
+       "icon": "Route",
+       "href": "/workforce/stores/batch-trace",
        "area": "M22"
       }
      ]
@@ -13412,8 +13619,15 @@
     },
     {
      "en": "Buying",
-     "fr": "Achats",
+     "fr": "Achat",
      "items": [
+      {
+       "en": "Suppliers",
+       "fr": "Fournisseurs",
+       "icon": "Store",
+       "href": "/workforce/procurement/suppliers",
+       "area": "M21"
+      },
       {
        "en": "Purchase orders",
        "fr": "Bons de commande",

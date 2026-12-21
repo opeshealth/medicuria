@@ -13,7 +13,7 @@ import {bff} from "../../lib/clinical-bff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityDay} from "../../lib/facility-format";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {maternity,type Labour} from "../../lib/maternity/client";
+import {maternity,type Birth,type Labour} from "../../lib/maternity/client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {StateMessage} from "../dashboards/kit";
@@ -77,20 +77,31 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
   return()=>{live=false;};
  },[]);
  const requestWho=usePatientIdentities(role==="clerk"&&Array.isArray(requests)?requests.map(x=>x.patientId):[]);
- /* Midwife: the women in labour, from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
+ /* Mothers to check now (blood loss at the limit, or placenta not complete) among today's births, for everyone who may read maternity. */
+ const [mothers,setMothers]=useState<Birth[]>([]);
+ useEffect(()=>{
+  if(role==="clerk")return;
+  let live=true;
+  void maternity<{items:Birth[]}>("GET","births").then(r=>{if(live)setMothers(r.ok&&Array.isArray(r.data?.items)?r.data.items.filter(b=>b.motherAlert):[]);});
+  return()=>{live=false;};
+ },[role]);
+ /* Women in labour (the midwife's list, and the danger signs under "Needs attention" for the nurse, the manager and the doctor), from the maternity service (V524/V900). A refusal or failure keeps the drawn place with one honest line. */
  const [labours,setLabours]=useState<Labour[]|"off"|null>(null);
  useEffect(()=>{
-  if(role!=="midwife")return;
+  if(role==="clerk")return;
   let live=true;
   void maternity<{items:Labour[]}>("GET","labours",{query:{state:"ACTIVE"}}).then(r=>{if(live)setLabours(r.ok&&Array.isArray(r.data?.items)?r.data.items:"off");});
   return()=>{live=false;};
  },[role]);
- const labourWho=usePatientIdentities(Array.isArray(labours)?labours.map(x=>x.patientId):[]);
+ const labourWho=usePatientIdentities([...(Array.isArray(labours)?labours.map(x=>x.patientId):[]),...mothers.map(b=>b.motherPatientId)]);
  const alertWho=usePatientIdentities(Array.isArray(alerts)?alerts.map(a=>a.patientId):[]);
  const occupied=useMemo(()=>beds.filter(b=>b.patientId&&b.assignmentId),[beds]);
  const identities=usePatientIdentities(occupied.map(b=>b.patientId as string));
  const who=(id:string|null)=>id?patientLabel(identities[id],l):"—";
  const now=Date.now();
+ const today=facilityDay(now,profile.timeZone);
+ const mothersToday=mothers.filter(b=>facilityDay(b.bornAt,profile.timeZone)===today);
+ const labourDanger=Array.isArray(labours)?labours.filter(x=>x.lastAlert||x.theatreCalledAt):[];
  const overdue=occupied.filter(b=>b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now);
  const freeBeds=wards.reduce((n,x)=>n+x.free,0);
  const roleLine=pick(l,roleWord[role][0],roleWord[role][1]);
@@ -142,7 +153,12 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    <Grid2>
     <Card id="wh-beds" title={w("Beds used by ward")}>{wards.length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Beds used by ward")} data={wards.map(x=>[x.ward,x.occupied] as [string,number])}/>}</Card>
     <Card id="wh-attn" title={w("Needs attention")}>
-     {overdue.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
+     {/* danger signs of maternity first: the drawing tells the doctor and the midwife at once */}
+     {labourDanger.map(x=><DueRow key={x.labourId} title={patientLabel(labourWho[x.patientId],l)} sub={(x.theatreCalledAt?pick(l,"Emergency caesarean requested","Césarienne demandée")+(x.theatreIndication?" · "+x.theatreIndication:""):pick(l,"Labour reading out of range","Mesure du travail hors limites"))+" · "+w("Bed")+" "+x.bed}
+      action={<Link className="button-secondary b" href={WARD_ROUTES.maternity+"?view=labour"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>}/>)}
+     {mothersToday.map(b=><DueRow key={b.birthId} title={patientLabel(labourWho[b.motherPatientId],l)} sub={pick(l,"Check the mother now","Voir la mère maintenant")+(b.bloodLossMl==null?"":" · "+b.bloodLossMl+" mL")}
+      action={<Link className="button-secondary b" href={WARD_ROUTES.maternity+"?view=births"}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>}/>)}
+     {overdue.length===0&&labourDanger.length===0&&mothersToday.length===0&&!(Array.isArray(alerts)&&alerts.length>0)?<Empty>{w("Nothing urgent.")}</Empty>:overdue.map(b=><DueRow key={b.bedId} title={who(b.patientId)} sub={b.bed+" · "+pick(l,"Round overdue","Tournée en retard")}/>)}
      {Array.isArray(alerts)&&alerts.slice(0,8).map(a=><DueRow key={a.alertId} title={patientLabel(alertWho[a.patientId],l)} sub={pick(l,"Vital-sign alert","Alerte de constantes")+(a.reason?" · "+a.reason:"")}/>)}
      {alerts==="off"&&<NotConnected lang={l} why={pick(l,"Vital-sign alerts could not be read for your role; only overdue rounds are shown.","Les alertes de constantes n'ont pas pu être lues pour votre rôle ; seules les tournées en retard sont affichées.")}/>}
     </Card>

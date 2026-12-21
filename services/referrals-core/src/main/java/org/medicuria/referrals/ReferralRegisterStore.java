@@ -58,7 +58,7 @@ public class ReferralRegisterStore{
    ev,a.cell(),a.facility(),id,outward?"m16.register.outward_held":"m16.register."+action,encode(p));
  }
  private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,payer_id::text AS payer_id,"+
-  "amount_minor,currency,version,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
+  "amount_minor,currency,version,source_case::text AS source_case,source_referral::text AS source_referral,created_by::text AS created_by,last_actor::text AS last_actor,created_at,updated_at";
  private Map<String,Object> shape(Map<String,Object> r){
   Map<String,Object> m=new LinkedHashMap<>(r);m.put("fields",decode((String)r.get("fields")));m.put("source","REGISTER");
   m.put("created_at",String.valueOf(r.get("created_at")));m.put("updated_at",String.valueOf(r.get("updated_at")));return m;
@@ -72,6 +72,42 @@ public class ReferralRegisterStore{
   a.require("m16:read");
   return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
    "register_steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id));
+ }
+ private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
+ private static String number(String typed){var m=NUMBER.matcher(typed==null?"":typed);return m.find()?m.group(1).toLowerCase(Locale.ROOT):null;}
+ private static String shortId(UUID id){return id.toString().substring(0,8).toUpperCase(Locale.ROOT);}
+ /** A key of its own for a record that a step makes on the next page, so a retry of the step never makes a second one. */
+ private static UUID derived(UUID key,String what){return UUID.nameUUIDFromBytes((key+"|"+what).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+ /** A record that a step makes on the next person's page, joined to the one it follows; its audit and outbox rows are in the same transaction. */
+ private void follow(Actor a,UUID key,String screen,Map<String,String> f,Object patient,UUID source){
+  UUID id=UUID.randomUUID(),k=derived(key,screen);String start=(String)def(screen).get("start_status");
+  jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
+   id,a.cell(),a.facility(),screen,start,encode(f),patient,a.id(),k,a.id(),source);
+  event(a,k,id,screen,"created",start,1,false);
+ }
+ /**
+  * A referral form that was sent appears on the Referral worklist and waits on Acceptance for the other hospital's answer. Only what the form
+  * says is copied: the urgency is written only when the disclosure basis is Emergency; the receiving person and place come with the answer.
+  */
+ private void sent(Actor a,UUID key,UUID id,Map<String,Object> c){
+  Map<String,Object> f=decode(String.valueOf(c.get("fields")));
+  String to=String.valueOf(f.getOrDefault("f1",""));
+  Map<String,String> w=new TreeMap<>();
+  w.put("f0",String.valueOf(f.getOrDefault("f0","")));w.put("f1","Outgoing");w.put("f2",to);
+  if("Emergency".equals(f.get("f5")))w.put("f3","Emergency");
+  follow(a,key,"rworklist",w,c.get("patient_ref"),id);
+  follow(a,key,"raccept",new TreeMap<>(Map.of("f0",(shortId(id)+" "+to).strip())),c.get("patient_ref"),id);
+ }
+ /** A departure handover asks the transport desk for a vehicle (setting handover_requests_transport). Only what the form says is handed over. */
+ private void requestTransport(Actor a,UUID id,Map<String,String> f,UUID patient){
+  if(!yesNoNow(a,TRANSPORT_KEY,transportSeed))return;
+  Map<String,String> t=new TreeMap<>();
+  t.put("f1","This hospital / Cet h\u00f4pital");t.put("f2",f.get("f4"));
+  String needs="Transport: "+f.get("f1")+"\nRisks / Risques: "+f.get("f2")+(f.get("f3")==null?"":"\nResults awaited / R\u00e9sultats attendus: "+f.get("f3"));
+  t.put("f3",needs.length()>2000?needs.substring(0,2000):needs);
+  t.put("f4","As soon as possible / D\u00e8s que possible");t.put("f5","Referrals / R\u00e9f\u00e9rences "+shortId(id));
+  Map<String,Object> p=new LinkedHashMap<>();p.put("screen","trequest");p.put("fields",t);p.put("patientRef",patient==null?null:patient.toString());
+  jdbc.update("INSERT INTO "+S+"register_handoffs(id,cell_id,facility_id,case_id,target,payload) VALUES(?,?,?,?,'TRANSPORT_REQUEST',?::jsonb)",UUID.randomUUID(),a.cell(),a.facility(),id,encode(p));
  }
  public Reply create(Actor a,UUID key,CreateRequest r){
   if(r==null||r.fields()==null)throw new Problem("invalid_request");
@@ -92,9 +128,21 @@ public class ReferralRegisterStore{
    if(amountField!=null&&f.containsKey(amountField)&&r.amountMinor()==null)throw new Problem("invalid_amount");
    UUID payer=null;
    UUID id=UUID.randomUUID();String start=(String)d.get("start_status");
-   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor) "+
-    "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),r.patientRef(),payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id());
+   // Acceptance and Follow-up name a referral by its number: join the record to it, and take the patient from it. Exactly one match, or none.
+   UUID sourceCase=null,sourceReferral=null,patient=r.patientRef();
+   String no=Set.of("raccept","rfollow").contains(sc)?number(f.get("f0")):null;
+   if(no!=null){
+    var form=jdbc.queryForList("SELECT id,patient_ref FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND screen='rprep' AND left(id::text,8)=? LIMIT 2",a.cell(),a.facility(),no);
+    if(form.size()==1){sourceCase=(UUID)form.getFirst().get("id");if(patient==null)patient=(UUID)form.getFirst().get("patient_ref");}
+    // Referrals another hospital sent here are readable through the received_read policy (V100) once they were sent.
+    var in="raccept".equals(sc)?jdbc.queryForList("SELECT id,patient_ref FROM "+S+"referrals WHERE cell_id=? AND recipient_facility=? AND facility_id<>? AND status='SENT' AND left(id::text,8)=? LIMIT 2",
+     a.cell(),a.facility(),a.facility(),no):List.<Map<String,Object>>of();
+    if(sourceCase==null&&in.size()==1){sourceReferral=(UUID)in.getFirst().get("id");if(patient==null)patient=(UUID)in.getFirst().get("patient_ref");}
+   }
+   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,amount_minor,currency,created_by,command_id,last_actor,source_case,source_referral) "+
+    "VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),sc,start,encode(f),patient,payer,r.amountMinor(),r.amountMinor()==null?null:r.currency(),a.id(),key,a.id(),sourceCase,sourceReferral);
    event(a,key,id,sc,"created",start,1,false);
+   if("rhandover".equals(sc))requestTransport(a,id,f,patient);
    return new Reply(201,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
  }
@@ -123,6 +171,13 @@ public class ReferralRegisterStore{
    jdbc.update("INSERT INTO "+S+"register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version) "+
     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.id(),creator,previous,second,single,note,v);
    event(a,key,id,sc,r.step(),to,v,Boolean.TRUE.equals(tr.get("outward")));
+   if("rprep".equals(sc)&&"SENT".equals(to))sent(a,key,id,c);
+   // The answer about a referral received from another hospital goes back to it, in the same transaction.
+   if("raccept".equals(sc)&&c.get("source_referral")!=null){
+    Map<String,Object> f=decode(String.valueOf(c.get("fields")));
+    store.answerReceived(a,key,(UUID)c.get("source_referral"),"OK".equals(to),"OK".equals(to)
+     ?"Receiving person / Receveur: "+f.getOrDefault("f1","")+"\nBed or slot / Place: "+f.getOrDefault("f2",""):note);
+   }
    return new Reply(200,shape(jdbc.queryForMap("SELECT "+COLS+" FROM "+S+"register_cases WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id)));
   });
  }
@@ -142,6 +197,10 @@ public class ReferralRegisterStore{
  /** "Print letter on each row" of the doctor's referral lists (V563). The drawing prints the letter from the open referral, so the default is off. */
  static final String LETTER_KEY="referral_letter_on_each_row";
  @Value("${medicuria.referrals.letter-on-each-row:false}") boolean letterSeed=false;
+ /** V564: a departure handover asks the transport desk for a vehicle. On by default; the transport desk can cancel a request that is not needed. */
+ static final String TRANSPORT_KEY="handover_requests_transport";
+ @Value("${medicuria.referrals.handover-requests-transport:true}") boolean transportSeed=true;
+ private static final Set<String> YES_NO_KEYS=Set.of("register_single_person_allowed",LETTER_KEY,TRANSPORT_KEY);
  /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
  private boolean singlePersonNow(Actor a){return yesNoNow(a,"register_single_person_allowed",singlePersonAllowed);}
  /** A yes/no setting in force: the newest approved change, else the seed given. */
@@ -155,7 +214,7 @@ public class ReferralRegisterStore{
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
+   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed)),Map.of("key",TRANSPORT_KEY,"value",yesNoNow(a,TRANSPORT_KEY,transportSeed))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
@@ -163,7 +222,7 @@ public class ReferralRegisterStore{
  }
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
   boolean num=p!=null&&NUMBER_KEY.equals(p.key());
-  if(p==null||(p.key()!=null&&!num&&!LETTER_KEY.equals(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(p==null||(p.key()!=null&&!num&&!YES_NO_KEYS.contains(p.key())))throw new Problem("invalid_request");
   if(num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
@@ -171,7 +230,7 @@ public class ReferralRegisterStore{
    a.require("m16:evidence_configure");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),num?NUMBER_KEY:LETTER_KEY.equals(p.key())?LETTER_KEY:"register_single_person_allowed",num?null:p.value(),num?p.number():null,why,a.id(),key);
+    id,a.cell(),a.facility(),num?NUMBER_KEY:p.key()==null?"register_single_person_allowed":p.key(),num?null:p.value(),num?p.number():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });

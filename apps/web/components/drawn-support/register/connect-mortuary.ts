@@ -47,7 +47,7 @@ const regRow=(r:Rec,st:string,v:Record<string,string>):RegRow=>({id:str(r.record
 const caseRow=(c:Rec,st:string,v:Record<string,string>):RegRow=>({id:short(c.caseId),key:str(c.caseId),st,version:Number(c.version)||undefined,raw:c,
  patientRef:str(c.decedentRef)||undefined,at:str(c.receivedAt)||null,v,log:[]});
 
-async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=100",rows=>rows.map(r=>regRow(r,"",{})));}
+async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"registers?kind="+kind+"&limit=200",rows=>rows.map(r=>regRow(r,"",{})));}
 /** The drawn rows of one register first, then the evidence-based cases (read-only). A register that cannot be read hides nothing else. */
 async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>RegRow|null)|null):Promise<ReadResult>{
  const reg=await registers(kind);
@@ -93,11 +93,12 @@ const detail=async(row:RegRow)=>{
  * that the drawn "Death certificate number" names: its first 8 characters or the full id. An external certificate number (not a clinical
  * reference) is kept as written with no link (null). A clinical-looking reference that the register does not hold is refused ("none").
  */
-async function deathConfirmation(written:string):Promise<string|null|"none">{
+async function deathConfirmation(written:string):Promise<string|null|"none"|"unread">{
  const w=written.trim().toLowerCase();
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/.test(w))return null;
  const r=await bff<{items?:Rec[]}>("beds","GET","death-confirmations");
- if(!r.ok)return null;
+ // The list could not be read: the release is not saved without its link, and the person is told so.
+ if(!r.ok)return "unread";
  const hit=(r.data.items??[]).filter(x=>str(x.confirmationId).toLowerCase().startsWith(w));
  return hit.length===1?str(hit[0].confirmationId):"none";
 }
@@ -169,6 +170,7 @@ export const MORTUARY:Connectors={
   create:async(i:Input)=>{
    const dc=await deathConfirmation(str(i.f4));
    if(dc==="none")return {ok:false,error:"death_confirmation_not_found",status:422};
+   if(dc==="unread")return {ok:false,error:"death_confirmation_unavailable",status:503};
    return send("registers",{kind:"RELEASE",deathConfirmationRef:dc,fields:{name:str(i.f0).trim(),claimant:str(i.f1).trim(),relationship:str(i.f2).trim(),claimantDocument:str(i.f3).trim(),
    deathCertificateNumber:str(i.f4).trim(),policeClearance:str(i.f5).trim(),feesReceipt:str(i.f6).trim()}});
   },

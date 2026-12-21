@@ -19,7 +19,9 @@ import org.medicuria.pharmacy.Domain.*;
  */
 @Service
 public class MedicineReferenceService {
- public record ProposeReference(List<String> brandNames,String strength,String usualAdultDose,String caution,String reorderLevel,String source){}
+ public record ProposeReference(List<String> brandNames,String strength,String usualAdultDose,String caution,String reorderLevel,String source,String medicineClass){
+  public ProposeReference(List<String> brandNames,String strength,String usualAdultDose,String caution,String reorderLevel,String source){this(brandNames,strength,usualAdultDose,caution,reorderLevel,source,null);}
+ }
  public record ProposeRelation(String kind,String otherCode,String severity,String action,String advice,String source){}
  public record Decide(boolean approve,String note){}
  public record Retire(String reason){}
@@ -41,7 +43,7 @@ public class MedicineReferenceService {
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("productCode",code);
-   List<Map<String,Object>> refs=db.rows("SELECT reference_id,array_to_string(brand_names,E'\\n') AS brand_names,strength,usual_adult_dose,caution,reorder_level,source,status,proposed_by,proposed_at,decided_by,decided_at FROM "+S+
+   List<Map<String,Object>> refs=db.rows("SELECT reference_id,array_to_string(brand_names,E'\\n') AS brand_names,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,status,proposed_by,proposed_at,decided_by,decided_at FROM "+S+
     "medicine_reference WHERE product_code=? AND status IN ('ACTIVE','PROPOSED') ORDER BY status",code);
    for(Map<String,Object> r:refs){
     String names=(String)r.remove("brandNames");
@@ -66,11 +68,19 @@ public class MedicineReferenceService {
   });
  }
 
+ /** The approved reference of every medicine in one read (drawn Drug Information list: usual dose, caution, group), and the approved advice of each pair. */
+ public Map<String,Object> active(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->m(
+   "references",db.rows("SELECT product_code,strength,usual_adult_dose,caution,reorder_level,medicine_class FROM "+S+"medicine_reference WHERE status='ACTIVE' ORDER BY product_code"),
+   "interactions",db.rows("SELECT product_code,other_code,severity,action,advice FROM "+S+"medicine_relations WHERE status='ACTIVE' AND kind='INTERACTION' ORDER BY product_code,other_code")));
+ }
+
  /** Everything waiting for a second person, for the reviewer's list. */
  public Map<String,Object> pending(Actor a){
   a.require(Perm.READ);
   return db.scoped(a,()->m(
-   "references",db.rows("SELECT reference_id,product_code,strength,usual_adult_dose,caution,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200"),
+   "references",db.rows("SELECT reference_id,product_code,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,proposed_by,proposed_at FROM "+S+"medicine_reference WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200"),
    "relations",db.rows("SELECT relation_id,kind,product_code,other_code,severity,action,advice,source,proposed_by,proposed_at FROM "+S+"medicine_relations WHERE status='PROPOSED' ORDER BY proposed_at LIMIT 200")));
  }
 
@@ -83,13 +93,14 @@ public class MedicineReferenceService {
   if(brands.size()>20||brands.stream().anyMatch(x->x.length()>120||x.contains("\n")))throw new Violation("invalid_text");
   BigDecimal reorder=b.reorderLevel()==null||b.reorderLevel().isBlank()?null:Domain.qty(b.reorderLevel());
   String strength=opt(b.strength(),120),dose=opt(b.usualAdultDose(),400),caution=opt(b.caution(),600);
-  if(strength==null&&dose==null&&caution==null&&reorder==null&&brands.isEmpty())throw new Violation("malformed_request");
+  String group=b.medicineClass()==null||b.medicineClass().isBlank()?null:Domain.text(b.medicineClass().strip(),2,80,"invalid_text");
+  if(strength==null&&dose==null&&caution==null&&reorder==null&&group==null&&brands.isEmpty())throw new Violation("malformed_request");
   return db.command(a,key,"medicine_reference.propose",List.of(code,b),()->{
    if(db.jdbc.queryForObject("SELECT count(*) FROM "+S+"medicine_reference WHERE product_code=? AND status='PROPOSED'",Long.class,code)>0)throw new Violation("proposal_already_waiting");
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO "+S+"medicine_reference(reference_id,cell_id,facility_id,product_code,brand_names,strength,usual_adult_dose,caution,reorder_level,source,status,proposed_by) "+
-    "VALUES (?,?,?,?,CASE WHEN ?='' THEN '{}'::text[] ELSE regexp_split_to_array(?,E'\\n') END,?,?,?,?,?,'PROPOSED',?)",
-    id,a.cell(),a.facility(),code,String.join("\n",brands),String.join("\n",brands),strength,dose,caution,reorder,source,a.id());
+   db.jdbc.update("INSERT INTO "+S+"medicine_reference(reference_id,cell_id,facility_id,product_code,brand_names,strength,usual_adult_dose,caution,reorder_level,medicine_class,source,status,proposed_by) "+
+    "VALUES (?,?,?,?,CASE WHEN ?='' THEN '{}'::text[] ELSE regexp_split_to_array(?,E'\\n') END,?,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),code,String.join("\n",brands),String.join("\n",brands),strength,dose,caution,reorder,group,source,a.id());
    db.audit(a,key,"MEDICINE_REFERENCE",id,"PROPOSED",null,"PROPOSED",m("productCode",code));
    return new Reply(201,m("referenceId",id,"status","PROPOSED"));
   });

@@ -25,10 +25,10 @@ const KINDS:Kind[]=["ALL","REQUEST","REQUISITION","ADJUSTMENT","COUNT","DISPOSAL
 const PER_PAGE=8;
 const WORDS={
  en:{title:"Approval queue",sub:"Everything waiting for your decision. Never your own records",kinds:{ALL:"All",REQUEST:"Request",REQUISITION:"Purchase requisition",ADJUSTMENT:"Adjustment",COUNT:"Stock count",DISPOSAL:"Disposal"},
-  cols:["Record","What","Asked by","Value",""],what:(dept:string,n:number)=>`${dept} · ${n} ${n===1?"line":"lines"}`,review:"Review",nothing:"Nothing waiting for you",
+  cols:["Record","What","Asked by","Value",""],what:(dept:string,n:number)=>`${dept} · ${n} ${n===1?"line":"lines"}`,review:"Review",nothing:"Nothing waits for you",
   missing:"Not available yet: approvals of purchase requisitions are not listed by this queue yet.",unread:"These records could not be read. This does not mean there are none.",
   adj:(dir:string,q:number)=>`${dir==="INCREASE"?"+":"−"}${q}`,count:(v:number)=>`variance ${v>0?"+":""}${v}`,open:"Open"},
- fr:{title:"File des approbations",sub:"Tout ce qui attend votre décision. Jamais vos propres dossiers",kinds:{ALL:"Tout",REQUEST:"Demande",REQUISITION:"Demande d’achat",ADJUSTMENT:"Ajustement",COUNT:"Inventaire",DISPOSAL:"Destruction"},
+ fr:{title:"File d’approbation",sub:"Tout ce qui attend votre décision. Jamais vos propres dossiers",kinds:{ALL:"Tout",REQUEST:"Demande",REQUISITION:"Demande d’achat",ADJUSTMENT:"Ajustement",COUNT:"Inventaire",DISPOSAL:"Élimination"},
   cols:["Dossier","Objet","Demandé par","Valeur",""],what:(dept:string,n:number)=>`${dept} · ${n} ${n===1?"ligne":"lignes"}`,review:"Examiner",nothing:"Rien n’attend votre décision",
   missing:"Pas encore disponible : les approbations des demandes d’achat ne sont pas encore listées ici.",unread:"Ces dossiers n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.",
   adj:(dir:string,q:number)=>`${dir==="INCREASE"?"+":"−"}${q}`,count:(v:number)=>`écart ${v>0?"+":""}${v}`,open:"Ouvrir"},

@@ -79,6 +79,14 @@ public final class MaternityJdbc {
   NursingDb.outbox(c,a,aggregate,id,revision,"nursing_maternity."+event,command,authRef,extra);
  }
 
+ /**
+  * Tells the doctor on duty, in the caller's transaction: the same report a nurse's call makes (V1165, kinds of V1181), which the relay hands to
+  * M37 and the doctor's Notifications page shows. source is the call, the reading or the birth. The words stay in the report, not in the message.
+  */
+ private void tellDoctor(Connection c,TrustedAccessContext a,String kind,UUID patient,UUID source,String note,UUID command,Instant now) throws SQLException {
+  NurseDoctorReportJdbc.raise(c,a,authRef,command,new NurseDoctorReportJdbc.New(kind,patient,null,source,null,null,null,null,note,a.actorId(),now),now);
+ }
+
  // ---------------------------------------------------------------- settings
  record Settings(long version,int fhrLow,int fhrHigh,int maxContractions){}
  static Settings settings(Connection c,TrustedAccessContext a) throws SQLException {
@@ -241,7 +249,11 @@ public final class MaternityJdbc {
      a.tenantId(),a.facilityId(),id,command,labour,now,d,h,k,p[0],p[1],n,alert,st.version(),a.actorId())){s.executeUpdate();}
    event(c,a,"maternity_reading",id,1,"reading_recorded",command,"\"labourId\":"+NursingJson.quote(labour.toString())+",\"alert\":"+alert);
    // The doctor is notified through the outbox when a reading crosses the hospital's warning limits.
-   if(alert)event(c,a,"maternity_reading",id,1,"alert_raised",command,"\"labourId\":"+NursingJson.quote(labour.toString()));
+   if(alert){
+    event(c,a,"maternity_reading",id,1,"alert_raised",command,"\"labourId\":"+NursingJson.quote(labour.toString()));
+    // Figures only, so the same words serve in English and French.
+    tellDoctor(c,a,"LABOUR_ALERT",UUID.fromString((String)l.get("patientId")),id,h+"/min ("+st.fhrLow()+"-"+st.fhrHigh()+") · "+k+"/10 min (max "+st.maxContractions()+") · "+p[0]+"/"+p[1]+" mmHg · "+d.toPlainString()+" cm",command,now);
+   }
    return new Result(one(c,READING+"WHERE reading_id=?",id),false);
   });
  }
@@ -289,7 +301,10 @@ public final class MaternityJdbc {
    boolean motherAlert=MaternityRules.motherAlert(loss,in.placentaComplete(),bs.bloodLossAlertMl());
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_birth_alerts (tenant_id,facility_id,birth_id,settings_version,blood_loss_alert_ml,mother_alert,recorded_by) VALUES (?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,bs.version(),bs.bloodLossAlertMl(),motherAlert,a.actorId())){s.executeUpdate();}
-   if(motherAlert)event(c,a,"maternity_birth",id,2,"mother_alert_raised",command,"\"bloodLossMl\":"+loss);
+   if(motherAlert){
+    event(c,a,"maternity_birth",id,2,"mother_alert_raised",command,"\"bloodLossMl\":"+loss);
+    tellDoctor(c,a,"MOTHER_ALERT",mother,id,loss+" mL (max "+bs.bloodLossAlertMl()+" mL) · "+(in.placentaComplete()?"Placenta complete / Placenta complet":"Placenta NOT complete / Placenta INCOMPLET"),command,now);
+   }
    return new Result(one(c,BIRTH+"WHERE b.birth_id=?",id),false);
   });
  }
@@ -343,9 +358,27 @@ public final class MaternityJdbc {
    try(PreparedStatement s=ps(c,"INSERT INTO maternity_caesarean_calls (tenant_id,facility_id,call_id,command_id,labour_id,indication,called_by,called_at) VALUES (?,?,?,?,?,?,?,?)",
      a.tenantId(),a.facilityId(),id,command,labour,why,a.actorId(),now)){s.executeUpdate();}
    event(c,a,"maternity_caesarean",id,1,"caesarean_called",command,"\"labourId\":"+NursingJson.quote(labour.toString()));
+   tellDoctor(c,a,"CAESAREAN_CALLED",UUID.fromString((String)l.get("patientId")),id,why,command,now);
    return new Result(one(c,LABOUR+"WHERE l.labour_id=?",labour),false);
   });
  }
+ /**
+  * The calls for a caesarean whose birth is not recorded yet, oldest first: what theatre has to prepare (the drawn "Sent to theatre"). One row per
+  * labour, its latest call. Maternity readers, and theatre staff through a narrow right of their own that shows no other maternity record.
+  * truncated says when there are more than 200.
+  */
+ public Map<String,Object> caesareanCalls(TrustedAccessContext a){
+  if(!a.capabilities().contains(CALLS_READ))read(a);
+  return NursingDb.tx(connections.forActor(a),c->{
+   var items=rows(c,"SELECT * FROM (SELECT DISTINCT ON (l.labour_id) y.call_id AS \"callId\",l.labour_id AS \"labourId\",l.patient_id AS \"patientId\",l.bed,y.indication,y.called_by AS \"calledBy\",y.called_at AS \"calledAt\" "
+     +"FROM maternity_caesarean_calls y JOIN maternity_labours l ON l.tenant_id=y.tenant_id AND l.facility_id=y.facility_id AND l.labour_id=y.labour_id "
+     +"WHERE l.state='ACTIVE' ORDER BY l.labour_id,y.called_at DESC) q ORDER BY q.\"calledAt\" LIMIT 201");
+   boolean more=items.size()>200;
+   Map<String,Object> m=new LinkedHashMap<>();m.put("items",more?items.subList(0,200):items);m.put("truncated",more);return m;
+  });
+ }
+ /** Theatre's right to read the calls for a caesarean, and nothing else of maternity. */
+ public static final String CALLS_READ="maternity:caesarean_calls_read";
  private static final String CHECK="SELECT check_id AS \"checkId\",birth_id AS \"birthId\",mother,baby,checked_by AS \"checkedBy\",checked_at AS \"checkedAt\" FROM maternity_postnatal_checks ";
  public Map<String,Object> postnatalChecks(TrustedAccessContext a,UUID birth){
   read(a);return NursingDb.tx(connections.forActor(a),c->{one(c,BIRTH+"WHERE b.birth_id=?",birth);return Map.of("items",rows(c,CHECK+"WHERE birth_id=? ORDER BY checked_at DESC LIMIT 200",birth));});

@@ -56,8 +56,9 @@ export function upstreamRoute(route:string){
  m=route.match(new RegExp("^action/("+uuid+")$"));
  return m?base+"/units/"+m[1]+"/actions":null;
 }
-const ALLOWED_GET=new Set(["limit","state","status","patientRef"]);
+const ALLOWED_GET=new Set(["limit","offset","state","status","patientRef","open","unitRef","awaitingIntake"]);
 const REQUEST_STATUS=["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED","CLOSED","CANCELLED","REFUSED"];
+const DONOR_STATUS=["REGISTERED","ELIGIBLE","COLLECTED","DEFERRED"];
 export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  const keys=[...search.keys()];
@@ -75,8 +76,23 @@ export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
  }
  if(search.has("status")){
   const v=search.get("status")!;
-  if(!REQUEST_STATUS.includes(v))return null;
+  if(!REQUEST_STATUS.includes(v)&&!DONOR_STATUS.includes(v))return null;
   out.set("status",v);
+ }
+ // The unit list is read page by page, without finished units (open), or for one bag number; the donor list for bags not yet received.
+ if(search.has("offset")){
+  const v=search.get("offset")!;
+  if(!/^\d{1,7}$/.test(v))return null;
+  out.set("offset",v);
+ }
+ for(const k of ["open","awaitingIntake"])if(search.has(k)){
+  if(search.get(k)!=="true")return null;
+  out.set(k,"true");
+ }
+ if(search.has("unitRef")){
+  const v=search.get("unitRef")!;
+  if(!/^[A-Za-z0-9_.:/-]{1,160}$/.test(v))return null;
+  out.set("unitRef",v);
  }
  if(search.has("patientRef")){
   const v=search.get("patientRef")!;

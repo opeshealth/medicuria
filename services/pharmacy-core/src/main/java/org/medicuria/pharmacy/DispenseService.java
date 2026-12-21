@@ -35,6 +35,8 @@ public class DispenseService {
  public record SaveNote(String note){}
  public record ReviewDecision(String decision,String note,UUID dispenseId){}
  public record Prepare(List<String> checks){}
+ /** The drawn "Release reserved stock" asks why. Optional in the contract, so an older caller still works; the screen requires it. */
+ public record ReleaseReservation(String reason){}
  public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){}
  public record StopEvent(UUID sourceEventId,UUID dispenseId){}
 
@@ -43,13 +45,53 @@ public class DispenseService {
  static final Set<String> DEFAULT_PARTIAL_REASONS=Set.of("LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED");
  /** Governed configuration kind DISPENSING (V562), maker-checker like every pharmacy setting. Key PARTIAL_REASON_REQUIRED, body {"required":true|false};
   *  key PARTIAL_REASONS, body {"codes":[...]}. Until the hospital approves a version, the defaults apply: a reason is required, from {@link #DEFAULT_PARTIAL_REASONS}. */
- public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS",SECOND_CHECK_SCOPE="SECOND_CHECK_SCOPE";
+ public static final String DISPENSING_KIND="DISPENSING",PARTIAL_REASON_REQUIRED="PARTIAL_REASON_REQUIRED",PARTIAL_REASONS_KEY="PARTIAL_REASONS",SECOND_CHECK_SCOPE="SECOND_CHECK_SCOPE",
+  COUNSELLING_REQUIRED_FOR="COUNSELLING_REQUIRED_FOR",COUNSELLING_BLOCKS_HANDOVER="COUNSELLING_BLOCKS_HANDOVER",PRESCRIPTION_GROUP_MINUTES="PRESCRIPTION_GROUP_MINUTES";
+ /** Who is put on the Counselling page when stock is reserved: a medicine new to the patient, a controlled medicine; NONE switches it off. Default: both. */
+ static final Set<String> COUNSELLING_CASES=Set.of("NEW_MEDICINE","CONTROLLED","NONE"),DEFAULT_COUNSELLING=Set.of("NEW_MEDICINE","CONTROLLED");
+ /** Orders of one patient that arrive within this time share a prescription number (display only). 0 gives every medicine its own number. */
+ static final int DEFAULT_PRESCRIPTION_GROUP_MINUTES=60;
  /** Which medicines need a second, different person before the release. Default as drawn (5-pharmacy.html): controlled medicines. ALL adds every medicine; a controlled one always needs it. */
  static final Set<String> SECOND_CHECK_SCOPES=Set.of("CONTROLLED","ALL");
  private boolean secondPersonForAll(){
   Map<String,Object> body=dispensingSetting(SECOND_CHECK_SCOPE);
   return body!=null&&body.get("codes") instanceof List<?> l&&l.contains("ALL");
  }
+ /** Whether counselling must be done before the hand-over. Default off, as drawn: counselling never blocks the counter. */
+ private boolean counsellingBlocksHandover(){
+  Map<String,Object> body=dispensingSetting(COUNSELLING_BLOCKS_HANDOVER);
+  return body!=null&&Boolean.TRUE.equals(body.get("required"));
+ }
+ private Set<String> counsellingCases(){
+  Map<String,Object> body=dispensingSetting(COUNSELLING_REQUIRED_FOR);
+  if(body==null||!(body.get("codes") instanceof List<?> l)||l.isEmpty())return DEFAULT_COUNSELLING;
+  Set<String> out=new HashSet<>();
+  for(Object c:l)out.add(String.valueOf(c));
+  return out;
+ }
+ private int prescriptionGroupMinutes(){
+  Map<String,Object> body=dispensingSetting(PRESCRIPTION_GROUP_MINUTES);
+  return body!=null&&body.get("minutes") instanceof Number n?n.intValue():DEFAULT_PRESCRIPTION_GROUP_MINUTES;
+ }
+ /**
+  * The number of the prescription a new order belongs to. The prescribing service sends one order for each medicine and no number, so orders of the same
+  * patient that arrive close together share one. The counter row is locked first: two orders arriving at once cannot get two numbers.
+  */
+ private long prescriptionNo(Actor a,UUID patient){
+  db.jdbc.update("INSERT INTO "+S+"prescription_counters(cell_id,facility_id) VALUES (?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility());
+  long last=db.jdbc.queryForObject("SELECT last_no FROM "+S+"prescription_counters WHERE cell_id=? AND facility_id=? FOR UPDATE",Long.class,a.cell(),a.facility());
+  int minutes=prescriptionGroupMinutes();
+  if(minutes>0){
+   var near=db.rows("SELECT prescription_no FROM "+S+"order_feed WHERE patient_ref=? AND prescription_no IS NOT NULL AND received_at>=? ORDER BY received_at DESC LIMIT 1",patient,db.ts(db.now().minusSeconds(minutes*60L)));
+   if(!near.isEmpty())return ((Number)near.getFirst().get("prescriptionNo")).longValue();
+  }
+  db.jdbc.update("UPDATE "+S+"prescription_counters SET last_no=? WHERE cell_id=? AND facility_id=?",last+1,a.cell(),a.facility());
+  return last+1;
+ }
+ /** The number as it is read and printed, for order_feed "o"; NULL for an order received before numbers existed. */
+ static final String PRESCRIPTION_NUMBER="CASE WHEN o.prescription_no IS NULL THEN NULL ELSE 'P-'||lpad(o.prescription_no::text,greatest(4,length(o.prescription_no::text)),'0') END";
+ /** When order "o" first reached the pharmacy; older rows take it from the audit trail. */
+ static final String RECEIVED_AT="coalesce(o.received_at,(SELECT min(ev.recorded_at) FROM "+S+"audit_events ev WHERE ev.cell_id=o.cell_id AND ev.facility_id=o.facility_id AND ev.aggregate_id=o.order_ref AND ev.aggregate_type='ORDER_FEED' AND ev.action='RECEIVED'))";
  /** Read of the rule on a dispense "d": the stamp, or a controlled medicine reserved before the stamp existed. */
  private static final String SECOND_PERSON="(d.second_person_required OR d.witness_required OR EXISTS(SELECT 1 FROM "+S+"governed_config_versions pc WHERE pc.cell_id=d.cell_id AND pc.facility_id=d.facility_id AND pc.config_id=d.control_config_id AND pc.body->>'controlled'='true'))";
  private Map<String,Object> dispensingSetting(String key){
@@ -90,9 +132,10 @@ public class DispenseService {
   return db.command(a,key,"order.feed",List.of(order,b),()->{
    var cur=db.rows("SELECT order_version,status FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
    if(!cur.isEmpty()&&((Number)cur.getFirst().get("orderVersion")).longValue()>=b.orderVersion())throw new Violation("stale_order_version");
-   db.jdbc.update("INSERT INTO "+S+"order_feed(cell_id,facility_id,order_ref,patient_ref,patient_label,order_version,product_code,quantity,unit,unit_system,unit_code,priority,status,source_event_id,source_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+   db.jdbc.update("INSERT INTO "+S+"order_feed(cell_id,facility_id,order_ref,patient_ref,patient_label,order_version,product_code,quantity,unit,unit_system,unit_code,priority,status,source_event_id,source_status,received_at,prescription_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
     "ON CONFLICT (cell_id,facility_id,order_ref) DO UPDATE SET patient_ref=EXCLUDED.patient_ref,patient_label=EXCLUDED.patient_label,order_version=EXCLUDED.order_version,product_code=EXCLUDED.product_code,quantity=EXCLUDED.quantity,unit=EXCLUDED.unit,unit_system=EXCLUDED.unit_system,unit_code=EXCLUDED.unit_code,priority=EXCLUDED.priority,status=EXCLUDED.status,source_event_id=EXCLUDED.source_event_id,source_status=EXCLUDED.source_status,updated_at=clock_timestamp()",
-    a.cell(),a.facility(),order,b.patientRef(),b.patientLabel(),b.orderVersion(),b.productCode(),q,b.unit(),b.unitSystem(),b.unitCode(),b.priority(),b.status(),b.sourceEventId(),b.sourceStatus());
+    a.cell(),a.facility(),order,b.patientRef(),b.patientLabel(),b.orderVersion(),b.productCode(),q,b.unit(),b.unitSystem(),b.unitCode(),b.priority(),b.status(),b.sourceEventId(),b.sourceStatus(),
+    db.ts(db.now()),cur.isEmpty()?prescriptionNo(a,b.patientRef()):null); // both are kept from the first version: a later version never changes them
    // All row changes first, audits last: the audit chain head is one lock for the whole facility.
    List<Runnable> audits="ACTIVE".equals(b.status())?withdrawStop(a,key,order):!cur.isEmpty()&&"ACTIVE".equals(cur.getFirst().get("status"))?receiveStop(a,key,order,b,q):List.of();
    audits.forEach(Runnable::run);
@@ -268,12 +311,33 @@ public class DispenseService {
    // Stamped now, so a later change of the setting never changes a dispense already under way, and the database can enforce it.
    boolean twoPeople=Boolean.TRUE.equals(rule.get("controlled"))||Boolean.TRUE.equals(rule.get("witnessRequired"))||secondPersonForAll();
    String digest=Db.sha(String.join("|",id.toString(),b.orderRef().toString(),Long.toString(orderVersion),patient.toString(),product,batch.toString(),q.toPlainString(),b.unit()));
-   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,second_person_required,reservation_digest,status,reserved_by,partial_reason_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?)",
-    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null);
+   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,unit_system,unit_code,substitution_id,control_config_id,witness_required,second_person_required,reservation_digest,status,reserved_by,partial_reason_code,counselling_blocks_handover) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?,?,?)",
+    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),o.get("unitSystem"),o.get("unitCode"),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),twoPeople,digest,a.id(),partial?partialReason:null,counsellingBlocksHandover());
    ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
+   UUID counselling=needCounselling(a,id,b.orderRef(),patient,product,Boolean.TRUE.equals(rule.get("controlled")));
    db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",m("orderVersion",orderVersion));
+   if(counselling!=null)db.audit(a,key,"COUNSELLING",counselling,"RECORDED",null,"WAITING",m("patientRef",patient.toString()));
    return new Reply(201,m("dispenseId",id,"batchId",batch,"status","RESERVED","reservationDigest",digest));
   });
+ }
+ /**
+  * Puts the patient on the Counselling page when the hospital's rule asks for it (setting COUNSELLING_REQUIRED_FOR). One record for an order: a second
+  * part supply, or a new reservation after a release, does not ask again. The topic is a code; the screen writes it in the reader's language.
+  */
+ private UUID needCounselling(Actor a,UUID dispense,UUID order,UUID patient,String product,boolean controlled){
+  Set<String> cases=counsellingCases();
+  if(cases.contains("NONE"))return null;
+  boolean asControlled=controlled&&cases.contains("CONTROLLED");
+  if(!asControlled){
+   if(!cases.contains("NEW_MEDICINE"))return null;
+   // New to this patient: this pharmacy never handed it over to them before.
+   if(!db.rows("SELECT 1 FROM "+S+"dispenses WHERE patient_ref=? AND product_code=? AND status IN ('HANDED_OVER','RECONCILED') LIMIT 1",patient,product).isEmpty())return null;
+  }
+  if(!db.rows("SELECT 1 FROM "+S+"counselling_records c JOIN "+S+"dispenses d ON d.cell_id=c.cell_id AND d.facility_id=c.facility_id AND d.dispense_id=c.dispense_id WHERE d.order_ref=? LIMIT 1",order).isEmpty())return null;
+  UUID record=UUID.randomUUID();
+  db.jdbc.update("INSERT INTO "+S+"counselling_records(record_id,cell_id,facility_id,patient_ref,dispense_id,topic,status,recorded_by) VALUES (?,?,?,?,?,?,'WAITING',?)",
+   record,a.cell(),a.facility(),patient,dispense,asControlled?"CONTROLLED_MEDICINE":"NEW_MEDICINE",a.id());
+  return record;
  }
  void ledger(Actor a,UUID batch,String location,String type,BigDecimal onHand,BigDecimal reserved,UUID dispense){
   db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,dispense_id,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -281,16 +345,18 @@ public class DispenseService {
  }
 
  /** Reservation release is a separate idempotent action from ticket expiry. */
- public Reply releaseReservation(Actor a,UUID key,UUID id){
+ public Reply releaseReservation(Actor a,UUID key,UUID id){return releaseReservation(a,key,id,null);}
+ public Reply releaseReservation(Actor a,UUID key,UUID id,ReleaseReservation b){
   a.require(Perm.RESERVE);
-  return db.command(a,key,"reservation.release",id,()->{
+  String reason=b==null||b.reason()==null||b.reason().isBlank()?null:Domain.text(b.reason(),3,400,"invalid_text").strip();
+  return db.command(a,key,"reservation.release",reason==null?id:List.of(id,reason),()->{
    Map<String,Object> d=lock(id);
    String from=(String)d.get("status");
    if(!RELEASABLE.contains(from))throw new Violation("invalid_transition");
    db.jdbc.update("UPDATE "+S+"release_tickets SET status='EXPIRED' WHERE dispense_id=? AND status='ISSUED'",id);
    unreserve(a,d);
-   move(id,"RESERVATION_RELEASED");
-   db.audit(a,key,"DISPENSE",id,"RESERVATION_RELEASED",from,"RESERVATION_RELEASED",m());
+   db.jdbc.update("UPDATE "+S+"dispenses SET status='RESERVATION_RELEASED',reservation_release_reason=?,row_version=row_version+1 WHERE dispense_id=?",reason,id);
+   db.audit(a,key,"DISPENSE",id,"RESERVATION_RELEASED",from,"RESERVATION_RELEASED",reason==null?m():m("reason",reason));
    return new Reply(200,m("dispenseId",id,"status","RESERVATION_RELEASED"));
   });
  }
@@ -445,6 +511,9 @@ public class DispenseService {
    if("HANDED_OVER".equals(d.get("status"))||"RECONCILED".equals(d.get("status")))throw new Violation("already_handed_over");
    if(!"AUTHORIZED".equals(d.get("status")))throw new Violation("release_authorization_required");
    if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
+   // Only when the hospital asked for it (stamped at the reservation); the database refuses the same (V565).
+   if(Boolean.TRUE.equals(d.get("counsellingBlocksHandover"))&&!db.rows("SELECT 1 FROM "+S+"counselling_records c JOIN "+S+"dispenses x ON x.cell_id=c.cell_id AND x.facility_id=c.facility_id AND x.dispense_id=c.dispense_id WHERE x.order_ref=? AND c.status='WAITING' LIMIT 1",d.get("orderRef")).isEmpty())
+    throw new Violation("counselling_waiting");
    if(new BigDecimal(d.get("quantity").toString()).compareTo(q)!=0)throw new Violation("handover_quantity_mismatch");
    if(!db.activeCodes("RECIPIENT_CHECKS","DEFAULT","recipient_checks_not_configured").contains(b.recipientCheckCode()))throw new Violation("recipient_check_not_configured");
    if(Boolean.TRUE.equals(d.get("witnessRequired"))&&b.witnessId()==null)throw new Violation("witness_required");
@@ -692,20 +761,28 @@ public class DispenseService {
   List<Map<String,Object>> rows=queueRows(a);
   // Queue flag (drawn chip Has allergy), read from the clinical allergy record per patient OUTSIDE the database transaction.
   // Fails closed: anything but an answer from the clinical service is UNKNOWN, never "no allergy".
-  Map<Object,String> states=new HashMap<>();
+  Map<Object,AllergyRead> states=new HashMap<>();
   for(Map<String,Object> r:rows){
    Object p=r.get("patientRef");
-   String st=p==null?"UNKNOWN":states.computeIfAbsent(p,k->{try{return authority.allergyState(a,Db.uuid(k));}catch(RuntimeException e){return "UNKNOWN";}});
+   AllergyRead read=p==null?AllergyRead.UNKNOWN:states.computeIfAbsent(p,k->{try{return authority.allergyRead(a,Db.uuid(k));}catch(RuntimeException e){return AllergyRead.UNKNOWN;}});
+   String st=read.state();
+   // Drawn reason on Medication Review: an allergy written after the doctor sent this version, and not reviewed by a pharmacist since.
+   Instant changed=read.changedAt(),sent=instant(r.get("updatedAt")),reviewed=instant(r.get("reviewDecidedAt"));
+   r.put("allergyChangedAt",changed==null?null:changed.toString());
+   r.put("allergyAfterOrder","HAS_ALLERGIES".equals(st)&&changed!=null&&sent!=null&&changed.isAfter(sent)&&(reviewed==null||changed.isAfter(reviewed)));
    r.put("allergyState",st);
    r.put("allergyOnRecord","HAS_ALLERGIES".equals(st)?Boolean.TRUE:"NO_KNOWN_ALLERGIES".equals(st)?Boolean.FALSE:null);
   }
   return rows;
  }
+ private static Instant instant(Object v){return v==null?null:Instant.parse(v.toString());}
  private List<Map<String,Object>> queueRows(Actor a){
   a.require(Perm.READ);
   // A stopped order is no longer ACTIVE but stays on the queue until the stop is settled: by the pharmacist (order_stops) or, once released, by two people (exception).
   String liveException="SELECT e.exception_id FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses x ON x.cell_id=e.cell_id AND x.facility_id=e.facility_id AND x.dispense_id=e.dispense_id WHERE e.kind='STOP_REQUESTED' AND e.status<>'RESOLVED' AND x.cell_id=o.cell_id AND x.facility_id=o.facility_id AND x.order_ref=o.order_ref";
-  return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,o.source_status,"+
+  return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,o.source_status,o.updated_at,"+
+   RECEIVED_AT+" AS received_at,"+PRESCRIPTION_NUMBER+" AS prescription_number,"+
+   "(CASE WHEN o.prescription_no IS NULL THEN 1 ELSE (SELECT count(*) FROM "+S+"order_feed i WHERE i.cell_id=o.cell_id AND i.facility_id=o.facility_id AND i.patient_ref=o.patient_ref AND i.prescription_no=o.prescription_no) END) AS prescription_items,"+
    "stop.stop_id AS order_stop_id,stop.received_at AS stop_received_at,(stop.stop_id IS NOT NULL OR EXISTS("+liveException+")) AS stop_requested,"+
    // The approved change of medicine for this version of the prescription: the dispense drawer gives this one. A newer proposal still waits for its approver.
    "sub.substitution_id AS approved_substitution_id,sub.substitute_product_code AS approved_substitute_code,"+
@@ -717,6 +794,7 @@ public class DispenseService {
    "(SELECT h.reason FROM "+S+"order_holds h WHERE h.cell_id=o.cell_id AND h.facility_id=o.facility_id AND h.order_ref=o.order_ref AND h.status='ACTIVE' ORDER BY h.held_at DESC LIMIT 1) AS hold_reason,"+
    "(SELECT q.status FROM "+S+"order_questions q WHERE q.cell_id=o.cell_id AND q.facility_id=o.facility_id AND q.order_ref=o.order_ref ORDER BY q.asked_at DESC LIMIT 1) AS question_status,"+
    "(SELECT r.decision FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref ORDER BY r.decided_at DESC LIMIT 1) AS review_decision,"+
+   "(SELECT max(r.decided_at) FROM "+S+"medication_review_decisions r WHERE r.cell_id=o.cell_id AND r.facility_id=o.facility_id AND r.order_ref=o.order_ref) AS review_decided_at,"+
    // Queue flag (drawn chip Counselling): the patient has counselling waiting at the pharmacy.
    "EXISTS(SELECT 1 FROM "+S+"counselling_records c WHERE c.cell_id=o.cell_id AND c.facility_id=o.facility_id AND c.patient_ref=o.patient_ref AND c.status='WAITING') AS counselling_required "+
    "FROM ((SELECT * FROM "+S+"order_feed WHERE status='ACTIVE' ORDER BY updated_at LIMIT 200) UNION ALL "+
@@ -730,7 +808,7 @@ public class DispenseService {
    "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true ORDER BY o.updated_at")));
  }
  /** Showing patient names is a disclosure: it is audited with the list and the patients shown. Call inside the read transaction. */
- private List<Map<String,Object>> disclosed(Actor a,String list,List<Map<String,Object>> rows){
+ List<Map<String,Object>> disclosed(Actor a,String list,List<Map<String,Object>> rows){
   List<String> named=rows.stream()
    .filter(r->r.get("patientLabel")!=null&&r.get("patientRef")!=null&&!r.get("patientLabel").toString().equals(r.get("patientRef").toString()))
    .map(r->r.get("patientRef").toString()).distinct().sorted().toList();
@@ -744,7 +822,13 @@ public class DispenseService {
  /** The dispenses of this facility, unfinished ones first, so release, handover and exception screens pick from a list. */
  public List<Map<String,Object>> dispenseList(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT dispense_id,order_ref,patient_ref,product_code,quantity,unit,status,stop_requested,reserved_at FROM "+S+"dispenses ORDER BY (status IN ('RECONCILED','RESERVATION_RELEASED','DENIED')),reserved_at DESC LIMIT 200"));
+  // What was ordered, when and by whom it was handed over, and from which batch: the drawn "Given today", "(20 of 30)" and the medicine record.
+  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,"+PRESCRIPTION_NUMBER+" AS prescription_number,d.patient_ref,d.product_code,d.quantity,o.quantity AS ordered_quantity,d.unit,d.status,d.stop_requested,d.partial_reason_code,d.reserved_by,d.reserved_at,d.prepared_by,"+
+   "b.batch_no,b.expiry_date,h.actor_id AS handed_over_by,h.occurred_at AS handed_over_at,h.recipient_ref FROM "+S+"dispenses d "+
+   "JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref "+
+   "JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id "+
+   "LEFT JOIN "+S+"handovers h ON h.cell_id=d.cell_id AND h.facility_id=d.facility_id AND h.dispense_id=d.dispense_id "+
+   "ORDER BY (d.status IN ('HANDED_OVER','RECONCILED','RESERVATION_RELEASED','DENIED')),coalesce(h.occurred_at,d.reserved_at) DESC LIMIT 500"));
  }
  /**
   * Every substitution on a prescription still to be given, the ones waiting for approval first (drawn card "Substitutions waiting for approval").
@@ -763,7 +847,7 @@ public class DispenseService {
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.READ);
   return db.scoped(a,()->{
-   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at,d.partial_reason_code,d.reservation_release_reason,d.counselling_blocks_handover,d.release_checked_by,"+SECOND_PERSON+" AS second_person_required,"+PRESCRIPTION_NUMBER+" AS prescription_number,o.quantity AS ordered_quantity FROM "+S+"dispenses d JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
    out.put("tickets",db.rows("SELECT ticket_id,safety_revision,order_version,expires_at,status,issued_at FROM "+S+"release_tickets WHERE dispense_id=? ORDER BY issued_at DESC",id));
    out.put("decision",db.rows("SELECT outcome,safety_revision,denial_code,recorded_by,recorded_at FROM "+S+"release_decisions WHERE dispense_id=?",id));
    out.put("handover",db.rows("SELECT source,recipient_ref,recipient_check_code,quantity,witness_id,actor_id,occurred_at FROM "+S+"handovers WHERE dispense_id=?",id));

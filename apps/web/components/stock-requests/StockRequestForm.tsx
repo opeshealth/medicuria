@@ -17,6 +17,7 @@ import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useReceptionUnit,us
 import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
 import {getJson,useUnsavedWarning} from "../dashboards/office/reception-kit";
+import {stockClassName} from "../stock-office/StockOfficeShared";
 
 /** The front desk's leave-with-unsaved-changes question (m01.reception.unsavedChangesWarning, default OFF); rendered for its unit only. */
 function LeaveWarning({dirty,lang}:{dirty:boolean;lang:"en"|"fr"}){useUnsavedWarning(dirty,lang);return null;}
@@ -144,7 +145,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
     <label className={css.search}><Search aria-hidden="true"/><input type="search" value={find} onChange={e=>setFind(e.target.value)} placeholder={t.searchItems} aria-label={t.searchItems}/></label>
     {classes.length>1&&<div className={css.tabs} role="group" aria-label={t.items}>
      <button type="button" className={css.tab} aria-pressed={cat==="ALL"} onClick={()=>setCat("ALL")}>{t.all} <b>{entries.length}</b></button>
-     {classes.map(c=><button key={c} type="button" className={css.tab} aria-pressed={cat===c} onClick={()=>setCat(c)}>{c.replace(/_/g," ").toLowerCase().replace(/^./,x=>x.toUpperCase())} <b>{entries.filter(e=>e.stockClass===c).length}</b></button>)}
+     {classes.map(c=><button key={c} type="button" className={css.tab} aria-pressed={cat===c} onClick={()=>setCat(c)}>{stockClassName(c,lang)} <b>{entries.filter(e=>e.stockClass===c).length}</b></button>)}
     </div>}
     <div className={css.items}>
      {catalogue.state==="failed"?<LoadProblem f={catalogue.f} lang={lang} t={t}/>:catalogue.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:

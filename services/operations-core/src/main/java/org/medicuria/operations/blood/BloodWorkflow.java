@@ -18,11 +18,15 @@ public final class BloodWorkflow {
   RELEASE_RESERVATION("m15:reserve",EnumSet.of(State.RESERVED)),
   ISSUE("m15:issue",EnumSet.of(State.RESERVED)),
   RETURN("m15:return",EnumSet.of(State.ISSUED)),
+  /** Drawn "Receive on the ward" (V1292): another person than the issuer signs for the bag; the unit stays ISSUED. */
+  RECEIVE_ON_WARD("m15:custody_receive",EnumSet.of(State.ISSUED)),
   RETURN_REVIEW("m15:return_review",EnumSet.of(State.RETURNED)),
   BEDSIDE_CHECK("m15:bedside_verify",EnumSet.of(State.ISSUED)),
   ADMINISTER("m15:administer",EnumSet.of(State.ISSUED)),
   RECORD_OBSERVATION("m15:monitor",EnumSet.of(State.ADMINISTERED)),
   REPORT_REACTION("m15:monitor",EnumSet.of(State.ADMINISTERED)),
+  /** Drawn "Escalate to doctor": tells the doctors again, with a reason, while a reaction is open. */
+  ESCALATE_REACTION("m15:monitor",EnumSet.of(State.ADMINISTERED)),
   REVIEW_REACTION("m15:reaction_review",EnumSet.of(State.ADMINISTERED)),
   COMPLETE_TRANSFUSION("m15:monitor",EnumSet.of(State.ADMINISTERED));
   public final String permission; public final Set<State> from;

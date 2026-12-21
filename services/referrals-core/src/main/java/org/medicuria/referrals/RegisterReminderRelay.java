@@ -21,13 +21,17 @@ import static org.medicuria.referrals.ReferralApplication.*;
  * finds the same message. No HTTP call runs inside a database transaction. Off unless medicuria.referrals.reminders.base-url is set (env MEDICURIA_REFERRALS_REMINDERS_*).
  */
 public final class RegisterReminderRelay{
- public static final String PATH="/api/v1/operations/M37/items",TEMPLATE="M16_REFERRAL_ANSWER";
+ public static final String PATH="/api/v1/operations/M37/items",TEMPLATE="M16_REFERRAL_ANSWER",TRANSPORT_PATH="/api/v1/operations/M25/transport/registers/cases";
  public record Scope(UUID cell,UUID facility){}
  public record Settings(UUID serviceActor,List<Scope> scopes,int maxAttempts,Duration retry,Duration lease,int batch){
   public Settings{if(serviceActor==null||scopes==null||scopes.isEmpty()||maxAttempts<1||batch<1)throw new IllegalStateException("m16_reminder_relay_settings_invalid");scopes=List.copyOf(scopes);}
  }
  public record Answer(int status,String error){}
- @FunctionalInterface public interface Inbox{Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException;}
+ @FunctionalInterface public interface Inbox{
+  Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException;
+  /** The transport desk's request register (contract medicuria-operations-m25-registers-v1). Null: this deployment has no such connection. */
+  default Answer transportRequest(UUID facility,Map<String,Object> body,UUID key)throws IOException{return null;}
+ }
  private record Work(UUID id,UUID caseId,int attempts,UUID lease){}
  private static final System.Logger LOG=System.getLogger(RegisterReminderRelay.class.getName());
  private final ReferralStore store;private final ReferralRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;
@@ -45,6 +49,7 @@ public final class RegisterReminderRelay{
  public int runOnce(){
   int delivered=0;
   for(Scope s:settings.scopes()){
+   try{handOver(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 transport requests not handed over for facility "+s.facility()+": "+e.getClass().getSimpleName());}
    try{registers.raiseReminders(actor(s));}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not raised for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
    List<Work> work;
    try{work=lease(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not read for facility "+s.facility()+": "+e.getClass().getSimpleName());continue;}
@@ -74,6 +79,49 @@ public final class RegisterReminderRelay{
    return out;
   });
  }
+ private static final String HANDOFFS="medicuria_referral.register_handoffs";
+ /**
+  * V564: hands each departure handover to the transport desk as one transport request. The hand-off id is the command id there, so a retry
+  * after a lost answer finds the same request. Leased and retried like the reminders; a refused one ends DEAD_LETTERED with its reason.
+  */
+ private void handOver(Scope s){
+  Instant now=clock.instant();
+  record Handoff(UUID id,UUID caseId,int attempts,UUID lease,String payload){}
+  List<Handoff> due=store.scoped(actor(s),()->{
+   List<Handoff> out=new ArrayList<>();
+   for(var r:jdbc.queryForList("SELECT id,case_id,attempts,payload::text AS payload FROM "+HANDOFFS+" WHERE cell_id=? AND facility_id=? AND state='PENDING' AND next_attempt_at<=? "+
+     "AND (lease_until IS NULL OR lease_until<=?) ORDER BY created_at,id LIMIT ? FOR UPDATE SKIP LOCKED",s.cell(),s.facility(),ts(now),ts(now),settings.batch())){
+    UUID lease=UUID.randomUUID();
+    jdbc.update("UPDATE "+HANDOFFS+" SET lease_id=?,lease_until=? WHERE cell_id=? AND facility_id=? AND id=?",lease,ts(now.plus(settings.lease())),s.cell(),s.facility(),r.get("id"));
+    out.add(new Handoff((UUID)r.get("id"),(UUID)r.get("case_id"),((Number)r.get("attempts")).intValue(),lease,(String)r.get("payload")));
+   }
+   return out;
+  });
+  for(Handoff h:due){
+   Answer a;
+   try{
+    @SuppressWarnings("unchecked") Map<String,Object> read=JSON.readValue(h.payload(),Map.class);
+    Map<String,Object> body=new LinkedHashMap<>(read);body.put("commandId",h.id().toString());
+    a=inbox.transportRequest(s.facility(),body,h.id());
+   }catch(IOException|RuntimeException e){a=null;}
+   boolean done=a!=null&&(a.status()==201||a.status()==200),refused=a!=null&&a.status()>=400&&a.status()<500;
+   String code=done?null:refused?"M25_REFUSED_"+a.status():"M25_UNAVAILABLE";
+   int attempts=h.attempts()+(refused?1:0);
+   String state=done?"DELIVERED":refused&&attempts>=settings.maxAttempts()?"DEAD_LETTERED":"PENDING";
+   store.scoped(actor(s),()->{
+    int n=jdbc.update("UPDATE "+HANDOFFS+" SET state=?,attempts=?,last_error=?,next_attempt_at=?,delivered_at=CASE WHEN ?='DELIVERED' THEN clock_timestamp() END,lease_id=NULL,lease_until=NULL "+
+     "WHERE cell_id=? AND facility_id=? AND id=? AND state='PENDING' AND lease_id=?",state,attempts,code,ts(clock.instant().plus(settings.retry())),state,s.cell(),s.facility(),h.id(),h.lease());
+    if(n!=1||"PENDING".equals(state))return n;
+    UUID ev=UUID.randomUUID();String action="register.transport_"+state.toLowerCase(Locale.ROOT);
+    jdbc.update("INSERT INTO medicuria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+     ev,s.cell(),s.facility(),h.caseId(),action,1L,settings.serviceActor(),h.id());
+    jdbc.update("INSERT INTO medicuria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",ev,s.cell(),s.facility(),h.caseId(),
+     "m16."+action,"{\"handoff\":\""+h.id()+"\",\"state\":\""+state+"\"}");
+    return n;
+   });
+  }
+ }
+ private static final JsonMapper JSON=JsonMapper.builder().build();
  private void retry(Scope s,Work w,String code,boolean counts){
   int attempts=w.attempts()+(counts?1:0);
   Instant next=clock.instant().plus(settings.retry().multipliedBy(Math.max(1,Math.min(attempts,10))));
@@ -101,11 +149,13 @@ public final class RegisterReminderRelay{
    if(http.followRedirects()!=HttpClient.Redirect.NEVER)throw new IllegalStateException("m16_reminder_relay_redirects");
    this.origin=origin;this.token=token;this.http=http;this.json=json;this.timeout=timeout;
   }
-  @Override public Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException{
+  @Override public Answer post(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(PATH,facility,body,key);}
+  @Override public Answer transportRequest(UUID facility,Map<String,Object> body,UUID key)throws IOException{return send(TRANSPORT_PATH,facility,body,key);}
+  private Answer send(String path,UUID facility,Map<String,Object> body,UUID key)throws IOException{
    String bearer=token.apply(facility);
    if(bearer==null||bearer.isBlank())throw new IOException("M37_TOKEN_UNAVAILABLE");
    try{
-    var r=http.send(HttpRequest.newBuilder(origin.resolve(PATH)).timeout(timeout).header("Authorization","Bearer "+bearer).header("Idempotency-Key",key.toString())
+    var r=http.send(HttpRequest.newBuilder(origin.resolve(path)).timeout(timeout).header("Authorization","Bearer "+bearer).header("Idempotency-Key",key.toString())
      .header("Content-Type","application/json").header("Accept","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),
      HttpResponse.BodyHandlers.ofString());
     Object error=null;

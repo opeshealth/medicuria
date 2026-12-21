@@ -489,6 +489,20 @@ public class ReferralStore{
   return command(a,key,"NOTICE",List.of(id,clean),()->{
    // Checked inside the command, so a retry after a lost reply still gets its first answer when the time has passed since.
    if(accepted&&!req.appointmentAt().isAfter(clock.instant()))throw new Problem("invalid_appointment");
+   return noticeInside(a,key,id,clean,receiver);
+  });
+ }
+ /**
+  * The drawn Acceptance page answers a referral received from another hospital (V564): the receiving person and the place are the message.
+  * Runs inside the caller's transaction and command; the caller has checked m16:receiving_review through the drawn step.
+  */
+ void answerReceived(Actor a,UUID key,UUID id,boolean accept,String message){
+  a.require("m16:receiving_review");
+  String text=message==null?"":message.strip();
+  if(text.isEmpty())throw new Problem("message_required");
+  noticeInside(a,key,id,new NoticeRequest(accept?"ACCEPTED":"DECLINED",text.length()>1000?text.substring(0,1000):text,null,null,null),true);
+ }
+ private Reply noticeInside(Actor a,UUID key,UUID id,NoticeRequest clean,boolean receiver){
    var rows=jdbc.queryForList("SELECT facility_id,recipient_facility,status,version FROM medicuria_referral.referrals WHERE cell_id=? AND id=? AND "+
     (receiver?"recipient_facility":"facility_id")+"=?",a.cell(),id,a.facility());
    if(rows.isEmpty())throw new Problem("not_found");
@@ -502,14 +516,13 @@ public class ReferralStore{
     var kinds=jdbc.queryForList("SELECT kind FROM medicuria_referral.referral_notices WHERE cell_id=? AND sender_facility=? AND referral_id=? AND referral_version=?",
      String.class,a.cell(),sender,id,version);
     if(kinds.contains("ACCEPTED")||kinds.contains("DECLINED"))throw new Problem("already_answered");
-    boolean received=kinds.contains("RECEIVED"),receipt="RECEIVED".equals(req.kind());
+    boolean received=kinds.contains("RECEIVED"),receipt="RECEIVED".equals(clean.kind());
     if(received&&receipt)return new Reply(200,Map.of("id",id.toString(),"kind","RECEIVED","version",version));
     // Whoever answers has received it: the receipt is recorded first, as its own step.
     if(!received&&!receipt)recordNotice(a,key,id,sender,recipient,version,new NoticeRequest("RECEIVED",null,null,null,null));
    }
    recordNotice(a,key,id,sender,recipient,version,clean);
    return new Reply(201,Map.of("id",id.toString(),"kind",clean.kind(),"version",version));
-  });
  }
  /** The notice with its audit and outbox rows, in the caller's transaction. The message text stays out of the event. */
  private void recordNotice(Actor a,UUID key,UUID id,UUID sender,UUID recipient,long version,NoticeRequest n){

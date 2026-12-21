@@ -7,13 +7,16 @@
  * permission, the person (never the requester) and the stock again, and its refusal is shown in the one critical alert.
  */
 import Link from "next/link";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {ArrowLeft,Check,Circle,CircleCheck,ClipboardList,Boxes,Printer,Repeat,Truck,Undo2,X} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {approveRequest,createBackOrder,failure,getPickSuggestion,issueRequest,pickRequest,rejectRequest,undoPick,type Failure,type PickInput,type RequestStatus,type StockRequest} from "../../lib/stock-requests/api";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
 import {ActionProblem,Done,LoadProblem,PageHead,actorOf,css,cx,useCommand,useDates,useStockRequest,useStockText} from "../stock-requests/shared";
 import {StockShell} from "../stock-office/StockShell";
+import {StockLinkedRecords} from "../stock-office/StockLinkedRecords";
+import {rememberStockRecord,useStockUnitNames} from "../stock-office/StockOfficeShared";
+import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
 import {OFFICE_BASE} from "./StockRequestQueue";
 
@@ -33,6 +36,9 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
  const [suggestion,setSuggestion]=useState<{state:"loading"}|{state:"ok";picks:PickInput[];qty:string[]}|{state:"failed";f:Failure}>({state:"loading"});
  const [carriedBy,setCarriedBy]=useState("");
  const [done,setDone]=useState<string|null>(null);
+ const unitName=useStockUnitNames(true,lang);
+ // "Resume" on My work comes back to the last record opened.
+ useEffect(()=>rememberStockRecord(OFFICE_BASE+"/"+requestNo),[requestNo]);
 
  const back=<Link className={cx("button-secondary",css.btn)} href={"/workforce/stores/request-queue"}><ArrowLeft aria-hidden="true"/>{t.requestQueue}</Link>;
  if(req.state!=="ok")return <StockShell>
@@ -84,8 +90,11 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
   ...(r.cancelReason?[[t.kv.cancelled,r.cancelReason] as [string,string]]:[]),
  ];
 
+ // A refusal is shown inside the open pop-up, where the person is looking; on the page otherwise.
+ const inDialog=<ActionProblem f={problem} lang={lang} t={t} onReload={()=>{setView("record");load();}}/>;
+
  return <StockShell>
-  <PageHead icon={ClipboardList} title={r.requestNo} sub={`${r.unitCode} · ${requester} · ${t.neededBy.toLowerCase()} ${day(r.neededBy)}`}>
+  <PageHead icon={ClipboardList} title={r.requestNo} sub={`${unitName(r.unitCode)} · ${requester} · ${t.neededBy.toLowerCase()} ${day(r.neededBy)}`}>
    {r.status==="SUBMITTED"&&<><button type="button" className={cx("button-primary",css.btn)} onClick={openApprove}><Check aria-hidden="true"/>{t.approve}</button>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>{setNote("");setView("reject");}}><X aria-hidden="true"/>{t.reject}</button></>}
    {r.status==="APPROVED"&&<button type="button" className={cx("button-primary",css.btn)} onClick={openPick}><Boxes aria-hidden="true"/>{t.pickFefo}</button>}
@@ -99,10 +108,11 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
    {back}
   </PageHead>
   <ol className={css.steps}>{STEPS.map((s,i)=><li key={s} className={cx(css.step,i<=at&&css.stepOn)}>{i<=at?<CircleCheck aria-hidden="true"/>:<Circle aria-hidden="true"/>}{t.steps[i]}</li>)}</ol>
-  <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
+  {view==="record"&&<ActionProblem f={problem} lang={lang} t={t} onReload={load}/>}
   <Done message={done}/>
 
-  {view==="approve"&&<section className={css.form} aria-labelledby="so-approve">
+  {view==="approve"&&<DrawnDialog label={t.approveTitle(r.requestNo)} onClose={()=>setView("record")} wide><section className={css.form} aria-labelledby="so-approve">
+   {inDialog}
    <h2 id="so-approve">{t.approveTitle(r.requestNo)}</h2><p className={css.cardLead}>{t.approveLead}</p>
    <div className={css.fields}>{r.lines.map(l=><div key={l.lineNo} className={css.wide}>
     <label className={css.field}>{t.approveLine(l.title,l.quantityRequested,l.available)}
@@ -115,18 +125,20 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void approve()}><Check aria-hidden="true"/>{t.approve}</button>
    </div>
-  </section>}
+  </section></DrawnDialog>}
 
-  {view==="reject"&&<section className={css.form} aria-labelledby="so-reject">
+  {view==="reject"&&<DrawnDialog label={t.rejectTitle(r.requestNo)} onClose={()=>setView("record")}><section className={css.form} aria-labelledby="so-reject">
+   {inDialog}
    <h2 id="so-reject">{t.rejectTitle(r.requestNo)}</h2>
    <label className={css.field}>{t.rejectReason}<textarea className={cx(css.input,css.textarea)} rows={3} maxLength={500} value={note} onChange={e=>setNote(e.target.value)} required/></label>
    <div className={cx(css.bar,css.barEnd)}>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
     <button type="button" className={cx("button-danger",css.btn)} disabled={!!busy} onClick={()=>void reject()}><X aria-hidden="true"/>{t.reject}</button>
    </div>
-  </section>}
+  </section></DrawnDialog>}
 
-  {view==="pick"&&<section className={css.form} aria-labelledby="so-pick">
+  {view==="pick"&&<DrawnDialog label={t.pickTitle(r.requestNo)} onClose={()=>setView("record")} wide><section className={css.form} aria-labelledby="so-pick">
+   {inDialog}
    <h2 id="so-pick">{t.pickTitle(r.requestNo)}</h2><p className={css.cardLead}>{r.status==="PART_ISSUED"?t.backOrderLead:t.pickLead}</p>
    {suggestion.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:
     suggestion.state==="failed"?<LoadProblem f={suggestion.f} lang={lang} t={t} onRetry={openPick}/>:
@@ -146,24 +158,26 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
     {suggestion.state==="ok"&&suggestion.picks.length>0&&<button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void pick()}><Boxes aria-hidden="true"/>{t.confirmPick}</button>}
    </div>
-  </section>}
+  </section></DrawnDialog>}
 
-  {view==="issue"&&<section className={css.form} aria-labelledby="so-issue">
+  {view==="issue"&&<DrawnDialog label={t.issueTitle(r.requestNo)} onClose={()=>setView("record")}><section className={css.form} aria-labelledby="so-issue">
+   {inDialog}
    <h2 id="so-issue">{t.issueTitle(r.requestNo)}</h2><p className={css.cardLead}>{t.issueLead}</p>
    <label className={css.field}>{t.carriedByField}<input className={css.input} maxLength={160} value={carriedBy} onChange={e=>setCarriedBy(e.target.value)} required/></label>
    <div className={cx(css.bar,css.barEnd)}>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} onClick={()=>void issue()}><Truck aria-hidden="true"/>{t.issueBtn}</button>
    </div>
-  </section>}
+  </section></DrawnDialog>}
 
-  {view==="undo"&&<section className={css.form} aria-labelledby="so-undo">
+  {view==="undo"&&<DrawnDialog label={t.undoPick} onClose={()=>setView("record")}><section className={css.form} aria-labelledby="so-undo">
+   {inDialog}
    <h2 id="so-undo">{t.undoPick}</h2><p className={css.cardLead}>{t.undoTitle}</p>
    <div className={cx(css.bar,css.barEnd)}>
     <button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setView("record")}>{t.close}</button>
     <button type="button" className={cx("button-danger",css.btn)} disabled={!!busy} onClick={()=>void undo()}><Undo2 aria-hidden="true"/>{t.undoConfirm}</button>
    </div>
-  </section>}
+  </section></DrawnDialog>}
 
   <div className={css.split}>
    <section className={css.card} aria-labelledby="so-lines">
@@ -190,5 +204,14 @@ export function StockRequestRecord({requestNo}:{requestNo:string}){
      <span className={css.cellSub}>{when(h.at)} · {h.actorName??t.unknownPerson}</span>{h.note&&<p>{h.note}</p>}</li>)}</ol>:<p className={css.hint}>{t.noHistory}</p>}
    </section>
   </div>
+  <StockLinkedRecords key={r.version} kind="REQUEST" refValue={r.requestId} lang={lang}/>
+  <section className={css.card} aria-labelledby="so-documents">
+   <h2 id="so-documents">Documents</h2>
+   <div className={css.bar}>
+    <Link className={cx("button-secondary",css.btn)} href={printHref("request")}><Printer aria-hidden="true"/>{t.requisition}</Link>
+    {openPicks.length>0&&<Link className={cx("button-secondary",css.btn)} href={printHref("pick")}><Printer aria-hidden="true"/>{t.pickList}</Link>}
+    {r.issueRef&&<Link className={cx("button-secondary",css.btn)} href={printHref("issue")}><Printer aria-hidden="true"/>{t.issueNote}</Link>}
+   </div>
+  </section>
  </StockShell>;
 }

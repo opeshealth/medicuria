@@ -26,6 +26,7 @@ import static org.medicuria.operations.blood.BloodWorkflow.State;
  */
 @Service
 public final class BloodStore {
+ private static final System.Logger LOG=System.getLogger(BloodStore.class.getName());
  private static final String ROLE="medicuria_operations_runtime";
  private static final String CODE="[A-Za-z0-9_.:/-]{1,160}";
  /** Input sanity bound (about ten years) on the validity window of a proposed policy row or a lab result; the hospital and the laboratory enter the actual dates. */
@@ -35,10 +36,17 @@ public final class BloodStore {
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  private final JsonMapper json;
+ /** M37's api: tells a staff member something inside this transaction. Null only where no messaging module is wired (store tests). */
+ private final org.medicuria.operations.api.SystemMessages messages;
+ /** A savepoint inside the blood transaction: a message that cannot be written is undone alone and never undoes the clinical record. */
+ private final TransactionTemplate nested;
+ public BloodStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role){this(jdbc,manager,json,role,null);}
+ @org.springframework.beans.factory.annotation.Autowired
  public BloodStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,
-                   @Value("${medicuria.ops.db-runtime-role}")String role){
+                   @Value("${medicuria.ops.db-runtime-role}")String role,org.medicuria.operations.api.SystemMessages messages){
   if(!ROLE.equals(role))throw new IllegalStateException("blood_non_owner_runtime_required");
-  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.messages=messages;
+  this.nested=new TransactionTemplate(manager);this.nested.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_NESTED);
  }
  private <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(s->{
@@ -78,40 +86,53 @@ public final class BloodStore {
  private static Timestamp ts(Instant i){return i==null?null:Timestamp.from(i);}
 
  // ---------- reads ----------
- private UnitView unitView(OperationWorkflow.Actor a,UUID id){
-  var rows=jdbc.query("SELECT * FROM medicuria_operations.blood_units WHERE cell_id=? AND facility_id=? AND unit_id=?",
-   (rs,i)->new Object[]{rs.getObject("unit_id",UUID.class),rs.getString("unit_ref"),rs.getString("product_code"),rs.getString("group_code"),
-    rs.getString("state"),rs.getLong("version"),rs.getString("storage_code"),rs.getTimestamp("received_at").toInstant(),
-    rs.getTimestamp("expires_at").toInstant(),rs.getString("origin_ref"),rs.getString("intake_storage_code")},a.cell(),a.facility(),id);
-  if(rows.size()!=1)throw new WorkflowViolation("not_found");
-  var r=rows.getFirst();
-  Instant exp=(Instant)r[8];
-  // Facility settings (drawn Settings > Blood bank): expiry warning window and reservation hold, read with the unit.
+ /** A unit with its latest reservation, the bedside checks passed for it and the number of screening results recorded: one read for a whole list. */
+ private static final String UNIT_FROM="SELECT u.unit_id,u.unit_ref,u.product_code,u.group_code,u.state,u.version,u.storage_code,u.received_at,u.expires_at,u.origin_ref,u.intake_storage_code,u.collected_at,"+
+  "(SELECT count(*) FROM medicuria_operations.blood_screening_results s WHERE s.cell_id=u.cell_id AND s.facility_id=u.facility_id AND s.unit_id=u.unit_id) AS screened,"+
+  "r.reservation_id,r.patient_ref,r.request_ref,r.status AS reservation_status,r.reaction_open,r.issue_receiver,r.issued_at,r.reserved_at,r.ward_received_by,r.ward_received_at,"+
+  "(SELECT count(*) FROM medicuria_operations.blood_bedside_checks c WHERE c.cell_id=u.cell_id AND c.facility_id=u.facility_id AND c.reservation_id=r.reservation_id AND c.outcome='PASS') AS passed "+
+  "FROM medicuria_operations.blood_units u LEFT JOIN LATERAL (SELECT * FROM medicuria_operations.blood_reservations x WHERE x.cell_id=u.cell_id AND x.facility_id=u.facility_id "+
+  "AND x.unit_id=u.unit_id ORDER BY x.reserved_at DESC LIMIT 1) r ON true WHERE u.cell_id=? AND u.facility_id=? ";
+ /** Nothing is left to do with these units: destroyed, or transfused to the end. */
+ private static final String FINISHED="(u.state='DISCARDED' OR (u.state='ADMINISTERED' AND COALESCE(r.status,'')='COMPLETED'))";
+ private List<UnitView> units(OperationWorkflow.Actor a,String more,Object...args){
+  // Facility settings (drawn Settings > Blood bank): expiry warning window and reservation hold, read once for the list.
   long warnDays=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_expiry_warning_days");
   long holdHours=org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_reservation_hold_hours");
-  var res=jdbc.query("SELECT r.*,(SELECT count(*) FROM medicuria_operations.blood_bedside_checks c WHERE c.cell_id=r.cell_id AND c.facility_id=r.facility_id "+
-   "AND c.reservation_id=r.reservation_id AND c.outcome='PASS') AS passed FROM medicuria_operations.blood_reservations r "+
-   "WHERE r.cell_id=? AND r.facility_id=? AND r.unit_id=? ORDER BY r.reserved_at DESC LIMIT 1",
-   (rs,i)->new ReservationView(rs.getObject("reservation_id",UUID.class),rs.getObject("patient_ref",UUID.class),rs.getString("request_ref"),
-    rs.getString("status"),rs.getBoolean("reaction_open"),rs.getInt("passed"),rs.getObject("issue_receiver",UUID.class),
-    rs.getTimestamp("issued_at")==null?null:rs.getTimestamp("issued_at").toInstant(),
-    rs.getTimestamp("reserved_at")==null?null:rs.getTimestamp("reserved_at").toInstant().plus(java.time.Duration.ofHours(holdHours))),a.cell(),a.facility(),id);
-  return new UnitView((UUID)r[0],(String)r[1],(String)r[2],(String)r[3],(String)r[4],(Long)r[5],(String)r[6],(Instant)r[7],exp,
-   !exp.isAfter(Instant.now()),res.isEmpty()?null:res.getFirst(),
-   exp.isAfter(Instant.now())&&!exp.isAfter(Instant.now().plus(java.time.Duration.ofDays(warnDays))),(String)r[9],(String)r[10]);
+  List<Object> p=new ArrayList<>(Arrays.asList(a.cell(),a.facility()));p.addAll(Arrays.asList(args));
+  return jdbc.query(UNIT_FROM+more,(rs,i)->{
+   Instant exp=rs.getTimestamp("expires_at").toInstant(),now=Instant.now();
+   UUID rid=rs.getObject("reservation_id",UUID.class);
+   Instant reserved=inst(rs.getTimestamp("reserved_at"));
+   ReservationView res=rid==null?null:new ReservationView(rid,rs.getObject("patient_ref",UUID.class),rs.getString("request_ref"),rs.getString("reservation_status"),
+    rs.getBoolean("reaction_open"),rs.getInt("passed"),rs.getObject("issue_receiver",UUID.class),inst(rs.getTimestamp("issued_at")),
+    reserved==null?null:reserved.plus(java.time.Duration.ofHours(holdHours)),rs.getObject("ward_received_by",UUID.class),inst(rs.getTimestamp("ward_received_at")));
+   return new UnitView(rs.getObject("unit_id",UUID.class),rs.getString("unit_ref"),rs.getString("product_code"),rs.getString("group_code"),rs.getString("state"),
+    rs.getLong("version"),rs.getString("storage_code"),rs.getTimestamp("received_at").toInstant(),exp,!exp.isAfter(now),res,
+    exp.isAfter(now)&&!exp.isAfter(now.plus(java.time.Duration.ofDays(warnDays))),rs.getString("origin_ref"),rs.getString("intake_storage_code"),
+    inst(rs.getTimestamp("collected_at")),rs.getInt("screened"));
+  },p.toArray());
  }
- public List<UnitView> list(OperationWorkflow.Actor a,String state,int limit){
+ private UnitView unitView(OperationWorkflow.Actor a,UUID id){
+  var rows=units(a,"AND u.unit_id=?",id);
+  if(rows.size()!=1)throw new WorkflowViolation("not_found");
+  return rows.getFirst();
+ }
+ public List<UnitView> list(OperationWorkflow.Actor a,String state,int limit){return list(a,state,limit,0,false,null,null);}
+ /**
+  * Units still in use come first (soonest expiry first) and finished ones last, so a newly issued bag is never pushed off the page by used or
+  * destroyed bags. The caller reads on with offset; open leaves finished units out; unitRef (letters without case) and patientRef find one bag
+  * or one patient's bags directly.
+  */
+ public List<UnitView> list(OperationWorkflow.Actor a,String state,int limit,int offset,boolean open,String unitRef,UUID patientRef){
   a.require("m15:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  if(offset<0)throw new WorkflowViolation("invalid_range");
   if(state!=null)try{State.valueOf(state);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
-  return scoped(a,()->{
-   List<UUID> ids=jdbc.query("SELECT unit_id FROM medicuria_operations.blood_units WHERE cell_id=? AND facility_id=? "+
-    "AND (?::text IS NULL OR state=?) ORDER BY expires_at,unit_id LIMIT ?",(rs,i)->rs.getObject(1,UUID.class),
-    a.cell(),a.facility(),state,state,limit);
-   List<UnitView> out=new ArrayList<>();
-   for(UUID id:ids)out.add(unitView(a,id));
-   return out;
-  });
+  String ref=unitRef==null||unitRef.isBlank()?null:code(unitRef.strip(),160);
+  return scoped(a,()->units(a,"AND (?::text IS NULL OR u.state=?::text) AND (NOT ?::boolean OR NOT "+FINISHED+") AND (?::text IS NULL OR upper(u.unit_ref)=upper(?::text)) "+
+   "AND (?::uuid IS NULL OR r.patient_ref=?::uuid) ORDER BY "+FINISHED+",u.expires_at,u.unit_id LIMIT ? OFFSET ?",
+   state,state,open,ref,ref,patientRef,patientRef,limit,offset));
  }
  public UnitView one(OperationWorkflow.Actor a,UUID id){
   a.require("m15:read");
@@ -336,6 +357,27 @@ public final class BloodStore {
    evt,a.cell(),a.facility(),unit,version,outboxType==null?action:outboxType,payload);
  }
 
+ /**
+  * A reaction or a bedside mismatch reaches the doctors: the doctor who asked for the blood, and everyone on shift who reviews reactions
+  * (m15:reaction_review), each get an internal message in their own inbox, in this transaction. The person who reports is not told their own
+  * news. The text names the bag, never the patient. A message that fails is logged and undone alone: the report itself is always kept, stays in
+  * the open-reactions list and in the outbox.
+  */
+ private void tellDoctors(OperationWorkflow.Actor a,UUID cmd,String unitRef,UUID reservation,String title,String body){
+  if(messages==null)return;
+  List<UUID> to=jdbc.query("SELECT q.requested_by FROM medicuria_operations.blood_reservations r JOIN medicuria_operations.blood_requests q ON q.cell_id=r.cell_id "+
+   "AND q.facility_id=r.facility_id AND q.request_id::text=r.request_ref WHERE r.cell_id=? AND r.facility_id=? AND r.reservation_id=? "+
+   "UNION SELECT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active AND g.shift_from<=clock_timestamp() "+
+   "AND g.shift_until>clock_timestamp() AND g.valid_until>clock_timestamp() AND 'm15:reaction_review'=ANY(g.permissions)",
+   (rs,i)->rs.getObject(1,UUID.class),a.cell(),a.facility(),reservation,a.cell(),a.facility());
+  for(UUID who:to){
+   if(who.equals(a.actor()))continue;
+   try{
+    nested.executeWithoutResult(s->messages.sendToStaff(a,"M15",UUID.nameUUIDFromBytes((cmd+"|"+who+"|blood-alert").getBytes(StandardCharsets.UTF_8)),who,title,body.replace("{unit}",unitRef),"en"));
+   }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"blood_alert_not_delivered command="+cmd,e);}
+  }
+ }
+
  // ---------- configured-policy helpers (fail closed) ----------
  private void approvedStorage(OperationWorkflow.Actor a,String storage){
   String s=code(storage,160);
@@ -404,8 +446,12 @@ public final class BloodStore {
     if(!expires.isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
    }
    if(intakeStorage!=null)approvedStorage(a,intakeStorage);
+   // A bag collected here keeps the number written on it: origin = a collected donor's bag number, so staff do not type it twice.
+   String bag=ref!=null?null:jdbc.queryForList("SELECT d.bag_ref FROM medicuria_operations.blood_donors d WHERE d.cell_id=? AND d.facility_id=? AND d.status='COLLECTED' AND upper(d.bag_ref)=upper(?) "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.blood_units u WHERE u.cell_id=d.cell_id AND u.facility_id=d.facility_id AND u.unit_ref=d.bag_ref)",
+    String.class,a.cell(),a.facility(),origin).stream().findFirst().orElse(null);
    UUID id=UUID.randomUUID();
-   String unitRef=ref!=null?ref:"U-"+java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString().replace("-","")+"-"+id.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT);
+   String unitRef=ref!=null?ref:bag!=null?bag:"U-"+java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString().replace("-","")+"-"+id.toString().substring(0,8).toUpperCase(java.util.Locale.ROOT);
    jdbc.update("INSERT INTO medicuria_operations.blood_units (unit_id,cell_id,facility_id,unit_ref,product_code,group_code,origin_ref,collected_at,expires_at,"+
     "state,version,intake_actor,last_actor,intake_storage_code) VALUES(?,?,?,?,?,?,?,?,?,'RECEIVED',1,?,?,?)",
     id,a.cell(),a.facility(),unitRef,product,grp,origin,ts(req.collectedAt()),ts(expires),a.actor(),a.actor(),intakeStorage);
@@ -467,8 +513,10 @@ public final class BloodStore {
   final String hash1=req.volumeMl()==null?base:hashParts(base,"VOLUME",req.volumeMl());   // appended only when present, so earlier command hashes are unchanged
   // V1260: a free-text note belongs to an observation only (drawn "Observations before"); appended to the hash only when present.
   final String obsNote=note(req.note());
-  if(obsNote!=null&&action!=Action.RECORD_OBSERVATION)throw new WorkflowViolation("invalid_blood_reference");
+  if(obsNote!=null&&action!=Action.RECORD_OBSERVATION&&action!=Action.ESCALATE_REACTION)throw new WorkflowViolation("invalid_blood_reference");
   final String hash=obsNote==null?hash1:hashParts(hash1,"NOTE",obsNote);
+  // The drawn "Escalate to doctor" always carries its reason.
+  if(action==Action.ESCALATE_REACTION&&(obsNote==null||obsNote.length()<3))throw new WorkflowViolation("invalid_reaction_detail");
   // Volume transfused belongs to completion only; the bound is technical (V443), not a clinical rule.
   if(req.volumeMl()!=null&&(action!=Action.COMPLETE_TRANSFUSION||req.volumeMl()<1||req.volumeMl()>2000))throw new WorkflowViolation("invalid_blood_reference");
   Done done=scoped(a,()->{
@@ -520,7 +568,9 @@ public final class BloodStore {
     case QUARANTINE -> {code(req.reasonCode(),160);next=State.QUARANTINED;storage=null;}
     case DISCARD -> {code(req.reasonCode(),160);next=State.DISCARDED;storage=null;}
     case RESERVE -> {
-     patient=req(req.patientRef());String request=code(req.requestRef(),160);
+     patient=req(req.patientRef());
+     // The number shown on the request list (first 8 characters) is joined to its full request, so issue moves the request on too.
+     String request=BloodRequestStore.fullRef(jdbc,a,code(req.requestRef(),160),patient);
      if(!u.expires().isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
      var groupings=jdbc.queryForList("SELECT evidence_id,group_code FROM medicuria_operations.blood_patient_evidence WHERE cell_id=? AND facility_id=? "+
       "AND patient_ref=? AND kind='GROUPING' AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a.cell(),a.facility(),patient);
@@ -571,6 +621,14 @@ public final class BloodStore {
      BloodRequestStore.advanceFromUnit(jdbc,a,jdbc.queryForObject("SELECT request_ref FROM medicuria_operations.blood_reservations WHERE reservation_id=?",String.class,reservation),
       patient,"ISSUED",unitId,req.commandId()); // V630 request link
     }
+    case RECEIVE_ON_WARD -> {
+     // The bag has arrived: signed once, by someone other than the issuer (the database refuses the same person too). The unit stays ISSUED.
+     var r=reservationFor(a,unitId,"ISSUED");reservation=r.id();patient=r.patient();
+     var was=jdbc.queryForMap("SELECT issued_by,ward_received_by FROM medicuria_operations.blood_reservations WHERE reservation_id=?",reservation);
+     if(was.get("ward_received_by")!=null)throw new WorkflowViolation("ward_receipt_already_recorded");
+     if(a.actor().equals(was.get("issued_by")))throw new WorkflowViolation("custody_receiver_must_be_independent");
+     jdbc.update("UPDATE medicuria_operations.blood_reservations SET ward_received_by=?,ward_received_at=clock_timestamp(),updated_at=clock_timestamp() WHERE reservation_id=?",a.actor(),reservation);
+    }
     case RETURN -> {
      var r=reservationFor(a,unitId,"ISSUED");reservation=r.id();patient=r.patient();
      jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='RETURNED',returned_by=?,return_condition=?,returned_at=clock_timestamp(),updated_at=clock_timestamp() WHERE reservation_id=?",
@@ -614,7 +672,7 @@ public final class BloodStore {
       UUID.randomUUID(),a.cell(),a.facility(),reservation,unitId,a.actor());
      next=State.ADMINISTERED;
     }
-    case RECORD_OBSERVATION, REPORT_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION -> {
+    case RECORD_OBSERVATION, REPORT_REACTION, ESCALATE_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION -> {
      var r=reservationFor(a,unitId,"ADMINISTERED");reservation=r.id();patient=r.patient();
      String kind;String obsCode=req.observationCode()==null?null:code(req.observationCode(),80);
      String obsRef=req.observationRef()==null?null:code(req.observationRef(),160);
@@ -627,6 +685,11 @@ public final class BloodStore {
        if(r.reactionOpen())throw new WorkflowViolation("reaction_already_open");
        jdbc.update("UPDATE medicuria_operations.blood_reservations SET reaction_open=true,updated_at=clock_timestamp() WHERE reservation_id=?",reservation);
        outboxType="REACTION_ESCALATION";
+      }
+      case ESCALATE_REACTION -> {
+       // Kept on the transfusion timeline with its reason; the reaction stays open until a physician has reviewed it.
+       if(!r.reactionOpen())throw new WorkflowViolation("no_open_reaction");
+       kind="OBSERVATION";obsCode="ESCALATED_TO_DOCTOR";outboxType="REACTION_ESCALATION";
       }
       case REVIEW_REACTION -> {
        kind="REACTION_REVIEW";rv=review(req.review());
@@ -662,6 +725,12 @@ public final class BloodStore {
    setState(a,u,next,storage);
    event(a,req.commandId(),unitId,u.version()+1,auditAction,u.state().name(),next.name(),patient,reservation,hash,outboxType);
    finish(a,req.commandId(),unitId,u.version()+1);
+   if(mismatch)tellDoctors(a,req.commandId(),u.unitRef(),reservation,"Blood bag does not match the patient / Poche de sang : discordance",
+    "Bedside check of bag {unit}: the patient or the bag did not match. The bag is stopped and must go back to the blood bank.\n"+
+    "Contrôle au chevet de la poche {unit} : le patient ou la poche ne correspond pas. La poche est arrêtée et doit retourner à la banque de sang.");
+   else if("REACTION_ESCALATION".equals(outboxType))tellDoctors(a,req.commandId(),u.unitRef(),reservation,"Transfusion reaction: see the patient now / Réaction transfusionnelle : voir le patient",
+    "Suspected transfusion reaction with bag {unit}. See the patient now, then review it in Blood bank > Transfusion reactions.\n"+
+    "Réaction transfusionnelle suspectée avec la poche {unit}. Voir le patient maintenant, puis faire la revue dans Banque de sang > Réactions transfusionnelles.");
    return new Done(unitView(a,unitId),mismatch);
   });
   if(done.mismatch())throw new WorkflowViolation("bedside_identity_mismatch");

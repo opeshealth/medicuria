@@ -302,3 +302,13 @@
  .phHome .phMoreBtn,.phHome .phScan,.phHome .phPager button,.phHome .phRefresh{min-width:48px}
 }
 @media(forced-colors:active){.phCard,.phWelcome,.phHome .tbtn,.pill,.phHome .dark,.phHome .phQTile,.phNew{border:1px solid CanvasText}}
+/* Cover chip: the name billing recorded, cut with dots when long (the full name is its title and in its pop-up); the dot is green while a cover is active. */
+.phHome .phCnps{cursor:pointer}
+.phCnps span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phCover .dot[data-on]{color:var(--success)}
+/* The hospital seal behind the home, cards as flat glass (5-pharmacy.html mc-glass); not printed. */
+.phHome[data-seal-home]{position:relative;isolation:isolate}
+.phHome[data-seal-home]::before{content:"";position:absolute;inset:0;z-index:var(--layer-behind);background:var(--hospital-seal) no-repeat center 190px/min(640px,72%);opacity:.16;pointer-events:none}
+.phHome[data-seal-home] .phCard{background-color:color-mix(in srgb,var(--surface) 55%,transparent)}
+.phHome[data-seal-home] table.phTable td{background-color:transparent}
+@media print{.phHome[data-seal-home]::before{display:none}}

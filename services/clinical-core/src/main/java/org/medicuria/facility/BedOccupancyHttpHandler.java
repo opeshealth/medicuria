@@ -91,7 +91,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","ward_privilege_required","second_person_required"->403;case "proposal_open","already_decided"->409;case "not_found","patient_not_found"->404;
-   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_not_clean","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation","note_required"->422;
    default->503;
   };
@@ -170,7 +170,8 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
       send(x,200,"{\"bedId\":"+json(id.toString())+",\"metaRevision\":"+next+",\"meta\":"+render(meta)+"}",rid);}
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
      case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
-     case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:null;
+     case "list-beds"->{var ws=setupOrEmpty(setupSvc,a,id);// the ward's own approved frequency, else the approved ward setting "Hours between nursing rounds" (V821)
+      Integer hours=ws.get("roundingHours") instanceof Integer freq?freq:svc.approvedRoundHours(a);
       send(x,200,"{\"ward\":"+render(ws)+",\"beds\":"+render(withExtras(svc.bedsOfWard(a,id),boardSvc,a,id,hours))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);}
      case "create-ward"->{
       allowSome(body,Set.of("code","name"),Set.of("floor","wing","wardNumber"));

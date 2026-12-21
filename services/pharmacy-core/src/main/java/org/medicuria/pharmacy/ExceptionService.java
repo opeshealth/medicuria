@@ -90,6 +90,24 @@ public class ExceptionService {
   return new Reply(reply.status(),out);
  }
 
+ /**
+  * Drawn "Retry stop": sends the settled outcome of a stop to the prescribing service again when it did not confirm it. Only after two people settled the
+  * stop (status RESOLVED): before that there is no outcome to send. It never moves stock, and the peer keeps one answer for each dispense.
+  */
+ public Reply retryStop(Actor a,UUID key,UUID id){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  Reply reply=db.command(a,key,"exception.retry_stop",id,()->{
+   Map<String,Object> e=db.one("SELECT status,dispense_id,kind FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
+   if(!"STOP_REQUESTED".equals(e.get("kind"))||!"RESOLVED".equals(e.get("status")))throw new Violation("invalid_transition");
+   db.audit(a,key,"EXCEPTION",id,"STOP_RETRY","RESOLVED","RESOLVED",m("dispenseId",e.get("dispenseId").toString()));
+   return new Reply(200,m("exceptionId",id,"dispenseId",e.get("dispenseId")));
+  });
+  Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
+  boolean confirmed=dispenses.resolveStopAtM08(a,key,Db.uuid(out.get("dispenseId")));
+  out.put("stopConfirmationStatus",confirmed?"CONFIRMED":"PENDING");
+  return new Reply(reply.status(),out);
+ }
+
  /** Runs the governed timers and retries already reconciled stops. Elapsed time never resolves a physical outcome. */
  public Reply sweep(Actor a,UUID key){
   a.require(Perm.EXCEPTION_RESOLVE);
@@ -153,6 +171,6 @@ public class ExceptionService {
 
  public List<Map<String,Object>> list(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status, CASE WHEN e.kind='STOP_REQUESTED' AND e.status='RESOLVED' THEN CASE WHEN d.m08_stop_confirmed_at IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END END AS stop_confirmation_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id ORDER BY (e.status='RESOLVED' AND (e.kind<>'STOP_REQUESTED' OR d.m08_stop_confirmed_at IS NOT NULL)),e.opened_at DESC LIMIT 200"));
+  return db.scoped(a,()->dispenses.disclosed(a,"EXCEPTIONS",db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status,d.order_ref,d.patient_ref,o.patient_label,d.product_code,d.quantity,d.unit, CASE WHEN e.kind='STOP_REQUESTED' AND e.status='RESOLVED' THEN CASE WHEN d.m08_stop_confirmed_at IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END END AS stop_confirmation_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref ORDER BY (e.status='RESOLVED' AND (e.kind<>'STOP_REQUESTED' OR d.m08_stop_confirmed_at IS NOT NULL)),e.opened_at DESC LIMIT 200")));
  }
 }

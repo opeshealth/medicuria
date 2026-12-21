@@ -59,6 +59,9 @@ public interface ReleaseAuthority {
   * Display only; the automatic allergy check at release (M08) is unchanged.
   */
  default String allergyState(Actor actor,UUID patient){return "UNKNOWN";}
+ /** The same read with the time of the last change of the allergy record (null when not known). Display only, fails closed to UNKNOWN. */
+ record AllergyRead(String state,Instant changedAt){static final AllergyRead UNKNOWN=new AllergyRead("UNKNOWN",null);}
+ default AllergyRead allergyRead(Actor actor,UUID patient){return new AllergyRead(allergyState(actor,patient),null);}
  /**
   * Whether this person may open this prescription in the medication service (care scope, consent and permission are decided there, not here).
   * Asked for people outside the pharmacy before they read or answer anything on an order. Fails closed: no answer refuses.

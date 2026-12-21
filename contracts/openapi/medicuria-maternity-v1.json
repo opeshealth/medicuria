@@ -1587,6 +1587,131 @@
     "x-audit-event": "nursing_maternity.birth_recorded"
    }
   },
+  "/caesarean-calls": {
+   "get": {
+    "summary": "Calls for a caesarean whose birth is not recorded yet, oldest first (V1181)",
+    "description": "What theatre has to prepare: the latest call of each labour in progress. Needs maternity:caesarean_calls_read (theatre staff; it opens nothing else of maternity), maternity:read or maternity:write. truncated is true when more than 200 wait. Each call also tells the doctor on duty through the shared report to the doctor (kind CAESAREAN_CALLED).",
+    "operationId": "listCaesareanCalls",
+    "x-capability": "maternity:caesarean_calls_read",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "items",
+          "truncated"
+         ],
+         "properties": {
+          "truncated": {
+           "type": "boolean"
+          },
+          "items": {
+           "type": "array",
+           "maxItems": 200,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "callId",
+             "labourId",
+             "patientId",
+             "bed",
+             "indication",
+             "calledBy",
+             "calledAt"
+            ],
+            "properties": {
+             "callId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "labourId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "bed": {
+              "type": "string"
+             },
+             "indication": {
+              "type": "string"
+             },
+             "calledBy": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "calledAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/births": {
    "get": {
     "summary": "Births with baby record number and notification",

@@ -40,7 +40,8 @@
        "type": "string",
        "enum": [
         "ADMISSION_APPROVAL",
-        "TRANSFER_ACCEPTANCE"
+        "TRANSFER_ACCEPTANCE",
+        "TRANSFER_MOVE"
        ]
       }
      },

@@ -25,6 +25,10 @@ public final class TransportRegisterService {
    @Value("${medicuria.operations.transport.register.single-person-allowed:false}")boolean singlePersonAllowed){
   this.store=store;this.jdbc=jdbc;this.json=JsonMapper.builder().build();this.singlePersonAllowed=singlePersonAllowed;
  }
+ /** The hospital's time zone (M29 profile), for the departure time of a dispatched trip. Not wired in a unit test: the time is then left empty. */
+ private FacilityZones zones;
+ @org.springframework.beans.factory.annotation.Autowired
+ void facilityZone(@Value("${medicuria.ops.facility-zone:}")String zone){this.zones=FacilityZones.operations(zone);}
  private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new WorkflowViolation("not_found");return s;}
  private void audit(OperationWorkflow.Actor a,String action,UUID commandId,String digest){
   UUID subject=UUID.nameUUIDFromBytes((a.cell()+":"+a.facility()+":M25:transport-register-cases").getBytes(StandardCharsets.UTF_8));
@@ -38,7 +42,7 @@ public final class TransportRegisterService {
   jdbc.update("INSERT INTO medicuria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M25',?,?,?::jsonb)",
    ev,a.cell(),a.facility(),subject,"M25_"+action,ver==null?1:ver,"{\"digest\":\""+sha+"\"}");
  }
- private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,version,"
+ private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,source_case::text AS source_case,version,"
   +"created_by::text AS created_by,last_actor::text AS last_actor,created_at::text AS created_at,updated_at::text AS updated_at";
  @SuppressWarnings("unchecked")
  private Map<String,Object> shape(Map<String,Object> r){
@@ -60,6 +64,43 @@ public final class TransportRegisterService {
   return store.scoped(a,()->jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,version,occurred_at::text AS occurred_at FROM "+S+
    "steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id));
  }
+ private static final java.util.regex.Pattern NUMBER=java.util.regex.Pattern.compile("\\b([0-9a-fA-F]{8})(?:-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?\\b");
+ /** The record of a screen that a typed number names (its first 8 characters, as the lists show it). Null unless exactly one matches. */
+ private static Map<String,Object> named(JdbcTemplate jdbc,OperationWorkflow.Actor a,String screen,String typed){
+  var m=NUMBER.matcher(typed==null?"":typed);
+  if(!m.find())return null;
+  var l=jdbc.queryForList("SELECT id,patient_ref FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen=? AND left(id::text,8)=? LIMIT 2",
+   a.cell(),a.facility(),screen,m.group(1).toLowerCase(Locale.ROOT));
+  return l.size()==1?l.getFirst():null;
+ }
+ /** A key of its own for a record that a step makes on the next page, so a retry of the step never makes a second one. */
+ private static UUID derived(UUID commandId,String what){return UUID.nameUUIDFromBytes((commandId+"|"+what).getBytes(StandardCharsets.UTF_8));}
+ /**
+  * A vehicle was reported faulty: every assignment not yet dispatched and every trip still under way with that vehicle gets one open line on
+  * Delays and exceptions, where the dispatcher acts. Same transaction as the fault; TransportFleetService calls it and audits each line
+  * returned (new record, its key).
+  */
+ static Map<UUID,UUID> vehicleFault(JdbcTemplate jdbc,OperationWorkflow.Actor a,UUID commandId,String registration,String note){
+  JsonMapper json=JsonMapper.builder().build();
+  var open=jdbc.queryForList("SELECT c.id FROM "+S+"cases c LEFT JOIN "+S+"cases s ON s.cell_id=c.cell_id AND s.facility_id=c.facility_id AND s.id=c.source_case "
+   +"WHERE c.cell_id=? AND c.facility_id=? AND ((c.screen='assign' AND c.status IN('NEW','OK') AND "+plate("c.fields->>'f1'")+"="+plate("?")+") "
+   +"OR (c.screen='trips' AND c.status IN('SENT','PROGRESS') AND "+plate("s.fields->>'f1'")+"="+plate("?")+")) ORDER BY c.created_at",
+   UUID.class,a.cell(),a.facility(),registration,registration);
+  Map<UUID,UUID> made=new LinkedHashMap<>();
+  for(UUID target:open){
+   UUID id=UUID.randomUUID(),key=derived(commandId,"fault|"+target);
+   Map<String,String> f=new TreeMap<>();
+   f.put("f0",(target.toString().substring(0,8).toUpperCase(Locale.ROOT)+" "+registration).strip());
+   f.put("f1","Vehicle fault / Panne du v\u00e9hicule: "+note);
+   jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,created_by,command_id,last_actor,source_case) "
+    +"SELECT ?,?,?,'exceptions',start_status,?::jsonb,?,?,?,? FROM "+S+"screens WHERE screen='exceptions'",
+    id,a.cell(),a.facility(),json.writeValueAsString(f),a.actor(),key,a.actor(),target);
+   made.put(id,key);
+  }
+  return made;
+ }
+ /** Registration as compared everywhere: upper case, one space. A typed plate is matched, never changed. */
+ static String plate(String sql){return "upper(regexp_replace(btrim("+sql+"),'\\s+',' ','g'))";}
  public Map<String,Object> create(OperationWorkflow.Actor a,CreateRequest r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(r.fields()==null)throw new WorkflowViolation("invalid_request");
@@ -78,9 +119,14 @@ public final class TransportRegisterService {
    if(!prior.isEmpty())return one(a,(UUID)prior.getFirst().get("id"));
    for(String k:String.valueOf(d.getFirst().get("required")).replaceAll("[{}]","").split(","))
     if(!k.isBlank()&&!f.containsKey(k.strip()))throw new WorkflowViolation("field_required_"+k.strip());
+   // The number typed in the first field joins the record to the one before it: assignment to request, trip to assignment. The patient follows.
+   var source="assign".equals(sc)?named(jdbc,a,"trequest",f.get("f0")):"trips".equals(sc)?named(jdbc,a,"assign",f.get("f0")):null;
+   if("trips".equals(sc)&&source!=null&&!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen='trips' AND source_case=?",
+     a.cell(),a.facility(),source.get("id")).isEmpty())throw new WorkflowViolation("trip_already_started");
+   UUID patient=r.patientRef()!=null||source==null?r.patientRef():(UUID)source.get("patient_ref");
    UUID id=UUID.randomUUID();String start=(String)d.getFirst().get("start_status");
-   jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?)",
-    id,a.cell(),a.facility(),sc,start,json.writeValueAsString(f),r.patientRef(),a.actor(),r.commandId(),a.actor());
+   jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
+    id,a.cell(),a.facility(),sc,start,json.writeValueAsString(f),patient,a.actor(),r.commandId(),a.actor(),source==null?null:source.get("id"));
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_CREATED",r.commandId(),"case|"+id);
    return one(a,id);
   });
@@ -90,6 +136,8 @@ public final class TransportRegisterService {
   if(r.step()==null||!r.step().matches("a[0-9]"))throw new WorkflowViolation("invalid_transition");
   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
   if(note!=null&&(note.length()>500||note.chars().anyMatch(c->c<32&&c!='\n')))throw new WorkflowViolation("reason_required");
+  // The zone may be asked from the scheduling service: do it here, so no call runs inside the transaction (the answer is kept).
+  if(zones!=null&&"a1".equals(r.step()))zones.read(a.cell(),a.facility());
   return store.scoped(a,()->{
    var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? AND module_id='M25'",
     a.cell(),a.facility(),a.actor(),r.commandId());
@@ -109,13 +157,55 @@ public final class TransportRegisterService {
    boolean single=singlePersonAllowed||FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1;
    if(second&&!single&&(a.actor().equals(creator)||a.actor().equals(previous)))throw new WorkflowViolation("decider_must_be_independent");
    boolean check=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_before_dispatch")==1;
-   if(check&&"assign".equals(sc)&&"a1".equals(r.step())&&(note==null||note.length()<3))throw new WorkflowViolation("vehicle_check_required");
+   String stepNote=note;
+   if("assign".equals(sc)&&"a1".equals(r.step()))stepNote=dispatchable(a,c,check,note);
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
    jdbc.update("UPDATE "+S+"cases SET status=?,version=?,last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",to,v,a.actor(),a.cell(),a.facility(),id);
    jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,vehicle_check_required)"
-    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,note,v,check);
+    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,stepNote,v,check);
+   if("assign".equals(sc)&&"a1".equals(r.step()))startTrip(a,r.commandId(),id,c);
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_"+r.step().toUpperCase(Locale.ROOT),r.commandId(),"case|"+id+"|"+v+"|"+to);
    return one(a,id);
   });
+ }
+ /**
+  * Before a dispatch the vehicle is looked up in the fleet by its registration. Out of service, or with a fault not yet fixed: refused, unless
+  * the hospital switched refuse_unfit_vehicle off; the dispatcher clears it with Back from service or Fault fixed. When the hospital asks for a
+  * check before dispatch, the newest signed check inside vehicle_check_valid_hours is found here and written on the step as its reference (the
+  * drawn step has no field for it); a reference typed by the caller still counts. A vehicle that is not in the fleet has nothing to look up.
+  */
+ private String dispatchable(OperationWorkflow.Actor a,Map<String,Object> c,boolean check,String note){
+  @SuppressWarnings("unchecked") Map<String,Object> f=json.readValue(String.valueOf(c.get("fields")),Map.class);
+  String typed=String.valueOf(f.getOrDefault("f1",""));
+  var v=jdbc.queryForList("SELECT v.vehicle_id,v.status,EXISTS(SELECT 1 FROM medicuria_operations.transport_vehicle_checks k WHERE k.cell_id=v.cell_id AND k.facility_id=v.facility_id "
+   +"AND k.vehicle_id=v.vehicle_id AND k.status='FAULT') AS fault FROM medicuria_operations.transport_vehicles v WHERE v.cell_id=? AND v.facility_id=? AND "+plate("v.registration")+"="+plate("?")+" FOR SHARE OF v",
+   a.cell(),a.facility(),typed);
+  if(!v.isEmpty()&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","refuse_unfit_vehicle")==1){
+   if("OUT_OF_SERVICE".equals(v.getFirst().get("status")))throw new WorkflowViolation("vehicle_out_of_service");
+   if(Boolean.TRUE.equals(v.getFirst().get("fault")))throw new WorkflowViolation("vehicle_fault_open");
+  }
+  if(!check||(note!=null&&note.length()>=3))return note;
+  if(v.isEmpty())throw new WorkflowViolation("vehicle_check_required");
+  int hours=(int)FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_valid_hours");
+  var k=jdbc.queryForList("SELECT check_id::text FROM medicuria_operations.transport_vehicle_checks WHERE cell_id=? AND facility_id=? AND vehicle_id=? AND status='SIGNED' "
+   +"AND decided_at>clock_timestamp()-make_interval(hours=>?) ORDER BY decided_at DESC LIMIT 1",String.class,a.cell(),a.facility(),v.getFirst().get("vehicle_id"),hours);
+  if(k.isEmpty())throw new WorkflowViolation("vehicle_check_required");
+  return "Vehicle check / Contr\u00f4le du v\u00e9hicule "+k.getFirst().substring(0,8).toUpperCase(Locale.ROOT);
+ }
+ /** Dispatch opens the trip on the crew's Trips page, joined to its assignment and patient, leaving now. Same transaction as the dispatch. */
+ private void startTrip(OperationWorkflow.Actor a,UUID commandId,UUID assignment,Map<String,Object> c){
+  // A trip the crew already started for this assignment stays the only one.
+  if(!jdbc.queryForList("SELECT 1 FROM "+S+"cases WHERE cell_id=? AND facility_id=? AND screen='trips' AND source_case=?",a.cell(),a.facility(),assignment).isEmpty())return;
+  @SuppressWarnings("unchecked") Map<String,Object> f=json.readValue(String.valueOf(c.get("fields")),Map.class);
+  Map<String,String> t=new TreeMap<>();
+  t.put("f0",assignment.toString().substring(0,8).toUpperCase(Locale.ROOT));
+  var zone=zones==null?Optional.<java.time.ZoneId>empty():zones.read(a.cell(),a.facility());
+  zone.ifPresent(z->t.put("f1",java.time.LocalTime.now(z).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString()));
+  if(f.get("f4")!=null)t.put("f4",String.valueOf(f.get("f4")));
+  UUID id=UUID.randomUUID(),key=derived(commandId,"trip");
+  jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) "
+   +"SELECT ?,?,?,'trips',start_status,?::jsonb,?,?,?,?,? FROM "+S+"screens WHERE screen='trips'",
+   id,a.cell(),a.facility(),json.writeValueAsString(t),c.get("patient_ref"),a.actor(),key,a.actor(),assignment);
+  audit(a,"REGISTER_TRIPS_CREATED",key,"case|"+id);
  }
 }

@@ -17,7 +17,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
-import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
+import {allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
 import {readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
@@ -54,7 +54,7 @@ const d={
   addRow:"Add a test",removeRow:"Remove this test",recorded:"Results already recorded",review:"Review the screening and store the unit",reviewStorage:"Storage location",
   storageUnread:"The approved storage locations could not be read. Type the approved location; the service checks it.",choose:"Choose…",
   quarantineSection:"Quarantine or discard",quarantine:"Quarantine",discard:"Discard unit",reason:"Reason",
-  reserveSection:"Reserve this unit for a patient",request:"Transfusion request reference",reserve:"Reserve unit",release:"Release reservation",
+  reserveSection:"Reserve this unit for a patient",request:"Transfusion request reference",openRequest:"Blood request of this patient",noOpenRequest:"This patient has no open blood request. Write the reference of the paper request.",requestsUnread:"The blood requests could not be read. Write the request number shown on the Blood requests page.",otherRef:"Another reference",wardReceive:"Receive on the ward",wardReceived:"Received on the ward",wardReceiveNote:"Someone other than the person who issued the bag signs for it.",reserve:"Reserve unit",release:"Release reservation",
   issueSection:"Issue the unit",receiver:"Staff member receiving the unit",noReceivers:"No other staff member on shift may receive blood. The blood bank manager must give a ward nurse the right to receive blood, and a shift.",
   receiversUnread:"The list of staff on shift could not be read.",shiftUntil:"on shift until",transport:"Transport reference",issue:"Issue unit",
   returnSection:"Record the return of the unit",condition:"Condition of the unit on return",returnUnit:"Record return",
@@ -101,7 +101,7 @@ const d={
   addRow:"Ajouter un test",removeRow:"Retirer ce test",recorded:"Résultats déjà enregistrés",review:"Revoir le dépistage et stocker l’unité",reviewStorage:"Lieu de stockage",
   storageUnread:"Les lieux de stockage approuvés n’ont pas pu être lus. Saisissez le lieu approuvé ; le service le vérifie.",choose:"Choisir…",
   quarantineSection:"Mettre en quarantaine ou éliminer",quarantine:"Mettre en quarantaine",discard:"Éliminer l’unité",reason:"Motif",
-  reserveSection:"Réserver cette unité pour un patient",request:"Référence de la demande de transfusion",reserve:"Réserver l’unité",release:"Libérer la réservation",
+  reserveSection:"Réserver cette unité pour un patient",request:"Référence de la demande de transfusion",openRequest:"Demande de sang de ce patient",noOpenRequest:"Ce patient n’a aucune demande de sang ouverte. Écrivez la référence de la demande papier.",requestsUnread:"Les demandes de sang n’ont pas pu être lues. Écrivez le numéro affiché sur la page Demandes de sang.",otherRef:"Autre référence",wardReceive:"Réceptionner dans le service",wardReceived:"Réceptionnée dans le service",wardReceiveNote:"Une autre personne que celle qui a délivré la poche signe la réception.",reserve:"Réserver l’unité",release:"Libérer la réservation",
   issueSection:"Délivrer l’unité",receiver:"Membre du personnel qui reçoit l’unité",noReceivers:"Aucun autre membre du personnel en service ne peut recevoir du sang. Le responsable de la banque de sang doit donner à un infirmier le droit de recevoir du sang, ainsi qu’une période de service.",
   receiversUnread:"La liste du personnel en service n’a pas pu être lue.",shiftUntil:"en service jusqu’à",transport:"Référence de transport",issue:"Délivrer l’unité",
   returnSection:"Enregistrer le retour de l’unité",condition:"État de l’unité au retour",returnUnit:"Enregistrer le retour",
@@ -150,6 +150,8 @@ const reasons:Record<string,{en:string;fr:string}>={
  bedside_checker_must_be_independent:{en:"A different staff member must do the second check.",fr:"Un autre membre du personnel doit faire le second contrôle."},
  bedside_checks_incomplete:{en:"Two passed checks by two different people are required.",fr:"Deux contrôles réussis par deux personnes différentes sont requis."},
  reaction_review_pending:{en:"The open reaction must be reviewed first.",fr:"La réaction ouverte doit d’abord être revue."},
+ ward_receipt_already_recorded:{en:"This bag has already been received on the ward.",fr:"Cette poche a déjà été réceptionnée dans le service."},
+ custody_receiver_must_be_independent:{en:"Another person than the one who issued the bag must do this.",fr:"Une autre personne que celle qui a délivré la poche doit le faire."},
  unit_expired:{en:"The unit has expired.",fr:"L’unité est expirée."},
  evidence_revoked_or_expired:{en:"The laboratory evidence or the rule was withdrawn or has expired.",fr:"La preuve du laboratoire ou la règle a été retirée ou a expiré."}
 };
@@ -213,6 +215,9 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  const [storage,setStorage]=useState<string[]|null|undefined>(undefined),[screenRules,setScreenRules]=useState<string[]>([]);
  const [receivers,setReceivers]=useState<{receiverId:string;shiftUntil:string}[]|null|undefined>(undefined);
  const staffList=useStaffNames();
+ /** The chosen patient's live blood requests, so the unit is joined to the request it answers instead of a typed number. null = not read. */
+ const [asked,setAsked]=useState<{requestId:string;product:string;units:number;urgency:string;status:string;createdAt:string}[]|null|undefined>(undefined);
+ const [typedRef,setTypedRef]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading"),[stale,setStale]=useState(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<{kind:"saved"|"problem";text:string}|null>(null),[stop,setStop]=useState(false);
  const change=(k:keyof Form)=>(v:string)=>{setForm(s=>({...s,[k]:v}));setFormError("");};
@@ -223,7 +228,7 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
  },[]);
  const refresh=useCallback(async(keepId?:string)=>{
   const [list,pol,rules,rcv]=await Promise.all([
-   api<Unit[]>("GET","units",{query:{limit:200}}),
+   allUnits(),
    api<PolicyStatus>("GET","policy"),
    screen==="M15-S02"||screen==="M15-S03"||screen==="M15-S04"?api<{kind:string;label:string;crossmatchAcceptedResult?:string}[]>("GET","policy-rows"):Promise.resolve(null),
    screen==="M15-S04"?api<{receiverId:string;shiftUntil:string}[]>("GET","custody-receivers"):Promise.resolve(null)]);
@@ -250,6 +255,13 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
   setState("ready");
  },[screen,loadDetail]);
  useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  if(screen!=="M15-S03"||!uuid.test(form.patient)){setAsked(undefined);return;}
+  let live=true;setAsked(undefined);setTypedRef(false);
+  void api<{requestId:string;product:string;units:number;urgency:string;status:string;createdAt:string}[]>("GET","requests",{query:{patientRef:form.patient,limit:200}}).then(r=>{
+   if(live)setAsked(r.ok&&Array.isArray(r.data)?r.data.filter(x=>["REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED"].includes(x.status)):null);});
+  return()=>{live=false;};
+ },[screen,form.patient]);
  useAutoRefresh(()=>refresh(selected?.unitId),!busy);
  // Entries belong to one unit and one person: they are cleared on a new selection and after every saved step.
  const clearEntries=()=>{setForm(initial);setScreenRows(EMPTY_ROWS);setFormError("");setSigns([]);setPickPatient(false);};
@@ -544,7 +556,10 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
       <RequiredNote lang={lang}/>
       <FormSection legend={t.reserve}>
        <p className="form-note">{t.patient}: {uuid.test(form.patient)?patientName(form.patient):t.choose}</p>
-       {text(t.request,"request")}
+       {asked?.length&&!typedRef
+        ?<>{field(t.openRequest,<select value={form.request} required onChange={e=>change("request")(e.target.value)}><option value="">{t.choose}</option>{asked.map(x=><option key={x.requestId} value={x.requestId}>{x.requestId.slice(0,8).toUpperCase()} · {stateLabel(x.product,lang)} · {x.units} · {stateLabel(x.urgency,lang)} · {showTime(x.createdAt)}</option>)}</select>)}
+         <div><button type="button" className={ui.quiet} onClick={()=>{setTypedRef(true);change("request")("");}}>{t.otherRef}</button></div></>
+        :<>{asked!==undefined&&!asked?.length&&<p className="form-note" role="status">{asked===null?t.requestsUnread:t.noOpenRequest}</p>}{text(t.request,"request")}</>}
       </FormSection>
       {submit(t.reserve,<Check aria-hidden="true"/>)}</form>}
      {sel.state==="RESERVED"&&<div className={ui.rowActions}><button className={ui.secondary} type="button" disabled={busy} onClick={()=>void act("RELEASE_RESERVATION",{},{label:t.release,question:t.confirmRelease})}><Unlock aria-hidden="true"/>{t.release}</button></div>}
@@ -569,6 +584,9 @@ function ClassicBloodBankWorkbench({screen}:{screen:Screen}){
       {submit(t.returnReview,<ClipboardCheck aria-hidden="true"/>)}</form>}
      {res?.issuedAt&&<div className={ui.rowActions}><button type="button" className={ui.secondary} onClick={()=>slip("ISSUE",issueSections(lang,sel,slipNames))}><Printer aria-hidden="true"/>{t.printIssue}</button></div>}
     </>}
+    {(screen==="M15-S04"||screen==="M15-S05")&&sel.state==="ISSUED"&&(res?.wardReceivedAt
+     ?<p className="form-note">{t.wardReceived}: {showTime(res.wardReceivedAt)} · {staffName(staffList,res.wardReceivedBy,lang)}</p>
+     :<div className={ui.rowActions}><button className={ui.secondary} type="button" disabled={busy} onClick={()=>void act("RECEIVE_ON_WARD",{},{label:t.wardReceive,question:t.wardReceiveNote})}><PackagePlus aria-hidden="true"/>{t.wardReceive}</button></div>)}
     {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
      <Panel title={t.checkSection} description={t.checkIntro}>
       <ul className={styles.checks}>{[1,2].map(n=>{const done=(res?.bedsideChecksPassed??0)>=n;return <li key={n} data-done={done||undefined}>{t.checker} {n} <Badge tone={done?"good":undefined}>{done?t.checkDone:t.checkWaiting}</Badge></li>;})}</ul>

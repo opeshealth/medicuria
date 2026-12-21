@@ -30,9 +30,13 @@ public final class Domain {
    STATISTICS_READ="pharmacy.statistics_read", // facility aggregates only (hospital statistician); never implies pharmacy.read
    // The prescriber answers the pharmacist's question; it also reads the pharmacy side (hold, substitution, question, stop) of prescriptions
    // the clinical service lets this person open. ORDER_CARE_READ is the same read without the answer (ward nurse). Neither opens the queue or stock.
-   QUESTION_REPLY="pharmacy.question.reply", ORDER_CARE_READ="pharmacy.order_care.read";
+   QUESTION_REPLY="pharmacy.question.reply", ORDER_CARE_READ="pharmacy.order_care.read",
+   // The hospital administrator reads and closes the pharmacy's requests for an access change (05-H9). Nothing else in the pharmacy opens with it.
+   ADMIN_REQUEST_HANDLE="pharmacy.admin_request.handle",
+   // Procurement follows approved returns and claims with the supplier and records the answer (05-H10). No stock, dispensing or patient data.
+   SUPPLIER_FOLLOW_UP="pharmacy.supplier.follow_up";
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ,QUESTION_REPLY,ORDER_CARE_READ,ADMIN_REQUEST_HANDLE,SUPPLIER_FOLLOW_UP);
  }
 
  /**

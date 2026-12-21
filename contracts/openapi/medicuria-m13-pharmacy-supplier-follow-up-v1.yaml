@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M13 pharmacy returns to suppliers and claims
+  version: 1.0.0
+  description: >
+    Medicines the pharmacy sent back to a supplier, claims about a batch, and the supplier's answer (drawn supplier record, "Returns and claims").
+    A return is the approved ADJUST_OUT movement of POST /api/v1/pharmacy/batches/{id}/return-to-supplier. A claim needs pharmacy.stock.propose and a
+    DIFFERENT person with pharmacy.stock.approve. The answer needs pharmacy.supplier.follow_up and is written once, never by the proposer (also
+    enforced by the database). No stock is moved and no amount is kept. Each command writes audit and outbox in the same transaction and is
+    idempotent on Idempotency-Key.
+paths:
+  /api/v1/pharmacy/supplier-follow-up:
+    get:
+      operationId: listSupplierFollowUp
+      description: >
+        Returns and claims, the ones without an answer first, at most the latest 500 of each. With pharmacy.read every state is listed; with
+        pharmacy.supplier.follow_up alone only the approved ones.
+      responses:
+        '200':
+          description: Both lists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [returns, claims]
+                properties:
+                  returns: {type: array, items: {$ref: '#/components/schemas/Return'}}
+                  claims: {type: array, items: {$ref: '#/components/schemas/Claim'}}
+        '403': {description: permission_denied}
+  /api/v1/pharmacy/batches/{id}/supplier-claims:
+    post:
+      operationId: proposeSupplierClaim
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [supplierRef, whatIsWrong]
+              properties:
+                supplierRef: {type: string, minLength: 1, maxLength: 120}
+                whatIsWrong: {type: string, minLength: 3, maxLength: 400}
+      responses:
+        '201': {description: PROPOSED}
+        '403': {description: permission_denied}
+        '404': {description: not_found (no such batch)}
+        '409': {description: idempotency_collision}
+  /api/v1/pharmacy/supplier-claims/{id}/decision:
+    post:
+      operationId: decideSupplierClaim
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve]
+              properties:
+                approve: {type: boolean}
+                note: {type: [string, 'null'], minLength: 3, maxLength: 400, description: required to reject}
+      responses:
+        '200': {description: APPROVED or REJECTED}
+        '403': {description: 'permission_denied, approver_must_be_independent'}
+        '409': {description: 'invalid_transition, reason_required, idempotency_collision'}
+  /api/v1/pharmacy/supplier-follow-up/returns/{id}/answer:
+    post:
+      operationId: answerSupplierReturn
+      description: id is the movementId of the return.
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Answer'}
+      responses: &answered
+        '201': {description: Recorded}
+        '403': {description: 'permission_denied, approver_must_be_independent'}
+        '404': {description: not_found}
+        '409': {description: 'invalid_transition, supplier_answer_already_recorded, reason_required, idempotency_collision'}
+  /api/v1/pharmacy/supplier-follow-up/claims/{id}/answer:
+    post:
+      operationId: answerSupplierClaim
+      description: id is the claimId.
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Key'}]
+      requestBody: {$ref: '#/components/requestBodies/Answer'}
+      responses: *answered
+components:
+  parameters:
+    Key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  requestBodies:
+    Answer:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [outcome]
+            properties:
+              outcome: {type: string, enum: [RECEIVED, REPLACED, WAIVED], description: 'credit note received, goods replaced, or given up'}
+              creditNoteRef: {type: [string, 'null'], maxLength: 160, description: required unless WAIVED}
+  schemas:
+    Answered:
+      type: object
+      properties:
+        outcome: {type: [string, 'null'], enum: [RECEIVED, REPLACED, WAIVED, null]}
+        creditNoteRef: {type: [string, 'null']}
+        answeredBy: {type: [string, 'null'], format: uuid}
+        answeredAt: {type: [string, 'null'], format: date-time}
+    Decided:
+      type: object
+      properties:
+        batchId: {type: string, format: uuid}
+        batchNo: {type: string}
+        productCode: {type: string}
+        supplierRef: {type: string}
+        status: {type: string, enum: [PROPOSED, APPROVED, REJECTED]}
+        proposedBy: {type: string, format: uuid}
+        proposedAt: {type: string, format: date-time}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+    Return:
+      allOf:
+        - {$ref: '#/components/schemas/Decided'}
+        - {$ref: '#/components/schemas/Answered'}
+        - type: object
+          properties:
+            movementId: {type: string, format: uuid}
+            quantity: {type: string}
+            unit: {type: string}
+            reason: {type: [string, 'null']}
+    Claim:
+      allOf:
+        - {$ref: '#/components/schemas/Decided'}
+        - {$ref: '#/components/schemas/Answered'}
+        - type: object
+          properties:
+            claimId: {type: string, format: uuid}
+            whatIsWrong: {type: string}
+            decisionNote: {type: [string, 'null']}

@@ -16,7 +16,9 @@ import {w14} from "../drawn-work/words14";
 import {WardShell} from "./WardShell";
 import {MaternityDrawn} from "./MaternityDrawn";
 import {wardViewPath,type WardView} from "./ward-routes";
-import {PrintListButton,WardFormButton} from "./WardDialogs";
+import {HANDOVER_CHANGED,PrintListButton,WardFormButton} from "./WardDialogs";
+import {useStaffNames} from "../signing/Signatures";
+import {showTime} from "../../lib/facility-profile";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {failure,getRequestUnits,listRequests,type StockRequestSummary} from "../../lib/stock-requests/api";
@@ -46,8 +48,47 @@ export function WardViewScreen({view}:{view:"patients"|"handover"|"orders"|"regi
  if(view==="registers")return <div lang={l} data-ward-view={view}><WardShell><WardRegisters l={l}/></WardShell></div>;
  if(view==="patients")return <div lang={l} data-ward-view={view}><WardShell><WardInpatients l={l}/></WardShell></div>;
  if(view==="stock")return <div lang={l} data-ward-view={view}><WardShell><WardStock l={l}/></WardShell></div>;
- return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."} extra={<>{view==="handover"&&<><p className="cx-row"><WardFormButton k="handover" l={l}/></p><HandoverDetail l={l}/></>}
-</>}/></WardShell></div>;
+ if(view==="handover")return <div lang={l} data-ward-view={view}><WardShell>
+  <Head variant="stock" icon={FileText} title={w14(l,"Ward handover")} sub={l==="fr"?SPECS.handover.fr.sub:SPECS.handover.en.sub}/>
+  <p className="cx-row"><WardFormButton k="handover" l={l}/></p><WardNotes l={l}/><HandoverDetail l={l}/></WardShell></div>;
+ return <div lang={l} data-ward-view={view}><WardShell><SpecPage spec={SPECS[view]} lang={l} variant="stock" notBuilt={l==="fr"?"Non connecté : aucun service pour cette étape.":"Not connected: no service exists for this step yet."}/></WardShell></div>;
+}
+
+/** One ward handover or ward action, as "Write handover" and "Record action" save it (M10 handover note to the nurses). */
+type WardNote={noteId:string;senderId:string;body:string;status:string;createdAt:string;acknowledgedBy:string|null};
+/**
+ * The drawn "Ward handover" list (Ward, From, State, Open) with its message and Accept: what the last shift wrote, for the next one. Read from M10
+ * (handover-notes, scope=unit); the server decides who may read and refuses the author's own acceptance. The ward is the start of the message,
+ * as the form writes it. At most the 100 latest are read, and the page says so when that limit is reached.
+ */
+export function WardNotes({l}:{l:"en"|"fr"}){
+ const [notes,setNotes]=useState<WardNote[]|"denied"|"failed"|null>(null);const [turn,setTurn]=useState(0);
+ const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [msg,setMsg]=useState<string|null>(null);
+ const [cmd]=useState(()=>new Map<string,string>());const staff=useStaffNames();
+ useEffect(()=>{const on=()=>setTurn(x=>x+1);window.addEventListener(HANDOVER_CHANGED,on);return()=>window.removeEventListener(HANDOVER_CHANGED,on);},[]);
+ useEffect(()=>{let live=true;void nursingCall("GET","handover-notes",undefined,"scope=unit&limit=100").then(r=>{if(!live)return;
+  setNotes(r.ok&&Array.isArray(r.data.notes)?(r.data.notes as WardNote[]).filter(x=>typeof x?.noteId==="string"&&typeof x.body==="string"):!r.ok&&(r.status===401||r.status===403)?"denied":"failed");});return()=>{live=false;};},[turn]);
+ const list=Array.isArray(notes)?notes:[];const shown=list.find(x=>x.noteId===open)??list.find(x=>x.status==="OPEN")??list[0];
+ const wardOf=(b:string)=>{const i=b.indexOf(": ");return i>0&&i<=60?b.slice(0,i):"—";};
+ const state=(s:string)=>s==="ACKNOWLEDGED"?tw(l,["Accepted","Acceptée"]):tw(l,["To accept","À accepter"]);
+ const accept=async(x:WardNote)=>{
+  if(!cmd.has(x.noteId))cmd.set(x.noteId,uuidV4());setBusy(true);setMsg(null);
+  const r=await nursingCall("POST","handover-notes/"+x.noteId+"/acknowledge",{commandId:cmd.get(x.noteId)});setBusy(false);
+  if(r.ok){cmd.delete(x.noteId);setTurn(k=>k+1);setMsg(tw(l,["Handover accepted.","Transmission acceptée."]));}
+  else setMsg(r.status===401||r.status===403||r.status===409?tw(l,["You may not accept this handover: another person accepts, or it is already accepted.","Vous ne pouvez pas accepter cette transmission : une autre personne accepte, ou elle est déjà acceptée."]):tw(l,["Not accepted; try again.","Non acceptée ; réessayez."]));};
+ const why=notes==="denied"?tw(l,["Ward handovers could not be read for your role.","Les transmissions du service n’ont pas pu être lues pour votre rôle."]):tw(l,["Ward handovers could not be read. This does not mean there is none.","Les transmissions du service n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas."]);
+ return <>
+  <Card id="wh-notes" title={w14(l,"Ward handover")}>
+   {typeof notes==="string"?<p className="fnote" role="alert">{why}</p>:notes===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:list.length===0?<Empty>{w14(l,"Nothing here.")}</Empty>:
+    <Table caption={w14(l,"Ward handover")} cols={[w14(l,"Ward"),w14(l,"From"),w14(l,"State"),""]} rows={list.map(x=>({key:x.noteId,urgent:x.status==="OPEN",cells:[wardOf(x.body),staff(x.senderId)+" · "+showTime(x.createdAt),state(x.status),
+     <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.noteId===x.noteId} onClick={()=>setOpen(x.noteId)}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}))}/>}
+   {list.length===100&&<p className="fnote">{tw(l,["Only the 100 latest are shown.","Seules les 100 dernières sont affichées."])}</p>}
+  </Card>
+  {shown&&<Card id="wh-note" title={wardOf(shown.body)+" · "+staff(shown.senderId)} actions={shown.status==="OPEN"?<div className="cx-row"><button type="button" className="button-primary b" disabled={busy} aria-busy={busy} onClick={()=>void accept(shown)}><Check aria-hidden="true"/>{w14(l,"Accept")}</button></div>:undefined}>
+   <p className="fnote">{w14(l,"Another person accepts.")}</p>{msg&&<p className="fnote" role="status">{msg}</p>}
+   <p>{shown.body}</p>{shown.acknowledgedBy&&<p className="fnote">{tw(l,["Accepted by ","Acceptée par "])+staff(shown.acknowledgedBy)}</p>}
+  </Card>}
+ </>;
 }
 
 type Ho={handoverId:string;patientId:string|null;status:string;situation:string|null;submittedAt:string|null};

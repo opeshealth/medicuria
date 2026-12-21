@@ -271,7 +271,7 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    <span key="i">{str(r.title)}<small className={css.sub}>{"#" + str(r.lineNo)}</small></span>, num(r.quantity) ?? "—",
    dayOf(r.returnedAt, lang),
    str(r.creditState) === "EXPECTED" ? pill(lang === "fr" ? "Avoir attendu" : "Waiting credit", "warn")
-    : pill(str(r.creditState) === "WAIVED" ? (lang === "fr" ? "Abandonné" : "Waived") : (lang === "fr" ? "Avoir reçu" : "Credited"), "ok")],
+    : pill(str(r.creditState) === "WAIVED" ? (lang === "fr" ? "Abandonné" : "Waived") : (lang === "fr" ? "Crédité" : "Credited"), "ok")],
   detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
  "stock-and-accounts": {path: OFFICE + "batch-reconciliation?limit=100",
   kpis: rows => [rows.length, rows.filter(r => (num(r.ledgerNet) ?? 0) === (num(r.onShelf) ?? 0)).length,
@@ -310,7 +310,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
    {key: "restriction", label: ["Restriction (required for short-dated)", "Restriction (requise si péremption courte)"], wide: true}],
   submit: v => v.donor.trim() && v.itemTitle.trim() && /^\d+$/.test(v.quantity.trim()) ? {path: OFFICE + "donations", body: {donor: v.donor.trim(), itemTitle: v.itemTitle.trim(), quantity: Number(v.quantity), valueMinor: v.valueMinor.trim() ? Number(v.valueMinor) : null, currency: v.currency.trim() || null, expiryDate: v.expiryDate || null, restriction: v.restriction.trim() || null, commandId: uuidV4()}} : null},
  "loans-and-consignment": {fields: [
-   {key: "kind", label: ["Kind", "Type"], kind: "select", options: [["LEND", "We lend · Nous prêtons"], ["BORROW", "We borrow · Nous empruntons"], ["CONSIGNMENT", "Consignment · Dépôt"]]},
+   {key: "kind", label: ["Kind", "Nature"], kind: "select", options: [["LEND", "We lend · Nous prêtons"], ["BORROW", "We borrow · Nous empruntons"], ["CONSIGNMENT", "Consignment · Dépôt"]]},
    {key: "counterparty", label: ["Counterparty", "Partenaire"]}, {key: "itemTitle", label: ["Item", "Article"]},
    {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"}, {key: "dueDate", label: ["Due date", "Échéance"], kind: "date"}],
   submit: v => v.counterparty.trim() && v.itemTitle.trim() && /^\d+$/.test(v.quantity.trim()) ? {path: OFFICE + "loans", body: {kind: v.kind || "LEND", counterparty: v.counterparty.trim(), itemTitle: v.itemTitle.trim(), quantity: Number(v.quantity), dueDate: v.dueDate || null, commandId: uuidV4()}} : null},
@@ -320,13 +320,13 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
   submit: v => v.itemTitle.trim() && v.description.trim().length >= 5 ? {path: OFFICE + "complaints", body: {itemTitle: v.itemTitle.trim(), lot: v.lot.trim() || null, description: v.description.trim(), commandId: uuidV4()}} : null},
  "store-inspections": {fields: [
    {key: "storeCode", label: ["Store", "Magasin"]},
-   {key: "kind", label: ["Kind", "Type"], kind: "select", options: [["GENERAL", "General · Général"], ["HOUSEKEEPING", "Housekeeping · Propreté"], ["PEST_CONTROL", "Pest control · Nuisibles"], ["TEMPERATURE_MAPPING", "Temperature mapping · Cartographie"]]},
+   {key: "kind", label: ["Kind", "Nature"], kind: "select", options: [["GENERAL", "General · Général"], ["HOUSEKEEPING", "Housekeeping · Propreté"], ["PEST_CONTROL", "Pest control · Nuisibles"], ["TEMPERATURE_MAPPING", "Temperature mapping · Cartographie"]]},
    {key: "result", label: ["Result", "Résultat"], kind: "select", options: [["PASS", "Passed · Conforme"], ["ACTION_NEEDED", "Action needed · Action requise"]]},
    {key: "note", label: ["Note", "Note"], wide: true}],
   submit: v => v.storeCode.trim() ? {path: OFFICE + "inspections", body: {storeCode: v.storeCode.trim(), kind: v.kind || "GENERAL", result: v.result || "PASS", note: v.note.trim() || null, commandId: uuidV4()}} : null},
  disposal: {fields: [
    {key: "itemId", label: ["Item", "Article"], kind: "items"}, {key: "lot", label: ["Batch", "Lot"]},
-   {key: "bin", label: ["Bin", "Emplacement"]}, {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"},
+   {key: "bin", label: ["Bin", "Casier"]}, {key: "quantity", label: ["Quantity", "Quantité"], kind: "number"},
    {key: "method", label: ["Method", "Méthode"], kind: "select", options: [["RETURN_TO_SUPPLIER", "Return to supplier · Retour fournisseur"], ["INCINERATION", "Incineration · Incinération"], ["ENCAPSULATION", "Encapsulation · Encapsulation"], ["OTHER", "Other · Autre"]]},
    {key: "reason", label: ["Reason", "Motif"], wide: true}],
   submit: v => v.itemId && v.lot.trim() && v.bin.trim() && /^\d+$/.test(v.quantity.trim()) && v.reason.trim().length >= 5 ? {path: OFFICE + "disposals", body: {itemId: v.itemId, lot: v.lot.trim(), bin: v.bin.trim(), quantity: Number(v.quantity), reason: v.reason.trim(), method: v.method || "OTHER", commandId: uuidV4()}} : null},
@@ -335,7 +335,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
   submit: v => v.lot.trim() && v.reason.trim().length >= 5 ? {path: OFFICE + "recalls", body: {lot: v.lot.trim(), reason: v.reason.trim(), commandId: uuidV4()}} : null},
  "ward-par-levels": {fields: [
    {key: "unitCode", label: ["Department (unit code)", "Service (code unité)"]}, {key: "itemId", label: ["Item", "Article"], kind: "items"},
-   {key: "parQuantity", label: ["Par level", "Niveau"], kind: "number"}, {key: "topupDay", label: ["Top-up day", "Jour de complément"]}],
+   {key: "parQuantity", label: ["Par level", "Niveau de dotation"], kind: "number"}, {key: "topupDay", label: ["Top-up day", "Jour de réappro"]}],
   submit: v => v.unitCode.trim() && v.itemId && /^\d+$/.test(v.parQuantity.trim()) ? {path: OFFICE + "par-levels", body: {unitCode: v.unitCode.trim(), itemId: v.itemId, parQuantity: Number(v.parQuantity), topupDay: v.topupDay.trim(), commandId: uuidV4()}} : null},
  kits: {fields: [
    {key: "nameEn", label: ["Kit name (EN)", "Nom du kit (EN)"]}, {key: "nameFr", label: ["Kit name (FR)", "Nom du kit (FR)"]},
@@ -352,7 +352,7 @@ const FORMS: Partial<Record<StockSpecPage, {fields: FormField[]; submit: (v: Rec
  contracts: {fields: [
    {key: "supplierId", label: ["Supplier", "Fournisseur"], kind: "suppliers"}, {key: "contractRef", label: ["Contract reference", "Référence du contrat"]},
    {key: "currency", label: ["Currency", "Devise"]}, {key: "ceilingMinor", label: ["Ceiling (minor units, optional)", "Plafond (unités mineures, facultatif)"], kind: "number"},
-   {key: "validFrom", label: ["From", "Du"], kind: "date"}, {key: "validUntil", label: ["To", "Au"], kind: "date"}],
+   {key: "validFrom", label: ["From", "De"], kind: "date"}, {key: "validUntil", label: ["To", "Au"], kind: "date"}],
   submit: v => v.supplierId && v.contractRef.trim() && /^[A-Za-z]{3}$/.test(v.currency.trim()) && v.validFrom && v.validUntil ? {path: BUY + "suppliers/" + v.supplierId + "/contracts", body: {contractRef: v.contractRef.trim(), currency: v.currency.trim().toUpperCase(), ceilingMinor: v.ceilingMinor.trim() ? Number(v.ceilingMinor) : null, validFrom: v.validFrom, validUntil: v.validUntil, commandId: uuidV4()}} : null},
  "invoice-matching": {fields: [
    {key: "itemId", label: ["Order (requisition)", "Commande (demande d’achat)"], kind: "orders"},
@@ -697,15 +697,15 @@ function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
   [lang === "fr" ? "Liste des péremptions" : "Expiry list", lang === "fr" ? "Lots proches de la péremption" : "Lots near expiry", "/workforce/stores/batches-and-expiry"],
   [lang === "fr" ? "Feuille de comptage" : "Count sheet", lang === "fr" ? "Par comptage" : "Per count", "/workforce/stores/stock-counts"],
   [lang === "fr" ? "Registre des stocks" : "Stock ledger", lang === "fr" ? "Tous les mouvements" : "Every movement", "/workforce/stores/stock-ledger"],
-  [lang === "fr" ? "Journal de température" : "Temperature log", lang === "fr" ? "Chaîne du froid" : "Cold chain", "/workforce/stores/cold-chain/print"],
+  [lang === "fr" ? "Relevé de température" : "Temperature log", lang === "fr" ? "Chaîne du froid" : "Cold chain", "/workforce/stores/cold-chain/print"],
   [lang === "fr" ? "Bon de commande" : "Purchase order", lang === "fr" ? "Par commande" : "Per order", "/workforce/procurement/purchase-orders"],
   [lang === "fr" ? "Bon de réception" : "Goods receipt note", lang === "fr" ? "Par réception" : "Per receipt", "/workforce/procurement/purchase-orders"],
   [lang === "fr" ? "Rapprochement à trois" : "Three-way match", lang === "fr" ? "Commandes facturées" : "Invoiced orders", "/workforce/procurement/three-way-match"],
   [lang === "fr" ? "Fiche de stock" : "Stock card", lang === "fr" ? "Par article" : "Per item", "/workforce/stores/stock-ledger"],
-  [lang === "fr" ? "Bon de transfert" : "Transfer note", lang === "fr" ? "Par transfert" : "Per transfer", "/workforce/stores/transfers"],
+  [lang === "fr" ? "Note de transfert" : "Transfer note", lang === "fr" ? "Par transfert" : "Per transfer", "/workforce/stores/transfers"],
   [lang === "fr" ? "Bon de retour" : "Return note", lang === "fr" ? "Par retour" : "Per return", "/workforce/stores/returns"],
   [lang === "fr" ? "Ajustement" : "Adjustment", lang === "fr" ? "Par ajustement" : "Per adjustment", "/workforce/stores/adjustments"],
-  [lang === "fr" ? "Certificat de destruction" : "Disposal certificate", lang === "fr" ? "Par destruction" : "Per disposal", "/workforce/stores/disposal"],
+  [lang === "fr" ? "Certificat d’élimination" : "Disposal certificate", lang === "fr" ? "Par destruction" : "Per disposal", "/workforce/stores/disposal"],
   [lang === "fr" ? "Avis de rappel" : "Recall notice", lang === "fr" ? "Par rappel" : "Per recall", "/workforce/stores/recall-and-quarantine"],
   [lang === "fr" ? "Demande de devis" : "Request for quotation", lang === "fr" ? "Par demande d’achat" : "Per requisition", "/workforce/procurement/quotations"],
  ];
@@ -714,7 +714,7 @@ function ReportsDocuments({lang, w}: {lang: Lang; w: Words}) {
  return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Documents" : "Documents"}>
   <Tabs label={lang === "fr" ? "Rapports" : "Reports"} items={tabs.map((t, i) => ({key: String(i), label: t}))} active={String(tab)} onChange={k => setTab(+k)}/>
   <Table caption={lang === "fr" ? "Documents" : "Documents"} cols={[lang === "fr" ? "Document" : "Document", lang === "fr" ? "Pour" : "For", ""]}
-   rows={shown.map(d => ({key: d[0], cells: [<b key="d">{d[0]}</b>, d[1], <Link key="a" className={cx("button-secondary", css.rowBtn)} href={d[2]}>{lang === "fr" ? "Prévisualiser" : "Preview"}<ArrowRight aria-hidden="true"/></Link>]}))}/>
+   rows={shown.map(d => ({key: d[0], cells: [<b key="d">{d[0]}</b>, d[1], <Link key="a" className={cx("button-secondary", css.rowBtn)} href={d[2]}>{lang === "fr" ? "Aperçu" : "Preview"}<ArrowRight aria-hidden="true"/></Link>]}))}/>
   {!hasValue && <p className={css.line}>{w.noValue}</p>}
  </section>;
 }
@@ -760,12 +760,12 @@ function SettingsPanel({lang, w}: {lang: Lang; w: Words}) {
    {cats.length === 0 && <Empty>{w.nothing}</Empty>}
   </section>
   <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Magasins" : "Stores"}>
-   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Magasins et emplacements" : "Stores and bins"}</h2></div>
-   <Table caption={lang === "fr" ? "Emplacements" : "Bins"} cols={[lang === "fr" ? "Emplacement" : "Bin", lang === "fr" ? "Lots" : "Batches", lang === "fr" ? "Unités" : "Units"]} rows={bins.map((r, i) => ({key: rk(r, i), cells: [str(r.bin), num(r.batches) ?? "—", num(r.onHand) ?? "—"]}))}/>
+   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Magasins et casiers" : "Stores and bins"}</h2></div>
+   <Table caption={lang === "fr" ? "Emplacements" : "Bins"} cols={[lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Lots" : "Batches", lang === "fr" ? "Unités" : "Units"]} rows={bins.map((r, i) => ({key: rk(r, i), cells: [str(r.bin), num(r.batches) ?? "—", num(r.onHand) ?? "—"]}))}/>
   </section>
   <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Règles de réapprovisionnement" : "Reorder rules"}>
    <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Règles de réapprovisionnement" : "Reorder rules"}</h2></div>
-   <Table caption={lang === "fr" ? "Réapprovisionnement" : "Reorder"} cols={[lang === "fr" ? "Article" : "Item", "Min.", lang === "fr" ? "Seuil" : "Reorder", "Max."]} rows={reorder.map((r, i) => ({key: rk(r, i), cells: [str(r.title) || str(r.sku), "—", num(r.reorderPoint) ?? "—", num(r.maxLevel) ?? "—"]}))}/>
+   <Table caption={lang === "fr" ? "Réapprovisionner" : "Reorder"} cols={[lang === "fr" ? "Article" : "Item", "Min.", lang === "fr" ? "Seuil" : "Reorder", "Max."]} rows={reorder.map((r, i) => ({key: rk(r, i), cells: [str(r.title) || str(r.sku), "—", num(r.reorderPoint) ?? "—", num(r.maxLevel) ?? "—"]}))}/>
   </section>
  </div>;
 }
@@ -908,7 +908,7 @@ function RecallsPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
     <p className={css.line}><b>{str(r.lot)}</b> · {str(r.kind) === "EXCURSION" ? (fr ? "Excursion" : "Excursion") : (fr ? "Rappel" : "Recall")} · {L.held}: {num(r.heldQuantity) ?? "—"}</p>
     <p className={css.line}>{str(r.reason)}</p>
     {Array.isArray(r.destinations) && (r.destinations as Row[]).length > 0 &&
-     <Table caption={L.destinations} cols={[fr ? "Service" : "Department", fr ? "Quantité servie" : "Quantity issued", fr ? "Dernier envoi" : "Last issue"]}
+     <Table caption={L.destinations} cols={[fr ? "Département" : "Department", fr ? "Quantité servie" : "Quantity issued", fr ? "Dernier envoi" : "Last issue"]}
       rows={(r.destinations as Row[]).map((d, j) => ({key: str(d.unitRef) + j, cells: [str(d.unitRef), num(d.quantity) ?? "—", dayOf(d.lastAt, lang)]}))}/>}
     {str(r.pharmacistDecision) && <p className={css.line}>{L.decision}: {str(r.pharmacistDecision)}</p>}
     {str(r.status) === "OPEN" && <div className={css.actions}>
@@ -983,7 +983,7 @@ function ReportCharts({lang}: {lang: Lang}) {
  return <div className={css.grid}>
   {card("Ordered by supplier", "Commandé par fournisseur", body(orders, fr ? "Commandé par fournisseur" : "Ordered by supplier", r => str(r.supplierTitle) || str(r.supplierRef)))}
   {card("On time delivery, %", "Livraison à temps, %", <OnTimeDelivery lang={lang}/>)}
-  {card("By department", "Par service", body(reqs, fr ? "Par service" : "By department", r => str(r.costCentre)))}
+  {card("By department", "Par département", body(reqs, fr ? "Par service" : "By department", r => str(r.costCentre)))}
  </div>;
 }
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria operations M15 blood units, intake and unit actions
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Blood units through their lifecycle RECEIVED -> QUARANTINED / AVAILABLE -> RESERVED -> ISSUED -> ADMINISTERED, RETURNED or DISCARDED.
     A unit is received by m15:intake and quarantined until the hospital's required screening tests are recorded and a second person
@@ -15,6 +15,12 @@ info:
     (M15 settings blood_shelf_life_days_*); a missing originRef is stored as NOT_RECORDED; storageCode, when given, must be an approved
     storage place and is kept as the intended place (intakeStorageCode) until release. A unit action may carry a free-text note
     (RECORD_OBSERVATION and REPORT_REACTION), kept on the transfusion event. Engineering contract, not clinical acceptance.
+    1.2.0 (V1292): the unit list puts units still in use first and finished ones (DISCARDED, or a completed transfusion) last, and takes
+    offset, open, unitRef and patientRef. RECEIVE_ON_WARD records who received an issued bag on the ward (never its issuer, once).
+    ESCALATE_REACTION tells the doctors again, with a reason, while a reaction is open. A reported reaction, an escalation and a bedside
+    mismatch send an internal message to the doctor who asked for the blood and to the reaction reviewers on shift. requestRef also accepts
+    the first 8 characters of a live request of the same patient. On receive, an originRef equal to a collected donor's bag number, with no
+    unitRef, keeps that bag number as the unit number.
 servers:
   - url: https://operations.invalid
 security:
@@ -27,6 +33,10 @@ paths:
       parameters:
         - {name: state, in: query, required: false, schema: {type: string, enum: [RECEIVED, QUARANTINED, AVAILABLE, RESERVED, ISSUED, ADMINISTERED, RETURNED, DISCARDED]}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: offset, in: query, required: false, description: 'Units to skip, to read the next page', schema: {type: integer, minimum: 0, default: 0}}
+        - {name: open, in: query, required: false, description: 'true leaves out finished units', schema: {type: boolean, default: false}}
+        - {name: unitRef, in: query, required: false, description: 'The unit with exactly this number, letters without case', schema: {$ref: '#/components/schemas/Code'}}
+        - {name: patientRef, in: query, required: false, description: 'Units whose latest reservation is for this patient', schema: {type: string, format: uuid}}
       responses:
         '200': {description: Units, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/BloodUnit'}}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -86,7 +96,7 @@ components:
       type: object
       required: [action, expectedVersion, commandId]
       properties:
-        action: {type: string, enum: [RECORD_SCREENING, SCREEN_REVIEW, QUARANTINE, DISCARD, RESERVE, RELEASE_RESERVATION, ISSUE, RETURN, RETURN_REVIEW, BEDSIDE_CHECK, ADMINISTER, RECORD_OBSERVATION, REPORT_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION]}
+        action: {type: string, enum: [RECORD_SCREENING, SCREEN_REVIEW, QUARANTINE, DISCARD, RESERVE, RELEASE_RESERVATION, ISSUE, RECEIVE_ON_WARD, RETURN, RETURN_REVIEW, BEDSIDE_CHECK, ADMINISTER, RECORD_OBSERVATION, REPORT_REACTION, ESCALATE_REACTION, REVIEW_REACTION, COMPLETE_TRANSFUSION]}
         expectedVersion: {type: integer, minimum: 1}
         commandId: {type: string, format: uuid}
         reasonCode: {$ref: '#/components/schemas/Code'}
@@ -121,7 +131,7 @@ components:
             severity: {type: [string, 'null']}
             note: {type: [string, 'null'], maxLength: 500}
         volumeMl: {type: [integer, 'null'], minimum: 1, maximum: 2000, description: COMPLETE_TRANSFUSION only}
-        note: {type: [string, 'null'], maxLength: 500, description: 'V1260: free text kept on a RECORD_OBSERVATION event (for example observations before the transfusion)'}
+        note: {type: [string, 'null'], maxLength: 500, description: 'V1260: free text kept on a RECORD_OBSERVATION event (for example observations before the transfusion); required reason of ESCALATE_REACTION (3 characters or more)'}
     Reservation:
       type: object
       properties:
@@ -134,6 +144,8 @@ components:
         issueReceiver: {type: [string, 'null'], format: uuid}
         issuedAt: {type: [string, 'null'], format: date-time}
         holdUntil: {type: [string, 'null'], format: date-time}
+        wardReceivedBy: {type: [string, 'null'], format: uuid, description: 'V1292: who received the bag on the ward'}
+        wardReceivedAt: {type: [string, 'null'], format: date-time}
     BloodUnit:
       type: object
       required: [unitId, unitRef, productCode, groupCode, state, version, receivedAt, expiresAt, expired]
@@ -151,4 +163,6 @@ components:
         expiringSoon: {type: boolean}
         originRef: {type: [string, 'null'], description: 'V1260: where the unit came from; NOT_RECORDED when added without one'}
         intakeStorageCode: {type: [string, 'null'], description: 'V1260: storage place intended at intake, used at release'}
+        collectedAt: {type: [string, 'null'], format: date-time}
+        screeningResults: {type: integer, description: Number of screening results recorded}
         reservation: {oneOf: [{$ref: '#/components/schemas/Reservation'}, {type: 'null'}]}

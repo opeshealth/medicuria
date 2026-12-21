@@ -30,7 +30,7 @@ const approvals:Q={paths:["M22/stores/adjustments?state=PENDING&limit=100",OFFIC
 export const HOME_QUEUES:Record<"storekeeper"|"procurement"|"manager"|"auditor"|"requester",Record<number,Q>>={
  manager:{},auditor:{},requester:{},
  storekeeper:{
-  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Réceptionner"],icon:Truck,href:()=>"/workforce/stores/receiving-queue"},
+  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:()=>"/workforce/stores/receiving-queue"},
   3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:r=>s(r.unitRef)+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:()=>"/workforce/stores/returns"},
   4:{paths:[OFFICE+"transfers?limit=100"],keep:r=>s(r.state)==="IN_TRANSIT",ref:r=>s(r.referenceCode),sub:r=>s(r.fromBin)+" → "+s(r.toBin),state:r=>s(r.state),act:["Accept","Accepter"],icon:ArrowLeftRight,href:()=>"/workforce/stores/transfers"},
   5:{paths:[OFFICE+"counts?limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="APPROVED",ref:r=>s(r.referenceCode)||s(r.lot),sub:r=>s(r.title)||s(r.bin),state:r=>s(r.state)||s(r.status),

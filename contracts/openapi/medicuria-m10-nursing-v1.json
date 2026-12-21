@@ -5762,7 +5762,10 @@
             "SIDE_EFFECT",
             "WARD_CONCERN",
             "VITAL_SIGN",
-            "ORDER_NOT_DONE"
+            "ORDER_NOT_DONE",
+            "CAESAREAN_CALLED",
+            "LABOUR_ALERT",
+            "MOTHER_ALERT"
            ]
           },
           "patientId": {
@@ -5918,7 +5921,10 @@
             "SIDE_EFFECT",
             "WARD_CONCERN",
             "VITAL_SIGN",
-            "ORDER_NOT_DONE"
+            "ORDER_NOT_DONE",
+            "CAESAREAN_CALLED",
+            "LABOUR_ALERT",
+            "MOTHER_ALERT"
            ]
           },
           "patientId": {

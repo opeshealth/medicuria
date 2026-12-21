@@ -47,7 +47,7 @@ public final class MaternityHttpHandler {
  static Route route(String path){
   if(path==null||!path.startsWith(B+"/"))return null;
   String[] p=path.substring(B.length()+1).split("/",-1);
-  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pregnancies","labours","births","newborns").contains(p[0]))return new Route(p[0],null);
+  if(p.length==1&&Set.of("settings","birth-alert-settings","newborn-settings","pregnancies","labours","births","newborns","caesarean-calls").contains(p[0]))return new Route(p[0],null);
   if(p.length==3&&p[1].matches(U)){
    String key=p[0]+"/"+p[2];
    if(Set.of("pregnancies/background","pregnancies/visits","labours/readings","labours/birth","births/notification","newborns/tag-check","labours/caesarean","births/checks","births/care","newborns/confirmation").contains(key))
@@ -58,7 +58,7 @@ public final class MaternityHttpHandler {
  static boolean allowed(String route,boolean read){
   return switch(route){
    case "settings","birth-alert-settings","newborn-settings","pregnancies","labours","pregnancies/visits","labours/readings","births/checks","births/care"->true;
-   case "births","newborns"->read;
+   case "births","newborns","caesarean-calls"->read;
    default->!read;
   };
  }
@@ -136,6 +136,7 @@ public final class MaternityHttpHandler {
       case "labours"->svc.labours(a,stateFilter);
       case "labours/readings"->svc.readings(a,r.id());
       case "births"->svc.births(a);
+      case "caesarean-calls"->svc.caesareanCalls(a);
       case "births/checks"->svc.postnatalChecks(a,r.id());
       case "births/care"->svc.newbornCare(a,r.id());
       default->svc.newborns(a);

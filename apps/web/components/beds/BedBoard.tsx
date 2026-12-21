@@ -22,6 +22,7 @@ import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
+import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
 import {equipmentInfo,resolveWardInfo} from "../../lib/beds/ward-directory";
@@ -130,6 +131,10 @@ const dict={
   confirmOutTitle:"Mettre le lit hors service",confirmOutAction:"Mettre hors service",
   folioBalance:"Encours hospitalier",cleared:"Quitus financier valide",balanceDue:"Solde à régler",wipShort:"En-cours 4181",openFolio:"Ouvrir le folio patient",overrideDischarge:"Libération d’urgence (dérogation)",clearanceBlocked:"Sortie suspendue en attente de règlement financier ou d’exonération."}
 } as const;
+/** The ward record's address: it needs the patient AND the stay, or it opens without data and no form can be saved. */
+const recordHref=(patient:string,encounter:string|null,bed:string)=>"/workforce/wards/views/record?"+new URLSearchParams({patientId:patient.toLowerCase(),bed,...(encounter?{encounter:encounter.toLowerCase()}:{})}).toString();
+/** Words for the refusal of a bed that is not cleaned yet (ward setting m04.wards.cleanBeforeReuse). */
+const NOT_CLEAN={en:"this bed is not cleaned yet. Mark it clean once it is ready.",fr:"ce lit n’est pas encore nettoyé. Marquez-le propre dès qu’il est prêt."};
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
 
 /** The ward number is shown only when it differs from the ward code, and the name only when it differs too, so "W-07" never appears twice. */
@@ -287,7 +292,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    if(intent&&(r.ok||(r.status>0&&r.status<500)))delete intents.current[intent];
    if(!r.ok){
     if(r.error==="financial_clearance_required"&&route.startsWith("release/"))setClearanceBlocked({route,body:body as Record<string,unknown>});
-    setNotice(t.denied+serverMessage(r.error,lang));
+    setNotice(t.denied+(r.error==="bed_not_clean"?NOT_CLEAN[lang]:serverMessage(r.error,lang)));
     return;
    }
    setNotice(t.success);
@@ -350,7 +355,18 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const transfer=()=>{if(transferWhy){setNotice(transferWhy);return;}
   if(!bedOnBoard(bed)){setNotice(t.pick);return;}
   const intent=["transfer",f.encounter.toLowerCase(),bed!.bedId,f.transferReason].join("|");
-  void run("transfer/"+f.encounter.toLowerCase(),{commandId:commandFor(intent),toBedId:bed!.bedId,reason:f.transferReason},intent);};
+  void run("transfer/"+f.encounter.toLowerCase(),{commandId:commandFor(intent),toBedId:bed!.bedId,reason:f.transferReason},intent).then(ok=>{if(ok)void closeTransfer(f.patient,f.encounter,ward);});};
+ /** After the move: when it carries out an accepted transfer to this ward, the transfer is recorded as done, so it leaves the Transfers list.
+  *  Reading or recording may be refused for this role; the move itself is saved either way and the notice says when the transfer stays open. */
+ const closeTransfer=async(patient:string,encounter:string,movedTo:string)=>{
+  if(!uuid.test(patient)||!uuid.test(encounter))return;
+  const s=await readEncounterSummary(patient,encounter);
+  if(!("revision" in s)||!s.adt?.transferAccepted||s.adt.transferDestination?.toLowerCase()!==movedTo.toLowerCase())return;
+  const key=["transfer-done",encounter.toLowerCase(),s.revision].join("|");
+  const r=await postEncounterCommand(patient,encounter,"adt-commands","encounter.record_accepted_transfer",{},s.revision,commandFor(key));
+  if(r.ok){delete intents.current[key];return;}
+  setNotice(lang==="fr"?"Patient déplacé, mais le transfert reste ouvert dans la liste des transferts.":"Patient moved, but the transfer stays open in the Transfers list.");
+ };
  const lookup=async()=>{
   if(!uuid.test(f.encounter)){setNotice(t.needStay);return;}
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.encounter.toLowerCase());
@@ -429,7 +445,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     lang={lang}
    />
    <nav className="cx-row" aria-label={t.openFor}>
-    <Link className="button-primary b" href={"/workforce/wards/views/record?patient="+encodeURIComponent(bed.patientId)+"&bed="+encodeURIComponent(bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
+    <Link className="button-primary b" href={recordHref(bed.patientId,bed.encounterId,bed.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
     {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
     {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
     {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
@@ -503,7 +519,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   const wardDrawnTitle=fixedWard&&activeWard?wardTitle(activeWardInfo?.wardNumber,activeWard.ward,activeWard.name):current[lang];
   const viewChips=[{key:"table",label:t.table},{key:"grid",label:t.floorplan},...(screen==="M04-S04"?[{key:"rounds",label:t.roundsTab+(overdueRoundsCount>0?" ("+overdueRoundsCount+")":"")}]:[])];
   const bedLinks=(b:Bed)=>b.patientId?<div className="cx-row">
-   <Link className="button-primary b" href={"/workforce/wards/views/record?patient="+encodeURIComponent(b.patientId)+"&bed="+encodeURIComponent(b.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
+   <Link className="button-primary b" href={recordHref(b.patientId,b.encounterId,b.bed)}><FolderOpen aria-hidden="true"/>{lang==="fr"?"Ouvrir":"Open"}</Link>
    {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
    {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
    {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}

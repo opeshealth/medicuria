@@ -20,10 +20,12 @@ import org.medicuria.pharmacy.Domain.*;
  */
 @Service
 public class CountsCounsellingService {
- /** Scope: one medicine, one shelf (location), or all stock when both are empty. */
- public record StartCount(String productCode,String locationCode){
-  public StartCount(String productCode){this(productCode,null);}
+ /** Scope: one medicine, one shelf (location), one medicine group (class of the approved reference), any mix of them, or all stock when all are empty. */
+ public record StartCount(String productCode,String locationCode,String medicineClass){
+  public StartCount(String productCode){this(productCode,null,null);}
+  public StartCount(String productCode,String locationCode){this(productCode,locationCode,null);}
  }
+ private static final int MAX_COUNT_LINES=2000;
  public record CountLineInput(UUID batchId,String locationCode,String countedQuantity,String reasonCode,String reasonNote){}
  public record SubmitCount(List<CountLineInput> lines){}
  public record CountReasons(List<CountLineInput> lines){}
@@ -63,16 +65,21 @@ public class CountsCounsellingService {
   a.require(Perm.STOCK_PROPOSE);
   String product=b.productCode()==null||b.productCode().isBlank()?null:Domain.code(b.productCode(),"invalid_code");
   String location=b.locationCode()==null||b.locationCode().isBlank()?null:Domain.code(b.locationCode(),"invalid_code");
+  String group=b.medicineClass()==null||b.medicineClass().isBlank()?null:Domain.text(b.medicineClass().strip(),2,80,"invalid_text");
   return db.command(a,key,"count.start",b,()->{
-   String base="SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id";
-   List<Map<String,Object>> snap=location!=null
-    ?db.rows(base+" WHERE s.location_code=?"+(product==null?"":" AND b.product_code=?")+" ORDER BY b.product_code,b.expiry_date",product==null?new Object[]{location}:new Object[]{location,product})
-    :db.rows(product==null
-    ?"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id ORDER BY b.product_code,b.expiry_date,s.location_code LIMIT 2000"
-    :"SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id WHERE b.product_code=? ORDER BY b.expiry_date,s.location_code LIMIT 2000",product==null?new Object[0]:new Object[]{product});
+   // One query whatever the scope: each part of the scope that is given narrows it.
+   StringBuilder sql=new StringBuilder("SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id WHERE true");
+   List<Object> args=new ArrayList<>();
+   if(location!=null){sql.append(" AND s.location_code=?");args.add(location);}
+   if(product!=null){sql.append(" AND b.product_code=?");args.add(product);}
+   if(group!=null){sql.append(" AND EXISTS(SELECT 1 FROM "+S+"medicine_reference r WHERE r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' AND lower(r.medicine_class)=lower(?))");args.add(group);}
+   List<Map<String,Object>> snap=db.rows(sql+" ORDER BY b.product_code,b.expiry_date,s.location_code LIMIT "+(MAX_COUNT_LINES+1),args.toArray());
+   // A count is sent back whole, so a scope that is too large is refused; lines are never left out without a word.
+   if(snap.size()>MAX_COUNT_LINES)throw new Violation("count_scope_too_large");
    if(snap.isEmpty())throw new Violation("no_stock_to_count");
    UUID id=UUID.randomUUID();
-   String label=location!=null?"Shelf: "+location+(product==null?"":" · "+product):product==null?"All stock":product;
+   String full=String.join(" · ",java.util.stream.Stream.of(location==null?null:"Shelf: "+location,group==null?null:"Group: "+group,product).filter(Objects::nonNull).toList());
+   String label=full.isEmpty()?"All stock":full.length()>120?full.substring(0,120):full;
    db.jdbc.update("INSERT INTO "+S+"stock_counts(count_id,cell_id,facility_id,product_code,scope_label,status,started_by) VALUES (?,?,?,?,?, 'COUNTING',?)",
     id,a.cell(),a.facility(),product,label,a.id());
    for(Map<String,Object> r:snap)
@@ -234,7 +241,11 @@ public class CountsCounsellingService {
 
  public List<Map<String,Object>> counselling(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT record_id,patient_ref,dispense_id,topic,note,status,recorded_by,recorded_at,done_by,done_at,done_note,explained_back FROM "+S+"counselling_records ORDER BY (status='DONE'),recorded_at DESC LIMIT 200"));
+  return db.scoped(a,()->db.rows("SELECT c.record_id,c.patient_ref,c.dispense_id,d.order_ref,d.product_code,c.topic,c.note,c.status,c.recorded_by,c.recorded_at,c.done_by,c.done_at,c.done_note,c.explained_back FROM "+S+"counselling_records c "+
+   "LEFT JOIN "+S+"dispenses d ON d.cell_id=c.cell_id AND d.facility_id=c.facility_id AND d.dispense_id=c.dispense_id LEFT JOIN "+S+"order_feed o ON o.cell_id=d.cell_id AND o.facility_id=d.facility_id AND o.order_ref=d.order_ref "+
+   // A record still waiting for an order the doctor closed before anything was given is not work any more: the patient never receives that medicine.
+   "WHERE NOT (c.status='WAITING' AND o.status='CANCELLED' AND NOT EXISTS(SELECT 1 FROM "+S+"dispenses g WHERE g.cell_id=o.cell_id AND g.facility_id=o.facility_id AND g.order_ref=o.order_ref AND g.status IN ('HANDED_OVER','RECONCILED'))) "+
+   "ORDER BY (c.status='DONE'),c.recorded_at DESC LIMIT 200"));
  }
 
  public Reply doneCounselling(Actor a,UUID key,UUID id,DoneCounselling b){

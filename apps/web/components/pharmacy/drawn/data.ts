@@ -51,7 +51,7 @@ export function stageOf(r:Row):Stage{
  return "To verify";
 }
 export const STAGE_FR:Record<string,string>={"To verify":"À vérifier","To prepare":"À préparer","Awaiting second check":"En attente du second contrôle","Ready to hand over":"Prêt à remettre","Handed over":"Remis","Stop requested":"Arrêt demandé","Outcome unknown":"Résultat inconnu","Denied":"Refusé","Exception":"Exception","Urgent":"Urgent","Normal":"Normal","Counselling":"Conseil",
- "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Fait","On hold":"En attente","Use first":"À utiliser en premier"};
+ "Reconciled":"Rapproché","Open":"Ouverte","Proposed":"Proposé","Resolved":"Résolue","Approved":"Approuvé","Rejected":"Rejeté","Low":"Bas","Expiring":"Bientôt périmé","Expired":"Périmé","Quarantined":"En quarantaine","Recalled":"Rappelé","OK":"OK","Out of stock":"Rupture","In use":"En vigueur","Waiting for review":"En attente de revue","Held":"Retenu","Active":"Actif","Waiting":"En attente","Done":"Terminé","On hold":"En attente","Use first":"À utiliser en premier"};
 export const word=(lang:Lang,en:string)=>lang==="fr"?STAGE_FR[en]??en:en;
 /** The status shown in a queue row (the drawing: Stop requested when the doctor asked to stop). */
 export function statusOf(r:Row):string{
@@ -68,8 +68,8 @@ export function actWord(r:Row):[string,string]{
  if(Boolean(r.stopRequested))return ["Stop","Arrêt"];
  if(s(r.holdStatus)==="ACTIVE")return ["Held","En attente"];
  const st=stageOf(r);
- if(st==="Awaiting second check")return ["Check","Contrôler"];
- if(st==="Ready to hand over")return ["Hand over","Remettre"];
+ if(st==="Awaiting second check")return ["Check","Vérifier"];
+ if(st==="Ready to hand over")return ["Hand over","Transmettre"];
  if(st==="Handed over")return ["Label","Étiquette"];
  if(st==="Exception")return ["Review","Examiner"];
  return ["Dispense","Dispenser"];

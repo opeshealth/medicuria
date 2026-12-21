@@ -20,7 +20,7 @@ import org.medicuria.registration.api.PatientRecordNumbers;
  */
 public final class EncounterWorklistHttpHandler implements HttpHandler {
  private static final String PATH="/api/v1/clinical/encounters/worklist";
- private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3}|assigned=me)(?:&|$))+$");
+ private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|awaiting=(ADMISSION_APPROVAL|TRANSFER_ACCEPTANCE|TRANSFER_MOVE)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3}|assigned=me)(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=50,MAX_LIMIT=200;
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -79,6 +79,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    // Fixed column names from the closed QUERY pattern, never from the request text.
    if("ADMISSION_APPROVAL".equals(awaiting))sql.append(" AND admission_awaiting_approval");
    else if("TRANSFER_ACCEPTANCE".equals(awaiting))sql.append(" AND transfer_awaiting_acceptance");
+   else if("TRANSFER_MOVE".equals(awaiting))sql.append(" AND transfer_accepted_ward_id IS NOT NULL");
    if(after!=null)sql.append(" AND encounter_id>?");
    sql.append(" ORDER BY encounter_id LIMIT ?");
    var out=new StringBuilder("{\"items\":[");

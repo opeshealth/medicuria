@@ -26,14 +26,18 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^batches/"+U+"$"),
  new RegExp("^batches/"+U+"/dispenses$"),
  new RegExp("^movements$"),
+ // Medicines at or below the hospital's approved reorder level.
+ new RegExp("^low-stock$"),
  new RegExp("^supplier-returns$"),
+ // Returns and claims with the supplier's answer: the pharmacy, and procurement with pharmacy.supplier.follow_up.
+ new RegExp("^supplier-follow-up$"),
  new RegExp("^counts$"),
  new RegExp("^counts/"+U+"$"),
  new RegExp("^counselling$"),
  new RegExp("^reports/summary/(1|7|30)$"),
  new RegExp("^admin-requests$"),
  new RegExp("^medicines/[A-Z0-9_.-]{1,80}/reference$"),
- new RegExp("^medicine-reference/pending$"),
+ new RegExp("^medicine-reference/(pending|active)$"),
 ];
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
@@ -52,9 +56,11 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^dispenses$"),
  new RegExp("^dispenses/"+U+"/(reservation-release|preparation|release-request|release-consumption|status-lookup|handover|handover-confirmation|reconciliation)$"),
  new RegExp("^exceptions$"),
- new RegExp("^exceptions/"+U+"/(proposal|resolution)$"),
+ new RegExp("^exceptions/"+U+"/(proposal|resolution|retry-stop)$"),
  new RegExp("^batches$"),
- new RegExp("^batches/"+U+"/(quarantine|quarantine-release|recall)$"),
+ new RegExp("^batches/"+U+"/(quarantine|quarantine-release|recall|supplier-claims)$"),
+ new RegExp("^supplier-claims/"+U+"/decision$"),
+ new RegExp("^supplier-follow-up/(returns|claims)/"+U+"/answer$"),
  new RegExp("^movements$"),
  new RegExp("^movements/"+U+"/decision$"),
  new RegExp("^counts$"),
