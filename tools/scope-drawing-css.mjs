@@ -27,7 +27,9 @@ function scopeSelector(sel, wrap) {
     const rest = s.slice(pm[0].length);
     return rest.trim() ? `${wrap}${/^\s*[>+~]/.test(rest) ? rest : " " + rest.trim()}` : wrap;
   }
-  if (s === "*") return `${wrap}, ${wrap} *`;
+  // The drawing's own reset has no weight. For the doctor it is written that way, so the page's own spacing wins over it; the other accounts
+  // keep the heavier form until each has been looked at.
+  if (s === "*") return wrap === ".dw-2" ? `:where(${wrap}, ${wrap} *)` : `${wrap}, ${wrap} *`;
   if (PAGE.test(s)) return wrap;
   const m = /^(:root|html|body)(?=[\s>+~.:#\[])(.*)$/.exec(s);
   if (m) return m[2].startsWith(" ") || m[2].startsWith(">") || m[2].startsWith("+") || m[2].startsWith("~")
