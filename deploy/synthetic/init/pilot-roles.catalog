@@ -26,6 +26,8 @@ billing|operations||m22:request,m19:issue,m19:post,m19:cashier,m19:print,m19:dis
 wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_assignment:manage
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
+# Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue.
+clinician|pharmacy||pharmacy.question.reply
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue; the medication service still decides which prescriptions.
 clinician|pharmacy||pharmacy.question.reply
 # Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
@@ -113,9 +115,10 @@ facilities|operations||m23:create,m23:return,m37:inbox
 driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox,m23:read
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
 mortuary|operations||m27:intake,m37:inbox,m31:read,m31:print
+# Mortuary attendant: sees the bodies a doctor sent (name, sex, ward, time), never the cause of death.
+mortuary|clinical|care|death:mortuary_read,patient:read,patient:view
 # Mortuary attendant, clinical side (drawing 16, Mortuary intake: name, sex, from): the bodies a doctor sent, by the narrow death:mortuary_read, which never
 # shows the cause of death. patient:read is needed for the name of the deceased; nothing else clinical is given.
-mortuary|clinical|care|death:mortuary_read,patient:read
 # Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
 transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
 # Own notification inbox (read only, addressed to the signed-in person).
@@ -124,6 +127,8 @@ imagingreporter|operations||m37:inbox,documents:read,documents:attach
 registrar|operations||m37:inbox,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 pharmacist|pharmacy||pharmacy.reserve
+# Doctor: answers the pharmacist's question and reads the pharmacy's hold, substitution and stop on a prescription this doctor may open (checked by the medication service). Never the queue, stock or dispensing.
+clinician|pharmacy||pharmacy.question.reply
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
 pharmacychecker|pharmacy||pharmacy.exception.resolve
 # Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
@@ -193,8 +198,8 @@ credentialverifier|operations||m33:read
 # handover: read-only registry access to the care patient list, no write grant.
 wardreceiver|clinical|care|patient:read,encounter.read,bed:read
 theatreemergencyapprover|clinical|care|patient:read
-anaesthetist|clinical|care|patient:read,medication:read
-theatrebooker|clinical|care|patient:read
+anaesthetist|clinical|care|patient:read,medication:read,maternity:caesarean_calls_read
+theatrebooker|clinical|care|patient:read,maternity:caesarean_calls_read
 # Privacy, audit, device and programmes staff pick a patient from the clinical patient registry: identity only (find and read the patient),
 # over the facility care list. No encounter, note, order, observation or registration capability; every search is recorded in patient_search_audit.
 privacyintake|clinical|care|patient:read,patient:search
@@ -219,6 +224,8 @@ financemaker|clinical|care|patient:read,patient:search
 financechecker|clinical|care|patient:read,patient:search
 surveillancemaker|clinical|care|patient:read,patient:search
 surveillancechecker|clinical|care|patient:read,patient:search
+# Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and confirms an emergency outcome as the second person.
+contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:assess
 # Medical director (jobmedicaldirector holds contentclinicalreviewer): reads the emergency board and, as the second person, confirms an
 # emergency outcome. triage:confirm_outcome allows that one record only; it does not allow assessing, treating or proposing an outcome.
 contentclinicalreviewer|clinical|care|patient:read,patient:view,triage:read,triage:confirm_outcome
@@ -229,7 +236,7 @@ transfusionnurse|clinical|care|patient:read,allergy:read
 # Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
 # clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
 # also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
-surgeon|clinical|care|attachment:read,attachment:register
+surgeon|clinical|care|attachment:read,attachment:register,maternity:caesarean_calls_read
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
@@ -237,7 +244,7 @@ dispatcher|operations||m25:dispatch,m25:track,m25:cancel,m25:escalate,m25:cost,m
 procurementapprover|operations||m21:close
 # Theatre: the ward nurse receives a patient back from theatre; the receiving ward nurse sees the stay and its bed. The theatre nurse does the
 # checklist, counts and intraoperative record and sees the patient and allergies.
-theatrenurse|clinical|care|patient:read,allergy:read,nursing_task:read,nursing_task:perform
+theatrenurse|clinical|care|patient:read,allergy:read,nursing_task:read,nursing_task:perform,maternity:caesarean_calls_read
 # Scheduling and referral desks find and read a patient (identity only), like the privacy and programmes staff above.
 waitlistcoordinator|clinical|care|patient:read,patient:search
 schedulingsupervisor|clinical|care|patient:read,patient:search
@@ -258,7 +265,7 @@ labreceiver|clinical|care|lab:read,lab:facility,lab:specimen,lab:result_enter,la
 # Doctor's own diary buttons Did not come, Cancel appointment and With doctor (owner decision 2026-12-21). Not m02:arrive: with m02:book it would make the doctor front desk.
 clinician|scheduling||m02:read,m02:read_patient,m02:book,m02:waitlist,m02:offer,m02:waitlist_accept,m02:confirm,m02:cancel,m02:no_show,m02:fulfil
 # Doctor: drafts, signs and prints patient documents; template approval stays with the template approver.
-clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m37:create,documents:read,documents:attach
+clinician|operations||m31:read,m31:create,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach
 # Surgeon: drafts, signs and prints operation letters and certificates.
 surgeon|operations||m31:read,m31:create,m31:sign,m31:print
 # Triage nurse: records vital signs at triage; verification stays with another person.
@@ -273,6 +280,8 @@ pharmtech|operations||m21:read,m21:create,m21:submit,m22:read,m22:create
 billing|hr||m24:payroll_read,m24:reconcile
 # Accountant: financial reports and export requests; export approval stays with the analytics checker.
 billing|analytics||m28:read_financial,m28:report_read,m28:report_run,m28:export_request
+# Billing supervisor: decides the write-off of a refused claim on Approvals, never one they asked for.
+billingsupervisor|insurance||m20:read,m20:settle
 # Insurance clerk: reads the patient billing account.
 insuranceclerk|operations||m19:read
 # HR officer: reads workforce accounts; onboarding and verification stay with the platform administrator and the access approver.
@@ -305,6 +314,8 @@ coveragemaker|analytics||m28:report_read,m28:report_run
 financemaker|operations||m19:read
 # Cashier: sees the insurance claim status of the bills taken at the desk (read only; claims work stays with the insurance clerk and claims officer).
 cashier|insurance||m20:read
+# Finance manager's Approvals (drawing 1): decides the write-off of a refused claim. The person who asks (insurance clerk or claims officer, m20:cancel) never holds m20:settle.
+billingapprover|insurance||m20:read,m20:settle
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim, never one they asked for. m20:writeoff_decide records no money.
 billingapprover|insurance||m20:read,m20:writeoff_decide
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
