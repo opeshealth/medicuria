@@ -160,6 +160,7 @@ public class ReferralRegisterStore{
    if(t.isEmpty())throw new Problem("invalid_transition");
    var tr=t.getFirst();
    a.require((String)tr.get("permission"));
+   store.requireDoctorRight(a,(String)tr.get("permission")); // the doctor's escalate/answer/close rights are a hospital setting (owner 21 Dec)
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
@@ -200,7 +201,7 @@ public class ReferralRegisterStore{
  /** V564: a departure handover asks the transport desk for a vehicle. On by default; the transport desk can cancel a request that is not needed. */
  static final String TRANSPORT_KEY="handover_requests_transport";
  @Value("${medicuria.referrals.handover-requests-transport:true}") boolean transportSeed=true;
- private static final Set<String> YES_NO_KEYS=Set.of("register_single_person_allowed",LETTER_KEY,TRANSPORT_KEY);
+ private static final Set<String> YES_NO_KEYS=Set.of("register_single_person_allowed",LETTER_KEY,TRANSPORT_KEY,ReferralStore.DOCTOR_RIGHTS_KEY);
  /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
  private boolean singlePersonNow(Actor a){return yesNoNow(a,"register_single_person_allowed",singlePersonAllowed);}
  /** A yes/no setting in force: the newest approved change, else the seed given. */
@@ -214,7 +215,7 @@ public class ReferralRegisterStore{
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed)),Map.of("key",TRANSPORT_KEY,"value",yesNoNow(a,TRANSPORT_KEY,transportSeed))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
+   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed)),Map.of("key",TRANSPORT_KEY,"value",yesNoNow(a,TRANSPORT_KEY,transportSeed)),Map.of("key",ReferralStore.DOCTOR_RIGHTS_KEY,"value",yesNoNow(a,ReferralStore.DOCTOR_RIGHTS_KEY,store.doctorRightsSeed))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;

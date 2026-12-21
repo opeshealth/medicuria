@@ -124,6 +124,17 @@ public final class FacilitySettings {
     "Factures fournisseurs visibles par un caissier : toutes, seulement les siennes, ou aucune","ALL","ALL","OWN","NONE"),
    SettingSpec.number("reconciliation_statement_at_start","Ask for the statement balance when a reconciliation is started (1 = yes, 0 = when it is closed)",
     "Demander le solde du relevé au début du rapprochement (1 = oui, 0 = à la clôture)",0,0,1),
+   // Owner decision 21 December 2026 ("make that configurable, we will no longer hardcode critical decisions"): the finance manager's
+   // money buttons of drawing 1 (New bill, New reconciliation, Propose new, Change settings). The job holds the rights; each is also a
+   // hospital setting, shipped ON as drawn. At 0 the server refuses a finance manager (marker m19:finance_manager) even holding the right.
+   SettingSpec.number("finance_manager_may_create_bill","The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no)",
+    "Le responsable financier peut enregistrer une facture fournisseur (Nouvelle facture) (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("finance_manager_may_reconcile","The finance manager may start and close a bank reconciliation (1 = yes, 0 = no)",
+    "Le responsable financier peut ouvrir et clôturer un rapprochement bancaire (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("finance_manager_may_propose_price","The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no)",
+    "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",1,0,1),
+   SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
+    "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",1,0,1),
    SettingSpec.number("bed_day_minimum_one","Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
     "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",1,0,1),
    // Medicines are charged at pharmacy dispense (shipped). A hospital that charges at the bedside instead turns eMAR dose billing on, and maps
@@ -254,6 +265,9 @@ public final class FacilitySettings {
      "PHARMACY","Pharmacy","Pharmacie"),
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
      "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
+    // Owner decision 21 Dec 2026: laboratory staff may request stock (drawn default on); StockRequestService refuses a LABORATORY request when 0.
+    SettingSpec.number("m22.laboratory.mayRequestStock","Laboratory staff may raise stock requests (1 = yes, 0 = no)",
+     "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in
     // Cameroon; the hospital's accountant confirms them at installation. The journal of a month is posted once, only after the period is closed.
     SettingSpec.number("stores_journal_inventory_account","Stores journal: stock account (SYSCOHADA 32, other supplies)","Journal du magasin : compte de stock (SYSCOHADA 32, autres approvisionnements)",32,1,99_999_999),
@@ -411,6 +425,15 @@ public final class FacilitySettings {
   Object v=stored(jdbc,cell,facility,module,key);
   return ((Number)(v==null?spec(module,key).fallback():v)).longValue();
  }
+ /** Marker permission held only by the finance manager job (pilot-roles.catalog, owner decision 21 December 2026). */
+ public static final String FINANCE_MANAGER="m19:finance_manager";
+ /**
+  * True when the caller is the finance manager and the hospital switched that finance manager right off (setting = 0).
+  * Other jobs holding the same permission (cashier, billing officer) are not affected. Call inside the scoped transaction.
+  */
+ public static boolean financeManagerRightOff(JdbcTemplate jdbc,OperationWorkflow.Actor a,String key){
+  return a.permissions().contains(FINANCE_MANAGER)&&number(jdbc,a.cell(),a.facility(),"M19",key)==0;
+ }
  /** The stored value or the shipped default, in its stored form. Call inside the scoped transaction that uses it. */
  public static Object valueOrDefault(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);return v==null?spec(module,key).fallback():v;
@@ -540,6 +563,10 @@ public final class FacilitySettings {
  public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
   SettingSpec s=spec(module,key);
   a.require(editPermission(module));
+  // Owner decision 21 December 2026: the finance manager changes billing settings only while finance_manager_may_change_settings is 1.
+  // Another holder of m19:config (billing officer, IT administrator) can always set it back.
+  if("M19".equals(module)&&store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))
+   throw new WorkflowViolation("finance_manager_settings_off");
   if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   String reason=c.reason()==null?"":c.reason().strip();
   if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))

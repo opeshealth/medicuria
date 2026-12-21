@@ -157,6 +157,8 @@ public class ExpenseService {
   Integer sentRate=raw.get("vatRateBp")==null?null:b.integer("vatRateBp",0,10000);
   if(billDate!=null&&dueDate!=null&&dueDate.isBefore(billDate))throw BillingException.bad("invalid_dueDate");
   return core.command(c,BillingCore.fingerprint("expense.record","body",new TreeMap<>(raw)),()->{
+   // Owner decision 21 December 2026: the finance manager's New bill is a hospital setting (shipped 1, as drawn).
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_create_bill"))throw BillingException.denied("finance_manager_bill_off");
    if(!Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.m19_currencies WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE')",
      Boolean.class,a.cell(),a.facility(),currency)))throw BillingException.notConfigured("currency_not_configured");
    List<String> type=core.jdbc.queryForList("SELECT account_type FROM medicuria_operations.m19_ledger_accounts WHERE cell_id=? AND facility_id=? AND code=? AND status='ACTIVE'",

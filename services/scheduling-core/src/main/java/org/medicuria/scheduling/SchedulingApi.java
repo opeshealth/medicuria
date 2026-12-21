@@ -88,6 +88,16 @@ public class SchedulingApi {
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ReceptionPublishSettings request){
   return reply(store.setReceptionPublish(a(jwt),key(key),request));
  }
+ /** Hospital setting m02.doctor.mayManageAppointments (default ON) and whether the viewer may confirm, cancel, mark not come and complete now. */
+ @GetMapping("/doctor-appointment-settings")
+ public ResponseEntity<Map<String,Object>> doctorAppointments(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.doctorAppointments(a(jwt)));
+ }
+ @PostMapping("/doctor-appointment-settings")
+ public ResponseEntity<Object> setDoctorAppointments(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ReceptionPublishSettings request){
+  return reply(store.setDoctorAppointments(a(jwt),key(key),request));
+ }
  @PostMapping("/recurrence-rules")
  public ResponseEntity<Object> recurrence(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody Recurrence request){

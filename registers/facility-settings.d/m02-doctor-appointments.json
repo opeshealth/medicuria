@@ -1,0 +1,60 @@
+[
+ {
+  "key": "m02.doctor.mayManageAppointments",
+  "module": "M02",
+  "labelEn": "Doctors may confirm, cancel, mark not come and complete appointments",
+  "labelFr": "Les médecins peuvent confirmer, annuler, marquer absent et terminer les rendez-vous",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "scheduling-core",
+  "readApi": "GET /api/v1/scheduling/doctor-appointment-settings",
+  "writeApi": "POST /api/v1/scheduling/doctor-appointment-settings",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "basis": "Owner decision 21 Dec 2026: \"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\". The approved doctor drawing shows Did not come, Cancel appointment and With doctor in the doctor's own diary, so the default is 1 (ON). The clinician job holds m02:confirm, m02:cancel, m02:no_show and m02:fulfil; at 0 the server refuses a doctor (rights without the front-desk pair m02:book and m02:arrive) with doctor_appointments_off. Front desk staff are never affected. The service stores it as mode ON/OFF (1/0).",
+  "table": "medicuria_schedule.doctor_appointment_settings (V570), version history in doctor_appointment_setting_versions; checked FOR SHARE in the command transaction",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement.",
+  "web": {
+   "read": "/api/scheduling/proxy/doctor-appointment-settings",
+   "valuePath": "mode",
+   "write": {
+    "path": "/api/scheduling/proxy/doctor-appointment-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "mode",
+      "labelEn": "Doctors may manage appointments",
+      "labelFr": "Les médecins peuvent gérer les rendez-vous",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OFF",
+       "ON"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "screenId": "M02-S01"
+ }
+]

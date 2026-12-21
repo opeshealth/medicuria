@@ -54,6 +54,10 @@ public final class StockRequestService {
  static final String SETTING_HEAD = "request_head_approval_required";
  static final String SETTING_OFFICE = "request_office_approval_required";
  static final String SETTING_RECEIPT_OTHER = "request_receipt_by_other_required";
+ /** Owner decision 21 Dec 2026: laboratory staff (technicians, scientists, laboratory manager) may raise stock requests for the
+  *  LABORATORY unit; an administrator can switch this off (1 = allowed, the drawn default; 0 = refused even with m22:request). */
+ static final String SETTING_LAB_MAY_REQUEST = "m22.laboratory.mayRequestStock";
+ static final String LAB_UNIT = "LABORATORY";
 
  // ---------------------------------------------------------------- helpers
  private static String code(String v) {
@@ -144,6 +148,11 @@ public final class StockRequestService {
  void requireMember(OperationWorkflow.Actor a, String unit, boolean headOnly) {
   String role = memberRole(a, unit);
   if (role == null || (headOnly && !"HEAD".equals(role))) throw new WorkflowViolation("not_unit_member");
+ }
+ /** Refuses a laboratory department request when the hospital switched laboratory stock requests off (setting
+  *  m22.laboratory.mayRequestStock = 0), even though the person holds m22:request and is a unit member. */
+ private void requireLaboratoryAllowed(OperationWorkflow.Actor a, String unit) {
+  if (LAB_UNIT.equals(unit) && !settingOn(a, SETTING_LAB_MAY_REQUEST)) throw new WorkflowViolation("laboratory_stock_requests_off");
  }
  private boolean isMember(OperationWorkflow.Actor a, String unit) { return memberRole(a, unit) != null; }
 
@@ -637,7 +646,10 @@ public final class StockRequestService {
     Long known = jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=?"
       + " AND unit_code=? AND active", Long.class, a.cell(), a.facility(), unit);
     if (known == null || known != 1) throw new WorkflowViolation("not_found");
-   } else requireMember(a, unit, false);
+   } else {
+    requireMember(a, unit, false);
+    requireLaboratoryAllowed(a, unit); // department raise only; the stock office raising for the laboratory is not a laboratory request
+   }
    if (needed.isBefore(today())) throw new WorkflowViolation("invalid_stock_request");
    var items = guardLines(lines);
    boolean headReq = settingOn(a, SETTING_HEAD);
@@ -712,6 +724,7 @@ public final class StockRequestService {
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
    if (((java.sql.Date) r.get("needed_by")).toLocalDate().isBefore(today()))
     throw new WorkflowViolation("invalid_stock_request");
+   requireLaboratoryAllowed(a, (String) r.get("unit_code")); // a laboratory draft kept from before the switch-off is not sent either
    UUID requestId = (UUID) r.get("request_id");
    for (var l : loadLines(requestId)) guardItem(loadItem((UUID) l.get("stock_item_id"), false));
    boolean headReq = settingOn(a, SETTING_HEAD);

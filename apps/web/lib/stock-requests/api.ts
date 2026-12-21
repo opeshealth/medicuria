@@ -15,7 +15,7 @@ export type Priority=(typeof PRIORITIES)[number];
 export type UnitRole="REQUESTER"|"HEAD";
 
 export type RefusalCode="back_order_exists"|"cancel_after_picking_denied"|"idempotency_collision"|"insufficient_available_stock"|"internal_error"|"invalid_reference"
- |"invalid_stock_request"|"invalid_transition"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
+ |"invalid_stock_request"|"invalid_transition"|"laboratory_stock_requests_off"|"lot_expired"|"m22_medication_item_refused"|"mortuary_or_resource_integrity_conflict"|"not_found"
  |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"self_membership_denied"|"short_reason_required"|"stale_stock_balance"
  |"stale_version"|"stock_not_released";
 
@@ -138,7 +138,7 @@ export function failure(e:unknown):Failure{
  const code=e.message;
  if(code==="route_denied"||code==="operations_protocol_error"||(e.status===404&&code==="invalid_path"))return {kind:"notYet",code};
  if(e.status===401||code==="sign_in_required")return {kind:"login",code};
- if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied"&&code!=="self_membership_denied")return {kind:"denied",code};
+ if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied"&&code!=="self_membership_denied"&&code!=="laboratory_stock_requests_off")return {kind:"denied",code};
  if(e.status===404&&code==="not_found")return {kind:"notFound",code};
  if(e.status===503||code==="operations_unavailable"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
  return {kind:"refused",code};

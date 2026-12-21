@@ -1269,7 +1269,7 @@
       "description": "Missing or invalid bearer token."
      },
      "403": {
-      "description": "No current workforce grant or missing permission."
+      "description": "No current workforce grant or missing permission; finance_manager_propose_off when the caller is the finance manager and the hospital setting for this right is 0 (owner decision 21 December 2026)."
      },
      "404": {
       "description": "Not found in the caller facility."
@@ -6327,7 +6327,7 @@
       "description": "Missing or invalid bearer token."
      },
      "403": {
-      "description": "No current workforce grant or missing permission."
+      "description": "No current workforce grant or missing permission; finance_manager_bill_off when the caller is the finance manager and the hospital setting for this right is 0 (owner decision 21 December 2026)."
      },
      "404": {
       "description": "Not found in the caller facility."
@@ -6744,7 +6744,7 @@
       "description": "Missing or invalid bearer token."
      },
      "403": {
-      "description": "No current workforce grant or missing permission."
+      "description": "No current workforce grant or missing permission; finance_manager_reconcile_off when the caller is the finance manager and the hospital setting for this right is 0 (owner decision 21 December 2026)."
      },
      "404": {
       "description": "Not found in the caller facility."
@@ -6824,7 +6824,7 @@
       "description": "Missing or invalid bearer token."
      },
      "403": {
-      "description": "No current workforce grant or missing permission."
+      "description": "No current workforce grant or missing permission; finance_manager_reconcile_off when the caller is the finance manager and the hospital setting for this right is 0 (owner decision 21 December 2026)."
      },
      "404": {
       "description": "Not found in the caller facility."

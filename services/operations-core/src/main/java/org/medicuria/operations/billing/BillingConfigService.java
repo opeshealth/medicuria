@@ -55,6 +55,9 @@ public class BillingConfigService {
   };
   String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
   return core.command(c,req,()->{
+   // Owner decision 21 December 2026: the finance manager proposes (Propose new) only while finance_manager_may_propose_price is 1.
+   // Approval stays with another person: approve() refuses the creator (maker_checker_violation).
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_propose_price"))throw BillingException.denied("finance_manager_propose_off");
    Object key;
    switch(kindName){
     case "currencies"->{

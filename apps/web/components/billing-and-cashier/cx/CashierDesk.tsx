@@ -238,7 +238,10 @@ function DeskPanel({r,name,shift,open,setOpen,done,digits,issued,reload}:{r:Row;
 export function refusal(w:(s:string)=>string,code:string){
  const m:Record<string,string>={shift_not_open:"Open a shift first. A drawer already handed over takes no more money.",no_open_shift:"Open a shift first. A drawer already handed over takes no more money.",
   amount_exceeds_due:"The amount cannot be more than the balance",external_ref_reused:"That transaction number was already used",duplicate_external_ref:"That transaction number was already used",
-  forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection"};
+  forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",
+  // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
+  finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",
+  finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager"};
  return w(m[code]??"The billing service refused this")+(m[code]?"":" ("+code+")");
 }
 

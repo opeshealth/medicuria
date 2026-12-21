@@ -484,7 +484,7 @@
   }
  ],
  "missingFullSpecExtraction": true,
- "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-19 (round 3, drawing 3-nurse): home day chooser (opens Reports for the chosen day), Reports day figures Arrivals/Triaged/Doses given x of y/Samples sent and the Doses by route chart, from the M09 day summary and the triage lists. Unverified until a signed-in check.",
+ "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-19 (round 3, drawing 3-nurse): home day chooser (opens Reports for the chosen day), Reports day figures Arrivals/Triaged/Doses given x of y/Samples sent and the Doses by route chart, from the M09 day summary and the triage lists. Unverified until a signed-in check. Update 2026-12-22 (engineering only, not compiled or tested): m10.doctor.mayReportIncidents (owner decision 2026-12-21), V1207 adds doctor_may_report_incidents to the append-only incident settings; when 0 the incidents service refuses a doctor's report, own list, draft and additions with 403 doctor_incident_reporting_off (English and French words in lib/nursing/incidents.ts); changed through POST /api/v1/clinical/incidents/settings.",
  "extractedSpecCrosswalk": {
   "specification": "registers/acceptance/specifications/nursing-care.json",
   "extractedItems": 24,

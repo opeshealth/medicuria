@@ -318,6 +318,10 @@ cashier|insurance||m20:read
 billingapprover|insurance||m20:read,m20:settle
 # Finance manager's Approvals (drawing 1): decides the write-off of a refused claim, never one they asked for. m20:writeoff_decide records no money.
 billingapprover|insurance||m20:read,m20:writeoff_decide
+# Finance manager's money buttons (drawing 1), owner decision 21 December 2026: New bill and New reconciliation (m19:post), Propose new and
+# Change settings (m19:config). m19:finance_manager marks the job so the M19 settings finance_manager_may_* (shipped 1) can switch each off.
+# Nobody approves their own: config approval refuses the proposer (maker_checker_violation); the job holds no m19:refund_approve for its own bills.
+billingapprover|operations||m19:read,m19:post,m19:config,m19:finance_manager
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
 # Receptionist: opens a consent follow-up when consent is "Not possible now" at registration, and reads the follow-up worklist (Tasks).

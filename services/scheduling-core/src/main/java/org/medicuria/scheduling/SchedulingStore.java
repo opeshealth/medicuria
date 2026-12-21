@@ -579,6 +579,11 @@ public class SchedulingStore {
    List<String> may=new ArrayList<>();
    for(var c:List.of(Map.entry("m02:book","book"),Map.entry("m02:confirm","confirm"),Map.entry("m02:arrive","arrive"),Map.entry("m02:no_show","no-show"),
      Map.entry("m02:cancel","cancel"),Map.entry("m02:fulfil","start")))if(a.grants().contains(c.getKey()))may.add(c.getValue());
+   // m02.doctor.mayManageAppointments OFF (V570): a doctor's confirm, no-show, cancel and start buttons are shown switched off, matching the refusal.
+   if(!frontDesk(a)){
+    var doctor=jdbc.queryForList("SELECT mode FROM medicuria_schedule.doctor_appointment_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+    if(!doctor.isEmpty()&&!"ON".equals(str(doctor.get(0).get("mode"))))may.removeAll(List.of("confirm","no-show","cancel","start"));
+   }
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("from",from.toString());out.put("to",to.toString());
    out.put("scope",resourceId!=null?"RESOURCE":clinics.isEmpty()?"FACILITY":"OWN");
@@ -751,6 +756,8 @@ public class SchedulingStore {
    if(!Set.of("cancel","no-show").contains(action))throw new Denied("invalid_code");
   }
   return command(a,key,"APPOINTMENT_"+action,List.of(id,request.reasonCode()==null?(Object)new Version(request.expectedVersion()):request),()->{
+   // Doctors (no front-desk Arrived) act here only while m02.doctor.mayManageAppointments is ON; "arrive" stays front desk only.
+   if(!"arrive".equals(action))requireDoctorAppointments(a);
    var row=row(a,"appointments",id);v(row,request.expectedVersion());
    String previous=str(row.get("status")),next=switch(action){
     case "confirm"->"CONFIRMED";case "arrive"->"ARRIVED";case "fulfil"->"FULFILLED";
@@ -783,6 +790,7 @@ public class SchedulingStore {
   a.require("m02:fulfil");
   if(req==null)throw new Denied("invalid_version");
   return command(a,key,"CONSULTATION_START",List.of(id,req),()->{
+   requireDoctorAppointments(a); // "With doctor" is the doctor's own diary step under the same setting.
    var appt=row(a,"appointments",id);v(appt,req.expectedVersion());
    if(!"ARRIVED".equals(appt.get("status"))||appt.get("consultation_started_at")!=null)throw new Denied("invalid_transition");
    patient(a,(UUID)appt.get("proof_id"),(UUID)appt.get("patient_ref"));
@@ -1108,6 +1116,52 @@ public class SchedulingStore {
    jdbc.update("UPDATE medicuria_schedule.reception_publish_settings SET mode=?,reason_code=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",
     req.mode(),req.reasonCode(),a.id(),a.cell(),a.facility());
    audit(a,key,"facility",a.facility(),"RECEPTION_PUBLISH_"+req.mode(),version+1);
+   return result(200,a.facility(),req.mode(),version+1);
+  });
+ }
+ /**
+  * Hospital setting m02.doctor.mayManageAppointments (owner decision 21 Dec 2026, default ON as drawn). A doctor is a person holding the
+  * appointment rights without the front-desk pair (m02:book with m02:arrive); front desk staff are never affected. When the hospital
+  * switched it OFF, a doctor is refused with doctor_appointments_off even though the job holds the right. Runs inside the command
+  * transaction; FOR SHARE keeps the setting from flipping between this check and the update.
+  */
+ private void requireDoctorAppointments(Actor a){
+  if(frontDesk(a))return;
+  var rows=jdbc.queryForList("SELECT mode FROM medicuria_schedule.doctor_appointment_settings WHERE cell_id=? AND facility_id=? FOR SHARE",a.cell(),a.facility());
+  if(!rows.isEmpty()&&!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("doctor_appointments_off");
+ }
+ /** Reads m02.doctor.mayManageAppointments (ON when never set) and whether this viewer, as a doctor, may act on appointments now. */
+ public Map<String,Object> doctorAppointments(Actor a){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT mode,version,reason_code FROM medicuria_schedule.doctor_appointment_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   String mode=rows.isEmpty()?"ON":str(rows.get(0).get("mode"));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("configured",!rows.isEmpty());out.put("mode",mode);
+   out.put("version",rows.isEmpty()?0L:((Number)rows.get(0).get("version")).longValue());
+   if(!rows.isEmpty())out.put("reasonCode",str(rows.get(0).get("reason_code")));
+   out.put("viewerMayManage",frontDesk(a)||"ON".equals(mode));
+   return out;
+  });
+ }
+ /** Changes m02.doctor.mayManageAppointments. Optimistic (expectedVersion), audited and sent through the outbox in the same transaction; V570 keeps the version history. */
+ public Reply setDoctorAppointments(Actor a,UUID key,ReceptionPublishSettings req){
+  a.require("m02:facility_settings");
+  if(req==null||!Set.of("OFF","ON").contains(req.mode())||!SETTING_REASONS.contains(req.reasonCode()))throw new Denied("invalid_setting");
+  return command(a,key,"DOCTOR_APPOINTMENT_SETTINGS",req,()->{
+   var rows=jdbc.queryForList("SELECT version FROM medicuria_schedule.doctor_appointment_settings WHERE cell_id=? AND facility_id=? FOR UPDATE",a.cell(),a.facility());
+   if(rows.isEmpty()){
+    if(req.expectedVersion()!=null&&req.expectedVersion()!=0)throw new Denied("stale_version");
+    if(jdbc.update("INSERT INTO medicuria_schedule.doctor_appointment_settings(cell_id,facility_id,mode,reason_code,updated_by) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),req.mode(),req.reasonCode(),a.id())!=1)throw new Denied("stale_version");
+    audit(a,key,"facility",a.facility(),"DOCTOR_APPOINTMENTS_"+req.mode(),1);
+    return result(201,a.facility(),req.mode(),1);
+   }
+   long version=((Number)rows.get(0).get("version")).longValue();
+   if(req.expectedVersion()==null||req.expectedVersion()!=version)throw new Denied("stale_version");
+   jdbc.update("UPDATE medicuria_schedule.doctor_appointment_settings SET mode=?,reason_code=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",
+    req.mode(),req.reasonCode(),a.id(),a.cell(),a.facility());
+   audit(a,key,"facility",a.facility(),"DOCTOR_APPOINTMENTS_"+req.mode(),version+1);
    return result(200,a.facility(),req.mode(),version+1);
   });
  }

@@ -330,13 +330,13 @@ public final class LabHttpHandler implements HttpHandler {
   get("/lab-settings", x -> new Out(200, new LabSettingsService(x.k()).view(x.a())));
   // The version seen is required, as version (laboratory Settings page) or expectedVersion (the administration settings form).
   post("/lab-settings", s("statTurnaroundMinutes", "qcStopOnFail", "reasonCode"), s("version", "expectedVersion", "analyserSecondPerson", "phoneAcknowledgement",
-    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories"), x -> {
+    "resultReleaseRoles", "retireSecondPerson", "urgentTurnaroundMinutes", "showSampleTypesTab", "showEquipmentAdministration", "showControlRunTable", "settingsVisibleTo", "stockRequestsPage", "reagentStoreCategories", "managerMayValidate"), x -> {
    Map<String, Object> b = x.body();
    Integer minutes = optInt(b, "statTurnaroundMinutes"), version = optInt(b, b.containsKey("version") ? "version" : "expectedVersion");
    if (minutes == null || version == null) throw new IllegalArgumentException("lab-settings");
    var department = new LabSettingsService.Department(optText(b, "resultReleaseRoles"), optBool(b, "retireSecondPerson"), optInt(b, "urgentTurnaroundMinutes"), optBool(b, "showSampleTypesTab"),
     optBool(b, "showEquipmentAdministration"), optBool(b, "showControlRunTable"), optText(b, "settingsVisibleTo"), optText(b, "stockRequestsPage"), b.get("reagentStoreCategories") == null ? null : list(b, "reagentStoreCategories"));
-   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, text(b, "reasonCode"), version, x.now())));
+   return created(res(new LabSettingsService(x.k()).change(x.a(), command(b), minutes, bool(b, "qcStopOnFail"), optBool(b, "analyserSecondPerson"), optBool(b, "phoneAcknowledgement"), department, optBool(b, "managerMayValidate"), text(b, "reasonCode"), version, x.now())));
   });
  }
 
@@ -378,7 +378,7 @@ public final class LabHttpHandler implements HttpHandler {
  static int statusFor(String code) {
   switch (code) {
    case "module_not_authorized": return 503;
-   case "permission_denied": case "forbidden": case "separation_of_duties": case "verifier_not_qualified": case "not_recipient": case "supervisor_required": case "not_assignee": return 403;
+   case "permission_denied": case "forbidden": case "separation_of_duties": case "verifier_not_qualified": case "not_recipient": case "supervisor_required": case "manager_validation_off": case "not_assignee": return 403;
    case "not_found": return 404;
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":

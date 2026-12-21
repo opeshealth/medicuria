@@ -2122,7 +2122,7 @@
   "/api/v1/clinical/lab/lab-settings": {
    "get": {
     "operationId": "getLabSettings",
-    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories. readerIsSupervisor and settingsShown say what applies to the caller",
+    "summary": "Laboratory settings in force: STAT turnaround target and stop-on-failed-control (V512), analyserSecondPerson and phoneAcknowledgement (V1167, both on by default) and the department choices of V1178: resultReleaseRoles, retireSecondPerson, urgentTurnaroundMinutes, showSampleTypesTab, showEquipmentAdministration, showControlRunTable, settingsVisibleTo, stockRequestsPage, reagentStoreCategories, and managerMayValidate (V1208, m08.manager.mayValidate, on by default; when off the laboratory manager job is refused validation and release with 403 manager_validation_off). readerIsSupervisor and settingsShown say what applies to the caller",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2222,6 +2222,9 @@
          "expectedVersion": {
           "type": "integer",
           "minimum": 0
+         },
+         "managerMayValidate": {
+          "type": "boolean"
          },
          "phoneAcknowledgement": {
           "type": "boolean"

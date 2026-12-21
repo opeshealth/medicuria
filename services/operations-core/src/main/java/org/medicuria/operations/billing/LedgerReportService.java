@@ -331,6 +331,8 @@ public class LedgerReportService {
   Long statement=b.optMinor("statementEndingMinor");
   Set<String> cleared=clearedIds(raw.get("clearedEntryIds"));
   return core.command(c,BillingCore.fingerprint("reconciliation.create","body",new TreeMap<>(raw)),()->{
+   // Owner decision 21 December 2026: the finance manager reconciles only while finance_manager_may_reconcile is 1 (shipped, as drawn).
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_reconcile"))throw BillingException.denied("finance_manager_reconcile_off");
    // Setting reconciliation_statement_at_start (0 ships, as drawn): a hospital may want the statement at the start.
    if(statement==null&&org.medicuria.operations.FacilitySettings.number(core.jdbc,a.cell(),a.facility(),"M19","reconciliation_statement_at_start")==1)throw BillingException.bad("statement_required");
    Long ok=core.jdbc.queryForObject("SELECT count(*) FROM "+S+"m19_ledger_accounts x WHERE x.cell_id=? AND x.facility_id=? AND x.code=? AND "+RECONCILABLE,
@@ -375,6 +377,8 @@ public class LedgerReportService {
   Long sent=b.optMinor("statementEndingMinor");
   Set<String> ticked=clearedIds(raw==null?null:raw.get("clearedEntryIds"));
   return core.command(c,BillingCore.fingerprint("reconciliation.close","id",id,"note",note,"statement",sent,"cleared",ticked),()->{
+   // Same setting as the start: a finance manager whose right was switched off cannot close one either.
+   if(org.medicuria.operations.FacilitySettings.financeManagerRightOff(core.jdbc,a,"finance_manager_may_reconcile"))throw BillingException.denied("finance_manager_reconcile_off");
    List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT status,account_code,currency,period_end::text AS period_end,book_balance_minor,statement_ending_minor,array_to_string(cleared_entry_ids,',') AS cleared FROM "+S+"m19_reconciliations WHERE cell_id=? AND facility_id=? AND reconciliation_id=? FOR UPDATE",
     a.cell(),a.facility(),id);
    if(rows.isEmpty())throw BillingException.notFound("reconciliation_not_found");

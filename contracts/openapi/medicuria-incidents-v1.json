@@ -184,6 +184,12 @@
             "maximum": 720,
             "description": "Hours from report to first review due (install default 24)"
           },
+          "doctorMayReportIncidents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "m10.doctor.mayReportIncidents (V1207, owner decision 2026-12-21): 1 = doctors may report incidents and read their own reports (install default, as drawn in 2-doctor.html); 0 = a doctor is refused with 403 doctor_incident_reporting_off. Optional: left out, the value in force is kept."
+          },
           "immediateAlertSeverities": {
             "type": "array",
             "minItems": 1,
@@ -294,7 +300,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "Permission denied (incident:report needed)"
+            "description": "Permission denied (incident:report needed); doctor_incident_reporting_off when the hospital switched off m10.doctor.mayReportIncidents"
           },
           "409": {
             "description": "command_id_reused: same commandId, different content"
@@ -352,7 +358,7 @@
             "description": "Authentication required"
           },
           "403": {
-            "description": "Permission denied (unit scope needs incident:read_unit; mine needs incident:read or incident:report)"
+            "description": "Permission denied (unit scope needs incident:read_unit; mine needs incident:read or incident:report); doctor_incident_reporting_off when the hospital switched off m10.doctor.mayReportIncidents"
           },
           "503": {
             "description": "module_not_authorized (M10 gate closed) or unavailable (fail closed)"
@@ -371,7 +377,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{version, reviewDueHours, immediateAlertSeverities, changedBy, changedAt, reasonCode}"
+            "description": "{version, reviewDueHours, immediateAlertSeverities, doctorMayReportIncidents, changedBy, changedAt, reasonCode}"
           },
           "400": {
             "description": "Malformed request"
@@ -441,7 +447,7 @@
         "responses": {
           "200": {"description": "version, content, savedAt"},
           "401": {"description": "Authentication required"},
-          "403": {"description": "permission_denied"},
+          "403": {"description": "permission_denied, or doctor_incident_reporting_off (the hospital switched off m10.doctor.mayReportIncidents)"},
           "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
         }
       },
@@ -455,7 +461,7 @@
           "201": {"description": "Kept: version"},
           "400": {"description": "Malformed request or unknown field"},
           "401": {"description": "Authentication required"},
-          "403": {"description": "permission_denied"},
+          "403": {"description": "permission_denied, or doctor_incident_reporting_off (the hospital switched off m10.doctor.mayReportIncidents)"},
           "409": {"description": "version_conflict or command_id_reused"},
           "422": {"description": "invalid_content"},
           "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
@@ -471,7 +477,7 @@
         "responses": {
           "200": {"description": "additions"},
           "401": {"description": "Authentication required"},
-          "403": {"description": "permission_denied"},
+          "403": {"description": "permission_denied, or doctor_incident_reporting_off (the hospital switched off m10.doctor.mayReportIncidents)"},
           "404": {"description": "Not found, or not readable by the caller"},
           "503": {"description": "module_not_authorized (M10 gate closed) or unavailable"}
         }
@@ -486,7 +492,7 @@
           "201": {"description": "Recorded: additionId"},
           "400": {"description": "Malformed request or unknown field"},
           "401": {"description": "Authentication required"},
-          "403": {"description": "permission_denied"},
+          "403": {"description": "permission_denied, or doctor_incident_reporting_off (the hospital switched off m10.doctor.mayReportIncidents)"},
           "404": {"description": "Not found, or not readable by the caller"},
           "409": {"description": "already_decided (incident closed) or command_id_reused"},
           "422": {"description": "invalid_note"},

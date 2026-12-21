@@ -26,6 +26,8 @@ public final class LabSettingsService {
 
  static final boolean DEFAULT_ANALYSER_SECOND_PERSON = true;
  static final boolean DEFAULT_PHONE_ACKNOWLEDGEMENT = true;
+ /** m08.manager.mayValidate default (registers/facility-settings.d/lab-manager-validation.json): ON, as drawn. */
+ static final boolean DEFAULT_MANAGER_MAY_VALIDATE = true;
 
  /** Registered default of the urgent target; the hospital's own value replaces it. */
  static final int DEFAULT_URGENT_MINUTES = 120;
@@ -77,8 +79,20 @@ public final class LabSettingsService {
   */
  static boolean requireReleaseRole(Connection c, TrustedAccessContext a) throws SQLException {
   boolean supervisor = supervisor(a);
+  // m08.manager.mayValidate (V1208, owner decision 21 December 2026): the laboratory manager job holds both laboratory settings roles (maker and
+  // checker) besides technician and validator. When the hospital switches this off, that person may not validate or release, whatever rights they hold.
+  if (isManager(a) && !managerMayValidate(c)) throw new Refused("manager_validation_off");
   if (!supervisor && SUPERVISOR_ONLY.equals(current(c).department().resultReleaseRoles())) throw new Refused("supervisor_required");
   return supervisor;
+ }
+
+ /** The laboratory manager job: the only job holding both the propose and the review right of laboratory settings (job-accounts.catalog). */
+ static boolean isManager(TrustedAccessContext a) { return a.capabilities().contains("lab:config_propose") && a.capabilities().contains("lab:config_review"); }
+
+ /** m08.manager.mayValidate in force: the latest hospital row, or the registered default ON (as drawn) before any change. */
+ static boolean managerMayValidate(Connection c) throws SQLException {
+  Boolean v = one(c, "SELECT manager_may_validate FROM lab_settings_versions ORDER BY version DESC LIMIT 1", r -> r.getBoolean(1));
+  return v == null ? DEFAULT_MANAGER_MAY_VALIDATE : v;
  }
 
  public Map<String, Object> view(TrustedAccessContext a) {
@@ -101,6 +115,7 @@ public final class LabSettingsService {
    out.put("stockRequestsPage", dep.stockRequestsPage());
    out.put("reagentStoreCategories", dep.reagentStoreCategories());
    // What the menu needs: whether this reader is the supervisor and so whether the laboratory settings are shown to them.
+   out.put("managerMayValidate", managerMayValidate(c));
    out.put("readerIsSupervisor", supervisor(a));
    out.put("settingsShown", supervisor(a) || "ALL_LABORATORY".equals(dep.settingsVisibleTo()));
    out.put("version", cur.version());
@@ -117,13 +132,19 @@ public final class LabSettingsService {
  }
  /** A null switch means the caller did not send it: the value in force is kept, so an older form never resets a setting it does not show. */
  public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, String reasonCode, int expectedVersion, Instant now) {
+  return change(a, command, statMinutes, qcStop, analyserSecondPerson, phoneAcknowledgement, sent, null, reasonCode, expectedVersion, now);
+ }
+ /** As above, with m08.manager.mayValidate (V1208); null keeps the value in force. Same audited, versioned, reasoned write as every laboratory setting. */
+ public Result change(TrustedAccessContext a, UUID command, int statMinutes, boolean qcStop, Boolean analyserSecondPerson, Boolean phoneAcknowledgement, Department sent, Boolean managerMayValidate, String reasonCode, int expectedVersion, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
   sent.check();
   if (statMinutes < 1 || statMinutes > 1440 || reasonCode == null || !REASON.matcher(reasonCode).matches()) throw new Refused("invalid_settings");
   String d = digest("lab.settings.change", String.valueOf(statMinutes), String.valueOf(qcStop), reasonCode, String.valueOf(expectedVersion)
    + (analyserSecondPerson == null ? "" : "|analyserSecondPerson=" + analyserSecondPerson) + (phoneAcknowledgement == null ? "" : "|phoneAcknowledgement=" + phoneAcknowledgement)
    // Appended only when something of V1178 was sent, so the digest of an earlier request does not change.
-   + (Department.UNCHANGED.equals(sent) ? "" : "|" + sent));
+   + (Department.UNCHANGED.equals(sent) ? "" : "|" + sent)
+   // Appended only when sent, so the digest of an earlier request does not change.
+   + (managerMayValidate == null ? "" : "|managerMayValidate=" + managerMayValidate));
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.settings.change", d);
    if (done != null) return new Result(done, true);
@@ -131,12 +152,13 @@ public final class LabSettingsService {
    if (expectedVersion != cur.version()) throw new Refused("stale_version");
    UUID id = UUID.randomUUID();
    Department dep = sent.over(cur.department());
+   boolean mayValidate = managerMayValidate == null ? managerMayValidate(c) : managerMayValidate;
    exec(c, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,analyser_second_person,phone_acknowledgement,reason_code,changed_by,changed_at,"
-    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    + "result_release_roles,retire_second_person,urgent_turnaround_minutes,show_sample_types_tab,show_equipment_administration,show_control_run_table,settings_visible_to,stock_requests_page,reagent_store_categories,manager_may_validate) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), id, command, cur.version() + 1, statMinutes, qcStop,
     analyserSecondPerson == null ? cur.analyserSecondPerson() : analyserSecondPerson, phoneAcknowledgement == null ? cur.phoneAcknowledgement() : phoneAcknowledgement, reasonCode, a.actorId(), now,
     dep.resultReleaseRoles(), dep.retireSecondPerson(), dep.urgentTurnaroundMinutes(), dep.showSampleTypesTab(), dep.showEquipmentAdministration(), dep.showControlRunTable(), dep.settingsVisibleTo(), dep.stockRequestsPage(),
-    dep.reagentStoreCategories().toArray(String[]::new));
+    dep.reagentStoreCategories().toArray(String[]::new), mayValidate);
    k.outbox(c, a, "lab_settings", id, cur.version() + 1, "lab.settings.changed", command, Map.of("settingsId", id.toString(), "version", String.valueOf(cur.version() + 1)));
    k.audit(c, a, ref, command, "lab.settings.change", "lab_settings", id, id, d);
    return new Result(id, false);

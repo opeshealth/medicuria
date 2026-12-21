@@ -34,6 +34,26 @@ public class ReferralStore{
  /** One notice between the two hospitals of a referral (V563). kind: RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED (receiving side) or REMINDER (referring side). */
  public record NoticeRequest(String kind,String message,String capacityCode,String reasonCode,Instant appointmentAt){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
+
+ // ---------------------------------------------------------------- owner decision 21 December 2026: the doctor's referral rights are a hospital setting
+ /** Setting key: may a doctor make a referral urgent, answer a received one and close it (default yes, as drawn). */
+ static final String DOCTOR_RIGHTS_KEY="m16.doctor.mayEscalateAnswerClose";
+ /** The three rights the setting governs. */
+ static final Set<String> DOCTOR_RIGHTS=Set.of("m16:escalate","m16:receiving_review","m16:close");
+ /** Deployment seed used until an administrator approves a change (two-person proposal on the register settings page). */
+ @Value("${medicuria.referrals.doctor-may-escalate-answer-close:true}") boolean doctorRightsSeed=true;
+ /**
+  * Refuses one of the three governed rights to a doctor when the hospital has switched the setting off, even though the job grants it.
+  * The token carries permissions, not job names: a doctor is the person who writes referrals (m16:create) without the coordinator's
+  * m16:authorize. Coordinators keep the right whatever the setting says. Call inside the scoped transaction so row-level security applies.
+  */
+ void requireDoctorRight(Actor a,String permission){
+  if(!DOCTOR_RIGHTS.contains(permission)||!a.permissions().contains("m16:create")||a.permissions().contains("m16:authorize"))return;
+  var r=jdbc.queryForList("SELECT value FROM medicuria_referral.register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),DOCTOR_RIGHTS_KEY);
+  boolean on=r.isEmpty()?doctorRightsSeed:Boolean.TRUE.equals(r.getFirst().get("value"));
+  if(!on)throw new Problem("doctor_referral_right_off");
+ }
  private final TransactionTemplate transaction;private final String expectedRole;
  private final org.medicuria.privacyclient.PrivacyGate privacy;
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
@@ -313,6 +333,7 @@ public class ReferralStore{
   if(action==null||action.expectedVersion()<1)throw new Problem("invalid_version");
   requireStepFields(operation,action);
   return command(a,key,"ACTION_"+operation,List.of(id,action),()->{
+   requireDoctorRight(a,permission);
    var r=row(a,id);
    if(((Number)r.get("version")).longValue()!=action.expectedVersion())
     throw new Problem("stale_version");
@@ -427,6 +448,7 @@ public class ReferralStore{
   a.require("m16:escalate");
   if(req==null||!Set.of("URGENT","EMERGENCY").contains(req.level()))throw new Problem("invalid_escalation");
   return command(a,key,"ESCALATE",List.of(id,req),()->{
+   requireDoctorRight(a,"m16:escalate");
    code(req.reasonCode());
    var r=row(a,id);
    if(TERMINAL.contains((String)r.get("status")))throw new Problem("referral_terminal");
@@ -487,6 +509,7 @@ public class ReferralStore{
   if(!accepted&&req.appointmentAt()!=null)throw new Problem("invalid_notice");
   NoticeRequest clean=new NoticeRequest(req.kind(),message,req.capacityCode(),req.reasonCode(),req.appointmentAt());
   return command(a,key,"NOTICE",List.of(id,clean),()->{
+   if(receiver)requireDoctorRight(a,"m16:receiving_review");
    // Checked inside the command, so a retry after a lost reply still gets its first answer when the time has passed since.
    if(accepted&&!req.appointmentAt().isAfter(clock.instant()))throw new Problem("invalid_appointment");
    return noticeInside(a,key,id,clean,receiver);
@@ -498,6 +521,7 @@ public class ReferralStore{
   */
  void answerReceived(Actor a,UUID key,UUID id,boolean accept,String message){
   a.require("m16:receiving_review");
+  requireDoctorRight(a,"m16:receiving_review");
   String text=message==null?"":message.strip();
   if(text.isEmpty())throw new Problem("message_required");
   noticeInside(a,key,id,new NoticeRequest(accept?"ACCEPTED":"DECLINED",text.length()>1000?text.substring(0,1000):text,null,null,null),true);

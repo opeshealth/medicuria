@@ -87,7 +87,7 @@ public class ReferralApplication{
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){
     case "identity_denied","grant_expired"->401;
-    case "grant_denied","permission_denied","independent_checker_required","consent_denied"->403;
+    case "grant_denied","permission_denied","independent_checker_required","consent_denied","doctor_referral_right_off"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","already_answered","evidence_unavailable","idempotency_collision",
          "proof_wrong_scope","evidence_request_already_decided","evidence_not_issued","evidence_claim_changed",

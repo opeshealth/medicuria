@@ -19,6 +19,13 @@ export const INCIDENT_DETAIL_KEYS=["affectedPerson","sequenceOfEvents","injuryAf
 export type IncidentDetailKey=typeof INCIDENT_DETAIL_KEYS[number];
 export type IncidentDetails={[K in IncidentDetailKey]:string|null};
 const DETAIL_MAX:Record<IncidentDetailKey,number>={affectedPerson:200,sequenceOfEvents:2000,injuryAfter:1000,vitalsAfter:500,examinedBy:200,whoWasTold:300,contributingFactors:1000,prevention:1000};
+/** Refusals that carry their own words. doctor_incident_reporting_off: the hospital switched off m10.doctor.mayReportIncidents
+ *  (owner decision 2026-12-21), so a doctor may not report incidents or read their own reports until an administrator turns it on. */
+export const INCIDENT_REFUSALS:Readonly<Record<string,{en:string;fr:string}>>={
+ doctor_incident_reporting_off:{en:"This hospital has switched off incident reporting by doctors. Ask an administrator, or tell the ward manager.",fr:"Cet hôpital a désactivé le signalement d’incidents par les médecins. Demandez à un administrateur, ou informez le chef de service."},
+};
+/** The words for a refusal code, or null when the code has no words of its own. */
+export function incidentRefusal(code:string|undefined,lang:"en"|"fr"):string|null{const w=code?INCIDENT_REFUSALS[code]:undefined;return w?w[lang]:null;}
 export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
@@ -83,11 +90,11 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
   return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
  }catch{return {ok:false,error:"incidents_unavailable",status:0};}
 }
-export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number}>{
+export async function listIncidents(scope:IncidentScope):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number;/** refusal code of a failed read */error?:string}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.
  const svcScope=scope==="mine"?"mine":"unit";
  const r=await incidentsCall("GET","reports",undefined,"scope="+svcScope+"&limit=100");
- if(!r.ok)return {rows:null,failed:true,status:r.status};
+ if(!r.ok)return {rows:null,failed:true,status:r.status,error:r.error};
  const items=Array.isArray(r.data.incidents)?r.data.incidents:null;
  if(!items)return {rows:null,failed:true};
  const str=(v:unknown)=>typeof v==="string"?v:"";

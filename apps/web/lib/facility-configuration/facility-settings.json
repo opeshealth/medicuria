@@ -907,6 +907,64 @@
   }
  },
  {
+  "key": "m02.doctor.mayManageAppointments",
+  "module": "M02",
+  "labelEn": "Doctors may confirm, cancel, mark not come and complete appointments",
+  "labelFr": "Les médecins peuvent confirmer, annuler, marquer absent et terminer les rendez-vous",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "scheduling-core",
+  "readApi": "GET /api/v1/scheduling/doctor-appointment-settings",
+  "writeApi": "POST /api/v1/scheduling/doctor-appointment-settings",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "basis": "Owner decision 21 Dec 2026: \"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\". The approved doctor drawing shows Did not come, Cancel appointment and With doctor in the doctor's own diary, so the default is 1 (ON). The clinician job holds m02:confirm, m02:cancel, m02:no_show and m02:fulfil; at 0 the server refuses a doctor (rights without the front-desk pair m02:book and m02:arrive) with doctor_appointments_off. Front desk staff are never affected. The service stores it as mode ON/OFF (1/0).",
+  "table": "medicuria_schedule.doctor_appointment_settings (V570), version history in doctor_appointment_setting_versions; checked FOR SHARE in the command transaction",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement.",
+  "web": {
+   "read": "/api/scheduling/proxy/doctor-appointment-settings",
+   "valuePath": "mode",
+   "write": {
+    "path": "/api/scheduling/proxy/doctor-appointment-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "mode",
+      "labelEn": "Doctors may manage appointments",
+      "labelFr": "Les médecins peuvent gérer les rendez-vous",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OFF",
+       "ON"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "screenId": "M02-S01"
+ },
+ {
   "key": "m02.reception.mayPublishSlots",
   "module": "M02",
   "labelEn": "Reception may also publish, block and reopen clinic slots",
@@ -3821,6 +3879,32 @@
   }
  },
  {
+  "key": "m10.doctor.mayReportIncidents",
+  "module": "M10",
+  "labelEn": "Doctors may report incidents and read their own reports (1 = yes, 0 = no)",
+  "labelFr": "Les médecins peuvent signaler des incidents et lire leurs propres signalements (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/incidents/settings",
+  "writeApi": "POST /api/v1/clinical/incidents/settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision of 21 December 2026: \"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\". The doctor's job holds incident:report and incident:read (pilot-roles.catalog); drawing 2-doctor.html shows the doctor reporting an incident and reading My reports, so the default is on. Stored on the append-only incident settings versions (V1207) with author, time, reason, audit row and outbox event; when 0 the service refuses a doctor (prescribing right, no hospital-list right) with 403 doctor_incident_reporting_off.",
+  "min": 0,
+  "max": 1,
+  "allowed": "0 or 1",
+  "helpEn": "Sent with the other incident settings (review due hours, alert severities). Left out of a change, the value in force is kept.",
+  "helpFr": "Envoyé avec les autres réglages des incidents (délai de revue, gravités qui alertent). Omis lors d’une modification, la valeur en vigueur est conservée.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "maternity.partograph.fetal_heart_low",
   "module": "M10",
   "labelEn": "Partograph: lowest normal fetal heart rate (beats per minute)",
@@ -5506,6 +5590,71 @@
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "reagentStoreCategories"
+  }
+ },
+ {
+  "key": "m08.manager.mayValidate",
+  "module": "M11",
+  "labelEn": "The laboratory manager may validate and release results",
+  "labelFr": "Le responsable du laboratoire peut valider et diffuser les résultats",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Owner decision of 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): the laboratory manager job holds the technician and validator roles (job-accounts.catalog), as on the drawn laboratory pages (6-laboratory.html), so the default is 1 (on). 0 refuses validation and release to that job with manager_validation_off (LabSettingsService.requireReleaseRole). It only ever narrows: the validator must still hold LAB_RESULT_VERIFIER and never validates a result they entered (database, V092). Stored on lab_settings_versions.manager_may_validate (V1208); the web form sends it as managerMayValidate (true = 1).",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
+  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "managerMayValidate",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "managerMayValidate",
+      "labelEn": "The laboratory manager may validate and release results (tick = on)",
+      "labelFr": "Le responsable du laboratoire peut valider et diffuser les résultats (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
   }
  },
  {
@@ -7456,6 +7605,31 @@
   }
  },
  {
+  "key": "m16.doctor.mayEscalateAnswerClose",
+  "module": "M16",
+  "labelEn": "A doctor may make a referral urgent, answer a received referral and close a referral",
+  "labelFr": "Le médecin peut rendre une référence urgente, répondre à une référence reçue et clôturer une référence",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: m16.doctor.mayEscalateAnswerClose, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "basis": "Owner decision of 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): the doctor job (clinician, pilot-roles.catalog) holds m16:escalate, m16:receiving_review and m16:close, as on the drawn doctor and referral pages (drawing 17), so the default is 1 (on). 0 refuses those three steps to a doctor with 403 doctor_referral_right_off (ReferralStore.requireDoctorRight), on the referral lifecycle, escalation, received-referral notices and the drawn register steps. A doctor is recognised by m16:create without m16:authorize; coordinators keep the rights. It only ever narrows: independent acknowledgement of an escalation and the two-person register steps are unchanged. Stored as a yes/no proposal in register_setting_changes (V565); the service sends it as value true/false (true = 1); the proposer can never approve their own change, also in the database.",
+  "table": "register_setting_changes",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": "/api/referrals/proxy/registers/settings"
+  }
+ },
+ {
   "key": "m17.packagesAndPathways",
   "module": "M17",
   "labelEn": "Specialty packages, pathways and closure reasons",
@@ -9149,6 +9323,106 @@
   }
  },
  {
+  "key": "finance_manager_may_create_bill",
+  "module": "M19",
+  "labelEn": "The finance manager may record a supplier bill (New bill) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut enregistrer une facture fournisseur (Nouvelle facture) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's New bill button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_create_bill.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_reconcile",
+  "module": "M19",
+  "labelEn": "The finance manager may start and close a bank reconciliation (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut ouvrir et clôturer un rapprochement bancaire (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's New reconciliation button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_reconcile.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_propose_price",
+  "module": "M19",
+  "labelEn": "The finance manager may propose a new price-list or billing setup entry (Propose new) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's Propose new button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_propose_price.value"
+  }
+ },
+ {
+  "key": "finance_manager_may_change_settings",
+  "module": "M19",
+  "labelEn": "The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",
+  "labelFr": "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "1 (yes) or 0 (no)",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Owner decision 21 December 2026 (\"make that configurable, we will no longer hardcode critical decisions\"); drawing 1 shows the finance manager's Change settings button. At 0 the server refuses the finance manager (m19:finance_manager) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=finance_manager_may_change_settings.value"
+  }
+ },
+ {
   "key": "m19.clearancePolicy.routineCheck",
   "module": "M19",
   "labelEn": "Check payment clearance before a routine triage call",
@@ -9697,6 +9971,28 @@
   "clinical": false,
   "web": {
    "read": "/api/operations/proxy/M22/stores/reports/reorder"
+  }
+ },
+ {
+  "key": "m22.laboratory.mayRequestStock",
+  "module": "M22",
+  "labelEn": "Laboratory staff may raise stock requests (1 = yes, 0 = no)",
+  "labelFr": "Le personnel du laboratoire peut faire des demandes de stock (1 = oui, 0 = non)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Owner decision 21 December 2026 (\"yes AND MAKE THAT CONFIGURABLE WE WILL NO LONGHER HARDCODE CRITICAL DECISIONS\"): laboratory technicians, scientists and the laboratory manager hold m22:request; the drawn stock request page lists the Laboratory as a requesting department (7-stock-office.html), so the default is on. When 0, StockRequestService refuses LABORATORY department requests with laboratory_stock_requests_off.",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
   }
  },
  {

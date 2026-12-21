@@ -70,6 +70,7 @@ public final class IncidentHttpHandler {
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","already_decided","already_accepted"->409;
    case "self_close_refused"->403;
+   case "doctor_incident_reporting_off"->403; // the hospital switched off m10.doctor.mayReportIncidents
    case "invalid_request","invalid_content","invalid_incident","invalid_occurred_at","invalid_settings","invalid_filter","invalid_limit","invalid_note","invalid_reason","invalid_handover","constraint_violation","invalid_category","invalid_severity","always_on_notification_type","invalid_notification_type"->422;
    default->503;
   };
@@ -146,8 +147,10 @@ public final class IncidentHttpHandler {
     }
     if(isSettings&&read){send(x,200,ok(svc.settings(a)),rid);return;}
     if(isSettings){
-     allow(body,Set.of("commandId","expectedVersion","reviewDueHours","immediateAlertSeverities","reasonCode"),Set.of());
-     var res=svc.changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"reviewDueHours"),strList(body,"immediateAlertSeverities"),text(body,"reasonCode"),now);
+     allow(body,Set.of("commandId","expectedVersion","reviewDueHours","immediateAlertSeverities","reasonCode"),Set.of("doctorMayReportIncidents"));
+     // doctorMayReportIncidents (0 or 1, m10.doctor.mayReportIncidents) is optional: left out, the value in force is kept
+     Integer doctorMay=body.containsKey("doctorMayReportIncidents")?(int)num(body,"doctorMayReportIncidents"):null;
+     var res=svc.changeSettings(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"reviewDueHours"),strList(body,"immediateAlertSeverities"),doctorMay,text(body,"reasonCode"),now);
      Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
      send(x,res.replayed()?200:201,ok(m),rid);return;
     }

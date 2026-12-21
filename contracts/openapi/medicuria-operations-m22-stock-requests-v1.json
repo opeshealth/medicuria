@@ -41,6 +41,7 @@
        "invalid_reference",
        "invalid_stock_request",
        "invalid_transition",
+       "laboratory_stock_requests_off",
        "lot_expired",
        "m22_medication_item_refused",
        "m22_stock_class_not_allowed",

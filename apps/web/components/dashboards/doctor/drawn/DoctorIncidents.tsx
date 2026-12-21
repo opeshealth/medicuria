@@ -19,7 +19,7 @@ import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {printElement} from "../../../consultation/print-document";
 import {useJsonRead} from "../DrawnMore";
-import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
+import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
 import {uuidV4} from "../../../../lib/uuid";
 import {documentError,storeDocument} from "../../../../lib/document-store/client";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
@@ -140,7 +140,7 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
   setBusy(true);setMsg("");
   try{const r=await incidentsCall("POST",row.id+"/additions",{commandId:intent.current.id,text:value});
    if(r.ok){intent.current=null;setText("");setMsg(t.added);setTick(n=>n+1);}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.addFailed);}
+   else{if(r.status>0&&r.status<500)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.addFailed);}
   }finally{setBusy(false);}
  };
  const facts:[string,React.ReactNode][]=[[t.kindWord,kind],[t.occurredAt,when?showTime(when):"—"],[t.placeWord,row.place||"—"],[t.patient,pid?patientLabel(who[pid],lang):row.affectedPerson||"—"],[t.harmWord,harm],
@@ -320,7 +320,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
     setFiles([]);
     setMsg(t.sent+(stored?" "+t.storedN.replace("{n}",String(stored)):"")+(fail?" "+t.storeFailed+fail:""));
     onSent();}
-   else{if(r.status>0&&r.status<500)intent.current=null;setMsg(t.failed);}
+   else{if(r.status>0&&r.status<500)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.failed);} // a switched-off right says so
   }finally{setBusy(false);}
  };
  return <>

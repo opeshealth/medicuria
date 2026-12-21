@@ -83,7 +83,8 @@ public class SchedulingApplication {
   ResponseEntity<Map<String,String>> denied(Denied e){
    int status=switch(e.code){
     case "identity_denied","grant_expired"->401;
-    case "permission_denied","grant_denied","identity_proof_not_for_you"->403;
+    // doctor_appointments_off: the hospital switched m02.doctor.mayManageAppointments OFF (V570), so the right is held but not usable.
+    case "permission_denied","grant_denied","identity_proof_not_for_you","doctor_appointments_off"->403;
     case "not_found"->404;
     case "stale_version","booking_conflict","invalid_transition","evidence_unavailable",
      "idempotency_collision","slot_not_open","resource_not_active","roster_unavailable",
