@@ -65,7 +65,34 @@ public final class ConsultationEligibilityTest {
    try{ConsultationEligibility.holdPeriod(refused);}catch(IllegalArgumentException named){thrown=named.getMessage().contains("MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS");}
    ok(thrown,"hold period refused, naming the setting: "+refused);
   }
+  // V1152: an emergency visit whose payment reception deferred (setting on, stamped on the arrival) answers payment as cleared, labelled
+  // EMERGENCY_PAYMENT_DEFERRED - but triage is never bypassed: without a signed assessment the patient still waits, and payment is not asked.
+  d=ConsultationEligibility.decide(false,measured,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(d.waiting()==null&&!d.emergency()&&"EMERGENCY_PAYMENT_DEFERRED".equals(d.paymentState()),"deferred emergency payment: queued after signed triage, not marked emergency");
+  d=ConsultationEligibility.decide(false,measuring,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(ConsultationEligibility.AWAITING_VITALS.equals(d.waiting()),"deferred payment never skips the signed triage assessment");
+  d=ConsultationEligibility.decide(false,null,false,()->ConsultationEligibility.DEFERRED,ConsultationEligibility.Rules.ALL);
+  ok(ConsultationEligibility.AWAITING_TRIAGE.equals(d.waiting()),"deferred payment never skips triage");
+  receptionChargePoint();
   System.out.println("ConsultationEligibilityTest PASS: "+assertions+" assertions");
+ }
+ /** Charge point RECEPTION (M19 keys the fee on the arrival id): AT_CASHIER right after identify until paid; TRIAGE (NO_ACCOUNT by arrival) unchanged. */
+ static void receptionChargePoint(){
+  UUID arrival=UUID.randomUUID(),patient=UUID.randomUUID();
+  ConsultationArrivals.ReceptionFee unpaid=(x,p)->ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("UNPAID",false,"acc:9"));
+  ConsultationArrivals.ReceptionFee paid=(x,p)->ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("PAID",true,"acc:9"));
+  ConsultationArrivals.ReceptionFee triagePoint=(x,p)->ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null));
+  ConsultationArrivals.ReceptionFee outage=(x,p)->ConsultationArrivals.owedAtReception(TriagePaymentClearance.Answer.UNAVAILABLE);
+  String ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,unpaid);
+  ok("AWAITING_PAYMENT".equals(ps)&&"AT_CASHIER".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"reception charge unpaid: at cashier after identify");
+  ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,paid);
+  ok(ps==null&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"reception charge paid: on to triage");
+  for(var f:List.of(triagePoint,outage,ConsultationArrivals.ReceptionFee.NONE))
+   ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,f)==null,"TRIAGE charge point, outage or no reader: shipped behaviour");
+  ok(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,true,unpaid)==null,"emergency deferral is never sent to the cashier");
+  ok(ConsultationArrivals.paymentState("AWAITING_IDENTITY",arrival,null,null,null,false,unpaid)==null,"unidentified: not charged yet");
+  ok("PAID".equals(ConsultationArrivals.paymentState("REGISTERED",arrival,patient,"WAITING","PAID",false,unpaid)),"a queue ticket's own payment state wins");
+  ok(ConsultationArrivals.owedAtReception(new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",false,null)),"fee not configured is owed (cashier/admin act)");
  }
  static TriageCase withVitals(TriageCase c,boolean signed){
   var id=UUID.randomUUID();

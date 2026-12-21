@@ -91,7 +91,7 @@
     {
       "id": "M10",
       "verifiedRequirements": 0,
-      "trackedRequirements": 41,
+      "trackedRequirements": 43,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -381,6 +381,6 @@
     "verifiedPercent": 0.0,
     "accepted": false
   },
-  "totalTrackedAcceptanceItems": 1939,
+  "totalTrackedAcceptanceItems": 1941,
   "evidenceScope": "source-traceability-only, not exact deployed runtime evidence"
 }

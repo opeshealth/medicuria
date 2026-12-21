@@ -65,4 +65,24 @@ final class NotificationInboxPgTest {
   assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id IN (?,?,?)",Integer.class,waiting,theirs,escalated));
   s.acknowledge(as(doctor,"m37:acknowledge"),escalated);   // unchanged: an accountable holder may take an escalated message
  }
+ /** The Sent list: only what the signed-in person sent, newest first, with the inbox cursor rules and the recipient shown. */
+ @Test void eachPersonSeesOnlyWhatTheySent(){
+  var s=service();
+  UUID older=message(doctor.toString(),"QUEUED",30,facility),newer=message("role:SYNTHETIC_ROLE","DELIVERED",5,facility);
+  message(doctor.toString(),"QUEUED",1,UUID.randomUUID());   // another facility: hidden by RLS
+  UUID byColleague=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M37','MESSAGE','QUEUED',1,?,?,'{\"title\":\"Other sender\"}'::jsonb)",byColleague,cell,facility,colleague,colleague);
+  admin().update("INSERT INTO medicuria_operations.notification_jobs(cell_id,facility_id,item_id,recipient_ref,template_ref,channel,state,created_at) VALUES(?,?,?,?,'staff-message','internal','QUEUED',now())",cell,facility,byColleague,doctor.toString());
+  var rows=s.sent(as(sender,"m37:create"),null,null,50);
+  assertEquals(List.of(newer,older),ids(rows));
+  assertEquals("role:SYNTHETIC_ROLE",rows.getFirst().get("recipient_ref"));
+  assertEquals(sender,rows.getFirst().get("sender_ref"));
+  var first=s.sent(as(sender,"m37:inbox"),null,null,1);
+  String at=((java.sql.Timestamp)first.getFirst().get("created_at")).toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString();
+  assertEquals(List.of(older),ids(s.sent(as(sender,"m37:inbox"),at,newer,50)));
+  assertEquals(List.of(byColleague),ids(s.sent(as(colleague,"m37:create"),null,null,50)));
+  assertTrue(s.sent(as(doctor,"m37:create"),null,null,50).isEmpty(),"a recipient does not see the message as sent");
+  refused("invalid_cursor",()->s.sent(as(sender,"m37:inbox"),at,null,50));refused("invalid_limit",()->s.sent(as(sender,"m37:inbox"),null,null,101));
+  refused("capability_denied",()->s.sent(as(sender,"m37:read"),null,null,50));
+ }
 }

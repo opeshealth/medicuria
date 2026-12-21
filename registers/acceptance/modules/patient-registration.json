@@ -551,7 +551,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-04 (claude/gaps-links2): administrative sex (HL7 AdministrativeGender, V211) captured at registration and carried to the DICOM worklist; merge/reversal emits patient.identity.proofs_revoked which a relay delivers to M02. Author-run tests only. Every requirement remains unverified.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-04 (claude/gaps-links2): administrative sex (HL7 AdministrativeGender, V211) captured at registration and carried to the DICOM worklist; merge/reversal emits patient.identity.proofs_revoked which a relay delivers to M02. Author-run tests only. Every requirement remains unverified. Update 2026-12-20 (reception/gaps-round1, web): reception settings admin form on the hospital settings Identity section (all six m01.reception.* values with expectedVersion; server decides, refusal in words); printed sheets follow frenchWording; arrival paymentState/paymentDeferred/admission drive At cashier and cashier words; server day counts with N+ fallback; facility-zone day window; display locale setting; leave-with-unsaved-changes warning (setting, default OFF); a11y fixes (focus trap, scope=col, captions, 48px phone at 767px, icon scale tokens); data-reception-* test hooks. Typecheck and office_dashboards tests only; not browser-verified. Update 2026-12-20 (reception/gaps-round1, web fixes): booking slot matching compares facilityClock (24h HH:MM, facility zone) instead of the display time, so 12H profiles and other browser zones find the open slot; registry proxy page route now passes order=recent and status=PROVISIONAL|VERIFIED|MERGED (status only with order=recent, anything else refused) as the existing OpenAPI contract already states, so the Patients recent list is no longer refused with unsupported_filter. Typecheck and node tests only; not browser-verified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/patient-registration.json",
     "extractedItems": 29,
@@ -598,6 +598,30 @@
     "2026-12-18 engineering only, no requirement status changed (unverified): frontend drawn conversion: reception desk pages (team, stock and others) in drawing 4 markup. Run: full apps/web tsc --noEmit clean and the related node tests. Not yet verified in a signed-in browser, not on live; no clinical or production approval claimed.",
     "2026-12-19 feat/overnight-wiring (engineering evidence only, statuses remain unverified, Issue #71 unchanged): RegistrationDraft accepts a null language for emergency intake only; normal registration and demographics still require it; RegistrationFingerprint handles null. V120RegistrationTest extended.",
     "2026-12-19 engineering only (unverified): contract added for the existing GET /api/v1/clinical/patients/counts (byState, bySex). Reception 'Records by state' chart reads it; the 'Health ID link' chart combines it with the new programmes GET /api/v1/programmes/identity-links/counts (linked, proposed; not linked = total minus both).",
-    "2026-12-19 engineering only, no requirement status changed (unverified): GET /api/v1/clinical/patients/duplicate-pairs (PatientIdentityJdbc.duplicatePairs, patient:identity-review, facility-scoped, non-merged pairs sharing a keyed lookup token, no pending merge between them, at most 200) and the web registry proxy route; drawing 21 Possible duplicate patients lists them and proposes a merge (a different person decides). No PG test added yet; not browser-verified."
+    "2026-12-19 engineering only, no requirement status changed (unverified): GET /api/v1/clinical/patients/duplicate-pairs (PatientIdentityJdbc.duplicatePairs, patient:identity-review, facility-scoped, non-merged pairs sharing a keyed lookup token, no pending merge between them, at most 200) and the web registry proxy route; drawing 21 Possible duplicate patients lists them and proposes a merge (a different person decides). No PG test added yet; not browser-verified.",
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): reception settings GET/POST /api/v1/clinical/patients/reception-settings (V1148, R1148), pick lists and default registration language per facility, audited and outboxed; PG test anAdministratorChangesTheReceptionSettingsAndEachFacilityKeepsItsOwn."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): reception Patients list GET /api/v1/clinical/patients?order=recent[&status=PROVISIONAL|VERIFIED|MERGED]&limit&after, newest registration first with keyset paging, name, birth and sex per row, patient:read, facility by RLS (V1149 index); PG test PatientRecentPagePgIntegrationTest. Not compiled locally (no JDK 25), not run on PostgreSQL, not browser-verified."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): the recent list items carry phone (newest active CONTACT attribute, decrypted by PatientAttributeService.primaryPhones, null without patient:attribute-read or keys); handler RecentPhones wired in ProductionCompositionRoot. OHN Health ID is not added here (programmes-core owns it). PG test phonesForTheRecentList in PatientRecentPagePgIntegrationTest."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Provisional worklist returns uncapped total + truncated with explicit facility predicate."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Reception unsaved-changes mark is cleared only by markSaved() after a 2xx save (register, identify, check-in point wizard, FormCard saves, stock draft/submit); a failed save keeps it; Cancel still clears."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified): Reception desk lists (ReceptionWorkflows.tsx Sel: identity proof, service, priority and other selects) carry aria-label equal to their field label, so the accessible name is the label alone and not \"<label> <chosen option>\"; fixes M02 browser lane getByLabel(exact) timeouts on booking and clinic slots."
+    }
   ]
 }

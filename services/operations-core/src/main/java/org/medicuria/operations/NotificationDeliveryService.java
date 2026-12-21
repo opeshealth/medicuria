@@ -856,6 +856,27 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
    a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
+ /**
+  * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as
+  * {@link #inbox}. The only extra column is recipient_ref, because a sender needs to see whom the message went to.
+  * The filter is always the caller's own id (items.created_by): no parameter can name another sender, and FORCE RLS
+  * keeps the read inside the caller's cell and facility. Holding m37:create (to send) or m37:inbox (to read) is enough.
+  */
+ public List<Map<String,Object>> sent(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
+  if(!a.permissions().contains("m37:create"))a.require("m37:inbox");
+  bounded(limit);
+  // Both halves of the cursor or neither, exactly as the inbox.
+  if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
+  Instant before;
+  try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
+  return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
+   "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
+   "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND i.module_id='M37' AND i.created_by=? "+
+   "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) "+
+   "ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
+   a.cell(),a.facility(),a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+ }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);
   return store.scoped(a,()->jdbc.queryForList("SELECT attempt_id,attempt_no,provider,outcome,error_code,trace_id,created_at "+

@@ -218,7 +218,11 @@ public final class SyntheticTestCompositionRoot {
   try{facilityZone=org.medicuria.facility.FacilityZone.configured(env,peerCell,peerTenant,clock,arrivalWarnings);}
   catch(IllegalArgumentException invalid){System.err.println(invalid.getMessage());throw new SyntheticDeploymentRefused("facility_time_zone");}
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
-    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock);
+    org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
+    // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
+    .withPaymentClearance(clearance);
+  // Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival, through the same queue store.
+  var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->new org.medicuria.triage.ConsultationArrivals(()->scoped.forActor(a).open()),a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),eligibility::store,facilityZone::today,clock);
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
@@ -317,8 +321,9 @@ public final class SyntheticTestCompositionRoot {
     ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
     ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
-    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path),
-   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity),
+    ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
+    ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path),
+   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue),
    MARKING);
   return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
  }

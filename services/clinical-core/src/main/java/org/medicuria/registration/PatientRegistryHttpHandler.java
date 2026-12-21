@@ -24,8 +24,9 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST "/merge-requests/{id}/decision" a DIFFERENT person decides     GET "/{id}/unmerge-preview"  impact of a reversal
  *   POST "/unmerge-requests"             propose a reversal             POST "/unmerge-requests/{id}/decision"  a DIFFERENT person decides
  *   GET  "/reversal-items"               records to attribute           POST "/reversal-items/{id}/proposal|decision"
- *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist"
+ *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist?limit=&after="
  *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
+ *   GET|POST "/reception-settings"       facility settings for the reception desk (check-in point pick lists, form language)
  */
 public final class PatientRegistryHttpHandler implements HttpHandler {
  /** Facility/shift/grant posture the registration policy needs; supplied by the verified workforce source, never by the request. */
@@ -35,7 +36,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings|reception-settings|counts|duplicate-pairs)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -44,6 +45,27 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  /** The patient's identity documents for the read ({@link PatientAttributeService#identityDocuments}); null when the attribute store is not wired. */
  public interface IdentityDocuments { List<Map<String,Object>> read(TrustedAccessContext a,UUID patient,Instant now); }
  private final IdentityDocuments documents;
+ /** Phones for the recent list ({@link PatientAttributeService#primaryPhones}); null when the attribute store is not wired. */
+ public interface RecentPhones { Map<UUID,String> read(TrustedAccessContext a,Collection<UUID> patients,Instant now); }
+ private volatile RecentPhones phones;
+ /** Wires the phone column of the reception Patients list; without it every item carries phone null. */
+ public PatientRegistryHttpHandler recentPhones(RecentPhones p){this.phones=p;return this;}
+ /**
+  * Adds "phone" to every item of a recent-list page. The value is shown only to callers holding
+  * patient:attribute-read; for anyone else, or when the store is not wired or refuses, phone is null
+  * and the list itself still answers (the phone is a convenience, never a reason to fail the page).
+  */
+ @SuppressWarnings("unchecked")
+ private Map<String,Object> attachPhones(Map<String,Object> page,TrustedAccessContext a,Instant now){
+  List<Map<String,Object>> items=(List<Map<String,Object>>)page.get("items");
+  Map<UUID,String> found=Map.of();
+  if(phones!=null&&a.capabilities().contains(PatientAttributeService.READ)&&!items.isEmpty()){
+   List<UUID> ids=new ArrayList<>();for(var m:items)ids.add(UUID.fromString((String)m.get("patientId")));
+   try{found=phones.read(a,ids,now);}catch(RuntimeException refusedOrUnavailable){found=Map.of();}
+  }
+  for(var m:items)m.put("phone",found.get(UUID.fromString((String)m.get("patientId"))));
+  return page;
+ }
  private volatile PatientLookupAutoIndex autoIndex;
  /** Keeps name search current: told of every admitted request, after it has been answered. Null leaves indexing to the manual route. */
  public PatientRegistryHttpHandler autoIndexing(PatientLookupAutoIndex index){this.autoIndex=index;return this;}
@@ -119,7 +141,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
    case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","proof_revoked","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party"->422;
+   case "invalid_reason","invalid_evidence","implausible_birth_date","administrative_sex_required","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party","invalid_settings"->422; // invalid_settings: a settings change outside its bounds
    default->503;
   };
  }
@@ -133,7 +155,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
+   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9))||"reception-settings".equals(m.group(9)),reception="reception-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
    boolean preview="unmerge-preview".equals(sub);
    boolean isWrite=merge||unmerge||item||settings?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
    boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview);
@@ -163,12 +185,31 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    try{
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
     var reversal=new PatientMergeReversal(connections.forActor(a));var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
+    if(isRead&&"provisional-worklist".equals(m.group(9))){
+     // Keyset paging: limit 1..200 (default 200, as before paging), after = the previous page's nextCursor. Any other key is refused; a bad value is 422.
+     int limit=PatientIdentityProofService.DEFAULT_PROVISIONAL;String after=null;String q=uri.getRawQuery();
+     if(q!=null)for(String kv:q.split("&",-1)){int e=kv.indexOf('=');if(e<1)throw new IllegalArgumentException("query");String k=kv.substring(0,e),v=kv.substring(e+1);
+      if(k.equals("limit")){if(!v.matches("[0-9]{1,4}"))throw new PatientIdentityJdbc.Refused("invalid_limit");limit=Integer.parseInt(v);}
+      else if(k.equals("after"))after=v;else throw new IllegalArgumentException("query");}
+     send(x,200,render(proofs.unreconciled(a,limit,after)),rid);return;
+    }
     if(isRead&&(listing||preview)){
      if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
-     if(settings){send(x,200,render(IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
+     if(settings){send(x,200,render(reception?ReceptionSettings.read(connections.forActor(a),a):IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
      if("counts".equals(m.group(9))){send(x,200,render(svc.counts(a)),rid);return;}
      if("duplicate-pairs".equals(m.group(9))){send(x,200,render(svc.duplicatePairs(a)),rid);return;}
      send(x,200,render(preview?reversal.preview(a,patient):"reversal-items".equals(m.group(9))?reversal.worklist(a):proofs.unreconciled(a)),rid);return;
+    }
+    if(settings&&reception){ // reception desk settings: lists are code|English|French lines (StrictJson bodies are flat)
+     allow(body,"commandId","expectedVersion","pointBlocks","pointFloors","pointDepartments","defaultRegistrationLanguage","stockRequestsScreen","frenchWording","unsavedChangesWarning","displayLocaleFr","displayLocaleEn","reasonCode");
+     var o=ReceptionSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new ReceptionSettings(whole(body,"expectedVersion"),text(body,"pointBlocks",true),text(body,"pointFloors",true),
+      text(body,"pointDepartments",true),text(body,"defaultRegistrationLanguage",true),
+      // V1150: optional in the body so older admin screens keep working; absent (null) keeps the value in force.
+      body.containsKey("stockRequestsScreen")?text(body,"stockRequestsScreen",true):null,body.containsKey("frenchWording")?text(body,"frenchWording",true):null,
+      // V1151: same rule, absent keeps the value in force.
+      body.containsKey("unsavedChangesWarning")?text(body,"unsavedChangesWarning",true):null,body.containsKey("displayLocaleFr")?text(body,"displayLocaleFr",true):null,
+      body.containsKey("displayLocaleEn")?text(body,"displayLocaleEn",true):null),text(body,"reasonCode",true),now);
+     send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(settings){
      allow(body,"commandId","expectedVersion","verifiedDays","provisionalDays","presentMinutes","intakeMinutes","verifiedPurposes","evidenceKinds","documentTypes","reasonCode");
@@ -214,10 +255,13 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      send(x,200,"{\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(isRead&&patient==null){
-     int limit=25;String after=null;String q=uri.getRawQuery();
+     // order=recent: reception Patients list, newest registration first, optional status=PROVISIONAL|VERIFIED|MERGED. No names in the URL.
+     int limit=25;String after=null,order=null,status=null;String q=uri.getRawQuery();
      if(q!=null)for(String kv:q.split("&",-1)){int e=kv.indexOf('=');if(e<1)throw new IllegalArgumentException("query");String k=kv.substring(0,e),v=kv.substring(e+1);
-      if(k.equals("limit")&&v.matches("[0-9]{1,3}"))limit=Integer.parseInt(v);else if(k.equals("after")&&v.matches("[A-Za-z0-9_-]{1,120}"))after=v;else throw new IllegalArgumentException("query");}
-     send(x,200,render(svc.page(a,limit,after)),rid);return;
+      if(k.equals("limit")&&v.matches("[0-9]{1,3}"))limit=Integer.parseInt(v);else if(k.equals("after")&&v.matches("[A-Za-z0-9_-]{1,120}"))after=v;
+      else if(k.equals("order")&&v.equals("recent"))order=v;else if(k.equals("status")&&v.matches("PROVISIONAL|VERIFIED|MERGED"))status=v;else throw new IllegalArgumentException("query");}
+     if(status!=null&&order==null)throw new IllegalArgumentException("query"); // the status filter is only defined on the recent list
+     send(x,200,render(order==null?svc.page(a,limit,after):attachPhones(svc.recentPage(a,limit,after,status),a,now)),rid);return;
     }
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
     if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}

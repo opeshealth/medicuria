@@ -20,8 +20,6 @@ import org.medicuria.programmes.Db.Reply;
 @Service
 public class Registers {
  static final String S="medicuria_programmes.";
- /** Hospital calendar when the caller names none: the product default time zone (AGENTS.md section 4); the page passes the facility's own zone. */
- static final String DEFAULT_ZONE="Africa/Douala";
  enum Kind{PATIENT,TEXT,INT,TENTHS,DATE,ENUM}
  record Field(String name,String column,Kind kind,boolean required,int min,int max,List<String> options){
   static Field patient(){return new Field("patientRef","patient_ref",Kind.PATIENT,true,0,0,List.of());}
@@ -81,7 +79,13 @@ public class Registers {
  public record RegisterStep(Long expectedVersion,String reason){}
 
  private final Db db;
- public Registers(Db db){this.db=db;}
+ /** Hospital calendar when the caller names none: M02's facility setting, else medicuria.programmes.facility-zone (install default in application.yml). */
+ private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_PROGRAMMES_FACILITY_ZONE when set. */
+ public Registers(Db db){this(db,System.getenv().getOrDefault("MEDICURIA_PROGRAMMES_FACILITY_ZONE",""));}
+ /** Spring: the install default of the facility time zone comes from application.yml, never from a Java constant. */
+ @org.springframework.beans.factory.annotation.Autowired
+ public Registers(Db db,@org.springframework.beans.factory.annotation.Value("${medicuria.programmes.facility-zone:}") String facilityZone){this.db=db;this.zones=FacilityZones.programmes(facilityZone);}
 
  // ---------------------------------------------------------------- reads
  public Map<String,Object> list(Actor a,String register,String status,int page,int size){
@@ -219,8 +223,10 @@ public class Registers {
   int n=months==null?12:months;
   if(zoneName!=null&&!zoneName.isBlank()&&!ZoneId.getAvailableZoneIds().contains(zoneName.strip()))throw new Violation("invalid_field",List.of("zone"));
   if(n<1||n>36)throw new Violation("invalid_field",List.of("months"));
+  // The facility zone is read before the transaction: it may ask M02 over the network.
+  ZoneId zone=zoneName!=null&&!zoneName.isBlank()?ZoneId.of(zoneName.strip())
+   :zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("invalid_field",List.of("zone")));
   return db.scoped(a,()->{
-   ZoneId zone=ZoneId.of(zoneName==null||zoneName.isBlank()?DEFAULT_ZONE:zoneName.strip());
    YearMonth now=YearMonth.now(db.clock.withZone(zone));
    List<Map<String,Object>> out=new ArrayList<>();
    for(int i=0;i<n;i++){

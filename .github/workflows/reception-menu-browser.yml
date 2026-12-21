@@ -1,0 +1,64 @@
+name: Reception menu synthetic browser evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/web/components/dashboards/office/**'
+      - 'apps/web/components/app-shell/**'
+      - 'apps/web/lib/app-shell/role-nav.json'
+      - 'tests/helpers/shell-controls.cjs'
+      - 'tests/helpers/shell-lang.cjs'
+      - 'tests/e2e_reception_menu_browser.cjs'
+      - 'tests/helpers/drawn-module-nav.cjs'
+      - '.github/workflows/reception-menu-browser.yml'
+      - 'deploy/synthetic/compose.staff-signin.yaml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # The drawn job menus need the pilot role grants (as on the demo, AGENTS.md section 7): without them the receptionist (R08) drawn items stay hidden.
+    env:
+      # Screen lock (shell Lock, every viewport): the web's /api/operations/auth/screen-lock calls staff-signin's back channel
+      # (MEDICURIA_STAFF_SIGNIN_INTERNAL_URL + unlock secret), which only compose.staff-signin.yaml provides; without it the route
+      # answers 503 and the lock never shows. Same overlay and sign-in address as m03-triage-to-consultation.yml. Persona buttons stay.
+      MEDICURIA_SYNTHETIC_EXTRA_COMPOSE: compose.staff-signin.yaml
+      MEDICURIA_SYNTHETIC_STAFF_SIGNIN_URL: https://web-synthetic.test:13443/staff-signin
+      MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Build and start the staff sign-in service (screen-lock back channel)
+        run: |
+          set -euo pipefail
+          dc=(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml)
+          "${dc[@]}" build staff-signin > /tmp/e2e-build-staff-signin.log 2>&1 || { echo "build failed: staff-signin"; tail -30 /tmp/e2e-build-staff-signin.log | cut -c1-200; exit 1; }
+          "${dc[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 staff-signin
+      - name: Open every drawn Reception menu entry (EN and FR, desktop and 375px)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-reception-menu-results
+        run: node tests/e2e_reception_menu_browser.cjs --lang both
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-reception-menu-results
+          path: e2e-reception-menu-results
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml -f deploy/synthetic/compose.staff-signin.yaml --profile tools --profile needs-governed-config --profile handout down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data and throw-away secrets only. Navigation evidence; no production, clinical or security acceptance is implied."

@@ -405,6 +405,60 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /**
+  * Reception "Patients" list: the facility's registrations, newest first by registration time (the single
+  * patient_registration_audit row written when the record was created; demographic edits do not move a patient up).
+  * Keyset paging on (registered_at DESC, patient_id DESC); the cursor is opaque base64url and carries no name.
+  * Facility and tenant come only from the verified context and row-level security; needs patient:read like read().
+  * statusFilter is null (all) or one of PROVISIONAL, VERIFIED, MERGED (the drawing's All/Verified/Provisional/Merged tabs).
+  */
+ public Map<String,Object> recentPage(TrustedAccessContext a,int limit,String cursor,String statusFilter){
+  need(a,"patient:read");
+  if(limit<1||limit>100)throw new Refused("invalid_limit");
+  if(statusFilter!=null&&!Set.of("PROVISIONAL","VERIFIED","MERGED").contains(statusFilter))throw new Refused("invalid_limit");
+  final java.time.Instant afterAt;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){afterAt=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Refused("invalid_cursor");
+   try{
+    String[] p=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(p.length!=3||!p[0].equals("recent"))throw new Refused("invalid_cursor");
+    afterAt=java.time.Instant.parse(p[1]);afterId=UUID.fromString(p[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Refused("invalid_cursor");}
+  }
+  return tx(c->{
+   List<Map<String,Object>> rows=new ArrayList<>();List<java.time.Instant> at=new ArrayList<>();
+   // Only this facility's registrations (RLS also limits rows to the caller's tenant and facility).
+   String sql="SELECT m.patient_id,m.identity_status,m.revision,ra.recorded_at,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.administrative_sex"
+    +" FROM patient_registration_audit ra JOIN patient_master_index m ON m.tenant_id=ra.tenant_id AND m.patient_id=ra.patient_id"
+    +" LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id"
+    +" WHERE ra.facility_id=?"+(statusFilter==null?"":" AND m.identity_status=?")
+    +(afterAt==null?"":" AND (ra.recorded_at,ra.patient_id)<(?,?)")
+    +" ORDER BY ra.recorded_at DESC,ra.patient_id DESC LIMIT ?";
+   try(PreparedStatement s=c.prepareStatement(sql)){
+    s.setQueryTimeout(5);int i=1;s.setObject(i++,a.facilityId());
+    if(statusFilter!=null)s.setString(i++,statusFilter);
+    if(afterAt!=null){s.setObject(i++,java.time.OffsetDateTime.ofInstant(afterAt,java.time.ZoneOffset.UTC));s.setObject(i++,afterId);}
+    s.setInt(i,limit+1);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("patientId",r.getObject(1).toString());m.put("identityStatus",r.getString(2));m.put("revision",r.getLong(3));
+     java.time.Instant reg=r.getTimestamp(4).toInstant();at.add(reg);m.put("registeredAt",reg.toString());
+     m.put("legalName",r.getString(5));
+     java.sql.Date dob=r.getDate(6);m.put("dateOfBirth",dob==null?null:dob.toLocalDate().toString());
+     Object est=r.getObject(7);m.put("estimatedAgeYears",est);m.put("birthInformationStatus",r.getString(8));
+     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(9)));
+     rows.add(m);
+    }}
+   }
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);
+   if(more)out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(("recent|"+at.get(limit-1)+"|"+items.get(limit-1).get("patientId")).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   return out;
+  });
+ }
+
  /** Keyset page over the facility's patients ordered by patient id; the cursor is an opaque position and exposes nothing by itself. */
  public Map<String,Object> page(TrustedAccessContext a,int limit,String cursor){
   need(a,"patient:read");

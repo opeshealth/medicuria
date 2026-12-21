@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -11,6 +11,10 @@
     "planned-first-delivery": "Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0."
   },
   "x-changelog": [
+    {
+      "version": "1.4.0",
+      "summary": "Additive: the front desk's queue (GET /triage/reception-queue and POST /triage/reception-queue/{entryId}) lets reception call, call again, record no answer, mark gone in and remove a ticket with consultation:arrival, without triage:read, triage:queue or triage:receive. Its rows carry the ticket number, point, state, call facts and payment state only. no member and no problem code was removed."
+    },
     {
       "version": "1.3.0",
       "summary": "Additive: the ticket actions PAUSE, RESUME (V513) and SENT_IN (V750) are stated with their permissions and state changes, and every queue row now always carries pausedReason, pausedAt and sentInAt (null when not set). The front-desk arrivals list was moved to the reception arrivals contract (medicuria-m03-arrival-identify-v1.yaml), where its handler is described; no member and no problem code was removed."
@@ -2050,6 +2054,382 @@
         }
       }
     },
+    "/triage/reception-queue": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than GET."
+      },
+      "get": {
+        "operationId": "listReceptionQueue",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Today's queue as the front desk sees it",
+        "description": "The live tickets (waiting, called, with the doctor) that came through today's arrivals, in number order. Today is the hospital's day in its own time zone. The answer never carries the reason for the visit, the triage priority, the emergency flag, observations, vital signs, the triage case or the visit: the front desk holds consultation:arrival only and needs none of them. Only the caller's own facility is read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:arrival",
+            "consultation:manage"
+          ],
+          "patientAccess": "None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them.",
+          "description": "A caller without either permission is answered 403 permission_denied."
+        },
+        "x-retry": {
+          "strategy": "safe",
+          "afterLostReply": "Read the list again; reading changes nothing."
+        },
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": false,
+            "description": "Limit the list to one consultation point.",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Today's tickets.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionQueuePage"
+                },
+                "examples": {
+                  "oneCalled": {
+                    "summary": "One ticket called once",
+                    "value": {
+                      "serviceDay": "2026-12-20",
+                      "entries": [
+                        {
+                          "entryId": "00000000-0000-4000-8000-0000000000e1",
+                          "arrivalId": "00000000-0000-4000-8000-0000000000a1",
+                          "queueNumber": 12,
+                          "pointId": "00000000-0000-4000-8000-0000000000b1",
+                          "pointCode": "GOPD",
+                          "pointNameEn": "General outpatients",
+                          "pointNameFr": "Consultations externes",
+                          "state": "CALLED",
+                          "stage": "QUEUED",
+                          "revision": 3,
+                          "queuedAt": "2026-12-20T08:10:00Z",
+                          "calledAt": "2026-12-20T08:40:00Z",
+                          "calledCount": 1,
+                          "sentInAt": null,
+                          "paymentState": "PAID",
+                          "paymentDeferred": false,
+                          "declaredName": "Synthetic Patient",
+                          "patientId": null
+                        }
+                      ],
+                      "truncated": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "description": "The queue could not be read.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 503
+                        },
+                        "code": {
+                          "enum": [
+                            "service_unavailable",
+                            "unavailable",
+                            "lock_timeout"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/triage/reception-queue/{entryId}": {
+      "x-method-not-allowed": {
+        "status": 405,
+        "code": "method_not_allowed",
+        "description": "Any method other than POST."
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/EntryId"
+        }
+      ],
+      "post": {
+        "operationId": "actOnReceptionQueueTicket",
+        "tags": [
+          "Consultation queue"
+        ],
+        "summary": "Call, call again, no answer, gone in or remove, from the front desk",
+        "description": "One front-desk action on one ticket of today's queue. CALL calls a waiting ticket (Call next); CALL_AGAIN calls a ticket already called (Call again); NO_ANSWER returns a called ticket to waiting and keeps its place; SENT_IN marks a called patient as gone in to the doctor; REMOVE takes the ticket off the queue with a reasonCode, and is refused once the consultation has started. The same state rules, audit record, call record and patient notice apply as on the doctor's queue, in the same transaction as the ticket change. `expectedRevision` is the revision the screen last read: a ticket changed since is refused with 409 stale_revision. A ticket of another facility, or one that did not come through today's arrivals, is answered 404 not_found. Safe repeat: `commandId` is required. The identical request from the same person returns the first answer with replay true and changes nothing; the same identifier with a different request is refused with 409 command_id_reused.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-capabilities": {
+          "anyOf": [
+            "consultation:arrival",
+            "consultation:manage"
+          ],
+          "patientAccess": "None: no clinical data is read or returned. The registered patient is named only when the caller's care scope covers them.",
+          "description": "A caller without either permission is answered 403 permission_denied."
+        },
+        "x-retry": {
+          "strategy": "replay-by-command-id",
+          "afterLostReply": "Send the identical request again with the same commandId; the first answer comes back with replay true."
+        },
+        "x-state-transitions": [
+          {
+            "resource": "consultation ticket",
+            "action": "CALL",
+            "from": [
+              "WAITING"
+            ],
+            "to": "CALLED",
+            "condition": "Records the call and shows the number and door on the waiting room screen."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "CALL_AGAIN",
+            "from": [
+              "CALLED"
+            ],
+            "to": "CALLED",
+            "condition": "Records another call of the same ticket."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "NO_ANSWER",
+            "from": [
+              "CALLED"
+            ],
+            "to": "WAITING",
+            "condition": "The ticket keeps its place and its last call time."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "SENT_IN",
+            "from": [
+              "CALLED"
+            ],
+            "to": "CALLED",
+            "condition": "Stamps who marked the patient gone in, once per call."
+          },
+          {
+            "resource": "consultation ticket",
+            "action": "REMOVE",
+            "from": [
+              "WAITING",
+              "CALLED"
+            ],
+            "to": "REMOVED",
+            "condition": "The reason code is kept as the end reason."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceptionQueueActionRequest"
+              },
+              "examples": {
+                "callNext": {
+                  "summary": "Call the next waiting number",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f020",
+                    "action": "CALL",
+                    "expectedRevision": 2
+                  }
+                },
+                "remove": {
+                  "summary": "Remove a patient who left",
+                  "value": {
+                    "commandId": "00000000-0000-4000-8000-00000000f021",
+                    "action": "REMOVE",
+                    "expectedRevision": 3,
+                    "reasonCode": "PATIENT_LEFT"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The action was recorded, or this is the repeat of one already recorded (replay true).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceptionQueueActionResult"
+                },
+                "examples": {
+                  "called": {
+                    "summary": "Called",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "state": "CALLED",
+                      "revision": 3,
+                      "replay": false
+                    }
+                  },
+                  "callRepeated": {
+                    "summary": "The same call sent again after a lost reply",
+                    "value": {
+                      "entryId": "00000000-0000-4000-8000-0000000000e1",
+                      "state": "CALLED",
+                      "revision": 3,
+                      "replay": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/QueueForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "stale_revision: the ticket changed since expectedRevision. state_conflict: the ticket's state does not allow this action. command_id_reused: this commandId was used for a different request. conflict and serialization_conflict: the database refused a competing write. Nothing was recorded.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "stale_revision",
+                            "state_conflict",
+                            "command_id_reused",
+                            "conflict",
+                            "serialization_conflict"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/QueueUnprocessable"
+          },
+          "503": {
+            "description": "The action could not be recorded; nothing changed.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/X-Request-ID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 503
+                        },
+                        "code": {
+                          "enum": [
+                            "service_unavailable",
+                            "unavailable",
+                            "lock_timeout"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/clinical/patients/{patientId}/encounters/{encounterId}/provision": {
       "x-method-not-allowed": {
         "status": 405,
@@ -3847,7 +4227,7 @@
       "PaymentState": {
         "type": "string",
         "pattern": "^[A-Z_]{2,40}$",
-        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
+        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
       },
       "TriageQueueItem": {
         "type": "object",
@@ -5758,6 +6138,235 @@
           "secondReviewRequired": {
             "type": "boolean",
             "description": "true when the hospital requires a second clinician to review this note before it is final. Optional: older cells omit it."
+          }
+        }
+      },
+      "ReceptionQueueEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One live ticket as the front desk sees it. The answer never carries the reason for the visit, the triage priority, the emergency flag, observations, vital signs, the triage case or the visit: the front desk holds consultation:arrival only and needs none of them.",
+        "required": [
+          "entryId",
+          "arrivalId",
+          "queueNumber",
+          "pointId",
+          "pointCode",
+          "pointNameEn",
+          "pointNameFr",
+          "state",
+          "stage",
+          "revision",
+          "queuedAt",
+          "calledAt",
+          "calledCount",
+          "sentInAt",
+          "paymentState",
+          "paymentDeferred",
+          "declaredName",
+          "patientId"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "arrivalId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "queueNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The day's number the patient holds."
+          },
+          "pointId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "pointCode": {
+            "type": "string"
+          },
+          "pointNameEn": {
+            "type": "string"
+          },
+          "pointNameFr": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "CALLED",
+              "IN_CONSULTATION"
+            ],
+            "description": "The ticket's state. IN_CONSULTATION is shown but cannot be changed from the desk."
+          },
+          "stage": {
+            "type": "string",
+            "pattern": "^[A-Z_]{2,40}$",
+            "description": "The arrival's own state (for example QUEUED)."
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "calledAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last call; null before the first."
+          },
+          "calledCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Calls made for this ticket, first call and recalls; an unanswered call is not counted."
+          },
+          "sentInAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the desk marked the patient as gone in for the current call."
+          },
+          "paymentState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PaymentState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The billing word behind the At cashier and Cashier confirmed labels."
+          },
+          "paymentDeferred": {
+            "type": "boolean",
+            "description": "An emergency visit whose payment is deferred."
+          },
+          "declaredName": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the person gave on arrival, as on the arrivals list."
+          },
+          "patientId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The registered patient, only when the caller's care scope covers them; null otherwise."
+          }
+        }
+      },
+      "ReceptionQueuePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceDay",
+          "entries",
+          "truncated"
+        ],
+        "properties": {
+          "serviceDay": {
+            "type": "string",
+            "format": "date",
+            "description": "Today in the hospital's time zone."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceptionQueueEntry"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the day has more than 300 arrivals and only the first 300 were read."
+          }
+        }
+      },
+      "ReceptionQueueActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "action",
+          "expectedRevision"
+        ],
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "CALL_AGAIN",
+              "NO_ANSWER",
+              "SENT_IN",
+              "REMOVE"
+            ]
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "PATIENT_LEFT",
+              "REGISTERED_TWICE",
+              "SENT_TO_EMERGENCY",
+              "OTHER"
+            ],
+            "description": "Required for REMOVE and refused with any other action."
+          }
+        }
+      },
+      "ReceptionQueueActionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "state",
+          "revision",
+          "replay"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QueueEntryState"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "replay": {
+            "type": "boolean",
+            "description": "True when this answer repeats the first answer to the same commandId."
           }
         }
       }

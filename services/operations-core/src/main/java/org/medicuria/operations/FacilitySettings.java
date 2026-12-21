@@ -68,6 +68,12 @@ public final class FacilitySettings {
    // Consultation fee before triage (ConsultationFeeService): how far back the cashier's list of arriving patients reaches.
    SettingSpec.number("consultation_fee_worklist_hours","Hours of patient arrivals shown on the cashier's consultation fee list",
     "Heures d'arrivées de patients affichées sur la liste des frais de consultation de la caisse",24,1,168),
+   // Where the consultation fee is charged (ConsultationFeeService, ReceptionArrivalCharges). TRIAGE (shipped, the behaviour before): one fee per
+   // triage case at its ARRIVAL event. RECEPTION: one fee per arrival when reception confirms identity with the payment choice SEND_TO_CASHIER,
+   // INSURANCE_CHECKED (noted on the fee) or EMERGENCY_PAY_LATER (deferred, with reason and author). Only the chosen point is read, so a visit
+   // is never charged twice.
+   SettingSpec.choice("consultation_fee_charge_point","Where the consultation fee is charged: at triage arrival or when reception confirms identity",
+    "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil","TRIAGE","TRIAGE","RECEPTION"),
    // Inpatient folios (FolioService, V499). Bed days: one per patient per hospital day whose census time (local hour of the facility) the stay
    // covers; the usual midnight census ships. A stay that never crosses a census (day case) is charged one day when the hospital keeps the minimum.
    SettingSpec.number("bed_day_census_hour","Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
@@ -193,6 +199,10 @@ public final class FacilitySettings {
      "Le chef de service approuve une demande de stock avant le magasin (1 = oui, 0 = non)",0,0,1),
     SettingSpec.number("request_office_approval_required","Stock office approves a department stock request before picking (1 = yes, 0 = no: a submitted request goes straight to picking)",
      "Le magasin approuve une demande de stock avant la préparation (1 = oui, 0 = non : la demande part directement en préparation)",1,0,1),
+    // The stores request unit the Reception "Stock requests" page asks from (2026-12-20, AGENTS §4: never hardcoded). One code, the
+    // first entry; the drawn department RECEPTION ships as the default. V1276 checks in PostgreSQL that the code is a request unit.
+    SettingSpec.codes("reception_stock_unit","Stock request unit used by the Reception page (one code)","Service demandeur de stock utilisé par la page Accueil (un code)",32,Set.of(),
+     "RECEPTION","Reception","Accueil"),
     SettingSpec.number("request_receipt_by_other_required","The person who issued stock cannot confirm its receipt (1 = yes, 0 = no)",
      "La personne qui a servi le stock ne peut pas confirmer sa réception (1 = oui, 0 = non)",1,0,1),
     // Stores journal posted to finance (StockOfficeCommandsService, V661). Account numbers ship with the SYSCOHADA (revised 2017) chart used in

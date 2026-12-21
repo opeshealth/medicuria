@@ -13,6 +13,7 @@ import {AwaitingApproval,useApprovals} from "./AwaitingApproval";
 import {HierarchySection} from "./HierarchySection";
 import {ProfileSection,profileDirty,useHospitalProfile} from "./ProfileSection";
 import {SettingGroups} from "./SettingsRegister";
+import {ReceptionSettingsForm} from "./ReceptionSettingsForm";
 import {AREA,SECTIONS,SECTION_OF,type Locale,type SectionKey} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -84,6 +85,8 @@ export function SettingsArea({tree,locale,reloadKey}:{tree:Hierarchy;locale:Loca
      <ConsultationPoints locale={locale} departments={departments}/>
      <ArrivalQuestions locale={locale}/>
      <HospitalAreasEditor locale={locale}/></>}
+    {/* Reception desk settings (m01.reception.*) are written together with their version, so they have their own small form. */}
+    {active==="identity"&&<ReceptionSettingsForm locale={locale}/>}
     {active==="approvals"?<AwaitingApproval locale={locale} approvals={approvals}/>:
      active==="profile"?null:<SettingGroups key={active} settings={own} locale={locale}/>}
    </>}

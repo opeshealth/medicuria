@@ -53,6 +53,8 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V002__m32_evidence_revocation_advisory_fence.sql")));
    s.execute(Files.readString(Path.of("db","migration","V003__m32_retention_erasure_legal_hold.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m32_directive_lifecycle_capture_fields.sql")));
+   // Consent follow-ups: PrivacyStore.create closes an open one in the same transaction, so the table must exist.
+   s.execute(Files.readString(Path.of("db","migration","V008__m32_consent_followups.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -130,7 +132,8 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.audit_events SET action='REWRITE'"));
-  assertEquals(10,admin.queryForObject(
+  // 10 core tables plus V008 consent_followup_settings and consent_followups, all FORCE RLS.
+  assertEquals(12,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -305,6 +308,28 @@ class PrivacyPgIntegrationTest {
    "SELECT count(*) FROM medicuria_privacy.directives",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
    "'medicuria_privacy_runtime','medicuria_privacy.authority_evidence','INSERT')",Boolean.class));
+ }
+ /** subjectRef filter: only that patient's directives come back, filtered in SQL, still facility-scoped
+  * and still requiring m32:read. */
+ @Test void directiveListingFiltersBySubjectInsideScope(){
+  UUID otherSubject=UUID.randomUUID();
+  var start=Instant.now().minusSeconds(15);var end=Instant.now().plusSeconds(3600);
+  store.create(create,key(),new Directive(SUBJECT,"CARE","HOSPITAL","READ",start,end));
+  store.create(create,key(),new Directive(otherSubject,"CARE","HOSPITAL","READ",start,end));
+  store.create(create,key(),new Directive(otherSubject,"RESEARCH","HOSPITAL","READ",start,end));
+  assertEquals(3,store.directivesForSubject(read,null,20,0,null).size());
+  var mine=store.directivesForSubject(read,SUBJECT,20,0,null);
+  assertEquals(1,mine.size());
+  assertEquals(SUBJECT.toString(),String.valueOf(mine.get(0).get("subject_ref")));
+  assertEquals(2,store.directivesForSubject(read,otherSubject,20,0,null).size());
+  assertEquals(1,store.directivesForSubject(read,otherSubject,20,1,null).size());
+  assertTrue(store.directivesForSubject(read,otherSubject,20,0,"REVOKED").isEmpty());
+  var elsewhere=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m32:read"));
+  assertTrue(store.directivesForSubject(elsewhere,SUBJECT,20,0,null).isEmpty());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.directivesForSubject(create,SUBJECT,20,0,null)).code());
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->
+   store.directivesForSubject(read,SUBJECT,0,0,null)).code());
  }
  @Test void disclosureAccountingIsSubjectScopedRedactedAuditedAndPaginated(){
   var granted=authorized();UUID consent=rid(granted);

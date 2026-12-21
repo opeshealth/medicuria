@@ -93,12 +93,20 @@ public class PaymentClearance {
  }
 
  // ------------------------------------------------------------------ reads
- /** Minimum necessary answer for the routine queue: no amount, no name. Expired coverage is seen at once because the state is derived now. */
+ /**
+  * Minimum necessary answer for the routine queue: no amount, no name. Expired coverage is seen at once because the state is derived now.
+  * {@code visitRef} is the triage case (charge point TRIAGE) or the M03 reception arrival id (charge point RECEPTION, V1277): the consultation
+  * fee account is opened on whichever the facility charges at, so either reference clears the queue gate once paid. An arrival reception
+  * marked EMERGENCY_PAY_LATER is answered PAY_LATER and cleared: the deferral (reason and author, append-only) is the decision, the debt stays.
+  */
  public Map<String,Object> visit(OperationWorkflow.Actor a,UUID visitRef,UUID patientRef){
   a.require("m19:clearance_read");
   return core.scoped(a,()->{
    Policy policy=policy(a);
    if(!policy.routineCheck())return Map.of("visitRef",visitRef.toString(),"state","NOT_REQUIRED","cleared",true,"decisionRef","policy:"+policy.id());
+   if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_arrival_payment_intents WHERE cell_id=? AND facility_id=? AND arrival_ref=? AND patient_ref=? AND payment_intent='EMERGENCY_PAY_LATER'",
+     Integer.class,a.cell(),a.facility(),visitRef,patientRef).isEmpty())
+    return Map.of("visitRef",visitRef.toString(),"state","PAY_LATER","cleared",true,"decisionRef","deferral:"+visitRef);
    List<Map<String,Object>> r=core.jdbc.queryForList("SELECT account_id,patient_ref FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND visit_ref=?",a.cell(),a.facility(),visitRef);
    // an account of another patient is never an answer for this one
    if(r.isEmpty()||!patientRef.equals(r.getFirst().get("patient_ref"))){

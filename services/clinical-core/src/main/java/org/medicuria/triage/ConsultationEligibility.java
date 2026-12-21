@@ -127,7 +127,41 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   var r=rules;
   var in=new Rules(WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_TRIAGE_BEFORE_CONSULTATION),
    WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION),WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION));
-  return decide(false,c,highest(a,priority),()->payment.current(a,e.patient(),c.id()),in);
+  return decide(false,c,highest(a,priority),()->deferred(a,e.patient(),e.pointId())?DEFERRED:clearance(a,e.patient(),e.pointId(),c.id()),in);
+ }
+ /**
+  * The M19 clearance for this visit. When the hospital charges the consultation fee at reception (M19 setting consultation_fee_charge_point =
+  * RECEPTION, owned by operations), M19 keys the visit by the identified arrival's id; M03 cannot read that setting across the module boundary,
+  * so it asks for the arrival first and falls back to the triage case (charge point TRIAGE) when M19 knows no such visit (UNAVAILABLE or NO_ACCOUNT).
+  */
+ private TriagePaymentClearance.Answer clearance(TrustedAccessContext a,UUID patient,UUID point,UUID caseId){
+  UUID arrival=null;
+  try{
+   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(holdPeriod));
+   arrival=read(a,c->SafetySql.one(c,"SELECT arrival_id FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND state='REGISTERED' AND recorded_at>=? ORDER BY recorded_at DESC LIMIT 1",
+    r->r.getObject(1,UUID.class),patient,point,since).orElse(null));
+  }catch(RuntimeException unreadable){arrival=null;}
+  if(arrival!=null){
+   var byArrival=payment.current(a,patient,arrival);
+   // NO_ACCOUNT by arrival id means M19 holds no reception-charged visit for it (charge point TRIAGE, the default), so the triage case decides.
+   // Treating it as final would hold every default-hospital patient at the cashier even after paying at triage.
+   if(byArrival!=null&&!TriagePaymentClearance.Answer.UNAVAILABLE.state().equals(byArrival.state())&&!"NO_ACCOUNT".equals(byArrival.state()))return byArrival;
+  }
+  return payment.current(a,patient,caseId);
+ }
+ /** The payment answer for an emergency visit whose payment reception deferred (V1152): cleared for the queue, labelled so the cashier still collects. */
+ static final TriagePaymentClearance.Answer DEFERRED=new TriagePaymentClearance.Answer("EMERGENCY_PAYMENT_DEFERRED",true,null);
+ /**
+  * True when the patient has a live arrival at this point, recent within the hold period, whose payment was deferred as an emergency. The deferral
+  * is the stamp the database wrote at identification (setting reception.emergency_visit_bypasses_payment, default off), never this caller's
+  * opinion. It replaces only the payment answer: triage and the signed assessment are still required above. Unreadable: not deferred.
+  */
+ private boolean deferred(TrustedAccessContext a,UUID patient,UUID point){
+  try{
+   java.sql.Timestamp since=java.sql.Timestamp.from(clock.instant().minus(holdPeriod));
+   return read(a,c->SafetySql.one(c,"SELECT 1 FROM consultation_arrivals WHERE patient_id=? AND point_id=? AND payment_deferred AND state='REGISTERED' AND recorded_at>=? LIMIT 1",
+    r->1,patient,point,since).isPresent());
+  }catch(RuntimeException unreadable){return false;}
  }
  /** The hospital's workflow rules (V504). Without them the catalogue defaults apply; both composition roots wire the facility's own rules. */
  private volatile WorkflowRules.Reader rules=WorkflowRules.DEFAULTS;

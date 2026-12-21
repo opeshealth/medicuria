@@ -32,6 +32,10 @@ medicuria:
     issuer: ${MEDICURIA_PRIVACY_OIDC_ISSUER}
     audience: ${MEDICURIA_PRIVACY_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_PRIVACY_DB_RUNTIME_ROLE:medicuria_privacy_runtime}
+    # Install default of facility setting m32.consentFollowup.dueHours (registers/facility-settings.d/consent-followups.json);
+    # administrators change it per facility through POST /api/v1/privacy/consent-followups/settings.
+    consent-followup:
+      default-due-hours: ${MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS:24}
     # Dedicated two-person evidence issuer login (db/runtime-authority/R001). Unset: issuance is refused.
     evidence-issuer:
       jdbc-url: ${MEDICURIA_PRIVACY_EVIDENCE_ISSUER_JDBC_URL:}

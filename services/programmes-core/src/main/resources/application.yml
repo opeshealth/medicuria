@@ -41,6 +41,9 @@ medicuria:
     issuer: ${MEDICURIA_PROGRAMMES_OIDC_ISSUER}
     audience: ${MEDICURIA_PROGRAMMES_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_PROGRAMMES_DB_RUNTIME_ROLE:medicuria_programmes_runtime}
+    # Install default of the facility time zone (AGENTS.md section 4, registers/facility-settings.d/time-zones.json); M02's facility setting
+    # (MEDICURIA_PROGRAMMES_SCHEDULING_*) wins whenever it is connected and set.
+    facility-zone: ${MEDICURIA_PROGRAMMES_FACILITY_ZONE:Africa/Douala}
     # Secret files, named <facility id>.<reference>. The screens show only whether a reference is set.
     secrets-dir: ${MEDICURIA_PROGRAMMES_SECRETS_DIR:/run/medicuria/ohn-secrets}
     # Empty: no facility may send real data. A signed deployment authorization reference is required.

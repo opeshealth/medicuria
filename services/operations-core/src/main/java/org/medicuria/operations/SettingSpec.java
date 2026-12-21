@@ -7,7 +7,7 @@ import java.util.*;
  * code before, so nothing changes until an administrator saves another one. Pure: the caller stores the value and turns a refusal into its own error.
  */
 public record SettingSpec(String key,Type type,String labelEn,String labelFr,Object fallback,long min,long max,Set<String> locked){
- public enum Type{INTEGER,CODES,WHOLE_NUMBERS,PAYER_CATEGORIES,AMOUNTS}
+ public enum Type{INTEGER,CODES,WHOLE_NUMBERS,PAYER_CATEGORIES,AMOUNTS,CHOICE}
  /** Names the statistics of M19 give to the parts of an invoice that no third-party payer bears; a hospital payer category may not reuse one. */
  static final Set<String> RESERVED_PAYER_CATEGORIES=Set.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","THIRD_PARTY_UNMAPPED");
  /** Most entries of a payer mapping: with payer references of up to 120 characters the stored value stays inside the 16 KiB of the column. */
@@ -30,6 +30,15 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  /** Payer reference to hospital payer category. Ships empty: nothing is mapped until the hospital says so. {@code min}/{@code max}: entry count. */
  static SettingSpec payerCategories(String key,String en,String fr){
   return new SettingSpec(key,Type.PAYER_CATEGORIES,en,fr,List.of(),0,MAX_PAYERS,Set.of());
+ }
+ /**
+  * One code out of a fixed list the module understands (for example where the consultation fee is charged). The allowed codes are in {@code locked}
+  * because the code, not the hospital, gives them their meaning; the hospital only picks one. Stored as the code string.
+  */
+ static SettingSpec choice(String key,String en,String fr,String fallback,String... allowed){
+  Set<String> codes=new LinkedHashSet<>(List.of(allowed));
+  if(!codes.contains(fallback))throw new IllegalArgumentException("fallback");
+  return new SettingSpec(key,Type.CHOICE,en,fr,fallback,1,allowed.length,Collections.unmodifiableSet(codes));
  }
  /** A pick list. {@code maxCode} is the width of the column that stores the chosen code; locked codes carry a rule of the module and cannot be removed. */
  static SettingSpec codes(String key,String en,String fr,int maxCode,Set<String> locked,String... codeEnFr){
@@ -55,6 +64,10 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   if(type==Type.WHOLE_NUMBERS)return checkWholeNumbers(raw);
   if(type==Type.AMOUNTS)return checkAmounts(raw);
   if(type==Type.PAYER_CATEGORIES)return checkPayerCategories(raw);
+  if(type==Type.CHOICE){
+   if(!(raw instanceof String v)||!locked.contains(v))throw new IllegalArgumentException("choice");
+   return v;
+  }
   if(!(raw instanceof List<?> l)||l.isEmpty()||l.size()>40)throw new IllegalArgumentException("list");
   Map<String,Map<String,String>> out=new LinkedHashMap<>();
   for(Object o:l){
@@ -115,6 +128,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   // What the web editor needs to check a value before it is sent; the service checks it again.
   if(type==Type.WHOLE_NUMBERS)m.put("maxEntries",MAX_NUMBERS);
   if(type==Type.AMOUNTS)m.put("maxEntries",MAX_AMOUNTS);
+  if(type==Type.CHOICE)m.put("allowed",List.copyOf(locked));
   if(type==Type.PAYER_CATEGORIES)m.put("reserved",new TreeSet<>(RESERVED_PAYER_CATEGORIES));
   return m;
  }

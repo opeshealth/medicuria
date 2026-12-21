@@ -5,7 +5,8 @@ async function setShellLanguage(page, lang, timeout = 10000) {
   if (await page.evaluate(() => document.documentElement.lang).catch(() => "") === lang) return;
   const header = page.locator("header");
   const barMenu = header.locator("details[data-bar-lang]");
-  if (await barMenu.count()) {
+  // Below 768 px the bar menu is in the page but hidden (app-shell.module.css): the account menu has the buttons there.
+  if (await barMenu.count() && await barMenu.first().isVisible()) {
     if (!(await barMenu.first().evaluate(d => d.open))) await barMenu.first().locator(":scope > summary").click();
     await barMenu.first().locator(`button[lang="${lang}"]`).click();
   } else {

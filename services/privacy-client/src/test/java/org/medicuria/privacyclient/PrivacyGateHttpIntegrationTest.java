@@ -56,7 +56,9 @@ class PrivacyGateHttpIntegrationTest {
   var root=new DriverManagerDataSource(env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),env("MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_USER"),env("MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_PASSWORD"));
   admin=new JdbcTemplate(root);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_privacy_runtime') THEN CREATE ROLE medicuria_privacy_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD '"+PW+"';END IF;END $$");
-  app=new SpringApplicationBuilder(PrivacyPlatform.class,LocalVerification.class).properties(Map.of("server.port","0","spring.datasource.url",env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"spring.datasource.username","medicuria_privacy_runtime","spring.datasource.password",PW,"spring.sql.init.mode","never","medicuria.privacy.db-runtime-role","medicuria_privacy_runtime")).run();
+  app=new SpringApplicationBuilder(PrivacyPlatform.class,LocalVerification.class).properties(Map.of("server.port","0","spring.datasource.url",env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"spring.datasource.username","medicuria_privacy_runtime","spring.datasource.password",PW,"spring.sql.init.mode","never","medicuria.privacy.db-runtime-role","medicuria_privacy_runtime",
+   // Install default of facility setting m32.consentFollowup.dueHours (privacy-core application.yml is not on this classpath).
+   "medicuria.privacy.consent-followup.default-due-hours","24")).run();
   base="http://127.0.0.1:"+((ServletWebServerApplicationContext)app).getWebServer().getPort();
   var runtime=new DriverManagerDataSource(env("MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL"),"medicuria_privacy_runtime",PW);
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_privacy_runtime");
@@ -66,7 +68,9 @@ class PrivacyGateHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_PRIVACY_CLIENT_PG_TEST")));
   admin.execute("DROP SCHEMA IF EXISTS medicuria_privacy CASCADE");
   try(Connection c=admin.getDataSource().getConnection();Statement s=c.createStatement()){
-   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
+   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields",
+     // V008: creating a directive closes the subject's open consent follow-ups (ConsentFollowups), so the table must exist.
+     "V008__m32_consent_followups"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
   }
  }
  String token(UUID cell,UUID facility,List<String> grants)throws Exception{

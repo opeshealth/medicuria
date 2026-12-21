@@ -188,4 +188,21 @@ final class PatientRegistryHttpPgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE correlation_id=?",cmd));
   }finally{server.stop(0);}
  }
+
+ /** Reception certification: every reception read and write of another facility's patient is refused or empty. */
+ @Test void receptionReadsAndWritesOfAnotherFacilitysPatientAreRefusedOrEmpty()throws Exception{
+  ready();start();try{
+   String p=registered("Douala Only");
+   var page=call("GET","/api/v1/clinical/patients?order=recent&limit=50",tok("ELSE"),null);
+   assertEquals(200,page.statusCode(),page.body());
+   assertFalse(page.body().contains(p),"another facility's patient page does not list the patient");
+   assertTrue(call("GET","/api/v1/clinical/patients?order=recent&limit=50",tok("ALICE"),null).body().contains(p),"the home facility does");
+   var counts=call("GET","/api/v1/clinical/patients/counts",tok("ELSE"),null);
+   assertEquals(200,counts.statusCode(),counts.body());
+   assertEquals("0",field(counts.body(),"total"),"another facility's counts do not include the patient");
+   assertEquals(404,call("POST","/api/v1/clinical/patients/"+p+"/demographics",tok("ELSE"),update(UUID.randomUUID(),1,"Changed Elsewhere")).statusCode(),"another facility cannot edit demographics");
+   assertEquals(1L,count("SELECT revision FROM patient_master_index WHERE patient_id=?::uuid",p),"the revision did not move: nothing written");
+   assertEquals(0L,count("SELECT count(*) FROM patient_identity_events WHERE patient_id=?::uuid AND facility_id=?",p,fac2),"no event from another facility");
+  }finally{server.stop(0);}
+ }
 }

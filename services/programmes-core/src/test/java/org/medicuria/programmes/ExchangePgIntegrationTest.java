@@ -890,4 +890,18 @@ class ExchangePgIntegrationTest {
   ownerAnswers.put("M20 "+OwnerViews.M20_AUTHORIZATIONS,many);assertEquals("INCOMPLETE",views.preauthorisations(maker).get("state"));
   assertEquals("permission_denied",code(()->views.preauthorisations(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)))));
  }
+
+ /** Reception certification: identity links and their counts are the caller's facility only; another facility cannot decide one. */
+ @Test void identityLinksAndCountsOfAnotherFacilityAreInvisibleAndUndecidable(){
+  UUID patient=k();
+  var l=b(g.proposeLink(maker,k(),new LinkRequest(patient,"NID-SYN","EXT-XFAC-1","ISSUER_CONFIRMED","CAND-X",List.of("EV-X"),"Issuer confirmed")));
+  assertEquals(1L,g.linkCounts(new Actor(k(),cell,facility,Set.of(Perm.IDENTITY_READ))).get("proposed"),"the home facility counts the proposal");
+  var other=new Actor(k(),cell,k(),Perm.ALL);
+  assertEquals(0L,g.linkCounts(other).get("proposed"),"another facility counts nothing");
+  assertEquals(0L,g.linkCounts(other).get("linked"));
+  assertFalse(String.valueOf(g.links(other,null)).contains("EXT-XFAC-1"),"another facility lists nothing");
+  assertFalse(String.valueOf(g.links(other,patient)).contains("EXT-XFAC-1"));
+  assertNotEquals("NO_ERROR",code(()->g.decideLink(other,k(),id(l),new LinkDecision(v(l),"APPROVE","Wrong facility"))));
+  assertEquals("PROPOSED",admin.queryForObject("SELECT status FROM "+T+"identity_links WHERE id=?",String.class,id(l)));
+ }
 }

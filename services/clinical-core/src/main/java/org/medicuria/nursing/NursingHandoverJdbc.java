@@ -333,13 +333,22 @@ public final class NursingHandoverJdbc {
  private static Set<String> noteRoles(TrustedAccessContext a){
   Set<String> roles=new HashSet<>();
   for(String cap:a.capabilities()){
-   if(cap.startsWith("nursing_handover_note:")&&cap.endsWith(":read")){
+   // bare "nursing_handover_note:read" carries no role; only the role-scoped form
+   // nursing_handover_note:<ROLE>:read adds a role (guard avoids substring(22,21)).
+   if(cap.startsWith("nursing_handover_note:")&&cap.endsWith(":read")&&cap.length()>"nursing_handover_note:".length()+":read".length()){
     String mid=cap.substring("nursing_handover_note:".length(),cap.length()-":read".length()).toUpperCase(Locale.ROOT);
     if(mid.matches("[A-Z][A-Z0-9_]{1,31}"))roles.add(mid);
    }
   }
   if(a.capabilities().contains("nursing_handover:read")){roles.add("NURSE");roles.add("CHARGE_NURSE");}
   return roles;
+ }
+ /** Note read gate: bare note read, nursing handover read, or any role-scoped
+  *  nursing_handover_note:<ROLE>:read (e.g. registrar's reception role). Rows stay
+  *  limited to the caller's own notes, notes to them, and notes to roles they hold. */
+ static void needNoteRead(TrustedAccessContext a){
+  if(a.capabilities().contains("nursing_handover_note:read")||a.capabilities().contains("nursing_handover:read")||!noteRoles(a).isEmpty())return;
+  throw new Refused("permission_denied");
  }
  private static Map<String,Object> noteRow(ResultSet r) throws SQLException {
   Map<String,Object> m=new LinkedHashMap<>();
@@ -374,7 +383,7 @@ public final class NursingHandoverJdbc {
   });
  }
  public List<Map<String,Object>> listNotes(TrustedAccessContext a,String scope,int limit){
-  needAny(a,"nursing_handover_note:read","nursing_handover:read");
+  needNoteRead(a);
   int lim=Math.max(1,Math.min(100,limit<=0?50:limit));
   String sc=scope==null?"inbox":scope;
   Set<String> roles=noteRoles(a);
@@ -399,7 +408,7 @@ public final class NursingHandoverJdbc {
   });
  }
  public Map<String,Object> ackNote(TrustedAccessContext a,UUID command,UUID noteId,Instant now){
-  needAny(a,"nursing_handover_note:read","nursing_handover:read");
+  needNoteRead(a);
   return NursingDb.tx(connections,c->{
    UUID sender,toUser,ackCommand,ackBy;String toRole,status;
    try(PreparedStatement s=c.prepareStatement("SELECT sender_id,to_user_id,to_role,status,ack_command_id,acknowledged_by FROM nursing_handover_notes WHERE note_id=? FOR UPDATE")){

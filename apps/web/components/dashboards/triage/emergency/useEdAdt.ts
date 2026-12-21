@@ -46,14 +46,15 @@ export function useThroughput(on:boolean,days:number):EdRead<Throughput>{
  return v;
 }
 
-export function useProvisional(on:boolean):EdRead<Provisional[]>{
- const [v,setV]=useState<EdRead<Provisional[]>>(null);
+/** The first page of provisional identities; total is the server's uncapped count (the page holds at most 200). */
+export function useProvisional(on:boolean):EdRead<Provisional[]&{total?:number}>{
+ const [v,setV]=useState<EdRead<Provisional[]&{total?:number}>>(null);
  useEffect(()=>{
   if(!on)return;let live=true;
-  void bff<{items:Provisional[]}>("registry","GET","provisional-worklist").then(r=>{
+  void bff<{items:Provisional[];total?:number}>("registry","GET","provisional-worklist").then(r=>{
    if(!live)return;
    if(!r.ok){setV(phaseOf(r.status));return;}
-   setV(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId))?r.data.items:"unavailable");
+   setV(Array.isArray(r.data?.items)&&r.data.items.every(x=>uuid.test(x.patientId))?Object.assign([...r.data.items],{total:Number.isSafeInteger(r.data.total)?r.data.total:undefined}):"unavailable");
   });
   return()=>{live=false;};
  },[on]);

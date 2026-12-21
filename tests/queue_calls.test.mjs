@@ -93,3 +93,28 @@ test("the waiting-room display never renders a name or a patient id",()=>{
  assert.equal(/patientId|displayName|patientLabel/.test(source),false);
  assert.match(source,/speechSynthesis/);
 });
+
+test("the display keeps the earlier numbers called today, numbers only, and an older server still shows the board",()=>{
+ const v=readDisplay({...board,earlier:[11,10,"9",0,{patientId:patient}]});
+ assert.deepEqual(v.earlier,[11,10]);
+ assert.deepEqual(readDisplay(board).earlier,[]);
+ const source=readFileSync(new URL("../apps/web/components/queue-display/QueueDisplay.tsx",import.meta.url),"utf8");
+ assert.match(source,/earlier:"Earlier"/);assert.match(source,/earlier:"Déjà appelés"/);
+ assert.match(source,/aria-labelledby="qd-earlier"/);
+});
+
+test("the display setting is read and written only through its own path, the write guarded by origin and CSRF",async()=>{
+ const m=await import("../apps/web/lib/queue-calls/queue-calls.mjs");
+ assert.equal(m.queueCallsUpstream("GET",["display-settings"],""),"/api/v1/triage/queue-calls/display-settings");
+ assert.equal(m.queueCallsUpstream("GET",["display-settings","x"],""),null);
+ const good={commandId:"00000000-0000-4000-8000-0000000000d1",expectedVersion:0,earlierCount:3,reasonCode:"HOSPITAL_POLICY"};
+ assert.deepEqual(m.parseDisplaySettings(good),good);
+ for(const bad of [{...good,earlierCount:21},{...good,earlierCount:-1},{...good,extra:1},{...good,reasonCode:"bad"},{...good,expectedVersion:"0"}])assert.equal(m.parseDisplaySettings(bad),null);
+ const post=(path,headers={})=>m.queueCalls(new Request("https://web.invalid/api/clinical/triage/queue-calls/"+path,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(good)}),path.split("/"),{env:{MEDICURIA_WEB_PUBLIC_ORIGIN:"https://web.invalid"}});
+ assert.equal((await post("points")).status,404);                                   // no other write
+ assert.equal((await post("display-settings")).status,403);                         // no origin
+ assert.equal((await post("display-settings",{origin:"https://web.invalid"})).status,403);   // no CSRF
+ assert.equal((await m.queueCalls(new Request("https://web.invalid/x",{method:"DELETE"}),["display-settings"])).status,405);
+ const route=readFileSync(new URL("../apps/web/app/api/clinical/triage/queue-calls/[...segments]/route.ts",import.meta.url),"utf8");
+ assert.match(route,/export \{handle as GET,handle as POST\}/);
+});

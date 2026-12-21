@@ -60,16 +60,17 @@ class QueueCallsTest {
   assertFalse(QueueCallHttpHandler.handles("/api/v1/triage/queue-calls/points/"+POINT));
   assertFalse(QueueCallHttpHandler.handles("/api/v1/triage/queue-calls/display/"+POINT.toString().toUpperCase()));
   assertFalse(QueueCallHttpHandler.handles("/api/v1/triage/queue-calls/display"));
+  assertTrue(QueueCallHttpHandler.handles("/api/v1/triage/queue-calls/display-settings"));
   assertFalse(ConsultationHttpHandler.handles("/api/v1/triage/queue-calls/points"));
   assertFalse(QueueCallHttpHandler.handles("/api/v1/triage/consultation-queue"));
  }
 
  @Test void theDisplayBodyNamesNoPatientSubjectOrActor(){
   var d=new QueueCalls.Display(new QueueCalls.Point(POINT,"GP1","General","Générale","3B",true,4),
-   List.of(new QueueCalls.Shown(CALL,12,"3B","CALLED","CONSULTATION",NOW)),List.of(13,14),2);
+   List.of(new QueueCalls.Shown(CALL,12,"3B","CALLED","CONSULTATION",NOW)),List.of(13,14),2,List.of(11,10));
   String json=ConsultationHttpHandler.json(QueueCallHttpHandler.display(d));
   assertFalse(json.contains("patient"));assertFalse(json.contains("subject"));assertFalse(json.contains("calledBy"));assertFalse(json.contains("GP1"));
-  assertTrue(json.contains("\"queueNumber\":12"));assertTrue(json.contains("\"door\":\"3B\""));assertTrue(json.contains("\"waiting\":[13,14]"));
+  assertTrue(json.contains("\"queueNumber\":12"));assertTrue(json.contains("\"door\":\"3B\""));assertTrue(json.contains("\"waiting\":[13,14]"));assertTrue(json.contains("\"earlier\":[11,10]"));
  }
 
  // ---- relay

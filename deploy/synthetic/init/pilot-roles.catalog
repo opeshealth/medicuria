@@ -8,8 +8,10 @@
 clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read,encounter.provision,attachment:read,attachment:register,attachment:withdraw-consent,m22:request,maternity:read,maternity:write,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording, patient-safety incident reports.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write
-# Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
-registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:create,nursing_task:read
+# Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments. Reads and records the day's arrivals (facility:view, consultation:arrival).
+# Runs the check-in points (drawing 4): consultation:manage lists, creates and edits points, reads the waiting-room display and its earlier-count setting.
+# Deliberately NOT triage:read: that would show clinical triage data (complaint, observations, priority) to the front desk.
+registrar|clinical||facility:view,consultation:arrival,consultation:manage,patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose,m22:request,incident:report,incident:read,nursing_handover_note:reception:read,nursing_handover_note:write,nursing_task:create,nursing_task:read
 # Admission approver: approves admissions only. Record-identity decisions (duplicate merges the receptionist requests, identifier and contact types the
 # receptionist proposes) belong to the identity verifier (identityadmin), a different person; the service refuses the same person on both halves.
 admissionapprover|clinical||patient:read
@@ -111,7 +113,7 @@ transfusionnurse|operations||m15:custody_receive,documents:read,documents:attach
 # Own notification inbox (read only, addressed to the signed-in person).
 imagingtech|operations||m37:inbox,m23:read,documents:read,documents:attach
 imagingreporter|operations||m37:inbox,documents:read,documents:attach
-registrar|operations||m37:inbox,m31:read,m31:print
+registrar|operations||m37:inbox,m31:read,m31:print,m22:request
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 pharmacist|pharmacy||pharmacy.reserve
 # Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
@@ -289,6 +291,8 @@ financemaker|operations||m19:read
 cashier|insurance||m20:read
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
+# Receptionist: opens a consent follow-up when consent is "Not possible now" at registration, and reads the follow-up worklist (Tasks).
+registrar|privacy||m32:directive_create,m32:read
 # Staff alerts (M37 inbox) for every job that signs into the staff phone app: the Alerts screen reads the person's own inbox only.
 cashier|operations||m37:inbox
 gateattendant|operations||m37:inbox

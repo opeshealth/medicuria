@@ -47,7 +47,13 @@ public class FolioCaptureWorker implements SmartLifecycle {
  private final BillingCore core;
  private final ChargeCaptureService capture;
  private final FolioService folios;
- private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",Clock.systemUTC());
+ /** The facility time zone: M02's setting when the M02 client is configured, else the install default medicuria.ops.facility-zone
+  *  (application.yml, overridable per hospital). Before this, an empty default left the bed-day census without a zone on installs
+  *  that have no M02 client keys, so it was skipped with "facility time zone is not configured". */
+ private volatile FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_",System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE",""),Clock.systemUTC());
+ /** Spring: the install default comes from application.yml (medicuria.ops.facility-zone), never from a Java constant. */
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){zones=FacilityZones.operations(facilityZone);}
  private ScheduledExecutorService exec;
  private volatile boolean running;
  // M39: the clinical source connection declares the cell placement like every other connection of this service.
@@ -84,7 +90,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
  }
 
  private Connection clinicalSource(ChargeCaptureWorker.Settings s)throws SQLException{
-  Connection c=SourcePools.borrow(s.clinicalUrl(),placements.connect(s.user(),s.password()));
+  Connection c=SourcePools.borrow(s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true)")){

@@ -49,13 +49,15 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  private final BillingCore core;
  private final ChargeCaptureService capture;
  private final ConsultationFeeService fees;
+ /** Consultation fee at reception, read instead of the triage ARRIVAL source when the facility chose RECEPTION (V1277). */
+ private final ReceptionArrivalCharges reception;
  private ScheduledExecutorService exec;
  private volatile boolean running;
  /** Current wait between runs, in seconds. Reset to the interval when a run finds work, doubled up to the idle maximum when it does not. */
  private long delaySeconds=-1;
  // M39: the source connections declare the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
- public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.placements=placements;}
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture,ConsultationFeeService fees,ReceptionArrivalCharges reception,org.medicuria.operations.CellPlacements placements){this.core=core;this.capture=capture;this.fees=fees;this.reception=reception;this.placements=placements;}
 
  record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
   /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
@@ -108,9 +110,22 @@ public class ChargeCaptureWorker implements SmartLifecycle {
  boolean runOnce(Settings s){
   if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return false;
   boolean work=false;
+  // Where the consultation fee is charged (M19 setting consultation_fee_charge_point): only one of the two arrival sources is read, so a visit
+  // is never charged at both triage and reception. Unreadable setting: the shipped TRIAGE, the behaviour before the setting existed.
+  boolean atReception=false;
+  try{atReception=ReceptionArrivalCharges.atReception(reception.chargePoint(s.cell(),s.facility()));}
+  catch(RuntimeException e){LOG.error("m19 consultation fee charge point unreadable: {}",e.getClass().getSimpleName());}
+  if(atReception){
+   try{if(reception.read(s,()->source(s,false))>0)work=true;}
+   catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",ReceptionArrivalCharges.CURSOR,e.getClass().getSimpleName());}
+  }
+  // The source not in force keeps its cursor at now, so switching the setting later never charges the visits the other point already charged.
+  try{skipTo(s,atReception?ConsultationFeeService.KIND:ReceptionArrivalCharges.CURSOR);}
+  catch(RuntimeException e){LOG.error("m19 capture cursor of the unused charge point not moved: {}",e.getClass().getSimpleName());}
   // One failing source never holds back the others, and its cursor stays where it was.
   for(Source source:SOURCES){
    if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
+   if(atReception&&ConsultationFeeService.KIND.equals(source.kind()))continue;
    try{if(read(s,source)>0)work=true;}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.kind(),e.getClass().getSimpleName());}
   }
   try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0){work=true;LOG.info("m19 capture charged={}",charged);}}
@@ -122,8 +137,16 @@ public class ChargeCaptureWorker implements SmartLifecycle {
   return work;
  }
 
- private Connection source(Settings s,boolean pharmacy)throws SQLException{
-  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()));
+ /** Moves one source's cursor to now without reading it (the consultation fee source that is not in force). */
+ // Stored as now plus the overlap: the next read starts exactly at the last skip (mark less overlap), never re-reading earlier events.
+ private void skipTo(Settings s,String cursor){
+  var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+  int overlap=(int)(long)core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",OVERLAP_SETTING));
+  core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,clock_timestamp()+make_interval(mins=>?)) "+
+   "ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",s.cell(),s.facility(),cursor,overlap));
+ }
+ Connection source(Settings s,boolean pharmacy)throws SQLException{
+  Connection c=SourcePools.borrow(pharmacy?s.pharmacyUrl():s.clinicalUrl(),placements.connect(s.user(),s.password()),placements);
   try{
    c.setAutoCommit(false);c.setReadOnly(true);
    try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){

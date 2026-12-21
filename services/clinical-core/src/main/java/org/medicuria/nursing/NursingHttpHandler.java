@@ -38,7 +38,7 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/tasks-assigned-by-me","task.assignedByMe"),r("GET","/my-completed-tasks","task.completedByMe"),r("POST","/wards/("+U+")/tasks","task.createWard"),r("POST","/tasks/("+U+")/accept","task.accept"),
   r("POST","/encounters/("+U+")/tasks","task.create"),r("GET","/tasks/("+U+")","task.get"),r("POST","/tasks/escalation-sweep","task.sweep"),
   r("POST","/tasks/("+U+")/assign","task.assign"),r("POST","/tasks/("+U+")/perform","task.perform"),r("POST","/tasks/("+U+")/not-done","task.notDone"),
-  r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),r("GET","/tasks/("+U+")/comments","task.comments"),r("POST","/tasks/("+U+")/comments","task.addComment"),r("POST","/tasks/("+U+")/stop-repeating","task.stopRepeating"),
+  r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),r("POST","/tasks/("+U+")/reopen","task.reopen"),r("GET","/tasks/("+U+")/comments","task.comments"),r("POST","/tasks/("+U+")/comments","task.addComment"),r("POST","/tasks/("+U+")/stop-repeating","task.stopRepeating"),
   // V600 rounds, V601 effect check after a dose, V602 nurse death report
   r("POST","/tasks/("+U+")/skip-round","task.skipRound"),r("GET","/tasks/("+U+")/rounds","task.rounds"),
   r("GET","/doses/("+U+")/effect-checks","effect.list"),r("POST","/doses/("+U+")/effect-checks","effect.record"),r("POST","/death-reports","death.report"),
@@ -56,6 +56,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("POST","/encounters/("+U+")/ward-check-entries","ward.entry"),r("GET","/ward-round-settings","ward.settings"),r("POST","/ward-round-settings","ward.changeSettings"),
   // V613 task reminders (lead time setting, sweep) and V614 the signed-in person's own activity
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
+  // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
+  r("GET","/task-reopen-settings","reopen.settings"),r("POST","/task-reopen-settings","reopen.changeSettings"),
   r("GET","/my-activity","activity.mine"),
   // 19 Dec: the signed-in clinician's own work totals for a period (MyWorkTotalsJdbc), My reports
   r("GET","/my-work-totals","totals.mine"));
@@ -85,7 +87,7 @@ public final class NursingHttpHandler implements HttpHandler {
  }
  static int statusFor(String code){
   return switch(code){
-   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden"->403;
+   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden","reopen_disabled"->403;
    case "not_found"->404;
    case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
         "not_repeating","dose_not_administered","already_accepted","already_listed","proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
@@ -236,6 +238,9 @@ public final class NursingHttpHandler implements HttpHandler {
      case "task.cancel"->{
       allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
       send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).cancel(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reasonCode"),now),rid);}
+     case "task.reopen"->{ // V1147: PERFORMED -> ASSIGNED with a required reason
+      allow(body,Set.of("commandId","expectedVersion","reason"),Set.of());
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).reopen(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reason"),now),rid);}
      case "task.comments"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).comments(a,id)),rid);
      case "task.addComment"->{
       allow(body,Set.of("commandId","body"),Set.of());
@@ -338,6 +343,11 @@ public final class NursingHttpHandler implements HttpHandler {
      case "remind.changeSettings"->{
       allow(body,Set.of("commandId","expectedVersion","leadMinutes","reasonCode"),Set.of());
       var res=new NursingTaskReminders(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"leadMinutes"),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+     case "reopen.settings"->send(x,200,ok(new NursingTaskReopenSettings(conn::open,ref).settings(a)),rid);
+     case "reopen.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","allowedBy","reasonCode"),Set.of());
+      var res=new NursingTaskReopenSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"allowedBy"),text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "remind.sweep"->{
       allow(body,Set.of("limit"),Set.of());

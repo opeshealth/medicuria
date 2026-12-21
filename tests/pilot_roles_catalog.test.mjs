@@ -35,6 +35,23 @@ test("nobody who enters something also holds the permission that checks it",()=>
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
 });
 
+// Owner decision 20 Dec 2026: "reception may also publish clinic slots" is the hospital setting m02.reception.mayPublishSlots
+// (default OFF). It never hands the registrar m02:slot_publish or m02:facility_settings (the test above still holds): when ON,
+// scheduling-core accepts a publish from a holder of the booking capability m02:book and stamps the slot, and V564 re-checks it.
+test("reception publishing is a hospital setting on the booking capability, never a granted m02:slot_publish",()=>{
+  assert.ok(held("registrar").has("m02:book"),"the registrar books");
+  assert.ok(!held("registrar").has("m02:slot_publish"),"the registrar is never granted m02:slot_publish");
+  const settings=JSON.parse(readFileSync(new URL("../registers/facility-settings.d/m02-reception-publish.json",import.meta.url),"utf8"));
+  const s=settings.find(x=>x.key==="m02.reception.mayPublishSlots");
+  assert.ok(s,"the setting is registered");
+  assert.equal(s.default,"OFF","separation of duty by default");
+  assert.equal(s.permission,"m02:facility_settings","only the settings administrator changes it");
+  const store=readFileSync(new URL("../services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",import.meta.url),"utf8");
+  assert.match(store,/RECEPTION_BOOK="m02:book"/,"the setting extends the booking capability");
+  const sql=readFileSync(new URL("../services/scheduling-core/db/migration/V564__m02_reception_may_publish_slots.sql",import.meta.url),"utf8");
+  assert.match(sql,/m02_reception_publish_not_allowed/,"the database re-checks the stamped setting");
+});
+
 test("the pilot roles are opt-in and applied by one script",()=>{
  const secrets=readFileSync(new URL("../deploy/synthetic/init/secrets.sh",import.meta.url),"utf8");
  assert.ok(secrets.includes('MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh'),"off unless asked for");

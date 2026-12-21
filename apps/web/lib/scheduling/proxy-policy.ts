@@ -28,6 +28,8 @@ const GET_ROUTES = [
   "staff-resources",
   "roster/shifts",
   "facility/settings",
+  // Hospital setting m02.reception.mayPublishSlots (default OFF) plus whether this viewer may publish slots now.
+  "reception-publish-settings",
   // Doctor follow-ups (V100): own list, or the facility's with m02:read.
   "follow-ups",
 ].map(re);
@@ -45,6 +47,7 @@ const POST_ROUTES = [
   "resources",
   "recurrence-rules",
   "facility/settings",
+  "reception-publish-settings",
   // PA-08: link, move or switch off one staff member's roster link (m02:facility_settings, optimistic version). Shift ingest/revoke stay machine to machine.
   "staff-resources",
   "follow-ups",
@@ -84,7 +87,8 @@ const instantOk = (v: string) =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.test(v) && Number.isFinite(Date.parse(v));
 const rules: Record<string, Record<string, (v: string) => boolean>> = {
   list: {limit: limitOk},
-  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v)},
+  // patient: one patient's appointments (reception documents page, appointment slip); a UUID only. The server ignores it on other pages' tables.
+  page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v), patient: (v) => re(UUID).test(v)},
   availability: {from: instantOk, to: instantOk, limit: limitOk},
   day: {from: instantOk, to: instantOk, limit: limitOk},
   roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},
@@ -102,7 +106,7 @@ function kindOf(route: string): string | null {
   if (route==="appointments/day") return "day";
   if (history.test(route)) return "history";
   if (route === "follow-ups") return "followUps";
-  if (single.test(route) || links.test(route) || route === "facility/settings") return "none";
+  if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings") return "none";
   return null;
 }
 

@@ -486,6 +486,15 @@ public final class StockRequestService {
    return out;
   });
  }
+ /** The request unit the Reception stock page uses: facility setting M22 reception_stock_unit (first code; default RECEPTION).
+  *  Read with m22:request so front-desk staff need no stock office permission. */
+ public Map<String, Object> receptionUnit(OperationWorkflow.Actor a) {
+  a.require("m22:request");
+  return store.scoped(a, () -> {
+   var codes = FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", "reception_stock_unit");
+   return Map.<String, Object>of("unitCode", codes.isEmpty() ? "RECEPTION" : codes.iterator().next());
+  });
+ }
  public List<Map<String, Object>> catalogue(OperationWorkflow.Actor a, String q, int limit) {
   a.require("m22:request");
   bounded(limit);
@@ -522,6 +531,8 @@ public final class StockRequestService {
      + " JOIN medicuria_operations.items i ON i.id=l.stock_item_id WHERE l.request_id=r.request_id),'') AS \"stockClasses\","
      + "r.version FROM medicuria_operations.stock_requests r WHERE r.cell_id=? AND r.facility_id=?");
    List<Object> params = new ArrayList<>(List.of(a.cell(), a.facility()));
+   // A draft belongs to its department until submitted: the stock office queue never lists one (2026-12-20).
+   if ("queue".equals(scope)) sql.append(" AND r.status<>'DRAFT'");
    if ("mine".equals(scope)) {
     sql.append(" AND r.unit_code IN (SELECT unit_code FROM medicuria_operations.stock_request_unit_members "
       + "WHERE cell_id=? AND facility_id=? AND actor_id=?)");
@@ -556,7 +567,10 @@ public final class StockRequestService {
   if (!office) a.require("m22:request");
   return store.scoped(a, () -> {
    var r = loadRaw(a, no, false);
-   if (!office && !isMember(a, (String) r.get("unit_code"))) throw new WorkflowViolation("not_found");
+   boolean member = isMember(a, (String) r.get("unit_code"));
+   if (!office && !member) throw new WorkflowViolation("not_found");
+   // The stock office does not see a department's draft until it is submitted (members of the unit still do).
+   if (!member && "DRAFT".equals(r.get("status"))) throw new WorkflowViolation("not_found");
    return view(a, no, office);
   });
  }
@@ -628,6 +642,8 @@ public final class StockRequestService {
    if (replay != null) return view(a, no, officeCaller(a));
    requireMember(a, (String) r.get("unit_code"), false);
    if (!"DRAFT".equals(r.get("status"))) throw new WorkflowViolation("invalid_transition");
+   // Only the author edits or submits their draft (2026-12-20); colleagues of the unit can still read or cancel it.
+   if (!a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("not_draft_author");
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
    if (needed.isBefore(today())) throw new WorkflowViolation("invalid_stock_request");
    var items = guardLines(lines);
@@ -657,6 +673,8 @@ public final class StockRequestService {
    if (replay != null) return view(a, no, officeCaller(a));
    requireMember(a, (String) r.get("unit_code"), false);
    if (!"DRAFT".equals(r.get("status"))) throw new WorkflowViolation("invalid_transition");
+   // Only the author edits or submits their draft (2026-12-20); colleagues of the unit can still read or cancel it.
+   if (!a.actor().equals(r.get("requested_by"))) throw new WorkflowViolation("not_draft_author");
    if (num(r.get("version")) != req.expectedVersion()) throw new WorkflowViolation("stale_version");
    if (((java.sql.Date) r.get("needed_by")).toLocalDate().isBefore(today()))
     throw new WorkflowViolation("invalid_stock_request");

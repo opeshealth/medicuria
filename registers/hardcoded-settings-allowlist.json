@@ -82,22 +82,6 @@
    "reason": "Repayment schedule of an advance: one line per calendar month (pay is monthly), a calendar step, not a hospital choice."
   },
   {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/M14CssdService.java",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for sterile-until dates only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
-  },
-  {
-   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Fallback of the use and access report only when the page names no zone; the page passes the facility's configured time zone, whose product default is Africa/Douala (AGENTS.md section 4)."
-  },
-  {
    "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Registers.java",
    "kind": "duration",
    "text": "plusMonths(1)",
@@ -1469,7 +1453,7 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 1,
+   "count": 2,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
   },
@@ -3968,14 +3952,6 @@
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Platform default time zone (AGENTS section 4) used only when no scanner worklist zone is configured; the configured zone wins when set."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
    "kind": "duration",
    "text": "plusDays(1)",
    "count": 1,
@@ -4375,22 +4351,6 @@
    "reason": "Clock-skew tolerance (5 minutes) between a ward device and the server when refusing a fluid entry timed in the future; not a hospital choice."
   },
   {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/ProcurementOfficeService.java",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for on-time delivery days only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeCommandsService.java",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Product default of the facility time zone (AGENTS.md section 4), used for the month boundaries of the stores journal only when neither the M02 facility setting nor MEDICURIA_OPERATIONS_FACILITY_ZONE gives a zone."
-  },
-  {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/StockOfficeCommandsService.java",
    "kind": "duration",
    "text": "interval '1 month'",
@@ -4453,6 +4413,14 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "onDutyNow: a clock-in with no clock-out older than a day is a forgotten clock-out, not a person on duty; the bound only stops stale records inflating the count and is no hospital rule."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "interval '12 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Unit day roster: an open clock-in counts as CLOCKED_IN for a shift only if it began less than 12 hours before that shift starts, so a forgotten clock-out from an earlier shift is not shown against today's shift. A display matching bound like the 24-hour onDutyNow bound; it gates nothing and is no hospital rule."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/HrPendingDecisions.java",
@@ -4725,6 +4693,70 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Fallback used only until the facility setting speed_alarm_repeat_minutes (registered default 30) has been read from reliability-core."
+  },
+  {
+   "file": "services/privacy-core/src/main/resources/application.yml",
+   "kind": "duration",
+   "text": "${MEDICURIA_PRIVACY_CONSENT_FOLLOWUP_DUE_HOURS:24}",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the facility setting m32.consentFollowup.dueHours (registers/facility-settings.d/consent-followups.json, default 24). The value in force is per facility in medicuria_privacy.consent_followup_settings, changed by administrators via POST /api/v1/privacy/consent-followups/settings; this is only the fallback before a facility saves one."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/programmes-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_PROGRAMMES_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Install default of the facility time zone (AGENTS.md section 4, registers/facility-settings.d/time-zones.json), overridden by MEDICURIA_PROGRAMMES_FACILITY_ZONE and by the M02 facility setting when connected."
+  },
+  {
+   "file": "services/operations-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_OPERATIONS_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Install default of the facility time zone (AGENTS.md section 4, registers/facility-settings.d/time-zones.json), overridden by MEDICURIA_OPERATIONS_FACILITY_ZONE and by the M02 facility setting when connected."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4) used only when no scanner worklist zone and no MEDICURIA_FACILITY_TIME_ZONE is configured; the configured zone wins when set."
   }
  ]
 }

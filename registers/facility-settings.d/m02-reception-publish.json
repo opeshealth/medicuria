@@ -1,0 +1,62 @@
+[
+ {
+  "key": "m02.reception.mayPublishSlots",
+  "module": "M02",
+  "labelEn": "Reception may also publish clinic slots",
+  "labelFr": "L’accueil peut aussi publier les créneaux de consultation",
+  "type": "enum",
+  "values": [
+   "OFF",
+   "ON"
+  ],
+  "default": "OFF",
+  "scope": "facility",
+  "ownerService": "scheduling-core",
+  "readApi": "GET /api/v1/scheduling/reception-publish-settings",
+  "writeApi": "POST /api/v1/scheduling/reception-publish-settings",
+  "screenId": "M02-S05",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "basis": "Separation of duty is the common default: the scheduler (m02:slot_publish) publishes clinic slots and reception books them. Small hospitals where one front-desk person does both may switch this ON (owner decision 20 Dec 2026); a scheduler is never affected.",
+  "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version and re-checked by the V564 trigger",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next publish at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine publication.",
+  "web": {
+   "read": "/api/scheduling/proxy/reception-publish-settings",
+   "valuePath": "mode",
+   "write": {
+    "path": "/api/scheduling/proxy/reception-publish-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "mode",
+      "labelEn": "Reception may publish slots",
+      "labelFr": "L’accueil peut publier des créneaux",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OFF",
+       "ON"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

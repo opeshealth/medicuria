@@ -46,6 +46,11 @@ public final class StockRequestApi {
  public Map<String, Object> unitHelpers(@PathVariable String unitCode, @AuthenticationPrincipal Jwt jwt) {
   return service.unitHelpers(actor(jwt), unitCode);
  }
+ /** Reception's request unit (facility setting M22 reception_stock_unit). */
+ @GetMapping("/reception-unit")
+ public Map<String, Object> receptionUnit(@AuthenticationPrincipal Jwt jwt) {
+  return service.receptionUnit(actor(jwt));
+ }
  @GetMapping("/request-catalogue")
  public List<Map<String, Object>> catalogue(@RequestParam(required = false) String q,
    @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {

@@ -32,10 +32,22 @@ public final class PrintReleaseStore {
  private static final String ROLE="medicuria_operations_runtime";
  private static final char[] B32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".toCharArray();
  private static final SecureRandom RANDOM=new SecureRandom();
+ /**
+  * language (en, fr, or both for one bilingual FR + EN sheet) and paper (A4, A5, A6, LETTER, THERMAL_80, THERMAL_58, LABEL) are optional (V1274): the reception desk sends them so
+  * the print log shows in which language and on which paper a receipt, card or label was printed. Older callers leave them out.
+  */
  public record NewRelease(UUID commandId,String documentKind,String documentRef,Long documentVersion,String documentTitle,String purpose,
-  String contentDigest){}
+  String contentDigest,String language,String paper){
+  /** The V960 shape without language and paper, kept for existing callers. */
+  public NewRelease(UUID commandId,String documentKind,String documentRef,Long documentVersion,String documentTitle,String purpose,String contentDigest){
+   this(commandId,documentKind,documentRef,documentVersion,documentTitle,purpose,contentDigest,null,null);
+  }
+ }
+ /** Paper sizes a desk or ward printer uses; the database check (V1274) holds the same list. */
+ private static final Set<String> PAPERS=Set.of("A4","A5","A6","LETTER","THERMAL_80","THERMAL_58","LABEL");
  public record ReleaseView(UUID releaseId,String documentKind,String documentRef,long documentVersion,String documentTitle,int copyNumber,
-  String printKind,String purpose,String verificationCode,String verificationPath,UUID printedBy,Instant printedAt,boolean replayed){}
+  String printKind,String purpose,String verificationCode,String verificationPath,UUID printedBy,Instant printedAt,boolean replayed,
+  String language,String paper){}
  public record Verification(boolean valid,String documentKind,String documentTitle,Long documentVersion,Integer copyNumber,String printKind,
   Instant printedAt,UUID facilityId,Integer copiesReleased){}
 
@@ -75,10 +87,10 @@ public final class PrintReleaseStore {
   String c=rs.getString("verification_code");
   return new ReleaseView(rs.getObject("release_id",UUID.class),rs.getString("document_kind"),rs.getString("document_ref"),rs.getLong("document_version"),
    rs.getString("document_title"),rs.getInt("copy_number"),rs.getString("print_kind"),rs.getString("purpose"),c,verificationPath(cell,facility,c),
-   rs.getObject("actor_id",UUID.class),rs.getTimestamp("printed_at").toInstant(),replayed);
+   rs.getObject("actor_id",UUID.class),rs.getTimestamp("printed_at").toInstant(),replayed,rs.getString("language"),rs.getString("paper"));
  }
  private static final String COLS="release_id,document_kind,document_ref,document_version,document_title,copy_number,print_kind,purpose,"
-  +"verification_code,actor_id,printed_at,request_hash";
+  +"verification_code,actor_id,printed_at,request_hash,language,paper";
 
  public ReleaseView release(OperationWorkflow.Actor a,NewRelease r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("invalid_print_release");
@@ -89,7 +101,13 @@ public final class PrintReleaseStore {
   String title=optional(r.documentTitle(),160),purpose=optional(r.purpose(),300);
   String digest=optional(r.contentDigest(),64);
   if(digest!=null&&!digest.matches("[a-f0-9]{64}"))throw new WorkflowViolation("invalid_print_release");
-  String hash=sha256(String.join("\u001f",kind,ref,Long.toString(version),Objects.toString(title,""),Objects.toString(purpose,""),Objects.toString(digest,"")));
+  // "both" = one bilingual sheet (FR + EN); V1274 allows en, fr and both.
+  String language=optional(r.language(),4),paper=optional(r.paper(),16);
+  if(language!=null&&!language.equals("en")&&!language.equals("fr")&&!language.equals("both"))throw new WorkflowViolation("invalid_print_release");
+  if(paper!=null&&!PAPERS.contains(paper))throw new WorkflowViolation("invalid_print_release");
+  // Language and paper join the fingerprint only when sent, so a V960 retry keeps the hash it had before V1274.
+  String base=String.join("\u001f",kind,ref,Long.toString(version),Objects.toString(title,""),Objects.toString(purpose,""),Objects.toString(digest,""));
+  String hash=sha256(language==null&&paper==null?base:base+"\u001f"+Objects.toString(language,"")+"\u001f"+Objects.toString(paper,""));
   return scoped(a.cell(),a.facility(),()->{
    var prior=jdbc.query("SELECT "+COLS+" FROM medicuria_operations.m31_print_releases WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
     (rs,n)->{if(!hash.equals(rs.getString("request_hash")))throw new WorkflowViolation("idempotency_collision");return row(rs,true,a.cell(),a.facility());},
@@ -103,8 +121,9 @@ public final class PrintReleaseStore {
    int copy=(last==null?0:last)+1;
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.m31_print_releases(release_id,cell_id,facility_id,document_kind,document_ref,document_version,"+
-    "document_title,copy_number,print_kind,purpose,content_digest,verification_code,actor_id,command_id,request_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),kind,ref,version,title,copy,copy==1?"ORIGINAL":"COPY",purpose,digest,code(),a.actor(),r.commandId(),hash);
+    "document_title,copy_number,print_kind,purpose,content_digest,verification_code,actor_id,command_id,request_hash,language,paper) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),kind,ref,version,title,copy,copy==1?"ORIGINAL":"COPY",purpose,digest,code(),a.actor(),r.commandId(),hash,language,paper);
    // Opaque ids and fixed codes only: no title, purpose or reference text that could name a patient.
    String payload=json.writeValueAsString(Map.of("releaseId",id.toString(),"module","M31","documentKind",kind,"documentVersion",version,"copyNumber",copy));
    jdbc.update("INSERT INTO medicuria_operations.m31_print_release_outbox(event_id,cell_id,facility_id,release_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",

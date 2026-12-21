@@ -1,9 +1,11 @@
 // M29-S01 facility settings area: types, EN/FR text and pure helpers (unit-tested without a browser).
 type Locale="en"|"fr";
-export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"boolean"|"select"|"json"|"list";required?:boolean;min?:number;max?:number;options?:string[]};
+export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"boolean"|"select"|"json"|"list"|"codes";required?:boolean;min?:number;max?:number;options?:string[]};
 export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
- web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[]};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
+ web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[];
+  /** Optimistic version: dotted path (see valueAt) into the setting's read answer, sent as expectedVersion; 0 when the answer has none yet. */
+  versionFrom?:string};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null;
  city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;taxNumber?:string|null;authorisationNumber?:string|null;openingHours?:string|null;confidentialityLine?:string|null;sealWatermark?:boolean};
 export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null};
@@ -77,8 +79,10 @@ export function limits(s:{min?:number;max?:number;allowed?:string|string[]}):str
  return [Array.isArray(s.allowed)?s.allowed.join(", "):s.allowed||"",range].filter(Boolean).join("; ");
 }
 /** Body of a proposal, or the name of the first bad field. Empty optional fields are left out. */
-export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string):{body:Record<string,unknown>}|{bad:string}{
+export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string,read?:unknown):{body:Record<string,unknown>}|{bad:string}{
  const body:Record<string,unknown>={...(write.command?{commandId}:{}),...(write.fixed||{})};
+ // Owner APIs that refuse a stale write take the version the administrator saw, read from the setting's own GET answer.
+ if(write.versionFrom){const v=Number(valueAt(read,write.versionFrom)??0);body.expectedVersion=Number.isFinite(v)?v:0;}
  for(const f of write.fields){
   if(f.type==="boolean"){body[f.name]=input[f.name]===true;continue;}
   const text=String(input[f.name]??"").trim();
@@ -90,6 +94,12 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
   }else if(f.type==="json"){
    try{const v=JSON.parse(text);if(!v||typeof v!=="object"||Array.isArray(v))return {bad:f.name};body[f.name]=v;}catch{return {bad:f.name};}
   }else if(f.type==="list")body[f.name]=text.split(",").map(x=>x.trim()).filter(Boolean);
+  else if(f.type==="codes"){
+   // One entry per line, code|English|French, sent as [{code,en,fr}] (the CODES settings of the operations modules).
+   const rows=text.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>x.split("|").map(y=>y.trim()));
+   if(rows.length===0||rows.some(r=>r.length!==3||r.some(y=>!y)))return {bad:f.name};
+   body[f.name]=rows.map(([code,en,fr])=>({code,en,fr}));
+  }
   else{
    if((f.min!==undefined&&text.length<f.min)||(f.max!==undefined&&text.length>f.max)||(f.options&&!f.options.includes(text)))return {bad:f.name};
    body[f.name]=text;

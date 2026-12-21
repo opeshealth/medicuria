@@ -130,4 +130,19 @@ final class NursingHandoverPgIntegrationTest {
   assertEquals("SUBMITTED",f.str("SELECT status FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
   assertEquals("synthetic situation",f.str("SELECT situation FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
  }
+
+ /** Reception certification: a handover note (Reception "Handover" page) is invisible to, and cannot be acknowledged from, another facility or tenant. */
+ @Test void handoverNotesAreRefusedAcrossFacilitiesAndTenants()throws Exception{
+  var f=fixture();var sender=f.who();var receiver=f.who();
+  var note=f.handovers(sender).createNote(sender,UUID.randomUUID(),"NURSE",receiver.actorId(),null,"synthetic desk handover note",f.now);
+  UUID noteId=UUID.fromString((String)note.get("noteId"));
+  assertTrue(f.handovers(receiver).listNotes(receiver,"inbox",50).stream().anyMatch(n->noteId.toString().equals(n.get("noteId"))),"the addressee sees it at home");
+  var impostor=new org.medicuria.security.TrustedAccessContext(f.tenant,f.fac2,receiver.actorId(),NursingFixture.ALL,Set.of());
+  for(var other:List.of(impostor,f.who(f.tenant2,f.fac3,NursingFixture.ALL))){
+   for(String scope:List.of("inbox","unit","mine"))
+    assertTrue(f.handovers(other).listNotes(other,scope,100).stream().noneMatch(n->noteId.toString().equals(n.get("noteId"))),"another facility lists nothing ("+scope+")");
+   refused("not_found",()->f.handovers(other).ackNote(other,UUID.randomUUID(),noteId,f.now));
+  }
+  assertEquals("OPEN",f.str("SELECT status FROM nursing_handover_notes WHERE note_id=?",noteId),"nothing changed");
+ }
 }

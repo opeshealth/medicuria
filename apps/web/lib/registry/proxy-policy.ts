@@ -9,8 +9,8 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="page"||route==="merge-queue"||route==="counts"||route==="duplicate-pairs"||LINEAGE.test(route)||PREVIEW.test(route)||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings"||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route):
-  route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||POST_ID.test(route)||route==="identity-proof-settings"||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
+ return method==="GET"?route==="page"||route==="merge-queue"||route==="counts"||route==="duplicate-pairs"||LINEAGE.test(route)||PREVIEW.test(route)||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings"||route==="reception-settings"||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route):
+  route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||POST_ID.test(route)||route==="identity-proof-settings"||route==="reception-settings"||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical/patients";
@@ -18,7 +18,7 @@ export function upstreamRoute(route:string){
  if(route==="merge-request")return base+"/merge-requests";
  if(route==="unmerge-request")return base+"/unmerge-requests";
  if(route==="merge-queue")return base+"/merge-queue";
- if(route==="search"||route==="counts"||route==="duplicate-pairs"||route==="attribute-codes"||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings")return base+"/"+route;
+ if(route==="search"||route==="counts"||route==="duplicate-pairs"||route==="attribute-codes"||route==="reversal-items"||route==="provisional-worklist"||route==="identity-proof-settings"||route==="reception-settings")return base+"/"+route; // reception-settings: GET only (reception pick lists)
  const m=route.match(new RegExp("^(lineage|unmerge-preview|unmerge-decision|reversal-proposal|reversal-decision|identity-proof|provisional-reason|read|demographics|verify|merge-decision|candidates|attributes|attribute-retire|attribute-code-decision|attribute-code-retire)/("+U+")$","i"));
  if(!m)return null;
  const id=m[2].toLowerCase();
@@ -41,16 +41,21 @@ export function upstreamRoute(route:string){
   default:return base+"/merge-requests/"+id+"/decision";
  }
 }
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false){
+/** maxLimit: the route's own page bound (provisional-worklist pages up to 200; the patient page up to 100). Only limit and after pass. */
+/** pageRoute: the patient page (GET page) also accepts order=recent and status=PROVISIONAL|VERIFIED|MERGED (status only with order=recent), as its OpenAPI contract states. */
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,candidates=false,maxLimit=100,pageRoute=false){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
  if(candidates)return search.size===0?new URLSearchParams():null;
  const out=new URLSearchParams();
  for(const [k,v] of search){
   if(out.has(k))return null;
-  if(k==="limit"){if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;}
+  if(k==="limit"){if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>maxLimit)return null;}
   else if(k==="after"){if(!/^[A-Za-z0-9_-]{1,120}$/.test(v))return null;}
+  else if(pageRoute&&k==="order"){if(v!=="recent")return null;}
+  else if(pageRoute&&k==="status"){if(!["PROVISIONAL","VERIFIED","MERGED"].includes(v))return null;}
   else return null;
   out.set(k,v);
  }
+ if(out.has("status")&&out.get("order")!=="recent")return null;
  return out;
 }

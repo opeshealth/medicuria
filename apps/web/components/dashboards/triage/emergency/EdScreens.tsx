@@ -99,7 +99,7 @@ export function HomeView(){
    </div>
    <div>
     <Card title={t.attention} id="em-attn">
-     {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?list.length:0;
+     {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length):0; // clerk: uncapped total
       return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:<Empty>{t.nothingUrgent}</Empty>;})()}
       {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
       {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>

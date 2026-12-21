@@ -12,7 +12,7 @@ import {usePointPlace} from "../../consultation/PointDoor";
 import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib/consultation/admin";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
@@ -20,8 +20,8 @@ import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
 import {PointWizard,PrintPreview,workflowText} from "./ReceptionWorkflows";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
-import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
-import {QUEUE_API} from "../../../lib/consultation/queue-client";
+import {Chart,Columns,Donut,Empty,HBars,Head,Home,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_PAGES,ReceptionPage,type ReceptionPageId} from "./ReceptionPages";
 
@@ -66,16 +66,16 @@ const TEXT={
   screenSub:"Numbers and rooms only: no names, no reasons for visit.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Open full screen",
   openHandover:"Open handover",newPoint:"New point",poster:"Poster",doorCard:"Door card",edit:"Edit",closePoint:"Close",openPoint:"Open",scans:"Scans and desk arrivals",scansSub:"Today",
   play:"Play announcement",voice:"Voice: English",nobodyCalled:"Nobody is being called",say:"Number {n}, please go to {d}",posterTitle:"Poster and door card",posterSheet:"Check-in wall poster",noOrigin:"The web address of this system is not configured, so no QR code can be made.",inactivePrint:"This point is closed. Open it before printing its poster and door card."},
- fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Trouver un patient",resume:"Reprendre",actions:"Actions de la page",
-  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrement et paiement ensuite.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
-  toConfirm:"À confirmer",atDesk:"à l’accueil",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
+ fr:{welcome:"Bon retour,",receptionist:"Réceptionniste",reception:"Accueil",takeNext:"Prendre l’arrivée suivante",find:"Chercher un patient",resume:"Reprendre",actions:"Actions de la page",
+  emergency:"Urgence ? Envoyez d’abord aux urgences. Enregistrer et payer après.",alertNurse:"Alerter l’infirmier des urgences",alertSent:"Infirmier des urgences alerté",alertFailed:"L’alerte n’a pas pu être envoyée. Réessayez.",alertDenied:"Votre rôle ne peut pas envoyer cette alerte",alertBody:"Accueil : un patient à l’accueil a besoin de l’infirmier des urgences maintenant.",notYet:"Non relié : pas encore de service pour cela",
+  toConfirm:"À confirmer",atDesk:"au guichet",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelé(s)",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vu(s)",counts:"Compteurs",
-  desk:"En attente à l’accueil",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
-  confirm:"Confirmer l’identité",cashierConfirmed:"Caisse confirmée",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
-  nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Fermé",
-  block:"Bloc",door:"Porte",floor:"Étage",SELF:"Code QR",GATE:"Accueil",TRIAGE:"Triage",
-  byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Comment ils sont venus",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelés maintenant",
-  byWeek:"Arrivées, 7 derniers jours",byWeekSub:"Aujourd’hui est la colonne foncée",nothing:"Rien pour l’instant",total:"total",activity:"Dernière activité",arrived:"est arrivé(e)",
+  desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
+  confirm:"Confirmer l’identité",cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
+  nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Clôturé",
+  block:"Bloc",door:"Porte",floor:"Étage",SELF:"Code QR",GATE:"Guichet",TRIAGE:"Triage",
+  byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Mode d’arrivée",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelé",
+  byWeek:"Arrivées, 7 derniers jours",byWeekSub:"La colonne foncée est aujourd’hui",nothing:"Rien pour l’instant",total:"total",activity:"Activité récente",arrived:"est arrivé(e)",
   loading:"Chargement…",denied:"Non accessible à votre rôle",failed:"Lecture impossible",retry:"Réessayer",
   arrivals:"Arrivées",arrivalsNote:"Personnes qui ont scanné un code QR d’enregistrement ou reçu un numéro à l’accueil. Donnez un numéro à une personne sans rendez-vous, confirmez son identité, puis elle rejoint la file.",
   arrivalsSub:"à traiter · par code QR, à l’accueil et sur rendez-vous",
@@ -83,13 +83,13 @@ const TEXT={
   patient:"Patient enregistré *",choose:"Choisissez le patient.",close:"Fermer",confirmShort:"Confirmer",no:"N°",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
   scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
-  department:"Service",state:"État",place:"Emplacement",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Personne n’est affecté",
-  points:"Points d’enregistrement",pointsSub:"Chaque point a son code QR, une affiche murale et une carte de porte.",point:"Point",doctorNurse:"Médecin et infirmier",noDoctor:"Pas de médecin",
-  screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de code QR",all:"Tous",search:"Rechercher",searchLabel:"Rechercher dans cette liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",
+  department:"Département",state:"État",place:"Lieu",notSet:"Non défini",staff:"Personnel à ce point",noStaff:"Personne n’est affecté",
+  points:"Points d’enregistrement",pointsSub:"Chaque point a son QR code, une affiche et une carte de porte.",point:"Point",doctorNurse:"Médecin et infirmier",noDoctor:"Aucun médecin",
+  screen:"Écran de la salle d’attente",phone:"Téléphone du patient",noQr:"Pas encore de code QR",all:"Tout",search:"Rechercher",searchLabel:"Chercher dans la liste",of:"sur",noMatch:"Aucun résultat",changeSearch:"Modifiez la recherche ou le filtre.",
   handoverNotYet:"Notes de relève : pas encore disponibles.",handoverToRead:"notes de relève à lire.",
-  phoneSub:"Ce que voit le patient après avoir scanné. Sans compte, sans mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de code QR.",
-  screenSub:"Numéros et salles seulement : ni noms, ni motifs de visite.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Ouvrir en plein écran",
-  openHandover:"Ouvrir la relève",newPoint:"Nouveau point",poster:"Affiche",doorCard:"Carte de porte",edit:"Modifier",closePoint:"Fermer",openPoint:"Ouvrir",scans:"Scans et arrivées à l’accueil",scansSub:"Aujourd’hui",
+  phoneSub:"Ce que voit le patient après le scan. Sans compte ni mot de passe.",phoneFrame:"La page d’enregistrement du patient de ce point",pickPoint:"Point d’enregistrement",noPhone:"Aucun point ouvert n’a encore de code QR.",
+  screenSub:"Numéros et salles seulement : ni noms ni motifs.",nowCalling:"Now calling · Appel en cours",nextUp:"Next · Suivants",earlier:"Earlier · Déjà appelés",fullScreen:"Ouvrir en plein écran",
+  openHandover:"Ouvrir la transmission",newPoint:"Nouveau point",poster:"Affiche",doorCard:"Affiche de porte",edit:"Modifier",closePoint:"Fermer",openPoint:"Ouvrir",scans:"Scans et arrivées au guichet",scansSub:"Aujourd’hui",
   play:"Diffuser l’annonce",voice:"Voix : Français",nobodyCalled:"Personne n’est appelé",say:"Numéro {n}, veuillez vous rendre à {d}",posterTitle:"Affiche et carte de porte",posterSheet:"Affiche d’enregistrement",noOrigin:"L’adresse web de ce système n’est pas configurée : aucun code QR ne peut être créé.",inactivePrint:"Ce point est fermé. Ouvrez-le avant d’imprimer son affiche et sa carte de porte."}
 } as const;
 type T=(typeof TEXT)[Lang];
@@ -141,11 +141,11 @@ export function dayAppointments(loaded:Loaded|undefined):{phase:string;rows:Appt
 }
 
 /** "Friday, 4 December 2026" (English) or "vendredi 4 décembre 2026" (French): the hospital's day, as drawn. */
-function dayWords(now:Date,lang:Lang,timeZone?:string|null){
+function dayWords(now:Date,lang:Lang,timeZone?:string|null,locale?:string){
  const day=facilityDay(now,timeZone);if(!day)return "";
  const d=new Date(day+"T00:00:00Z");
- if(lang==="fr")return new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d);
- const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(x=>[x.type,x.value]));
+ if(lang==="fr")return new Intl.DateTimeFormat(locale??"fr-CM",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d);
+ const p=Object.fromEntries(new Intl.DateTimeFormat(locale??"en-CM",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(x=>[x.type,x.value]));
  return `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
 }
 /** The hour (0-23) of a moment at the hospital, or null. */
@@ -178,29 +178,37 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
  const asked=params?.get("desk")??"";
  const view:View|null=(RECEPTION_VIEWS as readonly string[]).includes(asked)?asked as View:null;
  const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;
+ const locale=useDisplayLocale(lang);   // display locale setting (fr-CM / en-CM by default)
  const seal=useHomeSeal();
  const timeZone=profile?.timeZone;
  const t=TEXT[lang];
  const {state:day,read}=useArrivals(arrivals);
  const {state:points,load:loadPoints}=usePoints(arrivals);
  /* The queue tickets' payment states (the billing answer the gate holds): the drawn Cashier confirmed is this read, never a reception write. */
- const queueRead=useRead<{entries:QEntry[]}>(arrivals?QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
+ const queueRead=useRead<{entries:QEntry[]}>(arrivals?RECEPTION_QUEUE_API:null,15000,(v):v is {entries:QEntry[]}=>!!v&&Array.isArray((v as {entries?:unknown}).entries));
+ /* AGENTS §6: nothing is fetched that the viewer has no permission for. `can` reads the shell's module statuses (built on the server from
+    the session's grants; no grant reaches the browser) and gates every read below; a missing permission hides the tile, never shows "denied". */
+ const can=useCallback((module:string)=>navigable(statuses?.[module]),[statuses]);
+ const canHandover=can("M10");
  /* The drawn yellow handover note: the count of open handover notes for this desk (M10 inbox read); unread shows the old honest note. */
  const [hoCount,setHoCount]=useState<number|null>(null);
- useEffect(()=>{if(!arrivals)return;let live=true;
+ useEffect(()=>{if(!arrivals||!canHandover)return;let live=true;
   void nursingCall("GET","handover-notes",undefined,"scope=inbox&limit=100").then(r=>{if(live&&r.ok&&Array.isArray(r.data.notes))setHoCount(r.data.notes.length);});
-  return()=>{live=false;};},[arrivals]);
+  return()=>{live=false;};},[arrivals,canHandover]);
  const appts=dayAppointments(loaded);
  const list=useMemo(()=>day.kind==="ready"?day.day.arrivals:[],[day]);
- const stage=(a:Arrival)=>String(arrivalStage(a));
+ const stage=(a:Arrival)=>receptionStage(a);
  const why=day.kind==="loading"?t.loading:day.kind==="failed"?t.failed:t.denied;
  const toConfirm=list.filter(a=>a.state==="AWAITING_IDENTITY").sort((a,b)=>a.queueNumber-b.queueNumber);
  const atDesk=list.filter(a=>a.state==="AWAITING_IDENTITY"||stage(a)==="AWAITING_PAYMENT").sort((a,b)=>a.queueNumber-b.queueNumber);
  const canIdentify=day.kind==="ready"&&day.day.canIdentify;
  const count=(n:number)=>day.kind==="ready"?n:null;
+ // Tile figures: the server's uncapped counts when the arrivals reply carries them; otherwise the list, shown "N+" when it was cut.
+ const dc=day.kind==="ready"?day.day.counts:undefined;
+ const tile=(server:number|undefined,listCount:number)=>day.kind==="ready"?shownCount(day.day,server,listCount):null;
  const go=useCallback((href:string)=>router.push(href),[router]);
  const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):t.receptionist;
- const words=dayWords(now??new Date(),lang,timeZone);
+ const words=dayWords(now??new Date(),lang,timeZone,locale);
  const line=[[job,who?.department||t.reception].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
  const apptWhy=appts.phase==="loading"?t.loading:appts.phase==="off"||appts.phase==="denied"?t.denied:t.failed;
  const pointsWhy=points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied;
@@ -208,18 +216,25 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
 
  /* The drawing's charts, from today's arrivals and the check-in points. */
  const notRead=<Problem text={why} t={t}/>;
- const how=(["SELF","GATE","TRIAGE"] as const).map(c=>[t[c],list.filter(a=>a.channel===c).length] as [string,number]).filter(x=>x[1]>0);
- const queueByPoint=points.kind==="ready"?points.points.map(p=>[lang==="fr"?p.nameFr:p.nameEn,list.filter(a=>a.pointId===p.pointId&&(stage(a)==="WAITING"||stage(a)==="CALLED")).length] as [string,number]):[];
- const byHour=<Chart title={t.byHour} sub={t.byHourSub}>{day.kind==="ready"?<Columns rows={arrivalsByHour(list.map(a=>hourAt(a.recordedAt,timeZone)))} label={t.byHour}/>:notRead}</Chart>;
+ // Charts leave cancelled arrivals out, like the tiles; the server's counts are used when present.
+ const live=list.filter(a=>a.state!=="CANCELLED");
+ const how=(["SELF","GATE","TRIAGE"] as const).map(c=>[t[c],dc?.byChannel[c]??live.filter(a=>a.channel===c).length] as [string,number]).filter(x=>x[1]>0);
+ // Queue by service from the arrivals reply's own points (no consultation-admin read needed), counting every queued stage like tile 3.
+ const dayPoints=day.kind==="ready"?day.day.points??[]:[];
+ const queueByPoint:[string,number][]=dc?.byPoint?.length?dc.byPoint.map(p=>[lang==="fr"?p.nameFr:p.nameEn,p.queued] as [string,number])
+  :dayPoints.map(p=>[lang==="fr"?p.nameFr:p.nameEn,live.filter(a=>a.pointId===p.pointId&&(WAITING_STAGES.has(stage(a))||stage(a)==="CALLED")).length] as [string,number]);
+ const hourRows=dc?.byHour&&Object.keys(dc.byHour).length?arrivalsByHour(Object.entries(dc.byHour).flatMap(([h,n])=>Array<number>(n).fill(Number(h))))
+  :arrivalsByHour(live.map(a=>hourAt(a.recordedAt,timeZone??facilityZone())));
+ const byHour=<Chart title={t.byHour} sub={t.byHourSub}>{day.kind==="ready"?<Columns rows={hourRows} label={t.byHour}/>:notRead}</Chart>;
  const byHow=<Chart title={t.byHow} sub={t.byHowSub}>{day.kind==="ready"?<Donut rows={how} label={t.byHow} t={t}/>:notRead}</Chart>;
- const byPoint=<Chart title={t.byPoint} sub={t.byPointSub}>{day.kind!=="ready"?notRead:points.kind!=="ready"?<Problem text={pointsWhy} t={t}/>:<HBars rows={queueByPoint} t={t}/>}</Chart>;
+ const byPoint=<Chart title={t.byPoint} sub={t.byPointSub}>{day.kind!=="ready"?notRead:<HBars rows={queueByPoint} t={t}/>}</Chart>;
  const week=day.kind==="ready"&&Array.isArray(day.day.lastSevenDays)?day.day.lastSevenDays:null;
- const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}>{week?<Columns rows={week.map(w=>[new Date(w.serviceDay+"T12:00:00Z").toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"short",timeZone:"UTC"}),w.arrivals] as [string,number])} label={t.byWeek}/>
+ const byWeek=<Chart title={t.byWeek} sub={t.byWeekSub}>{week?<Columns rows={week.map(w=>[new Date(w.serviceDay+"T12:00:00Z").toLocaleDateString(locale,{weekday:"short",timeZone:"UTC"}),w.arrivals] as [string,number])} label={t.byWeek}/>
   :day.kind==="ready"?<div className="rc-cols-empty" data-not-available><Empty icon={PieChart} title={t.notYet}/></div>:notRead}</Chart>;
  const scans=<Chart title={t.scans} sub={t.scansSub}>{day.kind==="ready"?<Donut rows={how} label={t.scans} t={t}/>:notRead}</Chart>;
  const activity=[...list].sort((a,b)=>Date.parse(b.recordedAt)-Date.parse(a.recordedAt)).slice(0,6);
 
- const ctx={lang,day,read,points,loaded,why,dayLine:line,dayWords:words,now:now??new Date(),timeZone,
+ const ctx={lang,day,read,points,loaded,why,dayLine:line,dayWords:words,now:now??new Date(),timeZone,can,
   href:(id:string)=>id.startsWith("G-")?routes.get(id):navigable(statuses?.[id.split("-")[0]])?routes.get(id):undefined,
   appts,params:{get:(k:string)=>params?.get(k)??null},go,charts:{byHour,byHow,byPoint,byWeek}};
  if(view&&view!=="points"&&view!=="phone"&&view!=="screen")return <Home data-reception-home data-reception-view={view}>
@@ -257,18 +272,18 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
   </div>
   {/* The drawn handover note: with the inbox read answered, the drawn count (shown only when notes wait);
        until it answers, the note stays in its drawn place saying so (no count is invented). */}
-   {hoCount===null?<>
+   {!canHandover?null:hoCount===null?<>
   <div className="cx-note warn" role="note" data-reception-handover data-not-available><Info aria-hidden="true"/>
    <span>{t.handoverNotYet} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div></>
     :hoCount>0?<div className="cx-note warn" role="note" data-reception-handover><Info aria-hidden="true"/>
     <span>{hoCount} {t.handoverToRead} <Link href={receptionViewHref("handover")} className="button-secondary rc-note-act" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("handover"))}><ArrowRightLeft aria-hidden="true"/><span>{t.openHandover}</span></Link></span></div>
     :null}
   <div className="cx-kpis" role="group" aria-label={t.counts} data-reception-counts>
-   <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={count(toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>
-   <Kpi n={2} icon={Banknote} label={t.atCashier} value={count(list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} href={receptionViewHref("arrivals")}/>
-   <Kpi n={3} icon={Users} label={t.inQueue} value={count(list.filter(a=>WAITING_STAGES.has(stage(a))).length)} sub={`${called} ${t.called}`} why={why} href={receptionViewHref("queue")}/>
+   <Kpi n={1} tone="warn" icon={UserCheck} label={t.toConfirm} value={tile(dc?.byStage.TO_CONFIRM,toConfirm.length)} sub={t.atDesk} why={why} href={receptionViewHref("arrivals")}/>
+   <Kpi n={2} icon={Banknote} label={t.atCashier} value={tile(dc?.byStage.AT_CASHIER,list.filter(a=>stage(a)==="AWAITING_PAYMENT").length)} sub={t.toPay} why={why} href={receptionViewHref("arrivals")}/>
+   <Kpi n={3} icon={Users} label={t.inQueue} value={tile(dc?.byStage.WAITING,list.filter(a=>WAITING_STAGES.has(stage(a))).length)} sub={`${dc?.byStage.CALLED??called} ${t.called}`} why={why} href={receptionViewHref("queue")}/>
    <Kpi n={4} icon={Calendar} label={t.apptsLeft} value={appts.phase==="ready"?appts.left:null} sub={t.today} why={apptWhy} href={receptionViewHref("appointments")}/>
-   <Kpi n={5} tone="ok" icon={CheckCheck} label={t.arrivalsToday} value={count(list.filter(a=>a.state!=="CANCELLED").length)} sub={`${list.filter(a=>stage(a)==="COMPLETED").length} ${t.seen}`} why={why} href={receptionViewHref("reports")}/>
+   <Kpi n={5} tone="ok" icon={CheckCheck} label={t.arrivalsToday} value={tile(dc?.total,list.filter(a=>a.state!=="CANCELLED").length)} sub={`${dc?.byStage.SEEN??list.filter(a=>stage(a)==="COMPLETED").length} ${t.seen}`} why={why} href={receptionViewHref("reports")}/>
   </div>
 
   <div className="cx-grid3">
@@ -276,7 +291,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who,resolvePati
     acts={<Link href={receptionViewHref("arrivals")} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("arrivals"))} data-reception-desk-all><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
     {day.kind!=="ready"?<Problem text={why} retry={day.kind==="failed"?()=>void read():undefined} t={t}/>
      :atDesk.length===0?<Empty icon={CircleCheck} title={t.nobody}/>
-     :<table className="list-rows cx-tb"><thead><tr><th>{t.number}</th><th>{t.person}</th><th>{t.cameBy}</th><th>{t.action}</th></tr></thead>
+     :<table className="list-rows cx-tb"><thead><tr><th scope="col">{t.number}</th><th scope="col">{t.person}</th><th scope="col">{t.cameBy}</th><th scope="col">{t.action}</th></tr></thead>
       <tbody>{atDesk.slice(0,6).map(a=><tr key={a.arrivalId} data-arrival={a.arrivalId}>
        <td data-label={t.number}><b>{a.queueNumber}</b></td>
        <td data-label={t.person}><Who name={a.declaredName||"—"} sub={reason(a,lang)}/></td>
@@ -324,7 +339,8 @@ function Box({title,id,acts,data,min,children}:{title:string;id:string;acts?:Rea
   {children}
  </section>;
 }
-type QEntry={patientId:string;pointId:string;paymentState:string|null};
+/** A desk queue row (consultation:arrival): the arrival it came through and its payment state; no triage data. */
+type QEntry={arrivalId:string;pointId:string;paymentState:string|null};
 const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
 const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
@@ -334,7 +350,7 @@ const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," "
  * the gate re-checks payment itself once billing clears.
  */
 function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
- const e=a.patientId?entries?.find(x=>x.patientId===a.patientId&&x.pointId===a.pointId)??null:null;
+ const e=entries?.find(x=>x.arrivalId===a.arrivalId)??null;
  const state=e?.paymentState??null;
  if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
  const words=state?payWords(state):t.cashierPending;
@@ -375,7 +391,7 @@ function ActionLink({href,icon:I,data,children}:{href?:string;icon:LucideIcon;da
  return <Link href={href} className="button-secondary" data-reception-action={data} onClick={e=>workspaceNavigationIntent(e,href)}><I aria-hidden="true"/><span>{children}</span></Link>;
 }
 /** One count tile as drawn (kpis()): round icon, label over the number over a note. An unknown count shows "—" and why, never 0. */
-function Kpi({n,tone,icon:I,label,value,sub,why,href,onOpen}:{n:number;tone?:"ok"|"warn";icon:LucideIcon;label:string;value:number|null;sub:string;why:string;href?:string;onOpen?:()=>void}){
+function Kpi({n,tone,icon:I,label,value,sub,why,href,onOpen}:{n:number;tone?:"ok"|"warn";icon:LucideIcon;label:string;value:number|string|null;sub:string;why:string;href?:string;onOpen?:()=>void}){
  const body=<><span aria-hidden="true"><I/></span>
   <div><small>{label}</small><b>{value===null?"—":value}</b><small>{value===null?why:sub}</small></div></>;
  const p={className:"cx-kpi"+(tone?" "+tone:""),"data-tone":tone,"data-reception-count":n};
@@ -431,7 +447,7 @@ function PointsPage({points,load,lang,charts}:{points:PointsState;load:()=>Promi
      <span className="cx-count">{shown.length} {t.of} {list.length}</span></div>
     <div className="cx-chips">{(["all","open","closed"] as const).map(c=><button key={c} type="button" aria-pressed={chip===c} onClick={()=>setChip(c)}>{c==="all"?t.all:c==="open"?t.open:t.closed}<em>{n(c)}</em></button>)}</div>
     {shown.length===0?<div className="cx-empty"><Search aria-hidden="true"/><b>{list.length?t.noMatch:t.noPoints}</b>{list.length>0&&<span>{t.changeSearch}</span>}</div>
-     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th>{t.point}</th><th>{t.place}</th><th>{t.doctorNurse}</th><th>{t.state}</th><th>{t.action}</th></tr></thead>
+     :<div className="cx-tbwrap"><table className="list-rows cx-tb"><thead><tr><th scope="col">{t.point}</th><th scope="col">{t.place}</th><th scope="col">{t.doctorNurse}</th><th scope="col">{t.state}</th><th scope="col">{t.action}</th></tr></thead>
       <tbody>{shown.map(p=>{const printable=p.active&&!!p.qrToken,why=p.qrToken?t.inactivePrint:t.noQr;
        const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
        return <tr key={p.pointId} data-point={p.pointId}>
@@ -507,7 +523,7 @@ function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<vo
  const phone=point?pointLinks(point,shown).phone:null;
  const other:Lang=shown==="en"?"fr":"en";
  return <>
-  {usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
+  {usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select className="in" value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
    {usable.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></label>}
   <div className="rc-phone" data-reception-phone>
    <div className="cx-row between"><b>{profile?.values?.hospitalName||"—"}</b>
@@ -523,10 +539,13 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
  const t=TEXT[lang];
  const [voice,setVoice]=useState<Lang>(lang);
  const list=day.kind==="ready"?day.day.arrivals:[];
- const stage=(a:Arrival)=>String(arrivalStage(a));
+ const stage=(a:Arrival)=>receptionStage(a);
  const order=(l:Arrival[])=>[...l].sort((a,b)=>a.queueNumber-b.queueNumber);
- const called=order(list.filter(a=>stage(a)==="CALLED")),next=order(list.filter(a=>stage(a)==="WAITING")),earlier=order(list.filter(a=>stage(a)==="COMPLETED"));
+ const called=order(list.filter(a=>stage(a)==="CALLED")),next=order(list.filter(a=>stage(a)==="WAITING"));
  const byId=new Map(points.kind==="ready"?points.points.map(p=>[p.pointId,p] as [string,Point]):[]);
+ // "Earlier" comes from the same read as the public waiting-room screen (/queue-display): the display endpoint of each open point,
+ // whose `earlier` list the server already caps at m03.queueDisplay.earlierCount. Both screens therefore show the same numbers.
+ const earlier=useEarlierNumbers(points);
  const [doors,setDoors]=useState<Record<string,string>>({});
  const speakable=typeof window!=="undefined"&&"speechSynthesis" in window;
  function play(){
@@ -545,16 +564,37 @@ function RoomScreen({day,points,lang,why}:{day:DayState;points:PointsState;lang:
     <div className="rc-screen-head">{t.nowCalling}</div>
     {called.length?called.map(a=><CalledLine key={a.arrivalId} arrival={a} point={byId.get(a.pointId)} t={t} onDoor={d=>setDoors(x=>x[a.arrivalId]===d?x:{...x,[a.arrivalId]:d})}/>):<p>—</p>}
     <div className="rc-screen-next">{t.nextUp}: {next.map(a=>a.queueNumber).join("  ·  ")||"—"}</div>
-    <div className="rc-screen-earlier">{t.earlier}: {earlier.map(a=>a.queueNumber).join(" · ")||"—"}</div>
+    <div className="rc-screen-earlier">{t.earlier}: {earlier.join(" · ")||"—"}</div>
    </section>}
  </>;
+}
+/** The numbers already called today at the open points, from GET /api/clinical/triage/queue-calls/display/{pointId} (the public screen's read).
+ * Each point's list is capped by the server (m03.queueDisplay.earlierCount); the lists are joined in point order without repeats.
+ * A point whose display cannot be read adds nothing; the line then shows a dash like an empty list. Refreshed every 15 s like the page. */
+function useEarlierNumbers(points:PointsState):number[]{
+ const ids=points.kind==="ready"?points.points.filter(p=>p.active).map(p=>p.pointId).join(","):"";
+ const [numbers,setNumbers]=useState<number[]>([]);
+ const read=useCallback(async()=>{
+  if(!ids){setNumbers([]);return;}
+  const lists=await Promise.all(ids.split(",").map(async id=>{
+   try{
+    const r=await fetch("/api/clinical/triage/queue-calls/display/"+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    const b=r.ok?await r.json() as {earlier?:unknown}:null;
+    return Array.isArray(b?.earlier)?(b.earlier as unknown[]).filter((n):n is number=>typeof n==="number"):[];
+   }catch{return [];}
+  }));
+  setNumbers([...new Set(lists.flat())]);
+ },[ids]);
+ useEffect(()=>{void read();},[read]);
+ useAutoRefresh(()=>void read(),!!ids,15000);
+ return numbers;
 }
 function CalledLine({arrival:a,point,t,onDoor}:{arrival:Arrival;point?:Point;t:T;onDoor:(door:string)=>void}){
  const place=usePointPlace(a.pointId,point?.revision??0);
  const door=place?.door?t.door+" "+place.door:null;
  useEffect(()=>{if(door)onDoor(door);},[door,onDoor]);
  const where=[place?.block?t.block+" "+place.block:null,place?.floor||null].filter(Boolean).join(" · ");
- return <><div className="rc-screen-call">{a.queueNumber}{door&&<> → {door}</>}</div>{where&&<div className="rc-screen-where">{where}</div>}</>;
+ return <><div className="rc-screen-call"><span data-screen-called-number>{a.queueNumber}</span>{door&&<> → {door}</>}</div>{where&&<div className="rc-screen-where">{where}</div>}</>;
 }
 /** Resume, as drawn: the reception page last open in this browser session; switched off before any was opened. */
 function ResumeButton({label}:{label:string}){

@@ -2568,6 +2568,34 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RosterRequest'
+  /rosters/shifts:
+    get:
+      operationId: unitShifts
+      summary: Unit shifts
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: unit
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /rosters/{id}:
     get:
       operationId: rosterGet

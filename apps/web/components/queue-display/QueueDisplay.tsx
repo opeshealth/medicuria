@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {DoorOpen,LogIn,RefreshCw,Users,Volume2,VolumeX} from "lucide-react";
+import {DoorOpen,History,LogIn,RefreshCw,Users,Volume2,VolumeX} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {callText,readDisplay,speechText,toAnnounce} from "../../lib/queue-calls/queue-call-text.mjs";
@@ -8,16 +8,18 @@ import styles from "./queue-display.module.css";
 
 type Lang="en"|"fr";
 type Called={callId:string;queueNumber:number;door:string|null;outcome:"CALLED"|"RECALLED";stage:"TRIAGE"|"CONSULTATION";calledAt:string};
-type Board={point:{pointId:string;nameEn:string;nameFr:string;door:string|null;active:boolean};called:Called[];waiting:number[];waitingWithoutNumber:number};
+type Board={point:{pointId:string;nameEn:string;nameFr:string;door:string|null;active:boolean};called:Called[];waiting:number[];waitingWithoutNumber:number;earlier:number[]};
+// Section words as drawn (docs/drawings/4-reception.html, Waiting room screen): "Now calling · Appel en cours", "Next · Suivants",
+// "Earlier · Déjà appelés" (the numbers already called today, from the server's `earlier` list; how many is facility setting m03.queueDisplay.earlierCount).
 const TEXT={
- en:{title:"Waiting room",now:"Now calling",none:"Nobody is being called right now.",waiting:"Waiting",noWaiting:"Nobody is waiting.",number:"Number",door:"Door",
+ en:{title:"Waiting room",now:"Now calling",none:"Nobody is being called right now.",waiting:"Next",noWaiting:"Nobody is waiting.",number:"Number",door:"Door",
   noDoor:"Door not set",unnumbered:"waiting without a number",loading:"Loading the queue…",failed:"The queue could not be read. This screen may be out of date.",
   signIn:"Sign in with the display account to show this queue.",denied:"This account cannot show this consultation point.",missing:"Open this screen from the waiting-room display link of a consultation point.",
-  retry:"Try again",voiceOn:"Turn voice on",voiceOff:"Turn voice off",voiceNone:"This browser cannot speak; numbers are shown only.",inactive:"This point is closed.",updated:"Updated"},
- fr:{title:"Salle d’attente",now:"Appel en cours",none:"Personne n’est appelé pour le moment.",waiting:"En attente",noWaiting:"Personne n’attend.",number:"Numéro",door:"Porte",
+  retry:"Try again",voiceOn:"Turn voice on",voiceOff:"Turn voice off",voiceNone:"This browser cannot speak; numbers are shown only.",inactive:"This point is closed.",updated:"Updated",earlier:"Earlier",noEarlier:"No number called yet today."},
+ fr:{title:"Salle d’attente",now:"Appel en cours",none:"Personne n’est appelé pour le moment.",waiting:"Suivants",noWaiting:"Personne n’attend.",number:"Numéro",door:"Porte",
   noDoor:"Porte non définie",unnumbered:"en attente sans numéro",loading:"Chargement de la file…",failed:"La file n’a pas pu être lue. Cet écran peut être périmé.",
   signIn:"Connectez-vous avec le compte d’affichage pour montrer cette file.",denied:"Ce compte ne peut pas afficher ce point de consultation.",missing:"Ouvrez cet écran depuis le lien d’affichage de la salle d’attente d’un point de consultation.",
-  retry:"Réessayer",voiceOn:"Activer la voix",voiceOff:"Couper la voix",voiceNone:"Ce navigateur ne peut pas parler ; les numéros sont seulement affichés.",inactive:"Ce point est fermé.",updated:"Mis à jour à"}
+  retry:"Réessayer",voiceOn:"Activer la voix",voiceOff:"Couper la voix",voiceNone:"Ce navigateur ne peut pas parler ; les numéros sont seulement affichés.",inactive:"Ce point est fermé.",updated:"Mis à jour à",earlier:"Déjà appelés",noEarlier:"Aucun numéro appelé aujourd’hui."}
 } as const;
 
 /**
@@ -66,7 +68,7 @@ export function QueueDisplay({lang,pointId,voices}:{lang:Lang;pointId:string|nul
  if(state==="loading")return <p className={styles.notice} role="status">{t.loading}</p>;
  if(state==="failed"||!board)return <p className={styles.notice} role="alert">{t.failed} <button type="button" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>;
  const name=lang==="fr"?board.point.nameFr:board.point.nameEn;
- const [latest,...earlier]=board.called;
+ const [latest,...stillCalled]=board.called;
  return <div className={styles.board}>
   <div className={styles.top}>
    <h1>{t.title} · {name}</h1>
@@ -85,13 +87,20 @@ export function QueueDisplay({lang,pointId,voices}:{lang:Lang;pointId:string|nul
      <p className={styles.sr}>{callText(lang,latest)}</p>
     </div>:<p className={styles.meta}>{t.none}</p>}
    </div>
-   {earlier.length>0&&<ul className={styles.earlier}>{earlier.map(c=><li key={c.callId}><span className={styles.small}>{c.queueNumber}</span><span><DoorOpen aria-hidden="true"/>{c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
+   {stillCalled.length>0&&<ul className={styles.earlier}>{stillCalled.map(c=><li key={c.callId}><span className={styles.small}>{c.queueNumber}</span><span><DoorOpen aria-hidden="true"/>{c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
   </section>
   <section aria-labelledby="qd-waiting" className={styles.waiting}>
    <h2 id="qd-waiting"><Users aria-hidden="true"/>{t.waiting}</h2>
    {board.waiting.length===0&&board.waitingWithoutNumber===0?<p className={styles.meta}>{t.noWaiting}</p>:
     <ul className={styles.numbers}>{board.waiting.map(n=><li key={n}>{n}</li>)}</ul>}
    {board.waitingWithoutNumber>0&&<p className={styles.meta}>+{board.waitingWithoutNumber} {t.unnumbered}</p>}
+   {/* Drawn as one muted line under "Next": "Earlier · Déjà appelés: 23 · 22 · 21", or a dash when nobody was called yet today.
+       A real list for screen readers; the dots between numbers are decoration only. */}
+   <div className={styles.earlierLine}>
+    <h3 id="qd-earlier"><History aria-hidden="true"/>{t.earlier}</h3>
+    {board.earlier.length===0?<p className={styles.meta}><span aria-hidden="true">—</span><span className={styles.sr}>{t.noEarlier}</span></p>:
+     <ul aria-labelledby="qd-earlier">{board.earlier.map((n,i)=><li key={n}>{i>0&&<span aria-hidden="true">·</span>}{n}</li>)}</ul>}
+   </div>
   </section>
   {at&&<p className={styles.meta}>{t.updated} {showTime(at.toISOString())}</p>}
  </div>;

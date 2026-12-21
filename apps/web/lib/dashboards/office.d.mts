@@ -5,7 +5,7 @@ export type OfficeCtx={lang:Lang;now:Date;digits:Record<string,number>;when?:(v:
 export type SourceState={phase:"loading"|"login"|"denied"|"unavailable"}|{phase:"ready";body:any};
 export type Loaded=Record<string,SourceState>;
 export type Data=Record<string,any>;
-export type OfficeSource={id:string;module:string;url:(now:Date)=>string;parent?:string;max?:number;quiet?:boolean;
+export type OfficeSource={id:string;module:string;url:(now:Date,timeZone?:string|null)=>string;parent?:string;max?:number;quiet?:boolean;
  each?:(body:any,now:Date)=>{key:string;row:any;url:string}[]};
 export type OfficeCell=string|{badge:string;tone?:Tone};
 export type OfficeUrgent={id:string;from:string[];target?:string;text:Text;one?:Text;count:(d:Data,ctx:OfficeCtx)=>{n:number;more:boolean;single?:boolean}|null};
@@ -20,7 +20,7 @@ export type OfficeAction={screen:string;en:string;fr:string};
 export type OfficeDashboard={id:string;title:Text;sources:OfficeSource[];actions:OfficeAction[];lead?:Record<string,string[]>;urgent:OfficeUrgent[];tiles:OfficeTile[];panels:OfficePanel[];visuals?:OfficeVisual[]};
 export const OFFICE_AREAS:Readonly<Record<string,string>>;
 export function officeRoleFor(workArea?:string|null):string|null;
-export function dayWindow(now?:Date):{start:Date;end:Date;from:string;to:string};
+export function dayWindow(now?:Date,timeZone?:string|null):{start:Date;end:Date;from:string;to:string};
 export function readPhase(status:number,body:unknown):"login"|"denied"|"unavailable"|"ready";
 export function listOf(body:unknown,key?:string):any[]|null;
 export function formatMinor(minor:number|bigint,digits:number,currency:string,lang:Lang):string|null;
@@ -44,4 +44,4 @@ type T={lists:string;urgent:string;nothingUrgent:string;figures:string;open:stri
  notConnected:string;more:string;firstRows:string;asOf:string;dashboardLabel:string};
 export const OFFICE_TEXT:{en:T;fr:T};
 export function readOne(fetchImpl:typeof fetch,url:string,signal?:AbortSignal):Promise<SourceState>;
-export function readSource(source:OfficeSource,parent:SourceState|undefined,fetchImpl:typeof fetch,signal?:AbortSignal,now?:Date):Promise<SourceState>;
+export function readSource(source:OfficeSource,parent:SourceState|undefined,fetchImpl:typeof fetch,signal?:AbortSignal,now?:Date,timeZone?:string|null):Promise<SourceState>;

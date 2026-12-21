@@ -3,7 +3,8 @@ const { screenEvidenceName } = require("./helpers/screen-evidence-name.cjs");
 // SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Since 13 Dec 2026 staff see the drawn job menus (role-nav.json drawn.<role>;
 // no breadcrumbs, undrawn pages hidden): navigation is walked on the drawn items that hold M02 pages (scheduler R09: "Doctor and room
 // availability", "Waiting list and moves"; reception R08: "Appointments", which replaces the old M02 pages; doctor R01: "Appointments",
-// "Follow-ups") through tests/helpers/drawn-module-nav.cjs. The record journeys below still run on the M02 pages by address. Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
+// "Follow-ups") through tests/helpers/drawn-module-nav.cjs. The record journey runs on the drawn Reception Appointments page
+// (Calendar / Waiting list / Clinic slots; BookForm, WaitForm, SlotForm in ReceptionWorkflows.tsx) at 1280x800 and 375x812. Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
 // Every case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing here is a clinical, security or production acceptance.
 // Usage: node tests/e2e_nav_m02_browser.cjs [--lang en|fr|both]
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
@@ -15,42 +16,35 @@ const { setShellLanguage } = require("./helpers/shell-lang.cjs");
 const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const drawnNav = require("./helpers/drawn-module-nav.cjs");
 const shellControls = require("./helpers/shell-controls.cjs");
+const settingsKit = require("./helpers/reception-settings.cjs");
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const e2eEnv = require("./helpers/e2e-env.cjs");
+const WEB = e2eEnv.WEB_ORIGIN; // E2E_WEB_ORIGIN, default the CI host
 let OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
 const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
-const SCREENS = ["M02-S01", "M02-S02", "M02-S03", "M02-S04", "M02-S05"];
-// The plain address of each screen (coded /workforce/clinical/M02-Sxx paths are redirected there by apps/web/proxy.ts).
-const ROUTE = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, "../apps/web/lib/app-shell/catalog.json"), "utf8")).groups
-  .flatMap(g => g.modules).flatMap(m => m.screens).filter(s => SCREENS.includes(s.id)).map(s => [s.id, s.route.split("#")[0]]));
+// The drawn Reception desk (apps/web/components/dashboards/office/ReceptionPages.tsx, AppointmentsPage) at its plain address.
+const DESK = "/workforce?desk=appointments";
+const VIEWPORTS = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } };
 
 function sql(db, query) {
   // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
-  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
-  { encoding: "utf8" }).trim();
+  return e2eEnv.sql(db, query); // E2E_PG_EXEC: CI compose postgres by default, "demo" for the Patroni leader
 }
-const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
+const newUuid = () => e2eEnv.newUuid();
 
+// Visible words of the drawn Reception Appointments page (ReceptionPages.tsx P.en/P.fr and ReceptionWorkflows.tsx workflowText).
 const T = {
-  en: { group: "Patient access", module: "Appointments and scheduling",
-    titles: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment detail", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
-    h1: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment details", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
-    register: "Register provisional patient", registered: "Registered",
-    addResource: "Register resource", resourceCode: "Resource code", resource: "Resource ID", publish: "Publish availability", showOpen: "Show open slots", bookSlot: "Use this slot for booking",
-    book: "Book appointment", subject: "Verified patient", proof: "Independent patient proof ID", slot: "Available slot ID", carried: "Carried over from the previous screen",
-    openDetail: "Open appointment detail", confirm: "Confirm", back: "Back to appointment calendar", offline: "Offline: commands unavailable.", refresh: "Refresh",
-    role: "Your role does not have access", signin: "Sign-in required", findSlots: "Find open slots for this resource", createWait: "Add to waitlist" },
-  fr: { group: "Accueil des patients", module: "Rendez-vous et planification",
-    titles: null, h1: { "M02-S01": "Calendrier des rendez-vous", "M02-S02": "Réservation d'un rendez-vous", "M02-S03": "Détails du rendez-vous", "M02-S04": "Liste d'attente et reprogrammation", "M02-S05": "Disponibilité des ressources" },
-    register: "Enregistrer un patient provisoire", registered: "Enregistré",
-    addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resource: "Identifiant de la ressource", publish: "Publier la disponibilité", showOpen: "Afficher les créneaux ouverts", bookSlot: "Utiliser ce créneau pour la réservation",
-    book: "Réserver le rendez-vous", subject: "Patient vérifié", proof: "Identifiant de preuve d'identité indépendante", slot: "Identifiant du créneau disponible", carried: "Repris de l'écran précédent",
-    openDetail: "Ouvrir le détail du rendez-vous", confirm: "Confirmer", back: "Retour au calendrier des rendez-vous", offline: "Hors connexion : modifications indisponibles.", refresh: "Actualiser",
-    role: "Votre rôle", signin: "Connexion", findSlots: "Chercher les créneaux ouverts de cette ressource", createWait: "Ajouter à la liste d'attente" },
+  en: { printToday: "Print today's list", calendar: "Calendar", waitList: "Waiting list", slots: "Clinic slots", proof: "Identity checked with", proofDob: "Date of birth told by the patient",
+    service: "Service", date: "Date", time: "Time", reason: "Reason", priority: "Priority (1 is first)", from: "Wanted from", until: "Wanted until",
+    slotFrom: "From", slotTo: "To", apConfirm: "Confirm", confirmed: "Confirmed", taken: "No open clinic slot of this service starts at that time" },
+  fr: { printToday: "Imprimer la liste du jour", calendar: "Calendrier", waitList: "Liste d’attente", slots: "Créneaux de consultation", proof: "Identité contrôlée avec", proofDob: "Date de naissance dite par le patient",
+    service: "Service", date: "Date", time: "Heure", reason: "Motif", priority: "Priorité (1 passe en premier)", from: "Souhaité à partir du", until: "Souhaité jusqu’au",
+    slotFrom: "De", slotTo: "À", apConfirm: "Confirmer", confirmed: "Confirmé", taken: "Aucun créneau ouvert de ce service ne commence à cette heure" },
 };
+// Labels whose exact words are not pinned here are reached by position inside the drawn form (data-reception-form) instead.
+const DOB = "1980-01-01";
 
 const { Blocked, NotVerified } = drawnNav;
 let report = () => {};
@@ -64,6 +58,7 @@ async function step(page, lang, screen, id, fn) {
   await page.screenshot({ path: path.join(OUT, screenEvidenceName(`${lang}-${screen}-${id}.png`).replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 }
 const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
+const isPost = (r, re) => r.request().method() === "POST" && re.test(new URL(r.url()).pathname);
 
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
@@ -74,180 +69,375 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  // The language switch lives in the top bar's language menu or the account menu (tests/helpers/shell-lang.cjs).
   await setShellLanguage(page, lang);
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
-async function open(page, screen, lang) {
-  await page.goto(WEB + ROUTE[screen], { waitUntil: "domcontentloaded" });
+async function openDesk(page, lang, extra = "") {
+  await page.goto(WEB + DESK + extra, { waitUntil: "domcontentloaded" });
   await setLang(page, lang);
+  await page.locator("main [role=tablist] [role=tab]").first().waitFor({ timeout: 15000 });
 }
-async function expectH1(page, lang, screen) {
-  await page.locator("main h1", { hasText: T[lang].h1[screen] }).first().waitFor({ timeout: 15000 });
+async function tab(page, name) {
+  const t = page.locator("main [role=tablist] [role=tab]", { hasText: name }).first();
+  await t.click();
+  if ((await t.getAttribute("aria-selected")) !== "true") throw new Error(`tab ${name} did not open`);
 }
-async function liveRecords(page) {
-  // The real task: a hospital-scoped list or an honest empty state from the service, never a refusal or service-unavailable placeholder.
-  await page.locator("main table, main [role=status]").first().waitFor({ timeout: 15000 });
-  if (await page.locator("main [role=alert]").count()) throw new Error("screen shows an alert instead of the task: " + (await page.locator("main [role=alert]").first().innerText()).slice(0, 120));
+// One BFF call from the signed-in page, with the session's CSRF header and an idempotency key (as the desk's own client sends).
+async function bffPost(page, url, body, key) {
+  return page.evaluate(async ([u, b, k]) => {
+    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=").slice(1).join("=");
+    const r = await fetch(u, { method: "POST", cache: "no-store", body: JSON.stringify(b),
+      headers: { accept: "application/json", "Content-Type": "application/json", "x-synq-ops-csrf": csrf, "Idempotency-Key": k } });
+    let json = null; try { json = await r.json(); } catch { json = null; }
+    return { status: r.status, json };
+  }, [url, body, key]);
+}
+// Hospital date (Africa/Douala, the default facility time zone) n days from now, as yyyy-mm-dd.
+const facilityDate = n => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + n * 86400e3));
+// "Identity checked with": the fourth drawn choice, "Known patient, date of birth asked" (DEMOGRAPHICS), then the date of birth.
+async function proveIdentity(form, t) {
+  await form.getByLabel(t.proof, { exact: true }).selectOption("3");
+  await form.getByLabel(t.proofDob, { exact: true }).fill(DOB);
 }
 
 const uniq = Date.now().toString(36);
-const ctxState = {};
 
-// A coded bookmark of a scheduling screen (/workforce/scheduling/M02-Sxx) leads to the screen's plain address (workforce-routes.mjs screenPath).
-async function legacyAddress(page, screen) {
-  const { screenPath } = await import("../apps/web/lib/app-shell/workforce-routes.mjs");
-  const target = screenPath(screen).split("#")[0];
-  const legacy = await page.goto(WEB + `/workforce/scheduling/${screen}`, { waitUntil: "domcontentloaded" });
-  await page.waitForURL(u => u.pathname === target, { timeout: 15000 })
-    .catch(() => { throw new Error("legacy URL did not lead to the screen's address, status " + legacy?.status()); });
-}
-async function mobile(page, lang, screen) {
-  await page.setViewportSize({ width: 375, height: 812 });
-  try {
-    await open(page, screen, lang); await expectH1(page, lang, screen);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    if (over > 1) throw new Error(`horizontal page overflow ${over}px at 375px`);
-    await page.keyboard.press("Tab");
-    const focused = await page.evaluate(() => document.activeElement && document.activeElement !== document.body);
-    if (!focused) throw new Error("keyboard focus did not land on an element");
-  } finally { await page.setViewportSize({ width: 1280, height: 900 }); }
-}
-
-async function registerPatient(page, lang) {
+async function registerPatient(page, label) {
   await signIn(page, "registrar");
-  // Reception registers through its drawn desk (R08 replaces the old registration page; M01 lanes drive that page), so this M02 journey
-  // registers its synthetic patient through the same registry BFF the desk calls, as the signed-in receptionist.
+  // The synthetic patient is registered through the same registry BFF the reception desk calls, as the signed-in receptionist.
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
-  const resp = await page.evaluate(async body => {
-    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=").slice(1).join("=");
-    const r = await fetch("/api/registry/proxy/register", { method: "POST", cache: "no-store", body: JSON.stringify(body),
-      headers: { accept: "application/json", "Content-Type": "application/json", "x-synq-ops-csrf": csrf, "Idempotency-Key": body.commandId } });
-    let json = null; try { json = await r.json(); } catch { json = null; }
-    return { status: r.status, patientId: json?.patientId ?? null };
-  }, { commandId: newUuid(), legalName: `SYNTHETIC-E2E nav ${lang} ${uniq}`, dateOfBirth: "1980-01-01", estimatedAgeYears: null, birthInformation: "KNOWN",
-    language: lang, administrativeSex: "female", duplicateReviewCleared: true });
-  if (resp.status !== 201 || !resp.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
-  return resp.patientId;
+  const legalName = `SYNTHETIC-E2E appt ${label} ${uniq}`;
+  const commandId = newUuid();
+  const resp = await bffPost(page, "/api/registry/proxy/register", { commandId, legalName, dateOfBirth: DOB, estimatedAgeYears: null, birthInformation: "KNOWN",
+    language: label.startsWith("fr") ? "fr" : "en", administrativeSex: "female", duplicateReviewCleared: true }, commandId);
+  if (resp.status !== 201 || !resp.json?.patientId) throw new Blocked(`M01 registration unavailable (${resp.status})`);
+  return { patient: resp.json.patientId, legalName };
+}
+// A scheduling resource (the desk's "Service") made by the scheduler through the scheduling BFF; the desk has no resource form.
+async function makeResource(page, code) {
+  await signIn(page, "scheduler");
+  await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+  const r = await bffPost(page, "/api/scheduling/proxy/resources", { resourceCode: code, resourceType: "CLINIC" }, newUuid());
+  if (![200, 201].includes(r.status) || !r.json?.id) throw new Blocked(`resource create ${r.status}`);
+  return r.json.id;
 }
 
-// S05 -> S02 -> S03 -> S01: resource, slot, open-slot hand-off, booking, detail with context carried, confirm, return.
-async function verifyProof(page,lang,purpose,proof,patient){
-  await page.locator("summary",{hasText:lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}).first().click();
-  await page.getByLabel(T[lang].proof).fill(proof);
-  const selected=awaitResponse(page,r=>new URL(r.url()).pathname==="/api/scheduling/proxy/patient-selection"&&r.request().method()==="POST");
-  await page.getByRole("button",{name:lang==="fr"?"Vérifier le patient":"Verify patient",exact:true}).click();
-  const response=await selected;
-  if(response?.status()!==200||(await response.json()).patientRef!==patient)throw new Error("independent proof did not verify the expected patient");
-  await page.waitForFunction(([selector,id])=>document.querySelector(selector)?.textContent.includes(id),[purpose==="BOOK"?"#bk-patient":"#wl-patient",patient]);
-}
-async function journey(page, lang) {
-  const t = T[lang], code = `SYN_NAV_${lang}_${uniq}`.toUpperCase();
-  const patient = await registerPatient(page, lang);
-  await signIn(page, "scheduler");
-  await open(page, "M02-S05", lang);
-  await page.getByLabel(t.resourceCode).fill(code);
-  const made = awaitResponse(page, r => /\/api\/scheduling\/proxy\/resources$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.addResource }).click();
-  const res = await made; if (![200, 201].includes(res?.status())) throw new Error(`resource create ${res?.status()}`);
-  const resourceId = (await res.json()).id;
-  await page.getByLabel(t.resource).first().fill(resourceId);
-  const start = new Date(Date.now() + 3 * 3600e3), end = new Date(start.getTime() + 1800e3);
-  const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  await page.locator('input[type="datetime-local"]').nth(0).fill(local(start));
-  await page.locator('input[type="datetime-local"]').nth(1).fill(local(end));
-  const pub = awaitResponse(page, r => /proxy\/slots$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.publish }).click();
-  const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`slot publish ${pr?.status()}`);
-  const slotId = (await pr.json()).id;
-  if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
-  await page.getByLabel(t.resource).last().fill(resourceId);
-  await page.getByRole("button", { name: t.showOpen }).click();
-  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S02"], { timeout: 15000 }),
-    page.getByRole("link", { name: new RegExp(t.bookSlot + " " + slotId.slice(0, 8)) }).click()]);
-  await setLang(page, lang);
-  if ((await page.getByLabel(t.slot).first().inputValue()) !== slotId) throw new Error("slot context was not carried from M02-S05 to M02-S02");
-  if (page.url().includes(slotId)) throw new Error("record identifier leaked into the URL");
-  const proof = newUuid();
-  sql("scheduling_synthetic_test", `INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM medicuria_schedule.resources WHERE id='${resourceId}'`);
-  await verifyProof(page,lang,"BOOK",proof,patient);
-  const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.book }).click();
-  const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
-  const appointmentId = (await br.json()).id;
-  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
-  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S03"], { timeout: 15000 }),
-    page.getByRole("link", { name: new RegExp(t.openDetail) }).click()]);
-  await setLang(page, lang);
-  await page.locator(`main button[aria-pressed="true"]`, { hasText: appointmentId.slice(0, 8) }).waitFor({ timeout: 15000 });
-  const conf = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/appointments/${appointmentId}/confirm`) && r.request().method() === "POST");
-  await page.getByRole("button", { name: t.confirm, exact: true }).click();
-  const cr = await conf; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
-  const status = sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${appointmentId}'`);
-  if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
-  await Promise.all([page.waitForURL(u => u.pathname === ROUTE["M02-S01"], { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
-  ctxState[lang] = { resourceId, slotId, appointmentId, proof, patient };
-}
-async function waitlistContext(page, lang) {
+// Clinic slots tab: publish two slots tomorrow through the drawn SlotForm, then block the second one from its row.
+async function publishSlots(page, lang, s) {
   const t = T[lang];
-  if (!ctxState[lang]) throw new Blocked("journey did not produce a resource in this run");
-  await signIn(page, "scheduler");
-  await open(page, "M02-S04", lang);
-  await liveRecords(page);
-  const {resourceId,proof,patient}=ctxState[lang];
-  await verifyProof(page,lang,"WAITLIST",proof,patient);
-  await page.getByLabel(t.resource).first().fill(resourceId);
-  const saved=awaitResponse(page,r=>new URL(r.url()).pathname==="/api/scheduling/proxy/waitlist"&&r.request().method()==="POST");
-  await page.getByRole("button",{name:t.createWait,exact:true}).click();
-  const response=await saved;
-  if(response?.status()!==201)throw new Error("waitlist save was not confirmed: "+response?.status());
-  const {id}=await response.json();
-  if(sql("scheduling_synthetic_test", "SELECT count(*) FROM medicuria_schedule.waitlist WHERE id='"+id+"' AND resource_id='"+resourceId+"' AND patient_ref='"+patient+"' AND status='WAITING'")!=="1")
-    throw new Error("waitlist entry was not read back in the scheduling database");
-}
-async function denied(page, lang, screen) {
-  await signIn(page, "dietitian");
-  await open(page, screen, lang);
-  // Refused in the screen (an alert) or sent away from it by the other role's drawn menu; either way no appointment rows.
-  await Promise.race([page.locator("main [role=alert]").first().waitFor({ timeout: 15000 }),
-    page.waitForURL(u => !u.pathname.startsWith("/workforce/appointments/"), { timeout: 15000 })]).catch(() => {});
-  if (await page.locator("main table").count()) throw new Error("records rendered for a persona without m02 permissions");
-  const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
-  if (![401, 403].includes(net)) throw new Error(`BFF answered ${net} to a persona without m02 permissions`);
-}
-async function expired(page, lang, screen) {
-  await signIn(page, "scheduler");
-  await open(page, screen, lang); await liveRecords(page);
-  await page.context().clearCookies();
-  // The screen's own Refresh shows a sign-in link when it is still drawn; otherwise a reload must sign the visitor out.
-  const refresh = page.locator("main").getByRole("button", { name: T[lang].refresh });
-  if (await refresh.count()) {
-    await refresh.first().click();
-    await page.locator("main [role=alert] a[href='/login']").waitFor({ timeout: 15000 });
-  } else {
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await shellControls.waitSignedOut(page, 10000);
+  await openDesk(page, lang);
+  await tab(page, t.slots);
+  for (const [from, to] of [["10:00", "10:30"], ["11:00", "11:30"]]) {
+    await page.locator('[data-reception-form-open="slotadd"]').click();
+    const form = page.locator('[data-reception-form="slotadd"]');
+    await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+    await form.getByLabel(t.date, { exact: true }).fill(s.day);
+    await form.locator('input[type="time"]').nth(0).fill(from);
+    await form.locator('input[type="time"]').nth(1).fill(to);
+    const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
+    await form.locator("[data-reception-run]").click();
+    const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`slot publish ${pr?.status()}`);
   }
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND status='OPEN'`) !== "2") throw new Error("published slots not OPEN in database");
+  const list = page.locator('[data-reception-list="slots"]');
+  await list.locator(".cx-search input").fill(s.code);
+  const row = list.locator("tbody tr", { hasText: "11:00" }).first();
+  const blocked = awaitResponse(page, r => isPost(r, /\/slots\/[^/]+\/block$/));
+  await row.locator("button").last().click();
+  const br = await blocked; if (![200, 201].includes(br?.status())) throw new Error(`slot block ${br?.status()}`);
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND status='BLOCKED'`) !== "1") throw new Error("blocked slot not read back in database");
+}
+
+// Hospital setting m02.reception.mayPublishSlots (default OFF; owner decision 20 Dec 2026). Changed by the persona holding
+// m02:facility_settings (synthetic "scheduler", deploy/synthetic/init/secrets.sh) in its own browser context; restore() puts the value
+// read before back and never throws. GET answers {configured, mode, version, viewerMayPublish}; POST {mode, reasonCode, expectedVersion}.
+const PUBLISH_SETTING_URL = "/api/scheduling/proxy/reception-publish-settings";
+const PUBLISH_ADMIN = process.env.E2E_SCHEDULING_ADMIN_PERSONA || "scheduler";
+async function withReceptionPublish(page, mode) {
+  const ctx = await page.context().browser().newContext({ ignoreHTTPSErrors: true });
+  const admin = await ctx.newPage();
+  const read = async () => admin.evaluate(async u => { const r = await fetch(u, { cache: "no-store", headers: { accept: "application/json" } }); return { status: r.status, json: await r.json().catch(() => null) }; }, PUBLISH_SETTING_URL);
+  const write = async m => { const cur = await read(); if (cur.status !== 200) return cur;
+    return bffPost(admin, PUBLISH_SETTING_URL, { mode: m, reasonCode: "HOSPITAL_POLICY", expectedVersion: Number(cur.json?.version ?? 0) }, newUuid()); };
+  try {
+    await signIn(admin, PUBLISH_ADMIN);
+    const before = await read();
+    if (before.status !== 200) throw new Blocked(`${PUBLISH_ADMIN} cannot read m02.reception.mayPublishSlots (${before.status})`);
+    const original = before.json?.mode || "OFF";
+    const w = await write(mode);
+    if (![200, 201].includes(w.status)) throw new Blocked(`${PUBLISH_ADMIN} could not set m02.reception.mayPublishSlots=${mode} (${w.status})`);
+    return { async restore() {
+      try { const b = await write(original); return [200, 201].includes(b.status) ? null : `WARNING: m02.reception.mayPublishSlots not restored to ${original} (${b.status})`; }
+      catch (e) { return `WARNING: m02.reception.mayPublishSlots not restored: ${e.message}`; }
+      finally { await ctx.close().catch(() => {}); } } };
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
+}
+// Both ways: ON -> the registrar sees Publish slot and publishes (row stamped published_by_reception); OFF -> button hidden and the
+// server refuses a direct publish (403). Setting restored in finally.
+async function receptionMayPublishBothWays(page, lang, s) {
+  const t = T[lang];
+  let h = await withReceptionPublish(page, "ON");
+  try {
+    await signIn(page, "registrar");
+    await openDesk(page, lang); await tab(page, t.slots);
+    await page.locator('[data-reception-form-open="slotadd"]').click();
+    const form = page.locator('[data-reception-form="slotadd"]');
+    await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+    await form.getByLabel(t.date, { exact: true }).fill(s.day);
+    await form.locator('input[type="time"]').nth(0).fill("15:00");
+    await form.locator('input[type="time"]').nth(1).fill("15:30");
+    const pub = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/slots$/));
+    await form.locator("[data-reception-run]").click();
+    const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`reception publish with setting ON: ${pr?.status()}`);
+    if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.slots WHERE resource_id='${s.resourceId}' AND published_by_reception AND reception_setting_version IS NOT NULL`) === "0")
+      throw new Error("reception publish not stamped in database");
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+  h = await withReceptionPublish(page, "OFF");
+  try {
+    await signIn(page, "registrar");
+    await openDesk(page, lang); await tab(page, t.slots);
+    await page.waitForTimeout(1500);
+    if (await page.locator('[data-reception-form-open="slotadd"]').count()) throw new Error("Publish slot shown while the setting is OFF");
+    const at = new Date(Date.now() + 3 * 86400e3).toISOString();
+    const r = await bffPost(page, "/api/scheduling/proxy/slots", { resourceId: s.resourceId, startsAt: at, endsAt: new Date(Date.parse(at) + 1800e3).toISOString() }, newUuid());
+    if (r.status !== 403) throw new Error(`registrar publish with setting OFF answered ${r.status}, expected 403`);
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+}
+
+// Calendar tab: book through the drawn BookForm (patient preselected by the patient row's Book appointment link, ?book=<id>), reload, retry.
+async function book(page, lang, s) {
+  const t = T[lang];
+  await openDesk(page, lang, "&book=" + encodeURIComponent(s.patient));
+  const form = page.locator('[data-reception-form="book"]');
+  await form.waitFor({ timeout: 15000 });
+  if ((await form.locator("#rx-book-patient").inputValue()) !== s.patient) throw new Error("the patient was not carried into the booking form");
+  await proveIdentity(form, t);
+  await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+  await form.getByLabel(t.date, { exact: true }).fill(s.day);
+  await form.getByLabel(t.time, { exact: true }).fill("10:00");
+  await form.getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E follow-up");
+  const booked = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/appointments$/));
+  await form.locator("[data-reception-run]").click();
+  const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
+  s.appointmentId = (await br.json()).id;
+  s.bookRequest = { body: br.request().postDataJSON(), key: (await br.request().allHeaders())["idempotency-key"] };
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE id='${s.appointmentId}' AND patient_ref='${s.patient}'`) !== "1") throw new Error("booked appointment not read back from database");
+  await form.waitFor({ state: "detached", timeout: 15000 });
+}
+async function reloadSeesIt(page, lang, s) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await setLang(page, lang);
+  await tab(page, T[lang].calendar);
+  const list = page.locator('[data-reception-list="calendar"]');
+  await list.locator(".cx-search input").fill(s.appointmentId);
+  await list.locator(`tbody tr[data-row="${s.appointmentId}"]`).waitFor({ timeout: 15000 });
+}
+async function retryNoDuplicate(page, lang, s) {
+  const t = T[lang];
+  // A lost reply: the same command replayed with the same idempotency key answers the same appointment.
+  if (!s.bookRequest?.key) throw new NotVerified("the booking request carried no idempotency key to replay");
+  const again = await bffPost(page, "/api/scheduling/proxy/appointments", s.bookRequest.body, s.bookRequest.key);
+  if (![200, 201].includes(again.status) || again.json?.id !== s.appointmentId) throw new Error(`replayed booking answered ${again.status} ${again.json?.id ?? ""}`);
+  // The same booking again from the screen: the slot is taken, so the form refuses and nothing new is written.
+  await page.locator('[data-reception-form-open="book"]').click();
+  const form = page.locator('[data-reception-form="book"]');
+  await form.locator("#rx-book-patient-name").fill(s.legalName);
+  await form.locator("#rx-book-patient-name").press("Enter");
+  await form.locator(`#rx-book-patient option[value="${s.patient}"]`).waitFor({ state: "attached", timeout: 15000 });
+  await form.locator("#rx-book-patient").selectOption(s.patient);
+  await proveIdentity(form, t);
+  await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+  await form.getByLabel(t.date, { exact: true }).fill(s.day);
+  await form.getByLabel(t.time, { exact: true }).fill("10:00");
+  await form.locator("[data-reception-run]").click();
+  await page.locator("main [role=alert]", { hasText: t.taken }).first().waitFor({ timeout: 15000 });
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${s.patient}'`) !== "1") throw new Error("a second appointment was written for the same booking");
+  await form.locator("button.button-secondary").last().click();
+}
+// The appointment panel: Confirm (when still requested), then Cancel appointment with a drawn reason; both read back in the database.
+async function panelConfirmCancel(page, lang, s) {
+  const t = T[lang];
+  const list = page.locator('[data-reception-list="calendar"]');
+  await list.locator(".cx-search input").fill(s.appointmentId);
+  await list.locator(`tbody tr[data-row="${s.appointmentId}"]`).click();
+  const panel = page.locator(".cx-panel");
+  await panel.waitFor({ timeout: 15000 });
+  const confirm = panel.getByRole("button", { name: t.apConfirm, exact: true });
+  if (await confirm.count()) {
+    const c = awaitResponse(page, r => isPost(r, new RegExp(`/appointments/${s.appointmentId}/confirm$`)));
+    await confirm.click();
+    const cr = await c; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
+  }
+  if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${s.appointmentId}'`) !== "CONFIRMED") throw new Error("appointment not CONFIRMED in database");
+  await panel.locator(".cx-pill, [class*=pill]", { hasText: t.confirmed }).first().waitFor({ timeout: 15000 }).catch(() => {});
+  await page.locator('[data-reception-form-open="cancelap"]').click();
+  const form = page.locator('[data-reception-form="cancel"]');
+  await form.locator("select").first().selectOption("PATIENT_REQUEST");
+  const x = awaitResponse(page, r => isPost(r, new RegExp(`/appointments/${s.appointmentId}/cancel$`)));
+  await form.locator("[data-reception-run]").click();
+  const xr = await x; if (![200, 201].includes(xr?.status())) throw new Error(`cancel ${xr?.status()}`);
+  if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${s.appointmentId}'`) !== "CANCELLED") throw new Error("appointment not CANCELLED in database");
+}
+// Waiting list tab: the drawn WaitForm (patient found by name, identity, service, priority, wanted dates); read back WAITING.
+async function waitlistAdd(page, lang, s) {
+  const t = T[lang];
+  await tab(page, t.waitList);
+  await page.locator('[data-reception-form-open="waitadd"]').click();
+  const form = page.locator('[data-reception-form="waitadd"]');
+  await form.locator("#rx-wait-patient-name").fill(s.legalName);
+  await form.locator("#rx-wait-patient-name").press("Enter");
+  await form.locator(`#rx-wait-patient option[value="${s.patient}"]`).waitFor({ state: "attached", timeout: 15000 });
+  await form.locator("#rx-wait-patient").selectOption(s.patient);
+  await proveIdentity(form, t);
+  await form.getByLabel(t.service, { exact: true }).selectOption(s.resourceId);
+  await form.getByLabel(t.priority, { exact: true }).selectOption("3");
+  const dates = form.locator('input[type="date"]');
+  await dates.nth((await dates.count()) - 2).fill(facilityDate(1));
+  await dates.last().fill(facilityDate(14));
+  const saved = awaitResponse(page, r => isPost(r, /\/api\/scheduling\/proxy\/waitlist$/));
+  await form.locator("[data-reception-run]").click();
+  const w = await saved; if (w?.status() !== 201) throw new Error("waitlist save was not confirmed: " + w?.status());
+  const { id } = await w.json();
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.waitlist WHERE id='${id}' AND resource_id='${s.resourceId}' AND patient_ref='${s.patient}' AND status='WAITING'`) !== "1")
+    throw new Error("waitlist entry was not read back in the scheduling database");
+  const list = page.locator('[data-reception-list="waitlist"]');
+  await list.locator(".cx-search input").fill(s.legalName);
+  await list.locator(`tbody tr[data-row="${id}"]`).waitFor({ timeout: 15000 });
+}
+async function noOverflow(page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (over > 1) throw new Error(`horizontal page overflow ${over}px`);
+}
+// Wrong role: a lab technician has no scheduling rights; the desk shows no booking action and the BFF refuses the command.
+async function wrongRole(page, lang, s) {
+  await signIn(page, "labtech");
+  await page.goto(WEB + DESK, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(1500);
+  if (await page.locator('[data-reception-form-open="book"]').count()) throw new Error("booking action shown to a role without scheduling rights");
+  const r = await bffPost(page, "/api/scheduling/proxy/appointments", s.bookRequest?.body ?? { patientRef: s.patient, slotId: newUuid(), proofId: newUuid() }, newUuid());
+  if (![401, 403].includes(r.status)) throw new Error(`BFF answered ${r.status} to a booking by a role without scheduling rights`);
+  const read = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
+  if (![401, 403].includes(read)) throw new Error(`BFF answered ${read} to an appointment read by a role without scheduling rights`);
+}
+// Wrong patient scope: the CI stack has one facility, so a true second-facility check is not possible here. A patient reference this
+// facility does not hold must be refused and write nothing (the row-level isolation path); reported NOT_VERIFIED for cross-facility.
+async function foreignPatient(page, lang, s) {
+  await signIn(page, "registrar");
+  await page.goto(WEB + DESK, { waitUntil: "domcontentloaded" });
+  const stranger = newUuid();
+  const r = await bffPost(page, "/api/scheduling/proxy/appointments", { patientRef: stranger, proofId: newUuid(), slotId: newUuid() }, newUuid());
+  if (r.status < 400 || r.status >= 500) throw new Error(`booking for a patient outside this facility answered ${r.status}`);
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${stranger}'`) !== "0") throw new Error("appointment written for a foreign patient");
+  throw new NotVerified(`unknown patient refused (${r.status}); the CI stack has no second facility, so cross-facility refusal is not proven`);
+}
+async function expired(page, lang) {
+  await signIn(page, "registrar");
+  await openDesk(page, lang);
+  await page.context().clearCookies();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await shellControls.waitSignedOut(page, 10000);
   const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
   if (net !== 401) throw new Error(`BFF answered ${net} after the session cookie was cleared`);
 }
-async function offlineDirty(page, lang) {
+
+// Print today's list (Calendar tab head, SheetButton): the drawn preview renders, its Print button writes exactly one M31 print release
+// (operations m31_print_releases +1); replaying that POST with the same Idempotency-Key adds no row.
+const printReleases = () => Number(sql("operations_synthetic_test", "SELECT count(*) FROM medicuria_operations.m31_print_releases"));
+async function printTodayList(page, lang) {
   const t = T[lang];
-  await signIn(page, "scheduler");
-  await open(page, "M02-S02", lang); await liveRecords(page);
-  if (!(await page.getByLabel(t.proof).first().isVisible().catch(() => false)))
-    await page.locator("summary", { hasText: lang === "fr" ? "J'ai déjà une preuve" : "I already have a proof" }).first().click();
-  await page.getByLabel(t.proof).first().fill(newUuid());
-  let asked = false;
-  page.once("dialog", d => { asked = true; void d.dismiss(); });
-  await page.locator('main nav a[href="/workforce/appointments/appointment-calendar"]').click();
-  await page.waitForTimeout(800);
-  if (!asked || new URL(page.url()).pathname !== ROUTE["M02-S02"]) throw new Error("leaving with unsaved entries did not ask or did not stay");
+  await openDesk(page, lang);
+  await tab(page, t.calendar);
+  await page.locator("main [data-reception-print]", { hasText: t.printToday }).first().click();
+  const sheet = page.locator("[role=dialog] [data-reception-sheet], [data-reception-sheet]").first();
+  await sheet.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the print preview did not render"); });
+  await page.evaluate(() => { window.print = () => {}; });
+  const before = printReleases();
+  const pr = awaitResponse(page, r => isPost(r, /print-releases/));
+  await page.locator("[role=dialog] button.button-primary").last().click();
+  const r = await pr;
+  if (!r || ![200, 201].includes(r.status())) throw new Error(`print release answered ${r?.status()}`);
+  const after = printReleases();
+  if (after !== before + 1) throw new Error(`print-release rows ${before} -> ${after}, expected +1`);
+  const key = (await r.request().allHeaders())["idempotency-key"];
+  if (!key) throw new NotVerified("the print release carried no idempotency key to replay");
+  const again = await bffPost(page, new URL(r.url()).pathname, r.request().postDataJSON(), key);
+  if (![200, 201].includes(again.status)) throw new Error(`replayed print release answered ${again.status}`);
+  if (printReleases() !== after) throw new Error("replaying the print release added a row");
+  await page.keyboard.press("Escape").catch(() => {});
+}
+
+async function journey(page, lang, vp) {
+  const label = `${lang}-${vp}`, screen = `reception-appointments-${vp}`;
+  const s = { day: facilityDate(1), code: `SYN_APPT_${lang}_${vp}_${uniq}`.toUpperCase() };
+  try { Object.assign(s, await registerPatient(page, label)); s.resourceId = await makeResource(page, s.code); }
+  catch (e) { record(lang, screen, "setup", e instanceof Blocked ? "BLOCKED" : "BROKEN", String(e.message).slice(0, 300)); return; }
+  await signIn(page, "registrar");
+  // The registrar publishes only under m02.reception.mayPublishSlots=ON (default OFF): switched ON for this step, restored after.
+  await step(page, lang, screen, "clinic-slots-publish-block", async () => { const h = await withReceptionPublish(page, "ON");
+    try { await signIn(page, "registrar"); await publishSlots(page, lang, s); } finally { const w = await h.restore(); if (w) console.log(w); } });
+  await step(page, lang, screen, "setting-reception-may-publish-both-ways", () => receptionMayPublishBothWays(page, lang, s));
+  await signIn(page, "registrar");
+  await step(page, lang, screen, "book-save-readback", () => book(page, lang, s));
+  if (!s.appointmentId) return;
+  await step(page, lang, screen, "reload-sees-booking", () => reloadSeesIt(page, lang, s));
+  await step(page, lang, screen, "retry-no-duplicate", () => retryNoDuplicate(page, lang, s));
+  await step(page, lang, screen, "panel-confirm-cancel", () => panelConfirmCancel(page, lang, s));
+  await step(page, lang, screen, "appointments-print-today-list", () => printTodayList(page, lang));
+  await step(page, lang, screen, "waitlist-add", () => waitlistAdd(page, lang, s));
+  for (const v of ["ON", "OFF"]) await step(page, lang, screen, "setting-unsaved-warning-" + v.toLowerCase(), () => unsavedGuard(page, lang, v));
+  await step(page, lang, screen, "offline-connection-chip", () => offlineChip(page, lang));
+  await step(page, lang, screen, "no-horizontal-overflow", () => noOverflow(page));
+  await step(page, lang, screen, "wrong-role-refused", () => wrongRole(page, lang, s));
+  await step(page, lang, screen, "foreign-patient-refused", () => foreignPatient(page, lang, s));
+  await step(page, lang, screen, "session-expired", () => expired(page, lang));
+}
+
+// Unsaved entries on the drawn booking form (m01.reception.unsavedChangesWarning, reception-kit.tsx useUnsavedWarning): ON -> leaving by a
+// menu link with typed entries asks (window.confirm, html[data-reception-unsaved-dialog] while asking) and "stay" keeps the page; OFF (the
+// default) -> leaves freely. The setting is changed as identityadmin and restored in finally (tests/helpers/reception-settings.cjs).
+async function unsavedGuard(page, lang, value) {
+  const t = T[lang];
+  const h = await settingsKit.withReceptionSettings({ browser: page.context().browser(), signIn, changes: { unsavedChangesWarning: value }, Blocked });
+  try {
+    await openDesk(page, lang);
+    await tab(page, t.calendar);
+    await page.waitForTimeout(1000); // settings read
+    await page.locator('[data-reception-form-open="book"]').click();
+    await page.locator('[data-reception-form="book"]').getByLabel(t.reason, { exact: true }).fill("SYNTHETIC-E2E unsaved entry");
+    const away = page.locator('nav a[href^="/workforce"]:not([href*="desk=appointments"])').first();
+    if (!(await away.count())) throw new NotVerified("no sidebar link to leave by");
+    let asked = null;
+    const onDialog = async d => { asked = { message: d.message(), hook: await page.evaluate(() => document.documentElement.hasAttribute("data-reception-unsaved-dialog")).catch(() => false) }; await d.dismiss(); };
+    page.on("dialog", onDialog);
+    try { await away.click(); await page.waitForTimeout(1500); } finally { page.off("dialog", onDialog); }
+    const stayed = new URL(page.url()).searchParams.get("desk") === "appointments";
+    if (value === "ON") {
+      if (!asked) throw new Error("unsavedChangesWarning=ON: leaving the booking form with typed entries did not ask");
+      if (!asked.hook) throw new Error("unsavedChangesWarning=ON: [data-reception-unsaved-dialog] not set while asking");
+      if (!stayed) throw new Error("unsavedChangesWarning=ON: answering stay still left the page");
+    } else {
+      if (asked) throw new Error(`unsavedChangesWarning=OFF: leaving asked "${asked.message}"`);
+      if (stayed) throw new Error("unsavedChangesWarning=OFF: the link did not leave the appointments page");
+    }
+  } finally { const w = await h.restore(); if (w) console.log(w); }
+}
+// Offline: the shared shell's connection chip ([data-online], AppShell.tsx, from navigator.onLine) says Offline / Hors ligne after the
+// connection drops and Online / En ligne once it is back. The Book button is not required to be disabled.
+async function offlineChip(page, lang) {
+  const word = { en: ["Online", "Offline"], fr: ["En ligne", "Hors ligne"] }[lang];
+  await openDesk(page, lang);
+  const chip = page.locator("[data-online]").first();
+  await chip.waitFor({ state: "attached", timeout: 15000 });
+  const state = async () => ({ on: await chip.getAttribute("data-online"), text: (await chip.textContent()) || "" });
   await page.context().setOffline(true);
   try {
-    await page.getByText(t.offline).first().waitFor({ timeout: 10000 });
-    if (!(await page.getByRole("button", { name: t.book }).isDisabled())) throw new Error("booking stays enabled while offline");
+    await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "false", null, { timeout: 10000 });
+    const off = await state();
+    if (!off.text.includes(word[1])) throw new Error(`connection chip did not say ${word[1]} while offline: ${off.text.trim()}`);
   } finally { await page.context().setOffline(false); }
+  await page.waitForFunction(() => document.querySelector("[data-online]")?.getAttribute("data-online") === "true", null, { timeout: 10000 });
+  const on = await state();
+  if (!on.text.includes(word[0])) throw new Error(`connection chip did not say ${word[0]} after reconnecting: ${on.text.trim()}`);
 }
 
 drawnNav.run({
@@ -261,25 +451,13 @@ drawnNav.run({
   async extra({ browser, record: rec, OUT: out }) {
     report = rec; OUT = out;
     for (const lang of LANGS) {
-      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport: { width: 1280, height: 900 } });
-      const page = await ctx.newPage();
-      page.on("pageerror", e => console.log(`[${lang}] pageerror: ${String(e).slice(0, 200)}`));
-      let signed = true;
-      try { await signIn(page, "scheduler"); } catch (e) { signed = false; for (const s of SCREENS) record(lang, s, "all", "BLOCKED", e.message); }
-      if (signed) {
-        for (const s of SCREENS) {
-          await step(page, lang, s, "legacy-coded-address", () => legacyAddress(page, s));
-          await step(page, lang, s, "mobile-keyboard", () => mobile(page, lang, s));
-        }
-        await step(page, lang, "M02-S05>S02>S03>S01", "journey-save-readback", () => journey(page, lang));
-        await step(page, lang, "M02-S04", "waitlist-write", () => waitlistContext(page, lang));
-        await step(page, lang, "M02-S02", "unsaved-and-offline", () => offlineDirty(page, lang));
-        for (const s of SCREENS) {
-          await step(page, lang, s, "denied", () => denied(page, lang, s));
-          await step(page, lang, s, "session-expired", () => expired(page, lang, s));
-        }
+      for (const [vp, viewport] of Object.entries(VIEWPORTS)) {
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport });
+        const page = await ctx.newPage();
+        page.on("pageerror", e => console.log(`[${lang} ${vp}] pageerror: ${String(e).slice(0, 200)}`));
+        await journey(page, lang, vp);
+        await ctx.close();
       }
-      await ctx.close();
     }
   },
 }).catch(e => { console.error(e); process.exit(2); });

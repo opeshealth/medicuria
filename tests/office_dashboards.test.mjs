@@ -336,7 +336,7 @@ test("reception home follows the final drawing: three actions, emergency rule, f
  assert.match(html,/data-reception-handover[^>]*>(?:(?!<\/div>).)*href="\/workforce\?desk=handover"(?:(?!<\/div>).)*Open handover/s,"the drawn yellow note opens Handover");
  assert.match(html,/href="\/workforce\?desk=points"/,"Self check-in opens the drawn check-in points page");
  const fr=text(render(board,all,loaded,"fr"));
- for(const w of ["Prendre l’arrivée suivante","Trouver un patient","En attente à l’accueil","Prochains rendez-vous","Arrivées par heure","Dernière activité","Notes de relève : pas encore disponibles."])assert.ok(fr.includes(w),w);
+ for(const w of ["Prendre l’arrivée suivante","Chercher un patient","En attente au guichet","Prochains rendez-vous","Arrivées par heure","Activité récente","Notes de relève : pas encore disponibles."])assert.ok(fr.includes(w),w);
 });
 
 test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=screen are the drawn pages; the home is hidden under them",async()=>{
@@ -354,7 +354,7 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
   assert.match(ph,/data-reception-view="phone"/);assert.match(text(ph),/What the patient sees after scanning\. No account, no password\./);assert.doesNotMatch(ph,/data-reception-counts/);
   globalThis.__officeSearch=new URLSearchParams("desk=screen");
   const sc=render(board,all,loaded,"fr");
-  assert.match(sc,/data-reception-view="screen"/);assert.match(text(sc),/Numéros et salles seulement : ni noms, ni motifs de visite\./);
+  assert.match(sc,/data-reception-view="screen"/);assert.match(text(sc),/Numéros et salles seulement : ni noms ni motifs\./);
   globalThis.__officeSearch=new URLSearchParams("desk=other");
   assert.match(render(board,all,loaded),/data-reception-counts/,"an unknown page is the home");
  }finally{delete globalThis.__officeSearch;}
@@ -374,8 +374,8 @@ test("reception menu pages: ?desk=arrivals, ?desk=points, ?desk=phone and ?desk=
 test("reception drawn pages: every menu page opens as drawn in English and French, from real reads only",async()=>{
  const board=office.OFFICE_DASHBOARDS.reception;
  const {loaded}=await loadAll(board,all,ok);
- const pages={identify:["Confirm identity","Confirmer l’identité"],register:["Who is the patient?","Qui est le patient ?"],appointments:["Book, move, cancel, remind and check in","Réserver, déplacer, annuler, rappeler et accueillir"],queue:["Today's queue","File du jour"],patients:["Patients","Patients"],documents:["Patient documents","Documents du patient"],
-  messages:["Messages","Messages"],workday:["My workday","Ma journée"],tasks:["Tasks","Tâches"],handover:["Handover","Relève"],incidents:["Incidents","Incidents"],
+ const pages={identify:["Confirm identity","Confirmer l’identité"],register:["Who is the patient?","Qui est le patient ?"],appointments:["Book, move, cancel, remind and check in","Réserver, déplacer, annuler, rappeler et enregistrer"],queue:["Today's queue","File du jour"],patients:["Patients","Patients"],documents:["Patient documents","Documents du patient"],
+  messages:["Messages","Messages"],workday:["My workday","Ma journée"],tasks:["Tasks","Tâches"],handover:["Handover","Transmission"],incidents:["Incidents","Incidents"],
   team:["Team & roster","Équipe et planning"],reports:["Reports","Rapports"],help:["Help","Aide"],stock:["Stock requests","Demandes de stock"]};
  try{
   for(const [page,[en,fr]] of Object.entries(pages)){
@@ -390,9 +390,11 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   assert.match(text(render(board,all,loaded)),/Read what the last shift left, and write for the next one\./);
   assert.match(text(render(board,all,loaded)),/Add note/);
   globalThis.__officeSearch=new URLSearchParams("desk=incidents");
-  assert.match(text(render(board,all,loaded,"fr")),/Signalez tout ce qui a mal tourné ou a failli mal tourner\./);
+  assert.match(text(render(board,all,loaded,"fr")),/Signalez tout ce qui s’est mal passé ou a failli\./);
   globalThis.__officeSearch=new URLSearchParams("desk=patients");
-  const pt=text(render(board,all,loaded));assert.match(pt,/Search by name to see records\./);assert.match(pt,/Search also works by phone number or record number\./);
+  // Round 2: with no search the page reads the recent patients list first, so the first render shows Loading (the
+  // "Search by name…" hint is the fallback when that read fails); nothing is printed before a read answers.
+  const pt=text(render(board,all,loaded));assert.match(pt,/Loading/);assert.doesNotMatch(pt,/No patient found/);
   globalThis.__officeSearch=new URLSearchParams("desk=help");
   const h=render(board,all,loaded);assert.match(text(h),/Register patient\. Search first; never register the same person twice/);assert.match(h,/href="\/workforce\?desk=register"/);
   globalThis.__officeSearch=new URLSearchParams("desk=tasks");
@@ -406,7 +408,7 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   let at=-1;for(const w of order){const k=rt.indexOf(w,at+1);assert.ok(k>at,w);at=k;}
   const sex=rg.slice(rg.indexOf("Sex *"),rg.indexOf("</select>",rg.indexOf("Sex *")));
   assert.deepEqual([...sex.matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]),["","female","male"],"Choose (nothing recorded yet, required), Female, Male");
-  assert.match(text(render(board,all,loaded,"fr")),/L’identifiant de santé vient d’OHN\. Medicuria le lie plus tard et n’en invente jamais\./);
+  assert.match(text(render(board,all,loaded,"fr")),/L’identifiant santé vient de l’OHN\. Medicuria le lie et n’en invente jamais\./);
   // Appointments: the drawn tabs, head actions and the M02 reads behind them.
   globalThis.__officeSearch=new URLSearchParams("desk=appointments");
   const ap=text(render(board,all,loaded));
@@ -417,13 +419,15 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
  assert.match(src,/arrival\.arrivalId\+"\/identify",\{expectedRevision:arrival\.revision,patientId:linked/);
  assert.match(src,/visitType\?\{\s*visitType\s*\}/);
  // Calling and removing a ticket are the consultation queue's own commands (one command key kept across a retry); removal needs a reason.
- assert.match(src,/sendQueueCommand\(command,body=>postQueueAction\(e\.entryId,body\)\)/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
+ assert.match(src,/sendQueueCommand\(command as unknown as QueueCommand,body=>postDeskAction\(e\.entryId,body as unknown as DeskBody\)\)/);
+ // The desk calls and reads through the front-desk queue (consultation:arrival), never the clinical queue that needs triage:read / triage:queue.
+ assert.match(src,/useRead<\{entries:Entry\[\]\}>\(RECEPTION_QUEUE_API,/);assert.doesNotMatch(src,/\bQUEUE_API\b|postQueueAction/);assert.match(src,/q\.act\(a,"REMOVE",why\)/);
  // The duplicate check reads the register before a record is made; a failed read stops the save.
  assert.match(src,/if\(found===null\)\{setError\(t\.searchFailed\);return;\}/);
  // Row buttons follow AGENTS §6: the row height on the desk, the bedside height on a phone.
   const css=readFileSync(path.join(root,"apps/web/components/dashboards/office/reception-overrides.css"),"utf8");
   assert.match(css,/\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 32px;\s*min-height: var\(--control-height\)/);
-  assert.match(css,/@media \(max-width:700px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
+  assert.match(css,/@media \(max-width:767px\) \{[\s\S]*\.dw-4 \.cx-tb td \.button-primary, \.dw-4 \.cx-tb td \.button-secondary \{\s*--control-height: 48px/);
  assert.match(src,/sexShort\(/);assert.doesNotMatch(src,/"other"|"unknown"|intersex/);
  // Health IDs are read from OHN links only, never created here.
  assert.match(src,/\/api\/programmes\/proxy\/identity-links\?patient=/);assert.doesNotMatch(src,/identity-links"[^\n]*POST/);
@@ -462,4 +466,37 @@ test("reception reaches no old page: every catalogued page of the receptionist o
  for(const id of ids)assert.match(plan.replaces[id]??"",/^\/workforce(\?desk=[a-z]+)?$/,id);
  const shell=readFileSync(path.join(root,"apps/web/components/app-shell/AppShell.tsx"),"utf8");
  assert.match(shell,/router\.replace\(drawnReplacement\)/);assert.match(shell,/drawn\.allAreas!==false&&canListAreas/);
+});
+
+// The reception appointments-day read uses the hospital's day (facility zone), not the browser's.
+test("reception day source builds its window in the facility time zone",async()=>{
+ const day=office.OFFICE_DASHBOARDS.reception.sources.find(s=>s.id==="day");
+ assert.ok(day,"reception has a day source");
+ const now=new Date("2026-12-04T23:30:00Z");   // already 5 December in Douala (UTC+1)
+ let seen="";
+ await office.readSource(day,undefined,async url=>{seen=url;return new Response("{}",{status:200});},undefined,now,"Africa/Douala");
+ const q=new URL(seen,"https://x.invalid").searchParams;
+ assert.equal(q.get("from"),"2026-12-04T23:00:00Z");
+ assert.equal(q.get("to"),"2026-12-05T23:00:00Z");
+});
+
+// Unsaved mark (m01.reception.unsavedChangesWarning): a save button no longer clears the mark on click; markSaved() does, after a 2xx answer.
+test("reception forms stay edited after a failed save and are cleared only by markSaved after a 2xx",()=>{
+ const dir=path.join(root,"apps/web/components/dashboards/office");
+ const kit=readFileSync(path.join(dir,"reception-kit.tsx"),"utf8");
+ assert.match(kit,/export function markSaved\(\)/);
+ const scope=kit.slice(kit.indexOf("export function UnsavedScope"));
+ // Cancel clears at once; a save button only waits for its answer.
+ assert.match(scope,/data-reception-form-cancel\]"\)\)\{awaitingSave\.delete\(clear\);setDirty\(false\);\}/);
+ assert.match(scope,/closest\(SAVE_BUTTONS\)\)awaitingSave\.add\(clear\)/);
+ assert.doesNotMatch(scope,/closest\("\[data-reception-run\]/);
+ // Every reception save calls markSaved only on its success path.
+ const pages=readFileSync(path.join(dir,"ReceptionPages.tsx"),"utf8"),flows=readFileSync(path.join(dir,"ReceptionWorkflows.tsx"),"utf8"),stock=readFileSync(path.join(dir,"ReceptionStock.tsx"),"utf8");
+ assert.match(pages,/if\(r\.ok\)\{markSaved\(\);setDone\(true\)/);                       // identify
+ assert.match(pages,/markSaved\(\);[^\n]*\n\s*setOk\(fill\(t\.saved/);                    // register
+ assert.match(flows,/markSaved\(\);[^\n]*\n\s*onDone\(fill\(point\?t\.savedMsg/);         // check-in point wizard
+ assert.equal((flows.match(/markSaved\(\);onDone\(true\)/g)??[]).length,8);               // FormCard saves
+ assert.match(stock,/if\(r\?\.requestNo\)\{markSaved\(\);/);                              // stock draft
+ assert.equal((stock.match(/\{markSaved\(\);setForm\(null\);\}/g)??[]).length,2);         // stock submit
+ for(const src of [pages,flows,stock])assert.doesNotMatch(src,/if\(!\w+\.ok\)\{markSaved/);
 });

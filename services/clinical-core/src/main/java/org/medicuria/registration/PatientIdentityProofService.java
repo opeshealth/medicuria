@@ -153,15 +153,55 @@ public final class PatientIdentityProofService {
    return new Outcome(false,m.revision());
   });
  }
- /** Provisional identities with a recorded reason that nobody has verified or merged yet, oldest first. */
- public Map<String,Object> unreconciled(TrustedAccessContext a){
+ /** Largest and default page of the provisional worklist; {@code total} always counts every row. */
+ static final int MAX_PROVISIONAL=200,DEFAULT_PROVISIONAL=200;
+ /** First page with the default size, 200 as before paging (older callers and tests). */
+ public Map<String,Object> unreconciled(TrustedAccessContext a){return unreconciled(a,DEFAULT_PROVISIONAL,null);}
+ /**
+  * Provisional identities with a recorded reason that nobody has verified or merged yet, oldest first, one keyset page at a time.
+  * cursor: opaque base64url of "prov|recordedAt|patientId" of the last row of the previous page (null = first page); a bad one is invalid_cursor.
+  * Answers {items, total, nextCursor?}: nextCursor only when more rows follow; total counts every such row of the facility, uncapped.
+  */
+ public Map<String,Object> unreconciled(TrustedAccessContext a,int limit,String cursor){
   need(a,"patient:read");
+  if(limit<1||limit>MAX_PROVISIONAL)throw no("invalid_limit");
+  final Instant afterAt;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){afterAt=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw no("invalid_cursor");
+   try{
+    String[] p=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(p.length!=3||!p[0].equals("prov"))throw no("invalid_cursor");
+    afterAt=Instant.parse(p[1]);afterId=UUID.fromString(p[2]);
+   }catch(IllegalArgumentException|DateTimeException e){throw no("invalid_cursor");}
+  }
   return db.tx(c->{
-   List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT p.patient_id,p.reason,p.mother_patient_id,p.recorded_at,m.revision FROM patient_provisional_reasons p JOIN patient_master_index m ON m.tenant_id=p.tenant_id AND m.patient_id=p.patient_id WHERE m.identity_status='PROVISIONAL' ORDER BY p.recorded_at,p.patient_id LIMIT 200")){
-    s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getString(1));m.put("reason",r.getString(2));m.put("motherPatientId",r.getString(3));m.put("recordedAt",instant(r,4));m.put("revision",r.getLong(5));out.add(m);}}
+   List<Map<String,Object>> out=new ArrayList<>();Instant lastAt=null;String lastId=null;
+   // Explicit tenant and facility predicate on top of row-level security, so the page and its total name the same facility's rows.
+   String from=" FROM patient_provisional_reasons p JOIN patient_master_index m ON m.tenant_id=p.tenant_id AND m.patient_id=p.patient_id WHERE m.identity_status='PROVISIONAL' AND p.tenant_id=? AND p.facility_id=?";
+   // Keyset on (recorded_at, patient_id): stable under inserts, each row read once across pages. One extra row says whether more follow.
+   try(PreparedStatement s=c.prepareStatement("SELECT p.patient_id,p.reason,p.mother_patient_id,p.recorded_at,m.revision"+from
+     +(afterAt==null?"":" AND (p.recorded_at,p.patient_id)>(?,?)")+" ORDER BY p.recorded_at,p.patient_id LIMIT ?")){
+    int i=1;s.setObject(i++,a.tenantId());s.setObject(i++,a.facilityId());
+    if(afterAt!=null){s.setTimestamp(i++,Timestamp.from(afterAt));s.setObject(i++,afterId);}
+    s.setInt(i,limit+1);s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(out.size()==limit){out.add(null);break;} // marker: a further row exists
+     Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getString(1));m.put("reason",r.getString(2));m.put("motherPatientId",r.getString(3));m.put("recordedAt",instant(r,4));m.put("revision",r.getLong(5));out.add(m);
+     lastAt=r.getTimestamp(4).toInstant();lastId=r.getString(1);
+    }}
    }
-   Map<String,Object> o=new LinkedHashMap<>();o.put("items",out);return o;
+   boolean more=!out.isEmpty()&&out.get(out.size()-1)==null;
+   if(more)out.remove(out.size()-1);
+   // Uncapped count of the same rows: the reception report shows the true backlog whatever the page size.
+   long total;
+   try(PreparedStatement s=c.prepareStatement("SELECT count(*)"+from)){
+    s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){r.next();total=r.getLong(1);}
+   }
+   Map<String,Object> o=new LinkedHashMap<>();o.put("items",out);o.put("total",total);
+   if(more)o.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(("prov|"+lastAt+"|"+lastId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   return o;
   });
  }
 }

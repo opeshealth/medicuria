@@ -10,9 +10,28 @@ export function officeRoleFor(workArea){return (workArea&&Object.hasOwn(OFFICE_A
 
 // ------------------------------------------------------------------ time
 const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
-/** Local calendar day [start,end) of the browser, as ISO instants. */
-export function dayWindow(now=new Date()){
- const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+/** Minutes the zone is ahead of UTC at instant t (e.g. +60 for a UTC+1 zone). */
+function zoneOffset(t,timeZone){
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));
+ return (Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)-Math.floor(t/1000)*1000)/60000;
+}
+/** UTC instant of midnight starting the calendar day y-m-d in the zone. */
+function zoneMidnight(y,m,d,timeZone){
+ const guess=Date.UTC(y,m,d);let t=guess-zoneOffset(guess,timeZone)*60000;
+ t=guess-zoneOffset(t,timeZone)*60000;   // second pass settles a day that starts on a daylight-saving change
+ return new Date(t);
+}
+/**
+ * The hospital's calendar day [start,end) as ISO instants, in the facility time zone (pass the facility profile's zone setting).
+ * Without a usable zone it keeps the earlier behaviour (the browser's local day); no zone is hardcoded here.
+ */
+export function dayWindow(now=new Date(),timeZone){
+ let tz=timeZone||null;
+ if(tz){try{new Intl.DateTimeFormat("en-GB",{timeZone:tz});}catch{tz=null;}}
+ if(!tz){const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);return {start,end,from:iso(start),to:iso(end)};}
+ const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now).map(x=>[x.type,x.value]));
+ const y=+p.year,m=+p.month-1,d=+p.day;
+ const start=zoneMidnight(y,m,d,tz),end=zoneMidnight(y,m,d+1,tz);
  return {start,end,from:iso(start),to:iso(end)};
 }
 const time=v=>{const t=typeof v==="string"?Date.parse(v):NaN;return Number.isFinite(t)?t:null;};
@@ -102,7 +121,7 @@ const len=(list,more=false)=>({n:list.length,more});
 const RECEPTION={
  id:"reception",title:L("Reception and registration","Accueil et admissions"),
  sources:[
-  {id:"day",module:"M02",url:now=>{const w=dayWindow(now);return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(w.from)+"&to="+encodeURIComponent(w.to)+"&limit=100";}},
+  {id:"day",module:"M02",url:(now,timeZone)=>{const w=dayWindow(now,timeZone);/* the hospital's day (facility zone setting), not the browser's */return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(w.from)+"&to="+encodeURIComponent(w.to)+"&limit=100";}},
   {id:"waitlist",module:"M02",url:()=>"/api/scheduling/proxy/waitlist/page?limit=100"},
   {id:"provisional",module:"M01",url:()=>"/api/registry/proxy/provisional-worklist"},
  ],
@@ -535,8 +554,9 @@ export async function readOne(fetchImpl,url,signal){
  * Reads one source. A follow-up source ("each") reads one route per parent row, at most source.max of them; the result is
  * {results:[{key,row,body|null,phase}],partial} where partial means some rows were not read or were left out.
  */
-export async function readSource(source,parent,fetchImpl,signal,now=new Date()){
- if(!source.each)return readOne(fetchImpl,source.url(now),signal);
+export async function readSource(source,parent,fetchImpl,signal,now=new Date(),timeZone){
+ // timeZone: the facility zone setting (M29 profile); a source that reads "today" builds its window in it. Absent: the browser's day.
+ if(!source.each)return readOne(fetchImpl,source.url(now,timeZone),signal);
  if(!parent||parent.phase!=="ready")return {phase:parent?.phase??"unavailable"};
  let targets;
  try{targets=source.each(parent.body,now);}catch{return {phase:"unavailable"};}

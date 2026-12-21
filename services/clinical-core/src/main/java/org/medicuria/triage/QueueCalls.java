@@ -31,7 +31,22 @@ public final class QueueCalls {
  }
  /** The display carries numbers and doors only. */
  public record Shown(UUID callId,int queueNumber,String door,String outcome,String stage,Instant calledAt){}
- public record Display(Point point,List<Shown> called,List<Integer> waiting,int waitingWithoutNumber){}
+ /**
+  * {@code earlier}: the ticket numbers already called today at this point and no longer on the "now calling" list, newest first, at most
+  * the facility's {@value #EARLIER_KEY} (drawing 4-reception, "Earlier · Déjà appelés"). Numbers only.
+  */
+ public record Display(Point point,List<Shown> called,List<Integer> waiting,int waitingWithoutNumber,List<Integer> earlier){
+  public Display(Point point,List<Shown> called,List<Integer> waiting,int waitingWithoutNumber){this(point,called,waiting,waitingWithoutNumber,List.of());}
+ }
+ /** Facility setting (V1154): how many earlier numbers the display lists. Registered in registers/facility-settings.d/queue-display.json. */
+ public static final String EARLIER_KEY="m03.queueDisplay.earlierCount";
+ /** Install default of {@value #EARLIER_KEY} (keep in step with the register) and its allowed range; 0 lists no number (the line shows a dash). */
+ public static final int EARLIER_DEFAULT=6,EARLIER_MAX=20;
+ public static final String DISPLAY_SETTINGS_EVENT_ACTION="display.settings_changed";
+ private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
+ /** The setting in force: version 0 (with no author) while the facility uses the install default. */
+ public record DisplaySettings(int earlierCount,long version,Instant changedAt,UUID changedBy,String reasonCode){}
+ public record SettingsOutcome(boolean replayed,long version){}
  public record PatientStatus(Integer queueNumber,Call call){}
 
  private final BedOccupancyJdbc.Connections connections;
@@ -146,6 +161,14 @@ public final class QueueCalls {
  }
  /** The calls a patient at this point should see now, latest first, and the numbers still waiting. Only rows with a number are shown. */
  public Display display(UUID pointId,Instant now){
+  // Without the hospital's zone (tests, older callers) the day is the UTC day; the HTTP route passes the hospital's own day start.
+  return display(pointId,now,java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
+ }
+ /**
+  * As {@link #display(UUID,Instant)}; {@code dayStart} is the start of today in the hospital's time zone (FacilityZone), from which the
+  * earlier numbers are counted.
+  */
+ public Display display(UUID pointId,Instant now,Instant dayStart){
   return tx(c->{
    var p=SafetySql.one(c,POINT+"WHERE point_id=?",QueueCalls::point,pointId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
    // The latest call of each ticket; it is shown while it is recent, was not unanswered and (for the doctor's call) the ticket is still called.
@@ -159,7 +182,18 @@ public final class QueueCalls {
      +"FROM consultation_queue_entries q WHERE q.point_id=? AND q.state='WAITING' ORDER BY q.emergency DESC,q.queued_at,q.entry_id LIMIT 60",
     r->{int n=r.getInt(1);return r.wasNull()?0:n;},pointId);
    List<Integer> numbers=waiting.stream().filter(n->n>0).toList();
-   return new Display(p,called,numbers,waiting.size()-numbers.size());
+   // Earlier · Déjà appelés: the latest real call (not an unanswered one) of each ticket called today, newest first, minus the numbers still
+   // on the "now calling" list. A few extra rows are read so that removing those still leaves up to the setting's count.
+   int count=displaySettings(c).earlierCount();
+   List<Integer> earlier=List.of();
+   if(count>0){
+    Set<Integer> onScreen=new HashSet<>();for(Shown s:called)onScreen.add(s.queueNumber());
+    earlier=SafetySql.query(c,"SELECT queue_number FROM (SELECT DISTINCT ON (k.subject_id) k.queue_number,k.called_at,k.call_id FROM consultation_queue_calls k "
+      +"WHERE k.point_id=? AND k.called_at>=?::timestamptz AND k.called_at<=?::timestamptz AND k.outcome IN ('CALLED','RECALLED') AND k.queue_number IS NOT NULL "
+      +"ORDER BY k.subject_id,k.called_at DESC,k.call_id) latest ORDER BY called_at DESC,call_id LIMIT ?",
+     r->r.getInt(1),pointId,dayStart,now,count+called.size()).stream().filter(n->!onScreen.contains(n)).distinct().limit(count).toList();
+   }
+   return new Display(p,called,numbers,waiting.size()-numbers.size(),earlier);
   });
  }
  /** The patient's number today and the call they should act on now (recent and not unanswered), if any. */
@@ -183,6 +217,42 @@ public final class QueueCalls {
  /** The calls of one ticket, oldest first: the attempt history staff see for a recall. */
  public List<Call> history(UUID subject){
   return tx(c->SafetySql.query(c,CALL+"WHERE subject_id=? ORDER BY called_at,call_id LIMIT 50",QueueCalls::call,subject));
+ }
+
+ // ---- waiting-room display setting (V1154)
+ private static DisplaySettings displaySettings(Connection c) throws SQLException {
+  // Row level security limits the rows to the connection's tenant and facility.
+  return SafetySql.one(c,"SELECT earlier_count,version,changed_at,changed_by,reason_code FROM consultation_display_settings ORDER BY version DESC LIMIT 1",
+   r->new DisplaySettings(r.getInt(1),r.getLong(2),r.getTimestamp(3).toInstant(),r.getObject(4,UUID.class),r.getString(5)))
+   .orElse(new DisplaySettings(EARLIER_DEFAULT,0,null,null,null));
+ }
+ /** The setting in force for the connection's facility. */
+ public DisplaySettings displaySettings(){return tx(QueueCalls::displaySettings);}
+ /**
+  * A new version of the display setting (consultation:manage at the caller). {@code seenVersion} is the version the administrator saw (0 = the
+  * default); another version in force is {@code stale_revision}. The same command with the same values answers as a replay, with other values
+  * {@code conflict}. The setting row and its consultation_audit row are written in one transaction.
+  */
+ public SettingsOutcome changeDisplaySettings(TrustedAccessContext a,UUID command,long seenVersion,int earlierCount,String reasonCode,Instant now){
+  if(command==null||seenVersion<0||earlierCount<0||earlierCount>EARLIER_MAX||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new IllegalArgumentException("settings");
+  return tx(c->{
+   // One writer per facility at a time, so versions stay gap-free.
+   SafetySql.one(c,"SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(?,0))) l",r->1,"m03-display-settings|"+a.tenantId()+"|"+a.facilityId());
+   var replay=SafetySql.one(c,"SELECT version,earlier_count,changed_by,reason_code FROM consultation_display_settings WHERE command_id=?",
+    r->new DisplaySettings(r.getInt(2),r.getLong(1),null,r.getObject(3,UUID.class),r.getString(4)),command);
+   if(replay.isPresent()){
+    var o=replay.get();
+    if(o.version()!=seenVersion+1||o.earlierCount()!=earlierCount||!a.actorId().equals(o.changedBy())||!reasonCode.equals(o.reasonCode()))throw new ConsultationJdbc.Refused("conflict");
+    return new SettingsOutcome(true,o.version());
+   }
+   if(displaySettings(c).version()!=seenVersion)throw new ConsultationJdbc.Refused("stale_revision");
+   long version=seenVersion+1;
+   SafetySql.exec(c,"INSERT INTO consultation_display_settings(tenant_id,facility_id,version,command_id,earlier_count,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),version,command,earlierCount,reasonCode,a.actorId(),now);
+   SafetySql.exec(c,"INSERT INTO consultation_audit (tenant_id,facility_id,audit_id,subject_id,patient_id,action,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),a.facilityId(),null,DISPLAY_SETTINGS_EVENT_ACTION,a.actorId(),reasonCode+"; earlierCount="+earlierCount,now);
+   return new SettingsOutcome(false,version);
+  });
  }
 
  // ---- administration

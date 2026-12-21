@@ -45,6 +45,28 @@ if ! grep -q '^medicuria-synthetic-m18-documents|' "$OUT/issuer/service_clients"
   printf '%s|documents:read,documents:attach\n' "$A" >> "$OUT/seed/ops_grants.txt"
 fi
 
+# Opt-in (owner rule 2026-12-20, only with MEDICURIA_TZ_FROM_M02=1, the demo; never live until the owner says yes).
+# M02 facility time zone (the admin setting at M02-S05) for clinical-core, operations-core, hr-payroll-core and programmes-core: one client each
+# with m02:read, like portal-core's. client id|service dir|how the secret is handed over (env: PREFIX_SCHEDULING_CLIENT_SECRET in service.env;
+# file: scheduling_client_secret in the service's secrets folder). clinical-core also needs its service actor id (FacilityZone, ServiceReader).
+if [ "${MEDICURIA_TZ_FROM_M02:-0}" = 1 ]; then
+mkdir -p "$OUT/clinical-core" "$OUT/programmes-core"
+for f in clinical-core programmes-core; do touch "$OUT/$f/service.env"; nl "$OUT/$f/service.env"; done
+for spec in medicuria-synthetic-clinical-scheduling:clinical-core:file:MEDICURIA_FACILITY_ZONE_SCHEDULING \
+            medicuria-synthetic-operations-scheduling:operations-core:env:MEDICURIA_OPERATIONS_SCHEDULING \
+            medicuria-synthetic-hr-scheduling:hr-payroll-core:env:MEDICURIA_HR_SCHEDULING \
+            medicuria-synthetic-programmes-scheduling:programmes-core:file:MEDICURIA_PROGRAMMES_SCHEDULING; do
+  ID=${spec%%:*}; rest=${spec#*:}; DIR=${rest%%:*}; rest=${rest#*:}; HOW=${rest%%:*}; PFX=${rest#*:}
+  grep -q "^$ID|" "$OUT/issuer/service_clients" && continue
+  S=$(hex); A=$(uuid)
+  printf '%s|%s|medicuria-synthetic-scheduling|%s|%s|m02:read|%s\n' "$ID" "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  if [ "$HOW" = file ]; then printf '%s' "$S" > "$OUT/$DIR/scheduling_client_secret"
+  else printf '[ -z "${%s_BASE_URL:-}" ] || export %s_CLIENT_SECRET=\047%s\047\n' "$PFX" "$PFX" "$S" >> "$OUT/$DIR/service.env"; fi
+  [ "$DIR" != clinical-core ] || printf "export %s_SERVICE_ACTOR_ID='%s'\n" "$PFX" "$A" >> "$OUT/$DIR/service.env"
+done
+chown -R 10001:10001 "$OUT/clinical-core/scheduling_client_secret" "$OUT/clinical-core/service.env" "$OUT/programmes-core/scheduling_client_secret" "$OUT/programmes-core/service.env" 2>/dev/null || true
+fi
+
 # HR staff card signing key (at least 32 characters).
 grep -q 'MEDICURIA_HR_CARD_SIGNING_KEY=' "$OUT/hr-payroll-core/service.env" ||
   printf "export MEDICURIA_HR_CARD_SIGNING_KEY='%s'\n" "$(hex)" >> "$OUT/hr-payroll-core/service.env"

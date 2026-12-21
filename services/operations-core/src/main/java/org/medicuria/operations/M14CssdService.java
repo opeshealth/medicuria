@@ -23,7 +23,12 @@ public final class M14CssdService {
  static final String MODULE="M14";
  private static final String S="medicuria_operations.";
  private final OperationsStore store;private final JdbcTemplate jdbc;private final M14Service theatre;
- public M14CssdService(OperationsStore store,JdbcTemplate jdbc,M14Service theatre){this.store=store;this.jdbc=jdbc;this.theatre=theatre;}
+ /** Direct construction (tests): the deployment zone is MEDICURIA_OPERATIONS_FACILITY_ZONE when set. */
+ public M14CssdService(OperationsStore store,JdbcTemplate jdbc,M14Service theatre){this(store,jdbc,theatre,System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE",""));}
+ /** Spring: the install default of the facility time zone comes from application.yml (medicuria.ops.facility-zone), never from a Java constant. */
+ @org.springframework.beans.factory.annotation.Autowired
+ public M14CssdService(OperationsStore store,JdbcTemplate jdbc,M14Service theatre,@org.springframework.beans.factory.annotation.Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.store=store;this.jdbc=jdbc;this.theatre=theatre;this.zones=FacilityZones.operations(facilityZone);}
 
  private static void requireRecorder(Actor a){
   if(!a.permissions().contains("m14:readiness"))a.require("m14:intraop");
@@ -38,10 +43,9 @@ public final class M14CssdService {
  private List<Map<String,Object>> rows(String sql,Object...args){
   return jdbc.queryForList(sql,args).stream().map(r->{Map<String,Object> m=new LinkedHashMap<>();r.forEach((k,v)->m.put(k,out(v)));return m;}).toList();
  }
- /** Product default of the facility time zone (AGENTS.md section 4) when neither M02 nor the deployment names one. */
- private static final java.time.ZoneId DEFAULT_ZONE=java.time.ZoneId.of("Africa/Douala");
- private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_",System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE",""),java.time.Clock.systemUTC());
- private java.time.ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElse(DEFAULT_ZONE);}
+ /** The facility time zone: M02's setting, else medicuria.ops.facility-zone. */
+ private final FacilityZones zones;
+ private java.time.ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElseThrow(()->new IllegalStateException("facility_zone_not_configured"));}
  /** Today in the hospital's time zone; also binds it for the database checks (m14_cssd_today) of this transaction. */
  private LocalDate today(Actor a){
   java.time.ZoneId z=zone(a);

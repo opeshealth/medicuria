@@ -5,6 +5,9 @@ import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -22,6 +25,8 @@ import org.medicuria.security.TrustedAccessContext;
  *                                                          (queue:patient_status, the portal's service identity; or triage:read with the patient in scope)
  *   GET  /api/v1/triage/queue-calls/subjects/{id}/history   the call attempts of one ticket (triage:read, patient in scope)
  *   GET  /api/v1/triage/queue-calls/points                  points with their door (consultation:manage)
+ *   GET  /api/v1/triage/queue-calls/display-settings        the facility's waiting-room display setting (V1154, consultation:manage)
+ *   POST /api/v1/triage/queue-calls/display-settings        a new version: {"commandId":uuid,"expectedVersion":n,"earlierCount":0..20,"reasonCode":"HOSPITAL_POLICY"} (consultation:manage)
  *   POST /api/v1/triage/queue-calls/points/{pointId}/door   set or clear the door, and optionally block and floor (V506): {"expectedRevision":n,"door":"3B"|null,"block"?:"B"|null,"floor"?:"2"|null} (consultation:manage)
  * The calls themselves are recorded where they happen: the doctor's CALL / NO_ANSWER (ConsultationJdbc.act) and the triage QUEUE_CALL /
  * QUEUE_RECALL / QUEUE_PATIENT_UNAVAILABLE commands (TriageAuthenticatedCommandGateway.announcedBy).
@@ -29,10 +34,13 @@ import org.medicuria.security.TrustedAccessContext;
 public final class QueueCallHttpHandler implements HttpHandler {
  public static final String DISPLAY="consultation:display",PATIENT_STATUS="queue:patient_status";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/queue-calls/(?:display/("+U+")|patients/("+U+")|subjects/("+U+")/history|(points)(?:/("+U+")/door)?)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/queue-calls/(?:display/("+U+")|patients/("+U+")|subjects/("+U+")/history|(points)(?:/("+U+")/door)?|(display-settings))$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final Function<TrustedAccessContext,QueueCalls> store;
  private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final Clock clock;
+ /** The hospital's time zone for the caller's facility (FacilityZone::of): decides where "today" starts for the earlier numbers. UTC until set. */
+ private Function<TrustedAccessContext,ZoneId> zone=a->ZoneOffset.UTC;
+ public QueueCallHttpHandler inZone(Function<TrustedAccessContext,ZoneId> zone){this.zone=Objects.requireNonNull(zone);return this;}
  public QueueCallHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,QueueCalls> store,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);this.clock=Objects.requireNonNull(clock);
  }
@@ -65,9 +73,14 @@ public final class QueueCallHttpHandler implements HttpHandler {
   var p=d.point();
   return map("point",map("pointId",p.pointId(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"door",p.door(),"block",p.block(),"floor",p.floor(),"active",p.active()),
    "called",d.called().stream().map(s->map("callId",s.callId(),"queueNumber",s.queueNumber(),"door",s.door(),"outcome",s.outcome(),"stage",s.stage(),"calledAt",s.calledAt())).toList(),
-   "waiting",d.waiting(),"waitingWithoutNumber",d.waitingWithoutNumber());
+   "waiting",d.waiting(),"waitingWithoutNumber",d.waitingWithoutNumber(),"earlier",d.earlier());
  }
 
+ /** The display setting: value in force, install default, allowed range and who changed it last (version 0: the default applies). */
+ static Map<String,Object> displaySettings(QueueCalls.DisplaySettings s){
+  return map("key",QueueCalls.EARLIER_KEY,"earlierCount",s.earlierCount(),"defaultEarlierCount",QueueCalls.EARLIER_DEFAULT,"min",0,"max",QueueCalls.EARLIER_MAX,
+   "version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode());
+ }
  /** An optional block or floor: null when the key is absent (keep), empty when it is null (clear), else the text. */
  private static Optional<String> place(Map<String,Object> b,String key){
   if(!b.containsKey(key))return null;
@@ -84,19 +97,20 @@ public final class QueueCallHttpHandler implements HttpHandler {
    var m=uri.getRawPath()==null||uri.getRawFragment()!=null?null:ROUTE.matcher(uri.getRawPath());
    if(m==null||!m.matches()){refuse(x,404,"not_found",rid);return;}
    String displayPoint=m.group(1),patient=m.group(2),subject=m.group(3),doorPoint=m.group(5),method=x.getRequestMethod();
-   boolean points=m.group(4)!=null,door=doorPoint!=null;
-   if(door?!"POST".equals(method):!"GET".equals(method)){refuse(x,405,"method_not_allowed",rid);return;}
+   boolean points=m.group(4)!=null,door=doorPoint!=null,settings=m.group(6)!=null;
+   boolean write=door||(settings&&"POST".equals(method));
+   if(settings?!("GET".equals(method)||"POST".equals(method)):door?!"POST".equals(method):!"GET".equals(method)){refuse(x,405,"method_not_allowed",rid);return;}
    if(uri.getRawQuery()!=null){refuse(x,400,"invalid_request",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Clinical-Evidence","X-Forwarded-User"))
     if(h.containsKey(n)){refuse(x,400,"invalid_request",rid);return;}
-   if(door&&!"application/json".equals(String.valueOf(h.getFirst("Content-Type")).trim().toLowerCase(Locale.ROOT))){refuse(x,415,"unsupported_media_type",rid);return;}
+   if(write&&!"application/json".equals(String.valueOf(h.getFirst("Content-Type")).trim().toLowerCase(Locale.ROOT))){refuse(x,415,"unsupported_media_type",rid);return;}
    Instant now=clock.instant();
    var identity=bearer.admit(h,now);
    if(identity.isEmpty()){refuse(x,401,"authentication_required",rid);return;}
    TrustedAccessContext a=identity.get();
    Map<String,Object> b=Map.of();
-   if(door){
+   if(write){
     byte[] raw=x.getRequestBody().readNBytes(1025);
     if(raw.length>1024){refuse(x,413,"invalid_request",rid);return;}
     try{b=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
@@ -106,7 +120,9 @@ public final class QueueCallHttpHandler implements HttpHandler {
     if(displayPoint!=null){
      UUID target=UUID.fromString(displayPoint);
      if(!any(a,DISPLAY,ConsultationHttpHandler.MANAGE,"triage:queue")&&!db.assigned(a.actorId(),target))throw new ConsultationJdbc.Refused("permission_denied");
-     send(x,200,display(db.display(target,now)),rid);return;
+     // "Today" for the earlier numbers starts at midnight in the hospital's time zone.
+     ZoneId z=zone.apply(a);
+     send(x,200,display(db.display(target,now,LocalDate.ofInstant(now,z).atStartOfDay(z).toInstant())),rid);return;
     }
     if(patient!=null){
      UUID who=UUID.fromString(patient);
@@ -122,6 +138,15 @@ public final class QueueCallHttpHandler implements HttpHandler {
      send(x,200,map("calls",calls.stream().map(QueueCallHttpHandler::call).toList()),rid);return;
     }
     need(a,ConsultationHttpHandler.MANAGE);
+    if(settings){
+     if(!write){send(x,200,displaySettings(db.displaySettings()),rid);return;}
+     if(!b.keySet().equals(Set.of("commandId","expectedVersion","earlierCount","reasonCode")))throw new IllegalArgumentException("fields");
+     if(!(b.get("expectedVersion") instanceof Long seen)||!(b.get("earlierCount") instanceof Long n)||!(b.get("commandId") instanceof String cmd)||!(b.get("reasonCode") instanceof String reason))
+      throw new IllegalArgumentException("types");
+     if(n<0||n>QueueCalls.EARLIER_MAX)throw new IllegalArgumentException("earlierCount");
+     var out=db.changeDisplaySettings(a,UUID.fromString(cmd),seen,n.intValue(),reason,now);
+     send(x,200,map("version",out.version(),"replayed",out.replayed(),"earlierCount",n),rid);return;
+    }
     if(!door){send(x,200,map("points",db.points().stream().map(QueueCallHttpHandler::point).toList()),rid);return;}
     // door and expectedRevision are required; block and floor (V506) are optional: absent keeps the stored value, null clears it.
     if(!b.keySet().containsAll(Set.of("expectedRevision","door"))||!Set.of("expectedRevision","door","block","floor").containsAll(b.keySet()))throw new IllegalArgumentException("fields");

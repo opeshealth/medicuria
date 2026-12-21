@@ -1,0 +1,45 @@
+# OPT-IN overlay (owner rule 2026-12-20): the services read the hospital's time zone from M02 (admin setting, M02-S05) only when this file
+# is added to the compose command. The demo adds it; live does not until the owner says yes. Without it every service keeps its env zone
+# (install default Africa/Douala). Run init/round3-links.sh with MEDICURIA_TZ_FROM_M02=1 first: it creates the four m02:read clients and
+# their secrets; clinical-core and programmes-core refuse to start with these variables but without those secrets.
+services:
+  programmes-core:
+    environment:
+      # M02 facility time zone (the admin setting, m02:read) as its own service client, like portal-core's. All values or none; the secret file
+      # comes from init/round3-links.sh. Without it medicuria.programmes.facility-zone (install default) applies.
+      MEDICURIA_PROGRAMMES_SCHEDULING_BASE_URL: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_PROGRAMMES_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_PROGRAMMES_SCHEDULING_CLIENT_ID: medicuria-synthetic-programmes-scheduling
+      MEDICURIA_PROGRAMMES_SCHEDULING_CLIENT_SECRET_FILE: /run/medicuria/scheduling_client_secret
+      MEDICURIA_PROGRAMMES_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+
+  clinical-core:
+    environment:
+      # M02 facility time zone (the admin setting, m02:read) read by FacilityZone with its own issuer client. The service actor id and the
+      # secret file come from init/round3-links.sh. Without them MEDICURIA_FACILITY_TIME_ZONE (compose.yaml) applies.
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_ORIGIN: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_CLIENT_ID: medicuria-synthetic-clinical-scheduling
+      MEDICURIA_FACILITY_ZONE_SCHEDULING_CLIENT_SECRET_FILE: /run/medicuria/scheduling_client_secret
+      # Deployment fallback while M02 has no zone (install default, registers/facility-settings.d/time-zones.json).
+      MEDICURIA_FACILITY_TIME_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
+
+  operations-core:
+    environment:
+      # M02 facility time zone (the admin setting, m02:read) as its own service client, like portal-core's. All five values or none; the
+      # client secret arrives in service.env (init/round3-links.sh). Without it medicuria.ops.facility-zone (install default) applies.
+      MEDICURIA_OPERATIONS_SCHEDULING_BASE_URL: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_OPERATIONS_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_OPERATIONS_SCHEDULING_CLIENT_ID: medicuria-synthetic-operations-scheduling
+      MEDICURIA_OPERATIONS_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+
+  hr-payroll-core:
+    environment:
+      # M02 facility time zone (the admin setting, m02:read) as its own service client, like portal-core's. All five values or none; the
+      # client secret arrives in service.env (init/round3-links.sh). Without it MEDICURIA_HR_FACILITY_ZONE applies.
+      MEDICURIA_HR_SCHEDULING_BASE_URL: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_HR_SCHEDULING_TOKEN_ENDPOINT: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}/token
+      MEDICURIA_HR_SCHEDULING_CLIENT_ID: medicuria-synthetic-hr-scheduling
+      MEDICURIA_HR_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling

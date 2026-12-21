@@ -11,6 +11,7 @@ const reads:Record<string,Record<string,string>>={
  indicators:{page:"MAL-F-P01|UHC-F-P12|FIN-F-P13"},"fin/expenditure-feeds":{}
 };
 reads["identity-links/counts"]={}; // counts only: reception "Health ID link" chart
+reads["identity/health-id-links"]={patientRef:id+"(?:,"+id+"){0,99}"}; // issued OHN Health IDs for reception lists (comma list, 1..100)
 reads["mal/outcomes"]={status:"PROPOSED|REVIEWED|REJECTED|SUPERSEDED"}; // drawn outcome registers (programmes part B)
 reads["mal/overview/breakdown"]={months:"[1-9]|1[0-9]|2[0-4]"};reads["sur/weekly"]={};reads["uhc/preauthorisations"]={}; // programmes part B
 const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop|resume)",

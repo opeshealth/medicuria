@@ -86,7 +86,10 @@ public class PrivacyStore {
   return Map.of("id",id.toString(),"status",String.valueOf(row.get("status")),
    "version",((Number)row.get("version")).longValue());
  }
- private void event(Actor actor,UUID key,String type,UUID id,String action,long version){
+ /** The JDBC handle, for sibling M32 components (ConsentFollowups) that run inside {@link #command}/{@link #scoped}. */
+ JdbcTemplate jdbc(){return jdbc;}
+ /** Audit record and outbox row for one state change, written in the caller's transaction. */
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version){
   UUID eventId=UUID.randomUUID();
   String payload=encode(Map.of("aggregateId",id.toString(),"action",action,"version",version));
   String digest=sha(type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
@@ -144,6 +147,9 @@ public class PrivacyStore {
      request.operation(),java.sql.Timestamp.from(request.effectiveAt()),
      java.sql.Timestamp.from(request.expiresAt()),actor.id(),request.evidenceRef(),request.interpreterRef(),request.withdrawalRef());
    event(actor,key,"directive",id,"CREATE",1);
+   // Consent is now being recorded for this patient: close any open "consent pending" follow-up
+   // (raised at Reception when consent was "Not possible now") in this same transaction.
+   ConsentFollowups.closeOnConsentRecorded(this,actor,key,request.subjectRef(),id);
    return new Reply(201,result("directives",actor,id));
   });
  }
@@ -472,6 +478,25 @@ public class PrivacyStore {
    :jdbc.queryForList("SELECT * FROM medicuria_privacy."+table+" WHERE cell_id=? AND facility_id=? "+
      "AND status=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
      actor.cell(),actor.facility(),status,limit,offset));
+ }
+ /** Directive listing narrowed to one patient (subjectRef), so callers such as Reception never
+  * fetch other patients' directives and filter them in the browser. The subject filter is applied
+  * in SQL, inside the same cell/facility scope (and row-level security via scoped()), and uses
+  * the existing index m32_directive_subject (cell_id,facility_id,subject_ref,status,...).
+  * A null subject falls back to the plain scoped listing. */
+ public List<Map<String,Object>> directivesForSubject(Actor actor,UUID subject,int limit,int offset,String status){
+  if(subject==null)return listing(actor,"directives",limit,offset,status);
+  actor.require("m32:read");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
+  if(status!=null)code(status);
+  return scoped(actor,()->status==null
+   ?jdbc.queryForList("SELECT * FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? "+
+     "AND subject_ref=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     actor.cell(),actor.facility(),subject,limit,offset)
+   :jdbc.queryForList("SELECT * FROM medicuria_privacy.directives WHERE cell_id=? AND facility_id=? "+
+     "AND subject_ref=? AND status=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     actor.cell(),actor.facility(),subject,status,limit,offset));
  }
  /** Subject-facing accounting of disclosures. Redacted by construction: no actor identifiers,
   * directive linkage, free-text reasons or clinical content leave this method. The read itself is
