@@ -139,18 +139,23 @@ public class ReferralRegisterStore{
   return r.isEmpty()?numberSeed:((Number)r.getFirst().get("int_value")).intValue();
  }
  public record SettingDecision(Boolean approve,String note){}
+ /** "Print letter on each row" of the doctor's referral lists (V563). The drawing prints the letter from the open referral, so the default is off. */
+ static final String LETTER_KEY="referral_letter_on_each_row";
+ @Value("${medicuria.referrals.letter-on-each-row:false}") boolean letterSeed=false;
  /** The value in force: the newest approved change, else the deployment seed. Call inside the scoped transaction that uses it. */
- private boolean singlePersonNow(Actor a){
-  var r=jdbc.queryForList("SELECT value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key='register_single_person_allowed' AND status='APPROVED' "+
-   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility());
-  return r.isEmpty()?singlePersonAllowed:Boolean.TRUE.equals(r.getFirst().get("value"));
+ private boolean singlePersonNow(Actor a){return yesNoNow(a,"register_single_person_allowed",singlePersonAllowed);}
+ /** A yes/no setting in force: the newest approved change, else the seed given. */
+ private boolean yesNoNow(Actor a,String settingKey,boolean seed){
+  var r=jdbc.queryForList("SELECT value FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? AND setting_key=? AND status='APPROVED' "+
+   "ORDER BY decided_at DESC LIMIT 1",a.cell(),a.facility(),settingKey);
+  return r.isEmpty()?seed:Boolean.TRUE.equals(r.getFirst().get("value"));
  }
  public Map<String,Object> settings(Actor a){
   a.require("m16:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX)));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
+   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),Map.of("key",LETTER_KEY,"value",yesNoNow(a,LETTER_KEY,letterSeed))));m.put("canEdit",a.permissions().contains("m16:evidence_configure"));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
     "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
@@ -158,7 +163,7 @@ public class ReferralRegisterStore{
  }
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
   boolean num=p!=null&&NUMBER_KEY.equals(p.key());
-  if(p==null||(p.key()!=null&&!num&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(p==null||(p.key()!=null&&!num&&!LETTER_KEY.equals(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
   if(num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
@@ -166,7 +171,7 @@ public class ReferralRegisterStore{
    a.require("m16:evidence_configure");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),num?NUMBER_KEY:"register_single_person_allowed",num?null:p.value(),num?p.number():null,why,a.id(),key);
+    id,a.cell(),a.facility(),num?NUMBER_KEY:LETTER_KEY.equals(p.key())?LETTER_KEY:"register_single_person_allowed",num?null:p.value(),num?p.number():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });

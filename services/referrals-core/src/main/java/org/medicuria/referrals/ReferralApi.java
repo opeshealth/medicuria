@@ -86,6 +86,16 @@ public class ReferralApi{
  public ResponseEntity<List<Map<String,Object>>> escalations(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.escalations(a(jwt),id));
  }
+ /** V563: what the two hospitals told each other about this referral (receipt, question, answer, reminder). */
+ @PostMapping("/{id}/notices")
+ public ResponseEntity<Object> notice(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody NoticeRequest req){
+  return reply(store.notice(a(jwt),key(key),id,req));
+ }
+ @GetMapping("/{id}/notices")
+ public ResponseEntity<List<Map<String,Object>>> notices(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.notices(a(jwt),id));
+ }
  @PostMapping("/escalations/{escalationId}/acknowledge")
  public ResponseEntity<Object> acknowledge(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID escalationId,
    @RequestHeader(value="Idempotency-Key",required=false)String key){

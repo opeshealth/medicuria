@@ -52,6 +52,8 @@ public final class PatientMergeReversal {
   new Source("ward_transfer_details","encounter_id::text||':'||revision","recorded_at"),
   // The ward asked and the reason of an admission request (V1163).
   new Source("admission_request_details","encounter_id::text||':'||revision","recorded_at"),
+  // A doctor's ward round note saved on a stay (V1176).
+  new Source("ward_doctor_rounds","round_id::text","recorded_at"),
   // What a nurse reported to the doctor about the patient (V1165).
   new Source("nurse_doctor_reports","report_id::text","reported_at"),
   // A fluid intake or output measured on the ward.

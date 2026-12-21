@@ -17,9 +17,9 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   try(Connection c=source.getConnection()){
    if(!c.getAutoCommit())throw new SQLException("connection must not have an active unmanaged transaction");
    c.setAutoCommit(false);c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+   // Both limits go to the database in one trip: a facility list opens one transaction per patient, so every trip counts.
    try(var timeout=c.createStatement()){
-    timeout.execute("SET LOCAL lock_timeout = '3000ms'");
-    timeout.execute("SET LOCAL statement_timeout = '10000ms'");
+    timeout.execute("SET LOCAL lock_timeout = '3000ms'; SET LOCAL statement_timeout = '10000ms'");
    }
    requireRestricted(c);
    try{JdbcUnit unit=new JdbcUnit(c);T result=work.apply(c,unit);c.commit();unit.committed();return result;}
@@ -29,7 +29,9 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  }
  /** Fail closed unless this connection is a restricted, non-owner, non-BYPASSRLS role and FORCE RLS is active on all four secure tables. */
  private static void requireRestricted(Connection c)throws SQLException{
-  String sql="SELECT (r.rolsuper OR r.rolbypassrls), (SELECT count(*) FROM pg_class k WHERE k.relname IN ('medicuria_triage_secure_cases_quarantine','medicuria_triage_secure_events_quarantine','medicuria_triage_secure_outbox_quarantine','medicuria_triage_secure_receipts_quarantine') AND k.relrowsecurity AND k.relforcerowsecurity), (SELECT count(*) FROM pg_class k WHERE k.relname LIKE 'medicuria_triage_secure_%_quarantine' AND k.relowner=r.oid) FROM pg_roles r WHERE r.rolname=current_user";
+  // The underscores of the name pattern are escaped: unescaped, "_" matches any character and the database read the whole catalogue
+  // for every patient of a list; escaped, it uses the catalogue's name index. The tables checked are the same.
+  String sql="SELECT (r.rolsuper OR r.rolbypassrls), (SELECT count(*) FROM pg_class k WHERE k.relname IN ('medicuria_triage_secure_cases_quarantine','medicuria_triage_secure_events_quarantine','medicuria_triage_secure_outbox_quarantine','medicuria_triage_secure_receipts_quarantine') AND k.relrowsecurity AND k.relforcerowsecurity), (SELECT count(*) FROM pg_class k WHERE k.relname LIKE 'medicuria\\_triage\\_secure\\_%\\_quarantine' AND k.relowner=r.oid) FROM pg_roles r WHERE r.rolname=current_user";
   try(var ps=c.prepareStatement(sql);var rs=ps.executeQuery()){
    if(!rs.next()||rs.getBoolean(1)||rs.getInt(2)!=4||rs.getInt(3)!=0||rs.next())throw new SecurityException("triage database role is not restricted");
   }
@@ -57,8 +59,9 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
  }
  /**
-  * The same per-patient lookup for many patients over ONE connection: each patient is still read under its own
-  * transaction-local patient scope (the RLS policy is unchanged), only the connection setup is shared.
+  * The same per-patient lookup for many patients over ONE connection and one read-only transaction: each patient is still read under its own
+  * transaction-local patient scope (the RLS policy is unchanged). The scope and the read of a patient are sent together, so a patient costs one
+  * trip to the database where it used to cost three (scope, read, rollback); the scope is replaced before each read and ends with the transaction.
   * Returns only patients that have at least one case, in the iteration order of {@code patients}.
   */
  public LinkedHashMap<UUID,List<UUID>> caseIdsByPatient(UUID tenant,UUID facility,Collection<UUID> patients,int limit){return caseIdsByPatient(tenant,facility,patients,limit,false);}
@@ -74,20 +77,22 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   }
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);
-   try(var b=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)");
-       var s=c.prepareStatement("SELECT case_id FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=?"+(onlyOpen?" AND open_work":"")+" ORDER BY updated_at DESC,case_id LIMIT ?")){
-    b.setQueryTimeout(5);s.setQueryTimeout(5);
+   // Two statements in one: the first sets the patient scope, the second reads under it. The database runs them in this order.
+   try(var s=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true); "
+      +"SELECT case_id FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=?"+(onlyOpen?" AND open_work":"")+" ORDER BY updated_at DESC,case_id LIMIT ?")){
+    s.setQueryTimeout(5);
     for(UUID patient:patients){
-     try{
-      b.setString(1,tenant.toString());b.setString(2,facility.toString());b.setString(3,patient.toString());
-      try(var r=b.executeQuery()){if(!r.next())throw new SecurityException("triage scope unavailable");}
-      List<UUID> out=new ArrayList<>();
-      s.setObject(1,tenant);s.setObject(2,facility);s.setObject(3,patient);s.setInt(4,limit);
-      try(var r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
-      if(!out.isEmpty())found.put(patient,out);
-     }finally{c.rollback();}
+     s.setString(1,tenant.toString());s.setString(2,facility.toString());s.setString(3,patient.toString());
+     s.setObject(4,tenant);s.setObject(5,facility);s.setObject(6,patient);s.setInt(7,limit);
+     if(!s.execute())throw new SecurityException("triage scope unavailable");
+     // The scope the database reports must be this patient's before any row is taken.
+     try(var r=s.getResultSet()){if(!r.next()||!patient.toString().equals(r.getString(3)))throw new SecurityException("triage scope unavailable");}
+     if(!s.getMoreResults())throw new SecurityException("triage scope unavailable");
+     List<UUID> out=new ArrayList<>();
+     try(var r=s.getResultSet()){while(r.next())out.add(r.getObject(1,UUID.class));}
+     if(!out.isEmpty())found.put(patient,out);
     }
-   }
+   }finally{c.rollback();}
    return found;
   }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
  }

@@ -1,0 +1,124 @@
+[
+ {
+  "key": "m03.doctorHome.showAllWorkflows",
+  "module": "M03",
+  "labelEn": "Show the \"All workflows\" link on the doctor's My work",
+  "labelFr": "Afficher le lien « Tous les parcours » sur Mon travail du médecin",
+  "type": "boolean",
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1171)",
+  "basis": "The approved drawing 2-doctor.html has no such link at the foot of My work, so it is off by default. The page itself stays reachable. Each change is an append-only version with author, time and reason, plus a consultation_audit record.",
+  "helpEn": "The form sets both doctor's home settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les deux paramètres de la page du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "showAllWorkflows",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m03.doctorHome.orderLookback",
+  "module": "M03",
+  "labelEn": "Days a doctor's tests and scans are followed on \"Awaiting investigations\"",
+  "labelFr": "Nombre de jours de suivi des examens sur « Examens en cours »",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-queue/home-settings",
+  "writeApi": "POST /api/v1/triage/consultation-queue/home-settings",
+  "screenId": "M29-S01",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_home_settings (V1171)",
+  "basis": "The drawing lists every patient whose test or scan has no result yet and names no limit. 30 days covers most tests, histology included; a hospital that sends out slower cultures can raise it. An order nobody closed then leaves the list. Tests the laboratory itself still expects stay listed whatever their age. From 1 to 90 days.",
+  "helpEn": "The form sets both doctor's home settings together, with a reason.",
+  "helpFr": "Le formulaire règle ensemble les deux paramètres de la page du médecin, avec un motif.",
+  "web": {
+   "read": "/api/clinical/triage/consultation/queue/home-settings",
+   "valuePath": "orderLookback",
+   "write": {
+    "path": "/api/clinical/triage/consultation/queue/home-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "showAllWorkflows",
+      "labelEn": "Show the \"All workflows\" link at the foot of My work",
+      "labelFr": "Afficher le lien « Tous les parcours » en bas de Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "orderLookback",
+      "labelEn": "Days a doctor's tests and scans are followed (1 to 90)",
+      "labelFr": "Nombre de jours de suivi des examens demandés (1 à 90)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

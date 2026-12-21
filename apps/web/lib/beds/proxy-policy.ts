@@ -43,9 +43,14 @@ export function policy(method:"GET"|"POST",route:string){
  if(method==="POST"&&/^ward-observation-settings\/[1-9][0-9]{0,8}\/decision$/.test(route))return true;
  // Doctor order search (clinical-core OrderSearchHttpHandler): read only; the service keeps it to the caller's own patients and facility.
  if(route==="order-search")return method==="GET";
+ // V1172/V1173 doctor desk: the doctor's own reviewed results, and the hospital's settings of the Orders and Results pages (change: clinical:workflow_rules on the server).
+ if(route==="result-reviews"||route==="doctor-desk-settings")return true;
  // V1163 admission requests: the list "Waiting for a bed" (encounter.worklist or bed:read), and the ward asked with the reason (encounter.write).
  if(route==="admission-requests")return method==="GET";
  if(new RegExp("^admission-request/"+U+"$","i").test(route))return method==="POST";
+ // V1176 doctor's round of the day: when a doctor last saw each of the caller's stays (encounter.worklist); a ward round note was saved (encounter.write and medication:prescribe on the server).
+ if(route==="doctor-rounds")return method==="GET";
+ if(new RegExp("^doctor-round/"+U+"$","i").test(route))return method==="POST";
  // V1164 bodies sent to the mortuary: read only (death:mortuary_read on the server), no cause of death.
  if(route==="death-confirmations/sent-to-mortuary")return method==="GET";
  // Deaths register (V518 GET, drawn 10-emergency "Deaths register"): read only; clinical-core lists only patients in the reader's care scope.
@@ -66,10 +71,14 @@ export function upstreamRoute(route:string){
  {const d=route.match(new RegExp("^stay-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/stay-details";}
  {const d=route.match(new RegExp("^transfer-details/("+U+")$","i"));if(d)return base+"/adt/encounters/"+d[1].toLowerCase()+"/transfer-details";}
  if(route==="order-search")return base+"/orders/search";
+ if(route==="result-reviews")return base+"/orders/result-reviews";
+ if(route==="doctor-desk-settings")return base+"/orders/desk-settings";
  if(route==="ward")return base+"/wards";
  if(route==="death-confirmations")return base+"/death-confirmations";
  if(route==="death-confirmations/sent-to-mortuary")return base+"/death-confirmations/sent-to-mortuary";
  if(route==="admission-requests")return base+"/adt/admission-requests";
+ if(route==="doctor-rounds")return base+"/adt/doctor-rounds";
+ {const r=route.match(new RegExp("^doctor-round/("+U+")$","i"));if(r)return base+"/adt/encounters/"+r[1].toLowerCase()+"/doctor-round";}
  {const q=route.match(new RegExp("^admission-request/("+U+")$","i"));if(q)return base+"/adt/encounters/"+q[1].toLowerCase()+"/admission-request";}
  if(route===GET_MY_ASSIGNMENTS)return base+"/nurse-assignments/mine";
  if(NURSE_ASSIGNMENTS.test(route))return base+"/wards/"+route.split("/")[1].toLowerCase()+"/nurse-assignments";

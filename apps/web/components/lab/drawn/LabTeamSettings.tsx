@@ -12,6 +12,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {CalendarPlus,Check,Plus,Send} from "lucide-react";
+import {SidePanel} from "./SidePanel";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {plainCode,asCode} from "../lab-text";
@@ -19,14 +20,14 @@ import {serverMessage} from "../../../lib/clinical/server-message";
 import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
 import {labSettingBody} from "../../../lib/lab/settings";
 import {nursingCall} from "../../../lib/nursing/client";
-import {commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
+import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,EmptyLine,fromLocal} from "../lab-drawn-bits";
-import {pages as css} from "../lab-classes";
+import {pages as css,f} from "../lab-classes";
 
 const weekMonday=(iso:string):string=>{
  const d=new Date(iso+"T12:00:00Z");if(Number.isNaN(d.getTime()))return iso;
@@ -41,6 +42,54 @@ const dayOf=(iso:string)=>s(iso).slice(0,10);
 const LEAVE="#LEAVE";
 /** Task states still waiting for their outcome (nursing task service). */
 const OPEN_TASK=new Set(["PLANNED","ASSIGNED"]);
+
+/** The laboratory's own tasks (GET/POST tasks, V1178): the whole department for the laboratory view, otherwise the reader's own. */
+const TASK_KINDS:[string,string,string][]=[["BENCH","Bench work","Travail de paillasse"],["SAMPLES","Samples and tests","Échantillons et analyses"],["QUALITY_CONTROL","Quality control","Contrôle qualité"],["EQUIPMENT","Equipment","Équipement"],["STOCK","Stock","Stock"],["OTHER","Other","Autre"]];
+const TASK_STATE:Record<string,[string,string]>={NOT_ASSIGNED:["Not assigned","Non attribuée"],ASSIGNED:["Assigned","Attribuée"],IN_PROGRESS:["In progress","En cours"],DONE:["Done","Terminée"],CANCELLED:["Cancelled","Annulée"]};
+function LabTasks({t}:{t:LabPageText}){
+ const {lang,get,post,busy,t:lt}=useLab();const fr=lang==="fr",i=fr?1:0;
+ const directory=useStaffDirectory();
+ const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false),[form,setForm]=useState<{task:Row|null}|null>(null),[err,setErr]=useState("");
+ const blank={what:"",kind:"BENCH",prio:"ROUTINE",due:"",who:"",note:""};
+ const [v,setV]=useState(blank);
+ const load=useCallback(async()=>{const r=await get<Row>("tasks",true);if(r){setData(r);setFailed(false);}else setFailed(true);},[get]);
+ useEffect(()=>{void load();},[load]);
+ const list=rows(data?.tasks),task=form?.task??null;
+ const nameOf=(r:Row)=>directory.find(s(r.assigneeId))?.displayName||s(r.assigneeName)||"—";
+ const save=async()=>{
+  const due=v.due?fromLocal(v.due):"";
+  if(!task&&!v.what.trim()){setErr(lt.checkFields);return;}
+  const who=v.who?{assigneeId:v.who.toLowerCase()}:{},at=due?{dueAt:due}:{};
+  const ok=task?await post("tasks/"+s(task.taskId)+"/assign",{expectedVersion:Number(task.version),...who,...at})
+   :await post("tasks",{what:v.what.trim(),taskKind:v.kind,priority:v.prio,...who,...at,...(v.note.trim()?{note:v.note.trim()}:{})});
+  if(ok){setForm(null);void load();}else setErr(lt.notSaved);
+ };
+ const step=async(r:Row,progress:string)=>{if(await post("tasks/"+s(r.taskId)+"/progress",{progress,expectedVersion:Number(r.version)}))void load();};
+ const open=(r:Row|null)=>{setV({...blank,who:s(r?.assigneeId)});setErr("");setForm({task:r});};
+ return <section aria-label={fr?"Tâches du laboratoire":"Laboratory tasks"}>
+  <div className={css.bar}><h3 className={css.secTitle}>{fr?"Tâches du laboratoire":"Laboratory tasks"}</h3><span className={css.spacer}/>
+   {data?.canAssign===true&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>open(null)}><Plus aria-hidden="true"/>{t.assignTask}</button>}</div>
+  {!data?<EmptyLine>{failed?lt.listFailedTitle:lt.loading}</EmptyLine>:!list.length?<EmptyLine>{fr?"Aucune tâche du laboratoire.":"No laboratory task."}</EmptyLine>
+   :list.map(r=>{const closed=r.status==="DONE"||r.status==="CANCELLED";return <DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 200px" children={[
+    <b key="n">{s(r.what)}<small>{[TASK_KINDS.find(x=>x[0]===r.taskKind)?.[i+1],plainCode(s(r.priority),lang),s(r.note)].filter(Boolean).join(" · ")}</small></b>,
+    s(r.assigneeId)?<span key="w">{nameOf(r)}</span>:<span key="w" className={css.red}>{t.teamNobody}</span>,
+    <span key="d">{r.dueAt?t.teamTaskDue+" "+when(r.dueAt):"—"}</span>,
+    <span key="s" className={css.pill+" "+(r.overdue===true||r.status==="NOT_ASSIGNED"?css.bad:r.status==="DONE"?css.ok:css.info)}>{TASK_STATE[s(r.status)]?.[i]??plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
+    <span key="a" className={css.bar} style={{margin:0}}>{!closed&&r.mine===true&&(r.status==="ASSIGNED"?<button type="button" className={css.chip} disabled={busy} onClick={()=>void step(r,"STARTED")}>{fr?"Commencer":"Start"}</button>:<button type="button" className={css.chip} disabled={busy} onClick={()=>void step(r,"DONE")}><Check aria-hidden="true"/>{TASK_STATE.DONE![i]}</button>)}
+     {!closed&&data.canAssign===true&&<button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>open(r)}>{s(r.assigneeId)?t.teamChange:t.teamAssign}</button>}</span>]}/>;})}
+  <SidePanel open={!!form} onClose={()=>setForm(null)} title={task?s(task.assigneeId)?t.teamChange:t.teamAssign:t.assignTask} closeLabel={t.close}>{form&&<>
+   {task?<div className={css.m}><b>{s(task.what)}</b></div>:<>
+    <label htmlFor="lt-what">{t.teamWhat}</label><input id="lt-what" className={css.input} maxLength={200} value={v.what} onChange={e=>setV({...v,what:e.target.value})}/>
+    <label htmlFor="lt-kind">{t.teamCategory}</label><select id="lt-kind" className={css.input} value={v.kind} onChange={e=>setV({...v,kind:e.target.value})}>{TASK_KINDS.map(x=><option key={x[0]} value={x[0]}>{x[i+1]}</option>)}</select>
+    <label htmlFor="lt-prio">{lt.priority}</label><select id="lt-prio" className={css.input} value={v.prio} onChange={e=>setV({...v,prio:e.target.value})}>{["ROUTINE","URGENT","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?p:plainCode(p,lang)}</option>)}</select></>}
+   <label htmlFor="lt-who">{t.teamTechnician}</label><select id="lt-who" className={css.input} value={v.who} onChange={e=>setV({...v,who:e.target.value})}><option value="">{t.teamNobody}</option>{directory.entries.filter(e=>e.userRef).map(e=><option key={e.id} value={e.userRef!}>{e.displayName}{e.role?" - "+e.role:""}</option>)}</select>
+   <label htmlFor="lt-due">{t.teamTaskDue}</label><input id="lt-due" type="datetime-local" className={css.input} value={v.due} onChange={e=>setV({...v,due:e.target.value})}/>
+   {!task&&<><label htmlFor="lt-note">{t.teamNote}</label><input id="lt-note" className={css.input} maxLength={300} value={v.note} onChange={e=>setV({...v,note:e.target.value})}/></>}
+   {err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.teamAssignSave}</button><button type="button" className={css.chip} onClick={()=>setForm(null)}>{t.cancel}</button></div></>}
+  </SidePanel>
+ </section>;
+}
 
 // ---------------- Team and tasks ----------------
 export function Team({t}:{t:LabPageText}){
@@ -136,6 +185,28 @@ export function Team({t}:{t:LabPageText}){
   return account?known.filter(x=>s(x.assignedTo).toLowerCase()===account&&OPEN_TASK.has(s(x.status))).length:0;
  };
  const personName=(ref:unknown)=>directory.find(s(ref))?.displayName||"—";
+ // Drawn "Assign" / "Change" on a task: give it to another person. The nursing service checks the right to assign and the version last read.
+ const [changing,setChanging]=useState<Row|null>(null),[newPerson,setNewPerson]=useState(""),[changeErr,setChangeErr]=useState(""),[changeBusy,setChangeBusy]=useState(false);
+ const submitChange=async()=>{
+  if(!changing||changeBusy)return;
+  if(!canReassign(changing,newPerson)){setChangeErr(lt.checkFields);return;}
+  const intent={task:s(changing.taskId),version:changing.version,to:newPerson};
+  setChangeBusy(true);setChangeErr("");
+  const r=await nursingCall("POST","tasks/"+s(changing.taskId).toLowerCase()+"/assign",{commandId:cmds.id("lab-reassign",intent),expectedVersion:Number(changing.version),assigneeId:newPerson.toLowerCase()});
+  setChangeBusy(false);
+  if(!r.ok){setChangeErr(lt.notSaved+" "+serverMessage(r.error,lang));if(r.error==="version_conflict")void loadTasks();return;}
+  cmds.done("lab-reassign",intent);setChanging(null);setSaved(true);void loadTasks();
+ };
+ /** One drawn task line: what, who (red while nobody has it), until when, state, and Assign or Change while the task is open. */
+ const taskRow=(r:Row)=>{
+  const open=OPEN_TASK.has(s(r.status)),who=s(r.assignedTo);
+  return <DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 110px" children={[
+   <b key="n">{[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—"}<small>{[r.patientId?patientName(r.patientId):t.teamWard,plainCode(s(r.priority),lang)].filter(Boolean).join(" · ")}</small></b>,
+   who?<span key="w">{personName(who)}</span>:<span key="w" className={css.red}>{t.teamNobody}</span>,
+   <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
+   <span key="s" className={css.pill+" "+(r.overdue===true||r.status==="NOT_DONE"||(open&&!who)?css.bad:open?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
+   open&&givenState==="ready"?<button key="a" type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setChanging(r);setNewPerson("");setChangeErr("");setSaved(false);}}>{who?t.teamChange:t.teamAssign}</button>:<span key="a"/>]}/>;
+ };
  const submitShift=async()=>{
   if(!draft){setShiftErr(t.teamNoDraft);return;}
   setShiftErr("");setShiftSaved(false);
@@ -161,10 +232,24 @@ export function Team({t}:{t:LabPageText}){
   }
   return [...seen.values()];
  },[published,today]);
+ /** Drawn counts: tasks still open, and the people on this week's roster. Nothing is shown while a list has not been read. */
+ const tabCount={tasks:tasks||given?` (${known.filter(x=>OPEN_TASK.has(s(x.status))).length})`:"",timetable:"",technicians:published?` (${technicians.length})`:""};
 
  return <div className={css.page}>
   <div className={css.bar} role="group" aria-label={t.title.team}>{(Object.keys(t.teamTabs) as (keyof typeof t.teamTabs)[]).map(k=>
-   <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.teamTabs[k]}</button>)}</div>
+   <button key={k} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t.teamTabs[k]}{tabCount[k]}</button>)}</div>
+  <SidePanel open={!!changing} onClose={()=>setChanging(null)} title={changing&&s(changing.assignedTo)?t.teamChange:t.teamAssign} closeLabel={t.close}>{changing&&<>
+   <div className={css.m}><b>{[s(changing.categoryDisplay),s(changing.description)].filter(Boolean).join(" — ")||"—"}</b><small>{t.teamTaskDue} {when(changing.dueAt)}{s(changing.assignedTo)?" · "+personName(changing.assignedTo):""}</small></div>
+   <label htmlFor="tm-new">{t.teamTechnician}</label>
+   <select id="tm-new" className={css.input} value={newPerson} onChange={e=>setNewPerson(e.target.value)}>
+    <option value="">{directory.phase==="loading"?lt.loading:directory.phase==="failed"?lt.listFailedTitle:lang==="fr"?"Choisir…":"Choose…"}</option>
+    {directory.entries.filter(e=>e.userRef&&e.userRef.toLowerCase()!==s(changing.assignedTo).toLowerCase()).map(e=><option key={e.id} value={e.userRef!}>{e.displayName}{e.role?" - "+e.role:""}</option>)}</select>
+   {changeErr&&<p className={css.err} role="alert">{changeErr}</p>}
+   <div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={changeBusy||!isId(newPerson)} onClick={()=>void submitChange()}><Check aria-hidden="true"/>{t.teamAssignSave}</button>
+    <button type="button" className={css.chip} onClick={()=>setChanging(null)}>{t.cancel}</button></div></>}
+  </SidePanel>
+  {tab==="tasks"&&<LabTasks t={t}/>}
+  {/* The ward (nursing) tasks that were here before stay under the laboratory's own. */}
   {tab==="tasks"&&<>
    <div className={css.bar}><span className={css.spacer}/>
     <button type="button" className={css.chip+" "+css.chipPrimary} aria-pressed={assigning} onClick={()=>{setAssigning(a=>!a);setAssignErr("");setSaved(false);}}><Plus aria-hidden="true"/>{t.assignTask}</button></div>
@@ -196,22 +281,12 @@ export function Team({t}:{t:LabPageText}){
      <button type="button" className={css.chip} onClick={()=>setAssigning(false)}>{t.cancel}</button></div>
    </div>}
    {!tasks?<EmptyLine>{tasksFailed?lt.listFailedTitle:lt.loading}</EmptyLine>
-    :tasks.length?tasks.map(r=><DrawnRow key={s(r.taskId)} c="1fr 220px 90px 140px 110px" children={[
-      <b key="n">{[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—"}{r.patientId?<small>{patientName(r.patientId)}</small>:<small>{t.teamWard}</small>}</b>,
-      <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
-      <span key="p">{plainCode(s(r.priority),lang)||"—"}</span>,
-      <span key="s" className={css.pill+" "+(r.overdue===true?css.bad:r.status==="ASSIGNED"?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
-      <span key="st" className={css.muted}>{s(r.assignedTo)?personName(r.assignedTo):""}</span>]}/>)
+    :tasks.length?tasks.map(taskRow)
     :<EmptyLine>{t.teamMyTasksEmpty}</EmptyLine>}
    {givenState!=="denied"&&<section aria-label={lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}>
     <h3 className={css.secTitle}>{lang==="fr"?"Tâches que vous avez attribuées":"Tasks you assigned"}</h3>
     {!given?<EmptyLine>{givenState==="failed"?(lang==="fr"?"Les tâches que vous avez attribuées n’ont pas pu être lues. Cela ne veut pas dire qu’il n’y en a pas.":"The tasks you assigned could not be read. This does not mean there are none."):lt.loading}</EmptyLine>
-     :given.length?given.map(r=><DrawnRow key={s(r.taskId)} c="1fr 220px 150px 140px 90px" children={[
-       <b key="n">{[s(r.categoryDisplay),s(r.description)].filter(Boolean).join(" — ")||"—"}{r.patientId?<small>{patientName(r.patientId)}</small>:<small>{t.teamWard}</small>}</b>,
-       <span key="w">{personName(r.assignedTo)}</span>,
-       <span key="d">{t.teamTaskDue} {when(r.dueAt)}</span>,
-       <span key="s" className={css.pill+" "+(r.overdue===true||r.status==="NOT_DONE"?css.bad:OPEN_TASK.has(s(r.status))?css.info:css.ok)}>{plainCode(s(r.status),lang)}{r.overdue===true?" · "+lt.overdue:""}</span>,
-       <span key="p">{plainCode(s(r.priority),lang)||"—"}</span>]}/>)
+     :given.length?given.map(taskRow)
      :<EmptyLine>{lang==="fr"?"Vous n’avez attribué aucune tâche.":"You have not assigned any task."}</EmptyLine>}
    </section>}
   </>}
@@ -266,7 +341,33 @@ export function Team({t}:{t:LabPageText}){
  </div>;
 }
 
+/** Drawn row "Who may validate and release results" (lab.resultReleaseRoles, V1178). The service and the database enforce it. */
+function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;onSaved:()=>void;now:LabSettingsNow}){
+ const {lang,post,busy,t:lt}=useLab();const fr=lang==="fr";
+ const inForce=s((now as unknown as Row).resultReleaseRoles);
+ const [open,setOpen]=useState(false),[role,setRole]=useState(inForce),[reason,setReason]=useState(""),[err,setErr]=useState("");
+ const word=(r:string)=>r==="SUPERVISOR_ONLY"?(fr?"Responsable seulement":"Supervisor only"):fr?"Responsable et techniciens":"Supervisor and technicians";
+ const save=async()=>{
+  const code=asCode(reason);
+  if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
+  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,resultReleaseRoles:role,reasonCode:code,version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(lt.notSaved);
+ };
+ if(!inForce)return null;
+ return <div><DrawnRow c="1fr 150px 90px" children={[<><b>{fr?"Qui peut valider et publier les résultats":"Who may validate and release results"}</b><small>{fr?"Personne ne valide un résultat qu’il a saisi":"A person never validates a result they entered"}</small></>,
+   <span key="v" className={css.pill+" "+css.ok}>{word(inForce)}</span>,<button key="c" type="button" className={css.chip} disabled={busy} aria-expanded={open} onClick={()=>{setOpen(!open);setRole(inForce);setErr("");}}>{t.change}</button>]}/>
+  {open&&<div className={css.formBox}><div className={css.formGrid}>
+    <div><label htmlFor="set-roles">{fr?"Qui peut valider et publier":"Who may validate and release"}</label><select id="set-roles" className={css.input} value={role} onChange={e=>setRole(e.target.value)}>{["SUPERVISOR_AND_TECHNICIANS","SUPERVISOR_ONLY"].map(r=><option key={r} value={r}>{word(r)}</option>)}</select></div>
+    <div><label htmlFor="set-roles-why">{t.setReason}</label><input id="set-roles-why" className={css.input} value={reason} autoComplete="off" onChange={e=>setReason(e.target.value)}/></div></div>
+   {err&&<p className={css.err} role="alert">{err}</p>}
+   <div className={css.bar} style={{marginTop:12}}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void save()}><Check aria-hidden="true"/>{t.setSave}</button><button type="button" className={css.chip} onClick={()=>setOpen(false)}>{t.cancel}</button></div></div>}
+ </div>;
+}
+
 // ---------------- Laboratory settings ----------------
+/** Where the letterhead, the seal and the hospital name are set (hospital profile, M29); that page and its service decide who may change them. */
+const LETTERHEAD_ROUTE="/workforce/facility/facility-hierarchy";
+/** A length of time as drawn: "30 min", "1 h", "1 h 30". */
+const span=(n:number)=>n<60?n+" min":Math.floor(n/60)+" h"+(n%60?" "+String(n%60).padStart(2,"0"):"");
 type LabSettingsNow={statTurnaroundMinutes:number;qcStopOnFail:boolean;version:number;source:string};
 export function Settings({t}:{t:LabPageText}){
  const {lang,get,post,busy,t:lt}=useLab();
@@ -311,10 +412,10 @@ export function Settings({t}:{t:LabPageText}){
   [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
   [<span key="v" title={t.alwaysOn}>{pill(t.on,css.ok)}</span>,<button key="c" type="button" className={css.chip} disabled title={t.alwaysOn}>{t.change}</button>],
   [pill(t.setOff),<button key="c" type="button" className={css.chip} disabled title={t.setOnePersonNote}>{t.change}</button>],
-  [timer?pill(Math.round(Number(timer.timerSeconds)/60)+" "+t.setMinutes,css.ok):pill(t.notSet),changeBtn("timer")],
-  [now?pill(now.statTurnaroundMinutes+" "+t.setMinutes+" "+(now.source==="default"?t.setDefault:t.setHospital),css.ok):pill("—"),changeBtn("stat")],
+  [timer?pill(span(Math.round(Number(timer.timerSeconds)/60)),css.ok):pill(t.notSet),changeBtn("timer")],
+  [now?<span key="v" title={now.source==="default"?t.setDefault:t.setHospital}>{pill(span(now.statTurnaroundMinutes),css.ok)}</span>:pill("—"),changeBtn("stat")],
   [now?pill(now.qcStopOnFail?t.on:t.setOff,now.qcStopOnFail?css.ok:""):pill("—"),changeBtn("qc")],
-  [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<button key="c" type="button" className={css.chip} disabled title={t.setProfile}>{t.change}</button>],
+  [headerSet?pill(t.setHeaderSet,css.ok):pill(t.setHeaderNotSet),<Link key="c" className={css.chip} href={LETTERHEAD_ROUTE} title={t.setProfile}>{t.change}</Link>],
  ];
  return <div className={css.page}>
   {!now&&!failed&&<EmptyLine>{lt.loading}</EmptyLine>}
@@ -359,6 +460,7 @@ export function Settings({t}:{t:LabPageText}){
      <button type="button" className={css.chip} disabled={busy} onClick={()=>setOpenRow(null)}>{t.cancel}</button></div>
    </div>}
   </div>)}
+  {now&&<ReleaseRolesRow t={t} now={now} version={now.version} onSaved={()=>void load()}/>}
   <p className={css.hint}>{t.setOnePersonNote}</p>
  </div>;
 }

@@ -1,19 +1,21 @@
 "use client";
 /**
- * Two pages of the owner's laboratory drawing (6-laboratory.html, 17 December 2026) that the laboratory service has no read for yet:
+ * Two pages of the owner's laboratory drawing (6-laboratory.html, 17 December 2026):
  * Analyser results (results sent by the machines, checked one by one before they enter the record) and Sent out tests (tests sent to outside
- * laboratories). Each keeps its drawn place, tabs, columns and buttons; no row is made up and no button pretends to work: each part carries a
- * "Not connected" panel with the reason. Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
+ * laboratories). Each keeps its drawn place, tabs, columns and buttons, and no row is made up: a list that could not be read says so.
+ * Machine messages without a known sample come from GET analyser-messages (matched or rejected by a person). Analyser results waiting for review are read from GET results/submissions (wired 19 Dec);
  * Sent out tests read and write the send-out record and the outside laboratory register (V620: GET/POST sendouts, outside-labs; 19 Dec).
  */
 import {useState,type ReactNode} from "react";
-import {Check,Eye,Filter,Link2,List,Plus,Printer,RefreshCw,X} from "lucide-react";
+import {Check,CheckCheck,Eye,FileInput,Filter,Link2,List,Plus,Printer,RefreshCw,Truck,X} from "lucide-react";
 import {DualPreview,type PreviewContent} from "../../drawn-support/DualPreview";
 import {useCurrencyCode} from "../../../lib/facility-currency";
 import {TaskLink,useLab,useLabList,usePatientLabel,s as str,when,type Row} from "../lab-kit";
 import {plainCode} from "../lab-text";
 import {DrawnTable,EmptyLine} from "../lab-drawn-bits";
 import {NotConnected} from "./NotConnected";
+import {staffName,useStaffNames} from "../../notes/use-staff-names";
+import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
 
 const WORDS={
@@ -43,7 +45,7 @@ function DrawnDialog({lang,title,fields,save,why,onClose,children,extra}:{lang:"
   {fields?.map(x=><div key={x.id} className={f.f}><label htmlFor={id+x.id}>{lang==="fr"?x.fr:x.en}</label>
    {x.kind==="select"?<select id={id+x.id} className={f.in} disabled><option value="">—</option>{x.options?.map(o=><option key={o[0]}>{lang==="fr"?o[1]:o[0]}</option>)}</select>
     :<input id={id+x.id} className={f.in} type={x.kind??"text"} disabled/>}</div>)}
-  <NotConnected lang={lang} title={title} reason={why}/>
+  {why&&<NotConnected lang={lang} title={title} reason={why}/>}
   {save&&<div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled>{save}</button>
    <button type="button" className={css.chip} onClick={onClose}>{lang==="fr"?"Annuler":"Cancel"}</button></div>}
   {extra&&<div className={f.acts}>{extra}</div>}
@@ -69,17 +71,6 @@ const SO_DLG:Record<string,Dlg>={
  review:{title:E("Review and attach to the record","Vérifier et joindre au dossier"),save:E("Attach to the record","Joindre au dossier"),fields:[{id:"ok",en:"Report matches the patient and the request",fr:"Rapport conforme au patient et à la demande",kind:"select",options:[E("Yes","Oui"),E("No","Non")]},{id:"c",en:"Comment for the doctor",fr:"Commentaire pour le médecin"}]},
  cancel:{title:E("Cancel send-out","Annuler l’envoi"),save:E("Cancel it","Annuler"),fields:[{id:"why",en:"Reason",fr:"Motif"}]},
 };
-function StepDialog({d,lang,why,onClose,onPaper}:{d:Dlg;lang:"en"|"fr";why:string;onClose:()=>void;onPaper?:(k:string)=>void}){
- const i=lang==="fr"?1:0;
- return <DrawnDialog lang={lang} title={d.title[i]} why={why} onClose={onClose} fields={d.fields} save={d.save?.[i]}
-  extra={<>{d.acts?.map(a=><button key={a[0]} type="button" className={css.chip} disabled>{a[2]}{a[i]}</button>)}
-   {onPaper&&<><button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>onPaper("form")}><Printer aria-hidden="true"/>{i?"Demande d’examen":"Request form"}</button>
-    <button type="button" className={css.chip} onClick={()=>onPaper("manifest")}><Printer aria-hidden="true"/>{i?"Bordereau d’envoi":"Dispatch list"}</button>
-    <button type="button" className={css.chip} onClick={()=>onPaper("report")}><Printer aria-hidden="true"/>{i?"Compte rendu":"Result report"}</button></>}</>}>
-  {d.table&&<DrawnTable label={d.title[i]} head={d.table.map(x=>x[i])}>{null}</DrawnTable>}
-  {d.kv&&<dl>{d.kv.map(k=><div key={k[0]}><dt>{k[i]}</dt><dd>—</dd></div>)}</dl>}
- </DrawnDialog>;
-}
 /** The three drawn papers (anList, soForm, soMan): letterhead and columns, no rows until the service serves them. */
 function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
  const fr=lang==="fr";
@@ -92,9 +83,10 @@ function paper(kind:string,lang:"en"|"fr",why:string):PreviewContent{
  const [en,frT,cols]=P[kind]!;
  return {title:fr?frT:en,warning:(fr?"Non connecté : ":"Not connected: ")+why,table:{columns:cols.map(c=>fr?c[1]:c[0]),rows:[]}};
 }
-function Steps({lang,list,open,label}:{lang:"en"|"fr";list:Record<string,Dlg>;open:(k:string)=>void;label:string}){
- const i=lang==="fr"?1:0;
- return <div className={css.bar} role="group" aria-label={label}>{Object.entries(list).map(([k,d])=><button key={k} type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>open(k)}><Eye aria-hidden="true"/>{d.title[i]}</button>)}</div>;
+/** Patient names for the printed papers of a whole list: the same registry read as the rows; empty while a record has no patient. */
+function usePaperNames(list:Row[],lang:"en"|"fr"){
+ const who=usePatientIdentities([...new Set(list.map(r=>str(r.patientId).toLowerCase()).filter(Boolean))]);
+ return (id:unknown)=>str(id)?patientLabel(who[str(id).toLowerCase()],lang):"";
 }
 
 /** One analyser result waiting for review; Review opens the drawn analyser-result dialog (Accept / Run again / Reject), which records the
@@ -104,18 +96,58 @@ function AnalyserRow({r,lang,review,onReview}:{r:Row;lang:"en"|"fr";review:strin
  const value=str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
  return <tr>
   <td>{when(r.enteredAt)}</td><td>{str(r.sourceSystem)||"—"}</td><td><b>{str(r.accessionNo)||"—"}</b></td><td>{who||"—"}</td>
-  <td>{plainCode(str(r.analyteCode),lang)}: {value||"—"}</td><td>{str(r.interpretation)&&str(r.interpretation)!=="NOT_EVALUATED"?plainCode(str(r.interpretation),lang):"—"}</td>
+  <td>{plainCode(str(r.analyteCode),lang)}: {value||"—"}</td><td>{[str(r.machineNote),str(r.interpretation)&&str(r.interpretation)!=="NOT_EVALUATED"?plainCode(str(r.interpretation),lang):""].filter(Boolean).join(" · ")||"—"}</td>
   <td>{lang==="fr"?"À vérifier":"To review"}</td>
   <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onReview(r)}><Eye aria-hidden="true"/>{review}</button></td>
  </tr>;
 }
 
+/** The connection log (GET analyser-connections): what arrived, never a claim that a machine is connected. */
+function ConnectionLog({lang,label,head}:{lang:"en"|"fr";label:string;head:string[]}){
+ const fr=lang==="fr",log=useLabList("analyser-connections","log");
+ return <><DrawnTable label={label} head={head}>{(log.rows??[]).map((r,n)=><tr key={n}><td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td>
+   <td>{r.outcome==="WAITING"?(fr?"Résultat reçu, échantillon inconnu":"Result received, sample unknown"):fr?"Résultat reçu":"Result received"}{str(r.accessionNo)?" · "+str(r.accessionNo):""}{str(r.machineNote)?" · "+str(r.machineNote):""}</td></tr>)}</DrawnTable>
+  {log.failed&&!log.rows?<p role="alert">{fr?"Le journal n’a pas pu être lu.":"The log could not be read."}</p>:log.rows&&!log.rows.length?<EmptyLine>{fr?"Aucun message reçu.":"No message received."}</EmptyLine>:null}</>;
+}
+/** Machine messages whose sample number the laboratory does not know (GET analyser-messages): matched by a person who says how they checked. */
+function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void}){
+ const fr=lang==="fr",i=fr?1:0,{post,busy,t:lt}=useLab(),list=useLabList("analyser-messages","messages");
+ const [cur,setCur]=useState<Row|null>(null),[sample,setSample]=useState(""),[how,setHow]=useState(""),[err,setErr]=useState("");
+ // A message that belongs to no sample is rejected with a reason, never deleted.
+ const [rejecting,setRejecting]=useState(false),[why,setWhy]=useState("");
+ const waiting=(list.rows??[]).filter(r=>r.status==="WAITING");
+ const save=async()=>{
+  if(!cur)return;
+  if(rejecting){
+   if(!why){setErr(fr?"Choisissez un motif.":"Choose a reason.");return;}
+   if(await post("analyser-messages/"+str(cur.messageId)+"/reject",{reasonCode:why})){setCur(null);void list.load();}else setErr(lt.notSaved);
+   return;
+  }
+  if(!sample.trim()||how.trim().length<3){setErr(fr?"Indiquez l’échantillon et comment vous avez vérifié.":"Give the sample and how you checked.");return;}
+  if(await post("analyser-messages/"+str(cur.messageId)+"/match",{accessionNo:sample.trim(),checkedHow:how.trim()})){setCur(null);void list.load();onMatched();}else setErr(lt.notSaved);
+ };
+ if(!waiting.length)return null;
+ return <><DrawnTable label={fr?"Résultats sans échantillon":"Unmatched results"} head={fr?["Reçu","Automate","Échantillon","Valeurs","Note","État",""]:["Received","Analyser","Sample","Values","Machine note","State",""]}>{waiting.map(r=><tr key={str(r.messageId)}>
+   <td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td><td><b>{str(r.accessionNo)}</b></td><td>{plainCode(str(r.analyteCode),lang)}: {[str(r.value),str(r.unit)].filter(Boolean).join(" ")}</td><td>{str(r.machineNote)||"—"}</td>
+   <td><span className={css.pill+" "+css.warn}>{fr?"Non rattaché":"Unmatched"}</span></td>
+   <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(false);setSample("");setHow("");setErr("");}}><Link2 aria-hidden="true"/>{AN_DLG.match!.title[i]}</button>
+    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(true);setWhy("");setErr("");}}><X aria-hidden="true"/>{AN_DLG.reject!.save![i]}</button></td></tr>)}</DrawnTable>
+  {cur&&rejecting&&<LiveDialog lang={lang} title={AN_DLG.reject!.title[i]} save={AN_DLG.reject!.save![i]} busy={busy} onSave={()=>void save()} onClose={()=>setCur(null)}>
+   <Fld id="an-mr" label={fr?"Motif":"Reason"}><select id="an-mr" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{AN_DLG.reject!.fields![0]!.options!.map(o=><option key={o[0]} value={o[0].toUpperCase().replace(/ /g,"_")}>{o[i]}</option>)}</select></Fld>
+   {err&&<p role="alert">{err}</p>}</LiveDialog>}
+  {cur&&!rejecting&&<LiveDialog lang={lang} title={AN_DLG.match!.title[i]} save={AN_DLG.match!.save![i]} busy={busy} onSave={()=>void save()} onClose={()=>setCur(null)}>
+   <Fld id="an-ms" label={fr?"Échantillon":"Sample"}><input id="an-ms" className={f.in} maxLength={64} autoComplete="off" value={sample} onChange={e=>setSample(e.target.value)}/></Fld>
+   <Fld id="an-mh" label={fr?"Comment vérifié":"How you checked"}><input id="an-mh" className={f.in} maxLength={300} value={how} onChange={e=>setHow(e.target.value)}/></Fld>
+   <p>{fr?"Une autre personne valide ensuite le résultat.":"Another person then validates the result."}</p>
+   {err&&<p role="alert">{err}</p>}</LiveDialog>}</>;
+}
+
 export function AnalyserResults(){
  const {lang}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];
- const [log,setLog]=useState(false),[dlg,setDlg]=useState(""),[pv,setPv]=useState<PreviewContent|null>(null);
+ const [log,setLog]=useState(false),[pv,setPv]=useState<PreviewContent|null>(null);
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
- const {post,busy}=useLab();const i=l==="fr"?1:0;
+ const {post,busy,t:lt}=useLab();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
  const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:"",crit:""}),[err,setErr]=useState("");
  const valueOf=(r:Row)=>str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
  const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:"",crit:""});};
@@ -129,14 +161,16 @@ export function AnalyserResults(){
   if(mode==="accept"&&critical&&af.crit.trim().length<2){setErr(i?"Une valeur critique exige le nom de la personne prévenue.":"A critical value needs the name of the person told.");return;}
   const body:Record<string,unknown>={...(mode==="accept"?(critical?{criticalToldTo:af.crit.trim()}:{}):{decision:"RETURNED"}),...(note?{note:note.slice(0,300)}:{})};
   if(await post("results/"+str(cur.resultId)+(mode==="accept"?"/accept":"/verifications"),body)){closeAn();void list.load();}
+  else setErr(lt.notSaved);
  };
- const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",str(r.patientId).slice(0,8),plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
+ const anPaper=():PreviewContent=>{const base=paper("an",l,"");return {...base,warning:null,table:{columns:base.table!.columns,rows:(list.rows??[]).map((r,n)=>[String(n+1),str(r.accessionNo)||"—",nameOf(r.patientId)||"—",plainCode(str(r.analyteCode),l)+": "+(valueOf(r)||"—")])}};};
  return <div className={css.page}>
   {cur&&!mode&&<LiveDialog lang={l} title={AN_DLG.review!.title[i]+" · "+(str(cur.sourceSystem)||"—")} busy={busy} onClose={closeAn}>
-   <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceRange)||"—"}</td>
-    <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>—</td></tr></DrawnTable>
+   <DrawnTable label={AN_DLG.review!.title[i]} head={AN_DLG.review!.table!.map(x=>x[i])}><tr><td>{plainCode(str(cur.analyteCode),l)}</td><td>{valueOf(cur)||"—"}</td><td>{str(cur.unit)||"—"}</td><td>{str(cur.referenceLower)||str(cur.referenceUpper)?(str(cur.referenceLower)||"…")+"–"+(str(cur.referenceUpper)||"…"):"—"}</td>
+    <td>{str(cur.interpretation)&&str(cur.interpretation)!=="NOT_EVALUATED"?plainCode(str(cur.interpretation),l):"—"}</td><td>{str(cur.previousValueNumeric)||str(cur.previousValueText)?[str(cur.previousValueNumeric)||str(cur.previousValueText),str(cur.previousUnit)].filter(Boolean).join(" "):"—"}</td></tr></DrawnTable>
    <div className={f.acts}>
-    <TaskLink screen="M11-S07" context={{order:str(cur.orderId)}} icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>
+    {/* Drawn: only a result without a sample offers this. The service matches by sample number before a result is listed here. */}
+    {!str(cur.accessionNo)&&<TaskLink screen="M11-S07" icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>}
     <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>setMode("accept")}><Check aria-hidden="true"/>{AN_DLG.review!.acts![1]![i]}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("rerun")}><RefreshCw aria-hidden="true"/>{AN_DLG.review!.acts![2]![i]}</button>
     <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("reject")}><X aria-hidden="true"/>{AN_DLG.review!.acts![3]![i]}</button>
@@ -149,17 +183,16 @@ export function AnalyserResults(){
    {mode==="accept"&&<p>{i?"Il attend ensuite la validation par une autre personne.":"It then waits for validation by another person."}</p>}
    {err&&<p role="alert">{err}</p>}
   </LiveDialog>}
-  {dlg&&<StepDialog d={AN_DLG[dlg]!} lang={l} why={w.anNone} onClose={()=>setDlg("")}/>}
   <DualPreview content={pv} lang={l} onClose={()=>setPv(null)}/>
-  {log&&<DrawnDialog lang={l} title={w.log} why={w.logNone} onClose={()=>setLog(false)}><DrawnTable label={w.log} head={w.logCols}>{null}</DrawnTable></DrawnDialog>}
+  {log&&<DrawnDialog lang={l} title={w.log} why="" onClose={()=>setLog(false)}><ConnectionLog lang={l} label={w.log} head={w.logCols}/></DrawnDialog>}
   <DrawnTable label={w.anLabel} head={[...w.anCols,<span key="a" className="visually-hidden">{w.review}</span>]}>{(list.rows??[]).map(r=><AnalyserRow key={str(r.resultId)} r={r} lang={l} review={w.review} onReview={x=>{setCur(x);setMode("");}}/>)}</DrawnTable>
   {list.failed&&!list.rows?<NotConnected lang={l} title={w.anLabel} reason={w.anFailed}/>:list.rows&&!list.rows.length?<EmptyLine>{w.anEmpty}</EmptyLine>:null}
+  <UnmatchedMessages lang={l} onMatched={()=>void list.load()}/>
   {/* Drawn order: the table, then Connection log and Print worklist under it. */}
   <div className={css.bar}>
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setLog(true)}><List aria-hidden="true"/>{w.log}</button>
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setPv(anPaper())}><Printer aria-hidden="true"/>{w.printList}</button>
   </div>
-  <Steps lang={l} list={{match:AN_DLG.match!}} open={setDlg} label={w.steps}/>
  </div>;
 }
 
@@ -170,6 +203,15 @@ const SO_REASONS:[string,string,string][]=[["NOT_DONE_ON_SITE","Not done on site
 const SO_TEMPS:[string,string,string][]=[["COLD_2_8","2–8 °C","2–8 °C"],["ROOM","Room temperature","Température ambiante"],["FROZEN","Frozen","Congelé"]];
 const pick=(list:[string,string,string][],code:unknown,i:number)=>list.find(x=>x[0]===str(code))?.[i+1]??(str(code)||"—");
 const lastEvent=(r:Row,kind:string)=>(Array.isArray(r.events)?r.events as Row[]:[]).filter(e=>e.eventKind===kind).at(-1);
+
+/** The drawn pill colour of each send-out state: work still to do is amber, reviewed is green, on its way or cancelled has no colour. */
+const SO_TONE:Record<string,string>={TO_SEND:css.warn,RESULT_RECEIVED:css.warn,REVIEWED:css.ok};
+/** The drawn next step of a send-out, offered on its own row. */
+const SO_NEXT:Record<string,{dlg:string;label:[string,string];icon:ReactNode}>={
+ TO_SEND:{dlg:"courier",label:E("Hand to courier","Remettre au coursier"),icon:<Truck aria-hidden="true"/>},
+ SENT:{dlg:"result",label:E("Record the result","Saisir le résultat"),icon:<FileInput aria-hidden="true"/>},
+ RESULT_RECEIVED:{dlg:"review",label:E("Review and attach","Vérifier et joindre"),icon:<CheckCheck aria-hidden="true"/>},
+};
 
 /** A working form in the drawing's dialog frame (6-laboratory.html MP.form): the same box, fields and buttons as DrawnDialog, now saving. */
 function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"fr";title:string;onClose:()=>void;onSave?:()=>void;save?:string;busy:boolean;children:ReactNode}){
@@ -183,12 +225,13 @@ function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"f
 }
 function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div className={f.f}><label htmlFor={id}>{label}</label>{children}</div>;}
 
-function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row)=>void}){
- const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;
+function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:string)=>void}){
+ const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;const st=str(r.status),next=SO_NEXT[st];
  return <tr>
   <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
-  <td>{str(r.resultDueOn)||"—"}</td><td>{SO_WORD[str(r.status)]?.[i]??plainCode(str(r.status),lang)}</td>
-  <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r)}><Eye aria-hidden="true"/>{SO_DLG.open!.title[i]}</button></td>
+  <td>{str(r.resultDueOn)||"—"}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
+  <td>{next&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
+   <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
  </tr>;
 }
 function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
@@ -197,26 +240,32 @@ function OrderOption({o,lang}:{o:Row;lang:"en"|"fr"}){
 }
 
 export function SentOutTests(){
- const {lang,post,busy,confirm}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
+ const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
  const so=useLabList("sendouts","sendouts"),labs=useLabList("outside-labs","outsideLabs"),orders=useLabList("orders","orders");
  const [nf,setNf]=useState({order:"",test:"",lab:"",why:"",due:"",cost:""}),[lf,setLf]=useState({n:"",d:"",t:""});
  const [sf,setSf]=useState({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""}),[err,setErr]=useState("");
+ const people=useStaffNames(),nameOf=usePaperNames(so.rows??[],l);
  const all=so.rows??[];const count=(k:number)=>so.rows?String(k===0?all.length:all.filter(r=>r.status===SO_STATUS[k]).length):"—";
  const shown=tab===0?all:all.filter(r=>r.status===SO_STATUS[tab]);
  const activeLabs=(labs.rows??[]).filter(x=>x.status==="ACTIVE");
  const reload=()=>{void so.load();void labs.load();};
  const close=()=>{setOpen("");setDlg("");setErr("");};
- const need=(ok:boolean)=>{if(!ok)setErr(l==="fr"?"Remplissez les champs obligatoires.":"Fill in the required fields.");return ok;};
+ /** A step opened from its row or from the record starts with empty fields, never with what was typed for another send-out. */
+ const start=(r:Row,step:string)=>{setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setErr("");setCur(r);setDlg(step);};
+ /** The drawing names what is missing on each form. */
+ const need=(ok:boolean,en:string,fr:string)=>{if(!ok)setErr(l==="fr"?fr:en);return ok;};
  const submitNew=async()=>{
-  if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why))return;
+  if(!need(!!nf.order&&!!nf.test.trim()&&!!nf.lab&&!!nf.why&&!!nf.due,"Fill in patient, test, laboratory, reason and date.","Renseignez patient, examen, laboratoire, motif et date."))return;
   if(await post("sendouts",{orderId:nf.order,testText:nf.test.trim(),outsideLabId:nf.lab,reasonCode:nf.why,...(nf.due?{resultDueOn:nf.due}:{}),...(nf.cost.trim()?{quotedPrice:nf.cost.trim()}:{})})){
    setNf({order:"",test:"",lab:"",why:"",due:"",cost:""});close();reload();}
+  else setErr(lt.notSaved);
  };
  const submitLab=async()=>{
-  if(!need(!!lf.n.trim()))return;
+  if(!need(!!lf.n.trim()&&!!lf.d.trim(),"Name and tests are needed.","Nom et examens requis."))return;
   if(await post("outside-labs",{name:lf.n.trim(),...(lf.d.trim()?{testsDone:lf.d.trim()}:{}),...(lf.t.trim()?{telephone:lf.t.trim()}:{})})){setLf({n:"",d:"",t:""});close();reload();}
+  else setErr(lt.notSaved);
  };
  const labAction=async(x:Row,act:"approve"|"retire")=>{
   const title=act==="approve"?(i?"Approuver":"Approve"):(i?"Ne plus utiliser":"Stop using");
@@ -225,19 +274,21 @@ export function SentOutTests(){
  };
  const submitStep=async()=>{
   if(!cur)return;const id=str(cur.sendoutId);let route="",body:Record<string,unknown>={};
-  if(dlg==="courier"){if(!need(!!sf.who.trim()&&!!sf.temp))return;route="dispatch";body={courierName:sf.who.trim(),transportTemperature:sf.temp,...(sf.n?{containerCount:Number(sf.n)}:{})};}
-  else if(dlg==="result"){if(!need(!!sf.res.trim()))return;route="result";body={resultText:sf.res.trim(),...(sf.ref.trim()?{theirReportNo:sf.ref.trim()}:{})};}
+  if(dlg==="courier"){if(!need(!!sf.who.trim()&&!!sf.temp&&Number(sf.n)>0,"Courier, temperature and number are needed.","Coursier, température et nombre requis."))return;route="dispatch";body={courierName:sf.who.trim(),transportTemperature:sf.temp,containerCount:Number(sf.n)};}
+  else if(dlg==="result"){// The drawn message also names the scan; no store holds that file yet, so only what can be given is asked for.
+   if(!need(!!sf.res.trim()&&!!sf.ref.trim(),"Result and report number are needed.","Résultat et numéro requis."))return;route="result";body={resultText:sf.res.trim(),theirReportNo:sf.ref.trim()};}
   else if(dlg==="review"){
-   if(sf.ok==="no"){setErr(l==="fr"?"Il ne peut être joint que s’il est conforme.":"It can only be attached when it matches.");return;}
-   if(!need(sf.ok==="yes"))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
-  else if(dlg==="cancel"){if(!need(!!sf.why.trim()))return;route="cancel";body={reason:sf.why.trim()};}
-  if(route&&await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
+   if(!need(sf.ok==="yes","It can only be attached when it matches.","Il ne peut être joint que s’il est conforme."))return;route="review";body={reportMatches:true,...(sf.c.trim()?{comment:sf.c.trim()}:{})};}
+  else if(dlg==="cancel"){if(!need(!!sf.why.trim(),"Give the reason.","Indiquez le motif."))return;route="cancel";body={reason:sf.why.trim()};}
+  if(!route)return;
+  if(await post("sendouts/"+id+"/"+route,body)){setSf({who:"",temp:"",n:"",res:"",ref:"",ok:"",c:"",why:""});setCur(null);close();reload();}
+  else setErr(lt.notSaved);
  };
- const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),str(r.patientId).slice(0,8),str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
+ const rowsFor=(list:Row[])=>list.map(r=>[str(r.sendoutNo),nameOf(r.patientId)||"—",str(r.testText),pick(SO_REASONS,r.reasonCode,i),pick(SO_TEMPS,lastEvent(r,"DISPATCHED")?.transportTemperature,i)]);
  const paperOf=(k:string,r:Row):PreviewContent=>{
   const base=paper(k,l,"");const res=lastEvent(r,"RESULT_RECEIVED"),rev=lastEvent(r,"REVIEWED");
-  const rowsK=k==="manifest"?rowsFor(all.filter(x=>x.status==="TO_SEND"||x.outsideLabId===r.outsideLabId&&x.status==="SENT"))
-   :k==="report"?[[str(r.patientId).slice(0,8),str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?when(rev.performedAt):"—"]]:rowsFor([r]);
+  const rowsK=k==="manifest"?rowsFor(all.filter(x=>x.outsideLabId===r.outsideLabId&&x.status!=="REVIEWED"&&x.status!=="CANCELLED"))
+   :k==="report"?[[nameOf(r.patientId)||"—",str(r.testText),str(r.outsideLabName),str(res?.resultText)||"—",rev?when(rev.performedAt):"—"]]:rowsFor([r]);
   return {...base,warning:null,table:{columns:base.table!.columns,rows:rowsK}};
  };
  const step=SO_DLG[dlg];const st=str(cur?.status);
@@ -245,7 +296,7 @@ export function SentOutTests(){
  return <div className={css.page}>
   {cur&&dlg==="open"&&<LiveDialog lang={l} title={SO_DLG.open!.title[i]} busy={busy} onClose={()=>{setCur(null);close();}}>
    <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,str(cur.resultDueOn)||"—"],
-    [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,when(cur.requestedAt)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
+    [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,staffName(people,str(cur.requestedBy)||null,l)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
    <div className={f.acts}>
     {st==="TO_SEND"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}
     {st==="SENT"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("result")}>{SO_DLG.result!.title[i]}</button>}
@@ -256,7 +307,7 @@ export function SentOutTests(){
     <button type="button" className={css.chip} onClick={()=>setPv(paperOf("report",cur))}><Printer aria-hidden="true"/>{i?"Compte rendu":"Result report"}</button>
    </div>
   </LiveDialog>}
-  {cur&&step&&dlg!=="open"&&<LiveDialog lang={l} title={step.title[i]} save={step.save?.[i]} busy={busy} onSave={()=>void submitStep()} onClose={()=>setDlg("open")}>
+  {cur&&step&&dlg!=="open"&&<LiveDialog lang={l} title={step.title[i]} save={step.save?.[i]} busy={busy} onSave={()=>void submitStep()} onClose={()=>{setCur(null);close();}}>
    {dlg==="courier"&&<>{inp("who",i?step.fields![0]!.fr:step.fields![0]!.en,{autoComplete:"off"})}
     <Fld id="so-temp" label={i?step.fields![1]!.fr:step.fields![1]!.en}><select id="so-temp" className={f.in} value={sf.temp} onChange={e=>setSf({...sf,temp:e.target.value})}><option value="">—</option>{SO_TEMPS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
     {inp("n",i?step.fields![2]!.fr:step.fields![2]!.en,{type:"number",min:1,max:99,inputMode:"numeric"})}</>}
@@ -289,7 +340,7 @@ export function SentOutTests(){
    <span className={css.spacer}/>
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>
   </div>
-  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={x=>{setCur(x);setDlg("open");}}/>)}</DrawnTable>
+  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
   {so.failed&&!so.rows?<NotConnected lang={l} title={w.soLabel} reason={w.soFailed}/>:so.rows&&!shown.length?<EmptyLine>{w.soEmpty}</EmptyLine>:null}
   <h3 className={css.secTitle}>{w.labsTitle}</h3>
   <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>

@@ -68,7 +68,7 @@ test("the laboratory role reaches its drawn screens only, and every step is a dr
  assert.match(flow,/readBackConfirmed:true/,"critical acknowledgement with read-back");
  assert.match(flow,/<CriticalAlert /,"the platform's one critical alert");
  assert.doesNotMatch(flow+frame,/LabWorkbench|LabPatientTask|LabSpecimenSteps|LabResultSteps|OrderList|BenchList/,"no older laboratory screen inside the drawn frame");
- assert.match(frame,/<\/Dw6>\s*\{page==="results"&&!blocked&&<section[^>]*><h3>[^<]*<\/h3>[^<]*<ExpectedResultWorklist lang=\{lang\}\/>/,"the clinician follow-up list (not in the drawing) is outside the drawing's scope");
+ assert.match(frame,/<\/Dw6>\s*\{awaiting&&!blocked&&<section[^>]*><ExpectedResultWorklist lang=\{lang\}\/>/,"the clinician follow-up list (not in the drawing) is outside the drawing's scope");
  assert.doesNotMatch(read(web+"components/lab/LabDrawnPages.tsx"),/TaskLink|screenPath\("M11-S0|patientsScope|"Still pending"|reportNames\[/);
 });
 

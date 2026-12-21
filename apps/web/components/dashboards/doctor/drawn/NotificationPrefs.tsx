@@ -15,7 +15,7 @@ type Pref={type:string;enabled:boolean;alwaysOn?:boolean};
 const LABELS:Record<string,{en:string;fr:string}>={
  RESULTS:{en:"Results",fr:"Résultats"},IMAGING:{en:"Imaging",fr:"Imagerie"},PATIENTS:{en:"Patients",fr:"Patients"},
  APPOINTMENTS:{en:"Appointments",fr:"Rendez-vous"},STOCK:{en:"Stock requests",fr:"Demandes de stock"},TASKS:{en:"Tasks",fr:"Tâches"},
- HANDOVER:{en:"Handover",fr:"Transmissions"},MEDICINES:{en:"Medicines",fr:"Médicaments"},PATIENT_SAFETY:{en:"Patient safety",fr:"Sécurité des patients"},
+ HANDOVER:{en:"Handover",fr:"Relève"},MEDICINES:{en:"Medicines",fr:"Médicaments"},PATIENT_SAFETY:{en:"Patient safety",fr:"Sécurité des patients"},
  PRESCRIPTIONS:{en:"Prescriptions",fr:"Ordonnances"},ARRIVALS:{en:"Arrivals",fr:"Arrivées"},CLAIMS:{en:"Claims",fr:"Dossiers d’assurance"},
  PAYMENTS:{en:"Payments",fr:"Paiements"},APPROVALS:{en:"Approvals",fr:"Approbations"},MESSAGES:{en:"Messages",fr:"Messages"},
  SYSTEM:{en:"System",fr:"Système"},OTHER:{en:"Other",fr:"Autre"},

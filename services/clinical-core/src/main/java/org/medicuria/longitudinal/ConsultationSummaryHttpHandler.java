@@ -22,9 +22,12 @@ import org.medicuria.security.TrustedAccessContext;
  *   diagnosesThisMonth  ACTIVE diagnoses they recorded since the first day of this month, by code (top 10)
  *   consultationsThisWeek  encounters with a note they signed, by day since Monday of this week (seven entries, Monday first)
  * Counts only: no patient identifier leaves this read. An empty care scope gives zero counts.
+ *
+ * GET /api/v1/clinical/consultations/history[?page=&size=[&patients=]] (note.read): the clinician's own past consultations, one row per patient, paged
+ * ({@link ConsultationHistoryReads}).
  */
 @Controller
-@RequestMapping({"/api/v1/clinical/consultations/summary"})
+@RequestMapping({"/api/v1/clinical/consultations/summary","/api/v1/clinical/consultations/history"})
 public final class ConsultationSummaryHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}
@@ -33,7 +36,7 @@ public final class ConsultationSummaryHttpHandler {
  /** OPTIONS is not matched by a mapping without methods; it reaches {@link #handle} too, which refuses it as before. */
  @RequestMapping(method=RequestMethod.OPTIONS) public void options(HttpServletRequest request,HttpServletResponse response)throws IOException{serve(request,response);}
 
- public static final String PATH="/api/v1/clinical/consultations/summary";
+ public static final String PATH="/api/v1/clinical/consultations/summary",HISTORY="/api/v1/clinical/consultations/history";
  static final int TOP=10;
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private final BearerAdmission bearer;private final Connections connections;private final Function<TrustedAccessContext,ZoneId> zone;private final Clock clock;
@@ -44,7 +47,7 @@ public final class ConsultationSummaryHttpHandler {
  public ConsultationSummaryHttpHandler(BearerAdmission bearer,Connections connections,Function<TrustedAccessContext,ZoneId> zone,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.zone=Objects.requireNonNull(zone);this.clock=Objects.requireNonNull(clock);
  }
- public static boolean handles(String rawPath){return PATH.equals(rawPath);}
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||HISTORY.equals(rawPath);}
  private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  static String json(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
@@ -56,7 +59,11 @@ public final class ConsultationSummaryHttpHandler {
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();
-   if(!PATH.equals(uri.getRawPath())||uri.getRawFragment()!=null||uri.getRawQuery()!=null){problem(x,uri.getRawQuery()!=null?400:404,uri.getRawQuery()!=null?"invalid_request":"not_found",rid);return;}
+   boolean history=HISTORY.equals(uri.getRawPath());
+   if(!handles(uri.getRawPath())||uri.getRawFragment()!=null){problem(x,404,"not_found",rid);return;}
+   // The summary takes no query; the history takes its page, size and searched patients in one strict shape.
+   var wanted=history?ConsultationHistoryReads.parse(uri.getRawQuery()):null;
+   if(history?wanted==null:uri.getRawQuery()!=null){problem(x,400,"invalid_request",rid);return;}
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
@@ -65,6 +72,13 @@ public final class ConsultationSummaryHttpHandler {
    if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
    var actor=id.get();
    if(!actor.capabilities().contains("note.read")){problem(x,403,"forbidden",rid);return;}
+   if(history){
+    // An empty care scope is an empty list, never another clinician's patients.
+    if(actor.permittedPatientIds().isEmpty()){ClinicalResponse.send(x,200,"{\"items\":[],\"page\":"+wanted.page()+",\"size\":"+wanted.size()+",\"total\":0}",rid);return;}
+    String body;
+    try(Connection c=connections.open(actor)){body=ConsultationHistoryReads.page(c,actor,wanted);c.rollback();}
+    ClinicalResponse.send(x,200,body,rid);return;
+   }
    ZoneId z=zone.apply(actor);
    LocalDate today=now.atZone(z).toLocalDate(),monday=today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),first=today.withDayOfMonth(1);
    Instant monthStart=first.atStartOfDay(z).toInstant(),weekStart=monday.atStartOfDay(z).toInstant();

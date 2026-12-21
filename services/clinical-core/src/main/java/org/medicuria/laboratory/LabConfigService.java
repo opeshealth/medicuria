@@ -149,12 +149,74 @@ public final class LabConfigService {
   });
  }
 
+ /** Propose to retire an ACTIVE version (drawing: source and note, then "Send for approval"). Nothing changes until another person approves (V1178). */
+ public Result proposeRetirement(TrustedAccessContext a, UUID command, UUID configId, String sourceRef, String note, Instant now) {
+  String ref = k.guard(a, "lab:config_propose");
+  if (sourceRef == null || sourceRef.isBlank() || sourceRef.strip().length() > 300 || (note != null && (note.isBlank() || note.strip().length() > 300))) throw new Refused("invalid_config");
+  String d = digest("lab.retirement.propose", configId.toString(), sourceRef, String.valueOf(note));
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, "lab.retirement.propose", d);
+   if (done != null) return new Result(done, true);
+   String status = one(c, "SELECT status FROM lab_config_versions WHERE config_id = ?", r -> r.getString(1), configId);
+   if (status == null) throw new Refused("not_found");
+   if (!"ACTIVE".equals(status)) throw new Refused("config_not_active");
+   UUID id = UUID.randomUUID();
+   exec(c, "INSERT INTO lab_config_retirements (tenant_id,facility_id,retirement_id,command_id,config_id,source_ref,note,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?)",
+    a.tenantId(), a.facilityId(), id, command, configId, sourceRef.strip(), note == null ? null : note.strip(), a.actorId(), now);
+   k.outbox(c, a, "lab_config_retirement", id, 1, "lab.retirement.proposed", command, Map.of("retirementId", id.toString(), "configId", configId.toString()));
+   k.audit(c, a, ref, command, "lab.retirement.propose", "lab_config_retirement", id, id, d);
+   return new Result(id, false);
+  });
+ }
+
+ /** A different person approves (the version is retired in the same transaction) or rejects with a note. */
+ public Result reviewRetirement(TrustedAccessContext a, UUID command, UUID retirementId, boolean approve, String note, Instant now) {
+  String ref = k.guard(a, "lab:config_review");
+  if ((note != null && (note.isBlank() || note.strip().length() > 300)) || (!approve && note == null)) throw new Refused("invalid_config");
+  String op = approve ? "lab.retirement.approve" : "lab.retirement.reject";
+  String d = digest(op, retirementId.toString(), String.valueOf(note));
+  return k.tx(c -> {
+   UUID done = k.replay(c, command, op, d);
+   if (done != null) return new Result(done, true);
+   Object[] row = one(c, "SELECT status, proposed_by, config_id FROM lab_config_retirements WHERE retirement_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, retirementId);
+   if (row == null) throw new Refused("not_found");
+   if (!"PROPOSED".equals(row[0])) throw new Refused("config_not_proposed");
+   if (a.actorId().equals(row[1])) throw new Refused("self_review_refused");
+   // The decision is written first: the database lets the version retire only when it finds this approval by the same person.
+   exec(c, "UPDATE lab_config_retirements SET status=?, reviewed_by=?, reviewed_at=?, review_note=? WHERE retirement_id=? AND status='PROPOSED'", approve ? "APPROVED" : "REJECTED", a.actorId(), now, note == null ? null : note.strip(), retirementId);
+   if (approve) {
+    if (exec(c, "UPDATE lab_config_versions SET status='RETIRED', retired_by=?, retired_at=? WHERE config_id=? AND status='ACTIVE'", a.actorId(), now, row[2]) != 1) throw new Refused("config_not_active");
+    k.outbox(c, a, "lab_config", (UUID) row[2], 3, "lab.config.retired", command, Map.of("configId", row[2].toString()));
+   }
+   k.outbox(c, a, "lab_config_retirement", retirementId, 2, approve ? "lab.retirement.approved" : "lab.retirement.rejected", command, Map.of("retirementId", retirementId.toString(), "configId", row[2].toString()));
+   k.audit(c, a, ref, command, op, "lab_config_retirement", retirementId, retirementId, d);
+   return new Result(retirementId, false);
+  });
+ }
+
+ /** Proposals to retire: the open ones first, then the latest decisions, with what they would retire. */
+ public Map<String, Object> retirements(TrustedAccessContext a) {
+  k.guard(a, "lab:read");
+  return k.tx(c -> {
+   var rows = query(c, "SELECT r.retirement_id,r.config_id,v.config_kind,v.test_code,v.analyte_code,v.unit,v.reason_code,v.display,v.version,r.source_ref,r.note,r.status,r.proposed_by,r.proposed_at,r.reviewed_by,r.reviewed_at,r.review_note,(r.proposed_by = ?) "
+     + "FROM lab_config_retirements r JOIN lab_config_versions v ON v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.config_id=r.config_id ORDER BY (r.status<>'PROPOSED'), r.proposed_at DESC, r.retirement_id LIMIT 500",
+    LabRows.map("retirementId", "configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "version", "sourceRef", "note", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote", "proposedByMe"), a.actorId());
+   LabOrderService.putStaffNames(c, rows, "proposedBy", "proposedByName", "reviewedBy", "reviewedByName");
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("retirements", rows);
+   out.put("total", one(c, "SELECT count(*) FROM lab_config_retirements", r -> r.getLong(1)));
+   return out;
+  });
+ }
+
+ /** Retires at once. Only while the hospital switched lab.retireSecondPerson off; otherwise the proposal above is the way (the V1178 trigger checks the same). */
  public Result retire(TrustedAccessContext a, UUID command, UUID configId, Instant now) {
   String ref = k.guard(a, "lab:config_review");
   String d = digest("lab.config.retire", configId.toString());
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.config.retire", d);
    if (done != null) return new Result(done, true);
+   if (LabSettingsService.current(c).department().retireSecondPerson()) throw new Refused("retirement_proposal_required");
    if (exec(c, "UPDATE lab_config_versions SET status='RETIRED', retired_by=?, retired_at=? WHERE config_id=? AND status='ACTIVE'", a.actorId(), now, configId) != 1) throw new Refused("config_not_active");
    k.outbox(c, a, "lab_config", configId, 3, "lab.config.retired", command, Map.of("configId", configId.toString()));
    k.audit(c, a, ref, command, "lab.config.retire", "lab_config", configId, configId, d);

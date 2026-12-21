@@ -4,14 +4,24 @@
  * buttons (All, Laboratory, Blood, X-ray & CT, Ultrasound, Heart), the numbered list (#, Patient, MRN, Result with its department under it,
  * Time, Flag, Open) and the two charts (a ring of what is to review by kind, and critical against others). Critical results come first.
  *
- * Reads, the same as the doctor's home: open critical laboratory values (/api/lab/proxy/critical/open), verified laboratory orders
- * (/api/lab/proxy/orders/status/VERIFIED) and verified imaging reports (/api/imaging/proxy/worklists/results). Each read is gated by its
- * service; a refused or failed read is said in words, never shown as no results. Blood results, results still being processed, results
- * already reviewed and the record number have no read for this list yet: their drawn place says so.
+ * Reads: open critical laboratory values (/api/lab/proxy/critical/open), verified laboratory orders (/api/lab/proxy/orders/status/VERIFIED), verified
+ * imaging reports (/api/imaging/proxy/worklists/results), blood bank results of the patients this doctor asked blood for, the laboratory's expected
+ * results and this doctor's own imaging requests (Waiting), and the results this doctor reviewed (clinical-core V1172). Each read is gated by its
+ * service; a refused or failed read is said in words, never shown as no results.
+ * Open and View open the result drawer (drawn/ResultReviewDrawer), which acknowledges and then opens the next one. Where the three extra lists open
+ * (Laboratory reports, Imaging requests, Imaging reports) is a hospital setting (doctorDesk.resultLists).
  */
-import {useMemo,useState} from "react";
-import {AlertTriangle,BarChart3,Clock,FlaskConical,Inbox,ListChecks,MousePointerClick,PieChart,ScanLine,User,FileText,ClipboardCheck,Dot,IdCard} from "lucide-react";
+import {useEffect,useMemo,useState} from "react";
+import {AlertTriangle,BarChart3,Bell,Building2,Clock,Dot,Droplet,Eye,FileText,FlaskConical,HeartPulse,IdCard,Inbox,List,ListChecks,MousePointerClick,PieChart,Radiation,ScanLine,User,Waves} from "lucide-react";
 import {ResultReviewDrawer} from "./drawn/DoctorOrderForms";
+import {useToast,type Icon} from "./drawn/Kit";
+import {REVIEWS_URL,askDepartment,parseReviews,text,useDesk,type ResultItem,type Review,type Reviews} from "./desk";
+import {MoreScreens} from "./MoreScreens";
+import {recordNumber} from "../../../lib/registry/patient-search";
+import {bff} from "../../../lib/clinical-bff";
+import {intentIds} from "../../../lib/uuid";
+import {serverMessage} from "../../../lib/clinical/server-message";
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {SOURCES,camelKeys,imagingState,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -22,7 +32,7 @@ import {StateMessage} from "../kit";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 import {DrawnCard,DrawnHead,DrawnTabs,DrawnTools,ThIcon,drawn} from "./DrawnPage";
 import {Dw2Page} from "./Dw2Page";
-import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,OtherScreens,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
+import {CountRing,CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,useJsonRead,type ReadPhase} from "./DrawnMore";
 
 type Lang="en"|"fr";
 type Tab="review"|"critical"|"waiting"|"reviewed"|"labReports"|"imgRequests"|"imgReports";
@@ -36,25 +46,63 @@ const TEXT={
   none:"No result is waiting for your review.",reading:"Reading results…",
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
-  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",expected:"Expected",reviewedNotYet:"Only critical laboratory results you have acknowledged are listed here; other reviewed results are not connected to this list yet.",reviewedNone:"No acknowledged critical result.",
-  bloodNotYet:"Blood bank results are not connected to this list yet.",bloodTitle:"Blood bank results (verified)",bloodNone:"No verified blood bank result.",grouping:"Blood group",crossmatch:"Crossmatch",mrnNotYet:"No medical record number scheme is configured, so the MRN column stays empty.",
+  waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
+  reviewedPart:"Your reviewed results could not be read. Only critical laboratory results you acknowledged are listed.",reviewedNone:"You have not reviewed a result yet.",reviewedCut:"Only your 500 newest reviewed results are shown.",flagReviewed:"Reviewed",view:"View",doneOne:"{n} reviewed",bloodOthers:"{n} blood bank result(s) belong to patients you did not ask blood for; they are on the blood bank screens.",
+  deptBlood:"Blood bank",bloodNotYet:"The blood bank’s results could not be read. This does not mean there are none.",grouping:"Blood group",crossmatch:"Crossmatch",
   labReports:"Laboratory reports",imgRequests:"Imaging requests",imgRequestsLine:"What was asked of radiology: the imaging requests the service lets you read, newest first",requested:"Requested",noImgRequests:"No imaging request.",openRequest:"Open request",imgReports:"Imaging reports",labReportsLine:"Verified reports and amendments",imgReportsLine:"Radiology reports and amendments",study:"Study",released:"Released",reported:"Reported",state:"State",verified:"Verified",openReport:"Open report",noLabReports:"No verified laboratory report.",noImgReports:"No verified imaging report.",charts:"Result charts",byKind:"To review, by kind",critVsOther:"Critical against others",other:"Other",imaging:"Imaging"},
- fr:{title:"Boîte des résultats",line:"Résultats de laboratoire, de sang, d’imagerie, d’échographie et cardiaques. Les critiques d’abord.",tabs:"Listes de résultats",kinds:"Type de résultat",
+ fr:{title:"Résultats",line:"Résultats de labo, sang, imagerie et cœur. Les critiques d’abord.",tabs:"Listes de résultats",kinds:"Type de résultat",
   review:"À examiner",critical:"Critiques",waiting:"En attente",reviewed:"Examinés",all:"Tous",lab:"Laboratoire",blood:"Sang",xray:"Radio et scanner",us:"Échographie",heart:"Cœur",
   deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
-  list:"Résultats à examiner",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Signal",action:"Action",open:"Ouvrir",
-  flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Rechercher dans cette liste",showing:"Affichage de {a} à {b} sur {n}",
+  list:"Résultats à lire",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Alerte",action:"Action",open:"Ouvrir",
+  flagCritical:"Critique",flagNew:"Nouveau",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
   none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
-  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",expected:"Attendu",reviewedNotYet:"Seuls les résultats critiques de laboratoire déjà accusés figurent ici ; les autres résultats revus ne sont pas encore reliés à cette liste.",reviewedNone:"Aucun résultat critique accusé.",
-  bloodNotYet:"Les résultats de la banque de sang ne sont pas encore reliés à cette liste.",bloodTitle:"Résultats de la banque de sang (vérifiés)",bloodNone:"Aucun résultat vérifié de la banque de sang.",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",mrnNotYet:"Aucun schéma de numéro de dossier n’est configuré : la colonne reste vide.",
-  labReports:"Comptes rendus de laboratoire",imgRequests:"Demandes d’imagerie",imgRequestsLine:"Ce qui a été demandé à la radiologie : les demandes que le service vous laisse lire, les plus récentes d’abord",requested:"Demandé",noImgRequests:"Aucune demande d’imagerie.",openRequest:"Ouvrir la demande",imgReports:"Comptes rendus d’imagerie",labReportsLine:"Comptes rendus validés et modifications",imgReportsLine:"Comptes rendus de radiologie et modifications",study:"Examen",released:"Publié",reported:"Rédigé",state:"État",verified:"Validé",openReport:"Ouvrir le compte rendu",noLabReports:"Aucun compte rendu de laboratoire validé.",noImgReports:"Aucun compte rendu d’imagerie validé.",charts:"Graphiques des résultats",byKind:"À examiner, par type",critVsOther:"Critiques et autres",other:"Autres",imaging:"Imagerie"},
+  waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
+  reviewedPart:"Vos résultats examinés n’ont pas pu être lus. Seuls les résultats critiques de laboratoire dont vous avez accusé réception figurent ici.",reviewedNone:"Vous n’avez encore examiné aucun résultat.",reviewedCut:"Seuls vos 500 derniers résultats examinés sont affichés.",flagReviewed:"Examiné",view:"Voir",doneOne:"{n} : examiné",bloodOthers:"{n} résultat(s) de la banque de sang concernent des patients pour qui vous n’avez pas demandé de sang ; ils sont sur les écrans de la banque de sang.",
+  deptBlood:"Banque de sang",bloodNotYet:"Les résultats de la banque de sang n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",grouping:"Groupe sanguin",crossmatch:"Épreuve de compatibilité",
+  labReports:"Comptes rendus de laboratoire",imgRequests:"Demandes d’imagerie",imgRequestsLine:"Ce qui a été demandé à la radiologie : les demandes que le service vous laisse lire, les plus récentes d’abord",requested:"Demandé",noImgRequests:"Aucune demande d’imagerie.",openRequest:"Ouvrir la demande",imgReports:"Comptes rendus d’imagerie",labReportsLine:"Comptes rendus validés et modifications",imgReportsLine:"Comptes rendus de radiologie et modifications",study:"Examen",released:"Publié",reported:"Rédigé",state:"État",verified:"Validé",openReport:"Ouvrir le compte rendu",noLabReports:"Aucun compte rendu de laboratoire validé.",noImgReports:"Aucun compte rendu d’imagerie validé.",charts:"Graphiques des résultats",byKind:"À examiner, par nature",critVsOther:"Critiques contre autres",other:"Autres",imaging:"Imagerie"},
 } as const;
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
 const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults");
-const asResults=(parse:(b:unknown)=>unknown[]|null)=>(body:unknown)=>parse(body) as Result[]|null;
-const parseLabCritical=asResults(LAB_CRITICAL.parse),parseLabResults=asResults(LAB_RESULTS.parse),parseImaging=asResults(IMAGING.parse);
+type Raw=Record<string,unknown>;
+/** A row of the shared parsers with what the drawer and the reviews need besides. */
+type Row=Result&{item:Pick<ResultItem,"source"|"ownId"|"sourceId"|"versionRef"|"value"|"mayAcknowledge">;names:string|null;/** false: the service did not say which report version is the latest. */versionKnown:boolean};
+type Added=Pick<Row,"item"|"names"|"versionKnown">;
+const list=(b:unknown,k:string):Raw[]=>{const l=(b as Raw|null)?.[k];return Array.isArray(l)?l as Raw[]:[];};
+const low=(v:unknown)=>text(v)?.toLowerCase()??null;
+const words=(...xs:unknown[])=>(xs.find(x=>Array.isArray(x)&&x.length>0) as unknown[]|undefined)?.join(", ")??null;
+/** The shared parsers check the rows; the same answer is read once more for the ids, versions and names this page adds. */
+function withRaw(parse:(b:unknown)=>unknown[]|null,key:string,id:(r:Raw)=>unknown,add:(r:Raw,o:Result)=>Added){
+ return (body:unknown):Row[]|null=>{
+  const rows=parse(body) as Result[]|null;if(!rows)return null;
+  const raw=new Map(list(body,key).filter(Boolean).map(x=>{const r=camelKeys(x) as Raw;return [id(r),r] as const;}));
+  return rows.map(o=>({...o,...add(raw.get(o.id)??{},o)}));
+ };
+}
+const parseLabCritical=withRaw(LAB_CRITICAL.parse,"notifications",r=>r.notificationId,(r,o)=>({names:text(r.testName)??text(r.testCode),versionKnown:true,
+ item:{source:"LAB_CRITICAL",ownId:o.id.toLowerCase(),sourceId:low(r.orderId)??"",versionRef:o.id.toLowerCase(),mayAcknowledge:r.canAcknowledge!==false,
+  value:r.value==null?null:[text(r.analyteName)??plainCode(r.analyteCode),String(r.value),text(r.unit)].filter(Boolean).join(" ")}}));
+const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({names:words(r.testNames,r.testCodes),versionKnown:"latestReportId" in r,
+ item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:low(r.latestReportId),value:null,mayAcknowledge:true}}));
+const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,
+ item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:low(r.requestId)??o.id.toLowerCase(),versionRef:low(r.versionId),value:null,mayAcknowledge:true}}));
+/** Critical laboratory values already acknowledged, and by whom: what Reviewed shows for the days before the reviews were kept. */
+type Acked={id:string;orderId:string;patientId:string;name:string|null;at:string;by:string|null};
+const parseAcked=(b:unknown):Acked[]|null=>Array.isArray((b as Raw|null)?.notifications)?list(b,"notifications").filter(r=>r&&text(r.acknowledgedAt)&&text(r.notificationId)&&text(r.patientId)&&text(r.orderId))
+ .map(r=>({id:low(r.notificationId)!,orderId:low(r.orderId)!,patientId:low(r.patientId)!,name:text(r.testName)??text(r.testCode),at:String(r.acknowledgedAt),by:low(r.acknowledgedBy)})):null;
+/** The laboratory orders the service lets this doctor read: the names and the time of the orders behind critical and awaited results. */
+type OrderFact={/** test code to the hospital's own name of that test */test:Record<string,string>;at:string|null};
+/** testNames comes in the order of testCodes; when it does not match, the codes stay. */
+const testNames=(r:Raw):Record<string,string>=>{const c=Array.isArray(r.testCodes)?r.testCodes:[],n=Array.isArray(r.testNames)?r.testNames:[];return c.length===n.length?Object.fromEntries(c.map((x,i)=>[String(x),String(n[i])])):{};};
+const parseOrderFacts=(b:unknown):Record<string,OrderFact>|null=>Array.isArray((b as Raw|null)?.orders)?Object.fromEntries(list(b,"orders").filter(r=>r&&text(r.orderId)).map(r=>[low(r.orderId)!,{test:testNames(r),at:text(r.requestedAt)}])):null;
+/** The patients this doctor asked blood for. */
+type Asked={patientId:string;by:string|null};
+const parseAsked=(b:unknown):Asked[]|null=>Array.isArray(b)?(b as Raw[]).filter(r=>r&&text(r.patientRef)).map(r=>({patientId:low(r.patientRef)!,by:low(r.requestedBy)})):null;
+/** Verified grouping and crossmatch results of the blood bank. */
+type Blood={id:string;kind:string;patientId:string;value:string;at:string};
+const parseBlood=(b:unknown):Blood[]|null=>Array.isArray(b)?(b as Raw[]).filter(x=>x&&x.status==="VERIFIED"&&typeof x.patientRef==="string")
+ .map(x=>({id:String(x.resultId).toLowerCase(),kind:String(x.kind),patientId:String(x.patientRef).toLowerCase(),value:String((x.kind==="GROUPING"?x.groupCode:x.resultCode)??"—"),at:String(x.recordedAt??"")})):null;
 /** The kind button a result belongs to: laboratory, or the imaging modality (DICOM codes). */
 export function resultKind(r:Result):Exclude<Kind,"all"|"blood">{
  if(r.source!=="imaging")return "lab";
@@ -63,112 +111,215 @@ export function resultKind(r:Result):Exclude<Kind,"all"|"blood">{
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
 
-type Waiting={itemId:string;orderId:string;patientId:string;testCode:string;dueAt:string|null;timing:string};
+type Waiting={itemId:string;orderId:string;patientId:string;testCode:string;dueAt:string|null;timing:string;revision:number|null};
 const WUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function parseWaiting(body:unknown):Waiting[]|null{
  const items=body&&typeof body==="object"?(body as {items?:unknown}).items:null;
  if(!Array.isArray(items))return null;
  return (items.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]).filter(x=>WUUID.test(String(x.itemId))&&WUUID.test(String(x.patientId))&&WUUID.test(String(x.orderId)))
-  .map(x=>({itemId:String(x.itemId),orderId:String(x.orderId).toLowerCase(),patientId:String(x.patientId).toLowerCase(),testCode:String(x.testCode??""),dueAt:typeof x.dueAt==="string"?x.dueAt:null,timing:String(x.timing??"")}));
+  .map(x=>({itemId:String(x.itemId),orderId:String(x.orderId).toLowerCase(),patientId:String(x.patientId).toLowerCase(),testCode:String(x.testCode??""),dueAt:typeof x.dueAt==="string"?x.dueAt:null,timing:String(x.timing??""),revision:Number.isInteger(x.revision)?x.revision as number:null}));
 }
+/** Imaging requests (M12 worklists/requests): the request, its procedure and lifecycle state. */
+type ImgReq={id:string;patientId:string;study:string;at:string;state:string;by:string|null;cancelled:boolean};
+const parseImgReq=(b:unknown):ImgReq[]|null=>{
+ const l=Array.isArray(b)?b as Raw[]:Array.isArray((b as Raw|null)?.items)?list(b,"items"):null;
+ return l?l.filter(Boolean).map(x=>camelKeys(x) as Raw).filter(x=>WUUID.test(String(x.requestId))&&WUUID.test(String(x.patientId))).map(x=>({id:String(x.requestId),patientId:String(x.patientId).toLowerCase(),study:String(x.procedureDisplay??x.procedureCode??"—"),
+  at:String(x.createdAt??""),state:imagingState(x),by:low(x.requesterId),cancelled:!!x.cancelledAt})):null;
+};
+/** Every page of the laboratory's expected results (100 a page, the next one after the last item). `more` says the reading stopped at WAIT_PAGES pages. */
+const WAIT_PAGES=10,WAIT_URL="/api/lab/proxy/expected-results";
+type Expected={phase:ReadPhase;rows:Waiting[];more:boolean};
+function useWaiting(again:number):Expected{
+ const [state,setState]=useState<Expected>({phase:"reading",rows:[],more:false});
+ useEffect(()=>{
+  let live=true;
+  const stop=(phase:ReadPhase)=>{if(live)setState({phase,rows:[],more:false});};
+  void (async()=>{
+   const rows:Waiting[]=[];
+   try{
+    for(let page=0,after="";page<WAIT_PAGES;page++){
+     const r=await fetch(WAIT_URL+after,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
+     if(!r.ok){stop(r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed");return;}
+     const body=await r.json() as unknown,part=parseWaiting(body);
+     if(!part){stop("failed");return;}
+     rows.push(...part);
+     const sent=list(body,"items"),last=text(sent[sent.length-1]?.itemId);
+     if(sent.length<100||!last){if(live)setState({phase:"ready",rows,more:false});return;}
+     after="/after/"+last.toLowerCase();
+    }
+    if(live)setState({phase:"ready",rows,more:true});
+   }catch{stop("failed");}
+  })();
+  return()=>{live=false;};
+ },[again]);
+ return state;
+}
+/** The icon of each kind of result (TYPES). */
+const KIND_ICON:Record<Kind,Icon>={all:List,lab:FlaskConical,blood:Droplet,xray:Radiation,us:Waves,heart:HeartPulse};
+const reminders=intentIds();
 export function ResultsInbox({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
  const [shell]=useShellLanguage();
  const lang:Lang=asked??(shell==="fr"?"fr":"en"),t=TEXT[lang];
  const now=useMemo(()=>new Date(),[]);
- const critical=useJsonRead<Result[]>(LAB_CRITICAL.url(now),parseLabCritical);
- const lab=useJsonRead<Result[]>(LAB_RESULTS.url(now),parseLabResults);
- const imaging=useJsonRead<Result[]>(IMAGING.url(now),parseImaging);
+ const [again,setAgain]=useState(0),desk=useDesk(),[toast,say]=useToast(),me=useCurrentStaff()?.toLowerCase()??null;
+ const critical=useJsonRead<Row[]>(LAB_CRITICAL.url(now),parseLabCritical,again);
+ const lab=useJsonRead<Row[]>(LAB_RESULTS.url(now),parseLabResults,again);
+ const imaging=useJsonRead<Row[]>(IMAGING.url(now),parseImaging,again);
+ const facts=useJsonRead<Record<string,OrderFact>>("/api/lab/proxy/orders",parseOrderFacts,again);
+ // Reviewed: what this doctor reviewed, and the critical laboratory values they acknowledged before the reviews were kept.
+ const reviews=useJsonRead<Reviews>(REVIEWS_URL,parseReviews,again),acked=useJsonRead<Acked[]>("/api/lab/proxy/critical",parseAcked,again);
  const reads:[string,ReadPhase][]=[[t.srcLab,critical.phase],[t.srcLab,lab.phase],[t.srcImaging,imaging.phase]];
- const all=useMemo(()=>resultsToReview({labCritical:(critical.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:imaging.data??[]}),[critical.data,lab.data,imaging.data]);
- // Reviewed: critical laboratory notifications already acknowledged (same /critical read, any status but OPEN).
- const done=useMemo(()=>(critical.data??[]).filter(r=>r.status!=="OPEN"&&r.status!==""),[critical.data]);
- // Blood bank (M15) grouping and crossmatch results through the blood-bank proxy; refused when the viewer lacks m15:read, and then nothing is shown.
- type Blood={id:string;kind:string;patientId:string;value:string;at:string};
- const blood=useJsonRead<Blood[]>("/api/blood-bank/proxy/lab-results?limit=200",b=>Array.isArray(b)?(b as Record<string,unknown>[]).filter(x=>x&&x.status==="VERIFIED"&&typeof x.patientRef==="string")
-  .map(x=>({id:String(x.resultId),kind:String(x.kind),patientId:String(x.patientRef).toLowerCase(),value:String((x.kind==="GROUPING"?x.groupCode:x.resultCode)??"—"),at:String(x.recordedAt??"")})):null);
- const [review,setReview]=useState<{p:string;w:string}|null>(null),[tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
- // "Waiting": laboratory results this doctor expects (owner or offered), from the lab's expected-results list (lab:order).
- // Imaging requests (M12 worklists/requests): the request, its procedure and lifecycle state; read only when the tab is open.
- type ImgReq={id:string;patientId:string;study:string;at:string;state:string};
- const imgReq=useJsonRead<ImgReq[]>(tab==="imgRequests"?"/api/imaging/proxy/worklists/requests":null,b=>{const l=Array.isArray(b)?b:b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)?(b as {items:unknown[]}).items:null;
-  return l?(l as Record<string,unknown>[]).map(x=>camelKeys(x) as Record<string,unknown>).filter(x=>x&&WUUID.test(String(x.requestId))&&WUUID.test(String(x.patientId))).map(x=>({id:String(x.requestId),patientId:String(x.patientId).toLowerCase(),study:String(x.procedureDisplay??x.procedureCode??"—"),at:String(x.createdAt??""),state:imagingState(x)})):null;});
- const waiting=useJsonRead<Waiting[]>(tab==="waiting"?"/api/lab/proxy/expected-results":null,parseWaiting);
- const who=usePatientIdentities([...(imgReq.data??[]).map(x=>x.patientId),...all.map(r=>r.patientId),...(blood.data??[]).map(b=>b.patientId),...done.map(r=>r.patientId),...(waiting.data??[]).map(w=>w.patientId)]);
+ // Blood bank (M15) results of the patients this doctor asked blood for; refused when the viewer lacks m15:read, and then nothing is shown.
+ const blood=useJsonRead<Blood[]>("/api/blood-bank/proxy/lab-results?limit=200",parseBlood,again),askedBlood=useJsonRead<Asked[]>("/api/blood-bank/proxy/requests?limit=200",parseAsked,again);
+ const myBlood=useMemo(()=>{const mine=new Set((askedBlood.data??[]).filter(x=>!!me&&x.by===me).map(x=>x.patientId));return (blood.data??[]).filter(b=>mine.has(b.patientId));},[blood.data,askedBlood.data,me]);
+ // A result leaves "To review" only when this doctor reviewed exactly that version: a corrected report comes back. `gone`: reviewed on this page just now.
+ const [gone,setGone]=useState<ReadonlySet<string>>(new Set());
+ const reviewed=useMemo(()=>new Set((reviews.data?.rows??[]).map(v=>v.source+v.sourceId+(v.versionRef??""))),[reviews.data]);
+ const keyOf=(r:Row)=>r.item.source+r.item.ownId+(r.item.versionRef??"");
+ const all=useMemo(()=>{
+  const left=(rows:Row[]|null)=>(rows??[]).filter(r=>!gone.has(r.item.source+r.item.ownId+(r.item.versionRef??""))&&!(r.versionKnown&&reviewed.has(r.item.source+r.item.sourceId+(r.item.versionRef??""))));
+  const bloods=myBlood.map((b):Row=>({id:b.id,patientId:b.patientId,at:b.at||null,critical:false,source:"lab",names:null,versionKnown:true,item:{source:"BLOOD",ownId:b.id,sourceId:b.id,versionRef:null,value:b.value,mayAcknowledge:true}}));
+  return resultsToReview({labCritical:left(critical.data),labResults:[...left(lab.data),...left(bloods)],imagingResults:left(imaging.data)}) as Row[];
+ },[critical.data,lab.data,imaging.data,myBlood,gone,reviewed]);
+ // Acknowledged critical values of this doctor that are not among the kept reviews, in the same shape.
+ const done=useMemo<Review[]>(()=>{
+  const kept=reviews.data?.rows??[],have=new Set(kept.filter(v=>v.source==="LAB_CRITICAL").map(v=>v.versionRef));
+  const old=(acked.data??[]).filter(x=>!!me&&x.by===me&&!have.has(x.id)).map((x):Review=>({id:x.id,source:"LAB_CRITICAL",sourceId:x.orderId,versionRef:x.id,patientId:x.patientId,name:x.name??t.labResult,critical:true,action:null,at:x.at}));
+  return [...kept,...old].sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
+ },[reviews.data,acked.data,me,t.labResult]);
+ const [opened,setOpened]=useState<{item:ResultItem;done:{action:string|null}|null}|null>(null),[tab,setTab]=useState<Tab>("review"),[kind,setKind]=useState<Kind>("all"),[query,setQuery]=useState("");
+ // "Waiting", read when the page opens: the laboratory results this doctor expects (owner or offered), and their own imaging requests without a report.
+ const imgReq=useJsonRead<ImgReq[]>("/api/imaging/proxy/worklists/requests",parseImgReq,again),expected=useWaiting(again);
+ type Wait={key:string;patientId:string;request:string;sent:string|null;dept:string;late:boolean;lab:Waiting|null};
+ const waits:Wait[]=[...expected.rows.map((w):Wait=>({key:w.itemId,patientId:w.patientId,request:facts.data?.[w.orderId]?.test[w.testCode]??plainCode(w.testCode,lang),sent:facts.data?.[w.orderId]?.at??null,dept:t.deptLab,late:w.timing==="OVERDUE",lab:w})),
+  ...(imgReq.data??[]).filter(x=>!!me&&x.by===me&&!x.cancelled&&["REQUESTED","SCHEDULED","ACQUIRED","REPORTED"].includes(x.state)).map((x):Wait=>({key:x.id,patientId:x.patientId,request:x.study,sent:x.at||null,dept:t.deptImaging,late:false,lab:null}))]
+  .sort((a,b)=>Number(b.late)-Number(a.late)||(Date.parse(a.sent??"")||0)-(Date.parse(b.sent??"")||0));
+ const [sending,setSending]=useState("");
+ /** Remind: an internal message to the department's role; for a laboratory result it is then noted on the laboratory's own list (chase). */
+ const remind=async(w:Wait)=>{
+  setSending(w.key);
+  const sent=await askDepartment(desk.roles[w.lab?"lab":"img"],t.remindTitle+" · "+w.request,recordNumber(w.patientId)+" · "+w.request+(w.sent?" · "+showTime(w.sent):""),lang);
+  if(!sent.ok)say(t.remindFailed+serverMessage(sent.error,lang));
+  else if(w.lab&&w.lab.revision!==null){
+   const intent=w.key+"/"+w.lab.revision,commandId=reminders.id(intent),r=await bff<unknown>("lab","POST","expected-results/"+w.key+"/chase",{body:{commandId,revision:w.lab.revision,outcome:"CONTACTED_LAB"},idempotencyKey:commandId});
+   reminders.settle(intent,r.status);
+   say(r.ok?t.reminded:t.chaseFailed);setAgain(n=>n+1);
+  }else say(t.reminded);
+  setSending("");
+ };
+ const who=usePatientIdentities([...(imgReq.data??[]).filter(x=>tab==="imgRequests"||(!!me&&x.by===me)).map(x=>x.patientId),...all.map(r=>r.patientId),...done.map(r=>r.patientId),...expected.rows.map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
  const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
  const inTab=tab==="critical"?all.filter(r=>r.critical):all;
  const counts:Record<Kind,number>={all:inTab.length,lab:0,blood:0,xray:0,us:0,heart:0};
- for(const r of inTab)counts[resultKind(r)]++;
- const what=(r:Result)=>r.source==="imaging"?(r.procedure??t.imagingResult):t.labResult;
- const kindWord=(r:Result)=>{const k=resultKind(r);return k==="lab"?t.deptLab:k==="heart"?t.deptHeart:t.deptImaging;};
+ const kindOf=(r:Row):Exclude<Kind,"all">=>r.item.source==="BLOOD"?"blood":resultKind(r);
+ for(const r of inTab)counts[kindOf(r)]++;
+ const bloodOf=(id:string)=>(blood.data??[]).find(b=>b.id===id);
+ /** The hospital's own name of the test; a critical value names its test through its order. */
+ const what=(r:Row)=>r.item.source==="BLOOD"?(bloodOf(r.id)?.kind==="GROUPING"?t.grouping:t.crossmatch):r.source==="imaging"?(r.procedure??t.imagingResult):(r.item.source==="LAB_CRITICAL"&&r.names?facts.data?.[r.item.sourceId]?.test[r.names]:null)??r.names??t.labResult;
+ const kindWord=(r:Row)=>{const k=kindOf(r);return k==="lab"?t.deptLab:k==="blood"?t.deptBlood:k==="heart"?t.deptHeart:t.deptImaging;};
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
- const shownAll=inTab.filter(r=>kind==="all"||resultKind(r)===kind);
+ const shownAll=inTab.filter(r=>kind==="all"||kindOf(r)===kind);
  const q=query.trim().toLocaleLowerCase();
  const shown=shownAll.filter(r=>!q||[name(r.patientId),what(r),kindWord(r)].some(x=>x.toLocaleLowerCase().includes(q)));
+ const withBlood=(id:string)=>{const b=bloodOf(id);return b?{blood:{kind:b.kind,value:b.value}}:{};};
+ const toItem=(r:Row):ResultItem=>({...r.item,key:keyOf(r),patientId:r.patientId,name:what(r),dept:kindWord(r),at:r.at,critical:r.critical,...(r.item.source==="BLOOD"?withBlood(r.id):{})});
+ /** A reviewed row as the drawer reads it. A blood result is shown from the blood bank's list. */
+ const testName=(v:Review)=>v.source==="LAB_CRITICAL"?facts.data?.[v.sourceId]?.test[v.name]??v.name:v.name;
+ const doneItem=(v:Review):ResultItem=>({key:"done"+v.id,source:v.source,ownId:v.versionRef??v.sourceId,sourceId:v.sourceId,versionRef:v.versionRef,patientId:v.patientId,name:testName(v),
+  dept:v.source==="IMAGING"?t.deptImaging:v.source==="BLOOD"?t.deptBlood:t.deptLab,at:null,critical:v.critical,value:null,mayAcknowledge:false,...(v.source==="BLOOD"?withBlood(v.sourceId):{})});
+ /** "…, then next": the reviewed one leaves the list and the next one of the same list opens. */
+ const afterReview=(item:ResultItem)=>{
+  const at=shown.findIndex(r=>keyOf(r)===item.key),rest=shown.filter(r=>keyOf(r)!==item.key),next=rest[Math.max(0,at)]??rest[0];
+  setGone(g=>new Set(g).add(item.key));setAgain(n=>n+1);
+  setOpened(next?{item:toItem(next),done:null}:null);
+  say(fill(t.doneOne,{n:name(item.patientId)}));
+ };
+ const doneShown=done.filter(v=>!q||[name(v.patientId),testName(v)].some(x=>x.toLocaleLowerCase().includes(q)));
+ // The three extra lists: from "Other screens" as drawn, or beside the four tabs when the hospital sets it (doctorDesk.resultLists). One that is open keeps its tab.
+ const extraLists=[{key:"labReports" as const,label:t.labReports,icon:FlaskConical,count:lab.phase==="ready"?(lab.data??[]).length:undefined},
+  {key:"imgRequests" as const,label:t.imgRequests,icon:ScanLine,count:imgReq.phase==="ready"?(imgReq.data??[]).length:undefined},
+  {key:"imgReports" as const,label:t.imgReports,icon:ScanLine,count:imaging.phase==="ready"?(imaging.data??[]).length:undefined}];
  // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
- const screenOf=(r:Result)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
+ const screenOf=(r:Row)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
  const anyReady=reads.some(([,p])=>p==="ready");
  return <Dw2Page data-drawn-results="">
   <DrawnHead icon={Inbox} title={t.title} line={t.line} id="results-title"/>
+  {toast}
+  {opened&&<ResultReviewDrawer key={opened.item.key} lang={lang} item={opened.item} who={who[opened.item.patientId]} desk={desk} done={opened.done} onClose={()=>setOpened(null)} onReviewed={afterReview}/>}
   <DrawnTabs idPrefix="res" label={t.tabs} active={tab} onChange={v=>{setTab(v);setKind("all");}} tabs={[
    {key:"review",label:t.review,icon:ListChecks,count:anyReady?all.length:undefined},
    {key:"critical",label:t.critical,icon:AlertTriangle,tone:"red",count:anyReady?all.filter(r=>r.critical).length:undefined},
-   {key:"waiting",label:t.waiting,icon:Clock},
-   {key:"reviewed",label:t.reviewed,icon:FileText},
-   {key:"labReports",label:t.labReports,icon:FlaskConical,count:lab.phase==="ready"?(lab.data??[]).length:undefined},
-   {key:"imgRequests",label:t.imgRequests,icon:ScanLine,count:imgReq.phase==="ready"?(imgReq.data??[]).length:undefined},
-   {key:"imgReports",label:t.imgReports,icon:ScanLine,count:imaging.phase==="ready"?(imaging.data??[]).length:undefined},
+   {key:"waiting",label:t.waiting,icon:Clock,count:expected.phase==="ready"||imgReq.phase==="ready"?waits.length:undefined},
+   {key:"reviewed",label:t.reviewed,icon:FileText,count:reviews.phase==="ready"||acked.phase==="ready"?done.length:undefined},
+   ...extraLists.filter(x=>desk.resultLists==="TABS"||x.key===tab),
   ]}/>
   <div id={"res-panel-"+tab} role="tabpanel" aria-labelledby={"res-tab-"+tab} className={drawnMore.page}>
    {(tab==="review"||tab==="critical")&&<>
-    <ul className={drawnMore.chips} aria-label={t.kinds}>{(["all","lab","blood","xray","us","heart"] as Kind[]).map(k=><li key={k}>
-     <button type="button" className={drawnMore.chip} aria-pressed={kind===k} onClick={()=>setKind(k)}>{t[k]} ({counts[k]})</button></li>)}</ul>
+    <ul className={drawnMore.chips} aria-label={t.kinds}>{(["all","lab","blood","xray","us","heart"] as Kind[]).map(k=>{const K=KIND_ICON[k];return <li key={k}>
+     <button type="button" className={drawnMore.chip} aria-pressed={kind===k} onClick={()=>setKind(k)}><K aria-hidden="true" width={18} height={18}/>{t[k]} ({counts[k]})</button></li>;})}</ul>
     <DrawnCard icon={tab==="critical"?AlertTriangle:ListChecks} title={(tab==="critical"?t.criticalList:t.list)+(anyReady?" ("+inTab.length+")":"")} titleId="res-list-h">
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
       {failedSrc.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failedSrc.join(", ")})}/>}
       {deniedSrc.length>0&&<NotConnected>{fill(t.denied,{which:deniedSrc.join(", ")})}</NotConnected>}
      </div>
-     {anyReady&&(kind==="blood"?null:!shownAll.length?<p className={drawnMore.none}>{t.none}</p>:<>
+     {anyReady&&(!shownAll.length?<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:shownAll.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.list}</caption>
        <thead><tr><th scope="col"><ThIcon icon={Dot}/>{t.num}</th><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={IdCard}/>{t.mrn}</th>
         <th scope="col"><ThIcon icon={FlaskConical}/>{t.result}</th><th scope="col"><ThIcon icon={Clock}/>{t.time}</th><th scope="col"><ThIcon icon={Dot}/>{t.flag}</th>
         <th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-       <tbody>{shown.map((r,i)=>{const w=who[r.patientId];return <tr key={(r.source??"")+r.id}>
+       <tbody>{shown.map((r,i)=>{const w=who[r.patientId];return <tr key={keyOf(r)}>
         <td data-label={t.num}>{i+1}</td>
         <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(r.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span></td>
-        <td data-label={t.mrn}>—</td>
+        <td data-label={t.mrn}>{recordNumber(r.patientId)}</td>
         <td data-label={t.result}><span className={drawnMore.who}><span>{what(r)}</span><small>{kindWord(r)}</small></span></td>
         <td data-time="" data-label={t.time}>{r.at?showTime(r.at):"—"}</td>
         <td data-label={t.flag}><span className={drawn.pill} data-tone={r.critical?"urgent":"info"}>{r.critical?t.flagCritical:t.flagNew}</span></td>
-        <td data-action=""><PatientTaskLink screen={screenOf(r)} patient={r.patientId} order={r.source==="lab"&&!r.critical?r.id:undefined}
-         className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink> <button type="button" className={drawn.rowAction} onClick={()=>setReview({p:r.patientId,w:what(r)})}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Revoir":"Review"}</button></td>
+        <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)} onClick={()=>setOpened({item:toItem(r),done:null})}><Eye aria-hidden="true"/>{t.open}</button></td>
        </tr>;})}</tbody>
       </table></div>
-      {review&&<ResultReviewDrawer lang={lang} patientId={review.p} what={review.w} onClose={()=>setReview(null)}/>}
-      <NotConnected>{t.mrnNotYet}</NotConnected>
      </>)}
-     {blood.phase==="ready"?<section aria-label={t.bloodTitle}><h3>{t.bloodTitle}</h3>{(blood.data??[]).length===0?<p>{t.bloodNone}</p>:
-      <ul>{(blood.data??[]).slice(0,20).map(b=><li key={b.id}>{b.at?showTime(b.at)+" · ":""}{name(b.patientId)} · {b.kind==="GROUPING"?t.grouping:t.crossmatch}: {b.value}</li>)}</ul>}</section>
-     :blood.phase==="reading"||blood.phase==="denied"||blood.phase==="off"?null:<NotConnected>{t.bloodNotYet}</NotConnected>}
+     {(blood.phase==="failed"||blood.phase==="login"||askedBlood.phase==="failed")&&<NotConnected>{t.bloodNotYet}</NotConnected>}
+     {blood.phase==="ready"&&askedBlood.phase==="ready"&&(kind==="all"||kind==="blood")&&(blood.data??[]).length>myBlood.length&&<p className={drawnMore.none}>{fill(t.bloodOthers,{n:(blood.data??[]).length-myBlood.length})}</p>}
     </DrawnCard>
    </>}
-   {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waiting} titleId="res-wait-h">
-    {waiting.phase!=="ready"?<StateMessage kind={waiting.phase==="reading"?"loading":"error"} message={waiting.phase==="reading"?t.reading:waiting.phase==="denied"?fill(t.denied,{which:t.srcLab}):t.waitingNotYet}/>
-     :waiting.data!.length===0?<p className={drawnMore.none}>{t.waitingNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
-      <caption className="visually-hidden">{t.waiting}</caption>
-      <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={FlaskConical}/>{t.test}</th><th scope="col"><ThIcon icon={Clock}/>{t.due}</th><th scope="col"><ThIcon icon={AlertTriangle}/>{t.flag}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
-      <tbody>{waiting.data!.map(w=><tr key={w.itemId}><td data-primary="" data-label={t.patient}>{name(w.patientId)}</td><td data-label={t.test}>{plainCode(w.testCode,lang)}</td>
-       <td data-time="" data-label={t.due}>{w.dueAt?showTime(w.dueAt):"—"}</td>
-       <td data-label={t.flag}><span className={drawn.pill} data-tone={w.timing==="OVERDUE"?"urgent":"info"}>{w.timing==="OVERDUE"?t.overdue:t.expected}</span></td>
-       <td data-action=""><PatientTaskLink screen="M11-S09" patient={w.patientId} order={w.orderId} className={"button-primary "+drawn.rowAction}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td></tr>)}</tbody>
+   {tab==="waiting"&&<DrawnCard icon={Clock} title={t.waitTitle} titleId="res-wait-h">
+    <div aria-live="polite">
+     {expected.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
+     {expected.phase!=="ready"&&expected.phase!=="reading"&&<StateMessage kind="unavailable" message={expected.phase==="denied"?fill(t.denied,{which:t.srcLab}):t.waitingNotYet}/>}
+     {imgReq.phase!=="ready"&&imgReq.phase!=="reading"&&<StateMessage kind="unavailable" message={fill(imgReq.phase==="denied"||imgReq.phase==="off"?t.denied:t.failed,{which:t.srcImaging})}/>}
+    </div>
+    {waits.length===0?expected.phase==="ready"&&<p className={drawnMore.none}>{t.waitingNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+      <caption className="visually-hidden">{t.waitTitle}</caption>
+      <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={FlaskConical}/>{t.request}</th><th scope="col"><ThIcon icon={Clock}/>{t.sent}</th><th scope="col"><ThIcon icon={Building2}/>{t.department}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+      <tbody>{waits.map(w=><tr key={w.key}><td data-primary="" data-label={t.patient}>{name(w.patientId)}</td>
+       <td data-label={t.request}>{w.request} {w.late&&<span className={drawn.pill} data-tone="urgent">{t.overdue}</span>}</td>
+       <td data-time="" data-label={t.sent}>{w.sent?showTime(w.sent):w.lab?.dueAt?t.due+" "+showTime(w.lab.dueAt):"—"}</td><td data-label={t.department}>{w.dept}</td>
+       <td data-action=""><button type="button" className={"button-secondary "+drawn.rowAction} disabled={sending===w.key} aria-label={t.remind+": "+w.request+", "+name(w.patientId)} onClick={()=>void remind(w)}><Bell aria-hidden="true"/>{t.remind}</button>{" "}
+        <PatientTaskLink screen={w.lab?"M11-S09":"M12-S02"} patient={w.patientId} order={w.lab?.orderId} className={"button-secondary "+drawn.rowAction} aria-label={t.open+": "+w.request+", "+name(w.patientId)}><ScanLine aria-hidden="true"/>{t.open}</PatientTaskLink></td></tr>)}</tbody>
      </table></div>}
+    {expected.more&&<p className={drawnMore.none}>{fill(t.waitPart,{n:expected.rows.length})}</p>}
    </DrawnCard>}
-   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed} titleId="res-done-h">{done.length===0?<p>{t.reviewedNone}</p>:
-    <ul>{done.map(r=><li key={r.id}>{r.at?showTime(r.at)+" · ":""}{name(r.patientId)} · {r.interpretation??t.reviewed}</li>)}</ul>}<NotConnected>{t.reviewedNotYet}</NotConnected></DrawnCard>}
+   {tab==="reviewed"&&<DrawnCard icon={FileText} title={t.reviewed+(reviews.phase==="ready"?" ("+done.length+")":"")} titleId="res-done-h">
+    {reviews.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
+    {reviews.phase!=="ready"&&reviews.phase!=="reading"&&<NotConnected>{t.reviewedPart}</NotConnected>}
+    {done.length===0?reviews.phase==="ready"&&<p className={drawnMore.none}>{t.reviewedNone}</p>:<>
+     <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:doneShown.length?1:0,b:doneShown.length,n:done.length})}/>
+     <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
+      <caption className="visually-hidden">{t.reviewed}</caption>
+      <thead><tr><th scope="col"><ThIcon icon={Dot}/>{t.num}</th><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={IdCard}/>{t.mrn}</th><th scope="col"><ThIcon icon={FlaskConical}/>{t.result}</th>
+       <th scope="col"><ThIcon icon={Clock}/>{t.time}</th><th scope="col"><ThIcon icon={Dot}/>{t.flag}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
+      <tbody>{doneShown.map((v,i)=><tr key={v.id}><td data-label={t.num}>{i+1}</td><td data-primary="" data-label={t.patient}>{name(v.patientId)}</td><td data-label={t.mrn}>{recordNumber(v.patientId)}</td>
+       <td data-label={t.result}><span className={drawnMore.who}><span>{testName(v)}</span><small>{doneItem(v).dept}</small></span></td><td data-time="" data-label={t.time}>{v.at?showTime(v.at):"—"}</td>
+       <td data-label={t.flag}><span className={drawn.pill} data-tone="good">{t.flagReviewed}</span></td>
+       <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.view+": "+testName(v)+", "+name(v.patientId)} onClick={()=>setOpened({item:doneItem(v),done:{action:v.action}})}><Eye aria-hidden="true"/>{t.view}</button></td></tr>)}</tbody>
+     </table></div></>}
+    {reviews.data?.truncated&&<p className={drawnMore.none}>{t.reviewedCut}</p>}
+   </DrawnCard>}
    {tab==="imgRequests"&&<DrawnCard icon={ScanLine} title={t.imgRequests+(imgReq.phase==="ready"?" ("+(imgReq.data??[]).length+")":"")} titleId="res-imgreq-h">
     <p className={drawnMore.none}>{t.imgRequestsLine}</p>
     {imgReq.phase!=="ready"?<StateMessage kind={imgReq.phase==="reading"?"loading":"error"} message={imgReq.phase==="reading"?t.reading:imgReq.phase==="denied"||imgReq.phase==="off"?fill(t.denied,{which:t.srcImaging}):fill(t.failed,{which:t.srcImaging})}/>
@@ -199,12 +350,14 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   </div>
   {anyReady&&<DrawnCharts label={t.charts}>
    <DrawnChart icon={BarChart3} title={t.byKind} data-chart="kind"><CountRing label={t.byKind+" ("+all.length+" "+t.toReview+")"} rows={[
-    {key:"lab",label:t.lab,value:all.filter(r=>resultKind(r)==="lab").length,tone:"navy"},{key:"us",label:t.us,value:all.filter(r=>resultKind(r)==="us").length,tone:"blue"},
-    {key:"xray",label:t.xray,value:all.filter(r=>resultKind(r)==="xray").length,tone:"green"},
-    {key:"heart",label:t.heart,value:all.filter(r=>resultKind(r)==="heart").length,tone:"amber"}]}/>{blood.phase!=="ready"&&<NotConnected>{t.bloodNotYet}</NotConnected>}</DrawnChart>
+    {key:"lab",label:t.lab,value:all.filter(r=>kindOf(r)==="lab").length,tone:"navy"},{key:"us",label:t.us,value:all.filter(r=>kindOf(r)==="us").length,tone:"blue"},
+    {key:"xray",label:t.xray,value:all.filter(r=>kindOf(r)==="xray").length,tone:"green"},
+    {key:"heart",label:t.heart,value:all.filter(r=>kindOf(r)==="heart").length,tone:"amber"},
+    {key:"blood",label:t.blood,value:all.filter(r=>kindOf(r)==="blood").length,tone:"red"}]}/></DrawnChart>
    <DrawnChart icon={PieChart} title={t.critVsOther} data-chart="critical"><CountRows label={t.critVsOther} rows={[{key:"critical",label:t.critical,value:all.filter(r=>r.critical).length,tone:"red"},{key:"other",label:t.other,value:all.filter(r=>!r.critical).length,tone:"blue"}]}/></DrawnChart>
   </DrawnCharts>}
-  <OtherScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M11-S09","M12-S07"]} lang={lang}/>
+  <MoreScreens label={lang==="fr"?"Autres écrans":"Other screens"} ids={["M11-S09","M12-S07"]} lang={lang}
+   extras={desk.resultLists==="TABS"?[]:extraLists.map(x=>({key:x.key,icon:x.icon,label:x.label+(x.count===undefined?"":" ("+x.count+")"),onClick:()=>{setTab(x.key);setQuery("");}}))}/>
  </Dw2Page>;
 }
 export default ResultsInbox;

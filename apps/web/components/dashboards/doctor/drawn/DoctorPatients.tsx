@@ -1,6 +1,6 @@
 "use client";
 /**
- * Patients, exactly as drawn (2-doctor.html, menu "Patients", generic page, 13 Dec 2026): the page buttons above (Consent; Register patient,
+ * Patients, exactly as drawn (2-doctor.html, menu "Patients", generic page, 13 Dec 2026): the page buttons under the head (Consent; Register patient,
  * Health record, Emergency access), the head "Patients" with "Patient search · Find by name, MRN or phone" and the day chip, the tabs Patient
  * search / Patient identity profile, the "Patient search (n)" list (Patient, Sex and age, Last visit, State, Action: Open record).
  *
@@ -37,14 +37,16 @@ function parseVisits(body:unknown):Visit[]|null{
 }
 const TEXT={
  en:{list:"Patient search ({n})",search:"Search patient or MRN",open:"Open record",consult:"Consult",patient:"Patient",sexAge:"Sex and age",last:"Last visit",state:"State",action:"Action",active:"Active",
-  showing:"Showing {a}–{b} of {n}",searching:"Searching…",searchFailed:"The search could not be run. Try again.",what:"your patients of today",mrn:"MRN: {m}",buttons:"Patient pages",
+  showing:"Showing {a}–{b} of {n}",searching:"Searching…",searchFailed:"The search could not be run. Try again.",more:"Only the first {n} matches are shown. Type more of the name or the record number.",what:"your patients of today",mrn:"MRN: {m}",buttons:"Patient pages",
   consent:"Consent",register:"Register patient",record:"Health record",emergency:"Emergency access"},
- fr:{list:"Recherche de patient ({n})",search:"Rechercher un patient ou un n° de dossier",open:"Ouvrir le dossier",consult:"Consulter",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",
-  showing:"Affichage de {a} à {b} sur {n}",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",what:"vos patients du jour",mrn:"N° de dossier : {m}",buttons:"Pages des patients",
+ fr:{list:"Recherche de patient ({n})",search:"Chercher un patient ou un n° de dossier",open:"Ouvrir le dossier",consult:"Consulter",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",
+  showing:"Affichage de {a} à {b} sur {n}",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",more:"Seules les {n} premières correspondances sont affichées. Précisez le nom ou le n° de dossier.",what:"vos patients du jour",mrn:"N° de dossier : {m}",buttons:"Pages des patients",
   consent:"Consentement",register:"Enregistrer un patient",record:"Dossier de santé",emergency:"Accès d’urgence"},
 } as const;
+/** One search answers this many patients; a fuller answer is said on the page, never cut in silence. */
+const SEARCH_LIMIT=20;
 export const PATIENT_SCREENS:readonly GenericScreen[]=[
- {en:"Patient search",fr:"Recherche de patient",lineEn:"Find by name, MRN or phone",lineFr:"Trouver par nom, n° de dossier ou téléphone",icon:User},
+ {en:"Patient search",fr:"Recherche",lineEn:"Find by name, MRN or phone",lineFr:"Trouver par nom, n° de dossier ou téléphone",icon:User},
  {en:"Patient identity profile",fr:"Profil d’identité du patient",lineEn:"Who the patient is, from registration",lineFr:"Qui est le patient, d’après l’enregistrement",icon:User},
 ];
 
@@ -65,7 +67,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
   const timer=setTimeout(()=>{void (async()=>{
    try{
     const r=await fetch("/api/registry/proxy/search",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":uuidV4(),...csrfHeader()},
-     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:20}),signal:c.signal});
+     credentials:"same-origin",cache:"no-store",body:JSON.stringify({query:q,legalName:q,limit:SEARCH_LIMIT}),signal:c.signal});
     if(!r.ok){setHits({state:"failed",rows:[]});return;}
     const body=await r.json() as unknown;
     const raw=Array.isArray(body)?body:body&&typeof body==="object"?((body as {items?:unknown[];patients?:unknown[]}).items??(body as {patients?:unknown[]}).patients??[]):[];
@@ -82,15 +84,16 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
  const choices=rows.filter(r=>UUID.test(r.id)).map(r=>({id:r.id,name:patientLabel(who[r.id]?{...who[r.id],age:null}:undefined,lang)+(r.mrn?" · "+r.mrn:"")}));
  const phase=queue.phase==="ready"||mine.phase==="ready"?"ready":queue.phase==="reading"||mine.phase==="reading"?"reading":queue.phase;
  return <Page data-drawn-doctor="patients">
-  <Links label={t.buttons}><Btn icon={Signature} onClick={()=>setOpen("consent")}>{t.consent}</Btn></Links>
-  <Links label={t.buttons}><Btn icon={UserPlus} onClick={()=>setOpen("register")}>{t.register}</Btn><Btn icon={FileHeart} onClick={()=>setOpen("record")}>{t.record}</Btn><Btn icon={LockOpen} onClick={()=>setOpen("emergency")}>{t.emergency}</Btn></Links>
-  <GenericDrawn item={{en:"Patients",fr:"Patients"}} icon={User} screens={PATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang}>
+  {/* Page buttons under the title, at the right (drawn .mc-actions): GenericDrawn places them after its head. */}
+  <GenericDrawn item={{en:"Patients",fr:"Patients"}} icon={User} screens={PATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang}
+   actions={<Links label={t.buttons}><Btn icon={Signature} onClick={()=>setOpen("consent")}>{t.consent}</Btn><Btn icon={UserPlus} onClick={()=>setOpen("register")}>{t.register}</Btn><Btn icon={FileHeart} onClick={()=>setOpen("record")}>{t.record}</Btn><Btn icon={LockOpen} onClick={()=>setOpen("emergency")}>{t.emergency}</Btn></Links>}>
    {sub===1?<PatientIdentityPanel screen="M01-S03"/>:
    <section className={cx.card} aria-labelledby="pt-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="pt-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={User}/></span>{fill(t.list,{n:rows.length})}</h2>
      <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search} aria-label={t.search}/>
-      <Btn primary icon={Plus} onClick={()=>setOpen("register")}>{t.open}</Btn></span></div>
+      <Btn primary icon={Plus} onClick={()=>setOpen("record")}>{t.open}</Btn></span></div>
     <p className={cx.showing} aria-live="polite">{searching&&hits.state==="busy"?t.searching:searching&&hits.state==="failed"?t.searchFailed:fill(t.showing,{a:rows.length?1:0,b:rows.length,n:rows.length})}</p>
+    {searching&&hits.state==="ready"&&hits.rows.length>=SEARCH_LIMIT&&<p className={cx.showing}>{fill(t.more,{n:SEARCH_LIMIT})}</p>}
     {!searching&&<Unread phase={phase} lang={lang} what={t.what}/>}
     {(searching||phase==="ready")&&<Table lang={lang} caption={fill(t.list,{n:rows.length})} empty={rows.length===0} cols={[{icon:User,label:t.patient},{icon:Users,label:t.sexAge},{icon:CalendarDays,label:t.last},{icon:Activity,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {rows.map(r=><tr key={r.id}>

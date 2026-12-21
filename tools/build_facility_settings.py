@@ -13,7 +13,8 @@ REQUIRED = ("key", "module", "labelEn", "labelFr", "type", "scope", "ownerServic
 STATES = {"working", "form_here", "gap"}
 # Dedicated BFF routes allowed as web read/write paths: each checks origin and CSRF on its write and forwards only this path.
 DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings",  # lib/queue-calls/queue-calls.mjs (M03 V1154)
-                 "/api/clinical/triage/arrivals/settings"}  # lib/consultation/arrivals-bff.mjs (M03 V1157)
+                 "/api/clinical/triage/arrivals/settings",  # lib/consultation/arrivals-bff.mjs (M03 V1157)
+                 "/api/clinical/triage/consultation/queue/home-settings"}  # lib/consultation-bff.mjs (M03 V1171)
 # Service API prefix -> browser proxy. Longest first.
 PROXIES = [
     ("/api/v1/operations/M19/billing/", "/api/billing-and-cashier/proxy/"), ("/api/v1/operations/M36/", "/api/devices-and-gateways/proxy/"),

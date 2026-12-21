@@ -50,6 +50,12 @@ public class SchedulingApi {
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.day(a(jwt),from,to,limit));
  }
+ /** The doctor's clinic diary: appointments and free slots of the caller's own clinic, or of the resource asked for, in at most 8 days (read only). */
+ @GetMapping("/appointments/diary")
+ public ResponseEntity<Map<String,Object>> diary(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(required=false) UUID resourceId){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.diary(a(jwt),from,to,resourceId));
+ }
  @GetMapping("/appointments/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
  public ResponseEntity<Map<String,Object>> appointment(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.appointment(a(jwt),id));
@@ -165,6 +171,12 @@ public class SchedulingApi {
   @PathVariable String action,@RequestHeader(value="Idempotency-Key",required=false)String key,
   @RequestBody Closure request){
   return reply(store.appointmentAction(a(jwt),key(key),id,action,request));
+ }
+ /** "With doctor": stamps the start of the consultation on an arrived appointment. */
+ @PostMapping("/appointments/{id}/start")
+ public ResponseEntity<Object> startConsultation(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version request){
+  return reply(store.startConsultation(a(jwt),key(key),id,request));
  }
  @PostMapping("/appointments/{id}/reschedule")
  public ResponseEntity<Object> move(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,

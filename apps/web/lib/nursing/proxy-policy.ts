@@ -16,6 +16,8 @@ const GET_ROUTES=[
  "tasks-created-by-me",
  // V1159: reception's own department tasks that nobody has started
  "desk-tasks",
+ // V1175: the signed-in person's own handover draft
+ "handover-draft",
  "encounters/"+U+"/handovers","my-handovers","handovers/"+U,
  // V515/V519: scoped handover lists and the tasks the caller completed (my-completed-tasks)
  "my-completed-tasks","handovers","handover-notes","handover-settings",
@@ -32,7 +34,9 @@ const GET_ROUTES=[
  // V1153: who may reopen a task marked done (read by staff; changed by an administrator with clinical:workflow_rules on the hospital settings screen)
  "task-reopen-settings",
  // V1165/V1166: a report to the doctor and whether it arrived, the report behind a notification, and who receives them
- "doctor-reports/"+U,"doctor-reports/by-message/"+U,"doctor-report-settings"
+ "doctor-reports/"+U,"doctor-reports/by-message/"+U,"doctor-report-settings",
+ // V1177: the review target and the "By when" words of the doctor's own report (hospital settings screen)
+ "doctor-own-report-settings"
 ];
 const POST_ROUTES=[
  "policies","policies/"+U+"/review","policies/"+U+"/retire",
@@ -42,6 +46,8 @@ const POST_ROUTES=[
  "doses/"+U+"/effect-checks","death-reports",
  // V496: a ward-level task directed by the head of department or an administrator
  "wards/"+U+"/tasks",
+ // V1175: keep or empty the signed-in person's own handover draft
+ "handover-draft","handover-draft/clear",
  "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)",
  // V515: whole-ward handover submission and batch acknowledgement, notes and settings
  "handovers/ward","handovers/ward/"+U+"/acknowledge","handover-notes","handover-notes/"+U+"/acknowledge","handover-settings",
@@ -54,7 +60,9 @@ const POST_ROUTES=[
  // V1153: change who may reopen a task marked done (hospital settings screen)
  "task-reopen-settings",
  // V1165: the nurse tells the doctor; V1166: change who receives it (hospital settings screen)
- "doctor-reports","doctor-report-settings"
+ "doctor-reports","doctor-report-settings",
+ // V1177: change the review target and the "By when" words of the doctor's own report
+ "doctor-own-report-settings"
 ];
 const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
 const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);

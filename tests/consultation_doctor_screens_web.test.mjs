@@ -71,9 +71,9 @@ test("the chart restores itself from the server, never from the address or brows
  assert.match(client,/OWN_CONSULTATIONS_API=QUEUE_API\+"\?scope=mine-in-consultation"/);
  assert.match(own,/fetch\(OWN_CONSULTATIONS_API,/);
  assert.match(chart,/useOwnConsultations\(screen==="M05-S01"\)/);
- assert.match(chart,/if\(own\.own\?\.length===1\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly");
+ assert.match(chart,/if\(own\.own\?\.length===1&&!own\.own\[0\]\.pausedReason\)openOwn\(own\.own\[0\]\)/,"exactly one consultation in progress opens directly, unless it is paused");
  // Owner, 13 Dec 2026 (2-doctor.html): with no patient open, the drawn Consultations page lists them, each with Continue.
- assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{openOwn\} queueHref=\{QUEUE_HOME\}\/>\}/);
+ assert.match(chart,/\{listing&&<ConsultationsPage lang=\{lang\} own=\{own\.own\} ownPhase=\{own\.phase\} onResume=\{continueOwn\} onRetryOwn=\{own\.retry\} queueHref=\{QUEUE_HOME\}\/>\}/);
  const page=read("components/encounters/ConsultationsPage.tsx");
  assert.match(page,/onClick=\{\(\)=>onResume\(e\)\}/);assert.match(page,/does not mean you have none/);assert.match(page,/Cela ne signifie pas que vous n’en avez aucune/);
  assert.match(chart,/ticketForVisit\(own\.own,visit\.patient,visit\.encounter\)/,"Finish consultation follows the ticket of the open visit");
@@ -204,7 +204,8 @@ test("French follows the hospital's typography: a no-break space before : ; ? ! 
 test("the queue follows the drawing's Patient queue and hands its one read to the page around it",()=>{
  assert.match(queue,/type QueueStage="waiting"\|"in_consultation"\|"investigations"\|"results"\|"completed"/,"the five drawn stages");
  assert.match(queue,/const READ_STAGES:readonly QueueStage\[\]=\["waiting","in_consultation"\]/,"only two are filled by the queue API");
- assert.match(queue,/\{!readStage&&<StateMessage kind="unavailable" message=\{t\.stageNotYet\}\/>\}/,"the others say so, never an empty list");
+ assert.match(queue,/\{!readStage&&stageView&&<div data-stage=\{stage\} data-stage-phase=\{stageView\.phase\}>/,"the three later stages are read on their own");
+ assert.match(queue,/stageView\.phase==="failed"&&<StateMessage kind="error" message=\{t\.stageFailed\}/,"a failed read says so, never an empty list");
  assert.match(queue,/stage==="waiting"\?e\.state==="WAITING"\|\|e\.state==="CALLED":stage==="in_consultation"&&e\.state==="IN_CONSULTATION"/);
  assert.match(queue,/<th scope="col" data-number=""><Dot className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colNumber\}<\/th>/,"the drawn header icons");assert.match(queue,/\{first\+i\+1\}/,"the number runs on across pages");
  assert.match(queue,/\{!onPage&&<th scope="col"><IdCard className=\{q\.thIcon\} aria-hidden="true"\/>\{t\.colRecord\}<\/th>\}<th scope="col"><MessageSquare className=\{q\.thIconBig\} aria-hidden="true"\/>\{t\.colReason\}<\/th>/,"the drawn MRN and reason columns on the home (clinical-core sends both since V508); the Patient queue page draws the MRN under the name");

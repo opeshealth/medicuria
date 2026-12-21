@@ -1,0 +1,782 @@
+[
+ {
+  "key": "m10.doctorOwnReport.reviewTargetMinutes",
+  "module": "M10",
+  "labelEn": "Doctor’s report. Results reviewed on time: within how many minutes",
+  "labelFr": "Rapport du médecin. Résultats examinés à temps : en combien de minutes",
+  "type": "integer",
+  "default": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: a released laboratory report is expected to be acknowledged within one hour; the figure is a share for the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "reviewTargetMinutes",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m10.doctorOwnReport.criticalResultBy",
+  "module": "M10",
+  "labelEn": "Doctor’s report. By when: a critical result not reviewed",
+  "labelFr": "Rapport du médecin. Échéance : résultat critique non examiné",
+  "type": "enum",
+  "values": [
+   "AT_ONCE",
+   "TODAY",
+   "END_OF_SHIFT",
+   "HOSPITAL_POLICY"
+  ],
+  "default": "AT_ONCE",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: the \"By when\" word printed in \"Matters needing action\". It is a word on the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "criticalResultBy",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m10.doctorOwnReport.overdueTaskBy",
+  "module": "M10",
+  "labelEn": "Doctor’s report. By when: an overdue task",
+  "labelFr": "Rapport du médecin. Échéance : tâche en retard",
+  "type": "enum",
+  "values": [
+   "AT_ONCE",
+   "TODAY",
+   "END_OF_SHIFT",
+   "HOSPITAL_POLICY"
+  ],
+  "default": "TODAY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: the \"By when\" word printed in \"Matters needing action\". It is a word on the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "overdueTaskBy",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m10.doctorOwnReport.unsignedDocumentBy",
+  "module": "M10",
+  "labelEn": "Doctor’s report. By when: an unsigned document",
+  "labelFr": "Rapport du médecin. Échéance : document non signé",
+  "type": "enum",
+  "values": [
+   "AT_ONCE",
+   "TODAY",
+   "END_OF_SHIFT",
+   "HOSPITAL_POLICY"
+  ],
+  "default": "END_OF_SHIFT",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: the \"By when\" word printed in \"Matters needing action\". It is a word on the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "unsignedDocumentBy",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m10.doctorOwnReport.openConsultationBy",
+  "module": "M10",
+  "labelEn": "Doctor’s report. By when: a consultation not finished",
+  "labelFr": "Rapport du médecin. Échéance : consultation non terminée",
+  "type": "enum",
+  "values": [
+   "AT_ONCE",
+   "TODAY",
+   "END_OF_SHIFT",
+   "HOSPITAL_POLICY"
+  ],
+  "default": "END_OF_SHIFT",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: the \"By when\" word printed in \"Matters needing action\". It is a word on the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "openConsultationBy",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m10.doctorOwnReport.incidentBy",
+  "module": "M10",
+  "labelEn": "Doctor’s report. By when: an incident under review",
+  "labelFr": "Rapport du médecin. Échéance : incident en cours d’examen",
+  "type": "enum",
+  "values": [
+   "AT_ONCE",
+   "TODAY",
+   "END_OF_SHIFT",
+   "HOSPITAL_POLICY"
+  ],
+  "default": "HOSPITAL_POLICY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-own-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-own-report-settings",
+  "screenId": "M28-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default as drawn in 2-doctor.html, My reports: the \"By when\" word printed in \"Matters needing action\". It is a word on the report and stops nothing.",
+  "table": "nursing_doctor_report_settings (V1177)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox. The five “By when” words and the target are saved together.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Les cinq échéances et le délai cible sont enregistrés ensemble.",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-own-report-settings",
+   "valuePath": "incidentBy",
+   "write": {
+    "path": "/api/nursing/proxy/doctor-own-report-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewTargetMinutes",
+      "labelEn": "Results reviewed on time: within how many minutes",
+      "labelFr": "Résultats examinés à temps : en combien de minutes",
+      "type": "number",
+      "required": true,
+      "currentPath": "reviewTargetMinutes",
+      "min": 5,
+      "max": 10080
+     },
+     {
+      "name": "criticalResultBy",
+      "labelEn": "By when: a critical result not reviewed",
+      "labelFr": "Échéance : résultat critique non examiné",
+      "type": "select",
+      "required": true,
+      "currentPath": "criticalResultBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "overdueTaskBy",
+      "labelEn": "By when: an overdue task",
+      "labelFr": "Échéance : tâche en retard",
+      "type": "select",
+      "required": true,
+      "currentPath": "overdueTaskBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "unsignedDocumentBy",
+      "labelEn": "By when: an unsigned document",
+      "labelFr": "Échéance : document non signé",
+      "type": "select",
+      "required": true,
+      "currentPath": "unsignedDocumentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "openConsultationBy",
+      "labelEn": "By when: a consultation not finished",
+      "labelFr": "Échéance : consultation non terminée",
+      "type": "select",
+      "required": true,
+      "currentPath": "openConsultationBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "incidentBy",
+      "labelEn": "By when: an incident under review",
+      "labelFr": "Échéance : incident en cours d’examen",
+      "type": "select",
+      "required": true,
+      "currentPath": "incidentBy",
+      "options": [
+       "AT_ONCE",
+       "TODAY",
+       "END_OF_SHIFT",
+       "HOSPITAL_POLICY"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

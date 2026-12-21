@@ -215,6 +215,16 @@
     "V1166__m10_nurse_report_settings.sql": "cfde0f0cca96d2168975daefc148834fd6edca2aa813de68d03948b53ce6a605",
     "V1167__m11_analyser_acceptance_and_phoned_critical_acknowledgement.sql": "3ad08a7c4ac253860fbf7c56e566bb71f204c3f36276dae1356481881c4e4b40",
     "V1169__m03_emergency_handover_mortuary_and_review_due.sql": "b32af35747a87855ad2b714a20282defb1927063c7e6e60460ac65d86089dcbc",
-    "V1170__m12_scan_queue_after_arrival.sql": "f9c192bbb1ab6263bc8e3691d2817512158620fa36d3bd79af1a47fe8ad6aa56"
+    "V1170__m12_scan_queue_after_arrival.sql": "f9c192bbb1ab6263bc8e3691d2817512158620fa36d3bd79af1a47fe8ad6aa56",
+    "V1171__m03_doctor_home_settings.sql": "41dd29d012a5a3124a4b8c9a385d399da1e78e27b64cd2112d88726b50223257",
+    "V1172__m05_doctor_result_reviews.sql": "302abcdc650c96ca51353695469ea00b22a7e6d689fdec076094602da237154f",
+    "V1173__m05_doctor_desk_settings.sql": "53b5e8171a659fd3482ba42bebba63c7c72d48424744c95921e4aa02446238b5",
+    "V1174__m05_own_consultations_index.sql": "174cd6def1f60acc497e78133b1a1d014d9bc16f8b4fbd2c8fb6988abfb5ec12",
+    "V1175__m10_handover_number_and_drafts.sql": "76f82bd1fde966d9624468b67560ba19762f17add6af571549c84bfacd2f17c2",
+    "V1176__m04_reserved_beds_and_doctor_rounds.sql": "1c7075dc1eedadd10785ef199dd7d983d820c41216fafe035311bdd64e39b487",
+    "V1177__m05_own_documents_and_m10_doctor_report_settings.sql": "f030f26d94f17c1dc09c06128c96748c2c8d48f0e5970c5fd6a36d59b7bc18c9",
+    "V1178__m11_lab_department_work_and_settings.sql": "85e3dadc483361e42752f3495d230e9168182fadb0384d95579a647599997ed6",
+    "V1179__m11_analyser_messages.sql": "3c3c72153a3c6d5a205413ecc5f3649fae1b759eb0e55c2b464df5ba9f436d4d",
+    "V1180__m10_incident_drafts_and_additions.sql": "fd40c145794f180a1f1e7a322fd498401b481f44c899e18aa72891574c7139c1"
   }
 }

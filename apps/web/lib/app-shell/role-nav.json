@@ -5159,7 +5159,7 @@
      "items": [
       {
        "en": "Patient queue",
-       "fr": "File des patients",
+       "fr": "File d’attente",
        "icon": "Users",
        "ids": [
         "M03-S01",
@@ -5228,7 +5228,7 @@
       },
       {
        "en": "Ward & beds",
-       "fr": "Services et lits",
+       "fr": "Salles et lits",
        "icon": "Hospital",
        "ids": [
         "M04-S04"
@@ -5243,7 +5243,7 @@
      "items": [
       {
        "en": "Results inbox",
-       "fr": "Résultats reçus",
+       "fr": "Résultats",
        "icon": "FlaskConical",
        "ids": [
         "M11-S08",
@@ -5264,7 +5264,7 @@
       },
       {
        "en": "Orders & prescriptions",
-       "fr": "Demandes et prescriptions",
+       "fr": "Demandes et ordonnances",
        "icon": "Pill",
        "ids": [
         "M08-S01",
@@ -5284,7 +5284,7 @@
       },
       {
        "en": "Referrals",
-       "fr": "Références",
+       "fr": "Orientations",
        "icon": "ArrowLeftRight",
        "ids": [
         "M16-S01",
@@ -5350,7 +5350,7 @@
       },
       {
        "en": "Handover",
-       "fr": "Transmissions",
+       "fr": "Relève",
        "icon": "ArrowRightLeft",
        "ids": [
         "M10-S04",
@@ -5883,7 +5883,7 @@
    "bar": {
     "search": {
      "en": "Search patient, sample, test, or barcode...",
-     "fr": "Rechercher un patient, un échantillon, un examen ou un code-barres..."
+     "fr": "Chercher patient, échantillon, analyse ou code-barres..."
     },
     "scan": {
      "en": "Scan barcode",
@@ -5936,6 +5936,20 @@
        ]
       },
       {
+       "en": "Analyser results",
+       "fr": "Résultats des automates",
+       "icon": "Cpu",
+       "href": "/workforce/laboratory/analyser-results",
+       "area": "M11"
+      },
+      {
+       "en": "Sent out tests",
+       "fr": "Examens envoyés",
+       "icon": "Truck",
+       "href": "/workforce/laboratory/sent-out-tests",
+       "area": "M11"
+      },
+      {
        "en": "Patients",
        "fr": "Patients",
        "icon": "User",
@@ -5966,7 +5980,7 @@
       },
       {
        "en": "Equipment",
-       "fr": "Équipements",
+       "fr": "Équipement",
        "icon": "Monitor",
        "href": "/workforce/laboratory/equipment",
        "area": "M11",
@@ -6010,17 +6024,21 @@
       },
       {
        "en": "Settings",
-       "fr": "Paramètres",
+       "fr": "Réglages",
        "icon": "Settings",
        "href": "/workforce/laboratory/settings",
-       "area": "M11"
+       "area": "M11",
+       "setting": {
+        "key": "settingsShown",
+        "showWhen": "true",
+        "read": "/api/lab/proxy/lab-settings"
+       }
       },
       {
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Box",
-       "href": "/workforce/stock-requests",
-       "area": "M22"
+       "href": "/workforce/stock-requests"
       }
      ]
     }

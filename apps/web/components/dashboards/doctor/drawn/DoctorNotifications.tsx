@@ -85,7 +85,7 @@ const TEXT={
   required:"Action required",mustAck:"Read it, then acknowledge it.",noAction:"No action is required. This is for your information.",history:"History",raised:"Raised",
   from:"From",system:"System",historyWhat:"the history of this notification",deliveredTo:"Delivered to {who}",markedRead:"Marked read",forwardedTo:"Forwarded to {who}",escalated:"Escalated",ackedBy:"Acknowledged by {who}, {at}",
   noteOptional:"Note (optional)",noteRequired:"Note (required: what you did)",noteNeeded:"Write what you did before acknowledging a critical notification.",notFound:"This notification is not in your list."},
- fr:{title:"Notifications",unreadN:"{n} non lues",markAll:"Tout marquer comme lu",settings:"Réglages",close:"Fermer",tabs:"Listes des notifications",all:"Toutes",unread:"Non lues",action:"Action requise",urgent:"Urgentes",read:"Lues",
+ fr:{title:"Notifications",unreadN:"{n} non lues",markAll:"Tout marquer lu",settings:"Réglages",close:"Fermer",tabs:"Listes des notifications",all:"Toutes",unread:"Non lues",action:"Action requise",urgent:"Urgentes",read:"Lues",
   types:"Type",allTypes:"Tous les types",results:"Résultats",imaging:"Imagerie",patients:"Patients",appointments:"Rendez-vous",dates:"Date",allDates:"Toutes les dates",today:"Aujourd’hui",earlier:"Plus tôt",
   notification:"Notification",type:"Type",when:"Quand",marks:"Marques",actionCol:"Action",open:"Ouvrir",critical:"Critique",preview:"Choisissez une notification pour l’afficher ici.",what:"vos notifications",
   partial:"Certaines notifications n’ont pas pu être marquées comme lues. Réessayez.",acknowledge:"Acquitter",ackFailed:"Non acquittée. Réessayez.",shown:"{n} affichées",

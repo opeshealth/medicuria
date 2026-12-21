@@ -88,7 +88,8 @@ public class SchedulingApplication {
     case "stale_version","booking_conflict","invalid_transition","evidence_unavailable",
      "idempotency_collision","slot_not_open","resource_not_active","roster_unavailable",
      "companion_slot_unavailable","offer_expired","slot_in_use","outside_preferred_window",
-     "identity_proof_expired","identity_proof_replayed"->409;
+     "identity_proof_expired","identity_proof_replayed",
+     "follow_up_booked","follow_up_offer_open"->409;
     case "identity_proof_not_configured","override_governance_unavailable","reminder_channel_unavailable","proxy_consent_unavailable"->503;
     default->422;
    };

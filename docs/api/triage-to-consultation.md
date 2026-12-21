@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.5.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.6.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -1417,6 +1417,7 @@ This operation takes no body.
 | `entries[].pausedReason` | yes | text or null | Why the consultation is paused, set by PAUSE and cleared by RESUME (V513); null while not paused. |
 | `entries[].pausedAt` | yes | text (date-time) or null | When the consultation was paused (V513); null while not paused. |
 | `entries[].sentInAt` | yes | text (date-time) or null | When reception marked the called patient as gone in (V750, action SENT_IN); null or absent while not marked. |
+| `entries[].recordNumber` | yes | text, pattern `^[0-9A-F]{8}$` | The short record number (M01), as printed on the patient's card. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
 | `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, or more than 20 with scope=mine-in-consultation. |
@@ -1495,7 +1496,8 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "triagedAt": "2026-12-12T08:52:10.004211Z",
       "pausedReason": null,
       "pausedAt": null,
-      "sentInAt": null
+      "sentInAt": null,
+      "recordNumber": "00000000"
     }
   ],
   "assignedPoints": 1,
@@ -1543,7 +1545,8 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
       "triagedAt": "2026-12-12T08:52:10.004211Z",
       "pausedReason": null,
       "pausedAt": null,
-      "sentInAt": null
+      "sentInAt": null,
+      "recordNumber": "00000000"
     }
   ],
   "assignedPoints": 1,
@@ -3005,6 +3008,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.6.0
+
+Additive: every ConsultationQueueEntry carries recordNumber, the short record number printed on the patient's card; no member and no problem code was removed.
 
 ### Version 1.5.0
 

@@ -16,7 +16,7 @@ import {printElement} from "../consultation/print-document";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {
- parseAudit,parseDiagnoses,parseDispenses,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,stepOf,useParsed,useReads,
+ codeWords,parseAudit,parseDiagnoses,parseDispenses,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,stepOf,useParsed,useReads,
  type AuditRow,type Dispense,type LabResult,type StepKey
 } from "./record-data";
 import r from "./record.module.css";
@@ -37,16 +37,16 @@ const T={
   allVisits:"The service does not say which visit each order belongs to: all of this patient's orders are listed.",patient:"Patient",visit:"Visit",record:"Record state",
   signed:"Signed",unsigned:"Not signed yet",section:"Section"},
  fr:{title:"Consultation du {d}",all:"Toutes les consultations",print:"Aperçu et impression",consultation:"Consultation",vitals:"Constantes",notes:"Notes du médecin",diagnosis:"Diagnostic",
-  medicines:"Médicaments prescrits",lab:"Analyses de laboratoire",imaging:"Imagerie et tracés",steps:"Qui a fait chaque étape",verification:"Dossier et vérification",
+  medicines:"Médicaments prescrits",lab:"Examens de laboratoire",imaging:"Imagerie et tracés",steps:"Qui a fait chaque étape",verification:"Traçabilité et vérification",
   step:"Étape",by:"Par",when:"Quand",medicine:"Médicament",status:"État",prescribedBy:"Prescrit par",dispensedBy:"Délivré par",test:"Analyse",result:"Résultat",requestedBy:"Demandé par",
-  verifiedBy:"Vérifié par",study:"Examen",reportedBy:"Rapporté et vérifié par",note:"Note",author:"Auteur",signedBy:"Signé par",none:"Rien d’enregistré pour cette visite.",
+  verifiedBy:"Validé par",study:"Examen",reportedBy:"Interprété et validé par",note:"Note",author:"Auteur",signedBy:"Signée par",none:"Rien d’enregistré pour cette visite.",
   reading:"Lecture…",denied:"Votre rôle ne peut pas lire ceci.",failed:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien.",
   nc:"Pas encore relié : {r}",noActor:"le service ne renvoie pas qui l’a fait",noTime:"le service ne renvoie pas l’heure",
   auditNone:"Non enregistré dans l’audit de cette visite",vitalsWhy:"cette page ne lit pas encore les valeurs des constantes : voir l’onglet Constantes du dossier",triage:"le triage est lu par entrée de file, pas par visite",
   seen:"aucun service n’enregistre quel médecin a ouvert un résultat",
   sArrival:"Arrivée à la visite",sTriage:"Triage",sStart:"Médecin affecté",sVitals:"Constantes enregistrées",sNote:"Note rédigée",sOrders:"Analyses demandées",sResults:"Résultats vérifiés",
-  sSeen:"Résultats vus par le médecin",sRx:"Prescrit",sDispense:"Délivré",sSign:"Signé",sAdmission:"Admission",sDischarge:"Sortie",
-  checkCode:"Code de contrôle",link:"Lien de vérification",noCode:"aucun service ne délivre encore de code de contrôle de consultation",noLink:"il n’existe pas encore de route publique de vérification",
+  sSeen:"Résultats vus par le médecin",sRx:"Prescrit",sDispense:"Dispensé",sSign:"Signé",sAdmission:"Admission",sDischarge:"Sortie",
+  checkCode:"Code de vérification",link:"Lien de vérification",noCode:"aucun service ne délivre encore de code de contrôle de consultation",noLink:"il n’existe pas encore de route publique de vérification",
   allVisits:"Le service n’indique pas à quelle visite appartient chaque demande : toutes les demandes de ce patient sont listées.",patient:"Patient",visit:"Visite",record:"État du dossier",
   signed:"Signé",unsigned:"Pas encore signé",section:"Section"},
 } as const;
@@ -80,6 +80,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
  const results=(id:string)=>{const s=second[`/api/lab/proxy/orders/${id}/results`];return s?.phase==="ready"?parseLabResults(s.body):null;};
  const ref=useRef<HTMLDivElement>(null);
 
+ const words=(code:string)=>codeWords(code,lang);
  const nc=(why:string)=>t.nc.replace("{r}",why);
  const name=(id:string|null,why=t.noActor)=>id?staffName(staff,id,lang):nc(why);
  const when=(at:string|null)=>at?showTime(at):nc(t.noTime);
@@ -123,7 +124,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
     <section className={r.box} aria-label={t.consultation}><h2><Stethoscope aria-hidden="true"/>{t.consultation}</h2>
      <dl className={r.dl}>
       <dt>{t.visit}</dt><dd>{e.slice(0,8)}</dd>
-      <dt>{t.diagnosis}</dt><dd>{dx.phase==="ready"?(dx.data??[]).filter(d=>d.status.toUpperCase()==="ACTIVE").map(d=>(d.code?d.code+" ":"")+d.display).join("; ")||t.none:phaseWords(dx.phase)}</dd>
+      <dt>{t.diagnosis}</dt><dd>{dx.phase==="ready"?(dx.data??[]).filter(d=>d.status.toUpperCase()==="ACTIVE"&&d.certainty.toUpperCase()!=="RULED_OUT").map(d=>(d.code?d.code+" ":"")+d.display+(/^(SUSPECTED|PROVISIONAL)$/i.test(d.certainty)?" ("+words(d.certainty).toLocaleLowerCase(lang)+")":"")).join("; ")||t.none:phaseWords(dx.phase)}</dd>
       <dt>{t.record}</dt><dd>{noteIx.phase==="ready"?(signed.length?t.signed:t.unsigned):phaseWords(noteIx.phase)}</dd>
      </dl></section>
     <section className={r.box} aria-label={t.vitals}><h2><HeartPulse aria-hidden="true"/>{t.vitals}</h2>
@@ -132,7 +133,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <section className={r.box} aria-label={t.notes}><h2><StickyNote aria-hidden="true"/>{t.notes}</h2>
     {noteIx.phase!=="ready"?state(noteIx.phase):!(noteIx.data??[]).length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.note}</th><th>{t.status}</th></tr></thead>
-      <tbody>{(noteIx.data??[]).filter(n=>!n.confidential).map(n=><tr key={n.id}><td>{n.title||"—"}</td><td>{n.status}</td></tr>)}</tbody></table></div>}
+      <tbody>{(noteIx.data??[]).filter(n=>!n.confidential).map(n=><tr key={n.id}><td>{n.title||"—"}</td><td>{words(n.status)}</td></tr>)}</tbody></table></div>}
     {latestSigned&&(note.phase==="ready"&&note.data?<dl className={r.dl+" "+r.noteDl}>
      <dt>{t.author}</dt><dd>{name(note.data.author)}</dd><dt>{t.signedBy}</dt><dd>{name(note.data.signer)} · {when(note.data.signedAt)}</dd>
      {Object.entries(note.data.sections).map(([k,v])=><Fragment key={k}><dt>{human(k)}</dt><dd>{v}</dd></Fragment>)}
@@ -142,19 +143,19 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
     {meds.phase!=="ready"?state(meds.phase):!visitMeds.length?<p className={r.state}>{t.none}</p>:<>
      {!anyTagged&&<p className={r.state}>{t.allVisits}</p>}
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.medicine}</th><th>{t.status}</th><th>{t.prescribedBy}</th><th>{t.dispensedBy}</th></tr></thead>
-      <tbody>{visitMeds.map(m=>{const d=dispenses(m.orderId);return <tr key={m.orderId}><td>{m.medication}</td><td>{m.status||"—"}</td><td>{name(m.prescriber)}</td>
+      <tbody>{visitMeds.map(m=>{const d=dispenses(m.orderId);return <tr key={m.orderId}><td>{m.medication}</td><td>{m.status?words(m.status):"—"}</td><td>{name(m.prescriber)}</td>
        <td>{d===null?"—":d.length?d.map(x=>name(x.by)).join("; "):t.none}</td></tr>;})}</tbody></table></div></>}
    </section>
    <section className={r.box} aria-label={t.lab}><h2><FlaskConical aria-hidden="true"/>{t.lab}</h2>
     {labs.phase!=="ready"?state(labs.phase):!visitLabs.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.test}</th><th>{t.result}</th><th>{t.requestedBy}</th><th>{t.verifiedBy}</th></tr></thead>
       <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
-       :[<tr key={o.orderId}><td>{o.tests}</td><td>{res===null?"—":o.status}</td><td>{name(o.by)}</td><td>—</td></tr>];})}</tbody></table></div>}
+       :[<tr key={o.orderId}><td>{o.tests}</td><td>{res===null?"—":words(o.status)}</td><td>{name(o.by)}</td><td>—</td></tr>];})}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.imaging}><h2><ScanLine aria-hidden="true"/>{t.imaging}</h2>
     {imgPhase!=="ready"?state(imgPhase):!visitImg.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.study}</th><th>{t.status}</th><th>{t.requestedBy}</th><th>{t.reportedBy}</th></tr></thead>
-      <tbody>{visitImg.map(i=><tr key={i.requestId}><td>{i.study}</td><td>{i.state||"—"}</td><td>{i.requestedBy?name(i.requestedBy)+(i.requestedAt?" · "+showTime(i.requestedAt):""):nc(t.noActor)}</td><td>{i.by?name(i.by)+" · "+when(i.at):i.at?when(i.at):"—"}</td></tr>)}</tbody></table></div>}
+      <tbody>{visitImg.map(i=><tr key={i.requestId}><td>{i.study}</td><td>{i.state?words(i.state):"—"}</td><td>{i.requestedBy?name(i.requestedBy)+(i.requestedAt?" · "+showTime(i.requestedAt):""):nc(t.noActor)}</td><td>{i.by?name(i.by)+" · "+when(i.at):i.at?when(i.at):"—"}</td></tr>)}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.steps}><h2><ClipboardCheck aria-hidden="true"/>{t.steps}</h2>
     <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.step}</th><th>{t.by}</th><th>{t.when}</th></tr></thead>

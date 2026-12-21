@@ -11,12 +11,12 @@ const PAGES={results:"results",patients:"patients",catalog:"test-catalog",qc:"qu
 test("the laboratory sidebar is the drawn one: every item, in the drawn order, opens a page the laboratory work area holds",()=>{
  const nav=JSON.parse(read(web+"lib/app-shell/role-nav.json"));
  const items=nav.drawn.R15.sections.flatMap(s=>s.items);
- assert.deepEqual(items.map(i=>i.en),["Samples","Worklist","Results","Patients","Test Catalog","Quality Control","Equipment","Reagents & Inventory","Reports","Team & Tasks","Settings","Stock requests"]);
+ assert.deepEqual(items.map(i=>i.en),["Samples","Worklist","Results","Analyser results","Sent out tests","Patients","Test Catalog","Quality Control","Equipment","Reagents & Inventory","Reports","Team & Tasks","Settings","Stock requests"]);
  assert.equal(nav.drawn.R15.home.en,"Dashboard");
  for(const i of items.slice(0,2))assert.ok(!i.href&&i.ids.length,i.en+" opens its laboratory screen");
  for(const i of items.slice(2,-1)){assert.match(i.href,/^\/workforce\/laboratory\/[a-z-]+$/,i.en);assert.equal(i.area,"M11",i.en);}
   // Stock requests is the shared department page (drawings 1 to 6, SYNC-CONTRACT), as in the doctor, nurse and imaging drawn menus: the live /workforce/stock-requests, not the laboratory stub page.
-  const stockReq=items.at(-1);assert.equal(stockReq.href,"/workforce/stock-requests",stockReq.en);assert.equal(stockReq.area,"M22",stockReq.en);
+  const stockReq=items.at(-1);assert.equal(stockReq.href,"/workforce/stock-requests",stockReq.en);assert.equal(stockReq.area,undefined,stockReq.en);
  assert.ok(items.find(i=>i.en==="Results").ids.includes("M11-S07"),"verification and release stays on the menu under Results");
  assert.equal(items.at(-1).icon,"Box");
  assert.match(read(web+"components/app-shell/AppShell.tsx"),/const DRAWN_ICONS:Record<string,LucideIcon>=\{[^}]*\bBox\b/);
@@ -57,14 +57,15 @@ test("the laboratory overrides sheet (after the drawing's own, Dw6): flat, token
 
 test("Results: the drawn chips filter on what the laboratory service returns, and nothing is written",()=>{
  const pages=read(web+"components/lab/LabDrawnPages.tsx"),text=read(web+"components/lab/lab-pages-text.ts");
- for(const route of ['"orders/status/PROCESSED"','"orders/status/VERIFIED"','"critical/open"','"orders/"+id+"/reports"'])assert.ok(pages.includes(route),route);
+ for(const route of ['"orders/status/PROCESSED"','"orders/status/VERIFIED"','"critical/open"'])assert.ok(pages.includes(route),route);
+ assert.match(pages,/s\(r\.releasedAt\)!==""/,"released or not is read from the order list, not with one request per order");
  assert.match(pages,/released\[s\(r\.orderId\)\]===false/,"To release: validated orders with no released report");
  assert.match(pages,/released\[s\(r\.orderId\)\]===true/,"Released: validated orders with a released report");
  assert.match(pages,/openCritical\(/,"Critical opens the critical result in the drawn panel, never in the address");
  assert.ok(text.includes('resultTabs:{validate:"To validate",release:"To release",released:"Released",critical:"Critical"}'));
  assert.ok(text.includes('resultTabs:{validate:"À valider",release:"À libérer",released:"Libérés",critical:"Critiques"}'));
  const results=pages.slice(pages.indexOf("function Results"),pages.indexOf("function Patients"));
- assert.match(read(web+"components/lab/drawn/LabDrawnFrame.tsx"),/<\/Dw6>\s*\{page==="results"&&!blocked&&<section[^>]*><h3>[^<]*<\/h3>[^<]*<ExpectedResultWorklist lang=\{lang\}\/>/,"awaited follow-up sits under the drawn Results page, outside the drawing's scope (the drawing has no such list)");
+ assert.match(read(web+"components/lab/drawn/LabDrawnFrame.tsx"),/\{awaiting&&!blocked&&<section[^>]*>\s*<ExpectedResultWorklist lang=\{lang\}\/>/,"the awaited follow-up opens from the drawn Results page");
  assert.match(results,/critical\/sweep/,"escalate overdue posts the sweep command");
 });
 
@@ -113,7 +114,7 @@ test("exact drawing: test catalog, reports and team toolbars and words",()=>{
  assert.ok(text.includes('catalogTabs:{tests:"Tests",sampleTypes:"Sample types",ranges:"Reference ranges",'),"drawn tab order first");
  assert.ok(text.includes('catalog:"Everything the laboratory can do. A change is proposed with its source and approved by a second person."'));
  assert.ok(text.includes('reports:"Pick a report and a period. Every report can be printed or exported."'));
- assert.match(pages,/\{t\.addTest\}/);assert.match(pages,/aria-label=\{t\.findTest\}/,"catalog search filters tests and ranges");
+ assert.match(pages,/\{t\.proposeTest\}/);assert.match(pages,/aria-label=\{t\.findTest\}/,"catalog search filters tests and ranges");
  const rr=read(web+"components/lab/drawn/LabReagentsReports.tsx"),team=read(web+"components/lab/drawn/LabTeamSettings.tsx");
  assert.match(rr,/reports\//,"reports read real aggregates for the period");assert.match(rr,/t\.reportTiles\[0\]/,"report tiles are drawn from the read totals");
  assert.match(team,/aria-label=\{t\.setShift\}/,"set-a-shift is a working form on the draft roster");

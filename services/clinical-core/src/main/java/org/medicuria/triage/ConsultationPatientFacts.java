@@ -27,6 +27,9 @@ public final class ConsultationPatientFacts {
   this.connections=Objects.requireNonNull(connections);this.zone=Objects.requireNonNull(zone);
  }
 
+ /** The hospital's time zone, so a caller can tell where "today" starts. */
+ public ZoneId zone(){return zone;}
+
  private interface Work<T>{T run(Connection c) throws SQLException;}
  private <T> T tx(Work<T> work){
   try(Connection c=connections.open()){

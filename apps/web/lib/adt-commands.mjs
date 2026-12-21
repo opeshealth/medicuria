@@ -17,6 +17,7 @@ const OPERATIONS=new Map([
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
  ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
+ ["encounter.release_bed_proposal",{keys:[],valid:()=>true,capabilities:[]}],
  ["encounter.request_transfer",{keys:["destinationId"],valid:i=>canonical(i.destinationId),capabilities:[]}],
  ["encounter.accept_transfer",{keys:[],valid:()=>true,capabilities:["encounter.transfer.accept"]}],
  ["encounter.cancel_transfer",{keys:[],valid:()=>true,capabilities:[]}],

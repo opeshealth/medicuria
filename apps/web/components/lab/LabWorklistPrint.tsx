@@ -13,7 +13,8 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {showTime} from "../../lib/facility-profile";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {labStatus,plainCode} from "./lab-text";
+import {plainCode} from "./lab-text";
+import {LETTERHEAD_TEXT} from "../print/letterhead-model";
 import {s,urgentFirst,useLab,useTestNames,type LabList} from "./lab-kit";
 import {LabPaperPreview} from "./LabPaperPreview";
 import css from "./lab-workspace.module.css";
@@ -35,15 +36,19 @@ export function PrintWorklist({list,className}:{list:LabList;className?:string})
   const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_WORKLIST",documentRef:""}));
   return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;};
  },[printedAt]);
- const head=[t.accession,t.patient,t.tests,t.specimenType,t.priority,t.received,t.status];
+ const fr=lang==="fr",title=fr?"LISTE DE TRAVAIL":"BENCH WORKLIST";
+ // Drawn sheet (labSheet "work"): Time, Patient, Tests, Priority. The sample number and type stay under the tests, because the bench finds the tube by them.
+ const head=[fr?"Heure":"Time",t.patient,fr?"Analyses":"Tests",t.priority];
  const stamp=printedAt||openedAt;
  const table=<table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{s(row.accessionNo)||"—"}</td><td>{patientName(row.patientId)} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}</td>
-   <td>{plainCode(s(row.specimenTypeCode))||"—"}</td><td>{s(row.priority)==="STAT"?"STAT":stateLabel(row.priority,lang)}</td><td>{row.receivedAt?showTime(s(row.receivedAt)):"—"}</td><td>{labStatus(t,lang,row.orderStatus)}</td></tr>)}</tbody></table>;
+  <tbody>{all.map(row=><tr key={s(row.specimenId)}><td>{row.requestedAt||row.receivedAt?showTime(s(row.requestedAt??row.receivedAt)):"—"}</td><td>{patientName(row.patientId)} · {recordNumber(s(row.patientId))}</td><td>{testNames(row.testCodes)}<br/><small>{[s(row.accessionNo),plainCode(s(row.specimenTypeCode),lang)].filter(Boolean).join(" · ")}</small></td>
+   <td>{s(row.priority)==="STAT"?"STAT":stateLabel(row.priority,lang)}</td></tr>)}</tbody></table>;
  const shown=<p>{t.bar.printed}: {stamp&&showTime(stamp)} · {t.bar.shown}: {all.length}</p>;
  const paper=<>
-  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={t.bar.printTitle} lang={lang} date={stamp?showTime(stamp):undefined}/>
+  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={stamp?showTime(stamp):undefined}/>
   {shown}{table}
+  {/* The drawn signature boxes: technician and supervisor. */}
+  <div className="mc-lh mc-lh-a4-landscape mc-lh-signs">{[fr?"Technicien":"Technician",fr?"Responsable":"Supervisor"].map(x=><div key={x}><b>{x}</b><span>{LETTERHEAD_TEXT[lang].nameSignDate}</span></div>)}</div>
   <PrintFooter model={model} lang={lang} printedAt={stamp?showTime(stamp):undefined}/>
  </>;
  return <>

@@ -138,7 +138,13 @@ export function labView(reads,now=Date.now()){
   stat:ok(r)?r.rows.filter(o=>isStat(o.priority)).length:null};});
  // Patients waiting for a sample (owner request 2026-12-09): the accepted and recollection orders already read for the status counts, most urgent first.
  const toCollect=byPriority([...rowsOf(reads["orders-ACCEPTED"]),...rowsOf(reads["orders-RECOLLECT_REQUIRED"])].sort((a,b)=>String(a.requestedAt??"").localeCompare(String(b.requestedAt??""))));
- return {critical,overdue:critical.filter(n=>n.overdue),escalated:critical.filter(n=>n.escalatedAt),bench,statBench:bench.filter(s=>isPriority(s.priority)),statuses,
+ // Drawing, "Today's sample queue": every order that is not released yet, each at its next step. Orders with a sample on the bench come from the
+ // bench read; an order there twice (one sample received, another still to collect) keeps both rows, because both steps are still to do.
+ const onBench=new Set(bench.map(s=>String(s.orderId??"")));
+ const open=byPriority([...["REQUESTED","ACCEPTED","RECOLLECT_REQUIRED","COLLECTED"].flatMap(s=>rowsOf(reads["orders-"+s])),
+  ...["RECEIVED","PROCESSED"].flatMap(s=>rowsOf(reads["orders-"+s])).filter(o=>!onBench.has(String(o.orderId??""))),
+  ...rowsOf(reads["orders-VERIFIED"]).filter(o=>!o.releasedAt)].sort((a,b)=>String(a.requestedAt??"").localeCompare(String(b.requestedAt??""))));
+ return {open,critical,overdue:critical.filter(n=>n.overdue),escalated:critical.filter(n=>n.escalatedAt),bench,statBench:bench.filter(s=>isPriority(s.priority)),statuses,
   recollect:rowsOf(reads["orders-RECOLLECT_REQUIRED"]),toCollect};
 }
 

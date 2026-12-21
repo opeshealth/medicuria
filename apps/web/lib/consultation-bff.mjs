@@ -41,10 +41,14 @@ export function upstream(method,segments,query){
  const base="/api/v1/triage/consultation-queue";
  if(method==="GET"){
   if(a===undefined)return !query||query===OWN_SCOPE?base+(query?"?"+query:""):query.startsWith("pointId=")&&validUuid(query.slice(8))?base+"?"+query:null;
+  // My work (contract medicuria-m03-doctor-home-v1): the doctor's later stages and the hospital's settings of the page. Read only here, no query.
+  if((a==="my-stages"||a==="home-settings")&&b===undefined)return query?null:base+"/"+a;
   return validUuid(a)&&b==="triage"&&!query?base+"/"+a+"/triage":null;
  }
  if(query||b!==undefined)return null;
  if(a===undefined)return base;
+ // Changing the page's settings: clinical-core asks for consultation:manage, a reason and the version seen.
+ if(a==="home-settings")return base+"/home-settings";
  return validUuid(a)?base+"/"+a:null;
 }
 

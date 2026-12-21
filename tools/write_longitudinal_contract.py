@@ -40,7 +40,11 @@ ok200={
    obj({'observations':{'type':'array','maxItems':100,'items':obs_item},'nextCursor':nullable_id})),
  'note-index':ok('Private note metadata only, no clinical body or unavailable confidential notes',
    obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
-     'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**nullable_id,'description':'The note this one amends, or null'}})},'nextId':nullable_id})),
+     'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'},'parent':{**nullable_id,'description':'The note this one amends, or null'},
+     'secondReviewRequired':{'type':'boolean','description':"The note needs a second person's review before it is signed (V513). Optional for older servers."},
+     'author':{'type':'string','format':'uuid','description':'Who wrote the note. Optional for older servers.'},
+     'signedAt':{'type':['string','null'],'format':'date-time','description':'When the note was signed; null until then. Optional for older servers.'}},
+     ['id','status','title','confidential','parent'])},'nextId':nullable_id})),
  'observations/{observationId}/lineage':ok('Private bounded correction lineage without narrative metadata',
    obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'verifier':nullable_id,'device':{'type':['string','null'],'maxLength':128}})}})),
 }

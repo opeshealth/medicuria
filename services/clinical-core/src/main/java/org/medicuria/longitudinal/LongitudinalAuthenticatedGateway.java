@@ -35,7 +35,8 @@ public final class LongitudinalAuthenticatedGateway {
  public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation,UUID author) {
   static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device,ObservationActions.interpretation(o),o.author);}
  }
-  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent,boolean secondReviewRequired) {}
+  /** author: who wrote the note; signedAt: when it was signed, null until then. */
+  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent,boolean secondReviewRequired,UUID author,Instant signedAt) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
   private final Persistence persistence;
   private final ClinicalCaseCore core;
@@ -241,7 +242,7 @@ public final class LongitudinalAuthenticatedGateway {
       .filter(n->afterId==null||n.id.compareTo(afterId)>0).sorted(Comparator.comparing(n->n.id))
       .limit(limit+1L).toList();boolean more=candidates.size()>limit;
     List<Note> shown=more?candidates.subList(0,limit):candidates;
-    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent,n.secondReviewRequired)).toList(),
+    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent,n.secondReviewRequired,n.author,n.signedAt)).toList(),
       more?shown.get(shown.size()-1).id:null);
   }
   /** Patient-scoped correction history, including ancestors and descendants. No automatic interpretations. */

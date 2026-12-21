@@ -4,6 +4,7 @@
  * today; a field a service does not return is null, and the page says "Not connected" for it. Nothing is guessed or typed in.
  */
 import {useEffect,useMemo,useState} from "react";
+import {stateLabel} from "../../lib/clinical/server-message";
 
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
@@ -16,8 +17,22 @@ export function timeOf(o:Row,keys:readonly string[]):string|null{for(const k of 
 export function listOf(body:unknown,keys:readonly string[]):Row[]|null{
  const pick=(v:unknown)=>Array.isArray(v)?v.filter((x):x is Row=>!!x&&typeof x==="object"):null;
  if(Array.isArray(body))return pick(body);
- if(body&&typeof body==="object")for(const k of keys){const l=pick((body as Row)[k]);if(l)return l;}
+ if(body&&typeof body==="object"){
+  for(const k of keys){const l=pick((body as Row)[k]);if(l)return l;}
+  // The visit reads (audit, note index, observations) come inside {resource, patientId, encounterId, data}.
+  const data=(body as Row).data;
+  if(data&&typeof data==="object"&&!Array.isArray(data))for(const k of keys){const l=pick((data as Row)[k]);if(l)return l;}
+ }
  return null;
+}
+
+/** State codes the shared word list does not hold: note review, stopped prescription, imaging lifecycle and the side that owns a referral. */
+const MORE_STATES:Record<string,readonly [string,string]>={REVIEW:["In review","En relecture"],DISCONTINUED:["Stopped","Arrêté"],SCHEDULED:["Scheduled","Programmé"],ACQUIRED:["Images taken","Images réalisées"],
+ REFERRING:["Sending side","Côté demandeur"],RECEIVING:["Receiving side","Côté destinataire"]};
+/** A stored code in the words of the page's language; a code is never shown as it is stored. */
+export function codeWords(code:string,lang:"en"|"fr"):string{
+ const own=MORE_STATES[code.trim().toUpperCase()];
+ return own?own[lang==="fr"?1:0]:stateLabel(code,lang);
 }
 
 export type AuditRow={revision:number;operation:string;at:string;actor:string|null};
@@ -41,10 +56,16 @@ export function stepOf(op:string):StepKey|null{
  return null;
 }
 
-export type NoteRef={id:string;status:string;title:string;confidential:boolean};
+/** `author` and `signedAt` are null for a service that does not send them. */
+export type NoteRef={id:string;status:string;title:string;confidential:boolean;author:string|null;signedAt:string|null};
 export function parseNoteIndex(body:unknown):NoteRef[]|null{
  const rows=listOf(body,["notes"]);
- return rows?rows.filter(r=>UUID.test(str(r.id))).map(r=>({id:str(r.id),status:str(r.status),title:str(r.title),confidential:r.confidential===true})):null;
+ return rows?rows.filter(r=>UUID.test(str(r.id))).map(r=>({id:str(r.id),status:str(r.status),title:str(r.title),confidential:r.confidential===true,author:actorOf(r,["author","authorId"]),signedAt:timeOf(r,["signedAt"])})):null;
+}
+/** True when the visit has more notes than the index page holds, so the page can say so. */
+export function moreNotes(body:unknown):boolean{
+ const b=body&&typeof body==="object"?body as Row:null,d=b?.data&&typeof b.data==="object"?b.data as Row:b;
+ return typeof d?.nextId==="string";
 }
 export type NoteBody={author:string|null;signer:string|null;signedAt:string|null;title:string;status:string;body:string;sections:Record<string,string>};
 export function parseNote(body:unknown):NoteBody|null{
@@ -55,13 +76,26 @@ export function parseNote(body:unknown):NoteBody|null{
  return {author:actorOf(d,["author","authorId"]),signer:actorOf(d,["signer","signerId"]),signedAt:timeOf(d,["signedAt"]),title:str(d.title),status:str(d.status),body:d.body as string,sections};
 }
 
-export type Diagnosis={id:string;code:string;display:string;status:string;recordedBy:string|null;recordedAt:string|null};
+export type Diagnosis={id:string;code:string;display:string;status:string;certainty:string;recordedBy:string|null;recordedAt:string|null};
 export function parseDiagnoses(body:unknown):Diagnosis[]|null{
  const rows=listOf(body,["diagnoses","items"]);
- return rows?rows.map(r=>({id:str(r.diagnosisId)||str(r.id),code:str(r.code),display:str(r.display)||str(r.text)||"—",status:str(r.status)||"ACTIVE",
+ return rows?rows.map(r=>({id:str(r.diagnosisId)||str(r.id),code:str(r.code),display:str(r.display)||str(r.text)||"—",status:str(r.status)||"ACTIVE",certainty:str(r.certainty),
   recordedBy:actorOf(r,["recordedBy","enteredBy","authorId","createdBy"]),recordedAt:timeOf(r,["recordedAt","createdAt","enteredAt"])})):null;
 }
 
+/** "500 mg" from a FHIR Quantity; empty when the order carries none. */
+const quantity=(v:unknown)=>{const q=v&&typeof v==="object"?v as Row:null;return q&&(typeof q.value==="number"||str(q.value))?(String(q.value)+" "+(str(q.unit)||str(q.code))).trim():"";};
+const firstRow=(v:unknown):Row|null=>Array.isArray(v)&&v[0]&&typeof v[0]==="object"?v[0] as Row:null;
+/** The code of a FHIR CodeableConcept (its text or display when it has one). */
+const coded=(v:unknown)=>{const c=v&&typeof v==="object"?v as Row:null,k=firstRow(c?.coding);return str(c?.text)||str(k?.display)||str(k?.code);};
+
+/** How a medicine is taken, from the order's own FHIR dosage instruction (GET /api/medication/proxy/detail/{order}); empty strings when it is not there. */
+export type Dosage={dose:string;frequency:string;route:string};
+export function parseDosage(body:unknown):Dosage|null{
+ if(!body||typeof body!=="object")return null;
+ const fhir=(body as Row).fhir as Row|undefined,d=firstRow(fhir?.dosageInstruction),timing=d?.timing&&typeof d.timing==="object"?d.timing as Row:null;
+ return {dose:quantity(firstRow(d?.doseAndRate)?.doseQuantity),frequency:coded(timing?.code),route:coded(d?.route)};
+}
 export type Med={orderId:string;encounterId:string;medication:string;status:string;prescriber:string|null;at:string|null};
 export function parseMeds(body:unknown):Med[]|null{
  const rows=listOf(body,["items","orders"]);
@@ -85,11 +119,11 @@ export function parseLabOrders(body:unknown):LabOrder[]|null{
   return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"])};
  }).filter(o=>UUID.test(o.orderId)):null;
 }
-export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string};
+export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string;interpretation:string};
 export function parseLabResults(body:unknown):LabResult[]|null{
  const rows=listOf(body,["results","items"]);
  return rows?rows.map(r=>({test:str(r.analyteCode)||str(r.testCode)||"—",value:(r.valueNumeric!=null?String(r.valueNumeric):str(r.valueText)||str(r.value)||"—")+(str(r.unit)?" "+str(r.unit):""),
-  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status)})).filter(r=>r.status==="VERIFIED"):null;
+  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status),interpretation:str(r.interpretation)})).filter(r=>r.status==="VERIFIED"):null;
 }
 
 export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;requestedBy:string|null;requestedAt:string|null;by:string|null;at:string|null;critical:boolean};

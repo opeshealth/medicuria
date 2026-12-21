@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria M05 notes awaiting my signature",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Staff role-home worklist over the M05 note signing workflow. A READY note waits for its author to sign; a SIGNED note that requires a co-signature waits for the named reviewer until co-signed. Rows come from note_signature_worklist_index (V218), written in the same transaction as the encrypted case aggregate; identifiers, kind and time only. Scope comes from the verified bearer: the caller's facility, the caller as the awaiting signer, and the caller's care scope (no scope: an empty list)."
  },
  "components": {
@@ -54,10 +54,57 @@
       "schema": {
        "type": "string",
        "enum": [
-        "signed-today"
+        "signed-today",
+        "mine",
+        "numbers"
        ]
       },
-      "description": "signed-today (V513): list the notes the caller signed today instead of the notes awaiting signature."
+      "description": "signed-today (V513): list the notes the caller signed today instead of the notes awaiting signature. mine (V1177): every note the caller wrote, drafts included, newest first, with its document number and the totals of the whole list. numbers (V1177): the document number of each note of one patient of the caller's care scope (patient is then required)."
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "all",
+        "draft",
+        "signed"
+       ],
+       "default": "all"
+      },
+      "description": "Only with scope=mine. draft: DRAFT, REVIEW or READY; signed: SIGNED or AMENDED."
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "Only with scope=mine: first written at or after this instant."
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "Only with scope=mine: first written before this instant."
+     },
+     {
+      "name": "patient",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "Only with scope=numbers. A patient outside the care scope gives an empty list."
      }
     ],
     "responses": {
@@ -66,76 +113,220 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "items",
-          "page",
-          "size",
-          "total"
-         ],
-         "properties": {
-          "items": {
-           "type": "array",
-           "maxItems": 100,
-           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-             "patientId",
-             "encounterId",
-             "noteId",
-             "kind",
-             "since"
-            ],
-            "properties": {
-             "patientId": {
-              "type": "string",
-              "format": "uuid"
-             },
-             "encounterId": {
-              "type": "string",
-              "format": "uuid"
-             },
-             "noteId": {
-              "type": "string",
-              "format": "uuid"
-             },
-             "kind": {
-              "type": "string",
-              "enum": [
-               "SIGN",
-               "COSIGN",
-               "SIGNED"
-              ]
-             },
-             "since": {
-              "type": "string",
-              "format": "date-time"
-             },
-             "signedAt": {
-              "type": "string",
-              "format": "date-time",
-              "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
+         "oneOf": [
+          {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "items",
+            "page",
+            "size",
+            "total"
+           ],
+           "properties": {
+            "items": {
+             "type": "array",
+             "maxItems": 100,
+             "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+               "patientId",
+               "encounterId",
+               "noteId",
+               "kind",
+               "since"
+              ],
+              "properties": {
+               "patientId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "encounterId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "noteId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "kind": {
+                "type": "string",
+                "enum": [
+                 "SIGN",
+                 "COSIGN",
+                 "SIGNED"
+                ]
+               },
+               "since": {
+                "type": "string",
+                "format": "date-time"
+               },
+               "signedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
+               },
+               "diagnoses": {
+                "type": [
+                 "array",
+                 "null"
+                ],
+                "description": "Present with ?scope=signed-today: the live diagnoses of the visit, the primary one first, without those ruled out. Null when the caller lacks diagnosis:read.",
+                "items": {
+                 "type": "object",
+                 "additionalProperties": false,
+                 "required": [
+                  "display",
+                  "certainty"
+                 ],
+                 "properties": {
+                  "display": {
+                   "type": "string"
+                  },
+                  "certainty": {
+                   "type": "string",
+                   "enum": [
+                    "CONFIRMED",
+                    "PROVISIONAL",
+                    "SUSPECTED"
+                   ]
+                  }
+                 }
+                }
+               }
+              },
+              "signedAt": {
+               "type": "string",
+               "format": "date-time",
+               "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
+              }
              }
             },
-            "signedAt": {
-             "type": "string",
-             "format": "date-time",
-             "description": "Present with ?scope=signed-today (V513): when the caller signed the note."
+            "page": {
+             "type": "integer"
+            },
+            "size": {
+             "type": "integer"
+            },
+            "total": {
+             "type": "integer"
             }
            }
           },
-          "page": {
-           "type": "integer"
-          },
-          "size": {
-           "type": "integer"
-          },
-          "total": {
-           "type": "integer"
+          {
+           "type": "object",
+           "description": "scope=mine and scope=numbers. No title and no text: a title is read with the note index of the visit.",
+           "additionalProperties": false,
+           "required": [
+            "items",
+            "page",
+            "size",
+            "total",
+            "counts"
+           ],
+           "properties": {
+            "items": {
+             "type": "array",
+             "maxItems": 100,
+             "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+               "patientId",
+               "encounterId",
+               "noteId",
+               "status",
+               "documentNumber",
+               "writtenAt",
+               "signedAt"
+              ],
+              "properties": {
+               "patientId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "encounterId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "noteId": {
+                "type": "string",
+                "format": "uuid"
+               },
+               "status": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "enum": [
+                 "DRAFT",
+                 "REVIEW",
+                 "READY",
+                 "SIGNED",
+                 "AMENDED",
+                 "ENTERED_IN_ERROR",
+                 null
+                ]
+               },
+               "documentNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Per hospital, given by the database when the note is first kept; shown as DOC-n."
+               },
+               "writtenAt": {
+                "type": "string",
+                "format": "date-time"
+               },
+               "signedAt": {
+                "type": [
+                 "string",
+                 "null"
+                ],
+                "format": "date-time"
+               }
+              }
+             }
+            },
+            "page": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "size": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "total": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Rows of the whole list in the asked state."
+            },
+            "counts": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "all",
+              "draft",
+              "signed"
+             ],
+             "properties": {
+              "all": {
+               "type": "integer",
+               "minimum": 0
+              },
+              "draft": {
+               "type": "integer",
+               "minimum": 0
+              },
+              "signed": {
+               "type": "integer",
+               "minimum": 0
+              }
+             }
+            }
+           }
           }
-         }
+         ]
         }
        }
       }

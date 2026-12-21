@@ -286,6 +286,42 @@ export function queueCounts(rows){
  const list=rows??[];
  return {waiting:list.filter(r=>r.state==="WAITING"||r.state==="CALLED").length,inConsultation:list.filter(r=>r.state==="IN_CONSULTATION").length};
 }
+/**
+ * My work, tabs "Awaiting investigations" and "Completed" (GET consultation-queue/my-stages, contract medicuria-m03-doctor-home-v1): the doctor's own
+ * patients with the orders waited for, and the consultations the doctor finished today. Null when the body is not the documented one.
+ */
+export function parseStages(body){
+ const waiting=arr(body,"investigations"),done=arr(body,"completed");if(!waiting||!done)return null;
+ return {
+  investigations:waiting.filter(r=>r&&isId(r.patientId)&&Array.isArray(r.orders)).map(r=>({patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,
+   orders:r.orders.filter(o=>o&&isId(o.orderId)).map(o=>({id:o.orderId.toLowerCase(),name:longText(o.name),at:time(o.orderedAt)}))})).filter(r=>r.orders.length>0),
+  completed:done.filter(r=>r&&isId(r.entryId)&&isId(r.patientId)).map(r=>({entryId:r.entryId.toLowerCase(),patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,endedAt:time(r.endedAt)})),
+  hidden:Number.isInteger(body.hidden)?body.hidden:0,partial:body.truncated===true||(Array.isArray(body.unavailable)&&body.unavailable.includes("imaging"))};
+}
+/** One page of the laboratory's expected results (GET expected-results): the tests this doctor ordered or answers for that have no report yet. */
+export function parseExpected(body){
+ const items=arr(body,"items");if(!items)return null;
+ return items.filter(r=>r&&isId(r.itemId)).map(r=>({itemId:r.itemId,orderId:isId(r.orderId)?r.orderId.toLowerCase():"",patientId:isId(r.patientId)?r.patientId.toLowerCase():"",encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,name:str(r.testCode)}));
+}
+/**
+ * The patients waiting for a result, one line each: those of the doctor's consultations (tests and scans) and those the laboratory still expects a
+ * result for (ward patients, older orders, tests taken over from a colleague). An order found in both is counted and named once.
+ */
+export function awaitingPatients(stages,expected){
+ const rows=new Map();
+ const row=(patientId,encounterId)=>{let r=rows.get(patientId);if(!r)rows.set(patientId,r={patientId,encounterId,orders:new Set(),names:[],since:null});if(!r.encounterId)r.encounterId=encounterId;return r;};
+ for(const p of stages??[]){
+  const r=row(p.patientId,p.encounterId);
+  for(const o of p.orders){r.orders.add(o.id);if(o.name&&!r.names.includes(o.name))r.names.push(o.name);if(o.at&&(!r.since||Date.parse(o.at)<Date.parse(r.since)))r.since=o.at;}
+ }
+ const known=new Set([...rows.values()].flatMap(r=>[...r.orders]));
+ for(const e of expected??[]){
+  if(!e.patientId||known.has(e.orderId))continue;
+  const r=row(e.patientId,e.encounterId);
+  if(e.name&&!r.names.includes(e.name))r.names.push(e.name);
+ }
+ return [...rows.values()].map(({patientId,encounterId,names,since})=>({patientId,encounterId,names,since}));
+}
 /** Acuity as drawn on the queue: urgent (red, the warning sign) for emergencies and the urgent levels, routine (blue) for the others,
  * "not set" when triage gave no priority. The same reading as the queue's acuity pill, so the chart and the list agree. */
 export const URGENT_LEVELS=Object.freeze(["P1","P2","RED","ORANGE","IMMEDIATE","VERY_URGENT","URGENT","EMERGENCY"]);
@@ -433,15 +469,15 @@ export const DOCTOR_TEXT=Object.freeze({
   lists:"Listes de patients",updated:"Mis à jour à {t}",
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
-  qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_allergy:"Enregistrer une allergie",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
+  qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Chercher un patient",qa_handover:"Relève",qa_allergy:"Enregistrer une allergie",qa_intake:"Admission en urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Lire le résultat",
   patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   assignedHint:"Séjours dont vous êtes le médecin responsable ou membre de l’équipe de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   scope:"Afficher",scopeMine:"Qui me sont attribués",scopeAll:"Tout mon périmètre de soins",assignedNote:"Un séjour attribué avant cette liste y apparaît après sa prochaine modification.",responsible:"Responsable",careTeam:"Équipe de soins",
   needs:"Patients à prendre en charge",needsHint:"Ce dont chaque patient a besoin de votre part, urgences d’abord, puis l’attente la plus longue.",need:"Besoin",needFilter:"Filtrer par besoin",allNeeds:"Tous les besoins",
-  need_waiting:"En attente d’être vu",need_results:"Résultats à examiner",need_sign:"À signer ou revoir",need_round:"Visite en service",need_referral:"Orientation reçue",
+  need_waiting:"En attente d’être vu",need_results:"Résultats à lire",need_sign:"À signer ou revoir",need_round:"Tour de salle",need_referral:"Orientation reçue",
   needsNotYet:"Les suivis à échéance ne figurent pas encore ici : aucune liste de suivi n’est connectée.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
-  results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",
+  results:"Résultats à lire",resultsHint:"Critiques d’abord, puis les plus anciens.",
   notes:"Notes à signer",notesHint:"Notes en attente de votre signature ou contre-signature.",
   orders:"Prescriptions et demandes",ordersHint:"Prescriptions en brouillon, autorisées ou suspendues dans votre périmètre, et prescriptions à réévaluer après un changement de sécurité.",
   referrals:"Orientations",referralsHint:"Orientations ouvertes de votre établissement, les plus récentes d’abord.",
@@ -451,17 +487,17 @@ export const DOCTOR_TEXT=Object.freeze({
   ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
   allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",allergyOpen:"Ouvrir les allergies et en enregistrer une",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
-  SIGN:"Signer",COSIGN:"Contre-signer",review:"Revue requise",stop:"Arrêt en cours",reassess:"À réévaluer",
+  SIGN:"Signer",COSIGN:"Contre-signer",review:"Lecture requise",stop:"Arrêt en cours",reassess:"À réévaluer",
   REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",
   emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
-  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"À examiner",
-  chartHours:"Patients par heure aujourd’hui",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
+  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"Lecture requise",
+  chartHours:"Patients par heure",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
   hoursNotYet:"Pas encore disponible : aucun décompte des patients du jour par heure n’est connecté.",ordersNotYet:"Pas encore disponible : aucun décompte des demandes du jour par type n’est connecté.",
-  activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Événement",colAction:"Action",
-  acuityUrgent:"Urgent",acuityRoutine:"Courant",acuityUnset:"Priorité non définie",acuityWaiting:"en attente",acuityNone:"Personne n’attend.",acuityLabel:"Priorité des patients en attente : {list}",
+  activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Ce qui s’est passé",colAction:"Action",
+  acuityUrgent:"Urgent",acuityRoutine:"Normal",acuityUnset:"Priorité non définie",acuityWaiting:"en attente",acuityNone:"Personne n’attend.",acuityLabel:"Priorité des patients en attente : {list}",
   
  },
 });

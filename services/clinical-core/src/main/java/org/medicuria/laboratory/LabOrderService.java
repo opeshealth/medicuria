@@ -29,6 +29,7 @@ public final class LabOrderService {
  private static final Pattern ACCESSION = Pattern.compile("^LAB[A-HJ-NP-Z2-9]{10}$");
  private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  private static final SecureRandom RANDOM = new SecureRandom();
+ private static final Set<String> STATUSES = Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED");
  private final LabKernel k;
 
  public LabOrderService(LabKernel k) { this.k = Objects.requireNonNull(k); }
@@ -386,7 +387,32 @@ public final class LabOrderService {
   + LAST_CALL.formatted("(SELECT pr.display_name FROM practitioner_registry pr WHERE pr.tenant_id = pc.tenant_id AND pr.facility_id = pc.facility_id AND pr.practitioner_id = pc.called_by)") + ",requesting_unit,"
   + RETURN.formatted("rt.reason_code") + "," + RETURN.formatted("rt.note") + "," + RETURN.formatted("rt.returned_at");
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt");
- private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "testCodes", "releasedAt");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "lastCalledAt", "lastCallOutcome", "lastCalledByName", "requestingUnit", "returnReasonCode", "returnNote", "returnedAt", "testCodes", "releasedAt",
+  "testNames", "specimenTypeCodes", "accessionNos", "mainResultTestCode", "mainResultAnalyteCode", "mainResultValueKind", "mainResultValueNumeric", "mainResultValueText", "mainResultUnit", "mainResultInterpretation", "mainResultStatus", "latestReportId");
+ /** Most rows one order list answers; the answer always carries the full count beside them (listOrdersPage), so a shorter list is never silent. */
+ private static final int LIST_ROWS = 500;
+ private static final String LIST_FILTER = " WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) AND (? OR patient_id = ANY(?))";
+
+ /** Registered names of staff by id (text keys, as the read models carry them). A person who is not in the register has no entry. */
+ static Map<String, String> staffNames(Connection c, java.util.Collection<UUID> ids) throws SQLException {
+  Map<String, String> out = new HashMap<>();
+  if (!ids.isEmpty())
+   for (String[] row : query(c, "SELECT practitioner_id::text, display_name FROM practitioner_registry WHERE practitioner_id = ANY(?)", r -> new String[]{r.getString(1), r.getString(2)},
+    c.createArrayOf("uuid", new HashSet<>(ids).toArray()))) out.put(row[0], row[1]);
+  return out;
+ }
+ /** Adds a name beside each staff id of the rows: pairs of (id member, name member). An unknown id gives a null name, never a guess. */
+ static void putStaffNames(Connection c, List<Map<String, Object>> rows, String... idThenName) throws SQLException {
+  Set<UUID> ids = new HashSet<>();
+  for (var row : rows) for (int i = 0; i < idThenName.length; i += 2) if (row.get(idThenName[i]) != null) ids.add(UUID.fromString(String.valueOf(row.get(idThenName[i]))));
+  var names = staffNames(c, ids);
+  for (var row : rows) for (int i = 0; i < idThenName.length; i += 2) row.put(idThenName[i + 1], row.get(idThenName[i]) == null ? null : names.get(String.valueOf(row.get(idThenName[i]))));
+ }
+ /** The short record number shown for a patient, from M01's own rule. */
+ static void putRecordNumber(Map<String, Object> row) {
+  Object patient = row.get("patientId");
+  row.put("patientRecordNumber", patient == null ? null : org.medicuria.registration.api.PatientRecordNumbers.of(UUID.fromString(String.valueOf(patient))));
+ }
  private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified", "collectedByName", "collectedByMe");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified,"
   // The collector as the registered practitioner name of this facility (M05 registry, same runtime scope); null when not collected or not registered, never the staff id.
@@ -394,14 +420,46 @@ public final class LabOrderService {
 
  public List<Map<String, Object>> listOrders(TrustedAccessContext a, String status, UUID patientId) {
   k.guard(a, "lab:read");
-  if (status != null && !Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED").contains(status)) throw new Refused("invalid_filter");
+  if (status != null && !STATUSES.contains(status)) throw new Refused("invalid_filter");
+  return k.tx(c -> orderRows(c, a, status, patientId));
+ }
+ /** The same list with the number of orders that match ({@code total}), which is larger than the rows when the list was cut at its limit. */
+ public Map<String, Object> listOrdersPage(TrustedAccessContext a, String status, UUID patientId) {
+  k.guard(a, "lab:read");
+  if (status != null && !STATUSES.contains(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
-   return query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
-     // When the first report of the order was released (null when none): the drawn Released tile and chips.
-     + "(SELECT min(rp.released_at) FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id) FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
-     + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_LIST_ROW,
-     status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   var rows = orderRows(c, a, status, patientId);
+   Object total = rows.size() < LIST_ROWS ? (Object) rows.size() : one(c, "SELECT count(*) FROM lab_orders" + LIST_FILTER, r -> r.getLong(1),
+    status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("orders", rows);
+   out.put("total", total);
+   return out;
   });
+ }
+ /**
+  * The rows of the lists. Beside the order: the hospital's own test names in the order of testCodes, the sample types the tests need, the sample numbers issued,
+  * and one main result (the most serious current value) with its state, so a list never shows an unverified value as a final one.
+  */
+ private static List<Map<String, Object>> orderRows(Connection c, TrustedAccessContext a, String status, UUID patientId) throws SQLException {
+   var rows = query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
+     // When the first report of the order was released (null when none): the drawn Released tile and chips.
+     + "(SELECT min(rp.released_at) FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id),"
+     + "ARRAY(SELECT coalesce(cv.display, i.test_code) FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code),"
+     + "ARRAY(SELECT DISTINCT cv.specimen_type_code FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id AND cv.specimen_type_code IS NOT NULL ORDER BY cv.specimen_type_code),"
+     + "ARRAY(SELECT sp.accession_no FROM lab_specimens sp WHERE sp.tenant_id=lab_orders.tenant_id AND sp.facility_id=lab_orders.facility_id AND sp.order_id=lab_orders.order_id AND sp.status<>'REJECTED' ORDER BY sp.created_at, sp.specimen_id),"
+     + "mr.main_test,mr.main_analyte,mr.main_kind,mr.main_numeric,mr.main_text,mr.main_unit,mr.main_flag,mr.main_state,(SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=lab_orders.tenant_id AND rp.facility_id=lab_orders.facility_id AND rp.order_id=lab_orders.order_id ORDER BY rp.report_version DESC LIMIT 1) FROM lab_orders "
+     + "LEFT JOIN LATERAL (SELECT r.test_code AS main_test,r.analyte_code AS main_analyte,r.value_kind AS main_kind,r.value_numeric AS main_numeric,r.value_text AS main_text,r.unit AS main_unit,r.interpretation AS main_flag,r.status AS main_state "
+     + "FROM lab_results r WHERE r.tenant_id=lab_orders.tenant_id AND r.facility_id=lab_orders.facility_id AND r.order_id=lab_orders.order_id AND r.status IN ('ENTERED','VERIFIED') AND r.value_kind<>'NOT_PERFORMED' "
+     + "ORDER BY (CASE WHEN r.interpretation LIKE 'CRITICAL%' THEN 0 WHEN r.interpretation='OUTSIDE_REFERENCE' THEN 1 ELSE 2 END), (r.status='ENTERED'), r.test_code, r.analyte_code, r.result_id LIMIT 1) mr ON true"
+     + LIST_FILTER + " ORDER BY requested_at DESC, order_id LIMIT " + LIST_ROWS, ORDER_LIST_ROW,
+     status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   for (var row : rows) {
+    putRecordNumber(row);
+    // A value no range was set up for says so, as on the results themselves.
+    if (row.get("mainResultStatus") != null && row.get("mainResultInterpretation") == null) row.put("mainResultInterpretation", "NOT_EVALUATED");
+   }
+   return rows;
  }
 
  public Map<String, Object> orderDetail(TrustedAccessContext a, UUID orderId) {
@@ -433,14 +491,17 @@ public final class LabOrderService {
  /** Bench worklist (S05): every RECEIVED specimen of an unfinished order, also while another specimen of that order is still awaited. No analyzer binding here (M36 is separate). */
  public List<Map<String, Object>> worklist(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
+  return k.tx(c -> { var rows = query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'ENTERED'), "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED'), sp.patient_id, "
-    + "ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code) "
-    + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
+    + "ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code), "
+    + "ARRAY(SELECT coalesce(cv.display, i.test_code) FROM lab_order_items i JOIN lab_config_versions cv ON cv.tenant_id=i.tenant_id AND cv.facility_id=i.facility_id AND cv.config_id=i.test_config_id WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code) "
+    + ", o.requested_at FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
     + "WHERE sp.status = 'RECEIVED' AND o.status NOT IN ('VERIFIED','CANCELLED') AND (? OR sp.patient_id = ANY(?)) "
-    + "ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
-    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults", "patientId", "testCodes"),
-    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
+    + "ORDER BY sp.received_at, sp.specimen_id LIMIT 500",
+    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults", "patientId", "testCodes", "testNames", "requestedAt"),
+    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   rows.forEach(LabOrderService::putRecordNumber);
+   return rows; });
  }
 }

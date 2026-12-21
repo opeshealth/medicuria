@@ -57,8 +57,8 @@ Result per account: compared, matching, corrected, kept different and why, still
 | 1 | Reception | 324 | yes | yes; ID document codes and reminders remain | yes | yes | first run done: only small style items open, lists without rows still to be seen | yes, 20 December 23:33 |
 | 2 | Nurse | 141 | yes | yes | #689, #690 | 20 December 23:40 | yes: see "After release" | 20 December 23:46 |
 | 3 | Cashier, billing, finance | 179 | yes | yes | #689, #690 | 20 December 23:40 | yes, all three roles: see "After release" | 20 December 23:46 |
-| 4 | Doctor | 268 | yes | | | | | |
-| 5 | Laboratory | 74 | yes | | | | | |
+| 4 | Doctor | 268 | yes | yes, some items left | #691 | 21 December 03:41 | no, pages opened only | 21 December 04:02 |
+| 5 | Laboratory | 74 | yes | yes, some items left | #691 | 21 December 03:41 | no, pages opened only | 21 December 04:02 |
 | 6 | Pharmacy | 184 | yes | | | | | |
 | 7 | Stock office | 359 | yes | | | | | |
 | 8 | Emergency | not counted | | | | | | |
@@ -129,7 +129,7 @@ Writing the workflow pages from the drawings showed 159 places, in twelve accoun
 | Reception, from start of the comparison to merged | about 1.5 hours |
 | Nurse and Cashier, corrections and read-through (started the old way) | 46 minutes, 22:14 to 23:00 on 20 December 2026 |
 | Nurse and Cashier, live switch-over with backup | under 3 minutes, 20 December 23:43 to 23:46 |
-| Doctor and Laboratory (first pair done fully the new way) | not started |
+| Doctor and Laboratory, from start to live (02:42 to 04:02 on 21 December 2026) | 1 hour 20 minutes; the second comparison is still to be done |
 
 Missing server work does not shrink as much as page work. Accounts with much of it (Stock office, Health programmes, Support services, patient portal and staff phone) may miss the target. If the Doctor and Laboratory pair misses it, this table is corrected with the real number the same day.
 

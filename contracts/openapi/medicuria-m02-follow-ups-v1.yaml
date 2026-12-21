@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Medicuria M02 doctor follow-ups
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     A doctor (m02:waitlist) asks to see a patient again by a date, with why and a phone to call when missed. Reception (m02:read) lists the
     facility's follow-ups; a requester without m02:read lists their own. "stands" is DUE, BOOKED, MISSED, DONE or CANCELLED, read from the
-    linked appointment's status and the facility date. Every write needs an Idempotency-Key. Storage scheduling-core V100.
+    linked appointment's status and the facility date. Every write needs an Idempotency-Key. Storage scheduling-core V100 and V569.
+    The waiting-list entry given with a follow-up stays in step with it: MOVE changes its wished window to the whole new day; LINK, DONE and
+    CANCEL take it off the list; accepting its offer links the new appointment.
 servers: [{url: https://scheduling.invalid}]
 security: [{bearer: []}]
 paths:
@@ -34,6 +36,7 @@ paths:
                 dueOn: {type: string, format: date}
                 reason: {type: string, minLength: 2, maxLength: 500}
                 contactPhone: {type: [string, 'null'], pattern: '^\+?[0-9 ()-]{6,32}$'}
+                waitlistId: {type: [string, 'null'], format: uuid, description: The waiting-list entry of the same patient written for this follow-up. One follow-up per entry.}
       responses:
         '201': {description: Created or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/FollowUp'}}}}
         '403': {$ref: '#/components/responses/Error'}
@@ -42,7 +45,11 @@ paths:
   /api/v1/scheduling/follow-ups/{id}/actions:
     post:
       operationId: changeFollowUp
-      summary: LINK an appointment (m02:book, same patient), DONE or CANCEL (the requester, or m02:cancel).
+      summary: LINK an appointment (m02:book, same patient); DONE, CANCEL or MOVE (the requester, or m02:cancel); CALL (m02:waitlist, the requester or a holder of m02:read).
+      description: >-
+        CALL needs outcome and records what happened on a call to the patient, append-only. MOVE needs dueOn, today or later. A follow-up with
+        an appointment still to come is refused (409 follow_up_booked): move the appointment. One whose appointment was cancelled or missed
+        lets it go. While the waiting list has an open offer, MOVE is refused (409 follow_up_offer_open).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/Key'}
@@ -54,14 +61,17 @@ paths:
               type: object
               required: [action, expectedVersion]
               properties:
-                action: {type: string, enum: [LINK, DONE, CANCEL]}
+                action: {type: string, enum: [LINK, DONE, CANCEL, CALL, MOVE]}
                 expectedVersion: {type: integer, minimum: 1}
                 appointmentId: {type: [string, 'null'], format: uuid}
+                outcome: {type: [string, 'null'], enum: [PATIENT_COMING, NO_ANSWER, PATIENT_BETTER, SENT_ELSEWHERE, null]}
+                dueOn: {type: [string, 'null'], format: date}
       responses:
         '200': {description: Changed or replayed, content: {application/json: {schema: {$ref: '#/components/schemas/FollowUp'}}}}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -84,6 +94,14 @@ components:
         appointmentId: {type: [string, 'null'], format: uuid}
         appointmentStatus: {type: [string, 'null']}
         appointmentAt: {type: [string, 'null'], format: date-time}
+        came: {type: boolean, description: The linked appointment is ARRIVED or FULFILLED.}
+        originalDueOn: {type: string, format: date, description: The date first asked for; the same as dueOn until it is moved.}
+        waitlistId: {type: [string, 'null'], format: uuid}
+        waitlistStatus: {type: [string, 'null']}
+        lastCallOutcome: {type: [string, 'null'], enum: [PATIENT_COMING, NO_ANSWER, PATIENT_BETTER, SENT_ELSEWHERE, null]}
+        lastCallAt: {type: [string, 'null'], format: date-time}
+        viewerMayClose: {type: boolean, description: 'This caller may use DONE, CANCEL and MOVE on it now.'}
+        viewerMayCall: {type: boolean, description: This caller may use CALL on it now.}
         version: {type: integer}
         requestedBy: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}

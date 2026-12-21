@@ -30,7 +30,7 @@ import org.medicuria.security.TrustedAccessContext;
  * Contract: contracts/openapi/medicuria-clinical-order-search-v1.json. Read only: no audit row (reads of these lists are not audited by their owners either).
  */
 @Controller
-@RequestMapping({"/api/v1/clinical/orders/search"})
+@RequestMapping({"/api/v1/clinical/orders/search","/api/v1/clinical/orders/result-reviews","/api/v1/clinical/orders/desk-settings"})
 public final class OrderSearchHttpHandler {
  /** The raw request paths this endpoint answers; the legacy servlet hands exactly these to Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). */
  public static boolean owns(String rawPath){return handles(rawPath);}
@@ -56,12 +56,15 @@ public final class OrderSearchHttpHandler {
 
  public OrderSearchHttpHandler(BearerAdmission bearer,ScopedConnections connections,Gates gates,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.gates=Objects.requireNonNull(gates);this.clock=Objects.requireNonNull(clock);
+  this.desk=new DoctorDeskHttpHandler(bearer,connections,gates,clock);
  }
- public static boolean handles(String rawPath){return PATH.equals(rawPath);}
+ /** The doctor desk (reviewed results and page settings, V1172/V1173) shares this mount. */
+ private final DoctorDeskHttpHandler desk;
+ public static boolean handles(String rawPath){return PATH.equals(rawPath)||DoctorDeskHttpHandler.handles(rawPath);}
  private static void problem(ClinicalExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
  /** Escapes ILIKE wildcards so the search text is matched literally. */
  static String like(String q){return "%"+q.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";}
- private static String json(String s){
+ static String json(String s){
   if(s==null)return "null";
   StringBuilder b=new StringBuilder("\"");
   for(char ch:s.toCharArray()){
@@ -72,6 +75,7 @@ public final class OrderSearchHttpHandler {
  }
 
  public void handle(ClinicalExchange x)throws IOException{
+  if(DoctorDeskHttpHandler.handles(x.getRequestURI().getRawPath())){desk.handle(x);return;}
   UUID rid=UUID.randomUUID();
   try{
    var uri=x.getRequestURI();

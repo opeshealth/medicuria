@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M16 referrals API
-  version: 1.1.0
+  version: 1.2.0
   description: >
     Authenticated hospital-cell scoped management contracts. All authority evidence
     is independently issued. No institutional clinical or legal certification is
@@ -109,7 +109,10 @@ paths:
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
       responses:
         '200':
-          description: Authorized scoped page with optional nextCursor
+          description: >
+            Authorized scoped page with optional nextCursor. Each row also carries what the notices say (V563), null when nothing was recorded:
+            received_at, reminded_at, information_requested_at, receiver_answer (ACCEPTED or DECLINED) and raised_urgency (URGENT or EMERGENCY).
+            While a referral is SENT only notices of its present version count.
           headers:
             X-Referral-Scope:
               description: Opaque workspace binding for a browser command. Carries no authorization.
@@ -268,6 +271,78 @@ paths:
         '200': {description: Escalations of the referral, newest first}
         '401': {description: Authentication required}
         '403': {description: Access denied}
+  /api/v1/referrals/received:
+    get:
+      operationId: listReceivedReferrals
+      description: Referrals other facilities of the cell sent to the caller's facility, newest first (V100). Same notice fields as the page rows, plus direction RECEIVED and from_facility. Needs m16:read.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: Received referrals}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: invalid_limit}
+  /api/v1/referrals/{id}/notices:
+    post:
+      operationId: recordReferralNotice
+      description: >
+        Append-only notice about a SENT referral (V563). The receiving facility records RECEIVED, INFORMATION_REQUEST, ACCEPTED or DECLINED
+        (m16:receiving_review); the referring facility records REMINDER (m16:send). An answer records the receipt first when it is missing.
+        The referral itself is not changed: it still moves to ACCEPTED or REJECTED only with the issued receiving proof. Nothing is sent outside the cell.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER]}
+                message: {type: [string, 'null'], maxLength: 1000, description: 'Required for INFORMATION_REQUEST and DECLINED'}
+                capacityCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+                reasonCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+                appointmentAt: {type: [string, 'null'], format: date-time, description: 'Required for ACCEPTED, in the future; refused for the other kinds'}
+      responses:
+        '200': {description: The receipt was already recorded}
+        '201': {description: Recorded with its audit and outbox rows}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not a referral of the caller's side}
+        '409': {description: 'invalid_transition (not SENT), already_answered, or a reused key'}
+        '422': {description: 'invalid_notice, message_required, invalid_message, appointment_required, invalid_appointment, invalid_reason_code'}
+    get:
+      operationId: listReferralNotices
+      description: Every notice of the referral, newest first, for either of its two facilities. Needs m16:read.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Notices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, kind, referral_version, recorded_by, recorded_at, from_sender]
+                  properties:
+                    id: {type: string, format: uuid}
+                    kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER, URGENT]}
+                    message: {type: [string, 'null']}
+                    level: {type: [string, 'null'], enum: [URGENT, EMERGENCY, null]}
+                    capacity_code: {type: [string, 'null']}
+                    reason_code: {type: [string, 'null']}
+                    appointment_at: {type: [string, 'null'], format: date-time}
+                    referral_version: {type: integer, minimum: 1}
+                    recorded_by: {type: string, format: uuid}
+                    recorded_at: {type: string, format: date-time}
+                    from_sender: {type: boolean}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in scope}
   /api/v1/referrals/escalations/{escalationId}/acknowledge:
     post:
       operationId: acknowledgeReferralEscalation

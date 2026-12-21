@@ -8,11 +8,15 @@ const UUID = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 /** Widest day window scheduling-core serves (SchedulingStore refuses more than 31 days); the proxy refuses it first. An API limit, not a hospital choice. */
 const DAY_WINDOW_MAX_MS = 31 * 86400000;
+/** Widest diary window scheduling-core serves: the seven drawn days, and one more so a clock change still fits. */
+const DIARY_WINDOW_MAX_MS = 8 * 86400000;
 
 const GET_ROUTES = [
   "appointments",
   "appointments/page",
   "appointments/day",
+  // The doctor's clinic diary (V568): appointments and free slots of the clinic the viewer staffs, or of one resource.
+  "appointments/diary",
   `appointments/${UUID}`,
   `appointments/${UUID}/links`,
   `appointments/${UUID}/history`,
@@ -39,7 +43,7 @@ const POST_ROUTES = [
   // Reception presents a patient's booking proof. Exact match only: the revocations route below it is service-to-service.
   "patient-proofs",
   "appointments",
-  `appointments/${UUID}/(?:links|reschedule|confirm|arrive|fulfil|cancel|no-show|reminders)`,
+  `appointments/${UUID}/(?:links|reschedule|confirm|arrive|start|fulfil|cancel|no-show|reminders)`,
   "slots",
   `slots/${UUID}/(?:block|unblock)`,
   "waitlist",
@@ -93,12 +97,13 @@ const rules: Record<string, Record<string, (v: string) => boolean>> = {
   page: {limit: limitOk, after: (v) => /^[A-Za-z0-9_-]{20,120}$/.test(v), patient: (v) => re(UUID).test(v)},
   availability: {from: instantOk, to: instantOk, limit: limitOk},
   day: {from: instantOk, to: instantOk, limit: limitOk},
+  diary: {from: instantOk, to: instantOk, resourceId: (v) => re(UUID).test(v)},
   roster: {resourceId: (v) => re(UUID).test(v), from: instantOk, to: instantOk, limit: limitOk},
   history: {limit: limitOk},
   followUps: {limit: limitOk, from: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), to: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v)},
   none: {},
 };
-const required: Record<string, string[]> = {availability:["from","to"],day:["from","to"],roster:["resourceId","from","to"]};
+const required: Record<string, string[]> = {availability:["from","to"],day:["from","to"],diary:["from","to"],roster:["resourceId","from","to"]};
 
 function kindOf(route: string): string | null {
   if (tables.includes(route)) return "list";
@@ -106,6 +111,7 @@ function kindOf(route: string): string | null {
   if (availability.test(route)) return "availability";
   if (route === "roster/shifts") return "roster";
   if (route==="appointments/day") return "day";
+  if (route==="appointments/diary") return "diary";
   if (history.test(route)) return "history";
   if (route === "follow-ups") return "followUps";
   if (single.test(route) || links.test(route) || route === "facility/settings" || route === "reception-publish-settings") return "none";
@@ -129,6 +135,10 @@ export function scopedQuery(route: string, q: URLSearchParams): URLSearchParams 
     copy.set(k, v);
   }
   if ((required[kind] || []).some((k) => !copy.has(k))) return null;
+  if (kind === "diary") {
+    const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
+    if (!(to > from) || to - from > DIARY_WINDOW_MAX_MS) return null;
+  }
   if (kind === "day" || kind === "availability" || kind === "roster") {
     const from = Date.parse(copy.get("from")!), to = Date.parse(copy.get("to")!);
     // A day window: the end after the start, and no wider than 31 days.

@@ -239,6 +239,55 @@ public final class AdtWorkflowJdbc {
   });
  }
 
+ // ---------------------------------------------------------------- the doctor's round of the day (V1176)
+ public record RoundRecorded(UUID roundId,boolean replayed){}
+ /**
+  * A doctor saved a ward round note on this stay (2-doctor.html, Inpatients "Save ward round"). Names the note only; the text stays in the case.
+  * Needs encounter.write (the note itself needs it) and medication:prescribe, the right that marks a prescriber here as in StayDetails.
+  */
+ public RoundRecorded recordDoctorRound(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,UUID note,Instant now){
+  need(a,"encounter.write");need(a,"medication:prescribe");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT round_id,encounter_id,patient_id,note_id,recorded_by FROM ward_doctor_rounds WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(!encounter.equals(r.getObject(2,UUID.class))||!patient.equals(r.getObject(3,UUID.class))||!note.equals(r.getObject(4,UUID.class))||!a.actorId().equals(r.getObject(5,UUID.class)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return new RoundRecorded(r.getObject(1,UUID.class),true);}}
+   }
+   patientUsable(c,a,patient);
+   var f=facts(a,encounter,patient);
+   if(f.stage()!=Stage.ACTIVE&&f.stage()!=Stage.DISCHARGE_PLANNED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO ward_doctor_rounds (tenant_id,facility_id,round_id,command_id,encounter_id,patient_id,note_id,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,encounter,patient,note,a.actorId(),now);
+   outbox(c,a,"ward_doctor_round",id,1,"ward.doctor_round_recorded",command);
+   return new RoundRecorded(id,false);
+  });
+ }
+ /**
+  * When a doctor last saw each of the caller's own stays: the newest saved ward round note, or a physician or multidisciplinary round recorded
+  * at the bed (V481). lastDoctorRoundAt is null when there is none. The reader decides what "today" is, in the hospital's time zone. Same
+  * right and care scope as the worklist "My patients". truncated says when there are more than 500 stays.
+  */
+ public Map<String,Object> doctorRounds(TrustedAccessContext a){
+  need(a,"encounter.worklist");
+  return tx(c->{
+   List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   if(!a.permittedPatientIds().isEmpty())try(PreparedStatement s=c.prepareStatement("SELECT i.encounter_id,GREATEST("
+     +"(SELECT max(d.recorded_at) FROM ward_doctor_rounds d WHERE d.tenant_id=i.tenant_id AND d.facility_id=i.facility_id AND d.encounter_id=i.encounter_id),"
+     +"(SELECT max(w.recorded_at) FROM ward_rounds w WHERE w.tenant_id=i.tenant_id AND w.facility_id=i.facility_id AND w.encounter_id=i.encounter_id AND w.round_type IN ('PHYSICIAN_ROUND','MULTIDISCIPLINARY'))) "
+     +"FROM encounter_worklist_index i WHERE i.tenant_id=? AND i.facility_id=? AND i.patient_id=ANY(?) AND i.stage IN ('ACTIVE','DISCHARGE_PLANNED') "
+     +"AND (i.responsible_clinician=? OR ?::uuid=ANY(i.care_team)) ORDER BY i.encounter_id LIMIT 501")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setArray(3,c.createArrayOf("uuid",a.permittedPatientIds().toArray()));s.setObject(4,a.actorId());s.setObject(5,a.actorId());
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(items.size()==500){truncated=true;break;}
+     Map<String,Object> m=new LinkedHashMap<>();m.put("encounterId",r.getString(1));m.put("lastDoctorRoundAt",r.getTimestamp(2)==null?null:r.getTimestamp(2).toInstant().toString());items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
+  });
+ }
+
  // ---------------------------------------------------------------- encounter outcomes (maker-checker)
  private static String releaseReasonFor(String outcome){
   return switch(outcome){case "DECEASED"->"DECEASED";case "ADMISSION_CANCELLED"->"ASSIGNED_IN_ERROR";default->"DISCHARGED";};

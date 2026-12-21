@@ -238,6 +238,11 @@ public final class SyntheticTestCompositionRoot {
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).
   java.util.function.Function<TrustedAccessContext,org.medicuria.triage.ConsultationPatientFacts> patientFacts=a->new org.medicuria.triage.ConsultationPatientFacts(()->scoped.forActor(a).open(),facilityZone.of(a));
   consultationHandler.withPatientFacts(patientFacts);
+  // As in production: laboratory days are hospital days, and its lists carry age and sex.
+  laboratory.inZone(facilityZone::of).withPatientFacts((a,ids,at)->{
+   var out=new java.util.HashMap<java.util.UUID,java.util.Map<String,Object>>();
+   patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
+   return out;});
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"), same handler as production.
   var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.forActor(a).open()),evidence::resolve,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
@@ -336,14 +341,18 @@ public final class SyntheticTestCompositionRoot {
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
   // Endpoints served by Spring MVC, with the same synthetic marking as marked() (ADR-clinical-core-spring-mvc-2026-12-19).
+  // The doctor's order search with the reviewed results and page settings (V1172/V1173), as in production; each kind only when its own gate is on.
+  var orderSearchLab=new org.medicuria.laboratory.LabModuleGate(env::apply);
+  var orderSearch=new org.medicuria.longitudinal.OrderSearchHttpHandler(bearer,a->()->scoped.forActor(a).open(),new org.medicuria.longitudinal.OrderSearchHttpHandler.Gates(medicationGate::enabled,orderSearchLab::enabled,imagingGate::open),clock);
   var mvc=new org.medicuria.boot.ClinicalMvc.Ported(path->
     org.medicuria.wardlist.WardListSettingsHttpHandler.owns(path)||org.medicuria.facility.DeathConfirmationHttpHandler.owns(path)
+    ||org.medicuria.longitudinal.OrderSearchHttpHandler.owns(path)
     ||org.medicuria.longitudinal.ConsultationSummaryHttpHandler.owns(path)||org.medicuria.triage.ResuscitationHttpHandler.owns(path)
     ||org.medicuria.triage.ShiftHandoverHttpHandler.owns(path)||org.medicuria.triage.PatientCallHttpHandler.owns(path)
     ||org.medicuria.triage.EmergencyCaseEventHttpHandler.owns(path)||org.medicuria.triage.PreAlertHttpHandler.owns(path)
     ||org.medicuria.incidents.IncidentHttpHandler.owns(path)||org.medicuria.nursing.MaternityHttpHandler.owns(path)
     ||org.medicuria.triage.ReceptionQueueHttpHandler.owns(path),
-   List.of(wardListSettings,deathConfirmations,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue),
+   List.of(wardListSettings,deathConfirmations,orderSearch,consultationSummary,resuscitations,shiftHandovers,patientCalls,emergencyCaseEvents,preAlerts,incidents,maternity,receptionQueue),
    MARKING);
   return new Assembly(Collections.unmodifiableMap(routes),mvc,List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
  }

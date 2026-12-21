@@ -14,7 +14,7 @@ const WORDS: Record<string, [string, string]> = {
   CLOSED: ["Closed", "Clos"],
   STAT: ["Urgent", "Urgent"],
   ASAP: ["As soon as possible", "Dès que possible"],
-  ROUTINE: ["Routine", "Courant"],
+  ROUTINE: ["Routine", "Normal"],
 };
 
 export function plainCode(value: unknown, lang: "en" | "fr" = "en"): string {

@@ -63,7 +63,7 @@ const T={
   refusalNote:"Un refus n’est pas encore enregistré par ce formulaire : le dossier de consentement n’a pas de champ de décision. Inscrivez le refus sur le formulaire signé et classez-le comme preuve ; une seconde personne vérifie les consentements signés comme brouillons ci-dessus.",
   recorded:"Enregistrés pour ce patient",recordedNone:"Aucun consentement enregistré pour ce patient pour l’instant.",recordedFailed:"Les consentements enregistrés n’ont pas pu être lus.",statusWord:"État",expiresWord:"Valable jusqu’au",
   registerTitle:"Enregistrer un patient",name:"Nom légal complet",birth:"Naissance",known:"Connue",estimated:"Âge estimé",unknownB:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
-  sex:"Sexe",male:"Masculin",female:"Féminin",sexNeeded:"Sélectionnez le sexe du patient : masculin ou féminin.",language:"Langue préférée",english:"Anglais",french:"Français",
+  sex:"Sexe",male:"Homme",female:"Femme",sexNeeded:"Sélectionnez le sexe du patient : masculin ou féminin.",language:"Langue préférée",english:"Anglais",french:"Français",
   dupTitle:"Contrôle des doublons",dupNote:"Avant de créer un dossier, le nom et la date de naissance sont comparés aux patients déjà enregistrés.",check:"Rechercher les doublons",
   checking:"Recherche…",dupFailed:"La liste des patients n’a pas pu être lue. Rien n’a été enregistré.",dupNone:"Aucun patient enregistré ne correspond.",dupName:"Saisissez d’abord le nom complet (au moins 2 lettres, sans chiffres).",
   cleared:"Aucun de ces patients n’est la même personne",clearedNone:"J’ai demandé au patient : il n’est pas encore enregistré",register:"Enregistrer",

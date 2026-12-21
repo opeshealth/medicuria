@@ -1,10 +1,10 @@
 /** M16 browser never receives authority-proof minting, source clinical exports or cross-cell routes. Every route and query key is allow-listed; nothing is passed through. */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"];
-const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
+const reads=new RegExp("^(detail|history|links|escalations|notices)/"+uuid+"$");
 const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
 const reconciliation=new RegExp("^reconcile/"+uuid+"$");
-const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
+const writes=new RegExp("^(link|escalate|ack|notice)/"+uuid+"$");
 // M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. The evidence
 // settings are read here (PA-07), proposed, and approved or rejected by a different person (PA-05; the service refuses the proposer).
 // Signing is not proxied.
@@ -25,7 +25,7 @@ export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="list"||route==="page"||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
    route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
-const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
+const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations",notices:"/notices",notice:"/notices"};
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
@@ -44,7 +44,7 @@ export function upstreamRoute(route:string){
  // 19 Dec: the caller's own referral count for a period (My reports)
  if(route==="my-totals")return base+"/my-totals";
  if(route===evidenceList||route===evidenceSettings||evidenceAction.test(route)||evidenceSettingWrite.test(route))return base+"/"+route;
- let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));
+ let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate|notices|notice)/("+uuid+")$"));
  if(m)return base+"/"+m[2]+suffixes[m[1]];
  m=route.match(new RegExp("^ack/("+uuid+")$"));
  if(m)return base+"/escalations/"+m[1]+"/acknowledge";

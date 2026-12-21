@@ -7,16 +7,17 @@
  * round, Order or prescribe, Give a task, Transfer, Discharge, Full record), a free or reserved bed, Admit a patient, Transfer, Discharge.
  *
  * Reads (beds service, M04): the stays the doctor is responsible for (/api/beds/proxy/encounter-worklist-mine), each stay's bed
- * (/placement/<stay>), the wards and free beds (/occupancy) and each ward's beds (/board/<ward>). The drawers' commands are drawn and disabled
- * with the reason in this round; the page buttons open drawn screens not built yet and say so.
+ * (/placement/<stay>), the wards and free beds (/occupancy) and each ward's beds (/board/<ward>). V1176: "Still to see today" and "Seen today"
+ * come from /doctor-rounds (a saved ward round note, or a doctor's round recorded at the bed, on the hospital's day); a reserved bed carries the
+ * visit it is held for, and Release ends that reservation (encounter.release_bed_proposal). Discharge keeps asking who authorises it: a rule.
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ArrowRightLeft,Bed,BedDouble,Bookmark,Building2,Check,ChevronRight,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
-import {cachedGetJson} from "../../../../lib/request-cache.mjs";
+import {cachedGetJson,invalidateRequests} from "../../../../lib/request-cache.mjs";
 import {bff} from "../../../../lib/clinical-bff";
 import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-links";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
+import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
@@ -31,13 +32,13 @@ import {askFollowUp,proposeStayOutcome,sendAdmissionDetails} from "./ward-handof
 import {useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
 import {AdmissionAssessmentDrawn,TransferCoordinationDrawn} from "./DoctorAdtForms";
-import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,Links,ListBar,More,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,type Lang} from "./Kit";
+import {Acts,Bars,Btn,Card,Chart,Charts,Detail,Drawer,Field,Head,Ic,Links,ListBar,More,Page,Panel,PatientWho,Pill,Ring,Table,Tabs,Tiles,Unread,cx,matches,useLang,useToast,type Lang} from "./Kit";
 
 type Visit={encounterId:string;patientId:string;stage:string;startedAt:string|null;recordNumber:string|null};
 type Placement={ward:string|null;bed:string|null}|null|"unread";
 type Ward={wardId:string;ward:string;name:string;free:number;occupied:number};
 type BedMeta={evs:string;iso:string;cohort:string;acuity:string;expectedDischarge:string};
-type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;evs:string|null;reserved:boolean;meta:BedMeta;metaRevision:number};
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;evs:string|null;reserved:boolean;heldEncounter:string|null;heldPatient:string|null;meta:BedMeta;metaRevision:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** The active diagnoses of a stay (M05 lineage, GET /api/v1/clinical/encounters/{id}/diagnoses through /api/diagnoses/proxy/lineage). */
 export type StayDx="reading"|"unread"|string[];
@@ -73,6 +74,14 @@ function parseWards(body:unknown):Ward[]|null{
  return wards.filter((w):w is Record<string,unknown>=>!!w&&typeof w==="object"&&typeof (w as Record<string,unknown>).wardId==="string")
   .map(w=>({wardId:String(w.wardId),ward:String(w.ward??""),name:String(w.name??w.ward??""),free:Number(w.free)||0,occupied:Number(w.occupied)||0}));
 }
+/** When a doctor last saw each of the caller's stays (V1176); a list the service had to shorten counts as not known, never as "all seen". */
+function parseRounds(body:unknown):Record<string,string|null>|null{
+ const b=body&&typeof body==="object"?body as {items?:unknown;truncated?:unknown}:null;
+ if(!b||!Array.isArray(b.items)||b.truncated!==false)return null;
+ const out:Record<string,string|null>={};
+ for(const x of b.items as unknown[])if(x&&typeof x==="object"){const r=x as Record<string,unknown>;if(typeof r.encounterId==="string")out[r.encounterId.toLowerCase()]=str(r.lastDoctorRoundAt);}
+ return out;
+}
 type Tab="mine"|"beds"|"discharges";
 const pTasks=(body:unknown)=>{const v=body&&typeof body==="object"?(body as {tasks?:unknown}).tasks:null;return Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object") as Record<string,unknown>[]:null;};
 const TEXT={
@@ -82,12 +91,12 @@ const TEXT={
   charts:"Inpatient charts",daysIn:"Days in hospital",byWard:"Patients by ward",patients:"patients",wardRound:"Ward round",theatre:"Theatre list",death:"Death record",admitTransfer:"Admit or transfer",
   discharge:"Discharge",pageButtons:"Inpatient pages",occupied:"Occupied",free:"Free",reserved:"Reserved",cleaning:"Cleaning",readyFor:"Ready for a patient",heldFor:"Held for an admission",
   beingCleaned:"Being cleaned",what:"your patients",whatBeds:"wards and beds",planned:"Discharge planned",active:"Admitted",bedWord:"Bed {b}",nurse:"Nurse in charge",note:"Ward round note",
-  notePh:"How is the patient today? What changes?",saveRound:"Save ward round",order:"Order or prescribe",task:"Give a task",transfer:"Transfer",full:"Full record",admitBed:"Admit to this bed",
+  notePh:"How is the patient today? What changes?",saveRound:"Save ward round",order:"Order or prescribe",task:"Give a task",transfer:"Transfer",full:"Open record",admitBed:"Admit to this bed",
   reserve:"Reserve",release:"Release the bed",needsCleaning:"Needs cleaning",reason:"Reason",ward:"Ward",request:"Request admission",toWard:"To ward",doTransfer:"Transfer",condition:"Condition",
   summary:"Summary for the patient",fuDate:"Follow-up date",sign:"Sign discharge",improved:"Improved",unchanged:"Unchanged",against:"Against advice",
   notBuilt:"Not built yet: the theatre list and the death record are other modules' pages (theatre is a gated module), not drawn for the doctor here.",tasksWhat:"your tasks",me:"Me",due:"Due",
   dueW:"Due",lateW:"Late",doneW:"Done",notWired:"Not connected yet: this drawn command is not wired to the beds service in this round.",
-  noDetail:"The record number was not sent with the list.",seeWhy:"Not connected yet: who is still to be seen today is not sent with the list.",dxUnread:"Diagnoses could not be read.",dxNone:"No diagnosis recorded",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed",
+  noDetail:"The record number was not sent with the list.",seeWhy:"The ward rounds of today could not be read.",seenToday:"Seen today",roundNotMarked:"The note is saved, but the round of today was not recorded. Press Save ward round again. ",dxUnread:"Diagnoses could not be read.",dxNone:"No diagnosis recorded",bill:"Bill not cleared: the cashier is told when you sign.",unknown:"Not known",noBed:"No bed",
   noteSaved:"Ward round note saved as a draft note on the visit.",writeNoteFirst:"Write the ward round note first.",refused:"Not recorded: ",saved:"Saved.",
   taskWhat:"What needs doing",taskTo:"Give to",taskDue:"Due",taskPriority:"Priority",taskAssign:"Assign task",taskSaved:"Task given to {n}.",needTask:"Write what to do, choose who does it and when it is due.",
   noPolicy:"No active task category is set up, so a task cannot be given yet. An administrator sets this up.",policyDown:"The task categories could not be read.",
@@ -96,34 +105,34 @@ const TEXT={
   dischargeSummaryFirst:"Write the summary for the patient first.",discharged:"Discharge signed. The ward sees it under Discharges, To authorise.",dischargedFollow:"Follow-up booked.",wardNotTold:"Discharge signed, but the ward was not told. Press Sign discharge again. ",followNotBooked:"Discharge signed and sent to the ward, but the follow-up was not booked. Press Sign discharge again. ",followPast:"The follow-up date cannot be in the past.",afterDischarge:"After discharge",admissionRequested:"Admission requested. The ward and the admissions desk see it under Waiting for a bed.",detailsNotSent:"Admission requested, but the ward asked and the reason were not sent. Press Request admission again. ",needWard:"Choose the ward.",planFold:"Summary for the patient",routine:"Routine",urgent:"Urgent",
   bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",cleaningFinished:"Cleaning finished",bedCleanDone:"Cleaning finished: the bed is ready for a patient.",transferPatient:"Transfer a patient",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
   relDischarge:"Discharged",relTransfer:"Transferred",relBedChange:"Bed change",relError:"Assigned in error",relDeceased:"Deceased",
-  noUnreserve:"A reserved bed cannot be released from here yet: the reservation is lifted with the admission.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
+  reservationEnded:"Reservation ended. The bed is free.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
   deathTitle:"Death record",deathPatient:"Patient",deathVisit:"Visit",tickId:"Identity checked against the wristband or identity card",tickExamined:"I examined the body myself",tickNoLife:"No signs of life",idWitness:"Identity and witness",confirmation:"Confirmation",signHeart:"No heart sounds or pulse",signBreath:"No breathing",signPupils:"Pupils fixed",signObserved:"Observed for 5 minutes",toMortuary:"Body transferred to mortuary",belongings:"Belongings listed and handed over",previewDeath:"Preview death confirmation",paperCopy:"Paper copy",closePreview:"Close preview",
   causeDirect:"Direct cause",causeDue:"Due to",causeUnder:"Underlying cause",manner:"Manner",manNatural:"Natural",manAccident:"Accident",manViolence:"Violence",manUnknown:"Unknown",
   familyTold:"Family told",nextSteps:"Next steps explained to the family",witness:"Witness name",witnessPin:"Witness PIN",signDeath:"Sign death record",deathSaved:"Death recorded. The bed is freed.",mortuaryTold:"The mortuary sees the body in its intake list.",deathTicksNeeded:"Tick every sign of death and both identity checks, and give the direct cause, the witness name and the witness PIN.",
   witnessNote:"The witness confirms in person: their name is recorded with this confirmation; no PIN is stored.",
   wordWardBed:"Ward and bed",wordStay:"Length of stay",wordDays:"day(s)",wordCondition:"Condition at discharge",wordSummary:"Summary",wordFollow:"Follow-up",wordDestination:"Destination",wordHome:"Home",wordAgainst:"Home against medical advice"},
- fr:{title:"Hospitalisés",line:"Vos patients hospitalisés, les tournées et les sorties.",admit:"Admettre un patient",tiles:"Hospitalisés",mine:"Mes patients",toSee:"Encore à voir aujourd’hui",dischargesPlanned:"Sorties prévues",
+ fr:{title:"Hospitalisés",line:"Vos patients hospitalisés, tours de salle et sorties.",admit:"Admettre un patient",tiles:"Hospitalisés",mine:"Mes patients",toSee:"Encore à voir aujourd’hui",dischargesPlanned:"Sorties prévues",
   freeBeds:"Lits libres",tabs:"Listes des hospitalisés",wardBeds:"Salles et lits",discharges:"Sorties",bed:"Lit",patient:"Patient",mrn:"N° de dossier",day:"Jour",diagnosis:"Diagnostic",vitals:"Dernières constantes",state:"État",
-  action:"Action",open:"Ouvrir",other:"Autres écrans des hospitalisés",assignments:"Affectations",bedBoard:"Tableau des lits",admission:"Évaluation d’admission",transferCo:"Coordination des transferts",
-  charts:"Graphiques des hospitalisés",daysIn:"Jours à l’hôpital",byWard:"Patients par service",patients:"patients",wardRound:"Tournée",theatre:"Programme opératoire",death:"Acte de décès",admitTransfer:"Admettre ou transférer",
-  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",readyFor:"Prêt pour un patient",heldFor:"Gardé pour une admission",
+  action:"Action",open:"Ouvrir",other:"Autres écrans des hospitalisés",assignments:"Affectations",bedBoard:"Tableau des lits",admission:"Évaluation à l’admission",transferCo:"Coordination du transfert",
+  charts:"Graphiques des hospitalisés",daysIn:"Jours d’hospitalisation",byWard:"Patients par service",patients:"patients",wardRound:"Tour de salle",theatre:"Programme opératoire",death:"Constat de décès",admitTransfer:"Admettre ou transférer",
+  discharge:"Sortie",pageButtons:"Pages des hospitalisés",occupied:"Occupés",free:"Libres",reserved:"Réservés",cleaning:"Nettoyage",readyFor:"Prêt pour un patient",heldFor:"Réservé pour une admission",
   beingCleaned:"En nettoyage",what:"vos patients",whatBeds:"services et lits",planned:"Sortie prévue",active:"Hospitalisé",bedWord:"Lit {b}",nurse:"Infirmier responsable",note:"Note de tournée",
-  notePh:"Comment va le patient aujourd’hui ? Qu’est-ce qui change ?",saveRound:"Enregistrer la tournée",order:"Prescrire ou demander",task:"Donner une tâche",transfer:"Transférer",full:"Dossier complet",admitBed:"Admettre dans ce lit",
+  notePh:"Comment va le patient aujourd’hui ? Qu’est-ce qui change ?",saveRound:"Enregistrer la tournée",order:"Prescrire ou demander",task:"Donner une tâche",transfer:"Transférer",full:"Ouvrir le dossier",admitBed:"Admettre dans ce lit",
   reserve:"Réserver",release:"Libérer le lit",needsCleaning:"À nettoyer",reason:"Motif",ward:"Service",request:"Demander l’admission",toWard:"Vers le service",doTransfer:"Transférer",condition:"État",
   summary:"Résumé pour le patient",fuDate:"Date de suivi",sign:"Signer la sortie",improved:"Amélioré",unchanged:"Inchangé",against:"Contre avis médical",
   notBuilt:"Pas encore construit : le programme opératoire et l’acte de décès sont des pages d’autres modules (le bloc est un module soumis à autorisation), non dessinées ici pour le médecin.",tasksWhat:"vos tâches",me:"Moi",due:"Échéance",
   dueW:"À faire",lateW:"En retard",doneW:"Fait",notWired:"Pas encore relié : cette commande dessinée n’est pas encore branchée sur le service des lits.",
-  noDetail:"Le n° de dossier n’a pas été envoyé avec la liste.",seeWhy:"Pas encore relié : les patients encore à voir aujourd’hui ne sont pas envoyés avec la liste.",dxUnread:"Les diagnostics n’ont pas pu être lus.",dxNone:"Aucun diagnostic enregistré",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit",
+  noDetail:"Le n° de dossier n’a pas été envoyé avec la liste.",seeWhy:"Les tournées d’aujourd’hui n’ont pas pu être lues.",seenToday:"Vu aujourd’hui",roundNotMarked:"La note est enregistrée, mais la tournée d’aujourd’hui n’a pas été notée. Appuyez de nouveau sur Enregistrer la tournée. ",dxUnread:"Les diagnostics n’ont pas pu être lus.",dxNone:"Aucun diagnostic enregistré",bill:"Facture non réglée : la caisse est prévenue à la signature.",unknown:"Inconnu",noBed:"Pas de lit",
   noteSaved:"Note de tournée enregistrée comme brouillon sur la visite.",writeNoteFirst:"Écrivez d’abord la note de tournée.",refused:"Non enregistré : ",saved:"Enregistré.",
-  taskWhat:"Ce qu’il faut faire",taskTo:"La confier à",taskDue:"Échéance",taskPriority:"Priorité",taskAssign:"Confier la tâche",taskSaved:"Tâche confiée à {n}.",needTask:"Écrivez quoi faire, choisissez qui le fait et l’échéance.",
+  taskWhat:"Ce qu’il faut faire",taskTo:"La confier à",taskDue:"Échéance",taskPriority:"Priorité",taskAssign:"Attribuer une tâche",taskSaved:"Tâche confiée à {n}.",needTask:"Écrivez quoi faire, choisissez qui le fait et l’échéance.",
   noPolicy:"Aucun type de tâche actif n’est configuré : une tâche ne peut pas encore être confiée. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus.",
   acceptTransfer:"Accepter le transfert",recordTransfer:"Enregistrer le transfert",cancelTransfer:"Annuler le transfert",transferSent:"Transfert demandé.",transferDone:"Transfert enregistré.",
   authority:"Autorisée par (nom et fonction)",needAuthority:"Indiquez qui autorise la sortie.",confirmDischarge:"Signer cette sortie ? La signature termine la visite.",
-  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée. Le service la voit dans Sorties, À autoriser.",dischargedFollow:"Suivi programmé.",wardNotTold:"Sortie signée, mais le service n’a pas été prévenu. Appuyez de nouveau sur Signer la sortie. ",followNotBooked:"Sortie signée et envoyée au service, mais le suivi n’a pas été programmé. Appuyez de nouveau sur Signer la sortie. ",followPast:"La date de suivi ne peut pas être passée.",afterDischarge:"Après la sortie",admissionRequested:"Admission demandée. Le service et le bureau des admissions la voient dans Attendent un lit.",detailsNotSent:"Admission demandée, mais le service demandé et le motif n’ont pas été envoyés. Appuyez de nouveau sur Demander l’admission. ",needWard:"Choisissez le service.",planFold:"Résumé pour le patient",routine:"Routine",urgent:"Urgente",
+  dischargeSummaryFirst:"Écrivez d’abord le résumé pour le patient.",discharged:"Sortie signée. Le service la voit dans Sorties, À autoriser.",dischargedFollow:"Suivi programmé.",wardNotTold:"Sortie signée, mais le service n’a pas été prévenu. Appuyez de nouveau sur Signer la sortie. ",followNotBooked:"Sortie signée et envoyée au service, mais le suivi n’a pas été programmé. Appuyez de nouveau sur Signer la sortie. ",followPast:"La date de suivi ne peut pas être passée.",afterDischarge:"Après la sortie",admissionRequested:"Admission demandée. Le service et le bureau des admissions la voient dans Attendent un lit.",detailsNotSent:"Admission demandée, mais le service demandé et le motif n’ont pas été envoyés. Appuyez de nouveau sur Demander l’admission. ",needWard:"Choisissez le service.",planFold:"Résumé pour le patient",routine:"Normal",urgent:"Urgente",
   bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",cleaningFinished:"Nettoyage terminé",bedCleanDone:"Nettoyage terminé : le lit est prêt pour un patient.",transferPatient:"Transférer un patient",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
   relDischarge:"Sortie",relTransfer:"Transfert",relBedChange:"Changement de lit",relError:"Attribué par erreur",relDeceased:"Décès",
-  noUnreserve:"Un lit réservé ne peut pas encore être libéré ici : la réservation se lève avec l’admission.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
-  deathTitle:"Acte de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité vérifiée avec le bracelet ou la carte d’identité",tickExamined:"J’ai examiné moi-même le corps",tickNoLife:"Aucun signe de vie",idWitness:"Identité et témoin",confirmation:"Constat",signHeart:"Pas de bruits du cœur ni de pouls",signBreath:"Pas de respiration",signPupils:"Pupilles fixes",signObserved:"Observé pendant 5 minutes",toMortuary:"Corps transféré à la morgue",belongings:"Effets personnels listés et remis",previewDeath:"Aperçu du constat de décès",paperCopy:"Copie papier",closePreview:"Fermer l’aperçu",
+  reservationEnded:"Réservation levée. Le lit est libre.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
+  deathTitle:"Constat de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité vérifiée avec le bracelet ou la carte d’identité",tickExamined:"J’ai examiné moi-même le corps",tickNoLife:"Aucun signe de vie",idWitness:"Identité et témoin",confirmation:"Constat",signHeart:"Pas de bruits du cœur ni de pouls",signBreath:"Pas de respiration",signPupils:"Pupilles fixes",signObserved:"Observé pendant 5 minutes",toMortuary:"Corps transféré à la morgue",belongings:"Effets personnels listés et remis",previewDeath:"Aperçu du constat de décès",paperCopy:"Copie papier",closePreview:"Fermer l’aperçu",
   causeDirect:"Cause directe",causeDue:"Due à",causeUnder:"Cause sous-jacente",manner:"Circonstances",manNatural:"Naturelle",manAccident:"Accident",manViolence:"Violence",manUnknown:"Inconnu",
   familyTold:"Famille prévenue",nextSteps:"Suite expliquée à la famille",witness:"Nom du témoin",witnessPin:"Code PIN du témoin",signDeath:"Signer le constat de décès",deathSaved:"Décès enregistré. Le lit est libéré.",mortuaryTold:"La morgue voit le corps dans sa liste d’admission.",deathTicksNeeded:"Cochez chaque signe de décès et les deux vérifications d’identité, et indiquez la cause directe, le nom et le code PIN du témoin.",
   witnessNote:"Le témoin confirme en personne : son nom est consigné avec ce constat ; aucun code PIN n’est conservé.",
@@ -134,8 +143,8 @@ export const INPATIENT_SCREENS:readonly GenericScreen[]=[
  {en:"Admitted patients",fr:"Patients hospitalisés",lineEn:"Your admitted patients",lineFr:"Vos patients hospitalisés",icon:Bed},
  {en:"Assignments",fr:"Affectations",lineEn:"Patients and jobs given to you, and by you",lineFr:"Les patients et les tâches qui vous sont confiés, et par vous",icon:ClipboardList,list:{actionEn:"Assign a task",actionFr:"Confier une tâche",cols:[{en:"Task",fr:"Tâche"},{en:"Patient",fr:"Patient"},{en:"From",fr:"De"},{en:"To",fr:"À"},{en:"Due",fr:"Échéance"},{en:"State",fr:"État"}]}},
  {en:"Bed board",fr:"Tableau des lits",lineEn:"Beds and who is in them",lineFr:"Les lits et qui les occupe",icon:Bed,list:{actionEn:"Open patient",actionFr:"Ouvrir le patient",cols:[{en:"Ward / bed",fr:"Service / lit"},{en:"Patient",fr:"Patient"},{en:"Since",fr:"Depuis"},{en:"State",fr:"État"}]}},
- {en:"Admission assessment",fr:"Évaluation d’admission",lineEn:"Admit a patient",lineFr:"Admettre un patient",icon:Bed},
- {en:"Transfer coordination",fr:"Coordination des transferts",lineEn:"Move a patient to another ward or facility",lineFr:"Déplacer un patient vers un autre service ou établissement",icon:Send},
+ {en:"Admission assessment",fr:"Évaluation à l’admission",lineEn:"Admit a patient",lineFr:"Admettre un patient",icon:Bed},
+ {en:"Transfer coordination",fr:"Coordination du transfert",lineEn:"Move a patient to another ward or facility",lineFr:"Déplacer un patient vers un autre service ou établissement",icon:Send},
 ];
 
 export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{lang?:Lang;initialTab?:Tab;initialSub?:number}){
@@ -146,7 +155,10 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
  const occupancy=useJsonRead<Ward[]>("/api/beds/proxy/occupancy",parseWards);
  const visits=useMemo(()=>mine.data??[],[mine.data]);
  const [places,setPlaces]=useState<Record<string,Placement>>({});
- const [boards,setBoards]=useState<Record<string,BedRow[]|"unread">>({});
+ const [boards,setBoards]=useState<Record<string,BedRow[]|"unread">>({}),[boardTick,setBoardTick]=useState(0);
+ const [roundTick,setRoundTick]=useState(0);
+ const rounds=useJsonRead<Record<string,string|null>>("/api/beds/proxy/doctor-rounds",parseRounds,roundTick);
+ const [toast,say]=useToast();
  useEffect(()=>{const c=new AbortController();
   for(const v of visits.slice(0,40))void cachedGetJson("/api/beds/proxy/placement/"+v.encounterId,{signal:c.signal,ttlMs:25000}).then(r=>{if(c.signal.aborted)return;
    const b=r.status===200&&r.body&&typeof r.body==="object"?r.body as Record<string,unknown>:null;
@@ -156,17 +168,19 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   for(const w of (occupancy.data??[]).slice(0,12))void cachedGetJson("/api/beds/proxy/board/"+encodeURIComponent(w.wardId),{signal:c.signal,ttlMs:25000}).then(r=>{if(c.signal.aborted)return;
    const list=r.status===200&&r.body&&typeof r.body==="object"&&Array.isArray((r.body as {beds?:unknown}).beds)?((r.body as {beds:Record<string,unknown>[]}).beds):null;
    setBoards(b=>({...b,[w.wardId]:list?list.map(x=>{const m=x.meta&&typeof x.meta==="object"?x.meta as Record<string,unknown>:{};
+    const held=x.reservation&&typeof x.reservation==="object"?x.reservation as Record<string,unknown>:null;
     return {bedId:String(x.bedId),bed:String(x.bed??""),status:String(x.status??""),assignmentId:str(x.assignmentId),patientId:str(x.patientId),encounterId:str(x.encounterId),assignedAt:str(x.assignedAt),
-    evs:str(m.evs),reserved:String(x.status??"").toUpperCase()==="RESERVED",
+    evs:str(m.evs),reserved:!!held||String(x.status??"").toUpperCase()==="RESERVED",heldEncounter:str(held?.encounterId)?.toLowerCase()??null,heldPatient:str(held?.patientId)?.toLowerCase()??null,
     meta:{evs:String(m.evs??"CLEAN"),iso:String(m.iso??"NONE"),cohort:String(m.cohort??"ANY"),acuity:String(m.acuity??"STANDARD"),expectedDischarge:String(m.expectedDischarge??"")},
     metaRevision:Number(x.metaRevision)||0};}):"unread"}));});
-  return()=>c.abort();},[occupancy.data]);
+  return()=>c.abort();},[occupancy.data,boardTick]);
  const bedPatients=Object.values(boards).flatMap(b=>b==="unread"?[]:b.map(x=>x.patientId)).filter((x):x is string=>!!x&&UUID.test(x)).map(x=>x.toLowerCase());
  const who=usePatientIdentities([...visits.map(v=>v.patientId),...bedPatients]);
  const [tab,setTab]=useState<Tab>(initialTab),[q,setQ]=useState(""),[sub,setSub]=useState(initialSub);
  const [drawer,setDrawer]=useState<{kind:"stay";v:Visit}|{kind:"bed";ward:string;b:BedRow}|{kind:"admit"}|{kind:"transfer"|"discharge";v:Visit}|{kind:"letter";v:Visit;condition:string;summary:string;follow:string}|{kind:"death"}|null>(null);
  const [bedPatient,setBedPatient]=useState(""),[bedEncounter,setBedEncounter]=useState(""),[bedReleaseReason,setBedReleaseReason]=useState("DISCHARGED");
- useEffect(()=>{setBedPatient("");setBedEncounter("");},[drawer?.kind==="bed"?(drawer as {b?:BedRow}).b?.bedId:""]);
+ // A reserved bed opens on the admission it is held for, so "Admit to this bed" needs no second choice.
+ useEffect(()=>{const b=drawer?.kind==="bed"?drawer.b:null;setBedPatient(b?.heldPatient??"");setBedEncounter(b?.heldEncounter??"");},[drawer?.kind==="bed"?(drawer as {b?:BedRow}).b?.bedId:""]);
  // Drawer commands (note draft, directed task, transfer, discharge, admission request): the
  // stay drawers' own state, kept per drawer opening and cleared when the drawer changes.
  const [noteText,setNoteText]=useState(""),[drawerMsg,setDrawerMsg]=useState(""),[drawerError,setDrawerError]=useState(""),[drawerBusy,setDrawerBusy]=useState(false);
@@ -183,13 +197,24 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setPolicies(Array.isArray(p)?{rows:p.filter(x=>x&&typeof x==="object"&&(x as Record<string,unknown>).status==="ACTIVE") as Record<string,unknown>[],failed:false}:{rows:[],failed:true});});
   return()=>{live=false;};},[]);
  const activePolicies=policies?.rows??[];
+ /** A note already saved whose round was not recorded yet: pressing again sends only what is missing, never a second note. */
+ const roundOwed=useRef(new Map<string,string>()).current;
  const saveRoundNote=async(v:Visit)=>{
   if(!noteText.trim()){setDrawerError(t.writeNoteFirst);return;}
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
-  const r=await createNoteDraft(v.patientId,v.encounterId,noteText.trim(),encounters);
+  const owed=v.encounterId+"|"+noteText.trim();let note=roundOwed.get(owed);
+  if(!note){
+   const r=await createNoteDraft(v.patientId,v.encounterId,noteText.trim(),encounters);
+   if(!r.ok){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+   note=r.noteId;roundOwed.set(owed,note);
+  }
+  // V1176: the stay counts as seen today. The round names the note; the text stays in the visit.
+  const key="doctor-round|"+note,id=encounters.id(key);
+  const m=await bff("beds","POST","doctor-round/"+v.encounterId,{body:{commandId:id,patientId:v.patientId,noteId:note},idempotencyKey:id});
   setDrawerBusy(false);
-  if(r.ok){setDrawerMsg(t.noteSaved);setNoteText("");}
-  else setDrawerError(t.refused+refusedWords(r.code,lang));};
+  if(!m.ok){setDrawerError(t.roundNotMarked+refusedWords(m.error,lang));return;}
+  encounters.done(key);roundOwed.delete(owed);
+  setDrawerMsg(t.noteSaved);setNoteText("");setRoundTick(n=>n+1);};
  const assignTask=async(v:Visit)=>{
   const policy=activePolicies.length===1?activePolicies[0]:activePolicies.find(p=>String(p.policyId)===taskPolicy);
   const req=directedTaskRequest({scope:"patient",ward:"",encounter:v.encounterId,patient:v.patientId,
@@ -275,7 +300,17 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   if(!bedPatient||!bedEncounter){setDrawerError(t.needPatientStay);return;}
   const r=await adtCommand(bedPatient,bedEncounter,"encounter.propose_bed",{bedId:b.bedId},encounters);
   if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
-  setDrawerMsg(t.bedReserved);};
+  freshBoards();setDrawer(null);say(t.bedReserved);};
+ const freshBoards=()=>{invalidateRequests("/api/beds/proxy/board/");setBoardTick(n=>n+1);};
+ /** Release of a reserved bed: ends the reservation on the visit it is held for. The service checks the right, the stage and the revision. */
+ const bedUnreserve=async(b:BedRow)=>{
+  if(!b.heldPatient||!b.heldEncounter){setDrawerError(t.unknown);return;}
+  if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,confirmLabel:t.release})))return;
+  setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
+  const r=await adtCommand(b.heldPatient,b.heldEncounter,"encounter.release_bed_proposal",{},encounters);
+  setDrawerBusy(false);
+  if(!r.ok){setDrawerError(t.refused+refusedWords(r.code,lang));return;}
+  freshBoards();setDrawer(null);say(t.reservationEnded);};
  const bedRelease=async(b:BedRow)=>{
   if(!b.assignmentId){setDrawerError(t.unknown);return;}
   if(!(await confirmAccessible(t.release+": "+t.bedWord.replace("{b}",b.bed)+"?",lang,{title:t.release,tone:"danger"})))return;
@@ -292,6 +327,9 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   setDrawerMsg(evs==="CLEAN"?t.bedCleanDone:t.bedCleanMarked);};
  const ready=mine.phase==="ready";
  const planned=visits.filter(v=>v.stage==="DISCHARGE_PLANNED");
+ /** Seen on the hospital's day; null when the rounds or the hospital's time zone are not known. */
+ const seenToday=(v:Visit):boolean|null=>{if(rounds.phase!=="ready"||!rounds.data)return null;const at=rounds.data[v.encounterId];if(!at)return false;const day=facilityDayOf(at);return day===null?null:day===facilityToday();};
+ const seen=visits.map(seenToday),toSee=ready&&!seen.includes(null)?seen.filter(x=>x===false).length:null;
  const freeBeds=occupancy.phase==="ready"?(occupancy.data??[]).reduce((n,w)=>n+w.free,0):null;
  const where=(v:Visit)=>{const p=places[v.encounterId];return p===undefined?"…":p==="unread"?t.unknown:p===null?t.noBed:[p.ward,p.bed].filter(Boolean).join(" · ");};
  const name=(id:string)=>patientLabel(who[id]?{...who[id],age:null}:undefined,lang);
@@ -330,7 +368,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>}/>
   <Tiles label={t.tiles} items={[
    {key:"mine",icon:Users,label:t.mine,value:ready?visits.length:null,why:t.what},
-   {key:"see",icon:ClipboardCheck,label:t.toSee,value:null,why:t.seeWhy},
+   {key:"see",icon:ClipboardCheck,label:t.toSee,value:toSee,why:t.seeWhy},
    {key:"dis",icon:DoorOpen,label:t.dischargesPlanned,value:ready?planned.length:null,why:t.what},
    {key:"free",icon:Bed,label:t.freeBeds,value:freeBeds,why:t.whatBeds}]}/>
   <Tabs variant="screens" idPrefix="ip" label={t.tabs} active={tab} onChange={setTab} tabs={[
@@ -357,7 +395,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
       <td>{where(v)}</td><td><PatientWho who={who[v.patientId]} lang={lang}/></td>
       <td>{v.recordNumber?v.recordNumber:<><span aria-hidden="true">—</span><span className={cx.why}>{t.noDetail}</span></>}</td><td>{daysSince(v.startedAt,now)??"—"}</td>
       <td>{dxText(v.encounterId)}</td><td><LatestVitals patientId={v.patientId} encounterId={v.encounterId} lang={lang}/></td>
-      <td>{v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
+      <td>{v.stage==="DISCHARGE_PLANNED"?<Pill tone="warn">{t.planned}</Pill>:seenToday(v)?<Pill tone="ok">{t.seenToday}</Pill>:<Pill tone="rou">{t.active}</Pill>}</td>
       <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>setDrawer({kind:"stay",v})}>{t.open}</Btn></span></td>
      </tr>)}
     </Table>}
@@ -414,7 +452,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     {bedPatient&&<EncounterPicker id="ip-be" lang={lang} patient={bedPatient} value={bedEncounter} onChange={setBedEncounter}/>}
     {drawerError&&<p role="alert">{drawerError}</p>}{drawerMsg&&<p role="status">{drawerMsg}</p>}
     <Acts><Btn primary icon={Bed} busy={drawerBusy} onClick={()=>void bedAssign(drawer.b)}>{t.admitBed}</Btn>
-     {kind(drawer.b)==="reserved"?<Btn icon={Bookmark} why={t.noUnreserve}>{t.release}</Btn>:<Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedReserve(drawer.b)}>{t.reserve}</Btn>}
+     {kind(drawer.b)==="reserved"?<Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedUnreserve(drawer.b)}>{t.release}</Btn>:<Btn icon={Bookmark} busy={drawerBusy} onClick={()=>void bedReserve(drawer.b)}>{t.reserve}</Btn>}
      {kind(drawer.b)==="cleaning"?<Btn icon={Check} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b,"CLEAN")}>{t.cleaningFinished}</Btn>
      :<Btn icon={SprayCan} busy={drawerBusy} onClick={()=>void bedNeedsCleaning(drawer.b)}>{t.needsCleaning}</Btn>}</Acts></>}
   </Drawer>}
@@ -463,6 +501,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <a className={cx.sm+" "+cx.p} href={dischargeSummaryPrintPath(drawer.v.encounterId,"CONFIRMED",drawer.condition)} target="_blank" rel="noopener"><Ic icon={FileBadge}/>{t.openLetter}</a></Acts>
   </Drawer>}
   {drawer?.kind==="death"&&<DeathRecordDrawn lang={lang} onClose={()=>setDrawer(null)}/>}
+  {toast}
  </Page>;
 }
 /** Death record, as drawn (2-doctor.html): confirmation ticks, cause (Direct / Due to / Underlying), manner, family/next steps,

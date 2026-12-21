@@ -60,6 +60,14 @@ public final class MyWorkTotalsJdbc {
    Map<String,Object> totals=new LinkedHashMap<>();
    for(var e:FIGURES.entrySet())totals.put(e.getKey(),one(c,e.getValue(),a,from,to));
    totals.put("averageWaitMinutes",one(c,AVERAGE_WAIT,a,from,to));
+   // V1177: how many of the reviewed results were reviewed within the hospital's target, and the rules the report prints.
+   Map<String,Object> rules=DoctorReportSettings.view(c,a);
+   try(PreparedStatement s=c.prepareStatement(LabOrderReads.RESULTS_REVIEWED_ON_TIME_BY_ACTOR)){
+    s.setQueryTimeout(5);bind(s,1,a,from,to);s.setInt(6,((Long)rules.get("reviewTargetMinutes")).intValue());
+    try(ResultSet r=s.executeQuery()){r.next();totals.put("resultsReviewedOnTime",r.getLong(1));}
+   }
+   Map<String,Object> reportRules=new LinkedHashMap<>();
+   for(String k:List.of("reviewTargetMinutes","criticalResultBy","overdueTaskBy","unsignedDocumentBy","openConsultationBy","incidentBy"))reportRules.put(k,rules.get(k));
    List<Map<String,Object>> days=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement(SEEN_BY_DAY)){
     s.setQueryTimeout(5);s.setString(1,z.getId());bind(s,2,a,from,to);
@@ -68,11 +76,13 @@ public final class MyWorkTotalsJdbc {
    List<Map<String,Object>> dx=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement(TOP_DIAGNOSES)){
     s.setQueryTimeout(5);bind(s,1,a,from,to);
-    try(ResultSet r=s.executeQuery()){while(r.next())dx.add(Map.of("codeSystem",r.getString(1),"code",r.getString(2),"count",r.getLong(3)));}
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     // the name can be missing on an old diagnosis, so this is not an immutable map
+     Map<String,Object> line=new LinkedHashMap<>();line.put("codeSystem",r.getString(1));line.put("code",r.getString(2));line.put("count",r.getLong(3));line.put("display",r.getString(4));dx.add(line);}}
    }
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("from",from.toString());out.put("to",to.toString());out.put("zone",z.getId());
-   out.put("totals",totals);out.put("seenByDay",days);out.put("topDiagnoses",dx);
+   out.put("totals",totals);out.put("seenByDay",days);out.put("topDiagnoses",dx);out.put("reportRules",reportRules);
    return out;
   });
  }

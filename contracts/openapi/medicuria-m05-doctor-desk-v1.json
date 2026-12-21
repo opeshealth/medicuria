@@ -1,0 +1,618 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria doctor desk: reviewed results and page settings (clinical-core, M05)",
+  "version": "1.0.0",
+  "description": "Engineering contract for org.medicuria.longitudinal.DoctorDeskHttpHandler, served on the mount of OrderSearchHttpHandler. Tenant, facility and actor come only from the bearer. A review never replaces the clinical acknowledgement of the laboratory or of imaging: the page asks its owner first. Reviews and settings are append-only (V1172, V1173); every write has its audit row in the same transaction. No outbox event, because nothing is handed to another service."
+ },
+ "paths": {
+  "/api/v1/clinical/orders/result-reviews": {
+   "get": {
+    "operationId": "listMyResultReviews",
+    "summary": "The results the signed-in doctor reviewed, for patients in their care scope, newest first (at most 500; truncated says when there are more).",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "lab:read | lab:order | imaging:read | imaging:request (any one)",
+    "responses": {
+     "200": {
+      "description": "The caller's own reviews.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reviews"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "recordResultReview",
+    "summary": "Record what the doctor did after reading one version of a result. A critical result needs an action of the hospital's list. The same command, or the same version reviewed before, answers the stored review.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "LAB and BLOOD: lab:order; LAB_CRITICAL: lab:critical_ack; IMAGING: imaging:request",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewReview"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Recorded.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recorded"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Already recorded (replay).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Recorded"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "409": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "413": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "415": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/orders/desk-settings": {
+   "get": {
+    "operationId": "getDoctorDeskSettings",
+    "summary": "The hospital's settings of the doctor's Orders and Results pages; version 0 is the install default.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "medication:read | lab:read | lab:order | imaging:read | imaging:request | clinical:workflow_rules (any one)",
+    "responses": {
+     "200": {
+      "description": "The settings in force.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "changeDoctorDeskSettings",
+    "summary": "Store a new version. Members left out keep their value. A stale expectedVersion answers 409 version_conflict.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-java-controller": "OrderSearchHttpHandler",
+    "x-required-permission": "clinical:workflow_rules",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Stored.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Changed"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Already stored (replay).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Changed"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "409": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "413": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "415": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "503": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "responses": {
+   "Problem": {
+    "description": "Refused or unavailable; code is stable and carries no patient detail.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Problem"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Problem": {
+    "type": "object",
+    "required": [
+     "status",
+     "code"
+    ],
+    "properties": {
+     "status": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     }
+    }
+   },
+   "NewReview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId",
+     "source",
+     "sourceId",
+     "patientId",
+     "resultName",
+     "critical"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "LAB",
+       "LAB_CRITICAL",
+       "IMAGING",
+       "BLOOD"
+      ],
+      "description": "LAB and LAB_CRITICAL: sourceId is the laboratory order. IMAGING: the imaging request. BLOOD: the blood bank result, which this service cannot check because it belongs to operations-core."
+     },
+     "sourceId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "versionRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "Laboratory report, critical notification or imaging report version that was read. A corrected report is another version."
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "resultName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "critical": {
+      "type": "boolean"
+     },
+     "actionCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     }
+    }
+   },
+   "Review": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reviewId",
+     "source",
+     "sourceId",
+     "versionRef",
+     "patientId",
+     "recordNumber",
+     "resultName",
+     "critical",
+     "actionCode",
+     "reviewedAt"
+    ],
+    "properties": {
+     "reviewId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "LAB",
+       "LAB_CRITICAL",
+       "IMAGING",
+       "BLOOD"
+      ],
+      "description": "LAB and LAB_CRITICAL: sourceId is the laboratory order. IMAGING: the imaging request. BLOOD: the blood bank result, which this service cannot check because it belongs to operations-core."
+     },
+     "sourceId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "versionRef": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "recordNumber": {
+      "type": "string"
+     },
+     "resultName": {
+      "type": "string"
+     },
+     "critical": {
+      "type": "boolean"
+     },
+     "actionCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "reviewedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Reviews": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "items",
+     "truncated"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+       "$ref": "#/components/schemas/Review"
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Recorded": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reviewId",
+     "replay"
+    ],
+    "properties": {
+     "reviewId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "replay": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Settings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "orderButtons",
+     "resultLists",
+     "reviewActions",
+     "laboratoryRole",
+     "imagingRole",
+     "pharmacyRole",
+     "bloodBankRole",
+     "version",
+     "changedAt",
+     "changedBy",
+     "reasonCode"
+    ],
+    "properties": {
+     "orderButtons": {
+      "type": "string",
+      "enum": [
+       "OTHER_SCREENS",
+       "PAGE_HEAD"
+      ]
+     },
+     "resultLists": {
+      "type": "string",
+      "enum": [
+       "OTHER_SCREENS",
+       "TABS"
+      ]
+     },
+     "reviewActions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "code",
+        "en",
+        "fr"
+       ],
+       "properties": {
+        "code": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+        },
+        "en": {
+         "type": "string",
+         "maxLength": 60
+        },
+        "fr": {
+         "type": "string",
+         "maxLength": 60
+        }
+       }
+      }
+     },
+     "laboratoryRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "imagingRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "pharmacyRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "bloodBankRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "changedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "reasonCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "SettingsChange": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId",
+     "expectedVersion",
+     "reasonCode"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "reasonCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "orderButtons": {
+      "type": "string",
+      "enum": [
+       "OTHER_SCREENS",
+       "PAGE_HEAD"
+      ]
+     },
+     "resultLists": {
+      "type": "string",
+      "enum": [
+       "OTHER_SCREENS",
+       "TABS"
+      ]
+     },
+     "reviewActions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "code",
+        "en",
+        "fr"
+       ],
+       "properties": {
+        "code": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+        },
+        "en": {
+         "type": "string",
+         "maxLength": 60
+        },
+        "fr": {
+         "type": "string",
+         "maxLength": 60
+        }
+       }
+      }
+     },
+     "laboratoryRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "imagingRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "pharmacyRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "bloodBankRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     }
+    }
+   },
+   "Changed": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "version",
+     "replay"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "replay": {
+      "type": "boolean"
+     }
+    }
+   }
+  }
+ }
+}

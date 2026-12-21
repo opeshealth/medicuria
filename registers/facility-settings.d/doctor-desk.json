@@ -1,0 +1,416 @@
+[
+ {
+  "key": "doctorDesk.orderButtons",
+  "module": "M05",
+  "labelEn": "Where the doctor’s extra order buttons stand",
+  "labelFr": "Emplacement des boutons supplémentaires de demande du médecin",
+  "type": "enum",
+  "values": [
+   "OTHER_SCREENS",
+   "PAGE_HEAD"
+  ],
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "orderButtons",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "orderButtons",
+      "labelEn": "Place",
+      "labelFr": "Emplacement",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OTHER_SCREENS",
+       "PAGE_HEAD"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "OTHER_SCREENS",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M08-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html, Orders & prescriptions, draws only New order in the page head. OTHER_SCREENS puts Hold or cancel a medicine, Bedside transfusion check, Request a transfusion and Send to blood bank with the other screens; PAGE_HEAD puts them in the head. All four stay either way.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.resultLists",
+  "module": "M05",
+  "labelEn": "Where the doctor’s three extra result lists open",
+  "labelFr": "Emplacement des trois listes de résultats supplémentaires du médecin",
+  "type": "enum",
+  "values": [
+   "OTHER_SCREENS",
+   "TABS"
+  ],
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "resultLists",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "resultLists",
+      "labelEn": "Place",
+      "labelFr": "Emplacement",
+      "type": "select",
+      "required": true,
+      "options": [
+       "OTHER_SCREENS",
+       "TABS"
+      ]
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "OTHER_SCREENS",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M11-S08",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html, Results inbox, draws four tabs. OTHER_SCREENS opens Laboratory reports, Imaging requests and Imaging reports from the other screens; TABS adds them as tabs.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.reviewActions",
+  "module": "M05",
+  "labelEn": "Answers to “What did you do?” after a critical result",
+  "labelFr": "Réponses à « Qu’avez-vous fait ? » après un résultat critique",
+  "type": "CODES",
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "reviewActions",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "reviewActions",
+      "labelEn": "Answers (one per line: code|English|French)",
+      "labelFr": "Réponses (une par ligne : code|anglais|français)",
+      "type": "codes",
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": [
+   {
+    "code": "PATIENT_INFORMED",
+    "en": "Patient informed",
+    "fr": "Patient informé"
+   },
+   {
+    "code": "TREATMENT_STARTED",
+    "en": "Treatment started",
+    "fr": "Traitement commencé"
+   },
+   {
+    "code": "PATIENT_ADMITTED",
+    "en": "Patient admitted",
+    "fr": "Patient hospitalisé"
+   },
+   {
+    "code": "REPEAT_ORDERED",
+    "en": "Repeat test ordered",
+    "fr": "Nouveau test demandé"
+   },
+   {
+    "code": "HANDED_OVER",
+    "en": "Handed to another doctor",
+    "fr": "Confié à un autre médecin"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M11-S08",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "The five answers 2-doctor.html draws. The doctor must choose one to acknowledge a critical result; the server refuses a code that is not on the list. That a critical result needs an answer is not a setting.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.laboratoryRole",
+  "module": "M05",
+  "labelEn": "Role that receives a doctor’s questions and reminders: laboratory",
+  "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service du laboratoire",
+  "type": "string",
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "laboratoryRole",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "laboratoryRole",
+      "labelEn": "Role key",
+      "labelFr": "Clé du rôle",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "LABORATORY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M11-S08",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.imagingRole",
+  "module": "M05",
+  "labelEn": "Role that receives a doctor’s questions and reminders: imaging",
+  "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de l’imagerie",
+  "type": "string",
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "imagingRole",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "imagingRole",
+      "labelEn": "Role key",
+      "labelFr": "Clé du rôle",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "IMAGING",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M11-S08",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.pharmacyRole",
+  "module": "M05",
+  "labelEn": "Role that receives a doctor’s questions and reminders: pharmacy",
+  "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de la pharmacie",
+  "type": "string",
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "pharmacyRole",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "pharmacyRole",
+      "labelEn": "Role key",
+      "labelFr": "Clé du rôle",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "PHARMACY",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M08-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ },
+ {
+  "key": "doctorDesk.bloodBankRole",
+  "module": "M05",
+  "labelEn": "Role that receives a doctor’s questions and reminders: blood bank",
+  "labelFr": "Rôle qui reçoit les questions et rappels du médecin : service de la banque de sang",
+  "type": "string",
+  "web": {
+   "read": "/api/beds/proxy/doctor-desk-settings",
+   "valuePath": "bloodBankRole",
+   "write": {
+    "path": "/api/beds/proxy/doctor-desk-settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "bloodBankRole",
+      "labelEn": "Role key",
+      "labelFr": "Clé du rôle",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  },
+  "default": "BLOOD_BANK",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/orders/desk-settings",
+  "writeApi": "POST /api/v1/clinical/orders/desk-settings",
+  "screenId": "M08-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "2-doctor.html draws Ask the department and Remind. They send an internal message to this M37 role, never to a patient. Who forms the role is m37.roleRecipients; until that route is active the message waits, held and audited.",
+  "table": "doctor_desk_settings (V1173)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital; each change is a new audited version with author, time and reason.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version journalisée avec auteur, date et motif."
+ }
+]

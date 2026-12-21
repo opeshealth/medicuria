@@ -189,6 +189,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         var page=gateway.noteIndex(identity.get(),proof.get(),scope,after,limit,now);
         response="{\"notes\":["+String.join(",",page.rows().stream().map(n->"{\"id\":"+json(n.id().toString())+
            ",\"status\":"+json(n.status().name())+",\"title\":"+json(n.title())+
+           ",\"author\":"+json(n.author().toString())+",\"signedAt\":"+(n.signedAt()==null?"null":json(n.signedAt().toString()))+
            ",\"confidential\":"+n.confidential()+",\"secondReviewRequired\":"+n.secondReviewRequired()+",\"parent\":"+(n.parent()==null?"null":json(n.parent().toString()))+"}").toList())+
            "],\"nextId\":"+(page.nextId()==null?"null":json(page.nextId().toString()))+"}";
       }else if(route.resource.equals("observation-lineage")){

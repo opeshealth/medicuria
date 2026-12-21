@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {ArrowLeft,CheckCheck,FileText,LogIn,RefreshCw} from "lucide-react";
+import {ArrowLeft,CheckCheck,FileText,LogIn,PauseCircle,RefreshCw} from "lucide-react";
 import {roleHomes,screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {ticketToFinish} from "../../lib/consultation/consultation-progress.mjs";
 import {postQueueAction,QUEUE_API} from "../../lib/consultation/queue-client";
@@ -27,7 +27,9 @@ import {PatientContextBar,takeHandedPatient,type PatientVisit} from "./PatientCo
 import {FinishConsultationDialog,useOwnConsultations} from "./OwnConsultations";
 import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
-import {Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
+import {Acts,Btn,Drawer,Field,Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
+import {nextToAttend} from "../../lib/dashboards/doctor.mjs";
+import {parseWaitingQueue,pauseReason,setPause,startConsultation,type OwnTicket} from "./consultation-pause";
 
 /**
  * The consultation workspace (sidebar "Consultations"). A patient opened from the queue or from a worklist row arrives
@@ -55,6 +57,15 @@ const finishText={
   finishUnread:"La file de consultation n’a pas pu être lue\u00a0: rien n’a été envoyé et la consultation n’est pas terminée. Réessayez.",
   finishNoReply:"La réponse n’est pas arrivée\u00a0: on ne sait pas encore si la consultation a été terminée. Réessayez\u00a0: elle n’est jamais enregistrée deux fois.",
   signIn:"Se connecter"}
+} as const;
+/** The drawn "Pause and see next": why the consultation is set aside is written on the queue ticket, then the next waiting patient is opened. */
+const pauseText={
+ en:{pause:"Pause and see next",title:"Pause the consultation",why:"Why is it paused? *",hint:"Shown under “Why paused” in your open consultations.",cancel:"Cancel",need:"Write the reason first.",pausing:"Pausing the consultation.",
+  gone:"This consultation is no longer open in your queue, so it was not paused.",unread:"Your consultations could not be read, so nothing was sent. Try again.",lost:"The answer did not arrive. Press Pause again: it is never recorded twice.",refused:"The consultation was not paused. Check your open consultations.",
+  noNext:"Paused. Nobody else is waiting.",nextFailed:"Paused. The next patient could not be opened: choose one from the list.",stillPaused:"The chart is open, but the consultation still shows as paused in the queue."},
+ fr:{pause:"Mettre en pause et voir le suivant",title:"Mettre la consultation en pause",why:"Pourquoi est-elle en pause ? *",hint:"Affiché sous « Motif de la pause » dans vos consultations ouvertes.",cancel:"Annuler",need:"Indiquez d’abord le motif.",pausing:"Mise en pause de la consultation.",
+  gone:"Cette consultation n’est plus ouverte dans votre file : elle n’a pas été mise en pause.",unread:"Vos consultations n’ont pas pu être lues : rien n’a été envoyé. Réessayez.",lost:"La réponse n’est pas arrivée. Appuyez de nouveau : ce n’est jamais enregistré deux fois.",refused:"La consultation n’a pas été mise en pause. Vérifiez vos consultations ouvertes.",
+  noNext:"En pause. Personne d’autre n’attend.",nextFailed:"En pause. Le patient suivant n’a pas pu être ouvert : choisissez-le dans la liste.",stillPaused:"Le dossier est ouvert, mais la consultation apparaît encore en pause dans la file."}
 } as const;
 /** The drawn Finish-step gates (2-doctor.html journey: "No tests needed", acknowledge critical results before signing):
  *  finishing is blocked until the visit's real lab/imaging orders are read and either ticked as ordered or marked
@@ -110,7 +121,8 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
   // Opened with no patient in hand: exactly one consultation in progress opens directly; several are listed; none leaves the patient picker.
   if(!seeded||own.phase!=="ready"||!restoreAtLoad.current)return;
   restoreAtLoad.current=false;
-  if(own.own?.length===1)openOwn(own.own[0]);
+  // A paused consultation is not reopened by itself: it waits in the list, with its reason, until the doctor continues it.
+  if(own.own?.length===1&&!own.own[0].pausedReason)openOwn(own.own[0]);
  },[seeded,own.phase,own.own,openOwn]);
  useEffect(()=>{
   if(!uuid.test(visit.patient)||!uuid.test(visit.encounter)){setPhase("idle");setStage("");return;}
@@ -214,6 +226,41 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    router.push(QUEUE_HOME);
   }catch{setConfirmFinish(false);setFinish("refused");}
  },[ticketId,finish,router,forgetOwn,gateBlocked]);
+ // Pause and see next: PAUSE with its reason, then START for the first patient waiting; with nobody waiting the list of consultations opens.
+ const pt=pauseText[lang];
+ const [pauseOpen,setPauseOpen]=useState(false),[pauseWhy,setPauseWhy]=useState(""),[pauseBusy,setPauseBusy]=useState(false),[pauseError,setPauseError]=useState(""),[pauseSaid,setPauseSaid]=useState("");
+ const keptPause=useRef<QueueCommand|null>(null),pausing=useRef(false),currentTicket=useRef<string|null>(null);
+ currentTicket.current=ticketId;
+ const retryOwn=own.retry;
+ const pauseAndSeeNext=async()=>{
+  if(!ticketId||pausing.current)return;
+  const reason=pauseReason(pauseWhy);
+  if(!reason){setPauseError(pt.need);return;}
+  pausing.current=true;setPauseBusy(true);setPauseError("");
+  try{
+   const {outcome,command}=await setPause(ticketId,"PAUSE",reason,keptPause.current);
+   keptPause.current=command;
+   if(outcome.kind!=="done"){setPauseError(outcome.kind==="gone"?pt.gone:outcome.kind==="unread"?pt.unread:outcome.kind==="unreachable"?pt.lost:pt.refused);return;}
+   setPauseOpen(false);setPauseWhy("");
+   // Read the queue as it is now and start the first patient of the server's order. A failure here leaves the pause in place and says so.
+   let next:ReturnType<typeof nextToAttend>=null,said:string=pt.nextFailed;
+   try{
+    const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)});
+    const rows=r.status===200?parseWaitingQueue(await r.json()):null;
+    if(rows){next=nextToAttend(rows);if(!next)said=pt.noNext;}
+   }catch{/* the queue was not read: the list opens instead */}
+   const started=next?await startConsultation(next,null):null;
+   retryOwn();
+   if(next&&started?.outcome.kind==="done"){setPauseSaid("");openOwn({entryId:next.entryId.toLowerCase(),patientId:next.patientId,encounterId:started.outcome.receipt.encounterId??next.encounterId??"",hasTriage:next.triageCaseId!==null,startedAt:null,pointNameEn:"",pointNameFr:""});return;}
+   setPauseSaid(said);setTriage(null);setTicket(null);setUnlinkedTicket("");setVisit({patient:"",encounter:""});
+  }finally{pausing.current=false;setPauseBusy(false);}
+ };
+ /** Continue on a paused consultation: the chart opens at once (care never waits for the queue) and the pause is lifted with RESUME. */
+ const continueOwn=(e:OwnTicket|OwnConsultation)=>{
+  setPauseSaid("");openOwn(e);
+  if(!("pausedReason" in e)||!e.pausedReason)return;
+  void setPause(e.entryId,"RESUME",null,null).then(({outcome})=>{if(outcome.kind!=="done"&&currentTicket.current===e.entryId)setPauseSaid(pt.stillPaused);retryOwn();});
+ };
  // An ended session always comes with the way back in: the sign-in page.
  const signIn=<a className="sm" href="/login"><LogIn className="icon-md" aria-hidden="true"/>{f.signIn}</a>;
  // No patient open on the clinical workspace: the drawn Consultations page (own consultations, the queue, Continue), then the patient picker.
@@ -234,6 +281,14 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     {finish==="no-reply"&&<StateMessage kind="error" message={f.finishNoReply} onRetry={()=>void finishConsultation()} lang={lang}/>}
    </div>
   </header>
+  {pauseSaid&&<p role="status">{pauseSaid}</p>}
+  {pauseOpen&&<Drawer title={pt.title+(patientName?" · "+patientName:"")} onClose={()=>{if(!pauseBusy)setPauseOpen(false);}} lang={lang}>
+   <Field id="cw-pause-why" label={pt.why}><textarea id="cw-pause-why" className="in" rows={3} maxLength={200} value={pauseWhy} aria-describedby="cw-pause-hint" onChange={e=>setPauseWhy(e.target.value)}/></Field>
+   <p id="cw-pause-hint" className="form-note">{pt.hint}</p>
+   {pauseError&&<p role="alert">{pauseError}</p>}
+   <Acts><Btn primary icon={PauseCircle} busy={pauseBusy} onClick={()=>void pauseAndSeeNext()}>{pt.pause}</Btn><Btn onClick={()=>{if(!pauseBusy)setPauseOpen(false);}}>{pt.cancel}</Btn></Acts>
+   {pauseBusy&&<p role="status">{pt.pausing}</p>}
+  </Drawer>}
   {gateOpen&&screen==="M05-S01"&&<section aria-labelledby="cw-gate-h" data-finish-gates="">
     <h2 id="cw-gate-h">{g.title}</h2>
     {gate.phase==="reading"&&<StateMessage kind="loading" message={g.readingGate}/>}
@@ -254,7 +309,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    </section>}
    <FinishConsultationDialog open={confirmFinish} where="chart" lang={lang} patientName={patientName} busy={finish==="busy"}
    onConfirm={()=>void finishConsultation()} onCancel={()=>setConfirmFinish(false)}/>
-  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={openOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
+  {listing&&<ConsultationsPage lang={lang} own={own.own} ownPhase={own.phase} onResume={continueOwn} onRetryOwn={own.retry} queueHref={QUEUE_HOME}/>}
   {seeded&&!(own.phase==="reading"&&!uuid.test(visit.patient))&&<PatientContextBar idPrefix="cw" lang={lang} compact={screen==="M05-S01"} leading={screen==="M05-S01"&&chartReady?backToQueue:undefined} patient={visit.patient} encounter={visit.encounter} autoSelectSingle={unlinkedTicket!==visit.patient} onChange={next=>{restoreAtLoad.current=false;if(visit.patient!==next.patient){setTriage(null);setTicket(null);setUnlinkedTicket("");setNoVisits(false);}setVisit(next);}} visitListKey={String(visitListKey)} onVisitsLoaded={onVisitsLoaded}>
    {noVisits&&<StartVisit patient={visit.patient} lang={lang} onStarted={id=>{setVisitListKey(n=>n+1);setVisit({patient:visit.patient,encounter:id});}}/>}
   </PatientContextBar>}
@@ -274,6 +329,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
     visitStage={stage||undefined}
     // On the patient page the visit's other ways in sit in the one action row, and finishing the consultation ends it (owner design 2026-12-12).
     extraActions={screen==="M05-S01"?<>
+     {fromQueue&&<li className="cvw-step"><button type="button" className="cvw-secondary" aria-haspopup="dialog" disabled={finish==="busy"||pauseBusy} onClick={()=>{setPauseError("");setPauseOpen(true);}}><PauseCircle aria-hidden="true"/>{pt.pause}</button></li>}
      <li className="cvw-step"><CareChartLink patient={visit.patient} encounter={visit.encounter} lang={lang} className="cvw-secondary"/></li>
      {sidebar.includes(screenPath("M31-S04"))&&<li className="cvw-step"><PatientTaskLink screen="M31-S04" patient={visit.patient} encounter={visit.encounter} className="cvw-secondary"><FileText aria-hidden="true"/>{t.documents}</PatientTaskLink></li>}
     </>:undefined}

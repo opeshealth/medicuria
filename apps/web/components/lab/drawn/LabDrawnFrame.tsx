@@ -8,7 +8,7 @@
  * the laboratory service decides who may do what (second person for receipt and validation, critical acknowledgement).
  */
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
-import {QrCode,RotateCw,ScanLine,X} from "lucide-react";
+import {Clock4,QrCode,RotateCw,X} from "lucide-react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {serverMessage} from "../../../lib/clinical/server-message";
@@ -22,13 +22,16 @@ import {LabDrawnPage} from "../LabDrawnPages";
 import {ExpectedResultWorklist} from "../ExpectedResultWorklist";
 import type {LabFlowPage} from "../lab-drawn-route";
 import {CriticalPanel,OrderPanel,PatientPanel,RegisterPanel,Samples,Worklist} from "./LabFlow";
+import {LabScanDialog} from "./SidePanel";
 import {pages,f,drawnOverrides} from "../lab-classes";
 import {Dw6} from "../../drawn/Dw6";
 import {SHELL_SCAN_EVENT} from "../../app-shell/AppShell";
 
 type Blocked=""|"off"|"setup"|"signin"|"denied";
-type Step={kind:"order";id:string}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
-type Steps={openOrder:(id:string)=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;openRegister:()=>void;close:()=>void;toast:(m:string)=>void;changed:number};
+type Step={kind:"order";id:string;reject?:boolean;correct?:boolean}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
+/** openOrder(id,true) opens the Reject form at once (drawn row button "Reject"). lastId: the id the service gave the last saved command.
+ *  setWide: the result report's paper needs the drawn 890px panel. followUp: the drawn switch between the results and the awaited results. */
+type Steps={openOrder:(id:string,reject?:boolean,correct?:boolean)=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;openRegister:()=>void;close:()=>void;toast:(m:string)=>void;changed:number};
 const StepContext=createContext<Steps|null>(null);
 export function useSteps():Steps{const x=useContext(StepContext);if(!x)throw new Error("Laboratory steps need LabDrawnScreen");return x;}
 
@@ -44,6 +47,8 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
  const [lang]=useShellLanguage();const t=LAB_TEXT[lang];
  const [busy,setBusy]=useState(false),[blocked,setBlocked]=useState<Blocked>(""),[problem,setProblem]=useState(""),[toastText,setToastText]=useState("");
  const [step,setStep]=useState<Step>(null),[changed,setChanged]=useState(0);
+ const [wide,setWide]=useState(false),[followUp,setFollowUp]=useState(false);
+ const savedId=useRef("");
  const pending=useRef(false),commands=useRef<Record<string,string>>({}),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const toast=useCallback((m:string)=>{setToastText(m);clearTimeout(timer.current);timer.current=setTimeout(()=>setToastText(""),2600);},[]);
  const refuse=useCallback((status:number,error:string)=>{
@@ -66,7 +71,7 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
   try{
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500))delete commands.current[intent];
-   if(r.ok){setChanged(n=>n+1);return true;}
+   if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
    if(!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
    return false;
   }finally{pending.current=false;setBusy(false);}
@@ -80,62 +85,51 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
  const [ask,setAsk]=useState<{title:string;message:string;ok:string;resolve:(v:boolean)=>void}|null>(null);
  const confirm=useCallback((request:Parameters<Lab["confirm"]>[0])=>new Promise<boolean>(resolve=>setAsk({title:String(request.title??""),message:String(request.message??""),ok:String(request.confirmLabel??""),resolve})),[]);
  const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,confirm]);
- const steps=useMemo<Steps>(()=>({openOrder:id=>setStep({kind:"order",id}),openCritical:id=>setStep({kind:"critical",id}),openPatient:id=>setStep({kind:"patient",id}),
-  openRegister:()=>setStep({kind:"register"}),close:()=>{setStep(null);setProblem("");},toast,changed}),[toast,changed]);
+ const [scanOpen,setScanOpen]=useState(false);
+ const steps=useMemo<Steps>(()=>({openOrder:(id,reject,correct)=>setStep({kind:"order",id,...(reject?{reject:true}:{}),...(correct?{correct:true}:{})}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,setWide,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
+  openCritical:id=>setStep({kind:"critical",id}),openPatient:id=>setStep({kind:"patient",id}),
+  openRegister:()=>setStep({kind:"register"}),close:()=>{setStep(null);setProblem("");},toast,changed}),[toast,changed,followUp]);
  // An order handed over by the dashboard or another page, or named in the address, opens on its step once.
  useEffect(()=>{
   if(!isFlow(page))return;
-  const asked=new URLSearchParams(window.location.search).get("order")??"";
+  const query=new URLSearchParams(window.location.search),asked=query.get("order")??"";
+  // The dashboard's quick actions: ?register=1 opens the register panel and ?scan=1 the scan panel. The word is then taken out of the
+  // address, so reloading the page does not open the panel again.
+  const register=query.get("register")==="1",scan=query.get("scan")==="1";
+  if(register||scan){query.delete("register");query.delete("scan");const rest=query.toString();window.history.replaceState(window.history.state,"",window.location.pathname+(rest?"?"+rest:""));}
   const handed=ENTRY[page].map(x=>takeLabTask(x)).find(Boolean);
   const critical=page==="results"?takeCriticalNotification():null;
-  if(critical)setStep({kind:"critical",id:critical});else if(handed?.order)setStep({kind:"order",id:handed.order});else if(/^[0-9a-f-]{36}$/i.test(asked))setStep({kind:"order",id:asked.toLowerCase()});
+  if(critical)setStep({kind:"critical",id:critical});else if(handed?.order)setStep({kind:"order",id:handed.order});else if(/^[0-9a-f-]{36}$/i.test(asked))setStep({kind:"order",id:asked.toLowerCase()});else if(register)setStep({kind:"register"});
+  if(scan)setScanOpen(true);
  },[page]);
- const [title,sub]=isFlow(page)?HEAD[lang][page]:[LAB_PAGE_TEXT[lang].title[page],LAB_PAGE_TEXT[lang].sub[page]];
+ // Drawn: the follow-up button swaps the whole Results page for the follow-up table, with its own title.
+ const awaiting=page==="results"&&followUp;
+ const [title,sub]=awaiting?(lang==="fr"?["Résultats que j’attends","Chaque analyse demandée reste ici jusqu’à l’arrivée de son compte rendu."]:["Results I am waiting for","Each ordered test stays here until its report arrives."]):isFlow(page)?HEAD[lang][page]:[LAB_PAGE_TEXT[lang].title[page],LAB_PAGE_TEXT[lang].sub[page]];
  const close=()=>{setStep(null);setProblem("");};
  // The drawing's top-bar "Scan barcode" (6-laboratory.html, modal "scan"): on every laboratory page, a scan or a typed sample number opens that order's step.
- const [scanOpen,setScanOpen]=useState(false),[scanCode,setScanCode]=useState(""),[scanErr,setScanErr]=useState(""),[scanning,setScanning]=useState(false);
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  // The drawn top bar's QR button (role-nav R15 bar.scanEvent) sends SHELL_SCAN_EVENT; it opens this dialog. Without that bar the button stays in the page title bar.
  const [topScan,setTopScan]=useState(false);
  useEffect(()=>{
   setTopScan(!!document.querySelector("[data-shell-scan]:not([aria-disabled])"));
-  const open=()=>{setScanOpen(true);setScanErr("");};
+  const open=()=>setScanOpen(true);
   window.addEventListener(SHELL_SCAN_EVENT,open);return()=>window.removeEventListener(SHELL_SCAN_EVENT,open);
  },[]);
- const scanButton=<button type="button" className={pages.chip} aria-haspopup="dialog" data-lab-scan onClick={()=>{setScanOpen(true);setScanErr("");}}><QrCode aria-hidden="true"/>{say("Scan barcode","Scanner le code-barres")}</button>;
- const findSample=async()=>{
-  const wanted=scanCode.trim().toUpperCase();if(!wanted||scanning)return;
-  setScanning(true);setScanErr("");
-  type R=Record<string,unknown>;const list=(x:unknown):R[]=>Array.isArray(x)?x as R[]:[];const str=(x:unknown)=>typeof x==="string"?x:"";
-  const bench=await get<{specimens:R[]}>("worklist",true);
-  let order=str(list(bench?.specimens).find(x=>str(x.accessionNo).toUpperCase()===wanted)?.orderId);
-  if(!order){const all=await get<{orders:R[]}>("orders",true);order=str(list(all?.orders).find(o=>list(o.specimens).some(x=>str(x.accessionNo).toUpperCase()===wanted))?.orderId);}
-  setScanning(false);
-  if(order){setScanOpen(false);setScanCode("");setStep({kind:"order",id:order});}
-  else setScanErr(say("No sample with this number was found.","Aucun échantillon avec ce numéro n’a été trouvé."));
- };
+ const scanButton=<button type="button" className={pages.chip} aria-haspopup="dialog" data-lab-scan onClick={()=>setScanOpen(true)}><QrCode aria-hidden="true"/>{say("Scan barcode","Scanner le code-barres")}</button>;
  return <LabContext.Provider value={lab}><StepContext.Provider value={steps}>
   <Dw6 className={drawnOverrides.host}><section className="page cx" lang={lang} data-lab-page={page} aria-busy={busy}>
    <div className={pages.bar} style={{margin:0,alignItems:"flex-start"}}><div><h2>{title}</h2><div className={f.sub}>{sub}</div></div><span className={pages.spacer}/>
     {!blocked&&!topScan&&scanButton}</div>
-   {scanOpen&&<div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)setScanOpen(false);}}>
-    <div className={f.box} role="dialog" aria-modal="true" aria-labelledby="lab-scan-title">
-     <button type="button" className={f.close} aria-label={say("Close","Fermer")} onClick={()=>setScanOpen(false)}><X aria-hidden="true"/></button>
-     <h3 id="lab-scan-title">{say("Scan barcode","Scanner le code-barres")}</h3>
-     <div className={f.m} style={{height:200,display:"flex",alignItems:"center",justifyContent:"center",color:"#526174"}}><ScanLine aria-hidden="true" style={{width:90,height:90}}/></div>
-     <label htmlFor="lab-scan-code">{say("Or type the sample number","Ou saisissez le numéro de l’échantillon")}</label>
-     <input id="lab-scan-code" className={f.in} value={scanCode} placeholder="LAB-26-104" autoComplete="off" spellCheck={false} autoFocus onChange={e=>setScanCode(e.target.value)}
-      onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void findSample();}}}/>
-     {scanErr&&<p className={pages.err} role="alert">{scanErr}</p>}
-     <div className={f.acts}><button type="button" className={pages.chip+" "+pages.chipPrimary} disabled={scanning||!scanCode.trim()} onClick={()=>void findSample()}><QrCode aria-hidden="true"/>{say("Find sample","Trouver l’échantillon")}</button></div>
-    </div></div>}
+   <LabScanDialog open={scanOpen} lang={lang} onClose={()=>setScanOpen(false)} onOrder={id=>setStep({kind:"order",id})}/>
    {blocked?<div role="alert" className={pages.w+" "+f.wr}><span><b>{t.blocked[blocked][0]}</b> {t.blocked[blocked][1]}</span>
      <button type="button" className={pages.chip} onClick={()=>{setBlocked("");setChanged(n=>n+1);}}><RotateCw aria-hidden="true"/>{t.retry}</button></div>
+    :awaiting?<><div className={pages.bar}><button type="button" className={pages.chip} aria-pressed onClick={()=>setFollowUp(false)}><Clock4 aria-hidden="true"/>{LAB_PAGE_TEXT[lang].awaited}</button></div>
+      <p className={pages.hint}>{say("This list belongs to the clinician who ordered the test. It stays empty for an account that may not order tests.","Cette liste est celle du clinicien qui a demandé l’analyse. Elle reste vide pour un compte qui ne peut pas demander d’analyses.")}</p></>
     :page==="samples"?<Samples/>:page==="worklist"?<Worklist/>:<LabDrawnPage page={page}/>}
    {step&&<div className={f.veil} onClick={e=>{if(e.target===e.currentTarget)close();}}>
-    <div className={f.box} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
+    <div className={f.box} style={wide?{width:890}:undefined} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
      <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={close} autoFocus><X aria-hidden="true"/></button>
-     {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
+     {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem} reject={step.reject} correct={step.correct}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
       :step.kind==="patient"?<PatientPanel id={step.id}/>:<RegisterPanel problem={problem}/>}
     </div></div>}
    {ask&&<div className={f.veil}><div className={f.box} role="alertdialog" aria-modal="true" aria-labelledby="lab-ask-title"><h3 id="lab-ask-title">{ask.title}</h3><div className={f.m}>{ask.message}</div>
@@ -144,6 +138,6 @@ export function LabDrawnScreen({page}:{page:LabFlowPage|LabPage}){
    {!step&&problem&&<p className={pages.w+" "+f.wr} role="alert">{problem}</p>}
    <div aria-live="polite">{toastText&&<div className={f.toast} role="status">{toastText}</div>}</div>
   </section></Dw6>
-  {page==="results"&&!blocked&&<section aria-label={LAB_PAGE_TEXT[lang].awaited}><h3>{LAB_PAGE_TEXT[lang].awaited}</h3><ExpectedResultWorklist lang={lang}/></section>}
+  {awaiting&&!blocked&&<section aria-label={LAB_PAGE_TEXT[lang].awaited}><ExpectedResultWorklist lang={lang}/></section>}
  </StepContext.Provider></LabContext.Provider>;
 }

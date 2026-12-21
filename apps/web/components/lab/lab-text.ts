@@ -127,7 +127,7 @@ const fr:typeof en={
  flags:{NORMAL:"Normal",LOW:"Bas",HIGH:"Élevé",ABNORMAL:"Anormal",CRITICAL:"Critique",CRITICAL_LOW:"Critique bas",CRITICAL_HIGH:"Critique élevé",NOT_EVALUATED:"Non comparé à un intervalle"},
  kinds:{QUANTITY:"Nombre",TEXT:"Texte",NOT_PERFORMED:"Non réalisé"},
  bar:{scan:"Scanner",scanNotBuilt:"Pas encore construit : trouver un échantillon par son numéro demande une lecture du laboratoire par numéro d’échantillon.",register:"Enregistrer un échantillon",
-  print:"Imprimer la file",printTitle:"File de travail de la paillasse",printed:"Imprimé",shown:"Échantillons"},
+  print:"Imprimer la liste de travail",printTitle:"File de travail de la paillasse",printed:"Imprimé",shown:"Échantillons"},
  tabs:{all:"Toutes",requested:"Nouvelles demandes",toCollect:"À prélever",collectAgain:"À prélever de nouveau",inTransit:"À réceptionner",received:"Reçues",entered:"Résultats saisis",verified:"Vérifiées",cancelled:"Annulées",
   toReceive:"À réceptionner",enterDrawn:"À saisir",validateDrawn:"À valider",statUrgent:"STAT et urgents",toEnter:"En attente de résultats",toVerify:"À vérifier",toRelease:"Vérifiées, à valider"},
  orderTabs:"Demandes par étape",benchTabs:"Échantillons par étape",searchOrders:"Rechercher par patient, examen, priorité ou état",searchBench:"Rechercher par numéro d’échantillon, patient ou examen",

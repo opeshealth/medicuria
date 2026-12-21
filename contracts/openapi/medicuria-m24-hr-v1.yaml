@@ -2322,7 +2322,9 @@ paths:
     get:
       operationId: myWorkday
       summary: My workday
-      description: Requires `m24:self_workday_read`.
+      description: >-
+        Requires `m24:self_workday_read`. Besides the caller's shifts and attendance, `onCall` lists who is on call that day (confirmed
+        on-call duties of the facility, the caller's own department first): givenName, familyName, department, hours. No telephone number.
       parameters:
       - name: date
         in: query

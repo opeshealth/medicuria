@@ -70,6 +70,64 @@ components:
           description: Co-booked slots on other resources (room, ward, equipment); each must cover the primary slot window. All are held atomically.
         proxyRef: {type: string, format: uuid, description: 'Booking on behalf of a patient requires proxy consent from M18; refused (503 proxy_consent_unavailable) until connected.'}
         reason: {type: string, minLength: 2, maxLength: 500, description: 'Optional free-text reason for the visit, as told to reception. Not a diagnosis. Returned as reason only with m02:read_patient.'}
+        visitType: {type: string, enum: [CONSULTATION, FOLLOW_UP, RESULTS_REVIEW, PROCEDURE], description: 'Optional: what the visit is for (V568). Fixed at booking. Returned as visitType only with m02:read_patient.'}
+    ClinicDiary:
+      type: object
+      required: [from, to, scope, resources, items, free, truncated, viewerMay]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        scope: {type: string, enum: [OWN, RESOURCE, FACILITY]}
+        resources:
+          type: array
+          description: The clinics this diary is for; empty with scope FACILITY.
+          items:
+            type: object
+            required: [resourceId, resourceCode, resourceType]
+            properties:
+              resourceId: {type: string, format: uuid}
+              resourceCode: {type: string}
+              resourceType: {type: string}
+              resourceNameEn: {type: [string, 'null']}
+              resourceNameFr: {type: [string, 'null']}
+              location: {type: [string, 'null']}
+        items:
+          type: array
+          items:
+            type: object
+            required: [appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode]
+            properties:
+              appointmentId: {type: string, format: uuid}
+              status: {type: string, enum: [REQUESTED, CONFIRMED, ARRIVED, FULFILLED, CANCELLED, NO_SHOW]}
+              version: {type: integer, minimum: 1}
+              slotId: {type: string, format: uuid}
+              startsAt: {type: string, format: date-time}
+              endsAt: {type: string, format: date-time}
+              consultationStartedAt: {type: [string, 'null'], format: date-time, description: 'With ARRIVED, a value means the patient is with the doctor.'}
+              resourceId: {type: string, format: uuid}
+              resourceCode: {type: string}
+              resourceNameEn: {type: [string, 'null']}
+              resourceNameFr: {type: [string, 'null']}
+              location: {type: [string, 'null']}
+              patientRef: {type: string, format: uuid, description: Only with m02:read_patient.}
+              reason: {type: [string, 'null'], description: Only with m02:read_patient.}
+              visitType: {type: [string, 'null'], description: 'CONSULTATION, FOLLOW_UP, RESULTS_REVIEW or PROCEDURE; null when not recorded. Only with m02:read_patient.'}
+              practitionerId: {type: [string, 'null'], description: 'Staff reference of the covering shift, else of the active staff-resource mapping. Only with m02:read_patient.'}
+        free:
+          type: array
+          items:
+            type: object
+            required: [slotId, startsAt, endsAt, resourceId]
+            properties:
+              slotId: {type: string, format: uuid}
+              startsAt: {type: string, format: date-time}
+              endsAt: {type: string, format: date-time}
+              resourceId: {type: string, format: uuid}
+        truncated: {type: boolean}
+        viewerMay:
+          type: array
+          description: The appointment commands the caller's own permissions allow. Every command checks again.
+          items: {type: string, enum: [book, confirm, arrive, no-show, cancel, start]}
     Wait:
       type: object
       required: [patientRef, proofId, resourceId]
@@ -336,10 +394,61 @@ paths:
         - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
       responses:
-        '200': {description: "{from,to,items:[{appointmentId,status,version,patientRef?,reason?,startsAt,endsAt,resourceCode,resourceType,resourceNameEn,resourceNameFr}],hasMore,truncated,total,statusCounts:{STATUS:n},bookedByService:{resourceCode:n},bookedByServiceNames:{resourceCode:{en,fr}},bookedByServiceLimited}. patientRef and reason (may be null) only with m02:read_patient.bookedByService counts open (REQUESTED, CONFIRMED) appointments per resource code on every date from `from` on, for every service (no top-N cut); bookedByServiceLimited is false to say the map is complete. Counts only, no patient data."}
+        '200': {description: "{from,to,items:[{appointmentId,status,version,patientRef?,reason?,visitType?,consultationStartedAt,startsAt,endsAt,resourceCode,resourceType,resourceNameEn,resourceNameFr}],hasMore,truncated,total,statusCounts:{STATUS:n},bookedByService:{resourceCode:n},bookedByServiceNames:{resourceCode:{en,fr}},bookedByServiceLimited}. patientRef and reason (may be null) only with m02:read_patient.bookedByService counts open (REQUESTED, CONFIRMED) appointments per resource code on every date from `from` on, for every service (no top-N cut); bookedByServiceLimited is false to say the map is complete. Counts only, no patient data."}
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}
+  /api/v1/scheduling/appointments/diary:
+    get:
+      operationId: getClinicDiary
+      description: >-
+        Read-only (m02:read). The doctor's clinic diary: the appointments and the free slots of a window of at most 8 days, earliest first.
+        With resourceId, that active resource (scope RESOURCE). Without it, every active resource the caller staffs, from the staff-resource
+        map or an unrevoked roster shift in the window (scope OWN). A caller linked to none gets the facility's appointments and no free slots
+        (scope FACILITY). A free slot is open, still to come, not booked, not held, and covered by a shift when its resource requires one.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: resourceId, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The diary; truncated is true when more than 1000 appointments or 1000 free slots exist in the window
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClinicDiary'}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Resource not active or not in scope}
+        '422': {description: Invalid window}
+  /api/v1/scheduling/appointments/{id}/start:
+    post:
+      operationId: startAppointmentConsultation
+      description: The drawn step "With doctor". Stamps once when the consultation of an ARRIVED appointment began (m02:fulfil). The status stays ARRIVED, the version increases, audited as CONSULTATION_STARTED.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion]
+              properties:
+                expectedVersion: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Stamped or replayed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommandReply'}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Appointment not in scope}
+        '409': {description: Not arrived, already started, stale version, or identity proof no longer valid}
   /api/v1/scheduling/appointments/{id}/links:
     post:
       operationId: linkAppointmentEncounterReferral
@@ -703,7 +812,7 @@ paths:
           schema: {type: string, format: uuid}
       responses:
         '200':
-          description: appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode, resourceType, resourceNameEn and resourceNameFr (may be null), location (may be null), reminderState (NONE or REQUESTED), closureReasonCode when cancelled or no-show; patientRef and reason (may be null) only with m02:read_patient
+          description: appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode, resourceType, resourceNameEn and resourceNameFr (may be null), location (may be null), reminderState (NONE or REQUESTED), closureReasonCode when cancelled or no-show, consultationStartedAt (null until the consultation began); patientRef, reason and visitType (may be null) only with m02:read_patient
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '404': {description: Not found in this cell and facility}

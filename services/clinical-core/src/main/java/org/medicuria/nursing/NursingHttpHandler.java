@@ -48,6 +48,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
   r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"),
    r("GET","/handovers","ho.listScoped"),r("POST","/handovers/ward","ho.submitWard"),r("POST","/handovers/ward/("+U+")/acknowledge","ho.ackWard"),
+   // V1175: the draft of the handover the signed-in person is writing (NursingHandoverDrafts)
+   r("GET","/handover-draft","hoDraft.get"),r("POST","/handover-draft","hoDraft.save"),r("POST","/handover-draft/clear","hoDraft.clear"),
    r("GET","/handover-notes","hoNote.list"),r("POST","/handover-notes","hoNote.create"),r("POST","/handover-notes/("+U+")/acknowledge","hoNote.ack"),
    r("GET","/handover-settings","hoSettings.get"),r("POST","/handover-settings","hoSettings.change"),
    // V610-V612 handover to-do items, questions and stability per shift (NursingHandoverExtrasJdbc)
@@ -61,6 +63,8 @@ public final class NursingHttpHandler implements HttpHandler {
   r("GET","/task-reminder-settings","remind.settings"),r("POST","/task-reminder-settings","remind.changeSettings"),r("POST","/tasks/reminder-sweep","remind.sweep"),
   // V1153: who may reopen a performed task (facility setting m10.taskReopen.allowedBy)
   r("GET","/task-reopen-settings","reopen.settings"),r("POST","/task-reopen-settings","reopen.changeSettings"),
+  // V1177: the review target and the "By when" words of the doctor's own report (DoctorReportSettings)
+  r("GET","/doctor-own-report-settings","ownReport.settings"),r("POST","/doctor-own-report-settings","ownReport.changeSettings"),
   r("GET","/my-activity","activity.mine"),
   // 19 Dec: the signed-in clinician's own work totals for a period (MyWorkTotalsJdbc), My reports
   r("GET","/my-work-totals","totals.mine"));
@@ -75,6 +79,8 @@ public final class NursingHttpHandler implements HttpHandler {
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.scopedShifts=Objects.requireNonNull(shifts);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
 
+ /** A UTC instant from the query. Browsers and proxies send the colons encoded (%3A), so it is decoded first. */
+ private static Instant instant(String v){return Instant.parse(java.net.URLDecoder.decode(v.replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8));}
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
@@ -128,9 +134,9 @@ public final class NursingHttpHandler implements HttpHandler {
       else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
        else if(p[0].equals("scope")&&p[1].matches("[a-zA-Z]+"))scopeQ=p[1];
        else if(p[0].equals("wardId")&&p[1].matches(U))wardQ=UUID.fromString(p[1]);
-       else if(p[0].equals("from"))fromQ=Instant.parse(p[1]);
-       else if(p[0].equals("to"))toQ=Instant.parse(p[1]);
-       else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=Instant.parse(p[1]);
+       else if(p[0].equals("from"))fromQ=instant(p[1]);
+       else if(p[0].equals("to"))toQ=instant(p[1]);
+       else if(p[0].equals("before")&&kind.equals("activity.mine"))fromQ=instant(p[1]);
        else if(p[0].equals("zone")&&kind.equals("totals.mine")&&p[1].matches("[A-Za-z][A-Za-z0-9_%+-]{0,80}"))zoneQ=java.net.URLDecoder.decode(p[1].replace("+","%2B"),java.nio.charset.StandardCharsets.UTF_8);
       else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
      }catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
@@ -286,12 +292,13 @@ public final class NursingHttpHandler implements HttpHandler {
      case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).inbox(a))),rid);
      case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
      case "ho.submit"->{
-      allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds"));
+      allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds","dueDoseIds","sendId","shiftLabel","generalMessage","wardId","waitingFor"));
       List<UUID> tasks=new ArrayList<>(),doses=new ArrayList<>();
       if(body.get("outstandingTaskIds")!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
       if(body.get("dueDoseIds")!=null){if(!(body.get("dueDoseIds") instanceof List<?> l))throw new IllegalArgumentException("dueDoseIds");for(Object o:l)doses.add(uuid(o));}
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
-       new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,now);
+       new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,doses,
+       new NursingHandoverJdbc.Envelope(optUuid(body,"sendId"),optText(body,"shiftLabel"),optText(body,"generalMessage"),optUuid(body,"wardId"),optText(body,"waitingFor")),now);
       send(x,res.replayed()?200:201,ok(Map.of("handoverId",res.handoverId().toString(),"status",res.status(),"replay",res.replayed())),rid);}
      case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
      case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
@@ -318,6 +325,15 @@ public final class NursingHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId"),Set.of());
       var res=new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).ackWard(a,uuid(body.get("commandId")),id,now);
       send(x,200,ok(Map.of("batchId",res.batchId().toString(),"status",res.status(),"replay",res.replayed(),"patientCount",res.patientCount())),rid);}
+     case "hoDraft.get"->send(x,200,ok(new NursingHandoverDrafts(conn::open,ref).mine(a)),rid);
+     case "hoDraft.save"->{
+      allow(body,Set.of("commandId","expectedRevision","content"),Set.of());
+      if(!(body.get("content") instanceof Map<?,?>))throw new IllegalArgumentException("content");
+      @SuppressWarnings("unchecked") Map<String,Object> content=(Map<String,Object>)body.get("content");
+      sendDraft(x,new NursingHandoverDrafts(conn::open,ref).save(a,uuid(body.get("commandId")),num(body,"expectedRevision"),content,now),rid);}
+     case "hoDraft.clear"->{
+      allow(body,Set.of("commandId","expectedRevision"),Set.of());
+      sendDraft(x,new NursingHandoverDrafts(conn::open,ref).clear(a,uuid(body.get("commandId")),num(body,"expectedRevision"),now),rid);}
      case "hoNote.list"->send(x,200,ok(Map.of("notes",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).listNotes(a,scopeQ,limit))),rid);
      case "hoNote.create"->{
       allow(body,Set.of("commandId","toRole","body"),Set.of("toUserId","wardId"));
@@ -361,6 +377,14 @@ public final class NursingHttpHandler implements HttpHandler {
       allow(body,Set.of("commandId","expectedVersion","leadMinutes","reasonCode"),Set.of());
       var res=new NursingTaskReminders(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),(int)num(body,"leadMinutes"),text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
+     case "ownReport.settings"->send(x,200,ok(new DoctorReportSettings(conn::open,ref).settings(a)),rid);
+     case "ownReport.changeSettings"->{
+      allow(body,Set.of("commandId","expectedVersion","reviewTargetMinutes","criticalResultBy","overdueTaskBy","unsignedDocumentBy","openConsultationBy","incidentBy","reasonCode"),Set.of());
+      long minutes=num(body,"reviewTargetMinutes");
+      if(minutes>DoctorReportSettings.MAX_MINUTES)throw new IllegalArgumentException("reviewTargetMinutes");
+      var res=new DoctorReportSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),new DoctorReportSettings.Values((int)minutes,
+       text(body,"criticalResultBy"),text(body,"overdueTaskBy"),text(body,"unsignedDocumentBy"),text(body,"openConsultationBy"),text(body,"incidentBy")),text(body,"reasonCode"),now);
+      send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      case "reopen.settings"->send(x,200,ok(new NursingTaskReopenSettings(conn::open,ref).settings(a)),rid);
      case "reopen.changeSettings"->{
       allow(body,Set.of("commandId","expectedVersion","allowedBy","reasonCode"),Set.of());
@@ -388,6 +412,9 @@ public final class NursingHttpHandler implements HttpHandler {
  private static void send3(HttpExchange x,NursingTaskJdbc.Result r,UUID rid)throws IOException{
   Map<String,Object> m=new LinkedHashMap<>();m.put("taskId",r.taskId().toString());m.put("status",r.status());m.put("version",r.version());m.put("replay",r.replayed());
   send(x,r.replayed()?200:201,ok(m),rid);
+ }
+ private static void sendDraft(HttpExchange x,NursingHandoverDrafts.Saved s,UUID rid)throws IOException{
+  send(x,s.replayed()?200:201,ok(Map.of("revision",s.revision(),"savedAt",s.savedAt().toString(),"replay",s.replayed())),rid);
  }
  private static void send5(HttpExchange x,NursingHandoverExtrasJdbc.Written w,UUID rid)throws IOException{
   Map<String,Object> m=new LinkedHashMap<>(w.row());m.put("replay",w.replayed());
