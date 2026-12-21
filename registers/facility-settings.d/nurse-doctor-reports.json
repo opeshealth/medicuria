@@ -50,6 +50,24 @@
       "max": 168
      },
      {
+      "name": "homeExtras",
+      "labelEn": "Extra actions on My work",
+      "labelFr": "Actions supplémentaires sur Mon travail",
+      "type": "boolean"
+     },
+     {
+      "name": "dayChooser",
+      "labelEn": "Day chooser on Reports",
+      "labelFr": "Choix du jour sur Rapports",
+      "type": "boolean"
+     },
+     {
+      "name": "rowExtras",
+      "labelEn": "Extra row actions (Patient record, All readings)",
+      "labelFr": "Actions de ligne supplémentaires (Dossier patient, Toutes les mesures)",
+      "type": "boolean"
+     },
+     {
       "name": "reasonCode",
       "labelEn": "Reason for the change",
       "labelFr": "Motif de la modification",
@@ -136,5 +154,80 @@
   "clinical": false,
   "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
   "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+ },
+ {
+  "key": "m10.nurseScreens.homeExtras",
+  "module": "M10",
+  "labelEn": "Nurse My work shows Start medication round and the day chooser",
+  "labelFr": "Mon travail de l’infirmière affiche Démarrer la tournée des médicaments et le choix du jour",
+  "type": "boolean",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "homeExtras"
+  },
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: My work has three buttons (Triage next patient, Find patient, Resume). Off by default; the medication round and the day stay reachable from Medication round and Reports.",
+  "table": "nurse_doctor_report_settings (V1202)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
+  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
+ },
+ {
+  "key": "m10.nurseScreens.dayChooser",
+  "module": "M10",
+  "labelEn": "Nurse Reports show a day chooser",
+  "labelFr": "Les rapports de l’infirmière affichent un choix du jour",
+  "type": "boolean",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "dayChooser"
+  },
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: Reports show today only, with no day chooser. Off by default.",
+  "table": "nurse_doctor_report_settings (V1202)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
+  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
+ },
+ {
+  "key": "m10.nurseScreens.rowExtras",
+  "module": "M10",
+  "labelEn": "Nurse lists show extra row actions (Patient record, All readings)",
+  "labelFr": "Les listes de l’infirmière affichent des actions supplémentaires (Dossier patient, Toutes les mesures)",
+  "type": "boolean",
+  "web": {
+   "read": "/api/nursing/proxy/doctor-report-settings",
+   "valuePath": "rowExtras"
+  },
+  "default": false,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/doctor-report-settings",
+  "writeApi": "POST /api/v1/clinical/nursing/doctor-report-settings",
+  "screenId": "M10-S03",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Drawing 3-nurse.html: Inpatients has one Open button that opens the bedside, and the ward round has no All readings link. Off by default; the patient record opens from the bedside.",
+  "table": "nurse_doctor_report_settings (V1202)",
+  "state": "working",
+  "clinical": false,
+  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
+  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
  }
 ]

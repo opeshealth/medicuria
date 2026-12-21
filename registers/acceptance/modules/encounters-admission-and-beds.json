@@ -614,7 +614,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 2026-12-19: GET /api/v1/clinical/adt/outcomes-confirmed/{days} (bed:read, RLS) lists ended stays; wired to the wards Discharges \"Left\" card. Unit test only; not yet verified in a signed-in browser.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 2026-12-19: GET /api/v1/clinical/adt/outcomes-confirmed/{days} (bed:read, RLS) lists ended stays; wired to the wards Discharges \"Left\" card. Unit test only; not yet verified in a signed-in browser. 2026-12-21 (engineering only): doctor Consultations page tab icons follow the drawing (In progress PauseCircle, Signed today Signature) and French \"See all\" reads \"Voir tout\"; wording only, not compiled or tested.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/encounters-admission-and-beds.json",
     "extractedItems": 33,

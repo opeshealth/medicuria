@@ -89,6 +89,8 @@ public final class NursingHttpHandler implements HttpHandler {
  private static List<String> strList(Map<String,Object> b,String k){if(b.get(k)==null)return List.of();if(!(b.get(k) instanceof List<?> l))throw new IllegalArgumentException(k);List<String> out=new ArrayList<>();for(Object o:l){if(!(o instanceof String s))throw new IllegalArgumentException(k);out.add(s);}return out;}
  private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n)||n<0)throw new IllegalArgumentException(k);return n;}
  private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
+ /** An optional true/false field: absent = null. */
+ private static Boolean optBool(Map<String,Object> b,String k){return b.get(k)==null?null:bool(b,k);}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
   if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
   Set<String> all=new HashSet<>(required);all.addAll(optional);
@@ -284,8 +286,10 @@ public final class NursingHttpHandler implements HttpHandler {
      case "report.byMessage"->send(x,200,ok(new NurseDoctorReportJdbc(conn::open,ref).byMessage(a,id)),rid);
      case "report.settings"->send(x,200,ok(new NurseDoctorReportSettings(conn::open,ref).settings(a)),rid);
      case "report.changeSettings"->{
-      allow(body,Set.of("commandId","expectedVersion","receiver","doseNotGiven","lateLimit","reasonCode"),Set.of());
-      var res=new NurseDoctorReportSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"receiver"),text(body,"doseNotGiven"),num(body,"lateLimit"),text(body,"reasonCode"),now);
+      // V1202: the three nurse screen extras are optional; one not sent keeps its value in force
+      allow(body,Set.of("commandId","expectedVersion","receiver","doseNotGiven","lateLimit","reasonCode"),Set.of("homeExtras","dayChooser","rowExtras"));
+      var extras=new NurseDoctorReportSettings.Extras(optBool(body,"homeExtras"),optBool(body,"dayChooser"),optBool(body,"rowExtras"));
+      var res=new NurseDoctorReportSettings(conn::open,ref).change(a,uuid(body.get("commandId")),num(body,"expectedVersion"),text(body,"receiver"),text(body,"doseNotGiven"),num(body,"lateLimit"),extras,text(body,"reasonCode"),now);
       send(x,res.replayed()?200:201,ok(Map.of("version",res.version(),"replay",res.replayed())),rid);}
      // ---- handovers ----
      case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,beds,ref).forEncounter(a,id))),rid);

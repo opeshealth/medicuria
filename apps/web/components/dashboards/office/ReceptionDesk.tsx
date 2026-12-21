@@ -559,7 +559,7 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
  const t=TEXT[lang];
  const where=placeWords(t,usePointPlace(p.pointId,p.revision));
  const doctors=(p.staff??[]).filter(s=>s.role==="DOCTOR").map(s=>s.displayName),others=(p.staff??[]).filter(s=>s.role!=="DOCTOR").map(s=>s.displayName);
- const printable=p.active&&!!p.qrToken;
+ const printable=!!p.qrToken;   // as drawn: a closed point keeps its poster and door card printable
  const adminAct=(icon:LucideIcon,label:string,data:string)=>{const I=icon;return admin
   ?<Link href={admin} className="button-secondary" onClick={e=>workspaceNavigationIntent(e,admin)} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></Link>
   :<button type="button" className="button-secondary" disabled title={t.denied} data-point-admin={data}><I aria-hidden="true"/><span>{label}</span></button>;};
@@ -567,10 +567,10 @@ function PointRow({point:p,lang,admin,onPrint}:{point:Point;lang:Lang;admin?:str
   <td data-label={t.point}><b>{lang==="fr"?p.nameFr:p.nameEn}</b><small>{[lang==="fr"?p.nameEn:p.nameFr,p.department].filter(Boolean).join(" · ")}</small></td>
   <td data-label={t.place}>{where||t.notSet}</td>
   <td data-label={t.doctorNurse}>{doctors.length?<><b>{doctors.join(", ")}</b><small>{others.join(", ")||t.noStaff}</small></>:<Pill tone="warn">{t.noDoctor}</Pill>}</td>
-  <td data-label={t.state}><Pill tone={p.active?"ok":"urg"}>{p.active?t.open:t.closed}</Pill></td>
+  <td data-label={t.state}><Pill tone={p.active?"ok":"off"}>{p.active?t.open:t.closed}</Pill></td>
   <td data-label={t.action}><div className="rc-row-acts">
-   <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:p.qrToken?t.inactivePrint:t.noQr} onClick={onPrint} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span></button>
-   <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:p.qrToken?t.inactivePrint:t.noQr} onClick={onPrint} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span></button>
+   <button type="button" className="button-primary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-poster><QrCode aria-hidden="true"/><span>{t.poster}</span></button>
+   <button type="button" className="button-secondary" disabled={!printable} title={printable?undefined:t.noQr} onClick={onPrint} data-point-door-card><DoorOpen aria-hidden="true"/><span>{t.doorCard}</span></button>
    {adminAct(Pencil,t.edit,"edit")}
    {adminAct(p.active?Lock:LockOpen,p.active?t.closePoint:t.openPoint,"toggle")}
   </div></td>

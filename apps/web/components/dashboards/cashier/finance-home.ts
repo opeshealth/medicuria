@@ -34,8 +34,8 @@ export const navigable=(s?:string)=>s==="available"||s==="check";
 export function screenHref(statuses:Statuses,screen:string):string|undefined{return navigable(statuses?.[screen.split("-")[0]])?routes.get(screen):undefined;}
 export function billingHref(statuses:Statuses,tab:string):string|undefined{
  if(!navigable(statuses?.M19))return undefined;
- // The billing pages drawn only on the billing page itself (BillingWorkbench QUERY_OF): approvals and the drawn Reports page (?tab=reports).
- if(tab==="approvals"||tab==="reports")return billingTabPath("S01").split("?")[0]+"?tab="+tab;
+ // The billing pages drawn only on the billing page itself (BillingWorkbench QUERY_OF): approvals, the drawn Reports page (?tab=reports) and the price list (?tab=prices).
+ if(tab==="approvals"||tab==="reports"||tab==="prices")return billingTabPath("S01").split("?")[0]+"?tab="+tab;
  try{return billingTabPath(tab);}catch{return undefined;}
 }
 

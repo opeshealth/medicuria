@@ -124,7 +124,7 @@ const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]
 
 /** Drawn page buttons that open no form in the drawing; each runs its service step (StockStepActions). */
 const PAGE_STEPS:Record<string,[string,string][]>={"ward-par-levels":[["Request what is below par","Demander ce qui est sous le niveau"]],reorder:[["Create requisition for all","Créer une demande d’achat pour tout"]],
- "count-reconciliation":[["Record reason","Noter le motif"]],"ward-consumption":[["Record reason","Enregistrer le motif"]]};
+ "count-reconciliation":[["Record reason","Noter le motif"]],"ward-consumption":[["Record reason","Noter le motif"]]};
 /** Worded buttons for the drawn forms of a page (or of one record when refText is given). */
 export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved}:{page:string;lang:Lang;refText?:string;record?:boolean;row?:WireRow;
  /** Forms the page already draws elsewhere (its head or its cards): not repeated here. */

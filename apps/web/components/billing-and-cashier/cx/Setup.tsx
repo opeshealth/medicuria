@@ -43,25 +43,31 @@ export function BillingSetup(){
   // The drawn extra cards (EXTRA["Billing setup"]): services charged automatically and the receipt/invoice templates, read the same way as the older setup screen; module settings open the shared settings panel.
   const auto=useGet<R[]>("config/service-tariffs",undefined,[tick]);const tpl=useGet<R[]>("print/templates",undefined,[tick]);
  const done=(m:string)=>{setTick(x=>x+1);if(kind==="currencies")reloadDigits();toast.show(m);};
+ // The current cashier settings, read on load so "Change settings" opens with today's values filled in (the drawn form shows them).
+ const cfgNow=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings",undefined,[tick]);
+ const nowOf=(k:string)=>cfgNow.data?.settings?.find(x=>x?.key===k)?.value;
+ const denNow=Array.isArray(nowOf("cash_denominations"))?(nowOf("cash_denominations") as unknown[]).map(x=>String(x)).join(", "):"";
+ const curCode=facilityCurrencyCode();
+ const curNow=curCode&&Array.isArray(nowOf("currency_display_names"))?str((nowOf("currency_display_names") as {code?:string;en?:string;fr?:string}[]).find(e=>e?.code===curCode)?.[lang==="fr"?"fr":"en"]):"";
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
  const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
   form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase())};
  // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form, saved to the M19 facility settings; the other settings stay in the panel below.
  const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
-  form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text"},{k:"cur",label:w("Currency shown as"),type:"text"},{k:"why",label:w("Reason for the change"),type:"text"}],
+  form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text",def:denNow},{k:"cur",label:w("Currency shown as"),type:"text",def:curNow},{k:"why",label:w("Reason for the change"),type:"text"}],
    // M19 settings "cash_denominations" and "currency_display_names" (operations-core FacilitySettings), each saved with its version and the reason.
    run:async v=>{
     const reason=(v.why??"").trim();if(reason.length<5)return w("Fill in:")+" "+w("Reason for the change");
     const cfg=await call<{settings?:{key?:string;value?:unknown;version?:number}[]}>("GET","settings");if(!cfg.ok)return refusal(w,cfg.code);
     const row=(k:string)=>cfg.data?.settings?.find(x=>x?.key===k);
     const den=(v.den??"").split(/[,;]/).map(x=>x.replace(/\s+/g,"")).filter(Boolean);
-    if(den.length){
+    if(den.length&&den.join(",")!==denNow.replace(/\s+/g,"")){ // unchanged values are not saved again
      if(den.some(x=>!/^\d{1,13}$/.test(x)))return w("Fill in:")+" "+w("Cash notes and coins counted");
      const r=await call("POST","settings/cash_denominations",{body:{value:den.map(Number),expectedVersion:row("cash_denominations")?.version??0,reason,commandId:crypto.randomUUID()}});
      if(!r.ok)return refusal(w,r.code);
     }
     const name=(v.cur??"").trim();const code=facilityCurrencyCode();
-    if(name){
+    if(name&&name!==curNow){
      if(!code)return w("The hospital profile has no currency yet.");
      const kept=(Array.isArray(row("currency_display_names")?.value)?row("currency_display_names")!.value as {code?:string}[]:[]).filter(e=>e?.code!==code);
      const r=await call("POST","settings/currency_display_names",{body:{value:[...kept,{code,en:name,fr:name}],expectedVersion:row("currency_display_names")?.version??0,reason,commandId:crypto.randomUUID()}});

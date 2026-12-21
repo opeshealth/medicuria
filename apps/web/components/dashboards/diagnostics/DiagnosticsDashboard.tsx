@@ -833,7 +833,7 @@ function LabHome({reads,t,lang,now,who}:{reads:Reads;t:T;lang:Lang;now:number;wh
   <section className={lab.lhRecent}><header><h2 className={("h "+lab.lhH)}>{w("Recent results","Résultats récents")}</h2>{viewAll(LAB_PAGE_ROUTES.results)}</header>
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
     <colgroup><col style={{width:46}}/><col style={{width:160}}/><col style={{width:96}}/><col/><col style={{width:90}}/><col style={{width:74}}/></colgroup>
-    <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Examens")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
+    <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Analyse(s)")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
     <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
      <td><span className={("pill "+lab.lhPill)} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{isReleased(r)?w("Released","Libéré"):r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={("link "+lab.lhLink)} href={"/workforce/laboratory/results?order="+id}>{t.open}</Link>:null}</td></tr>;})}

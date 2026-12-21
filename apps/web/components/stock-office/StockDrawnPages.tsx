@@ -323,7 +323,7 @@ function FailureNote({read, w, lang, onRetry}: {read: Extract<Read, {state: "fai
 const DETAIL_LABELS: Record<string, [string, string]> = {
  referenceCode: ["Reference", "Référence"], purchaseRef: ["Order", "Commande"], requestNo: ["Request", "Demande"], invoiceRef: ["Invoice", "Facture"],
  contractRef: ["Contract", "Contrat"], returnRef: ["Return", "Retour"], receiptRef: ["Goods received note", "Bon de réception"],
- title: ["Item", "Article"], itemTitle: ["Item", "Article"], sku: ["Code", "Code"], lot: ["Batch", "Lot"], bin: ["Bin", "Emplacement"],
+ title: ["Item", "Article"], itemTitle: ["Item", "Article"], sku: ["Code", "Code"], lot: ["Batch", "Lot"], bin: ["Bin", "Casier"],
  storeCode: ["Store", "Magasin"], unitCode: ["Department", "Service"], supplierTitle: ["Supplier", "Fournisseur"], supplierName: ["Supplier", "Fournisseur"],
  donor: ["Donor", "Donateur"], counterparty: ["Partner", "Partenaire"], quantity: ["Quantity", "Quantité"], available: ["Available", "Disponible"],
  onHand: ["On hand", "En stock"], held: ["Held", "Retenu"], unit: ["Unit", "Unité"], restriction: ["Restriction", "Restriction"], reason: ["Reason", "Motif"],
@@ -562,7 +562,10 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  };
  const n = q.trim().toLowerCase();
  const shown = useMemo(() => known ? flt.shown.filter(r => (chip === 0 || chipOfRow(r).includes(chip)) && (!n || Object.values(r).map(str).join(" ").toLowerCase().includes(n))) : [], [flt.shown, chip, q, known, page]); // eslint-disable-line react-hooks/exhaustive-deps
- const PER = 8, pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(pg, pages);
+ // S295: rows per page follow the drawing: 10 on batch trace, ledger and reconciliation; 12 on items,
+ // audit trail and supplier categories; 8 on every other list. Paging is shown, so nothing is cut silently.
+ const PER = page === "batch-trace" || page === "stock-ledger" || page === "count-reconciliation" ? 10
+  : page === "items" || page === "audit-trail" || page === "supplier-categories" ? 12 : 8, pages = Math.max(1, Math.ceil(shown.length / PER)), at = Math.min(pg, pages);
  const chips = (spec.chips ?? []).map((label, i) => ({key: String(i), label, count: data.state === "ok" && (i === 0 || !cfg?.knownChips || cfg.knownChips.includes(i) || page === "issue-notes" || page === "issued-vs-received") ? (i === 0 ? rows.length : rows.filter(r => chipOfRow(r).includes(i)).length) : undefined}));
  const detailHref = (r: Row) => page === "issue-notes" ? "/workforce/stores/requests/" + str(r.requestNo) : cfg?.detailHref?.(r);
  const openLabel = w.open;

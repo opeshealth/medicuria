@@ -155,6 +155,8 @@ public class Api {
  @GetMapping("/rosters/{id}") public ResponseEntity<Map<String,Object>> rosterGet(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(time.getRoster(actor(j),id));}
  @GetMapping("/rosters/{id}/check") public ResponseEntity<Map<String,Object>> rosterCheck(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(time.check(actor(j),id));}
  @PostMapping("/rosters/{id}/shifts") public ResponseEntity<Object> shift(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.ShiftRequest b,@AuthenticationPrincipal Jwt j){return out(time.addShift(actor(j),key(k),id,req(b)));}
+ // Drawing 9 "Copy last week" on a draft roster.
+ @PostMapping("/rosters/{id}/copy-last-week") public ResponseEntity<Object> rosterCopyWeek(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Transition b,@AuthenticationPrincipal Jwt j){return out(time.copyLastWeek(actor(j),key(k),id,req(b).expectedVersion()));}
  @PostMapping("/shifts/{id}/remove") public ResponseEntity<Object> shiftRemove(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(time.removeShift(actor(j),key(k),id));}
  @PostMapping("/shifts/{id}/overtime-authorization") public ResponseEntity<Object> overtime(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(time.authorizeOvertime(actor(j),key(k),id));}
  @PostMapping("/rosters/{id}/submit") public ResponseEntity<Object> rosterSubmit(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Transition b,@AuthenticationPrincipal Jwt j){return out(time.submit(actor(j),key(k),id,req(b)));}

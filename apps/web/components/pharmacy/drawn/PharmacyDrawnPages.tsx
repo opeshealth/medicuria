@@ -75,7 +75,7 @@ export function useQueue(){
  const care=(kind:CareKind,r:Row)=>{
   const who=nameOf(r,names),held=s(r.holdStatus)==="ACTIVE";
   if(kind==="ask")drawer.open({title:say("Ask the doctor","Demander au médecin")+" · "+who,body:<AskForm r={r} done={settled}/>});
-  else if(kind==="hold")drawer.open({title:(held?say("On hold","En attente"):say("Put on hold","Mettre en attente"))+" · "+who,body:<HoldForm r={r} release={held} done={settled}/>});
+  else if(kind==="hold")drawer.open({title:(held?say("On hold","En attente"):say("Put on hold","Suspendre"))+" · "+who,body:<HoldForm r={r} release={held} done={settled}/>});
   else if(kind==="release")drawer.open({title:say("Release reserved stock","Libérer le stock réservé"),body:<ReleaseStockForm r={r} patient={who} done={settled}/>});
   else drawer.open({title:say("Change medicine","Changer de médicament")+" · "+who,body:<SubstituteForm r={r} med={med} done={settled}/>});
  };
@@ -136,7 +136,7 @@ export function HoldForm({r,release,done}:{r:Row;release?:boolean;done:(m:string
   <Field label={say("Reason","Motif")}><textarea rows={3} value={why} onChange={e=>{setWhy(e.target.value);setErr("");}}/></Field>
   <Ok err={err} icon={release?Play:PauseCircle} off={busy&&say("Working…","En cours…")} onClick={()=>{if(!release&&(why.trim().length<3||why.length>400))return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
    if(why.trim()&&why.trim().length<3)return setErr(say("Write a reason of at least 3 letters.","Écrivez un motif d’au moins 3 lettres."));
-   void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(serverMessage(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Mettre en attente")}</Ok></>;
+   void post(release?"holds/"+s(r.holdId).toLowerCase()+"/release":"orders/"+s(r.orderRef).toLowerCase()+"/holds",release?{reason:why.trim()}:{reason:why.trim(),dispenseId:isId(r.latestDispenseId)?s(r.latestDispenseId).toLowerCase():null}).then(x=>x.ok?done(release?say("Hold removed","Attente levée"):say("Prescription on hold","Ordonnance mise en attente")):setErr(serverMessage(x.error,lang)));}}>{release?say("Remove hold","Lever l’attente"):say("Put on hold","Suspendre")}</Ok></>;
 }
 /** Drawn "Change medicine": another medicine for the prescribed one, with a reason. A different person approves it before it can be given.
  *  The hospital's stocked medicines come first, by the exact code the stock carries; then the rest of the approved list. */
@@ -229,7 +229,7 @@ export function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
   <B icon={BookOpen} onClick={()=>q.drawer.open({title:say("Patient History","Historique du patient")+" · "+nameOf(r,q.names),body:<PatientHistory r={r} med={q.med}/>})}>{say("Patient History","Historique du patient")}</B>
   <B icon={FileText} onClick={()=>q.drawer.open({title:say("Notes","Notes")+" · "+nameOf(r,q.names),body:<NoteForm r={r} done={done}/>})}>{say("Notes","Notes")}</B>
   {held?<B icon={Play} onClick={()=>q.care("hold",r)}>{say("Remove hold","Lever l’attente")}</B>
-   :<B icon={PauseCircle} onClick={()=>q.care("hold",r)}>{say("Put on hold","Mettre en attente")}</B>}</div>;
+   :<B icon={PauseCircle} onClick={()=>q.care("hold",r)}>{say("Put on hold","Suspendre")}</B>}</div>;
 }
 
 /** The drawing's dispensing label preview, from the recorded dispense. */

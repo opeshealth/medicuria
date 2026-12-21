@@ -11,7 +11,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {toBinStores} from "./stock-filters";
 
 type Tab=[key:string,en:string,fr:string,sections:[string,string][],money?:boolean];
-const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entreprise",[["Business information","Informations de l’entreprise"],["Contacts and registration","Contacts et immatriculation"]]],
+const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entreprise",[["Business information","Informations sur l’entreprise"],["Contacts and registration","Contacts et immatriculation"]]],
  ["contacts","Contacts","Contacts",[["Contacts","Contacts"]]],
  ["products","Products supplied","Produits fournis",[["Every product supplied","Tous les produits fournis"],["Last order","Dernière commande"],["Last pack price","Dernier prix du conditionnement"]]],
  ["history","Supply history","Historique des livraisons",[["Goods received notes","Bons de réception"],["Batches from this supplier","Lots de ce fournisseur"],["Performance","Performance"]]],
@@ -24,11 +24,11 @@ const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entre
 const ITEM:Tab[]=[["over","Overview","Vue d’ensemble",[["Stock position","Situation du stock"],["Levels per store","Niveaux par magasin"],["Settings of this item","Paramètres de cet article"]]],
  ["batches","Batches and expiry","Lots et péremption",[["Batches","Lots"]]],["where","Stock by location","Stock par emplacement",[["Stock by location","Stock par emplacement"]]],
  ["sup","Suppliers","Fournisseurs",[["Suppliers of this item","Fournisseurs de cet article"]]],["buy","Orders and receipts","Commandes et réceptions",[["Orders","Commandes"],["Goods received notes","Bons de réception"]]],
- ["moves","Movements","Mouvements",[["Stock card: every movement","Fiche de stock : chaque mouvement"]]],["issues","Issued to services","Sorties vers les services",[["Issued to services","Servi aux services"]]],
+ ["moves","Movements","Mouvements",[["Stock card: every movement","Fiche de stock : chaque mouvement"]]],["issues","Issued to services","Sorties vers les services",[["Issued to services","Sorties vers les services"]]],
  ["price","Price","Prix",[["Cost by batch","Coût par lot"],["Pack prices ordered","Prix par conditionnement commandé"]],true]];
 const BATCH:Tab[]=[["over","Overview","Vue d’ensemble",[["Batch","Lot"]]],["where","Stock by location","Stock par emplacement",[["Where this batch is","Où se trouve ce lot"]]],
  ["supply","Supplier and receipt","Fournisseur et réception",[["Supplier and receipt","Fournisseur et réception"]]],["moves","Movements","Mouvements",[["Batch movements","Mouvements du lot"]]],
- ["issues","Issued to services","Sorties vers les services",[["Issued to services","Servi aux services"]]],["claims","Claims and recalls","Réclamations et rappels",[["Recalls","Rappels"],["Quality claims","Réclamations qualité"]]],
+ ["issues","Issued to services","Sorties vers les services",[["Issued to services","Sorties vers les services"]]],["claims","Claims and recalls","Réclamations et rappels",[["Recalls","Rappels"],["Quality claims","Réclamations qualité"]]],
  ["price","Price","Prix",[["Price","Prix"]],true]];
 const KINDS={supplier:SUPPLIER,item:ITEM,batch:BATCH};
 

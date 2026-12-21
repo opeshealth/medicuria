@@ -92,7 +92,7 @@ const TEXT={
   receiptOk:"Receipt recorded.",answerOk:"Accepted. The referring hospital sees your answer and the date; it records the acceptance with the receiving proof.",askOk:"Question sent to the referring clinician.",declineOk:"Sent back with your reason.",needDate:"Give the appointment date and time, in the future.",needMessage:"Write a short message first.",
   answered:"This referral has been answered.",uncertain:"The answer did not arrive. Press the same button again: nothing is recorded twice.",pending:"An earlier attempt with other details is not settled yet. Send the same details again, or check it on the full referral screen."},
  fr:{title:"Orientations",line:"Orienter en un écran, puis suivre",refer:"Orienter un patient",tabs:"Listes de références",sent:"Envoyées",answer:"À traiter",declined:"Refusées",closed:"Clôturées",
-  patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où en est-elle",action:"Action",open:"Ouvrir",
+  patient:"Patient",to:"Envoyée à",reason:"Motif",date:"Date",urgency:"Urgence",where:"Où cela se trouve",action:"Action",open:"Ouvrir",
   steps:["Envoyée","Reçue","Acceptée","Vu"],urgent:"Urgent",emergency:"Urgence",routine:"Normal",search:"Chercher patient, n° de dossier ou service, puis Entrée",showing:"Affichage de {a} à {b} sur {n}",readReply:"Lire la réponse",
   none:"Aucune référence dans cette liste.",receivedW:"Reçues",forms:"formulaires de référence",formsMore:"Seuls les {n} formulaires de référence les plus récents sont affichés.",
   letter:"Lettre de référence",charts:"Graphiques des références",sentReceived:"Envoyées et reçues",byUrgency:"Urgence",referrals:"orientations",src:"références",

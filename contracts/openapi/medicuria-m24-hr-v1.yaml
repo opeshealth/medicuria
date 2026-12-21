@@ -2626,7 +2626,7 @@ paths:
     get:
       operationId: rosterCheck
       summary: Roster check
-      description: Requires `m24:roster_read`.
+      description: Requires `m24:roster_read`. Returns ok, problems, vacancies and cover (every day and shift below the department minimum, with day, templateCode, onDuty and minimum).
       parameters:
       - name: id
         in: path
@@ -2761,6 +2761,39 @@ paths:
         '200':
           $ref: '#/components/responses/Result'
         '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
+  /rosters/{id}/copy-last-week:
+    post:
+      operationId: rosterCopyLastWeek
+      summary: Copy last week into a draft roster
+      description: Requires `m24:roster_manage`. Copies the department's published shifts of the previous seven days, seven days later, into this DRAFT roster. Inactive staff or staff on approved leave become vacancies; overtime is not copied as authorised.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
           $ref: '#/components/responses/Result'
         '404':
           $ref: '#/components/responses/NotFound'

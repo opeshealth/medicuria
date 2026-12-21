@@ -4662,7 +4662,7 @@
   "R18S": {
    "name": "Staff member (phone)",
    "en": "Staff member",
-   "fr": "Support du portail patient",
+   "fr": "Membre du personnel",
    "groups": [
     {
      "en": "My work",

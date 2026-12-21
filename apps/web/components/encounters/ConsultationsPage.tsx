@@ -142,7 +142,7 @@ const TEXT={
   diagnosesNotYet:"This month's diagnoses could not be read.",weekNotYet:"This week's consultations could not be read.",noDiagnoses:"You have recorded no diagnosis this month.",
   todayNotYet:"No consultation count is connected yet.",point:"Consultation point"},
  fr:{title:"Consultations",line:"Reprenez où vous étiez, ou prenez le patient suivant.",attend:"Consulter le patient suivant",strip:"Consultations du jour",
-  history:"Historique des consultations par patient",historySearch:"Chercher un patient",historyShowing:"Affichage de {a} à {b} sur {n}",consultations:"Consultations",last:"Dernière",seeAll:"Tout voir",
+  history:"Historique des consultations par patient",historySearch:"Chercher un patient",historyShowing:"Affichage de {a} à {b} sur {n}",consultations:"Consultations",last:"Dernière",seeAll:"Voir tout",
   reason:"Motif",priority:"Priorité",emergency:"Urgence",urgent:"Urgent",routine:"Normal",noPriority:"Pas encore de priorité",start:"Commencer",openNow:"Ouverte",back:"Retour aux consultations",previous:"Précédent",next:"Suivant",
   starting:"Ouverture de la consultation.",startStale:"La file vient de changer. Vérifiez la liste et appuyez de nouveau sur Commencer.",startLost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Commencer : ce n’est jamais enregistré deux fois.",startRefused:"La consultation n’a pas été commencée. Vérifiez la file d’attente.",
   notes:"Notes",sent:"Analyses envoyées",results:"Résultats reçus",diagnosis:"Diagnostic",justOpened:"Vient d’être ouverte",stepUnread:"non lu",firstSigned:"Les {n} dernières des {t} notes signées aujourd’hui sont listées.",
@@ -231,9 +231,9 @@ export function ConsultationsPage({lang,own,ownPhase,onResume,onRetryOwn,queueHr
    {key:"longest",icon:Clock,label:t.longest,value:queueReady&&longest!==null?waitPhrase(longest,lang):queueReady?"—":count(false,0)},
   ]}/>
   <DrawnTabs idPrefix="cons" label={t.tabs} active={tab} onChange={setTab} tabs={[
-   {key:"progress",label:t.inProgress,icon:Stethoscope,count:ownReady?mine.length:undefined},
+   {key:"progress",label:t.inProgress,icon:PauseCircle,count:ownReady?mine.length:undefined},
    {key:"waiting",label:t.waiting,icon:Users,count:queueReady?waiting.length:undefined},
-   {key:"signed",label:t.signed,icon:UserCheck,count:signed.phase==="ready"?signedTotal:undefined},
+   {key:"signed",label:t.signed,icon:Signature,count:signed.phase==="ready"?signedTotal:undefined},
   ]}/>
   <div id={"cons-panel-"+tab} role="tabpanel" aria-labelledby={"cons-tab-"+tab}>
    {tab==="progress"&&<DrawnCard icon={Stethoscope} title={t.open} titleId="cons-open-h">

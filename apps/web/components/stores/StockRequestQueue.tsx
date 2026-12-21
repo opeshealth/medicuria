@@ -42,7 +42,7 @@ const WORDS={
   urgentIssue:"Urgent or after-hours issue",noRequests:"No requests",partReceived:"Part received",createBack:"Create back-order",newRequest:"New request",pick:"Pick",issue:"Issue",approve:"Approve",confirm:"Confirm receipt",notBuilt:"Not built yet: no service records this step."},
  fr:{request:["File des demandes","Les demandes approuvées sont prélevées au premier périmé, puis sorties"],picking:["File de prélèvement","Demandes approuvées à préparer, puis demandes préparées à servir"],
   mine:["Mes demandes",""],deliveries:["Livraisons à confirmer","comptez ce qui est arrivé, puis confirmez"],
-  cols:["Demande","Département","Requis pour le","Lignes","État",""],pickCols:["Demande","Service","Pour le","Attente","Statut",""],
+  cols:["Demande","Département","Requis pour le","Lignes","État",""],pickCols:["Demande","Département","Requis pour le","Attente","État",""],
   category:"Catégorie",department:"Département",from:"De",to:"Au",all:"Tout",pickChips:{ALL:"Tout",TO_PICK:"À prélever",TO_ISSUE:"À sortir",URGENT:"Urgent"},
   urgentIssue:"Sortie urgente ou hors heures",noRequests:"Aucune demande",partReceived:"Reçue en partie",createBack:"Créer le reliquat",newRequest:"Nouvelle demande",pick:"Prélever",issue:"Sortie",approve:"Approuver",confirm:"Confirmer la réception",notBuilt:"Pas encore construit : aucun service n’enregistre cette étape."},
 };

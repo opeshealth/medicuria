@@ -28,7 +28,7 @@ import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityDay} from "../../lib/facility-format";
-import {DOCTOR_REPORT_TEXT,tellTheDoctor,type DoctorReport} from "./nurse-doctor-report";
+import {DOCTOR_REPORT_TEXT,readNurseScreenExtras,tellTheDoctor,type DoctorReport} from "./nurse-doctor-report";
 import {useNurseSheet} from "./NursePrintSheet";
 import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -278,6 +278,10 @@ function RoundBars({rows,unread}:{rows:[string,number|null][];unread:string}){
 function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,onNext,onRecorded}:{lang:Lang;role:Role;t:T;bed:WardRoundBed&{patientId:string;encounterId:string};where:string;
  nameOf:(id:string|null|undefined)=>string;heading:Heading;plan:Plan|null;setPlan:(p:Plan)=>void;next:(WardRoundBed&{patientId:string})|null;onBack:()=>void;onNext:(id:string)=>void;onRecorded?:()=>void}){
  const pid=bed.patientId,enc=bed.encounterId;
+ // "All readings" is not in the nurse drawing: shown to a nurse only with the setting m10.nurseScreens.rowExtras (default off; the
+ // full chart stays in the Vital signs menu). Doctors keep it.
+ const [allReadings,setAllReadings]=useState(role!=="nurse");
+ useEffect(()=>{if(role!=="nurse")return;let live=true;void readNurseScreenExtras().then(x=>{if(live)setAllReadings(x.rowExtras);});return ()=>{live=false;};},[role]);
  const [kind,setKind]=useState<CheckId|null>(null);
  const [values,setValues]=useState<Values>({});
  const [errors,setErrors]=useState<Record<string,string>>({});
@@ -543,7 +547,7 @@ function Bedside({lang,role,t,bed,where,nameOf,heading,plan,setPlan,next,onBack,
    {!chart?<p className={styles.empty} role="status">{b.loading}</p>
     :chart.failed.length>0||chart.fluidChart===null?<p className={styles.empty} role="alert">{b.partial}</p>
     :!rows.length&&!mine.length?<p className={styles.empty}>{t.nothingSaved}</p>:null}
-   <div className={styles.logRow}><PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className={styles.sm}><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink></div>
+   {allReadings&&<div className={styles.logRow}><PatientTaskLink screen="M06-S04" patient={pid} encounter={enc} className={styles.sm}><LineChart aria-hidden="true"/>{t.fullChart}</PatientTaskLink></div>}
   </div>
  </section>;
 }

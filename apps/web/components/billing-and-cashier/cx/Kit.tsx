@@ -7,7 +7,7 @@
  */
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {CSSProperties,ReactNode} from "react";
-import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Search,X} from "lucide-react";
+import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Meh,Search,X} from "lucide-react";
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
@@ -97,7 +97,7 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  const defs=d.fields.map(f=>f.k+"="+(f.def??"")).join("|");
  useEffect(()=>{setV(o=>{const n={...o};for(const f of d.fields)if(f.def!==undefined&&(o[f.k]===""||o[f.k]===undefined))n[f.k]=f.def;return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
  const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n);return n;});};
- const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;}return "";};
+ const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
   try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
  const id=(k:string)=>"f_"+k;
@@ -163,7 +163,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
-   :<Empty title={empty||w("Nothing matches")}/>}
+   :<Empty icon={<Meh aria-hidden="true"/>} title={empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>}
   {(pages>1||more?.has)&&<div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={pg===0} reason={w("This is the first page")} onClick={()=>setPage(pg-1)}/><span>{w("Page")} {pg+1} {w("of")} {more?.has?pages+"+":pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!canNext||!!more?.busy} reason={w("This is the last page")} onClick={next}/></div>}
  </div>
  {selected&&panel&&<aside className={cx("cx-card","cx-panel")} aria-label={label}><span className="cx-x"><Btn label={w("Close")} icon={<X aria-hidden="true"/>} onClick={()=>onSel?.(null)}/></span>{panel(selected)}</aside>}

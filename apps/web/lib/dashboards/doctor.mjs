@@ -399,7 +399,7 @@ const CODES={
  DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],
  PROPOSED:["Proposed","Proposé"],BOOKED:["Booked","Programmé"],PRE_OP_VERIFIED:["Pre-op verified","Préop. vérifié"],IN_PROCEDURE:["In theatre","Au bloc"],RECOVERY:["Recovery","Salle de réveil"],COMPLETED:["Completed","Terminé"],
  WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Assessing","Évaluation"],ASSESSED:["Assessed","Évalué"],PRIORITIZED:["Prioritised","Priorisé"],ASSIGNED:["Assigned","Attribué"],HANDED_OVER:["Handed over","Transmis"],
- ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence vitale"],ELECTIVE:["Elective","Programmée"],
+ ROUTINE:["Routine","Normal"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"],ELECTIVE:["Elective","Programmée"],
 };
 export function codeLabel(code,lang="en"){
  if(typeof code!=="string"||!code)return "—";
@@ -489,11 +489,11 @@ export const DOCTOR_TEXT=Object.freeze({
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
   SIGN:"Signer",COSIGN:"Contre-signer",review:"Lecture requise",stop:"Arrêt en cours",reassess:"À réévaluer",
   REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",
-  emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",
+  emergency:"Urgence",safetyHold:"Blocage de sécurité",paused:"En pause",
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
-  viewAll:"Voir tout",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"Lecture requise",
+  viewAll:"Tout voir",viewAllNotYet:"Pas encore disponible : aucune liste de suivi n’est connectée.",reviewRequired:"Lecture requise",
   chartHours:"Patients par heure",chartAcuity:"Priorité des patients en attente",chartOrders:"Demandes du jour",activity:"Activité récente",
   hoursNotYet:"Pas encore disponible : aucun décompte des patients du jour par heure n’est connecté.",ordersNotYet:"Pas encore disponible : aucun décompte des demandes du jour par type n’est connecté.",
   activityNotYet:"Pas encore disponible : aucun historique d’activité n’est connecté.",colWhat:"Ce qui s’est passé",colAction:"Action",

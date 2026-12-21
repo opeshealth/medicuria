@@ -1469,7 +1469,7 @@
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",
-   "count": 2,
+   "count": 3,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
   },
@@ -4989,6 +4989,30 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Install default of the administration time zone setting (admin-it-settings.json), used only before an administrator has saved a value; AGENTS.md names Africa/Douala as the default."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "minusDays(7)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar week: 'copy last week's roster' reads the published shifts of the seven days before the period; not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "plusDays(7)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar week: each copied shift moves forward by one week, start and end; not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "minusDays(6)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar week: the end of the week before the period (seven days back, exclusive); not a hospital choice."
   }
  ]
 }

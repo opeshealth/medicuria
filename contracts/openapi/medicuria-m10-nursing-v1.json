@@ -6071,6 +6071,18 @@
            "maximum": 168,
            "description": "Hours"
           },
+          "homeExtras": {
+           "type": "boolean",
+           "description": "V1202 m10.nurseScreens.homeExtras: Start medication round and the day chooser on My work; false (default) as drawn"
+          },
+          "dayChooser": {
+           "type": "boolean",
+           "description": "V1202 m10.nurseScreens.dayChooser: day chooser on Reports; false (default) as drawn"
+          },
+          "rowExtras": {
+           "type": "boolean",
+           "description": "V1202 m10.nurseScreens.rowExtras: Patient record row action on Inpatients and All readings on the ward round; false (default) as drawn"
+          },
           "version": {
            "type": "integer",
            "minimum": 0
@@ -6177,6 +6189,18 @@
           "minimum": 1,
           "maximum": 168,
           "description": "Hours"
+         },
+         "homeExtras": {
+          "type": "boolean",
+          "description": "V1202 m10.nurseScreens.homeExtras: Start medication round and the day chooser on My work; false (default) as drawn"
+         },
+         "dayChooser": {
+          "type": "boolean",
+          "description": "V1202 m10.nurseScreens.dayChooser: day chooser on Reports; false (default) as drawn"
+         },
+         "rowExtras": {
+          "type": "boolean",
+          "description": "V1202 m10.nurseScreens.rowExtras: Patient record row action on Inpatients and All readings on the ward round; false (default) as drawn"
          },
          "reasonCode": {
           "type": "string",

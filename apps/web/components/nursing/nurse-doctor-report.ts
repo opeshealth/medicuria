@@ -41,3 +41,13 @@ export async function doseIsReported(outcome:string):Promise<boolean>{
  const s=await nursingCall("GET","doctor-report-settings");
  return s.ok&&(s.data.doseNotGiven==="ALL"||(s.data.doseNotGiven==="HELD_ONLY"&&outcome==="HELD"));
 }
+
+/** The three display settings of the nurse's screens (V1202: m10.nurseScreens.homeExtras, .dayChooser, .rowExtras), read with the nurse
+ * report settings. false = as drawn (3-nurse.html). Unread = as drawn too: they only show extra buttons, never a safety check. */
+export type NurseScreenExtras={homeExtras:boolean;dayChooser:boolean;rowExtras:boolean};
+export const NURSE_SCREEN_EXTRAS_DRAWN:NurseScreenExtras={homeExtras:false,dayChooser:false,rowExtras:false};
+export async function readNurseScreenExtras():Promise<NurseScreenExtras>{
+ const s=await nursingCall("GET","doctor-report-settings");
+ if(!s.ok)return NURSE_SCREEN_EXTRAS_DRAWN;
+ return {homeExtras:s.data.homeExtras===true,dayChooser:s.data.dayChooser===true,rowExtras:s.data.rowExtras===true};
+}

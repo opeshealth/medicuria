@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
+import {NURSE_SCREEN_EXTRAS_DRAWN,readNurseScreenExtras,type NurseScreenExtras} from "../../nursing/nurse-doctor-report";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
@@ -268,6 +269,9 @@ export function useNurseHome(state:ShellState,workArea:string|undefined,enabled:
  const [asOf,setAsOf]=useState<number|null>(null);
  const shown=useRef(""),shownWard=useRef("");
  useAutoRefresh(()=>setTick(n=>n+1),enabled);
+ // Hospital settings m10.nurseScreens.* (V1202): extra buttons the drawing does not show; all off until read, as drawn.
+ const [extras,setExtras]=useState<NurseScreenExtras>(NURSE_SCREEN_EXTRAS_DRAWN);
+ useEffect(()=>{if(!enabled)return;let live=true;void readNurseScreenExtras().then(x=>{if(live)setExtras(x);});return ()=>{live=false;};},[enabled]);
 
  useEffect(()=>{
   if(!enabled)return;
@@ -334,7 +338,7 @@ export function useNurseHome(state:ShellState,workArea:string|undefined,enabled:
  },[rosters]);
 
  const choose=(id:string)=>{if(validId(id)){storeWard(id);setWard(id);}};
- return {loaded:{...loaded,wardTasks} as Loaded,ward,wards,choose,board,allergies,staffing,asOf,refresh:()=>setTick(n=>n+1)};
+ return {loaded:{...loaded,wardTasks} as Loaded,ward,wards,choose,board,allergies,staffing,asOf,screenExtras:extras,refresh:()=>setTick(n=>n+1)};
 }
 
 // ---------------------------------------------------------------- presentation helpers
@@ -497,6 +501,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const [news2Open,setNews2Open]=useState(false);
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
+ const screenExtras=home.screenExtras;
  const {loaded}=home;
 
  const rows=<R,>(key:string)=>(hasRows(loaded[key])?loaded[key]!.rows:[]) as R[];
@@ -767,9 +772,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   {on("M01")?<Link className="button-secondary" href={screenRoute("M01-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M01-S01"))}><Search aria-hidden="true"/><span>{h.findPatient}</span></Link>
    :<button type="button" className="button-secondary" disabled><Search aria-hidden="true"/><span>{h.findPatient}</span></button>}
   {/* 3-nurse.html home: "Start medication round" opens the round (M09-S01) */}
-  {on("M09")?<Link className="button-secondary" href={screenRoute("M09-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M09-S01"))} data-nurse-start-round=""><Pill aria-hidden="true"/><span>{h.startRound}</span></Link>:null}
+  {/* Only with the setting m10.nurseScreens.homeExtras (default off, as drawn): the round stays in the menu and the day on Reports. */}
+  {screenExtras.homeExtras&&on("M09")?<Link className="button-secondary" href={screenRoute("M09-S01")} onClick={e=>workspaceNavigationIntent(e,screenRoute("M09-S01"))} data-nurse-start-round=""><Pill aria-hidden="true"/><span>{h.startRound}</span></Link>:null}
   {/* 3-nurse.html home: the "Today, 4 Dec 2026" date chooser; another day opens Reports for that day */}
-  {dayPicker(true)}
+  {screenExtras.homeExtras&&dayPicker(true)}
   {resume&&on("M03")?<PatientTaskLink screen="M03-S03" patient={resume.patientId} triageCase={resume.caseId} className="button-secondary" title={h.resumeWho.replace("{p}",nameOnly(resume.patientId))}><History aria-hidden="true"/><span>{h.resume}</span></PatientTaskLink>
    :/* >>> enable-nurse-2 */<button type="button" className="button-secondary" onClick={()=>setHomeSaid(h.resumeNone)}><History aria-hidden="true"/><span>{h.resume}</span></button>/* <<< enable-nurse-2 */}
   {/* >>> enable-nurse-2 */}<span className={notConnectedClass} role="status" aria-live="polite" data-nurse-home-said="">{homeSaid}</span>{/* <<< enable-nurse-2 */}
@@ -1130,7 +1136,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const givenRows:ChartRow[]=reportDay===todayDay&&given.value!==undefined?[[h.given,given.value]]:[];
    body=<>
     <DrawnHead icon={ChartColumn} title={<span id={id}>{w.reports}</span>} sub={<span suppressHydrationWarning>{[dept,dayLabel].filter(Boolean).join(" · ")}</span>}>
-     {dayPicker()}
+     {/* The drawing shows today only; the day chooser follows m10.nurseScreens.dayChooser (default off). */}
+     {screenExtras.dayChooser&&dayPicker()}
      {/* The drawn "Shift nursing report": its seven figures, in the drawn order; the sheet names them in the language of the paper. */}
      <ShiftReportActions lang={lang} rows={[
        {figure:"arrivals",value:dayFigures.arrivals.value??"—"},

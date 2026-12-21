@@ -290,6 +290,40 @@ public class TimeService {
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.roster_shifts WHERE id=?",id));
   });
  }
+ /** Drawing 9 "Copy last week" on a DRAFT roster: the department's published shifts of the seven days before each roster day are
+  *  copied seven days later. A person who is no longer active, or is on approved leave that day, becomes a vacancy (same rules as addShift).
+  *  Overtime is never copied as authorised: copied shifts are ordinary shifts. A shift already in the roster (same shift, day and person) is not doubled.
+  *  One audit row in the same transaction; the idempotency key makes a retried click a no-op. */
+ public Reply copyLastWeek(Actor a,UUID cmd,UUID rosterId,long expectedVersion){
+  a.require(Perm.ROSTER_MANAGE);
+  return db.command(a,cmd,"SHIFT_COPY_WEEK|"+rosterId,m("id",rosterId.toString(),"expectedVersion",expectedVersion),()->{
+   List<Map<String,Object>> rr=db.rows("SELECT * FROM medicuria_hr.rosters WHERE id=? FOR UPDATE",rosterId);
+   if(rr.isEmpty())throw new Violation("not_found");
+   Map<String,Object> ro=rr.getFirst();
+   if(!"DRAFT".equals(ro.get("status")))throw new Violation("invalid_transition");
+   if(((Number)ro.get("version")).longValue()!=expectedVersion)throw new Violation("stale_version");
+   LocalDate from=LocalDate.parse((String)ro.get("periodStart")),to=LocalDate.parse((String)ro.get("periodEnd"));
+   List<Map<String,Object>> src=db.rows("SELECT s.template_id,s.staff_id,s.starts_at,s.ends_at FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id "+
+    "WHERE r.department_id=? AND r.status='PUBLISHED' AND s.starts_at>=? AND s.starts_at<? ORDER BY s.starts_at",
+    ro.get("departmentId"),Timestamp.from(from.minusDays(7).atStartOfDay(db.zone()).toInstant()),Timestamp.from(to.minusDays(6).atStartOfDay(db.zone()).toInstant()));
+   int copied=0;
+   for(Map<String,Object> s:src){
+    Instant start=Instant.parse((String)s.get("startsAt")).atZone(db.zone()).plusDays(7).toInstant();
+    Instant end=Instant.parse((String)s.get("endsAt")).atZone(db.zone()).plusDays(7).toInstant();
+    LocalDate day=start.atZone(db.zone()).toLocalDate();
+    if(day.isBefore(from)||day.isAfter(to))continue;
+    UUID staff=(UUID)s.get("staffId");
+    if(staff!=null&&(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND status='ACTIVE'",staff).isEmpty()
+     ||!db.rows("SELECT 1 FROM medicuria_hr.leave_requests WHERE staff_id=? AND status='APPROVED' AND from_date<=? AND to_date>=?",staff,Date.valueOf(day),Date.valueOf(day)).isEmpty()))staff=null;
+    if(!db.rows("SELECT 1 FROM medicuria_hr.roster_shifts WHERE roster_id=? AND template_id=? AND starts_at=? AND staff_id IS NOT DISTINCT FROM ?",rosterId,s.get("templateId"),Timestamp.from(start),staff).isEmpty())continue;
+    db.jdbc.update("INSERT INTO medicuria_hr.roster_shifts(id,cell_id,facility_id,roster_id,template_id,staff_id,starts_at,ends_at,overtime) VALUES (?,?,?,?,?,?,?,?,false)",
+     UUID.randomUUID(),a.cell(),a.facility(),rosterId,s.get("templateId"),staff,Timestamp.from(start),Timestamp.from(end));
+    copied++;
+   }
+   db.audit(a,cmd,"ROSTER",rosterId,"COPY_LAST_WEEK","DRAFT","DRAFT",((Number)ro.get("version")).longValue(),m("copied",copied));
+   return new Reply(200,m("rosterId",rosterId.toString(),"copied",copied));
+  });
+ }
  public Reply removeShift(Actor a,UUID cmd,UUID shiftId){
   a.require(Perm.ROSTER_MANAGE);
   return db.command(a,cmd,"SHIFT_REMOVE|"+shiftId,m("id",shiftId.toString()),()->{
@@ -342,8 +376,26 @@ public class TimeService {
   return db.scoped(a,()->{
    Map<String,Object> ro=roster(id);
    List<String> p=problems(id,ro);
-   return m("rosterId",id.toString(),"ok",p.isEmpty(),"problems",p,"vacancies",db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NULL",Long.class,id));
+   return m("rosterId",id.toString(),"ok",p.isEmpty(),"problems",p,"vacancies",db.jdbc.queryForObject("SELECT count(*) FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NULL",Long.class,id),
+    "cover",coverShort(id,ro));
   });
+ }
+ /** Drawing 9 "Cover warning": every day and shift where fewer people are on duty than the department minimum.
+  *  Same rule as Domain.coverageGaps, but with the counts the screen shows (day, shift code, on duty, minimum). Not capped: one row per short day and shift. */
+ List<Map<String,Object>> coverShort(UUID rosterId,Map<String,Object> ro){
+  UUID dep=(UUID)ro.get("departmentId");
+  LocalDate from=LocalDate.parse((String)ro.get("periodStart")),to=LocalDate.parse((String)ro.get("periodEnd"));
+  Map<String,Integer> count=new HashMap<>();
+  for(Map<String,Object> s:db.rows("SELECT template_id,starts_at FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NOT NULL",rosterId))
+   count.merge(s.get("templateId")+"@"+Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate(),1,Integer::sum);
+  List<Map<String,Object>> req=db.rows("SELECT c.template_id,c.min_staff,t.code FROM medicuria_hr.coverage_requirements c JOIN medicuria_hr.shift_templates t ON t.id=c.template_id WHERE c.department_id=? ORDER BY t.code",dep);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(LocalDate d=from;!d.isAfter(to);d=d.plusDays(1))
+   for(Map<String,Object> c:req){
+    int min=((Number)c.get("minStaff")).intValue(),on=count.getOrDefault(c.get("templateId")+"@"+d,0);
+    if(on<min)out.add(m("day",d.toString(),"templateCode",(String)c.get("code"),"onDuty",on,"minimum",min));
+   }
+  return out;
  }
  /** Most serious problem decides the error code: rest > overlap/overtime/other > coverage gap. */
  static String codeFor(List<String> p){

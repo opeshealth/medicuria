@@ -1,5 +1,5 @@
 "use client";
-import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,FolderOpen,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
+import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarPlus,Copy,FolderOpen,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
@@ -120,6 +120,8 @@ function Inner(){
      <DwTools>
       <ActionButton icon={ListChecks} label={t("ro.check")} reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
       <ActionButton need={M24.rosterManage} icon={Send} tone="primary" label={t("ro.submit")} confirmFor={rosterName} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
+      {/* Drawing 9 "Copy last week": the server copies last week's published shifts into this draft (POST rosters/{id}/copy-last-week). */}
+      <ActionButton need={M24.rosterManage} icon={Copy} label={t("ro.copyWeek")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/copy-last-week`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.copied")))}/>
       {/* The person who made the roster never publishes it: the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
       <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
@@ -135,6 +137,10 @@ function Inner(){
      {chk&&<DwNote tone={chk.ok?"ok":"warn"}>
       <div><strong>{chk.ok?t("ro.ok"):t("ro.problems")}</strong> · {t("ro.vacancies",{n:chk.vacancies})}
       {chk.problems.length>0&&<ul>{chk.problems.map((p:string)=><li key={p}>{safetyLabel(lang,p.replace(/:[0-9a-f-]{36}.*$/,""))}</li>)}</ul>}</div></DwNote>}
+     {/* Drawing 9 "Cover warning": days and shifts below the department minimum, counted by the server check (GET rosters/{id}/check, field cover). */}
+     {chk&&Array.isArray(chk.cover)&&chk.cover.length>0&&<DwCard title={t("ro.coverage")}>
+      <DwTable label={t("ro.coverage")} keys={chk.cover.map((c:any)=>`${c.day}|${c.templateCode}`)} cols={[t("ro.day"),t("ro.shift"),t("ro.onDuty"),t("ro.minimum")]}
+       rows={chk.cover.map((c:any)=>[fmtDay(c.day),c.templateCode,String(c.onDuty),String(c.minimum)])}/></DwCard>}
      <h3>{t("ro.shifts")}</h3>
      {(r.shifts??[]).length===0?<DwEmpty>{t("state.empty")}</DwEmpty>:<DwTable label={t("ro.shifts")} keys={r.shifts.map((x:any)=>x.id)} cols={[t("pr.colShift"),t("pr.colTime"),t("pr.colStaff"),t("common.actions")]}
       rows={r.shifts.map((x:any)=>[
@@ -162,5 +168,6 @@ function Inner(){
  </DetailPanel>
  </>;
 }
-function Settings(){const {lang}=useHr();return <><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
+// Drawing 9 leave settings: the self-approval rule is shown as a fixed line, never a toggle (AGENTS 5); the leave service refuses it on the server.
+function Settings(){const {t,lang}=useHr();return <><p role="note"><strong>{t("lv.selfRule")}</strong></p><ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/><SettingProposals base="/api/hr/proxy/facility-settings" lang={lang}/></>;}
 export function Roster({lead}:{lead?:{en:string;fr:string}}={}){return <HrFrame screen="M24-S03" intro="ro.intro" lead={lead} drawn={9} icon={CalendarDays}><Inner/><Settings/></HrFrame>;}

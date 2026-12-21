@@ -75,7 +75,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    {key:"resume",label:t.resumePayment,icon:History,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?patients:null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
-   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:screenHref(statuses,"M28-S04"),why:stateWhy(ph("payments"),t)},
+   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("payments"),t)},
    {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
   <Card id="quick" title={t.quick} t={t}>

@@ -53,7 +53,7 @@ export function GenericDrawn({item,icon,screens,sub,onSub,lang,children,wired,ac
    </form>}
    {v.list&&<section className={cx.card} aria-labelledby="gd-list">
     <div className={cx.cardHead}><h2 className={cx.h2} id="gd-list"><span className={cx.h2Icon} aria-hidden="true"><Ic icon={v.icon}/></span>{fr?v.fr:v.en}{w?.phase==="ready"?" ("+w.rows.length+")":""}</h2>
-     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Rechercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
+     <span className={cx.f}><input className={cx.in+" "+cx.search} type="search" aria-label={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} placeholder={fr?"Chercher un patient ou un n° de dossier":"Search patient or MRN"} disabled={!w} value={q} onChange={e=>setQ(e.target.value)}/></span></div>
     {w&&<p className={cx.showing} aria-live="polite">{fill(fr?"Affichage de {a} à {b} sur {n}":"Showing {a}–{b} of {n}",{a:w.rows.length?1:0,b:w.rows.length,n:w.rows.length})}</p>}
     {w&&<Unread phase={w.phase} lang={lang} what={w.what}/>}
     <table className={cx.tb+" list-rows"}><caption className={cx.why}>{fr?v.fr:v.en}</caption>

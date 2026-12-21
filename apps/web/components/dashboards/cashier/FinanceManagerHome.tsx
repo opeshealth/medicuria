@@ -18,7 +18,9 @@ export function FinanceManagerHome(props:{lang:Lang;statuses:Statuses;who?:Who;n
 }
 /** The drawn home from already-read sources (the hook above reads them). */
 export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang:Lang;statuses:Statuses;who?:Who;now?:Date;src:Record<string,Src>;refresh:()=>void}){
- const t=TEXT[lang];const profile=useFacilityProfile() as {timeZone?:string|null}|undefined;const zone=profile?.timeZone;
+ const t=TEXT[lang];const profile=useFacilityProfile() as {timeZone?:string|null;values?:{hospitalName?:string|null}}|undefined;const zone=profile?.timeZone;
+ // The drawn hero names the hospital under the job; empty until the hospital profile is read.
+ const hospital=profile?.values?.hospitalName??"";
  const money=useMoney(src,lang);
  const directory=useStaffDirectory();
  const today=now??new Date(),todayDay=facilityDay(today,zone);
@@ -49,13 +51,13 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
 
  return <Dw1><div className={styles.home} data-finance-home="finance">
   {attention&&<div className={styles.note+" "+styles.warn} role="status" data-finance-attention><AlertTriangle aria-hidden="true"/><span>{t.needsAttention}{attention}</span></div>}
-  <Hero who={who} job={t.finance} dept="" day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
+  <Hero who={who} job={t.finance} dept={hospital} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.decideNext,icon:Play,href:approvals,primary:true},{key:"find",label:t.findDocument,icon:FileSearch,href:billingHref(statuses,"verify")},
    {key:"resume",label:t.resumeRec,icon:History,href:recs.length?expensesHref:undefined,title:t.resumeSoon}]}/>
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:t.discountsRefunds,icon:CheckCheck,tone:waiting.length?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
-   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:screenHref(statuses,"M28-S04"),why:stateWhy(ph("payments"),t)},
-   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"folios"),why:stateWhy(ph("debt"),t)},
+   {key:"received",label:t.receivedToday,value:src.payments?.phase==="ready"?money.sum(paidToday,"amountMinor"):null,sub:fill(t.receipts,paidToday.length),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("payments"),t)},
+   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?money.sum(debt,"outstandingDebtMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>
    <Card id="decision" title={t.decision} href={approvals} t={t}>
@@ -74,7 +76,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
       {key:"shifts",icon:Clock,title:t.cashierShifts,sub:src.shifts?.phase==="ready"?(shifts.length?fill(t.toClose,shifts.length):t.noneWaiting):stateWhy(ph("shifts"),t),href:screenHref(statuses,"M19-S07"),tone:shifts.length?"urg":"ok"},
       {key:"bank",icon:Building2,title:t.bankRec,sub:src.reconciliations?.phase==="ready"?fill(t.nOpen,recs.length):stateWhy(ph("reconciliations"),t),href:expensesHref},
       {key:"overdue",icon:Wallet,title:t.overdueBills,sub:src.expenses?.phase==="ready"?fill(t.nBills,overdue.length):stateWhy(ph("expenses"),t),href:expensesHref,tone:overdue.length?"urg":"ok"},
-      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),href:approvals}]}/>
+      {key:"prices",icon:Tags,title:t.priceChanges,sub:joined(src.tariffs,src.serviceTariffs)==="ready"?fill(t.toApprove,prices):stateWhy(joined(src.tariffs,src.serviceTariffs),t),href:billingHref(statuses,"prices")}]}/>
     </Card>
    </div>
   </div>
