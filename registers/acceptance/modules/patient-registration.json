@@ -621,7 +621,23 @@
     },
     {
       "date": "2026-12-20",
+      "note": "Engineering only (tests not run, by owner order; not compiled or browser-checked by the author): Reception web, cross-page round 2: Patients is searched from the top bar (?q=), its chips count the whole register and ask the server page for the chosen state; Resume keeps only page and arrival id and forgets it after the save; the registration notice stays on Confirm identity until closed; a 401 shows the signed-out card; retry reads Retry; French QR wording as drawn. office_dashboards.test.mjs updated."
+    },
+    {
+      "date": "2026-12-20",
       "note": "Engineering only (unverified): Reception desk lists (ReceptionWorkflows.tsx Sel: identity proof, service, priority and other selects) carry aria-label equal to their field label, so the accessible name is the label alone and not \"<label> <chosen option>\"; fixes M02 browser lane getByLabel(exact) timeouts on booking and clinic slots."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): reception drawing round 2, records part, V1158. Search by name alone and by date of birth alone (PatientAttributeService.searchByName/searchByBirthDate, same permission, rate limit and audit); GET /patients/{id}/change-history with the old name, date of birth, sex and phone and who verified on what evidence (old phones and the full evidence reference only with patient:attribute-read); possible duplicates add the same phone and the same birth date with the same sex, with phoneStatus; the reception duplicate check no longer refuses age-only or unknown-birth registrations; a pending merge request is shown again when the record is reopened (lineage); setting m01.registration.defaultAttributeCodes: POST /patients/attribute-codes/defaults proposes the usual document and phone codes, a different person approves each, nothing is seeded. Tests written, not run: PatientAttributePgIntegrationTest (three new), test_m01_registry_contract, test_m01_attributes_contract, m01_attributes_web, m01_m04_web."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified: tests were not run, not compiled, not browser-checked by the author): V1156 + R1156 add fifteen reception settings (what each page shows beyond the drawing, task defaults, records office role, appointment preparation sentence, day plan, gate scan, installation type) and patient_reception_day_steps (own row per person, hospital day and step; append-only, FORCE RLS, outbox in the same transaction, M39 fence). GET/POST reception-day-plan, the settings form, the pages, the top bar and printed form P02 follow them. The Emergency mark stays shown by default. Tests edited: PatientReversalAndProofPgIntegrationTest, test_m01_registry_contract.py, print_bound_sources.test.mjs, e2e_reception_staff_browser.cjs."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): registration.api.PatientPhoneReads lets another module show the registered phone of patients to a caller with patient:attribute-read and the patient in care scope (same sealed read as the recent list). First user: M03 arrivals made from an appointment."
     }
   ]
 }

@@ -2,14 +2,14 @@
  {
   "key": "m02.reception.mayPublishSlots",
   "module": "M02",
-  "labelEn": "Reception may also publish clinic slots",
-  "labelFr": "L’accueil peut aussi publier les créneaux de consultation",
+  "labelEn": "Reception may also publish, block and reopen clinic slots",
+  "labelFr": "L’accueil peut aussi publier, bloquer et rouvrir les créneaux de consultation",
   "type": "enum",
   "values": [
    "OFF",
    "ON"
   ],
-  "default": "OFF",
+  "default": "ON",
   "scope": "facility",
   "ownerService": "scheduling-core",
   "readApi": "GET /api/v1/scheduling/reception-publish-settings",
@@ -17,12 +17,12 @@
   "screenId": "M02-S05",
   "permission": "m02:facility_settings",
   "effect": "immediate",
-  "basis": "Separation of duty is the common default: the scheduler (m02:slot_publish) publishes clinic slots and reception books them. Small hospitals where one front-desk person does both may switch this ON (owner decision 20 Dec 2026); a scheduler is never affected.",
-  "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version and re-checked by the V564 trigger",
+  "basis": "The approved Reception drawing shows Publish a slot, Block and Unblock, and the owner decided on 20 Dec 2026 that a setting defaults to the drawing. A hospital that wants only the scheduler (m02:slot_publish, m02:slot_block) to publish, block and reopen clinic slots switches this OFF; a scheduler is never affected. Reception means a person holding both m02:book and m02:arrive, so a doctor who only books is not included.",
+  "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version (V564/V566 trigger) and on slots.reception_block_setting_version and reception_block_slot_version (V567 trigger), each re-checked by the database",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next publish at once.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine publication.",
+  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next publish, block or reopen at once.",
+  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine publication, au prochain blocage ou à la prochaine réouverture.",
   "web": {
    "read": "/api/scheduling/proxy/reception-publish-settings",
    "valuePath": "mode",
@@ -33,8 +33,8 @@
     "fields": [
      {
       "name": "mode",
-      "labelEn": "Reception may publish slots",
-      "labelFr": "L’accueil peut publier des créneaux",
+      "labelEn": "Reception may publish, block and reopen slots",
+      "labelFr": "L’accueil peut publier, bloquer et rouvrir des créneaux",
       "type": "select",
       "required": true,
       "options": [

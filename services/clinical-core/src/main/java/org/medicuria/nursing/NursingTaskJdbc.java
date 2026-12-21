@@ -6,6 +6,7 @@ import java.util.*;
 import org.medicuria.facility.BedOccupancyJdbc;
 import org.medicuria.nursing.NursingDb.Coding;
 import org.medicuria.nursing.NursingDb.Refused;
+import org.medicuria.registration.api.ReceptionTaskDefaults;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -37,6 +38,11 @@ public final class NursingTaskJdbc {
   boolean wardLevel(){return patient==null;}
  }
  static final String WARD_ASSIGN="nursing_task:ward_assign";
+ /**
+  * V1159, the reception desk (Start, Done, Reopen on the drawn Tasks page): reaches department tasks only, see {@link #requireDeskTask}.
+  * It never reaches a patient's task, a critical task or one a second person must verify, so it opens no nursing care.
+  */
+ static final String DESK="nursing_task:desk_perform";
  private static final Set<String> PRIORITY=Set.of("ROUTINE","URGENT","ASAP","STAT");
  /** V600 rounds: every 2 / 4 / 8 hours and twice a day (12 hours apart) next to the V519 daily and weekly series. */
  static final Set<String> REPEAT_INTERVALS=Set.of("EVERY_2H","EVERY_4H","EVERY_8H","TWICE_DAILY","DAILY","WEEKLY");
@@ -94,6 +100,26 @@ public final class NursingTaskJdbc {
   return s.orElseThrow(()->new Refused("assignee_not_on_shift")).shiftId();
  }
  private static boolean has(TrustedAccessContext a,String capability){return a.capabilities().contains(capability);}
+ /** The desk works on its own tasks: which ones those are is decided by {@link #requireDeskTask}. */
+ private static boolean deskOnly(TrustedAccessContext a){return has(a,DESK)&&!has(a,"nursing_task:perform");}
+ /**
+  * The rule behind {@link #DESK}, on the locked row: a task of a department (no patient, no stay), neither critical nor marked for
+  * independent verification, that is assigned to the caller, or that nobody holds yet and that belongs to reception. Reception's tasks are
+  * those of the ward and kind the hospital named (m01.reception.defaultTaskWard and defaultTaskKind); until both are named there is no
+  * reception department to go by, and only a task the caller added is theirs to start.
+  */
+ private static void requireDeskTask(Connection c,TrustedAccessContext a,UUID taskId,T t) throws SQLException {
+  if(t.patient()!=null||t.encounter()!=null||t.requiresVerification())throw new Refused("not_desk_task");
+  String kind;
+  try(PreparedStatement s=c.prepareStatement("SELECT category_code,is_critical FROM nursing_tasks WHERE task_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,taskId);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");kind=r.getString(1);if(r.getBoolean(2))throw new Refused("not_desk_task");}
+  }
+  if(a.actorId().equals(t.assignedTo()))return;
+  if(t.assignedTo()!=null)throw new Refused("not_assignee");
+  var own=ReceptionTaskDefaults.department(c);
+  if(!(own.isPresent()?own.get().holds(t.ward(),kind):a.actorId().equals(t.createdBy())))throw new Refused("not_desk_task");
+ }
  /** Ward existence and scope through the M04 read contract (bed:read); M10 never reads the M04 tables itself. */
  private void requireWard(TrustedAccessContext a,UUID ward){
   try{beds.bedsOfWard(a,ward);}
@@ -108,7 +134,7 @@ public final class NursingTaskJdbc {
   if(in==null)throw new Refused("invalid_task");
   boolean ward=in.wardLevel();
   // a patient task needs the clinical create (and assign) permission; a ward task may instead be directed with nursing_task:ward_assign
-  if(ward){if(!has(a,"nursing_task:create")&&!has(a,WARD_ASSIGN))throw new Refused("permission_denied");}
+  if(ward){if(!has(a,"nursing_task:create")&&!has(a,WARD_ASSIGN)&&!has(a,DESK))throw new Refused("permission_denied");}
   else NursingDb.need(a,"nursing_task:create");
   if(in.assignee()!=null&&!has(a,"nursing_task:assign")&&!(ward&&has(a,WARD_ASSIGN)))throw new Refused("permission_denied");
   if(in.category()==null||in.dueAt()==null||in.description()==null||in.description().isBlank()||in.description().length()>500||!PRIORITY.contains(in.priority()))throw new Refused("invalid_task");
@@ -118,6 +144,8 @@ public final class NursingTaskJdbc {
   if(repeating!=((in.repeatTotal()!=null))||(repeating&&(!REPEAT_INTERVALS.contains(in.repeatInterval())||in.repeatTotal()<2||in.repeatTotal()>366)))throw new Refused("invalid_task");
   final String instructions=in.instructions()==null?null:in.instructions().strip();
   final Instant due=in.dueAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  // V1159: the desk permission alone adds reception's own tasks only (never assigned to somebody else: refused above)
+  final boolean desk=!has(a,"nursing_task:create")&&!has(a,WARD_ASSIGN);
   return NursingDb.tx(connections,c->{
    try(PreparedStatement s=c.prepareStatement("SELECT task_id,encounter_id,patient_id,category_system,category_code,description,due_at,ward_id,instructions,repeat_interval_code,repeat_total FROM nursing_tasks WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
@@ -127,12 +155,17 @@ public final class NursingTaskJdbc {
      return now(c,r.getObject(1,UUID.class),true);
     }}
    }
-   if(ward)requireWard(a,in.ward());
+   if(ward){
+    var own=desk?ReceptionTaskDefaults.department(c):Optional.<ReceptionTaskDefaults.Department>empty();
+    if(own.isPresent()){if(!own.get().holds(in.ward(),in.category().code()))throw new Refused("not_desk_task");} // the named ward needs no bed:read; its foreign key proves it exists
+    else requireWard(a,in.ward());
+   }
    else{
     context.requireInpatient(a,in.encounter(),in.patient());
     NursingDb.checkPatient(c,in.patient());
    }
    NursingPolicyJdbc.Active pol=NursingPolicyJdbc.active(c,in.category().system(),in.category().code()).orElseThrow(()->new Refused("no_active_policy"));
+   if(desk&&(pol.critical()||pol.requiresVerification()))throw new Refused("not_desk_task");
    if(in.carePlanId()!=null){
     try(PreparedStatement s=c.prepareStatement("SELECT patient_id,encounter_id,status FROM nursing_care_plans WHERE plan_id=? FOR SHARE")){
      s.setQueryTimeout(5);s.setObject(1,in.carePlanId());
@@ -179,12 +212,29 @@ public final class NursingTaskJdbc {
   });
  }
 
- /** The assigned nurse accepts the task (set once per assignment). Acceptance is an acknowledgement, so no shift is needed to give it. */
+ /**
+  * The assigned nurse accepts the task (set once per assignment). Acceptance is an acknowledgement, so no shift is needed to give it.
+  * V1159: the desk permission starts a reception task nobody holds: it is given to the caller (who must be on a published shift, like any
+  * assignee) and accepted in one transaction, so the version advances by two.
+  */
  public Result accept(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,Instant now){
-  NursingDb.need(a,"nursing_task:perform");
+  if(!has(a,"nursing_task:perform")&&!has(a,DESK))throw new Refused("permission_denied");
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("ACCEPTED")))return now(c,taskId,true);
+   boolean claim="PLANNED".equals(t.status())&&has(a,DESK);
+   if(claim||deskOnly(a))requireDeskTask(c,a,taskId,t);
+   if(claim){
+    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
+    UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
+    bump(c,"status='ASSIGNED',assigned_to=?,assigned_by=?,assigned_at=?,assignment_shift_id=?",expectedVersion,taskId,a.actorId(),a.actorId(),now,shift);
+    event(c,a,taskId,UUID.randomUUID(),"ASSIGNED",now,shift,a.actorId(),null);
+    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.assigned",command,authRef,null);
+    bump(c,"accepted_by=?,accepted_at=?",expectedVersion+1,taskId,a.actorId(),now);
+    event(c,a,taskId,command,"ACCEPTED",now,null,null,null);
+    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+2,"nursing_task.accepted",command,authRef,null);
+    return new Result(taskId,"ASSIGNED",expectedVersion+2,false);
+   }
    if(!"ASSIGNED".equals(t.status()))throw new Refused("task_state");
    if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
    if(t.acceptedBy()!=null)throw new Refused("already_accepted");
@@ -222,12 +272,13 @@ public final class NursingTaskJdbc {
 
  /** Record that the task was performed. Only the assignee, on a published shift. */
  public Result perform(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String note,Instant now){
-  NursingDb.need(a,"nursing_task:perform");
+  if(!has(a,"nursing_task:perform")&&!has(a,DESK))throw new Refused("permission_denied");
   if(note!=null&&(note.isBlank()||note.length()>500))throw new Refused("invalid_note");
   UUID shift=shiftOf(a.actorId(),now,"not_on_shift");
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("PERFORMED")))return now(c,taskId,true);
+   if(deskOnly(a))requireDeskTask(c,a,taskId,t);
    if(!"ASSIGNED".equals(t.status()))throw new Refused("task_state");
    if(!a.actorId().equals(t.assignedTo()))throw new Refused("not_assignee");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
@@ -281,14 +332,18 @@ public final class NursingTaskJdbc {
   * A REVIEWED (independently verified) task, or any other state, is refused with task_state (409). The reason (1-500 chars)
   * is required and goes on the REOPENED ledger event; the earlier PERFORMED event stays on the append-only ledger.
   * Idempotent on commandId like the sibling commands; audit event and outbox row are written in the same transaction.
+  * V1159: the desk permission reopens the caller's own reception task under the same setting, and the acceptance is cleared with the
+  * outcome, so the task is To do again as drawn. A nurse's reopened task stays accepted, as before.
   */
  public Result reopen(TrustedAccessContext a,UUID command,UUID taskId,long expectedVersion,String reason,Instant now){
-  if(!has(a,"nursing_task:perform")&&!has(a,"nursing_task:cancel"))throw new Refused("permission_denied");
+  if(!has(a,"nursing_task:perform")&&!has(a,"nursing_task:cancel")&&!has(a,DESK))throw new Refused("permission_denied");
   if(reason==null||reason.isBlank()||reason.strip().length()>500)throw new Refused("invalid_reason");
   String why=reason.strip();
   return NursingDb.tx(connections,c->{
    T t=lock(c,taskId);
    if(replayed(c,command,taskId,Set.of("REOPENED")))return now(c,taskId,true);
+   boolean desk=deskOnly(a)&&!has(a,"nursing_task:cancel");
+   if(desk)requireDeskTask(c,a,taskId,t);
    if(!"PERFORMED".equals(t.status()))throw new Refused("task_state");
    // V1153: facility setting m10.taskReopen.allowedBy decides who may take a recorded outcome back
    String rule=NursingTaskReopenSettings.rule(c,a);
@@ -303,7 +358,7 @@ public final class NursingTaskJdbc {
    if(!allowed)throw new Refused("permission_denied");
    if(t.version()!=expectedVersion)throw new Refused("version_conflict");
    // the rule applied is stamped on the row; the V1153 database guard refuses a stamp that is not the rule in force
-   bump(c,"status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL,reopen_rule=?",expectedVersion,taskId,rule);
+   bump(c,"status='ASSIGNED',outcome_by=NULL,outcome_at=NULL,outcome_shift_id=NULL,outcome_note=NULL,reopen_rule=?"+(desk?",accepted_by=NULL,accepted_at=NULL":""),expectedVersion,taskId,rule);
    eventNote(c,a,taskId,command,"REOPENED",now,null,null,null,why);
    NursingDb.outbox(c,a,"nursing_task",taskId,expectedVersion+1,"nursing_task.reopened",command,authRef,null);
    return new Result(taskId,"ASSIGNED",expectedVersion+1,false);
@@ -511,7 +566,9 @@ public final class NursingTaskJdbc {
 
  /** Ward worklist, assignee list or encounter list (M10-S01/S03): bounded keyset page ordered by due instant; overdue is computed on the database clock. */
  public Map<String,Object> worklist(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID after,int limit){
-  NursingDb.need(a,"nursing_task:read");
+  // V1159: the desk permission reads only the caller's own open tasks here, never a ward, stay or verification list
+  boolean own=has(a,DESK)&&"open".equals(view)&&ward==null&&encounter==null&&a.actorId().equals(assignedTo);
+  if(!own)NursingDb.need(a,"nursing_task:read");
   return list(a,view,ward,encounter,assignedTo,null,after,limit);
  }
  /**
@@ -519,7 +576,7 @@ public final class NursingTaskJdbc {
   * accepted, did or did not do the work. A ward-task director (nursing_task:ward_assign) reads only this list.
   */
  public Map<String,Object> assignedByMe(TrustedAccessContext a,UUID after,int limit){
-  if(!has(a,"nursing_task:read")&&!has(a,WARD_ASSIGN))throw new Refused("permission_denied");
+  if(!has(a,"nursing_task:read")&&!has(a,WARD_ASSIGN)&&!has(a,DESK))throw new Refused("permission_denied");
   return list(a,"assigned",null,null,null,a.actorId(),after,limit);
  }
  /**
@@ -527,8 +584,44 @@ public final class NursingTaskJdbc {
   * and outcome_by is the caller), most recent due first. Read only; the caller never names another actor.
   */
  public Map<String,Object> completedByMe(TrustedAccessContext a,UUID after,int limit){
-  NursingDb.need(a,"nursing_task:read");
+  if(!has(a,DESK))NursingDb.need(a,"nursing_task:read");
   return list(a,"completed",null,null,null,null,after,limit,a.actorId());
+ }
+ /**
+  * V1158: the tasks the caller created, whether or not somebody was named (a task added for a department has no assigner), every status,
+  * most recent due first. Read only; the caller never names another actor.
+  */
+ public Map<String,Object> createdByMe(TrustedAccessContext a,UUID after,int limit){
+  if(!has(a,DESK))NursingDb.need(a,"nursing_task:read");
+  if(limit<1||limit>100)throw new Refused("invalid_filter");
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> rows=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM nursing_tasks WHERE created_by=?"
+     +(after==null?"":" AND (due_at,task_id) < (SELECT due_at,task_id FROM nursing_tasks WHERE task_id=?)")+" ORDER BY due_at DESC,task_id DESC LIMIT ?")){
+    s.setQueryTimeout(5);int i=1;s.setObject(i++,a.actorId());if(after!=null)s.setObject(i++,after);s.setInt(i,limit);
+    try(ResultSet r=s.executeQuery()){while(r.next())rows.add(row(r));}
+   }
+   return page(rows,limit);
+  });
+ }
+ /**
+  * V1159: reception's own tasks that nobody has started, whoever added them, earliest due first: the ward and kind the hospital named for
+  * reception, never a patient's, critical or verified task. Empty until the hospital has named both.
+  */
+ public Map<String,Object> deskTasks(TrustedAccessContext a,UUID after,int limit){
+  if(!has(a,DESK))NursingDb.need(a,"nursing_task:read");
+  if(limit<1||limit>100)throw new Refused("invalid_filter");
+  return NursingDb.tx(connections,c->{
+   var own=ReceptionTaskDefaults.department(c);
+   if(own.isEmpty())return page(List.of(),limit);
+   List<Map<String,Object>> rows=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM nursing_tasks WHERE status='PLANNED' AND patient_id IS NULL AND NOT is_critical AND NOT requires_verification AND ward_id=? AND category_code=?"
+     +(after==null?"":" AND (due_at,task_id) > (SELECT due_at,task_id FROM nursing_tasks WHERE task_id=?)")+" ORDER BY due_at,task_id LIMIT ?")){
+    s.setQueryTimeout(5);int i=1;s.setObject(i++,own.get().ward());s.setString(i++,own.get().kind());if(after!=null)s.setObject(i++,after);s.setInt(i,limit);
+    try(ResultSet r=s.executeQuery()){while(r.next())rows.add(row(r));}
+   }
+   return page(rows,limit);
+  });
  }
  private Map<String,Object> list(TrustedAccessContext a,String view,UUID ward,UUID encounter,UUID assignedTo,UUID assignedBy,UUID after,int limit){
   return list(a,view,ward,encounter,assignedTo,assignedBy,after,limit,null);

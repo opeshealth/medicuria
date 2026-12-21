@@ -4,9 +4,14 @@ export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 export type Row={id:string;status:string;version:number;created_at:string;starts_at?:string;ends_at?:string;
  patient_ref?:string;resource_id?:string;resource_code?:string;resource_type?:string;slot_id?:string;
+ /* The resource's names (V567): name_* on a resource row, resource_name_* on the rows that point at one. */
+ name_en?:string|null;name_fr?:string|null;resource_name_en?:string|null;resource_name_fr?:string|null;
  proof_id?:string;offered_slot_id?:string;appointment_id?:string;recurrence_rule_id?:string;
  roster_required?:boolean;required_qualification?:string;priority?:number;preferred_from?:string|null;
  preferred_until?:string|null;offer_expires_at?:string|null;block_reason?:string|null};
+/** The name of a service (scheduling resource) in the page language; its code when it has no name in that language; "" when neither is known. */
+export const serviceName=(r:{resource_code?:string|null;name_en?:string|null;name_fr?:string|null;resource_name_en?:string|null;resource_name_fr?:string|null}|null|undefined,lang:"en"|"fr"):string=>
+ (lang==="fr"?r?.resource_name_fr??r?.name_fr:r?.resource_name_en??r?.name_en)||r?.resource_code||"";
 function csrf(){
  if(typeof document==="undefined")return "";
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

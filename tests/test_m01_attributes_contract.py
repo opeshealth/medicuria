@@ -8,7 +8,8 @@ V031 = (ROOT / 'services/clinical-core/db/migration/V031__m01_identity_attribute
 BASE = '/api/v1/clinical/patients'
 ROUTES = {('POST', BASE + '/search'), ('POST', BASE + '/search-index/run'), ('GET', BASE + '/attribute-codes'), ('POST', BASE + '/attribute-codes'),
           ('POST', BASE + '/attribute-codes/{id}/decision'), ('POST', BASE + '/attribute-codes/{id}/retire'), ('POST', BASE + '/attributes/{id}/retire'),
-          ('GET', BASE + '/{id}/attributes'), ('POST', BASE + '/{id}/attributes')}
+          ('GET', BASE + '/{id}/attributes'), ('POST', BASE + '/{id}/attributes'),
+          ('POST', BASE + '/attribute-codes/defaults')}
 
 class Parity(unittest.TestCase):
     def test_routes(self):

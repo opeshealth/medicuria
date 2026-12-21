@@ -41,6 +41,15 @@ public final class ConsultationPatientFacts {
   return Period.between(born,today).getYears();
  }
 
+ /**
+  * The registered name of one patient, for the ticket of someone who came for an appointment (V1157). Empty when the registry holds none. The caller
+  * has already checked the patient scope and the consent or legal basis, and the arrival it is copied to is audited.
+  */
+ public Optional<String> registeredName(UUID patient){
+  return tx(c->SafetySql.query(c,"SELECT legal_name FROM patient_registration_demographics WHERE patient_id=?",r->r.getString(1),patient)
+   .stream().filter(n->n!=null&&!n.isBlank()).findFirst());
+ }
+
  /** Age and sex of each listed patient that the registry knows. Patients the registry does not return are left out. */
  public Map<UUID,Basics> basics(Collection<UUID> patients,Instant now){
   if(patients==null||patients.isEmpty())return Map.of();

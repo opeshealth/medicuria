@@ -11,4 +11,11 @@
 .card dd{margin:0;font-weight:600}
 .stack button,.stack input,.stack select{min-height:var(--control-height)}
 .stack button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+/* The ticket as drawn inside reception's Patient phone frame (view=patient). */
+.phoneTicket,.phoneTicket>div{display:grid;gap:var(--space-3);text-align:center}
+.phoneTicket .phoneNumber{font-size:3.25rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.phoneTicket .phoneNote{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface-subtle);text-align:left}
+.phoneTicket .phoneNote svg{flex:none}
+.phoneTicket .phoneNote[data-called]{background:var(--success-bg);color:var(--success)}
+.phoneTicket .phoneButtons{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2)}
 .number{margin:0;font-size:var(--type-kpi);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}

@@ -334,6 +334,11 @@
 .dw-4 .rc-row-acts{display:flex;gap:6px;flex-wrap:wrap}
 .dw-4 .rc-row-acts>a{text-decoration:none}
 .dw-4 .rc-only-poster figure:has([data-sheet="card"]),.dw-4 .rc-only-card figure:has([data-sheet="poster"]){display:none}
+/* the preview shows only the sheet: its toolbar carries the name and Print (the administrator's page keeps the caption and the button) */
+.dw-4 .rc-only-poster figcaption,.dw-4 .rc-only-poster figure>button,.dw-4 .rc-only-card figcaption,.dw-4 .rc-only-card figure>button{display:none}
+/* check-in point steps: a step drawn as a button has no pill behind it; a step not reached yet is a plain pill */
+.dw-4 [data-reception-point-wizard] .cx-steps li:has(button){padding:0;background:none}
+.dw-4 [data-reception-point-wizard] .cx-steps li:not(:has(button)){padding:8px 10px}
 .dw-4 .rc-tick{display:flex;gap:10px;align-items:center;min-height:max(44px,var(--control-height));font-size:.875rem;font-weight:600}
 .dw-4 .rc-tick input{width:20px;height:20px}
 .dw-4 .rc-id-other{display:grid;gap:10px;margin-top:12px;max-width:640px}
@@ -357,6 +362,9 @@
 .dw-4 .rc-sheet-host{display:contents}
 .dw-4 .pv-paper table{border-collapse:collapse;width:100%}
 .dw-4 .pv-paper th,.dw-4 .pv-paper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+/* the reception sheets, as drawn: a line under each row and a thicker one under the headings; other sheets keep their boxes */
+.dw-4 .pv-paper [data-reception-sheet] th,.dw-4 .pv-paper [data-reception-sheet] td{border:0;border-bottom:1px solid var(--border)}
+.dw-4 .pv-paper [data-reception-sheet] thead th{border-bottom:2px solid var(--navy)}
 @media(max-width:767px){.dw-4 .rc-find{grid-template-columns:1fr}.dw-4 .rc-screen{padding:18px}.dw-4 .rc-phone-frame{height:520px}}
 .dw-4 .mc-glass .cx-greet,.dw-4 .mc-glass .cx-line{background-color:rgba(255,255,255,.55)}
 

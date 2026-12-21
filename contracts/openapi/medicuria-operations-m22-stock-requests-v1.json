@@ -244,6 +244,13 @@
       "type": "integer",
       "format": "int64"
      },
+     "firstTitle": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the item on the request's first line (lowest lineNo); the list shows it with the count of the others. Null when the request has no line or the line kept no name."
+     },
      "backOrderQuantity": {
       "type": "integer",
       "format": "int64"
@@ -1592,6 +1599,7 @@
      },
      {
       "name": "q",
+      "description": "Matches the request number, unit code, reason, or the name or code of any item on the request",
       "in": "query",
       "required": false,
       "schema": {

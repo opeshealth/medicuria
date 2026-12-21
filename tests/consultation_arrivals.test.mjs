@@ -19,6 +19,13 @@ test("staff route table reaches only the arrival paths",()=>{
  assert.equal(staffUpstream("POST",[ID,"delete"],""),null);
  assert.equal(staffUpstream("GET",["questions"],""),"/api/v1/triage/consultation-arrivals/questions");
  assert.equal(staffUpstream("POST",["questions",ID],""),"/api/v1/triage/consultation-arrivals/questions/"+ID);
+ // V1157: the arrival settings, and an appointment marked Arrived.
+ assert.equal(staffUpstream("GET",["settings"],""),"/api/v1/triage/consultation-arrivals/settings");
+ assert.equal(staffUpstream("POST",["settings"],""),"/api/v1/triage/consultation-arrivals/settings");
+ assert.equal(staffUpstream("POST",["settings",ID],""),null);
+ assert.equal(staffUpstream("POST",["from-appointment"],""),"/api/v1/triage/consultation-arrivals/from-appointment");
+ assert.equal(staffUpstream("GET",["from-appointment"],""),null);
+ assert.equal(staffUpstream("POST",["from-appointment",ID],""),null);
  assert.equal(staffUpstream("GET",["self"],""),null);
  assert.equal(staffUpstream("POST",["..","x"],""),null);
 });

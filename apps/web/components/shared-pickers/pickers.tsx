@@ -1,10 +1,11 @@
 "use client";
-import {Search as SearchIcon} from "lucide-react";
+import {ChevronDown,Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
+import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
 import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
@@ -18,13 +19,13 @@ export type EncounterRow={patientId:string;encounterId:string;stage:string;revis
 export type WardRow={wardId:string;ward:string;name:string;free?:number};
 export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 const text={
- en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",choose:"Choose",find:"Name, phone or record number",findHint:"Search for the patient by name, phone or record number. Add a date of birth (day/month/year) after the name to narrow the list.",searching:"Searching…",found:(n:number)=>n===1?"1 patient in the list":n+" patients in the list",
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",selected:"Selected",
   encPick:"Select a patient first.",encEmpty:"No encounter is visible for this patient in your care scope.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
- fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",choose:"Choisir",find:"Nom, téléphone ou n° de dossier",findHint:"Cherchez le patient par nom, téléphone ou numéro de dossier. Ajoutez une date de naissance (jour/mois/année) après le nom pour réduire la liste.",searching:"Recherche en cours…",found:(n:number)=>n<2?n+" patient dans la liste":n+" patients dans la liste",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",selected:"Sélection",
   encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation visible pour ce patient dans votre périmètre de soins.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
@@ -33,6 +34,13 @@ const text={
 } as const;
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
+/** The words typed in the compact search box as one registry search: a record number, a phone, or a name with an optional date of birth after it. Null: too short to search. */
+function compactSearch(raw:string):Record<string,string>|null{
+ const words=raw.trim().replace(/\s+/g," ");
+ if(/^[0-9a-f]{8}$/i.test(words))return {recordPrefix:words.toLowerCase()};
+ const born=/^(.*\D) (\d{2})\/(\d{2})\/(\d{4})$/.exec(words),q=classifyQuery(born?born[1]:words);
+ return q.kind==="phone"?{phone:q.phone}:q.kind==="name"?{legalName:q.legalName,...(born?{dateOfBirth:born[4]+"-"+born[3]+"-"+born[2]}:{})}:null;
+}
 /** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
 export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
  const t=text[lang];
@@ -85,6 +93,107 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
    </select></label>
   {listNote&&<p className={css.note} role="status">{listNote}</p>}
   {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
+ </div>;
+}
+
+/** Reception's booking and waiting-list forms: the drawn "Patient" pick list as one search-and-pick field (WAI-ARIA combobox with a list box).
+ *  Entries read "name · record number"; the empty field reads "Choose". Nothing is read until the list opens. What the box shows is always what is
+ *  chosen: typing takes the choice away, and leaving the box without choosing empties it, so a form can never save another patient than the one shown.
+ *  Keys: Down or Up opens and moves, Enter chooses (or searches at once), Escape closes, then empties; Tab leaves without choosing.
+ *  id is a hidden field holding the chosen patient id; id+"-name" is the box; each entry carries data-patient-id. */
+export function PatientCombobox({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string}){
+ const t=text[lang],list=id+"-list";
+ const [open,setOpen]=useState(false),[active,setActive]=useState("");
+ /** The words being typed; null while the box shows the chosen patient. */
+ const [words,setWords]=useState<string|null>(null);
+ const [facility,setFacility]=useState<PatientRow[]|null>(null),[found,setFound]=useState<PatientRow[]|null>(null);
+ const [busy,setBusy]=useState(false),[note,setNote]=useState(""),[listNote,setListNote]=useState("");
+ const [names,setNames]=useState<Record<string,string|null>>({});
+ const box=useRef<HTMLInputElement>(null),typing=useRef<{timer:ReturnType<typeof setTimeout>|null;run:number}>({timer:null,run:0});
+ const entry=(patient:string)=>(names[patient]===undefined?"…":names[patient]??t.unnamed)+" · "+recordNumber(patient);
+ const typed=(words??"").trim();
+
+ // The facility list, read when the field is first opened. A refused read is asked again at the next opening.
+ useEffect(()=>{
+  if(!open||facility)return;
+  let live=true;
+  void (async()=>{
+   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
+   if(!live)return;
+   if(r.ok){setFacility(r.data.items);setListNote(r.data.items.length?"":t.listEmpty);}
+   else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
+  })();
+  return()=>{live=false;};
+ },[open,facility,t]);
+ // Search while typing, after a short pause; Enter searches at once. An answer to earlier words is dropped.
+ useEffect(()=>{const p=typing.current;return()=>{if(p.timer)clearTimeout(p.timer);p.run++;};},[]);
+ const search=(raw:string,wait:number)=>{
+  const p=typing.current;if(p.timer)clearTimeout(p.timer);
+  const run=++p.run,body=compactSearch(raw);
+  setNote("");setFound(null);setActive("");setBusy(!!body);
+  if(!body)return;
+  p.timer=setTimeout(()=>void (async()=>{
+   const r=await bff<Search>("registry","POST","search",{body});
+   if(run!==p.run)return;
+   setBusy(false);
+   if(r.ok){setFound(r.data.items);setNote(r.data.items.length?"":t.noResults);}
+   else setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);
+  })(),wait);
+ };
+ // Entries: the search's answer, or the facility list while nothing can be searched (its entries that hold the words, when any does).
+ const matches=(rows:PatientRow[])=>{
+  if(!typed||note)return rows;
+  const hit=rows.filter(r=>entry(r.patientId).toLowerCase().includes(typed.toLowerCase()));
+  return hit.length?hit:rows;
+ };
+ const options=!open||busy?[]:(found??matches((facility??[]).filter(r=>r.identityStatus!=="MERGED"))).filter(r=>r.identityStatus!=="MERGED");
+ // Names of the entries on show and of the chosen patient, one read each. An entry can be chosen once its name is known (or was refused).
+ const wanted=[...new Set([...(value?[value]:[]),...options.map(r=>r.patientId)])].filter(p=>uuid.test(p)&&names[p]===undefined).join(",");
+ useEffect(()=>{
+  if(!wanted)return;
+  let live=true;
+  void (async()=>{
+   const patient=wanted.split(",")[0],d=await bff<Detail>("registry","GET","read/"+patient);
+   if(live)setNames(p=>({...p,[patient]:d.ok?d.data.legalName??null:null}));
+  })();
+  return()=>{live=false;};
+ },[wanted]);
+ useEffect(()=>{if(active)document.getElementById(id+"-opt-"+active)?.scrollIntoView({block:"nearest"});},[active,id]);
+
+ const close=()=>{setOpen(false);setActive("");};
+ const reset=()=>{const p=typing.current;if(p.timer)clearTimeout(p.timer);p.run++;setBusy(false);setWords(null);setFound(null);setNote("");close();};
+ const pick=(patient:string)=>{if(names[patient]===undefined)return;reset();onChange(patient);};
+ const move=(step:1|-1)=>{
+  if(!open){setOpen(true);return;}
+  if(!options.length)return;
+  const at=options.findIndex(r=>r.patientId===active);
+  setActive(options[at<0?(step>0?0:options.length-1):(at+step+options.length)%options.length].patientId);
+ };
+ const current=options.some(r=>r.patientId===active)?active:"";
+ const count=open&&options.length?t.found(options.length):"";
+ return <div className={css.picker} data-patient-picker={id}>
+  <label id={id+"-label"} htmlFor={id+"-name"} className={css.legend}>{label??t.patient}</label>
+  <input type="hidden" id={id} value={value} readOnly/>
+  <div className={css.combo}>
+   <input ref={box} id={id+"-name"} type="text" className="in" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={list} aria-required="true"
+    aria-activedescendant={current?id+"-opt-"+current:undefined} aria-describedby={id+"-status"} aria-description={t.findHint} title={t.findHint}
+    value={words??(value?entry(value):"")} maxLength={200} autoComplete="off" spellCheck={false} placeholder={t.choose}
+    onClick={()=>setOpen(true)} onFocus={e=>{if(value)e.currentTarget.select();}}
+    onChange={e=>{const next=e.target.value;setWords(next);setOpen(true);if(value)onChange("");search(next.split(" · ")[0],400);}}
+    onBlur={e=>{if(document.activeElement!==e.currentTarget)reset();}}
+    onKeyDown={e=>{
+     if(e.nativeEvent.isComposing)return;
+     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();move(e.key==="ArrowDown"?1:-1);}
+     else if(e.key==="Enter"){e.preventDefault();if(open&&current)pick(current);else if(typed)search(typed.split(" · ")[0],0);else setOpen(true);}
+     else if(e.key==="Escape"){if(open){e.preventDefault();e.stopPropagation();close();}else if(words!==null||value){e.preventDefault();e.stopPropagation();reset();if(value)onChange("");}}
+    }}/>
+   <ChevronDown aria-hidden="true"/>
+   <ul id={list} role="listbox" aria-labelledby={id+"-label"} aria-busy={busy||undefined} className={css.options} hidden={!open||!options.length} onMouseDown={e=>e.preventDefault()}>
+    {options.map(r=>{const ready=names[r.patientId]!==undefined;return <li key={r.patientId} id={id+"-opt-"+r.patientId} role="option" data-patient-id={r.patientId} data-active={r.patientId===current?"":undefined}
+     aria-selected={r.patientId===value} aria-disabled={!ready||undefined} onClick={()=>pick(r.patientId)}>{entry(r.patientId)}</li>;})}
+   </ul>
+  </div>
+  <p id={id+"-status"} className={busy||note||(open&&listNote)?css.note:"visually-hidden"} role="status">{busy?t.searching:note||(open&&listNote)||count}</p>
  </div>;
 }
 

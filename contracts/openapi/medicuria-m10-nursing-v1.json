@@ -1563,7 +1563,7 @@
    },
    "post": {
     "operationId": "createWardNursingTask",
-    "summary": "Ward-level task (no patient) directed by the head of department or an administrator: nursing_task:create or nursing_task:ward_assign; the ward is checked through the M04 read contract",
+    "summary": "Ward-level task (no patient) directed by the head of department or an administrator: nursing_task:create or nursing_task:ward_assign; nursing_task:desk_perform adds reception's own tasks, never assigned to anybody, critical or independently verified (V1159, 403 not_desk_task); the ward is checked through the M04 read contract",
     "x-kind": "task.createWard",
     "security": [
      {
@@ -2225,7 +2225,7 @@
   "/api/v1/clinical/nursing/tasks/{taskId}/perform": {
    "post": {
     "operationId": "performNursingTask",
-    "summary": "Record performance; assignee only, on shift",
+    "summary": "Record performance; assignee only, on shift. Needs nursing_task:perform, or nursing_task:desk_perform for the reception tasks described at accept (V1159)",
     "x-kind": "task.perform",
     "security": [
      {
@@ -2633,7 +2633,7 @@
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
      }
     },
-    "description": "V1147. Moves a PERFORMED task back to ASSIGNED for the same nurse and clears the recorded outcome; the PERFORMED event stays on the append-only ledger and a REOPENED event carrying the reason is added, with an outbox row (nursing_task.reopened), in the same transaction. Who may reopen is the facility setting m10.taskReopen.allowedBy (V1153, GET/POST /task-reopen-settings): OUTCOME_AUTHOR_OR_SUPERVISOR (default: the nurse who recorded the outcome, or a holder of nursing_task:cancel), OUTCOME_AUTHOR_ONLY, SUPERVISOR_ONLY, or DISABLED (403 reopen_disabled). The rule applied is stamped on the task row and re-checked by the database guard. Any other state, including REVIEWED (verified), is refused with 409 task_state. Idempotent on commandId."
+    "description": "V1147. Moves a PERFORMED task back to ASSIGNED for the same nurse and clears the recorded outcome; the PERFORMED event stays on the append-only ledger and a REOPENED event carrying the reason is added, with an outbox row (nursing_task.reopened), in the same transaction. Who may reopen is the facility setting m10.taskReopen.allowedBy (V1153, GET/POST /task-reopen-settings): OUTCOME_AUTHOR_OR_SUPERVISOR (default: the nurse who recorded the outcome, or a holder of nursing_task:cancel), OUTCOME_AUTHOR_ONLY, SUPERVISOR_ONLY, or DISABLED (403 reopen_disabled). The rule applied is stamped on the task row and re-checked by the database guard. V1159: nursing_task:desk_perform reopens the caller's own reception task under the same setting and also clears the acceptance, so the task can be started again. Any other state, including REVIEWED (verified), is refused with 409 task_state. Idempotent on commandId."
    }
   },
   "/api/v1/clinical/nursing/encounters/{encounterId}/handovers": {
@@ -3190,6 +3190,7 @@
    "post": {
     "operationId": "acceptNursingTask",
     "summary": "The assigned nurse accepts the task (once per assignment; a reassignment to another nurse clears it)",
+    "description": "Needs nursing_task:perform (the assignee only) or nursing_task:desk_perform. V1159, the reception desk: nursing_task:desk_perform reaches only a task of a department (no patient, not critical, not independently verified) that is assigned to the caller, or that nobody holds and that belongs to reception (the ward and kind of m01.reception.defaultTaskWard and defaultTaskKind; until both are named, a task the caller added). Starting a task nobody holds assigns it to the caller, who must be on a published shift, and accepts it in the same transaction: the version advances by two. Anything else is 403 not_desk_task or not_assignee.",
     "x-kind": "task.accept",
     "security": [
      {
@@ -3266,7 +3267,7 @@
   "/api/v1/clinical/nursing/my-completed-tasks": {
    "get": {
     "operationId": "listMyCompletedTasks",
-    "summary": "V519: tasks the caller completed (status PERFORMED or REVIEWED with outcome_by the caller), most recent due first. Needs nursing_task:read. Keyset paging with limit/after like the other task lists.",
+    "summary": "V519: tasks the caller completed (status PERFORMED or REVIEWED with outcome_by the caller), most recent due first. Needs nursing_task:read or nursing_task:desk_perform. Keyset paging with limit/after like the other task lists.",
     "x-kind": "task.completedByMe",
     "security": [
      {
@@ -3325,7 +3326,7 @@
   "/api/v1/clinical/nursing/tasks-assigned-by-me": {
    "get": {
     "operationId": "listTasksAssignedByMe",
-    "summary": "Tasks the caller assigned, every status, most recent due first (nursing_task:read or nursing_task:ward_assign)",
+    "summary": "Tasks the caller assigned, every status, most recent due first (nursing_task:read, nursing_task:ward_assign or nursing_task:desk_perform)",
     "x-kind": "task.assignedByMe",
     "security": [
      {
@@ -3377,6 +3378,124 @@
      },
      "503": {
       "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks-created-by-me": {
+   "get": {
+    "operationId": "listTasksCreatedByMe",
+    "summary": "V1158: tasks the caller created, assigned to somebody or not, every status, most recent due first. Needs nursing_task:read or nursing_task:desk_perform. Keyset paging with limit/after like the other task lists. Reception Tasks uses it so that a task added for a department without a named person is still listed after the page is opened again.",
+    "x-kind": "task.createdByMe",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK: {tasks, nextAfter}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied (nursing_task:read or nursing_task:desk_perform needed)"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/desk-tasks": {
+   "get": {
+    "operationId": "listDeskTasks",
+    "summary": "V1159: reception's own department tasks that nobody has started, whoever added them, earliest due first. Needs nursing_task:desk_perform or nursing_task:read. Only tasks of the ward and kind named by m01.reception.defaultTaskWard and m01.reception.defaultTaskKind; never a patient's, critical or independently verified task. Empty until the hospital has named both. Keyset paging with limit/after like the other task lists.",
+    "x-kind": "task.desk",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK: {tasks, nextAfter}"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied (nursing_task:desk_perform or nursing_task:read needed)"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default) or unavailable (fail closed)"
      }
     }
    }

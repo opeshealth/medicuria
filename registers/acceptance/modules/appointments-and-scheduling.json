@@ -524,7 +524,7 @@
     },
     {
       "date": "2026-12-20",
-      "note": "Engineering only (unverified): hospital setting m02.reception.mayPublishSlots (OFF|ON, default OFF; owner decision 20 Dec). ON lets a holder of m02:book publish slots and recurrence rules; V564 stamps slots.published_by_reception + reception_setting_version and a trigger refuses a reception stamp whose version is not ON; GET/POST /api/v1/scheduling/reception-publish-settings (m02:read / m02:facility_settings, versioned, audited, outbox); Reception Clinic slots shows Publish slot only when viewerMayPublish. PG test SchedulingReceptionPublishSettingIntegrationTest and browser step setting-reception-may-publish-both-ways written, not yet run."
+      "note": "Engineering only (unverified): hospital setting m02.reception.mayPublishSlots (OFF|ON, default OFF when written, default ON since V566; owner decision 20 Dec). ON lets a holder of m02:book publish slots and recurrence rules; V564 stamps slots.published_by_reception + reception_setting_version and a trigger refuses a reception stamp whose version is not ON; GET/POST /api/v1/scheduling/reception-publish-settings (m02:read / m02:facility_settings, versioned, audited, outbox); Reception Clinic slots shows Publish slot only when viewerMayPublish. PG test SchedulingReceptionPublishSettingIntegrationTest and browser step setting-reception-may-publish-both-ways written, not yet run."
     },
     {
       "date": "2026-12-20",
@@ -533,6 +533,22 @@
     {
       "date": "2026-12-20",
       "note": "Engineering only (unverified in browser): booking and moving compare a slot's day and time on one clock (facilityClockIn), and clinic slot and waiting-list rows show their service from the resources list."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (compiled, tests not run by owner order): m02.reception.mayPublishSlots now defaults to ON as drawn (V566). A hospital with no settings row stamps version 0; the trigger accepts 0 only while no row exists. Permission rule unchanged: m02:book, or m02:slot_publish."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (written, not compiled by its author; tests not run by owner order): V567 adds English and French resource names on every read with the code as fallback, an EXPIRED end state staff may set before the answer date, reception block and reopen under m02.reception.mayPublishSlots with a database stamp, coded move reasons on the audit row, phone reminders on Requested or Confirmed appointments, and the reason on the day read for m02:read_patient only. The Appointments tabs, slip, My work and Resource availability show them."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (read-through correction; not compiled, tests not run by owner order): under m02.reception.mayPublishSlots, reception now means m02:book together with m02:arrive. With the default ON, m02:book alone would have let every doctor publish, block and reopen clinic slots."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (unverified: not compiled, not browser-checked, tests not run by owner order): Reception's New appointment and Add to the waiting list forms choose the patient in one search-and-pick field as drawn (PatientCombobox in shared-pickers: entries 'name · record number', empty 'Choose', keyboard and screen reader list box, English and French). It replaces the search box above a separate list; other screens keep PatientPicker. Typing takes the earlier choice away, so the form saves only the patient shown. tests/e2e_nav_m02_browser.cjs chooses the patient by keyboard; its stale 'default OFF' comments on m02.reception.mayPublishSlots are corrected."
     }
   ]
 }

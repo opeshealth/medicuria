@@ -1,0 +1,20 @@
+/* One notification and its printed record, as the reception drawing (4-reception.html, .nt-split, .nt-card, .nt-sheet, .nt-side ol).
+   Buttons and the shell are left out of the print by globals.css. */
+.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:12px;align-items:start}
+.stack{display:grid;gap:12px;min-width:0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:10px 0 0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.text{white-space:pre-line;overflow-wrap:anywhere}
+.done{color:var(--success-fg);font-weight:600}
+.history{list-style:none;margin:0;padding:0}
+.history li{border-left:2px solid var(--border-strong);padding:0 0 10px 10px}
+.history small{display:block;color:var(--muted)}
+.marks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.marks:empty{display:none}
+.pick{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.sheet{max-width:700px;padding:28px;border:1px solid var(--border-strong);background:var(--paper)}
+.sheet header{display:flex;flex-direction:column;border-bottom:2px solid var(--text);padding-bottom:8px}
+.sheet h2{margin:14px 0 10px;font-size:18px}
+@media(max-width:767px){.split{grid-template-columns:minmax(0,1fr)}.sheet{padding:14px}}
+@media print{.head{display:none}.sheet{border:0;max-width:none;padding:0}}

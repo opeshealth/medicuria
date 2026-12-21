@@ -492,11 +492,11 @@ test("reception forms stay edited after a failed save and are cleared only by ma
  assert.doesNotMatch(scope,/closest\("\[data-reception-run\]/);
  // Every reception save calls markSaved only on its success path.
  const pages=readFileSync(path.join(dir,"ReceptionPages.tsx"),"utf8"),flows=readFileSync(path.join(dir,"ReceptionWorkflows.tsx"),"utf8"),stock=readFileSync(path.join(dir,"ReceptionStock.tsx"),"utf8");
- assert.match(pages,/if\(r\.ok\)\{markSaved\(\);setDone\(true\)/);                       // identify
+ assert.match(pages,/if\(r\.ok\)\{\s*markSaved\(\);forgetHalfDone\(\);setDone\(true\)/);   // identify (and Resume has nothing left to reopen)
  assert.match(pages,/markSaved\(\);[^\n]*\n\s*setOk\(fill\(t\.saved/);                    // register
  assert.match(flows,/markSaved\(\);[^\n]*\n\s*onDone\(fill\(point\?t\.savedMsg/);         // check-in point wizard
  assert.equal((flows.match(/markSaved\(\);onDone\(true\)/g)??[]).length,8);               // FormCard saves
- assert.match(stock,/if\(r\?\.requestNo\)\{markSaved\(\);/);                              // stock draft
- assert.equal((stock.match(/\{markSaved\(\);setForm\(null\);\}/g)??[]).length,2);         // stock submit
+ // Stock requests: the shared department form asks before leaving, for the front desk's unit.
+ assert.match(readFileSync(path.join(dir,"../../stock-requests/StockRequestForm.tsx"),"utf8"),/<LeaveWarning dirty=\{dirty&&!busy\}/);
  for(const src of [pages,flows,stock])assert.doesNotMatch(src,/if\(!\w+\.ok\)\{markSaved/);
 });

@@ -217,10 +217,22 @@ public final class SyntheticTestCompositionRoot {
   org.medicuria.facility.FacilityZone facilityZone;
   try{facilityZone=org.medicuria.facility.FacilityZone.configured(env,peerCell,peerTenant,clock,arrivalWarnings);}
   catch(IllegalArgumentException invalid){System.err.println(invalid.getMessage());throw new SyntheticDeploymentRefused("facility_time_zone");}
+  // My workday at reception (V1156): the day plan's "Mark done" belongs to the hospital's calendar day, as in production.
+  registry.hospitalDay(facilityZone::today);
+  // Phones of the recent list, of the change history and of the possible duplicates, as in production.
+  registry.recentPhones((a,ids,t)->identifierStore.apply(a).primaryPhones(a,ids,t)).patientPhones(identifierStore);
   var arrivalsHandler=new org.medicuria.triage.ConsultationArrivalHttpHandler(bearer,a->()->scoped.forActor(a).open(),eligibility::store,evidence::resolve,triageGate,
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
-    .withPaymentClearance(clearance);
+    .withPaymentClearance(clearance)
+    // V1157, as in production: appointments marked Arrived, read through the M02 API, and the floor names of the patient phone.
+    .withAppointments(org.medicuria.triage.AppointmentReads.configured(prefixed(env,org.medicuria.triage.AppointmentReads.PREFIX,"ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,clock))
+    // As in production: the registered phone of someone who came for an appointment, only for a caller who may read it.
+    .withRegisteredPhones(org.medicuria.registration.api.PatientPhoneReads.over(identifierStore))
+    .withReceptionSettings(a->org.medicuria.registration.ReceptionSettings.read(()->scoped.forActor(a).open(),a));
+  // V1157, as in production: staff on duty today for the doctor and nurse lists of a check-in point.
+  consultationHandler.withDutyRoster(org.medicuria.triage.PointDutyRoster.configured(prefixed(env,org.medicuria.triage.PointDutyRoster.PREFIX,"ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,facilityZone::of,clock),
+    a->new org.medicuria.triage.ConsultationArrivals(()->scoped.forActor(a).open()).settings().staffOnDutyOnly());
   // Reception's "Today's queue" (drawing 4): front-desk fields only, behind consultation:arrival, through the same queue store.
   var receptionQueue=new org.medicuria.triage.ReceptionQueueHttpHandler(bearer,a->new org.medicuria.triage.ConsultationArrivals(()->scoped.forActor(a).open()),a->new org.medicuria.triage.QueueCalls(()->scoped.forActor(a).open()),eligibility::store,facilityZone::today,clock);
   // Owner flow 2026-12-09, step 5: age, sex and time waited on the doctor's queue; the whole registered patient for the doctor (audited).

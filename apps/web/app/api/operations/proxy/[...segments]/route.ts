@@ -32,7 +32,8 @@ const m37Preferences=/^connectors\/M37\/preferences$/;
 const m37TypePreferences=/^connectors\/M37\/notification-preferences$/;
 // M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
-const m37Settings=/^connectors\/M37\/(?:settings|allocation|limits)$/;
+// settings/critical-acknowledgement-note (V1278): when a critical message needs a note to be acknowledged; m37:deliver reads, m37:approve changes.
+const m37Settings=/^connectors\/M37\/(?:settings|settings\/critical-acknowledgement-note|allocation|limits)$/;
 // M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
 const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;
@@ -536,6 +537,11 @@ extraQuery.push({test:p=>p==="connectors/M37/sent",keys:["beforeAt","beforeId"],
  return null;
 }});
 // ===== proxy slot reception print record and M37 sent end =====
+// ===== proxy slot M37 read state and history begin =====
+// Notifications page and bell: mark own messages read (POST {itemIds}, never an acknowledgement) and read what happened to one own message.
+extraPost.push(/^connectors\/M37\/inbox\/read$/);
+extraGet.push(new RegExp("^connectors/M37/"+uuid+"/history$"));
+// ===== proxy slot M37 read state and history end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37TypePreferences.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

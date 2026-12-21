@@ -14,10 +14,10 @@
   "permission": "m37:approve",
   "effect": "immediate",
   "basis": "Two people: m37:approve proposes a route version, a different m37:activate holder activates it (POST .../role-routes/activate). No role is addressable by default; a message to a role without an active route is held and its escalation recorded.",
+  "helpEn": "Set on the notification settings screen, under Who receives messages sent to a role: choose the role (for example Records office), the teams whose staff on shift receive its messages, and who receives them when nobody is on shift. A second person activates it.",
+  "helpFr": "Se règle sur l'écran des paramètres de notification, sous Qui reçoit les messages envoyés à un rôle : choisissez le rôle (par exemple le bureau des dossiers), les équipes dont le personnel de garde reçoit ses messages, et qui les reçoit quand personne n'est de garde. Une seconde personne l'active.",
   "table": "medicuria_operations.notification_role_routes",
   "clinical": false,
-  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
-  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
   "web": {
    "read": ""
   }
@@ -39,8 +39,6 @@
   "basis": "Part of the same two-person route version (escalationRef, staff:<id> or role:<KEY>). If the target cannot be reached either, the message stays held, is retried and is shown to m37:acknowledge holders.",
   "table": "medicuria_operations.notification_role_routes",
   "clinical": false,
-  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
-  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
   "web": {
    "read": ""
   }
@@ -89,6 +87,35 @@
   "gapFr": "Aucune API ni formulaire ne le modifie encore ; un administrateur le règle dans la ligne de paramètres jusqu’à ce que M37-S03 ait un formulaire.",
   "web": {
    "read": ""
+  }
+ },
+ {
+  "key": "m37.criticalAcknowledgementNote",
+  "module": "M37",
+  "labelEn": "Note needed to acknowledge a critical notification",
+  "labelFr": "Note exigée pour acquitter une notification critique",
+  "type": "CHOICE",
+  "default": "FORM",
+  "allowed": [
+   "FORM",
+   "ALWAYS",
+   "OFF"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings/critical-acknowledgement-note",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings/critical-acknowledgement-note",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Default FORM follows the approved reception drawing (4-reception.html: Note, required: what you did) where the note field exists, without refusing the screens of other roles that have no note field yet. Stored in notification_settings.critical_acknowledgement_note (V1278), audited by the V194 trigger. The rule applied is stamped on the message (acknowledgement_note_required) and checked by PostgreSQL.",
+  "helpEn": "FORM: a page that offers the note must carry it for a critical notification. ALWAYS: every screen must, so a screen without a note field cannot acknowledge a critical notification. OFF: the note is optional.",
+  "helpFr": "FORM : une page qui propose la note doit la transmettre pour une notification critique. ALWAYS : tous les écrans doivent la transmettre ; un écran sans champ de note ne peut donc pas acquitter une notification critique. OFF : la note est facultative.",
+  "table": "medicuria_operations.notification_settings",
+  "clinical": true,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings/critical-acknowledgement-note",
+   "valuePath": "rule"
   }
  }
 ]

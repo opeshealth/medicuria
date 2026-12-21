@@ -66,7 +66,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m02-follow-ups-v1.yaml`](../../contracts/openapi/medicuria-m02-follow-ups-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
-| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.3.0 |
+| [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.4.0 |
 | [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-emergency-pre-alerts-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-pre-alerts-v1.yaml) | 3.1.0 | 1.0.0 |

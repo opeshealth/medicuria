@@ -1450,6 +1450,14 @@
    "reason": "Search margin around a day so shifts that cross midnight are found."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/triage/PointDutyRoster.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next midnight at the hospital), not a chosen duration."
+  },
+  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "plusDays(1)",

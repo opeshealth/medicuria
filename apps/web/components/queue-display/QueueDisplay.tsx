@@ -4,6 +4,7 @@ import {DoorOpen,History,LogIn,RefreshCw,Users,Volume2,VolumeX} from "lucide-rea
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {callText,readDisplay,speechText,toAnnounce} from "../../lib/queue-calls/queue-call-text.mjs";
+import {ticketNo} from "../../lib/consultation/ticket-no";
 import styles from "./queue-display.module.css";
 
 type Lang="en"|"fr";
@@ -82,24 +83,24 @@ export function QueueDisplay({lang,pointId,voices}:{lang:Lang;pointId:string|nul
    {/* Polite live region: a screen reader hears each new call once, the same words the voice says. */}
    <div aria-live="polite" aria-atomic="true">
     {latest?<div className={styles.current}>
-     <p className={styles.label}>{t.number}</p><p className={styles.number}>{latest.queueNumber}</p>
+     <p className={styles.label}>{t.number}</p><p className={styles.number}>{ticketNo(latest.queueNumber)}</p>
      <p className={styles.door}><DoorOpen aria-hidden="true"/>{latest.door?t.door+" "+latest.door:t.noDoor}</p>
      <p className={styles.sr}>{callText(lang,latest)}</p>
     </div>:<p className={styles.meta}>{t.none}</p>}
    </div>
-   {stillCalled.length>0&&<ul className={styles.earlier}>{stillCalled.map(c=><li key={c.callId}><span className={styles.small}>{c.queueNumber}</span><span><DoorOpen aria-hidden="true"/>{c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
+   {stillCalled.length>0&&<ul className={styles.earlier}>{stillCalled.map(c=><li key={c.callId}><span className={styles.small}>{ticketNo(c.queueNumber)}</span><span><DoorOpen aria-hidden="true"/>{c.door?t.door+" "+c.door:t.noDoor}</span></li>)}</ul>}
   </section>
   <section aria-labelledby="qd-waiting" className={styles.waiting}>
    <h2 id="qd-waiting"><Users aria-hidden="true"/>{t.waiting}</h2>
    {board.waiting.length===0&&board.waitingWithoutNumber===0?<p className={styles.meta}>{t.noWaiting}</p>:
-    <ul className={styles.numbers}>{board.waiting.map(n=><li key={n}>{n}</li>)}</ul>}
+    <ul className={styles.numbers}>{board.waiting.map(n=><li key={n}>{ticketNo(n)}</li>)}</ul>}
    {board.waitingWithoutNumber>0&&<p className={styles.meta}>+{board.waitingWithoutNumber} {t.unnumbered}</p>}
    {/* Drawn as one muted line under "Next": "Earlier · Déjà appelés: 23 · 22 · 21", or a dash when nobody was called yet today.
        A real list for screen readers; the dots between numbers are decoration only. */}
    <div className={styles.earlierLine}>
     <h3 id="qd-earlier"><History aria-hidden="true"/>{t.earlier}</h3>
     {board.earlier.length===0?<p className={styles.meta}><span aria-hidden="true">—</span><span className={styles.sr}>{t.noEarlier}</span></p>:
-     <ul aria-labelledby="qd-earlier">{board.earlier.map((n,i)=><li key={n}>{i>0&&<span aria-hidden="true">·</span>}{n}</li>)}</ul>}
+     <ul aria-labelledby="qd-earlier">{board.earlier.map((n,i)=><li key={n}>{i>0&&<span aria-hidden="true">·</span>}{ticketNo(n)}</li>)}</ul>}
    </div>
   </section>
   {at&&<p className={styles.meta}>{t.updated} {showTime(at.toISOString())}</p>}

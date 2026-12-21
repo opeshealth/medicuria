@@ -350,6 +350,87 @@ public final class PatientIdentityJdbc {
  }
 
  /**
+  * The drawn "Possible duplicates" of one record: the keyed name and birth-date matches of {@link #reviewCandidates}, then the other non-merged
+  * records of the facility with the same date of birth and the same recorded sex. Each item says on what basis it is listed. The same phone number
+  * is added by the HTTP adapter, because the numbers are sealed. Reviewer-only (patient:identity-review); never merges anything.
+  */
+ public List<Map<String,Object>> possibleDuplicates(TrustedAccessContext a,UUID patient,int limit){
+  List<Map<String,Object>> out=new ArrayList<>(reviewCandidates(a,patient,limit));
+  Set<Object> seen=new HashSet<>();for(var m:out)seen.add(m.get("patientId"));
+  if(out.size()>=limit)return out;
+  out.addAll(tx(c->{
+   List<Map<String,Object>> more=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT o.patient_id,m.revision,m.identity_status FROM patient_registration_demographics me "+
+    "JOIN patient_registration_demographics o ON o.tenant_id=me.tenant_id AND o.facility_id=me.facility_id AND o.date_of_birth=me.date_of_birth AND o.administrative_sex=me.administrative_sex AND o.patient_id<>me.patient_id "+
+    "JOIN patient_master_index m ON m.tenant_id=o.tenant_id AND m.patient_id=o.patient_id "+
+    "WHERE me.tenant_id=? AND me.facility_id=? AND me.patient_id=? AND m.identity_status<>'MERGED' ORDER BY o.legal_name,o.patient_id LIMIT ?")){
+    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setInt(4,limit+seen.size());
+    try(ResultSet r=s.executeQuery()){while(r.next()&&out.size()+more.size()<limit){
+     String id=r.getObject(1).toString();if(!seen.add(id))continue;
+     Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",id);m.put("candidateRevision",r.getLong(2));m.put("identityStatus",r.getString(3));m.put("basis","SAME_BIRTH_DATE_AND_SEX");more.add(m);
+    }}
+   }
+   return more;
+  }));
+  return out;
+ }
+
+ private static final Pattern EVIDENCE_KIND=Pattern.compile("^([A-Z][A-Z_]{2,63}):.+$");
+ /**
+  * The change history of one record as the drawing shows it, oldest first: every replaced state with its OLD name, date of birth, sex and phone,
+  * who replaced it, when and why; every phone change; and who verified the identity, when and on what evidence. Needs patient:read, like the record
+  * itself. {@code phones} are the recorded own numbers (they need patient:attribute-read and are read by the caller); null when they may not or
+  * could not be read, and then every phone is null. {@code fullEvidence} adds the evidence reference, which holds the document number, for a
+  * holder of patient:attribute-read; everybody else gets only the kind of document.
+  */
+ public List<Map<String,Object>> changeHistory(TrustedAccessContext a,UUID patient,List<PatientAttributeService.PhoneRecord> phones,boolean fullEvidence){
+  need(a,"patient:read");
+  record Entry(Instant at,Map<String,Object> body){}
+  List<Entry> all=tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_master_index WHERE patient_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,patient);try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");}
+   }
+   List<Entry> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT superseded_at,superseded_by,change_kind,reason_code,legal_name,date_of_birth,estimated_age_years,birth_information_status,administrative_sex,preferred_language FROM patient_demographic_history WHERE patient_id=? ORDER BY revision LIMIT 500")){
+    s.setQueryTimeout(5);s.setObject(1,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Instant at=r.getTimestamp(1).toInstant();Map<String,Object> m=new LinkedHashMap<>();
+     m.put("kind","DETAILS_CHANGED");m.put("at",at.toString());m.put("actorId",r.getObject(2).toString());m.put("changeKind",r.getString(3));m.put("reasonCode",r.getString(4));
+     m.put("legalName",r.getString(5));java.sql.Date dob=r.getDate(6);m.put("dateOfBirth",dob==null?null:dob.toLocalDate().toString());
+     int age=r.getInt(7);m.put("estimatedAgeYears",r.wasNull()?null:age);m.put("birthInformation",r.getString(8));
+     m.put("administrativeSex",RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(9)));m.put("language",r.getString(10));
+     m.put("phone",phoneBefore(phones,at));
+     out.add(new Entry(at,m));
+    }}
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT recorded_at,actor_id,evidence_ref FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at LIMIT 100")){
+    s.setQueryTimeout(5);s.setObject(1,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Instant at=r.getTimestamp(1).toInstant();String ref=r.getString(3);var kind=EVIDENCE_KIND.matcher(ref==null?"":ref);
+     Map<String,Object> m=new LinkedHashMap<>();m.put("kind","IDENTITY_VERIFIED");m.put("at",at.toString());m.put("actorId",r.getObject(2).toString());
+     m.put("evidenceKind",kind.matches()?kind.group(1):null);m.put("evidenceRef",fullEvidence?ref:null);
+     out.add(new Entry(at,m));
+    }}
+   }
+   return out;
+  });
+  // A new number replaces the one before it: the entry carries the OLD number, like the other details.
+  for(int i=1;phones!=null&&i<phones.size();i++){
+   var p=phones.get(i);if(p.value().equals(phones.get(i-1).value()))continue;
+   Map<String,Object> m=new LinkedHashMap<>();m.put("kind","PHONE_CHANGED");m.put("at",p.recordedAt().toString());m.put("actorId",p.recordedBy().toString());m.put("phone",phones.get(i-1).value());
+   all.add(new Entry(p.recordedAt(),m));
+  }
+  all.sort(Comparator.comparing(Entry::at));
+  List<Map<String,Object>> items=new ArrayList<>();for(Entry e:all)items.add(e.body());
+  return items;
+ }
+ /** The number on the record just before that moment; null when none was recorded or the numbers were not read. */
+ private static String phoneBefore(List<PatientAttributeService.PhoneRecord> phones,Instant at){
+  String last=null;if(phones!=null)for(var p:phones)if(p.recordedAt().isBefore(at))last=p.value();
+  return last;
+ }
+
+ /**
   * Aggregate counts for the reception Patients and Reports charts: every record of the actor's home
   * facility by identity state (VERIFIED, PROVISIONAL, MERGED) and by recorded sex (female, male, or
   * not recorded — never a third sex). Counts only; no patient leaves this read. Needs patient:read,

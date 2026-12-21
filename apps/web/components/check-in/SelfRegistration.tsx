@@ -1,11 +1,12 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
-import {Bell,CircleCheck,Printer,QrCode,RefreshCw,Ticket,UserPlus} from "lucide-react";
+import {Bell,CircleCheck,Info,Printer,QrCode,RefreshCw,Ticket,UserPlus} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {selfAnswers,type SelfQuestion} from "../../lib/consultation/arrivals.mjs";
+import {ticketNo} from "../../lib/consultation/ticket-no";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./check-in.module.css";
 
@@ -13,7 +14,9 @@ type Lang="en"|"fr";
 type PointInfo={nameEn:string;nameFr:string;department:string;active:boolean;questions:SelfQuestion[]};
 type Ticket={queueNumber:number;serviceDay:string;pointNameEn:string;pointNameFr:string;state:"AWAITING_IDENTITY"|"REGISTERED"|"CANCELLED";queueState:string|null;
  /** V490: the door the holder was called to and when, once staff call this ticket (null before). */
- door?:string|null;calledAt?:string|null};
+ door?:string|null;calledAt?:string|null;
+ /** V1157: the point's block and floor in the hospital's own words, and whether the cashier comes first. Absent on an older server. */
+ blockEn?:string|null;blockFr?:string|null;floorEn?:string|null;floorFr?:string|null;paymentState?:"AWAITING_PAYMENT"|null};
 type Reply<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 const BASE="/api/check-in/self";
 
@@ -31,27 +34,27 @@ const TEXT={
   questions:"Questions from the hospital",yes:"Yes",no:"No",choose:"Choose…",submit:"Get my queue number",busy:"Registering…",
   nameMissing:"Enter your name.",answerMissing:"Answer every question marked with *.",phoneBad:"Enter the phone number with digits only.",
   ticket:"Your queue number",point:"Consultation point",status:"Status",keep:"Keep this screen open. You will be called by this number.",
-  AWAITING_IDENTITY:"Registered. Go to the triage desk: staff confirm who you are, then you join the queue.",REGISTERED:"Registered. You are in the queue process.",CANCELLED:"This ticket was cancelled. Ask at reception.",
-  WAITING:"Waiting to be called",CALLED:"Called: go to the consultation point now",IN_CONSULTATION:"In consultation",COMPLETED:"Consultation finished",REMOVED:"No longer in the queue. Ask at reception.",
+  AWAITING_IDENTITY:"Registered. Go to reception: staff confirm who you are, then you join the queue.",AWAITING_PAYMENT:"Please go to the cashier, then wait to be called.",REGISTERED:"Registered. You are in the queue process.",CANCELLED:"This ticket was cancelled. Ask at reception.",
+  WAITING:"Waiting to be called",CALLED:"Called: go now to the consultation point",calledTo:"Called: go now to {place}",block:"Block",door:"Door",IN_CONSULTATION:"Consultation started",COMPLETED:"Consultation finished",REMOVED:"No longer in the queue. Ask at reception.",
   refresh:"Refresh",print:"Print my ticket",again:"Register another person",
   notConfigured:"Self-registration is not available here yet. Go to reception or triage and say which point you scanned. You have not been registered.",
   closed:"This point is closed. Ask at reception. You have not been registered.",
   limited:"Too many registrations at this point right now. Wait one minute and try again. You have not been registered.",
   failed:"The registration was not confirmed. Try again: you will not get two numbers.",statusFailed:"The status could not be read. Your number above stays valid.",
-  goTo:"Please go to door {door} now.",calledAt:"Called at",
+  calledAt:"Called at",
   staff:"Staff member? Sign in instead."},
  fr:{loading:"Ouverture de l’enregistrement…",form:"S’enregistrer à ce point de consultation",name:"Vos nom et prénoms",phone:"Numéro de téléphone",phoneHint:"Facultatif. Chiffres uniquement, par exemple +237 6 99 00 00 00.",
   questions:"Questions de l’hôpital",yes:"Oui",no:"Non",choose:"Choisir…",submit:"Obtenir mon numéro",busy:"Enregistrement…",
   nameMissing:"Saisissez votre nom.",answerMissing:"Répondez à chaque question marquée d’un *.",phoneBad:"Saisissez le numéro avec des chiffres uniquement.",
   ticket:"Votre numéro de passage",point:"Point de consultation",status:"État",keep:"Gardez cet écran ouvert. Vous serez appelé par ce numéro.",
-  AWAITING_IDENTITY:"Enregistré. Allez au triage : le personnel confirme votre identité, puis vous rejoignez la file.",REGISTERED:"Enregistré. Vous êtes dans le circuit de la file.",CANCELLED:"Ce ticket a été annulé. Adressez-vous à l’accueil.",
-  WAITING:"En attente d’appel",CALLED:"Appelé : rendez-vous au point de consultation maintenant",IN_CONSULTATION:"En consultation",COMPLETED:"Consultation terminée",REMOVED:"Plus dans la file. Adressez-vous à l’accueil.",
+  AWAITING_IDENTITY:"Enregistré. Allez à l’accueil : on confirme votre identité, puis vous rejoignez la file.",AWAITING_PAYMENT:"Passez à la caisse, puis attendez d’être appelé.",REGISTERED:"Enregistré. Vous êtes dans le circuit de la file.",CANCELLED:"Ce ticket a été annulé. Adressez-vous à l’accueil.",
+  WAITING:"En attente d’appel",CALLED:"Appelé : allez maintenant au point de consultation",calledTo:"Appelé : allez maintenant à {place}",block:"Bloc",door:"Porte",IN_CONSULTATION:"Consultation commencée",COMPLETED:"Consultation terminée",REMOVED:"Plus dans la file. Adressez-vous à l’accueil.",
   refresh:"Actualiser",print:"Imprimer mon ticket",again:"Enregistrer une autre personne",
   notConfigured:"L’auto-enregistrement n’est pas encore disponible ici. Allez à l’accueil ou au triage et indiquez le point scanné. Vous n’êtes pas enregistré.",
   closed:"Ce point est fermé. Adressez-vous à l’accueil. Vous n’êtes pas enregistré.",
   limited:"Trop d’enregistrements à ce point en ce moment. Attendez une minute puis réessayez. Vous n’êtes pas enregistré.",
   failed:"L’enregistrement n’a pas été confirmé. Réessayez : vous n’aurez pas deux numéros.",statusFailed:"L’état n’a pas pu être lu. Votre numéro ci-dessus reste valable.",
-  goTo:"Veuillez vous rendre à la porte {door} maintenant.",calledAt:"Appelé à",
+  calledAt:"Appelé à",
   staff:"Membre du personnel ? Connectez-vous plutôt."}
 } as const;
 
@@ -64,7 +67,8 @@ function stored(token:string):{commandId:string;done:boolean}|null{
 function keep(token:string,commandId:string,done:boolean){try{window.localStorage.setItem(receiptKey(token),JSON.stringify({commandId,done,day:new Date().toDateString()}));}catch{/* private mode: the ticket stays on screen */}}
 function forget(token:string){try{window.localStorage.removeItem(receiptKey(token));}catch{/* nothing kept */}}
 
-export function SelfRegistration({lang,token,staffSignIn,onUnavailable}:{lang:Lang;token:string;staffSignIn:React.ReactNode;onUnavailable:(invalid:boolean)=>React.ReactNode}){
+/** patientView: drawn inside reception's Patient phone frame, with the drawing's bare form and ticket; the public page keeps its hints and links. */
+export function SelfRegistration({lang,token,staffSignIn,onUnavailable,patientView=false}:{lang:Lang;token:string;staffSignIn:React.ReactNode;patientView?:boolean;onUnavailable:(invalid:boolean)=>React.ReactNode}){
  const t=TEXT[lang];
  const [info,setInfo]=useState<PointInfo|"loading"|"invalid"|"off"|"failed">("loading");
  const [receipt,setReceipt]=useState<string|null>(null);
@@ -76,19 +80,19 @@ export function SelfRegistration({lang,token,staffSignIn,onUnavailable}:{lang:La
   setInfo(r.ok?r.data:r.status===404?"invalid":r.status===503&&r.error==="self_check_in_not_configured"?"off":"failed");
  },[token]);
  useEffect(()=>{void load();},[load]);
- if(receipt)return <TicketView lang={lang} receipt={receipt} onAgain={()=>{forget(token);setReceipt(null);void load();}}/>;
+ if(receipt)return <TicketView lang={lang} receipt={receipt} patientView={patientView} onAgain={()=>{forget(token);setReceipt(null);void load();}}/>;
  if(info==="loading")return <p role="status">{t.loading}</p>;
  if(info==="invalid"||info==="failed")return <>{onUnavailable(info==="invalid")}</>;
  if(info==="off")return <section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{t.form}</h2><p>{t.notConfigured}</p>{staffSignIn}</section>;
  if(!info.active)return <section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{lang==="fr"?info.nameFr:info.nameEn}</h2><p>{t.closed}</p></section>;
  return <>
-  <p><strong>{lang==="fr"?info.nameFr:info.nameEn}</strong>{info.department?" · "+info.department:""}</p>
-  <SelfForm lang={lang} token={token} point={info} onDone={id=>{keep(token,id,true);setReceipt(id);}}/>
-  <p>{t.staff} {staffSignIn}</p>
+  {!patientView&&<p><strong>{lang==="fr"?info.nameFr:info.nameEn}</strong>{info.department?" · "+info.department:""}</p>}
+  <SelfForm lang={lang} token={token} point={info} patientView={patientView} onDone={id=>{keep(token,id,true);setReceipt(id);}}/>
+  {!patientView&&<p>{t.staff} {staffSignIn}</p>}
  </>;
 }
 
-function SelfForm({lang,token,point,onDone}:{lang:Lang;token:string;point:PointInfo;onDone:(commandId:string)=>void}){
+function SelfForm({lang,token,point,patientView,onDone}:{lang:Lang;token:string;point:PointInfo;patientView:boolean;onDone:(commandId:string)=>void}){
  const t=TEXT[lang];
  const command=useRef<string|null>(null);
  const [name,setName]=useState(""),[phone,setPhone]=useState("");
@@ -111,16 +115,7 @@ function SelfForm({lang,token,point,onDone}:{lang:Lang;token:string;point:PointI
   if(r.ok){onDone(command.current);command.current=null;return;}
   setError(r.status===429?t.limited:r.error==="point_inactive"?t.closed:r.error==="self_check_in_not_configured"?t.notConfigured:r.error==="answer_required"?t.answerMissing:t.failed);
  }
- return <form className="form-stack" noValidate onSubmit={e=>void submit(e)}>
-  <RequiredNote lang={lang}/>
-  <FormSection legend={t.form}>
-   <Field label={t.name} lang={lang} required error={bad==="name"?t.nameMissing:null}>
-    <input id="self-name" autoComplete="name" maxLength={200} value={name} required onChange={e=>{setName(e.target.value);changed();}}/></Field>
-   <Field label={t.phone} lang={lang} optional hint={t.phoneHint} error={bad==="phone"?t.phoneBad:null}>
-    <input id="self-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>{setPhone(e.target.value);changed();}}/></Field>
-  </FormSection>
-  {point.questions.length>0&&<FormSection legend={t.questions}>
-   {point.questions.map(q=>{
+ const questions=point.questions.map(q=>{
     const label=lang==="fr"?q.promptFr:q.promptEn,v=values[q.questionId]??"",set=(x:string)=>{setValues(o=>({...o,[q.questionId]:x}));changed();};
     const err=bad===q.questionId?t.answerMissing:null;
     return <Field key={q.questionId} label={label} lang={lang} required={q.required} optional={!q.required} error={err}>
@@ -131,7 +126,19 @@ function SelfForm({lang,token,point,onDone}:{lang:Lang;token:string;point:PointI
         :q.choices.map((c,i)=><option key={i} value={String(i)}>{lang==="fr"?c.fr:c.en}</option>)}
       </select>}
     </Field>;
-   })}
+   });
+ return <form className="form-stack" noValidate onSubmit={e=>void submit(e)}>
+  {!patientView&&<RequiredNote lang={lang}/>}
+  <FormSection legend={t.form}>
+   <Field label={t.name} lang={lang} required error={bad==="name"?t.nameMissing:null}>
+    <input id="self-name" autoComplete="name" maxLength={200} value={name} required onChange={e=>{setName(e.target.value);changed();}}/></Field>
+   <Field label={t.phone} lang={lang} optional hint={patientView?undefined:t.phoneHint} error={bad==="phone"?t.phoneBad:null}>
+    <input id="self-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e=>{setPhone(e.target.value);changed();}}/></Field>
+   {/* The drawn phone asks the questions straight under the phone number, without a heading of their own. */}
+   {patientView&&questions}
+  </FormSection>
+  {!patientView&&questions.length>0&&<FormSection legend={t.questions}>
+   {questions}
   </FormSection>}
   <FormError message={error}/>
   {/* Test hook: the shared FormActions takes no data attribute, so the wrapper marks the submit ([data-self-check-in-submit] button). */}
@@ -139,7 +146,7 @@ function SelfForm({lang,token,point,onDone}:{lang:Lang;token:string;point:PointI
  </form>;
 }
 
-function TicketView({lang,receipt,onAgain}:{lang:Lang;receipt:string;onAgain:()=>void}){
+function TicketView({lang,receipt,patientView,onAgain}:{lang:Lang;receipt:string;patientView:boolean;onAgain:()=>void}){
  const t=TEXT[lang];
  const [ticket,setTicket]=useState<Ticket|null>(null),[failed,setFailed]=useState(false);
  const read=useCallback(async()=>{
@@ -148,25 +155,41 @@ function TicketView({lang,receipt,onAgain}:{lang:Lang;receipt:string;onAgain:()=
  },[receipt]);
  useEffect(()=>{void read();},[read]);
  useAutoRefresh(read,true,15000);
- const live=ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
+ const print=<button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-sm" aria-hidden="true"/>{t.print}</button>;
  // The door shows only while the ticket is called; a door label is plain text from the hospital's point set-up.
  const door=ticket?.queueState==="CALLED"&&typeof ticket.door==="string"&&ticket.door.trim()?ticket.door.trim():null;
+ // Where to go, as drawn: Block A · Ground floor · Door 3. A part the hospital has not set is left out; in French the floor follows in lower case.
+ const block=lang==="fr"?ticket?.blockFr:ticket?.blockEn,storey=lang==="fr"?ticket?.floorFr:ticket?.floorEn;
+ const place=door?[block&&t.block+" "+block,storey&&(lang==="fr"&&block?storey.charAt(0).toLowerCase()+storey.slice(1):storey),t.door+" "+door].filter(Boolean).join(" · "):"";
+ const live=door?t.calledTo.replace("{place}",()=>place):ticket?.paymentState==="AWAITING_PAYMENT"?t.AWAITING_PAYMENT:ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
  const calledTime=door&&ticket?.calledAt&&!Number.isNaN(Date.parse(ticket.calledAt))?showTime(ticket.calledAt):null;
+ // The drawn ticket: the number, the point, one status note, the keep-open line and two buttons. The status still refreshes every 15 seconds.
+ if(patientView)return <div className={styles.phoneTicket}>
+  {ticket&&<div role="status" aria-live="polite">
+   <p>{t.ticket}</p>
+   <p className={styles.phoneNumber} data-self-ticket-number aria-label={t.ticket+" "+ticketNo(ticket.queueNumber)}>{ticketNo(ticket.queueNumber)}</p>
+   <p>{lang==="fr"?ticket.pointNameFr:ticket.pointNameEn}</p>
+   <p className={styles.phoneNote} data-called={ticket.queueState==="CALLED"||undefined} data-called-door={door?"":undefined}><Info className="icon-md" aria-hidden="true"/><span>{live??t[ticket.state]}</span></p>
+   <p>{t.keep}</p>
+  </div>}
+  {failed&&<FormError message={t.statusFailed}/>}
+  <div className={styles.phoneButtons}>{print}
+   <button type="button" className={actions.secondary} onClick={onAgain}><UserPlus className="icon-sm" aria-hidden="true"/>{t.again}</button></div>
+ </div>;
  return <>
   {ticket&&<section className={styles.card} role="status" aria-live="polite">
    <h2>{ticket.queueState==="CALLED"?<Bell className="icon-md" aria-hidden="true"/>:<CircleCheck className="icon-md" aria-hidden="true"/>}{t.ticket}</h2>
-   <p className={styles.number} data-self-ticket-number aria-label={t.ticket+" "+ticket.queueNumber}>{ticket.queueNumber}</p>
+   <p className={styles.number} data-self-ticket-number aria-label={t.ticket+" "+ticketNo(ticket.queueNumber)}>{ticketNo(ticket.queueNumber)}</p>
    <dl>
     <dt>{t.point}</dt><dd>{lang==="fr"?ticket.pointNameFr:ticket.pointNameEn}</dd>
-    <dt>{t.status}</dt><dd>{live??t[ticket.state]}</dd>
+    <dt>{t.status}</dt><dd data-called-door={door?"":undefined}>{live??t[ticket.state]}</dd>
    </dl>
-   {door&&<p data-called-door><strong>{t.goTo.replace("{door}",door)}</strong></p>}
    {door&&calledTime&&<p>{t.calledAt} {calledTime}</p>}
    <p>{t.keep}</p>
   </section>}
   {failed&&<FormError message={t.statusFailed}/>}
   <button type="button" className={actions.secondary} onClick={()=>void read()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.refresh}</button>
-  <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-sm" aria-hidden="true"/>{t.print}</button>
+  {print}
   <button type="button" onClick={onAgain}><UserPlus className="icon-sm" aria-hidden="true"/>{t.again}</button>
  </>;
 }

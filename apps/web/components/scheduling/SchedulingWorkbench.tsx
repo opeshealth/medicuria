@@ -12,7 +12,7 @@ import {X,Search,ArrowLeft,ArrowRight,Ban,Bell,Boxes,CalendarCheck,CalendarClock
 import {appointmentSlipPrintPath} from "../../lib/print-bound/source-links";
 import {BLOCK_REASONS,CLOSURE_REASONS,reasonLabel} from "../../lib/scheduling/reason-codes";
 import {referralReasonLabel} from "../../lib/referrals/reason-codes";
-import {api,uuid,code,type Row} from "../../lib/scheduling/client";
+import {api,serviceName,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import rd from "./reception-drawn.module.css";
@@ -83,7 +83,8 @@ const dict={
   referralRef:"Referral",saveLinks:"Save links (set once)",encounter:"Encounter",referral:"Referral",linkedAt:"Linked at",
   roster:"Roster coverage is supplied by the workforce feed; this screen never creates shifts.",
   priority:"Priority (1 = served first, 9 = last)",prefFrom:"Preferred from (optional)",prefUntil:"Preferred until (optional)",
-  offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Return expired offer to queue",
+  offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Offer expired",
+  nameEn:"Name in English",nameFr:"Name in French",nameResource:"Name a resource",saveNames:"Save the names",badName:"At most 120 characters",
   expiresAt:"Offer expires",preferredWindow:"Preferred window",blockSlot:"Block slot",unblockSlot:"Reopen slot",
   blockReason:"Block reason",closureReason:"Cancellation or no-show reason (optional)",chooseReason:"Select a reason",noReason:"No reason given",blockedWith:"Blocked with reason",
   historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
@@ -135,7 +136,8 @@ const dict={
   referralRef:"Orientation",saveLinks:"Enregistrer les liens (une seule fois)",encounter:"Consultation",referral:"Orientation",linkedAt:"Lié le",
   roster:"La couverture de garde provient du flux des ressources humaines ; cet écran ne crée jamais de quarts.",
   priority:"Priorité (1 = servi en premier, 9 = en dernier)",prefFrom:"Souhaité à partir de (facultatif)",prefUntil:"Souhaité jusqu'à (facultatif)",
-  offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Remettre l'offre expirée dans la file",
+  offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Offre expirée",
+  nameEn:"Nom en anglais",nameFr:"Nom en français",nameResource:"Nommer une ressource",saveNames:"Enregistrer les noms",badName:"120 caractères au plus",
   expiresAt:"Expiration de l'offre",preferredWindow:"Plage souhaitée",blockSlot:"Bloquer le créneau",unblockSlot:"Rouvrir le créneau",
   blockReason:"Motif de blocage",closureReason:"Motif d’annulation ou d’absence (facultatif)",chooseReason:"Choisir un motif",noReason:"Aucun motif donné",blockedWith:"Bloqué pour le motif",
   historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
@@ -165,20 +167,24 @@ type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;reso
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
  qualification:string;encounterRef:string;referralRef:string;availFrom:string;availTo:string;timeZone:string;
  ruleStart:string;ruleDuration:string;ruleDays:string;ruleFrom:string;ruleUntil:string;
- priority:string;prefFrom:string;prefUntil:string;offerExpiry:string;blockReason:string;closureReason:string};
+ priority:string;prefFrom:string;prefUntil:string;offerExpiry:string;blockReason:string;closureReason:string;
+ nameEn:string;nameFr:string;renameEn:string;renameFr:string};
 const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
  resourceCode:"",resourceType:"ROOM",startsAt:"",endsAt:"",offeredSlotId:"",extraSlots:"",rosterRequired:"no",
  qualification:"",encounterRef:"",referralRef:"",availFrom:"",availTo:"",timeZone:"",
  ruleStart:"09:00",ruleDuration:"30",ruleDays:"1,2,3,4,5",ruleFrom:"",ruleUntil:"",
- priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:"",closureReason:""};
+ priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:"",closureReason:"",
+ nameEn:"",nameFr:"",renameEn:"",renameFr:""};
 type Page={items:Row[];nextCursor?:string};
 type Facility={configured:boolean;timeZone?:string;version?:number};
 type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
 type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
 type Reply={id?:string;status?:string;version?:number;linked?:boolean;slotsCreated?:number;slotsSkipped?:number};
-type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:string;closureReasonCode?:string;resourceId?:string;slotId?:string;version?:number};
-type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:string;endsAt:string;resourceCode:string;resourceType:string};
+type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:string;resourceNameEn?:string|null;resourceNameFr?:string|null;closureReasonCode?:string;resourceId?:string;slotId?:string;version?:number};
+type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:string;endsAt:string;resourceCode:string;resourceType:string;resourceNameEn?:string|null;resourceNameFr?:string|null};
+/** The booked resource of a day or detail read, by name in the page language, else its code. */
+const readName=(x:{resourceCode:string;resourceNameEn?:string|null;resourceNameFr?:string|null},lang:"en"|"fr")=>serviceName({resource_code:x.resourceCode,name_en:x.resourceNameEn,name_fr:x.resourceNameFr},lang);
 type Day={items:DayItem[];truncated?:boolean};
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
 /**
@@ -517,10 +523,19 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const addResource=()=>{
   if(!check([["resourceCode",code.test(form.resourceCode),t.badCode],
    ["resourceType",["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].includes(form.resourceType)],
+   ["nameEn",form.nameEn.trim().length<=120,t.badName],["nameFr",form.nameFr.trim().length<=120,t.badName],
    ["qualification",!form.qualification||code.test(form.qualification),t.badCode]]))return;
   void run("resources",{resourceCode:form.resourceCode,resourceType:form.resourceType,
+   ...(form.nameEn.trim()?{nameEn:form.nameEn.trim()}:{}),...(form.nameFr.trim()?{nameFr:form.nameFr.trim()}:{}),
    ...(form.rosterRequired==="yes"?{rosterRequired:true}:{}),
    ...(form.qualification?{requiredQualification:form.qualification}:{})});
+ };
+ // Naming a resource: the chosen resource fills the two fields with its present names; saving replaces both (a blank one shows the code again).
+ const named=resources.rows.find(r=>r.id===form.resourceId);
+ useEffect(()=>{setForm(f=>({...f,renameEn:named?.name_en??"",renameFr:named?.name_fr??""}));},[named?.id,named?.version,named?.name_en,named?.name_fr]);
+ const saveNames=()=>{
+  if(!check([["resourceId",!!named],["renameEn",form.renameEn.trim().length<=120,t.badName],["renameFr",form.renameFr.trim().length<=120,t.badName]])||!named)return;
+  void run("resources/"+named.id+"/names",{expectedVersion:named.version,nameEn:form.renameEn.trim(),nameFr:form.renameFr.trim()});
  };
  const publishSlot=()=>{
   if(!check([["resourceId",uuid.test(form.resourceId)],["startsAt",Number.isFinite(Date.parse(form.startsAt))],
@@ -659,7 +674,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <div className="list-rows-wrap"><table className="list-rows">
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th><span className="visually-hidden">{t.openDetail}</span></th></tr></thead>
      <tbody>{day.items.map(x=><tr key={x.appointmentId} data-handed={handedPatient&&x.patientRef?.toLowerCase()===handedPatient||undefined}><td data-time="" data-label={t.time}>{when(x.startsAt)}</td><td data-primary="" data-label={t.patient}>{names(x.patientRef)}</td>
-      <td data-label={t.serviceDetail}>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
+      <td data-label={t.serviceDetail}>{readName(x,lang)} · {kindName(x.resourceType,lang)}</td><td data-label={t.status}><Badge tone={statusTone(x.status)}>{stateLabel(x.status,lang)}</Badge></td>
       <td data-action=""><Link className="button-open" href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
    :(()=>{
     const daySlots=slotRows.filter(s=>s.starts_at&&dayIsoOf(s.starts_at)===dayDate);
@@ -668,16 +683,16 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     for(const a of day.items)hourSet.add(hourOf(a.startsAt));
     for(const s of daySlots)if(s.starts_at)hourSet.add(hourOf(s.starts_at));
     const hours=[...hourSet].sort((a,b)=>a-b);
-    const resMap=new Map<string,{code:string;kind:string;resourceId?:string}>();
-    for(const r of resources.rows)if(r.resource_code)resMap.set(r.resource_code,{code:r.resource_code,kind:r.resource_type??"",resourceId:r.id});
-    for(const a of day.items)if(!resMap.has(a.resourceCode))resMap.set(a.resourceCode,{code:a.resourceCode,kind:a.resourceType});
+    const resMap=new Map<string,{code:string;name:string;kind:string;resourceId?:string}>();
+    for(const r of resources.rows)if(r.resource_code)resMap.set(r.resource_code,{code:r.resource_code,name:serviceName(r,lang),kind:r.resource_type??"",resourceId:r.id});
+    for(const a of day.items)if(!resMap.has(a.resourceCode))resMap.set(a.resourceCode,{code:a.resourceCode,name:readName(a,lang),kind:a.resourceType});
     const gridResources=[...resMap.values()].filter(r=>
      day.items.some(a=>a.resourceCode===r.code)||daySlots.some(s=>s.resource_id===r.resourceId)
     );
     return <div className={styles.timeGridWrap}><table className={styles.timeGrid}>
      <thead><tr><th scope="col">{t.serviceDetail}</th>{hours.map(h=><th key={h} scope="col">{String(h).padStart(2,"0")}:00</th>)}</tr></thead>
      <tbody>{gridResources.map(res=><tr key={res.code}>
-      <th scope="row"><div>{res.code}</div><small className={styles.muted}>{kindName(res.kind,lang)}</small></th>
+      <th scope="row"><div>{res.name}</div><small className={styles.muted}>{kindName(res.kind,lang)}</small></th>
       {hours.map(h=>{
        const appts=day.items.filter(a=>a.resourceCode===res.code&&hourOf(a.startsAt)===h);
        const openOrBlocked=daySlots.filter(s=>s.resource_id===res.resourceId&&s.starts_at&&hourOf(s.starts_at)===h&&s.status!=="BOOKED");
@@ -715,7 +730,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       {table==="slots"&&<><td data-time="" data-label={t.start}>{row.starts_at?when(row.starts_at):"—"}</td><td data-time="" data-label={t.end}>{row.ends_at?when(row.ends_at):"—"}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
       {table==="appointments"&&<><td data-time="" data-label={t.time}>{slotTime(row.slot_id)}</td><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{slotResource(row.slot_id)}</td></>}
       {table==="waitlist"&&<><td data-primary="" data-label={t.patient}>{names(row.patient_ref)}</td><td data-label={t.serviceDetail}>{resourceName(resourceOf(row.resource_id),lang)}</td><td data-label={t.priority}>{row.priority??"—"}</td></>}
-      {table==="resources"&&<><td data-primary="" data-label={t.resourceCode}>{row.resource_code}</td><td data-label={t.kind}>{kindName(row.resource_type,lang)}</td><td data-label={t.rosterRequired}>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
+      {table==="resources"&&<><td data-primary="" data-label={t.resourceCode}>{row.resource_code}{serviceName(row,lang)!==row.resource_code&&<> · {serviceName(row,lang)}</>}</td><td data-label={t.kind}>{kindName(row.resource_type,lang)}</td><td data-label={t.rosterRequired}>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
       <td data-label={t.status}><Badge tone={statusTone(row.status)}>{stateLabel(row.status,lang)}</Badge></td>
       <td data-action=""><button type="button" className="button-open" aria-pressed={selected?.id===row.id}
        onClick={()=>openRow(row)}>
@@ -798,11 +813,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      cancel:{label:t.cancel,icon:<Ban aria-hidden="true"/>}};
     return <div className="form-stack">
     {selected.patient_ref&&<AppointmentPatientBanner patient={selected.patient_ref} lang={lang} fallbackName={names(selected.patient_ref)}
-     location={detail?detail.resourceCode+" · "+kindName(detail.resourceType,lang):undefined}/>}
+     location={detail?readName(detail,lang)+" · "+kindName(detail.resourceType,lang):undefined}/>}
     <section className={styles.section} aria-labelledby="ap-summary">
      <h3 id="ap-summary"><CalendarDays aria-hidden="true"/>{t.appointment}</h3>
      {detail?<dl className={styles.facts}>
-      <div><dt>{t.clinician}</dt><dd>{detail.resourceCode} · {kindName(detail.resourceType,lang)}</dd></div>
+      <div><dt>{t.clinician}</dt><dd>{readName(detail,lang)} · {kindName(detail.resourceType,lang)}</dd></div>
       <div><dt>{t.time}</dt><dd>{span(detail.startsAt,detail.endsAt)}</dd></div>
       <div><dt>{t.duration}</dt><dd>{durationText(minutes,lang)}</dd></div>
       <div><dt>{t.zoneLabel}</dt><dd>{zone||t.zoneNotSet}</dd></div>
@@ -922,7 +937,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       onClick={()=>action("offer",true)}><CalendarClock aria-hidden="true"/>{t.offer}</button>}
      {selected?.status==="OFFERED"&&<button type="button" disabled={locked}
       onClick={()=>action("accept")}><CircleCheck aria-hidden="true"/>{t.accept}</button>}
-     {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
+     {selected?.status==="OFFERED"&&
       <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("expire")}><TimerOff aria-hidden="true"/>{t.expire}</button>}
     </div>
    </>}
@@ -955,8 +970,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();addResource();}}>
      <h2>{t.addResource}</h2><RequiredNote lang={lang}/>
      <FormSection legend={t.addResource} columns={2} note={t.roster}>
-      <OfferedOperationsPicker kind="SERVICE" lang={lang} id="res-offered" onPick={(_x,_name,code)=>change("resourceCode")(code)}/>
+      <OfferedOperationsPicker kind="SERVICE" lang={lang} id="res-offered" onPick={(x,_name,code)=>{change("resourceCode")(code);change("nameEn")(x.labelEn);change("nameFr")(x.labelFr??"");}}/>
       <Field label={t.resourceCode} lang={lang} required error={errors.resourceCode}><input value={form.resourceCode} autoComplete="off" onChange={e=>change("resourceCode")(e.target.value.toUpperCase())}/></Field>
+      <Field label={t.nameEn} lang={lang} error={errors.nameEn}><input value={form.nameEn} maxLength={120} autoComplete="off" onChange={e=>change("nameEn")(e.target.value)}/></Field>
+      <Field label={t.nameFr} lang={lang} error={errors.nameFr}><input value={form.nameFr} maxLength={120} autoComplete="off" onChange={e=>change("nameFr")(e.target.value)}/></Field>
       <Field label={t.resourceType} lang={lang} required><select value={form.resourceType} onChange={e=>change("resourceType")(e.target.value)}>
        {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v} value={v}>{kindName(v,lang)}</option>)}</select></Field>
       <Field label={t.rosterRequired} lang={lang}><select value={form.rosterRequired} onChange={e=>change("rosterRequired")(e.target.value)}>
@@ -964,6 +981,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.qualification} lang={lang} error={errors.qualification}><input value={form.qualification} autoComplete="off" onChange={e=>change("qualification")(e.target.value.toUpperCase())}/></Field>
      </FormSection>
      <FormActions primary={t.addResource} icon={<PackagePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();saveNames();}} data-scheduling-resource-names>
+     <h2>{t.nameResource}</h2>
+     <FormSection legend={t.nameResource} columns={2}>
+      <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
+      <Field label={t.nameEn} lang={lang} error={errors.renameEn}><input value={form.renameEn} maxLength={120} autoComplete="off" onChange={e=>change("renameEn")(e.target.value)}/></Field>
+      <Field label={t.nameFr} lang={lang} error={errors.renameFr}><input value={form.renameFr} maxLength={120} autoComplete="off" onChange={e=>change("renameFr")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.saveNames} icon={<Boxes aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();publishSlot();}}>
      <h2>{t.publish}</h2>
      <FormSection legend={t.publish} columns={2}>

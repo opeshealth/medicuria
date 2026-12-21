@@ -235,6 +235,14 @@ test("P02 shows the professional, the department and the patient's language, nev
  assert.deepEqual(hidden.fields.education_3,{gap:"noPreparation"},"no patient read, no language");
 });
 
+test("P02 prints the hospital's own preparation sentence in the slip's language, and says it is missing when the setting is not read",async()=>{
+ const desk=ok({version:1,settings:[{key:"m01.reception.appointmentPreparationFr",value:"Venez à jeun."},{key:"m01.reception.appointmentPreparationEn",value:"Come fasting."}]});
+ const routes=slip({},{"/api/registry/proxy/reception-settings":desk});
+ assert.deepEqual((await show("P02",routes)).fields.education_1,{value:"Come fasting."});
+ assert.deepEqual((await show("P02",routes,"fr")).fields.education_1,{value:"Venez à jeun."});
+ for(const status of [403,503])assert.deepEqual((await show("P02",slip({},{"/api/registry/proxy/reception-settings":no(status)}))).fields.education_1,{gap:"noPreparation"});
+});
+
 test("the letterhead comes from the M29 hospital profile and is never invented",()=>{
  const profile={configured:true,values:{hospitalName:"Synthetic Hospital",address:"1 Example Road",phone:"+000 000",email:"desk@example.org",logoMediaType:"image/png",logoBase64:"iVBORw0KGgo="}};
  const en=letterhead(profile,{footerEn:"Footer EN",footerFr:"Pied FR",nameFr:"Hôpital synthétique"},"en");

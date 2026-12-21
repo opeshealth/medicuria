@@ -227,7 +227,8 @@ class SchedulingBookingFlowRegressionIntegrationTest{
   assertEquals(201,w.statusCode(),w.body());
   var offered=call("POST",B+"/waitlist/"+id(w)+"/offer",t("m02:offer"),"{\"expectedVersion\":1,\"slotId\":\""+s4+"\",\"expiresAt\":\""+Instant.now().plusSeconds(600)+"\"}");
   assertEquals(200,offered.statusCode(),offered.body());
-  assertEquals(409,call("POST",B+"/waitlist/"+id(w)+"/expire",t("m02:offer"),"{\"expectedVersion\":2}").statusCode(),"a live offer cannot be expired early");
+  assertEquals(403,call("POST",B+"/waitlist/"+id(w)+"/expire",t("m02:read"),"{\"expectedVersion\":2}").statusCode(),"ending an offer needs m02:offer");
+  assertEquals(409,call("POST",B+"/waitlist/"+id(w)+"/expire",t("m02:offer"),"{\"expectedVersion\":1}").statusCode(),"a stale version cannot end an offer");
   assertEquals(409,call("POST",B+"/slots/"+s4+"/block",t("m02:slot_block"),"{\"expectedVersion\":1,\"reasonCode\":\"MAINTENANCE\"}").statusCode(),"an offered slot cannot be blocked");
   assertEquals(200,call("POST",B+"/waitlist/"+id(w)+"/accept",t("m02:waitlist_accept"),"{\"expectedVersion\":2}").statusCode());
   assertEquals(1L,count("SELECT count(*) FROM medicuria_schedule.appointments a JOIN medicuria_schedule.waitlist w ON w.appointment_id=a.id WHERE w.status='BOOKED'"));

@@ -2,7 +2,9 @@
 /**
  * Reception desk settings (registers/facility-settings.d/reception.json: the m01.reception.* keys and, since V1151,
  * the unsaved-changes warning and the date/number display locales m01.facility.displayLocaleFr/En).
- * The generic register form cannot write them: the registry takes all six values together with the version the
+ * Since V1156 also what each reception page shows beyond the drawing, the task defaults, the records office role, the appointment
+ * preparation sentence, the day plan and where the server runs (SCREEN below holds their registered defaults).
+ * The generic register form cannot write them: the registry takes all the values together with the version the
  * administrator saw (POST /api/v1/clinical/patients/reception-settings), so this is one small form on the
  * Identity section. The server decides who may change them (patient:identity-settings); a refusal is shown in words.
  */
@@ -12,11 +14,25 @@ import type {FormEvent} from "react";
 import {uuidV4} from "../../lib/uuid";
 import {Field,FormActions,FormError,FormSection,Panel,StateMessage} from "../dashboards/kit";
 import {getJson,postJson} from "../dashboards/office/reception-kit";
+import {WardPicker} from "../shared-pickers/pickers";
 import type {Locale} from "./text";
 
 const URL_="/api/registry/proxy/reception-settings";
+/** V1156 settings and their registered defaults (ReceptionSettings.ScreenOption), used until an older registry returns them. */
+const SCREEN={noAnswerButton:"HIDDEN",panelVisitType:"HIDDEN",emergencyMark:"SHOWN",reviewQuestionRow:"HIDDEN",phonePointPicker:"HIDDEN",teamView:"DRAWN",
+ consentRemindersOnTasks:"HIDDEN",defaultTaskWard:"",defaultTaskKind:"",recordsOfficeRole:"RECORDS_OFFICE",
+ appointmentPreparationFr:"Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance.",
+ appointmentPreparationEn:"Come 15 minutes early with an identity document and your insurance card.",
+ dayPlan:"07:00|Open the desk and check-in points|Ouvrir le guichet et les points d’enregistrement\n07:05|Read the night handover|Lire la transmission de nuit\n08:00|Arrivals and registration|Arrivées et enregistrement\n12:30|Break|Pause\n14:45|Hand over to the afternoon shift|Transmettre à l’équipe de l’après-midi",
+ workdayGateScan:"OFF",installationType:"ON_PREMISES"};
+type ScreenKey=keyof typeof SCREEN;
+const SCREEN_KEYS=Object.keys(SCREEN) as ScreenKey[];
+/** The settings with two fixed values, in the order they are shown. */
+const CHOICES=[["noAnswerButton",["HIDDEN","SHOWN"]],["panelVisitType",["HIDDEN","SHOWN"]],["emergencyMark",["SHOWN","HIDDEN"]],["reviewQuestionRow",["HIDDEN","SHOWN"]],
+ ["phonePointPicker",["HIDDEN","SHOWN"]],["teamView",["DRAWN","EXTENDED"]],["consentRemindersOnTasks",["HIDDEN","SHOWN"]],["workdayGateScan",["OFF","ON"]],
+ ["installationType",["ON_PREMISES","HOSTED"]]] as const;
 type Values={pointBlocks:string;pointFloors:string;pointDepartments:string;defaultRegistrationLanguage:string;stockRequestsScreen:string;frenchWording:string;
- unsavedChangesWarning:string;displayLocaleFr:string;displayLocaleEn:string;reasonCode:string};
+ unsavedChangesWarning:string;displayLocaleFr:string;displayLocaleEn:string;reasonCode:string}&Record<ScreenKey,string>;
 /** Reason codes offered for a change (the server accepts any upper-case code; these are the plain ones). */
 const REASONS=["HOSPITAL_LAYOUT_CHANGE","CORRECTION","POLICY_CHANGE"] as const;
 const W={
@@ -28,7 +44,15 @@ const W={
   stale:"Someone else changed these settings. The latest values are shown; check them and save again.",failed:"The settings were not saved. Check the lists and try again.",
   loadFailed:"The reception settings could not be read.",loading:"Reading the reception settings",choose:"Choose",
   unsaved:"Warn before leaving a form with unsaved changes",on:"On",off:"Off",localeFr:"Date and number format, French screens",localeEn:"Date and number format, English screens",
-  localeHint:"Language and country code, for example fr-CM or en-CM"},
+  localeHint:"Language and country code, for example fr-CM or en-CM",
+  pages:"What the reception pages show",
+  screen:{noAnswerButton:"No answer button on a called person",panelVisitType:"Visit type line in the arrival panel",emergencyMark:"Red Emergency mark on arrivals and the queue",
+   reviewQuestionRow:"Pregnancy question row on Review of a check-in point",phonePointPicker:"Check-in point list above the patient phone",teamView:"Team and roster",
+   consentRemindersOnTasks:"Consent reminders on Tasks",workdayGateScan:"Gate QR scan on My workday",installationType:"Where the hospital’s server runs"},
+  option:{SHOWN:"Show",HIDDEN:"Hide",DRAWN:"Today’s team only",EXTENDED:"Also another date and vacant shifts",ON:"On",OFF:"Off",ON_PREMISES:"In the hospital: Online (Local)",HOSTED:"Outside the hospital: Online"},
+  taskWard:"Department of a task added at reception",taskKind:"Kind of a task added at reception",taskHint:"Code of an active nursing task kind. While the department or the kind is empty, the form asks for both.",
+  role:"Message role of the records office",roleHint:"Capital letters, for example RECORDS_OFFICE. Leave empty to remove it from Messages. The role needs an active message route.",
+  prepFr:"Before an appointment, French",prepEn:"Before an appointment, English",plan:"Steps of the day on My workday",planHint:"One per line: 07:00|English|French"},
  fr:{title:"Accueil",sub:"Listes des points d’enregistrement, première langue du formulaire d’inscription, menu Demandes de stock et français des écrans d’accueil.",
   blocks:"Bâtiments ou blocs",floors:"Étages",departments:"Services",listHint:"Un par ligne : code|anglais|français",lang:"Première langue du formulaire d’inscription",
   stock:"Demandes de stock dans le menu de l’accueil",stockOn:"Afficher la page des demandes de stock",stockOff:"Masquer l’élément du menu",wording:"Français utilisé",corrected:"Français corrigé",drawing:"Français du dessin de l’accueil",
@@ -37,7 +61,15 @@ const W={
   stale:"Quelqu’un d’autre a modifié ces réglages. Les dernières valeurs sont affichées ; vérifiez-les et enregistrez à nouveau.",failed:"Les réglages n’ont pas été enregistrés. Vérifiez les listes et réessayez.",
   loadFailed:"Les réglages de l’accueil n’ont pas pu être lus.",loading:"Lecture des réglages de l’accueil",choose:"Choisir",
   unsaved:"Avertir avant de quitter un formulaire non enregistré",on:"Activé",off:"Désactivé",localeFr:"Format des dates et des nombres, écrans en français",localeEn:"Format des dates et des nombres, écrans en anglais",
-  localeHint:"Code de langue et de pays, par exemple fr-CM ou en-CM"},
+  localeHint:"Code de langue et de pays, par exemple fr-CM ou en-CM",
+  pages:"Ce que montrent les pages de l’accueil",
+  screen:{noAnswerButton:"Bouton Pas de réponse pour une personne appelée",panelVisitType:"Ligne Type de visite dans le détail de l’arrivée",emergencyMark:"Marque rouge Urgence sur les arrivées et la file",
+   reviewQuestionRow:"Ligne de la question sur la grossesse à la vérification d’un point",phonePointPicker:"Liste des points au-dessus du téléphone du patient",teamView:"Équipe et planning",
+   consentRemindersOnTasks:"Rappels de consentement dans les tâches",workdayGateScan:"Scan du QR code du poste de garde dans Ma journée",installationType:"Emplacement du serveur de l’hôpital"},
+  option:{SHOWN:"Afficher",HIDDEN:"Masquer",DRAWN:"L’équipe du jour seulement",EXTENDED:"Aussi une autre date et les postes vacants",ON:"Activé",OFF:"Désactivé",ON_PREMISES:"Dans l’hôpital : en ligne (local)",HOSTED:"Hors de l’hôpital : en ligne"},
+  taskWard:"Service d’une tâche ajoutée à l’accueil",taskKind:"Type d’une tâche ajoutée à l’accueil",taskHint:"Code d’un type de tâche infirmière actif. Tant que le service ou le type est vide, le formulaire demande les deux.",
+  role:"Rôle de messagerie du bureau des dossiers",roleHint:"En majuscules, par exemple RECORDS_OFFICE. Laissez vide pour le retirer des messages. Le rôle a besoin d’un acheminement actif.",
+  prepFr:"Avant un rendez-vous, en français",prepEn:"Avant un rendez-vous, en anglais",plan:"Étapes du jour dans Ma journée",planHint:"Une par ligne : 07:00|anglais|français"},
 } as const;
 /** [{code,en,fr}] as served, back to the "code|en|fr" lines the registry stores. */
 const lines=(v:unknown)=>Array.isArray(v)?v.map(x=>typeof x==="string"?x:[(x as {code?:string}).code,(x as {en?:string}).en,(x as {fr?:string}).fr].join("|")).join("\n"):"";
@@ -55,7 +87,10 @@ export function ReceptionSettingsForm({locale}:{locale:Locale}){
   if(!r.ok||!Array.isArray(r.data.settings)){setProblem(true);return;}
   const val=(k:string)=>r.data.settings.find(s=>s.key==="m01.reception."+k)?.value;
   setProblem(false);setVersion(r.data.version);
-  setV({pointBlocks:lines(val("pointBlocks")),pointFloors:lines(val("pointFloors")),pointDepartments:lines(val("pointDepartments")),
+  // The day plan comes back as a list like the three point lists; the others are plain text.
+  const screen=Object.fromEntries(SCREEN_KEYS.map(k=>{const x=r.data.settings.find(s=>s.key==="m01.reception."+k||s.key==="m01.facility."+k)?.value??SCREEN[k];
+   return [k,Array.isArray(x)?lines(x):String(x)];})) as Record<ScreenKey,string>;
+  setV({...screen,pointBlocks:lines(val("pointBlocks")),pointFloors:lines(val("pointFloors")),pointDepartments:lines(val("pointDepartments")),
    defaultRegistrationLanguage:String(val("defaultRegistrationLanguage")??"fr"),stockRequestsScreen:String(val("stockRequestsScreen")??"STOCK_REQUESTS"),
    frenchWording:String(val("frenchWording")??"CORRECTED"),
    // V1151: shown with their registered defaults when an older registry does not return them yet.
@@ -91,6 +126,15 @@ export function ReceptionSettingsForm({locale}:{locale:Locale}){
     <Field lang={locale} label={t.unsaved} required><select value={v.unsavedChangesWarning} onChange={e=>set("unsavedChangesWarning",e.target.value)}><option value="OFF">{t.off}</option><option value="ON">{t.on}</option></select></Field>
     <Field lang={locale} label={t.localeFr} hint={t.localeHint} required><input type="text" maxLength={5} autoComplete="off" pattern="fr-[A-Z]{2}" value={v.displayLocaleFr} onChange={e=>set("displayLocaleFr",e.target.value.trim())}/></Field>
     <Field lang={locale} label={t.localeEn} hint={t.localeHint} required><input type="text" maxLength={5} autoComplete="off" pattern="en-[A-Z]{2}" value={v.displayLocaleEn} onChange={e=>set("displayLocaleEn",e.target.value.trim())}/></Field>
+   </FormSection>
+   <FormSection legend={t.pages} columns={2}>
+    {CHOICES.map(([k,options])=><Field key={k} lang={locale} label={t.screen[k]} required><select id={"reception-setting-"+k} value={v[k]} onChange={e=>set(k,e.target.value)}>{options.map(o=><option key={o} value={o}>{t.option[o]}</option>)}</select></Field>)}
+    <WardPicker id="reception-setting-defaultTaskWard" lang={locale} label={t.taskWard} value={v.defaultTaskWard} onChange={x=>set("defaultTaskWard",x)}/>
+    <Field lang={locale} label={t.taskKind} hint={t.taskHint}><input type="text" maxLength={64} autoComplete="off" value={v.defaultTaskKind} onChange={e=>set("defaultTaskKind",e.target.value.trim())}/></Field>
+    <Field lang={locale} label={t.role} hint={t.roleHint}><input type="text" maxLength={64} autoComplete="off" value={v.recordsOfficeRole} onChange={e=>set("recordsOfficeRole",e.target.value.trim())}/></Field>
+    <Field lang={locale} label={t.prepFr} required wide><input type="text" lang="fr" maxLength={300} autoComplete="off" value={v.appointmentPreparationFr} onChange={e=>set("appointmentPreparationFr",e.target.value)}/></Field>
+    <Field lang={locale} label={t.prepEn} required wide><input type="text" lang="en" maxLength={300} autoComplete="off" value={v.appointmentPreparationEn} onChange={e=>set("appointmentPreparationEn",e.target.value)}/></Field>
+    <Field lang={locale} label={t.plan} hint={t.planHint} required wide><textarea id="reception-setting-dayPlan" rows={6} maxLength={4000} value={v.dayPlan} onChange={e=>set("dayPlan",e.target.value)}/></Field>
     <Field lang={locale} label={t.reason} required><select value={v.reasonCode} onChange={e=>set("reasonCode",e.target.value)}><option value="">{t.choose}</option>{REASONS.map(x=><option key={x} value={x}>{t.reasons[x]}</option>)}</select></Field>
    </FormSection>
    <FormError message={msg&&!msg.ok?msg.text:null}/>

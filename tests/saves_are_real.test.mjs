@@ -82,6 +82,9 @@ test("the notification bell shows an acknowledgement only after the service conf
  assert.ok(markOne.indexOf("await ackRemote")>=0&&markOne.indexOf("await ackRemote")<markOne.indexOf("confirmAck("),"acknowledged state follows the awaited answer");
  assert.ok(/if \(ok\) confirmAck/.test(markOne),"only a 2xx confirms");
  assert.ok(/"Idempotency-Key": key/.test(src),"one key per acknowledgement intent");
+ const markAll=src.slice(src.indexOf("const markAll"),src.indexOf("const detailPageHref"));
+ assert.ok(/markNoticesRead/.test(markAll)&&!/ackRemote|confirmAck/.test(markAll),"Mark all read never acknowledges");
+ assert.ok(/reception \? !item\.read : !item\.acked/.test(src),"other roles keep Acknowledge on an alert that was only read");
  assert.ok(/ackFailed:/.test(src)&&/Non acquittée/.test(src),"EN/FR failure text");
 });
 

@@ -39,4 +39,15 @@
 .sheetFoot{border-top:1px solid var(--border);padding-top:var(--space-3);font-weight:var(--weight-title)}
 .sheetTeam{border-top:1px solid var(--border);padding-top:var(--space-2);text-align:left}
 .qrSmall{width:min(100%,120px);height:auto;image-rendering:pixelated;flex:none}
+/* The reception drawing's sheets (data-drawn): navy band, padded body, icons beside the place labels, grey foot. */
+.sheet[data-drawn]{padding:0;gap:0;overflow:hidden}
+.sheet[data-drawn] svg{width:1.1em;height:1.1em;vertical-align:-.15em}
+.sheet .sheetBand{background:var(--navy);color:var(--on-action);padding:var(--space-4);print-color-adjust:exact}
+.sheetBandHospital{color:var(--sidebar-muted);font-size:var(--type-helper)}
+.sheetBandName{font-size:var(--type-page-title);font-weight:700;line-height:1.25}
+.sheet[data-small] .sheetBandName{font-size:var(--type-section-title)}
+.sheetBody{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
+.sheet[data-drawn] .sheetValue[data-floor]{font-size:var(--type-section-title);line-height:1.2}
+.sheetValue small{display:block;font-size:var(--type-helper);font-weight:400}
+.sheet[data-drawn] .sheetFoot{background:var(--surface-subtle);padding:var(--space-3);font-weight:400;font-size:var(--type-helper)}
 @media(max-width:600px){.sheetFigure{flex-basis:100%}.sheetFigure>button{width:100%}}

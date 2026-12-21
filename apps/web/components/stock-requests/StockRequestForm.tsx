@@ -13,9 +13,13 @@ import {facilityToday} from "../../lib/facility-profile";
 import {createRequest,failure,getCatalogue,getRequest,getRequestUnits,getUnitHelpers,saveDraft,submitRequest,PRIORITIES,
  type CatalogueEntry,type UnitHelpers,type Failure,type Priority,type RequestUnit,type StockRequest} from "../../lib/stock-requests/api";
 import {PRIORITY} from "../../lib/stock-requests/labels";
-import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useStockText,type Loaded} from "./shared";
+import {ActionProblem,LoadProblem,PageHead,css,cx,useCommand,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {DEPT_BASE} from "./StockRequestList";
+import {getJson,useUnsavedWarning} from "../dashboards/office/reception-kit";
+
+/** The front desk's leave-with-unsaved-changes question (m01.reception.unsavedChangesWarning, default OFF); rendered for its unit only. */
+function LeaveWarning({dirty,lang}:{dirty:boolean;lang:"en"|"fr"}){useUnsavedWarning(dirty,lang);return null;}
 
 type Line={stockItemId:string;sku:string;title:string;unit:string|null;quantity:number};
 const addDay=(d:string,n:number)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
@@ -70,6 +74,22 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
   const out=[...ls];for(const it of items){if(it.quantity<=0)continue;const at=out.findIndex(l=>l.stockItemId===it.stockItemId);
    if(at>=0)out[at]={...out[at],quantity:out[at].quantity+it.quantity};else out.push({stockItemId:it.stockItemId,sku:it.sku,title:it.title,unit:it.unit,quantity:it.quantity});}
   return out;});
+ // The reception drawing has no kit or cupboard tools: for the front desk's unit they appear only when the hospital has set up par levels or
+ // kits for that unit (its own M22 configuration). Every other department keeps them as they are.
+ const receptionUnit=useReceptionUnit();
+ const frontDesk=!!receptionUnit&&unitCode===receptionUnit;
+ const showHelpers=!frontDesk||!!helpers&&(helpers.cupboard.length>0||helpers.kits.length>0);
+ // Edited: a new request with an item or a reason, or a draft that differs from the one saved.
+ const saved=requestNo&&source.state==="ok"?source.value:null;
+ const items=(ls:{stockItemId:string;quantity:number}[])=>ls.map(l=>l.stockItemId+":"+l.quantity).join();
+ const dirty=saved?items(lines)!==items(saved.lines.map(l=>({stockItemId:l.stockItemId,quantity:l.quantityRequested})))||neededBy!==saved.neededBy||priority!==saved.priority||reason!==saved.reason
+  :lines.length>0||!!reason.trim();
+ // The drawn line under the title names the person asking: the signed-in person's own staff record; left out when there is none.
+ const [person,setPerson]=useState("");
+ useEffect(()=>{let live=true;
+  void getJson<{linked?:boolean;employment?:{givenName?:string|null;familyName?:string|null}}>("/api/hr/proxy/me/profile").then(r=>{
+   if(live&&r.ok&&r.data?.linked)setPerson([r.data.employment?.givenName,r.data.employment?.familyName].filter(Boolean).join(" "));});
+  return()=>{live=false;};},[]);
  const cupboardOf=(id:string)=>helpers?.cupboard.find(c=>c.stockItemId===id);
  const storeHas=(id:string)=>entries.find(e=>e.stockItemId===id)?.available??helpers?.cupboard.find(c=>c.stockItemId===id)?.available
   ??helpers?.kits.flatMap(k=>k.lines).find(l=>l.stockItemId===id)?.available;
@@ -85,6 +105,11 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
   setLocal(null);setProblem(null);
   if(!unitCode){setLocal(t.needUnit);return;}
   if(!lines.length){setLocal(t.needLine);return;}
+  // One message per problem, in the drawn order; the server still checks each of these itself. It also needs the reason on a draft.
+  const bad=lines.find(l=>!(Number.isInteger(l.quantity)&&l.quantity>0));
+  if(bad){setLocal(t.needQty(bad.title));return;}
+  if(!neededBy||neededBy<today){setLocal(t.needDate);return;}
+  if(!reason.trim()){setLocal(t.needReason);return;}
   const body={neededBy,priority,reason:reason.trim(),lines:lines.map(l=>({stockItemId:l.stockItemId,quantity:l.quantity}))};
   let out:StockRequest|null;
   if(requestNo&&source.state==="ok"&&source.value){
@@ -96,7 +121,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
  }
 
  const head=<PageHead icon={ClipboardList} title={requestNo?t.editTitle(requestNo):t.newTitle}
-  sub={units.state==="ok"&&unitCode?(units.value.find(u=>u.unitCode===unitCode)?.[lang]??unitCode):undefined}>
+  sub={[units.state==="ok"&&unitCode?(units.value.find(u=>u.unitCode===unitCode)?.[lang]??unitCode):"",person].filter(Boolean).join(" · ")||undefined}>
   <Link className={cx("button-secondary",css.btn)} href={requestNo?DEPT_BASE+"/"+requestNo:DEPT_BASE}><ArrowLeft aria-hidden="true"/>{t.backToRequests}</Link>
  </PageHead>;
 
@@ -108,6 +133,7 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
 
  return <StockShell>
   {head}
+  {frontDesk&&<LeaveWarning dirty={dirty&&!busy} lang={lang}/>}
   {from&&!requestNo&&<p className={css.note}>{t.reorderOf(from)}</p>}
   {local&&<p className={css.note} role="alert">{local}</p>}
   <ActionProblem f={problem as Failure|null} lang={lang} t={t} onReload={()=>router.refresh()}/>
@@ -125,17 +151,17 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
       visible.length===0?<div className={css.empty}>{t.noItem}</div>:visible.map(e=><div key={e.stockItemId} className={css.item}>
        <span className={css.itemMain}><b>{e.title}</b><span className={css.cellSub}>{e.sku}{e.unit?" · "+e.unit:""} · {t.inStock(e.available)}</span></span>
        {chosen.has(e.stockItemId)?<span className={cx(css.pill,css.toneGood)}>{t.added}</span>:
-        <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>add(e)} aria-label={t.add+" "+e.title}><Plus aria-hidden="true"/>{t.add}</button>}
+        <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>add(e)} aria-label={t.add+" "+e.title} data-stock-item><Plus aria-hidden="true"/>{t.add}</button>}
       </div>)}
     </div>
    </section>
    <section className={css.card} aria-labelledby="sr-lines">
     <h2 id="sr-lines">{t.requestCount(lines.length)}</h2>
     {units.value.length>1&&!requestNo&&<label className={css.field}>{t.unit}
-     <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required>
+     <select className={cx(css.input,css.select)} value={unitCode} onChange={e=>setUnitCode(e.target.value)} required data-stock-unit>
       <option value="">—</option>{units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
      </select></label>}
-    {helpers&&<div className={css.bar}>
+    {helpers&&showHelpers&&<div className={css.bar}>
      <button type="button" className={cx("button-secondary",css.btn)} onClick={addBelowPar}><Layers aria-hidden="true"/>{lang==="fr"?"Ajouter ce qui est sous le niveau":"Add items below par"}</button>
      {helpers.kits.length>0&&<>
       <label className={css.field}>Kit<select className={cx(css.input,css.select)} value={kitId} onChange={e=>setKitId(e.target.value)}>
@@ -144,19 +170,19 @@ export function StockRequestForm({requestNo,from}:{requestNo?:string;from?:strin
       <button type="button" className={cx("button-secondary",css.btn)} onClick={addKit}><BriefcaseMedical aria-hidden="true"/>{lang==="fr"?"Ajouter un kit":"Add a kit"}</button></>}
     </div>}
     {lines.length?lines.map((l,i)=><div key={l.stockItemId} className={css.item}>
-     <span className={css.itemMain}><b>{l.title}</b><span className={css.cellSub}>{l.sku}{l.unit?" · "+l.unit:""}
+     <span className={css.itemMain}><b>{l.title}</b><span className={css.cellSub}>{showHelpers?<>{l.sku}{l.unit?" · "+l.unit:""}
       {" · "}{(lang==="fr"?"Dans votre armoire : ":"In your cupboard: ")+(cupboardOf(l.stockItemId)?.cupboardQuantity??(lang==="fr"?"non compté":"not counted"))}
-      {storeHas(l.stockItemId)!==undefined&&<>{" · "}{(lang==="fr"?"Le magasin a : ":"Store has: ")+storeHas(l.stockItemId)}</>}</span></span>
-     <input className={cx(css.input,css.qty)} type="number" min={1} step={1} inputMode="numeric" value={l.quantity||""} onChange={e=>setQty(i,e.target.value)} aria-label={t.quantityOf(l.title)}/>
+      {storeHas(l.stockItemId)!==undefined&&<>{" · "}{(lang==="fr"?"Le magasin a : ":"Store has: ")+storeHas(l.stockItemId)}</>}</>:l.unit??"—"}</span></span>
+     <input className={cx(css.input,css.qty)} data-stock-qty type="number" min={1} step={1} inputMode="numeric" value={l.quantity||""} onChange={e=>setQty(i,e.target.value)} aria-label={t.quantityOf(l.title)}/>
      <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>setLines(ls=>ls.filter((_,n)=>n!==i))} aria-label={t.remove(l.title)}><X aria-hidden="true"/></button>
     </div>):<div className={css.empty}>{t.addFromList}</div>}
     <label className={css.field}>{t.neededBy}<input className={css.input} type="date" min={today} value={neededBy} onChange={e=>setNeededBy(e.target.value)} required/></label>
     <label className={css.field}>{t.priority}<select className={cx(css.input,css.select)} value={priority} onChange={e=>setPriority(e.target.value as Priority)}>
      {PRIORITIES.map(p=><option key={p} value={p}>{PRIORITY[lang][p]}</option>)}</select></label>
-    <label className={css.field}>{t.reason}<textarea className={cx(css.input,css.textarea)} rows={3} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} required/></label>
+    <label className={css.field}>{t.reason}<textarea className={cx(css.input,css.textarea)} rows={3} value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} required data-stock-reason/></label>
     <div className={css.bar}>
-     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("create:true")||busy?.startsWith("submit:"))||undefined} onClick={()=>void save(true)}><Send aria-hidden="true"/>{t.submitToOffice}</button>
-     <button type="button" className={cx("button-secondary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("draft:")||busy?.startsWith("create:false"))||undefined} onClick={()=>void save(false)}><Save aria-hidden="true"/>{t.saveDraft}</button>
+     <button type="button" className={cx("button-primary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("create:true")||busy?.startsWith("submit:"))||undefined} onClick={()=>void save(true)} data-stock-submit data-reception-run><Send aria-hidden="true"/>{t.submitToOffice}</button>
+     <button type="button" className={cx("button-secondary",css.btn)} disabled={!!busy} aria-busy={(busy?.startsWith("draft:")||busy?.startsWith("create:false"))||undefined} onClick={()=>void save(false)} data-stock-draft><Save aria-hidden="true"/>{t.saveDraft}</button>
     </div>
    </section>
   </div>}

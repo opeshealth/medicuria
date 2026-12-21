@@ -66,7 +66,8 @@ test("M02 workbench is wired to the new endpoints, paging and bilingual labels w
 });
 
 test("M02 round-2 BFF: expire, slot block/unblock and history are allow-listed, nothing wider",()=>{
- for(const r of ["waitlist/"+id+"/expire","slots/"+id+"/block","slots/"+id+"/unblock"])
+ assert.ok(!policy.allowed("GET","resources/"+id+"/names"));assert.ok(!policy.allowed("POST","slots/"+id+"/names"));
+ for(const r of ["waitlist/"+id+"/expire","slots/"+id+"/block","slots/"+id+"/unblock","resources/"+id+"/names"])
   assert.ok(policy.allowed("POST",r),"POST "+r);
  assert.ok(policy.allowed("GET","appointments/"+id+"/history"));
  for(const r of ["waitlist/"+id+"/delete","slots/"+id+"/purge","slots/"+id+"/block/x","appointments/"+id+"/history"])

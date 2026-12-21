@@ -202,6 +202,11 @@
     "V1152__m03_emergency_visit_payment_deferral.sql": "3b42eb53c9039cb980df6ee910356e58593c5a9db0757bfd1f822128cd9824ea",
     "V1153__m10_nursing_task_reopen_setting.sql": "2894cc8285bc7b91577015e6b32fe82b9cd937ea9502daddfb92c767ca8c0451",
     "V1154__m03_queue_display_earlier_setting.sql": "a13e3d85b5dea8d44a57e7b52b7ad92547725e5ef59e414555cf0d6a232c6c60",
-    "V1155__m39_fence_round4_tables.sql": "e16ebb42a205fa58955aac241466a7700dce2302f81bc01346a72b189d8c6dbe"
+    "V1155__m39_fence_round4_tables.sql": "e16ebb42a205fa58955aac241466a7700dce2302f81bc01346a72b189d8c6dbe",
+    "V1156__m01_reception_drawn_screen_settings_and_day_steps.sql": "02ed2ec8ff85f2a04399c1aafa8fd6e0b4bcdc1f6615bb15758170a1e4f1a2b1",
+    "V1157__m03_appointment_arrivals_and_arrival_settings.sql": "1a6a41d27af2e9a35f9b222f680545ac5372bd0866bbfa7252649f6b2273ed74",
+    "V1158__reception_incident_numbers_and_record_search_indexes.sql": "72aad35a8e1f89867b7e0cc536b7fdd94ffc28ee0750aab772eb89c89baa8b42",
+    "V1159__m10_reception_desk_tasks.sql": "77f87b29b7b53ed859a96a8dc1498ed9deb312d59463038992964e85b0d28193",
+    "V1160__m03_arrival_booking_reason.sql": "e32c38609655ea4d324b3e5ccf4a201b26f8397cc68f45c3a0ff71cf47a8474a"
   }
 }

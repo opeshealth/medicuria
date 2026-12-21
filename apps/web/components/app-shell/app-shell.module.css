@@ -520,5 +520,41 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
  .menuOnlySmall>[data-menu-lang]{display:inline-flex}
  .avatar,.shell[data-drawn-set="b"] .avatar,.shell[data-drawn-bar] .avatar{width:40px;height:40px}
 }
+/* Reception (4-reception.html): the drawn logo, 204px wide and 18px in, the divider at 234px; the search is typed in the bar itself. */
+.drawnLogo{display:block;width:204px;height:auto}
+.phoneTools{display:none}
+.shell[data-drawn-role="reception"] .top{padding-left:18px}
+.shell[data-drawn-role="reception"] .brand+.barRule{margin-left:12px}
+.shell[data-drawn-role="reception"] .search{cursor:text}
+.searchType{flex:1;min-width:0;width:auto;height:100%;min-height:0;padding:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:14.5px}
+.searchType::placeholder{color:var(--kbd-text);opacity:1}
+.searchType:focus{outline:none}
+.search:has(.searchType:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+/* Its phone bar (#mbar): one 52px navy row at the top with Menu, the white logo and the bell. The rest of the top bar is in the opened menu (.phoneTools).
+   Offline still shows its words on the bar. */
+@media(max-width:900px){
+ .shell[data-drawn-role="reception"] .top{flex-wrap:nowrap;min-height:52px;height:52px;gap:12px;padding:0 12px;background:var(--sidebar-bg);color:var(--sidebar-fg);border-bottom:0}
+ .shell[data-drawn-role="reception"] .top>:is(.barRule,.place,.search,.topActions,.online[data-online="true"]){display:none}
+ .shell[data-drawn-role="reception"] .tools>:is(.langMenu,.barIcon,.barRule,.profile){display:none}
+ .shell[data-drawn-role="reception"] .menu{display:inline-flex;align-items:center;justify-content:center;width:48px;min-width:48px;min-height:48px;padding:0;gap:0;font-size:0;background:transparent}
+ .shell[data-drawn-role="reception"] .menu svg{width:26px;height:26px}
+ .shell[data-drawn-role="reception"] .brand{flex:1;min-width:0;margin:0}
+ .drawnLogo{width:150px;max-width:100%;filter:brightness(0) invert(1)}
+ .shell[data-drawn-role="reception"] .tools{margin:0;padding:0}
+ .shell[data-drawn-role="reception"] .top .bellWrap .iconButton{color:var(--sidebar-fg);min-width:48px;min-height:48px;justify-content:center}
+ .shell[data-drawn-role="reception"] .bellBadge{top:4px;right:2px;border-color:var(--sidebar-bg)}
+ .shell[data-drawn-role="reception"] .online[data-online="false"]{flex:none;width:auto;margin:0;padding:0 var(--space-2);order:0;flex-basis:auto;font-size:var(--type-small)}
+ .shell[data-drawn-role="reception"] .sidebar{width:min(250px,calc(100vw - var(--space-6)))}
+ .phoneTools{display:flex;flex-direction:column;gap:2px;margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--nav-section-rule);color:var(--side-fg)}
+ .phoneTools>:is(p,button){display:flex;align-items:center;gap:13px;min-height:var(--space-8);margin:0;padding:0 var(--space-2) 0 14px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:15.5px;text-align:start}
+ .phoneTools>button{cursor:pointer}
+ .phoneTools>button:hover{background:var(--nav-selected-bg)}
+ .phoneWho small{display:block;font-size:var(--type-helper)}
+ .phoneLang{display:flex;gap:var(--space-2);padding:var(--space-1) var(--space-2) var(--space-1) 14px}
+ .phoneLang button{flex:1;min-height:var(--space-8);border:1px solid var(--nav-section-rule);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+ .phoneLang button[aria-pressed="true"]{background:var(--side-fg);color:var(--side-bg);font-weight:700}
+}
+/* The bell's small line (reception): when, what kind and how urgent. */
+.bellHead small,.bellCopy small{display:block;font-size:var(--type-helper);font-weight:400;color:var(--muted)}
 /* The initials avatar of the drawings: the person's initials on the navy disc (decorative; the name is in the account button). */
 .avatar[data-initials]{background:var(--navy);color:var(--surface);font-size:14px;font-weight:700;letter-spacing:.3px;font-variant-numeric:tabular-nums}

@@ -160,7 +160,9 @@ public final class IncidentJdbc {
   // V1120 follow-up, derived: latest revision, whether closed, the person following it up
   +"COALESCE((SELECT max(e.revision) FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id),1),"
   +"EXISTS(SELECT 1 FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='CLOSE'),"
-  +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1)";
+  +"(SELECT e.assignee_id FROM incident_follow_up_events e WHERE e.tenant_id=incident_reports.tenant_id AND e.facility_id=incident_reports.facility_id AND e.incident_id=incident_reports.incident_id AND e.kind='ASSIGN' ORDER BY e.revision DESC LIMIT 1),"
+  // V1158: the hospital's own report number, assigned by the database when the report is written
+  +"report_number";
  private static Map<String,Object> row(ResultSet r,TrustedAccessContext a) throws SQLException {
   boolean hidden=r.getBoolean(14);
   java.util.UUID reporter=r.getObject(13,java.util.UUID.class);
@@ -174,6 +176,7 @@ public final class IncidentJdbc {
   m.put("immediateAlert",r.getBoolean(18));m.put("settingsVersion",r.getLong(19));m.put("whyItHappened",r.getString(20));
   for(int k=0;k<Details.KEYS.length;k++)m.put(Details.KEYS[k],r.getString(21+k));
   int f=21+Details.KEYS.length;String assignee=r.getString(f+2);
+  long number=r.getLong(f+3);m.put("number",r.wasNull()?null:number); // shown as IN-<number>
   m.put("version",r.getLong(f));m.put("assigneeId",assignee);
   if(r.getBoolean(f+1))m.put("status","CLOSED");else if(assignee!=null)m.put("status","ASSIGNED");
   return m;

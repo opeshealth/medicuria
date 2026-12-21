@@ -16,6 +16,7 @@ const DROP = [
   ".signs,.lh-signs,.cx-signs", // signature blocks
   "footer,.foot,.lh-foot,.cx-foot", // footer (confidentiality, verification code, copy and page numbers stay on paper)
   ".cx-brand,.ph-lh,.lh-band,.band", // brand strip and bottom band
+  ".mc-lh-top,.mc-lh-wm,.mc-lh-signs,.mc-lh-bottom", // the same parts of the universal letterhead (components/print/letterhead-model.ts)
   "svg,img,canvas,script,style,link,meta,iframe,object,embed,form,video,audio,source",
 ].join(",");
 

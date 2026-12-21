@@ -47,6 +47,26 @@ final class NursingTaskDirectionUnitTest {
   refused("unavailable",()->tasks().create(head,UUID.randomUUID(),wardTask(null),NOW));
  }
 
+ /** V1159: the reception desk permission opens no patient task and none of the ward, stay, verification or single-task reads. */
+ @Test void theDeskPermissionReachesNoNursingCare(){
+  var desk=who("nursing_task:desk_perform");
+  refused("permission_denied",()->tasks().create(desk,UUID.randomUUID(),patientTask(null),NOW));
+  refused("permission_denied",()->tasks().create(desk,UUID.randomUUID(),wardTask(UUID.randomUUID()),NOW));
+  refused("permission_denied",()->tasks().assign(desk,UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),1,NOW));
+  refused("permission_denied",()->tasks().notDone(desk,UUID.randomUUID(),UUID.randomUUID(),1,"PATIENT_DECLINED",null,NOW));
+  refused("permission_denied",()->tasks().worklist(desk,"open",UUID.randomUUID(),null,null,null,50));
+  refused("permission_denied",()->tasks().worklist(desk,"all",null,UUID.randomUUID(),null,null,50));
+  refused("permission_denied",()->tasks().worklist(desk,"verify",null,null,null,null,50));
+  refused("permission_denied",()->tasks().worklist(desk,"open",null,null,UUID.randomUUID(),null,50));
+  refused("permission_denied",()->tasks().get(desk,UUID.randomUUID()));
+  refused("permission_denied",()->tasks().deskTasks(who("nursing_task:perform"),null,50));
+  // its own lists pass the permission and reach the (absent) database
+  refused("unavailable",()->tasks().worklist(desk,"open",null,null,desk.actorId(),null,50));
+  refused("unavailable",()->tasks().createdByMe(desk,null,50));
+  refused("unavailable",()->tasks().deskTasks(desk,null,50));
+  assertEquals(403,NursingHttpHandler.statusFor("not_desk_task"));
+ }
+
  @Test void newRefusalsMapToStableStatuses(){
   assertEquals(409,NursingHttpHandler.statusFor("already_accepted"));
   for(String c:List.of("invalid_ward","invalid_instructions","invalid_dose_reference"))assertEquals(422,NursingHttpHandler.statusFor(c),c);

@@ -273,8 +273,10 @@ final class PatientReversalAndProofPgIntegrationTest {
   assertEquals(0L,first.get("version"));
   var settings=(List<Map<String,Object>>)first.get("settings");
   assertEquals(List.of(ReceptionSettings.BLOCKS,ReceptionSettings.FLOORS,ReceptionSettings.DEPARTMENTS,ReceptionSettings.LANGUAGE,ReceptionSettings.STOCK_SCREEN,ReceptionSettings.FRENCH_WORDING,
-   ReceptionSettings.UNSAVED_WARNING,ReceptionSettings.LOCALE_FR,ReceptionSettings.LOCALE_EN),settings.stream().map(e->e.get("key")).toList());
-  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
+   ReceptionSettings.UNSAVED_WARNING,ReceptionSettings.LOCALE_FR,ReceptionSettings.LOCALE_EN),settings.stream().map(e->e.get("key")).toList().subList(0,9));
+  // V1156: the drawn-screen choices follow, in the order of ScreenOption.
+  assertEquals(Arrays.stream(ReceptionSettings.ScreenOption.values()).map(ReceptionSettings.ScreenOption::key).toList(),settings.stream().map(e->(String)e.get("key")).toList().subList(9,settings.size()));
+  assertEquals(Map.of("code","A","en","A","fr","A"),((List<Map<String,Object>>)settings.get(0).get("value")).get(0));
   assertEquals("fr",settings.get(3).get("value"));
   // V1150 defaults: the real stock request page is shown and the corrected French is used.
   assertEquals("STOCK_REQUESTS",settings.get(4).get("value"));assertEquals("CORRECTED",settings.get(5).get("value"));
@@ -343,6 +345,54 @@ final class PatientReversalAndProofPgIntegrationTest {
   try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"UPDATE patient_reception_settings SET unsaved_changes_warning='MAYBE' WHERE facility_id=?",fac)).getSQLState());}
  }
 
+ /** V1156: the drawn-screen choices follow the drawing by default (the Emergency mark stays shown), are validated, kept when left out and checked by PostgreSQL. */
+ @SuppressWarnings("unchecked")
+ @Test void theDrawnScreenChoicesDefaultToTheDrawingAndAreValidated()throws Exception{
+  start();Instant now=Instant.now();var admin=who(fac,Set.of(ReceptionSettings.CHANGE));
+  java.util.function.Supplier<Map<String,Object>> values=()->{Map<String,Object> m=new HashMap<>();
+   for(var e:(List<Map<String,Object>>)ReceptionSettings.read(scoped(clerk),clerk).get("settings"))m.put((String)e.get("key"),e.get("value"));return m;};
+  var d=values.get();
+  assertEquals("SHOWN",d.get("m01.reception.emergencyMark"));assertEquals("ON_PREMISES",d.get("m01.facility.installationType"));
+  for(String k:List.of("noAnswerButton","panelVisitType","reviewQuestionRow","phonePointPicker","consentRemindersOnTasks"))assertEquals("HIDDEN",d.get("m01.reception."+k),k);
+  assertEquals("DRAWN",d.get("m01.reception.teamView"));assertEquals("OFF",d.get("m01.reception.workdayGateScan"));assertEquals("",d.get("m01.reception.defaultTaskWard"));
+  assertEquals(5,((List<?>)d.get("m01.reception.dayPlan")).size());
+  String b="N|North|Nord",f="G|Ground|RDC",p="OPD|Out|Ext";
+  java.util.function.BiFunction<Long,Map<String,String>,ReceptionSettings> with=(v,m)->new ReceptionSettings(v,b,f,p,"fr","STOCK_REQUESTS","CORRECTED","OFF","fr-CM","en-CM",m);
+  for(var bad:List.of(Map.of("noAnswerButton","MAYBE"),Map.of("emergencyMark",""),Map.of("defaultTaskWard","ward 3"),Map.of("recordsOfficeRole","records office"),Map.of("appointmentPreparationFr",""),
+    Map.of("dayPlan","25:00|Open|Ouvrir"),Map.of("dayPlan","Morning|Open|Ouvrir")))
+   assertEquals("invalid_settings",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),with.apply(0L,bad),"HOSPITAL_POLICY",now)),bad.toString());
+  assertEquals(1,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),with.apply(0L,Map.of("noAnswerButton","SHOWN","installationType","HOSTED","recordsOfficeRole","","dayPlan","09:00|Second|Deuxième\n08:00|First|Premier")),"HOSPITAL_POLICY",now).revision());
+  var s=values.get();
+  assertEquals("SHOWN",s.get("m01.reception.noAnswerButton"));assertEquals("HOSTED",s.get("m01.facility.installationType"));assertEquals("",s.get("m01.reception.recordsOfficeRole"));
+  assertEquals("SHOWN",s.get("m01.reception.emergencyMark"),"a choice left out keeps its value");
+  assertEquals("08:00",((List<Map<String,Object>>)s.get("m01.reception.dayPlan")).get(0).get("code"),"the plan is kept in time order");
+  // The V1151 shape leaves them all out: the values in force are kept.
+  assertEquals(2,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),with.apply(1L,null),"HOSPITAL_POLICY",now).revision());
+  assertEquals("SHOWN",values.get().get("m01.reception.noAnswerButton"));
+ }
+
+ /** V1156: Mark done on My workday is the signed-in person's own, once per hospital day and step, with its outbox event; the rows are never edited. */
+ @SuppressWarnings("unchecked")
+ @Test void aStepOfTheDayPlanIsMarkedDoneOncePerPersonAndDay()throws Exception{
+  start();Instant now=Instant.now();LocalDate day=LocalDate.of(2026,12,20);
+  var ada=who(fac,Set.of(ReceptionDayPlan.DESK));var ben=who(fac,Set.of(ReceptionDayPlan.DESK));var far=who(fac2,Set.of(ReceptionDayPlan.DESK));
+  java.util.function.BiFunction<TrustedAccessContext,LocalDate,Long> done=(a,x)->((List<Map<String,Object>>)ReceptionDayPlan.read(scoped(a),a,x).get("steps")).stream().filter(e->e.get("doneAt")!=null).count();
+  assertEquals("permission_denied",refused(()->ReceptionDayPlan.read(scoped(clerk),clerk,day)));
+  assertEquals("permission_denied",refused(()->ReceptionDayPlan.done(scoped(clerk),clerk,UUID.randomUUID(),"07:00",day,now)));
+  UUID cmd=UUID.randomUUID();
+  assertFalse(ReceptionDayPlan.done(scoped(ada),ada,cmd,"07:00",day,now));
+  assertTrue(ReceptionDayPlan.done(scoped(ada),ada,cmd,"07:00",day,now),"a retry after a lost reply");
+  assertTrue(ReceptionDayPlan.done(scoped(ada),ada,UUID.randomUUID(),"07:00",day,now),"a second press");
+  assertEquals("command_id_reused",refused(()->ReceptionDayPlan.done(scoped(ada),ada,cmd,"08:00",day,now)));
+  assertEquals("day_step_not_in_plan",refused(()->ReceptionDayPlan.done(scoped(ada),ada,UUID.randomUUID(),"03:33",day,now)));
+  assertEquals(1L,done.apply(ada,day));assertEquals(0L,done.apply(ada,day.plusDays(1)),"a new day starts to do");
+  assertEquals(0L,done.apply(ben,day),"another person's day is their own");assertEquals(0L,done.apply(far,day));
+  assertEquals(1,count("SELECT count(*) FROM patient_reception_day_steps WHERE tenant_id=?",tenant));
+  assertEquals(1,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='facility.reception_day_step.done'",tenant));
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE patient_reception_day_steps SET step_time='08:00' WHERE tenant_id=?",tenant));}
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reception_day_steps WHERE tenant_id=?",tenant));}
+ }
+
  /** Reception certification: another facility reads its own defaults, cannot see this facility's version, and its writes never change this facility. */
  @SuppressWarnings("unchecked")
  @Test void receptionSettingsOfAnotherFacilityAreItsOwnAndNeverOverwriteThisOne()throws Exception{
@@ -354,7 +404,7 @@ final class PatientReversalAndProofPgIntegrationTest {
   var b=ReceptionSettings.read(scoped(clerkB),clerkB);
   assertEquals(0L,b.get("version"),"another facility does not see this facility's version");
   var bs=(List<Map<String,Object>>)b.get("settings");
-  assertEquals(Map.of("code","A","en","Block A","fr","Bloc A"),((List<Map<String,Object>>)bs.get(0).get("value")).get(0));
+  assertEquals(Map.of("code","A","en","A","fr","A"),((List<Map<String,Object>>)bs.get(0).get("value")).get(0));
   assertFalse(String.valueOf(b).contains("North wing"));
   // B cannot overwrite A's version 1: from B, version 1 is stale (B has no version).
   assertEquals("stale_revision",refused(()->ReceptionSettings.change(scoped(adminB),adminB,UUID.randomUUID(),

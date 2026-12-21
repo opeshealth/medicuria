@@ -127,6 +127,27 @@ export function signsNode(paper:Paper,lang:PrintLang):LhElement{
 export function qrDataUrl(text:string):string|null{
  try{const q=qrcode(0,"M");q.addData(text);q.make();return q.createDataURL(2,0);}catch{return null;}
 }
+/** The words of the footer drawn on the reception sheets (4-reception.html): "Verification code : …" and "Printed by <name>, <when> · Copy n",
+ * already in the sheet's language or languages. */
+export type DeskFootWords={code:string;printedBy:string;copy:string;scan:string};
+/**
+ * The reception sheets' footer: the verification code as text, who printed, when, and the copy number in one line; the QR on every paper except
+ * the 80 mm ticket, as drawn. The hospital's own footer text, confidentiality line and contact band stay. The code exists only once the print is
+ * recorded: until then the sheet shows a dash and an empty QR frame (print-release.ts stampFooter fills both in the paper that is printed).
+ */
+export function deskFootNode(m:LetterheadModel,paper:Paper,w:DeskFootWords,o:{printedAt:string;printedBy?:string|null;copyNumber?:number|null}):LhElement{
+ const band=[m.name,m.address].filter(Boolean).join(" · ");
+ return el("div",{class:root("bottom",paper)},
+  el("footer",{class:"mc-lh-foot","data-letterfoot":"universal"},
+   paper==="receipt-80mm"?null:el("div",{class:"mc-lh-qr","data-scan":w.scan,"data-awaiting-setting":"verification-code"},el("span",{class:"mc-lh-qr-box"}),el("span",{class:"mc-lh-qr-cap"},w.scan)),
+   el("div",{class:"mc-lh-m"},
+    m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
+    m.confidentiality?el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality):null,
+    el("p",{class:"mc-lh-line"},w.code+" : ",el("span",{"data-release-code":""},"—")),
+    el("p",{class:"mc-lh-line"},w.printedBy+" "+(o.printedBy||"—")+", "+o.printedAt+" · "+w.copy+" ",
+     el("span",{"data-release-copy":""},typeof o.copyNumber==="number"?String(o.copyNumber):"—")))),
+  band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
+}
 /** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
 /** copyNumber: the copy number the M31 print release recorded (POST M31/documents/{id}/print-releases); checkCode: the identifier of the
  * evidence issued for the record (GET {module}/items/{id}/evidence-requests, state ISSUED). Absent: the slot says "Not connected" on screen. */

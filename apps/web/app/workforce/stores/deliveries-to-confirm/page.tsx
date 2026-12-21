@@ -1,3 +1,4 @@
+import {ReceptionStockGate} from "../../../../components/stock-requests/ReceptionStockGate";
 import {StockRequestQueue} from "../../../../components/stores/StockRequestQueue";
 import {bilingualTitle} from "../../../../lib/app-shell/page-title";
 import {guardDepartmentPage} from "../../../../lib/stock-requests/guard";
@@ -6,6 +7,6 @@ import {guardDepartmentPage} from "../../../../lib/stock-requests/guard";
 export const dynamic="force-dynamic";
 export const generateMetadata=bilingualTitle("Deliveries to confirm · Medicuria","Livraisons à confirmer · Medicuria");
 export default async function DeliveriesToConfirmPage(){
- await guardDepartmentPage();
- return <StockRequestQueue view="deliveries"/>;
+ const {reception}=await guardDepartmentPage();
+ return <ReceptionStockGate reception={reception}><StockRequestQueue view="deliveries"/></ReceptionStockGate>;
 }

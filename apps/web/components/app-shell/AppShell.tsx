@@ -16,8 +16,9 @@ import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import styles from "./app-shell.module.css";
 import {Logo,Seal} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
-import {DrawnSidebar,SidebarRoutes} from "./ShellControls";
+import {DrawnReception,DrawnSidebar,SidebarRoutes} from "./ShellControls";
 import {MORE_DRAWN_ICONS} from "./drawn-icons.mjs";
+import {DRAWN_LOGO} from "./drawn-logo.mjs";
 import {CurrentStaff} from "./CurrentStaff";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
@@ -37,8 +38,8 @@ const ACCOUNT_SCREENS=["G-S06","G-S11"];
 /** Screens that carry their own section tabs, so the shell shows no row of sibling screen links over them: the clinical workspace (M05-S01). */
 const OWN_NAVIGATION_SCREENS=["M05-S01"];
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",offlineWork:"Open offline work status",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical",lock:"Lock screen",otherWork:"Other work",criticalWaiting:"critical results waiting",queueWaiting:"prescriptions waiting",searchDrawn:"Search patient (name, MRN, phone, or visit)",server:"Server: ",english:"English",french:"Français",scanSoon:"Not available yet: no barcode scanner is connected",oneHospital:"Your account works in this one hospital",hospitalWord:"Hospital"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",sidebar:"Barre latérale de navigation",nav:"Espaces de travail",areaPages:"Pages de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",spaces:"Espaces",administration:"Administration",analytics:"Analyses et rapports",management:"Direction de l’hôpital",programmes:"Programmes de santé",user:"Connecté en tant que",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",hideAreas:"Masquer tous les espaces",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",offlineWork:"Ouvrir l’état du travail hors ligne",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux",lock:"Verrouiller l’écran",otherWork:"Autres tâches",criticalWaiting:"résultats critiques en attente",queueWaiting:"ordonnances en attente",searchDrawn:"Rechercher un patient (nom, n° de dossier, téléphone ou visite)",server:"Serveur : ",english:"English",french:"Français",scanSoon:"Pas encore disponible : aucun lecteur de codes-barres n’est connecté",oneHospital:"Votre compte travaille dans ce seul hôpital",hospitalWord:"Hôpital"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",onlineLocal:"Online (Local)",offline:"Offline",connection:"Connection",offlineWork:"Open offline work status",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical",lock:"Lock screen",otherWork:"Other work",criticalWaiting:"critical results waiting",queueWaiting:"prescriptions waiting",searchDrawn:"Search patient (name, MRN, phone, or visit)",server:"Server: ",english:"English",french:"Français",scanSoon:"Not available yet: no barcode scanner is connected",oneHospital:"Your account works in this one hospital",hospitalWord:"Hospital"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",sidebar:"Barre latérale de navigation",nav:"Espaces de travail",areaPages:"Pages de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",spaces:"Espaces",administration:"Administration",analytics:"Analyses et rapports",management:"Direction de l’hôpital",programmes:"Programmes de santé",user:"Connecté en tant que",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",hideAreas:"Masquer tous les espaces",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",onlineLocal:"en ligne (local)",offline:"Hors ligne",connection:"Connexion",offlineWork:"Ouvrir l’état du travail hors ligne",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux",lock:"Verrouiller l’écran",otherWork:"Autres tâches",criticalWaiting:"résultats critiques en attente",queueWaiting:"ordonnances en attente",searchDrawn:"Rechercher un patient (nom, n° de dossier, téléphone ou visite)",server:"Serveur : ",english:"English",french:"Français",scanSoon:"Pas encore disponible : aucun lecteur de codes-barres n’est connecté",oneHospital:"Votre compte travaille dans ce seul hôpital",hospitalWord:"Hôpital"},
 } as const;
 
 const AREA_ICONS:Record<string,LucideIcon>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
@@ -355,7 +356,9 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const hiddenMenu=useMemo(()=>new Set(state.signedIn?state.hiddenMenu??[]:[]),[state.signedIn,state.hiddenMenu]);
  const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !key||!hiddenMenu.has(key);};
  const here=new URL(currentHref,"https://medicuria.invalid");
- const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||target.search===here.search);};
+ // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&q=, &patient=).
+ const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
+ const linkActive=(href:string)=>{const target=new URL(href,"https://medicuria.invalid");return target.pathname===here.pathname&&(!target.hash||target.hash===here.hash)&&(!target.search||target.search===here.search||sameDesk(target));};
  const roleMenu=effectiveRoleKey&&ROLE_MENUS[effectiveRoleKey]?ROLE_MENUS[effectiveRoleKey].groups.flatMap(group=>{
   // The role home ("My work") is the first sidebar link, not a group.
   if(group.ids.includes("G-S04"))return [];
@@ -381,7 +384,11 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const drawn=state.signedIn&&shell==="workforce"?drawnMenu(effectiveRoleKey):null;
  /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
  const drawnReplacement=drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
- useEffect(()=>{if(drawnReplacement)router.replace(drawnReplacement);},[drawnReplacement,router]);
+ // The words searched for (?q=) go along to the drawn page, so it opens filtered.
+ useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(window.location.search).get("q");
+  router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"q="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
+ // The reception drawing (4-reception.html): its logo, avatar icon, typed search, bell and navy phone bar are this role's only.
+ const reception=drawn?.role==="reception";
  // Start page preference: the first time a browser tab lands on a role home, a "queue" choice opens the patient queue instead. Once per tab, so Home still works afterwards.
  useEffect(()=>{if(!state.signedIn||!homeArea(pathname))return;
   try{if(window.sessionStorage.getItem("medicuria.startPage.done"))return;window.sessionStorage.setItem("medicuria.startPage.done","1");
@@ -400,6 +407,10 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   }).catch(()=>{/* unreadable: the registered default (shown) applies */});
   return()=>{live=false;};
  },[settingReads]);
+ // The reception drawing says "Online (Local)". It is said only where the hospital's own setting says the server runs on its premises
+ // (m01.facility.installationType); a hosted server, or a setting that could not be read, stays plain "Online".
+ const onPremises=reception&&menuSettings["m01.facility.installationType"]==="ON_PREMISES";
+ const connectionWord=!online?t.offline:onPremises?t.onlineLocal:t.online;
  const hiddenBySetting=(item:DrawnItem)=>!!item.setting&&menuSettings[item.setting.key]===item.setting.hideWhen;
  let drawnCurrent=false;
  // The rule the role menu already uses (a link with its own query or hash beats a page matched by id), for the drawn items that ask
@@ -559,12 +570,18 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const place=drawn?.place?.[lang]??me?.department??area;
  const drawnBar=drawn?.bar??null;
  const searchHint=drawn?.searchText?.[lang]??t.searchDrawn;
+ // Reception types in the bar itself: Enter opens Patients filtered by the words. Ctrl + K keeps the quick search over patients and screens.
+ const findPatients=(words:string)=>{
+  const q=words.trim(),to="/workforce?desk=patients"+(q?"&q="+encodeURIComponent(q):"");
+  setCurrentHref(to);setOpen(false);router.push(to);
+ };
  const personName=me?.name??staffTitle(state.user,lang);
  // The drawings' avatar shows the person's initials (two letters of the name; a demo account's SYNTHETIC marker is not a name).
  const initials=state.signedIn&&me?.name?me.name.split(/\s+/).filter(word=>/^\p{L}/u.test(word)&&word!=="SYNTHETIC").slice(0,2).map(word=>word[0]!.toUpperCase()).join(""):"";
  const menuTitle=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.name??null:null;
  const jobTitle=menuTitle?(lang==="fr"?JOB_TITLES.find(card=>card.menu===effectiveRoleKey&&card.en===menuTitle)?.fr??staffTitle(menuTitle,"fr"):menuTitle):null;
  const titleLine=jobTitle&&jobTitle!==personName?jobTitle:me?.title&&me.title!==personName?me.title:null;
+ const receptionist=useMemo(()=>reception?{name:personName,job:titleLine}:null,[reception,personName,titleLine]);
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.
  const forgetSession=()=>{try{sessionStorage.removeItem(SCOPE_STORE);document.cookie=ROLE_HINT_COOKIE+"=; Path=/; Max-Age=0; SameSite=Strict";window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}};
@@ -646,15 +663,17 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
    {/* Drawings: the MEDICURIA wordmark, a divider, then the hospital seal with the hospital over the department (hospital profile and staff record). */}
-   {(!drawnBar||drawnBar.topBrand)&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}<span className={styles.wordmark} aria-hidden="true">MEDICURIA{drawn?.brand&&<> <span className={styles.wordmarkSuffix}>{drawn.brand[lang]}</span></>}</span></Link>}
+   {(!drawnBar||drawnBar.topBrand)&&<Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label={drawn?.brand?"Medicuria "+drawn.brand[lang]:"Medicuria"} data-drawn-brand={drawn?.brand?"":undefined}>{drawn?.brand&&<span className={styles.brandMark} aria-hidden="true">{createElement(DRAWN_ICONS[drawn.brand.icon]??Microscope,{size:34})}</span>}{reception?/* eslint-disable-line @next/next/no-img-element -- a data image, nothing to optimise */<img className={styles.drawnLogo} src={DRAWN_LOGO} alt="" width={204} height={45}/>
+    :<span className={styles.wordmark} aria-hidden="true">MEDICURIA{drawn?.brand&&<> <span className={styles.wordmarkSuffix}>{drawn.brand[lang]}</span></>}</span>}</Link>}
    {state.signedIn&&!drawnBar&&<span className={styles.barRule} aria-hidden="true" data-bar-rule/>}
    {state.signedIn&&!drawnBar&&<p className={styles.place} data-shell-place>{hospital?<Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={48} id="bar-seal" className={styles.placeSeal}/>:<Building2 size={37} aria-hidden="true"/>}<span>{hospital?<><strong>{hospital}</strong><span data-shell-department>{place}</span></>:<strong data-shell-department>{place}</strong>}</span></p>}
    {/* The pharmacy drawing's search: one wide box with the search words and a barcode button. No scanner is connected yet, so the button says why. */}
    {state.signedIn&&drawnBar&&<div className={styles.barSearch} data-drawn-search><button type="button" className={styles.barSearchOpen} onClick={()=>setSearchOpen(true)} data-shell-search title={drawnBar.search[lang]} aria-label={drawnBar.search[lang]} aria-haspopup="dialog"><Search size={24} aria-hidden="true"/><span>{drawnBar.search[lang]}</span></button>{drawnBar.scan&&drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-label={drawnBar.scan[lang]} title={drawnBar.scan[lang]} aria-haspopup="dialog" data-shell-scan onClick={()=>window.dispatchEvent(new Event(SHELL_SCAN_EVENT))}><QrCode size={24} aria-hidden="true"/></button>}{drawnBar.scan&&!drawnBar.scanEvent&&<button type="button" className={styles.barScan} aria-disabled="true" aria-label={drawnBar.scan[lang]+". "+t.scanSoon} title={t.scanSoon} data-shell-scan onClick={event=>event.preventDefault()}><Barcode size={30} aria-hidden="true"/></button>}</div>}
-   {state.signedIn&&!drawnBar&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/>{drawn?.searchText?<span>{searchHint}</span>:<><span className={styles.searchLong}>{t.searchDrawn}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span></>}<kbd>Ctrl + K</kbd></button>}
+   {state.signedIn&&reception&&searchHref&&<form className={styles.search} role="search" onSubmit={event=>{event.preventDefault();findPatients(String(new FormData(event.currentTarget).get("q")??""));}} data-shell-search><Search size={22} aria-hidden="true"/><input name="q" type="search" className={styles.searchType} placeholder={searchHint} aria-label={searchHint} autoComplete="off"/><kbd>Ctrl + K</kbd></form>}
+   {state.signedIn&&!drawnBar&&!(reception&&searchHref)&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={searchHint} aria-label={searchHint} aria-haspopup="dialog"><Search size={22} aria-hidden="true"/>{drawn?.searchText?<span>{searchHint}</span>:<><span className={styles.searchLong}>{t.searchDrawn}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span></>}<kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&!drawnBar&&(offlineHref
-    ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
-    :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className={styles.onlineWord}>{t.server}{online?t.online:t.offline}</span></p>)}
+    ?<Link className={styles.online} data-online={online} href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)} title={t.offlineWork}><span aria-hidden="true"/><span role="status"><span className={styles.onlineWord}>{t.server}{connectionWord}</span></span><span className="visually-hidden">. {t.offlineWork}</span></Link>
+    :<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className={styles.onlineWord}>{t.server}{connectionWord}</span></p>)}
    {/* A generic top-bar action slot: a page portals its drawn top-bar action here (6-laboratory.html: "Scan barcode"). */}
    {state.signedIn&&<div id="shell-topbar-actions" className={styles.topActions} data-shell-topbar-actions/>}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
@@ -666,13 +685,13 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      </div>
     </details>}
     {state.signedIn&&!drawnBar&&<button type="button" className={styles.barIcon} onClick={()=>void lockScreen()} aria-label={t.lock} title={t.lock} data-shell-lock data-lock-fallback={lockHref??undefined}><Lock size={24} aria-hidden="true"/></button>}
-    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)}/>}
+    {notificationsHref&&<NotificationBell key={activeScope} href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)} reception={reception}/>}
     {state.signedIn&&notificationsHref&&!drawnBar&&<span className={styles.barRule+" "+styles.afterBell} aria-hidden="true" data-bar-rule/>}
     {/* The pharmacy drawing's hospital button: the hospital of the profile. Only one hospital is set up for an account, so it changes nothing and says so. */}
     {state.signedIn&&drawnBar?.hospitalPicker&&hospital&&<button type="button" className={styles.hospitalPick} aria-disabled="true" aria-label={t.hospitalWord+": "+hospital+". "+t.oneHospital} title={t.oneHospital} data-shell-hospital onClick={event=>event.preventDefault()}><Hospital size={28} aria-hidden="true"/><span>{hospital}</span><ChevronDown size={16} aria-hidden="true"/></button>}
     {state.signedIn
      ?<details ref={profileRef} className={styles.profile} data-shell-profile open={profileOpen} onToggle={event=>setProfileOpen(event.currentTarget.open)}>
-       <summary><span className={styles.avatar} aria-hidden="true" data-drawn-avatar={drawnBar?"":undefined} data-initials={!drawnBar&&initials?"":undefined}>{drawnBar?<User size={28}/>:initials||AVATAR}</span><span className="visually-hidden">{t.account}: </span><span className={styles.profileText}><span className={styles.profileName}>{personName}</span>{titleLine&&<span className={styles.profileTitle} data-shell-job-title>{titleLine}</span>}</span><ChevronDown size={21} aria-hidden="true"/></summary>
+       <summary><span className={styles.avatar} aria-hidden="true" data-drawn-avatar={drawnBar?"":undefined} data-initials={!drawnBar&&!reception&&initials?"":undefined}>{drawnBar||reception?<User size={reception?27:28}/>:initials||AVATAR}</span><span className="visually-hidden">{t.account}: </span><span className={styles.profileText}><span className={styles.profileName}>{personName}</span>{titleLine&&<span className={styles.profileTitle} data-shell-job-title>{titleLine}</span>}</span><ChevronDown size={21} aria-hidden="true"/></summary>
        <div className={styles.profileMenu}>
         <p className={styles.profileWho}><span>{t.user} <strong>{personName}</strong></span>{titleLine?<span>{titleLine}</span>:null}{hospital?<span>{hospital}</span>:null}</p>
         <ul>
@@ -687,7 +706,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
         </ul>
         {/* Phones: below 768 px the connection state is said here in words; below 480 px the lock moves here, below 360 px language too. */}
         {/* The pharmacy drawing has no language, lock or server state in its bar: here they stay reachable at every width (data-drawn-bar). */}
-        <p className={styles.menuConnection} data-online={online} role={drawnBar?"status":undefined}>{connectionIcon}{drawnBar?<span>{t.server}{online?t.online:t.offline}</span>:<span>{t.connection}: {online?t.online:t.offline}</span>}</p>
+        <p className={styles.menuConnection} data-online={online} role={drawnBar?"status":undefined}>{connectionIcon}{drawnBar?<span>{t.server}{connectionWord}</span>:<span>{t.connection}: {online?t.online:t.offline}</span>}</p>
         <div className={styles.menuOnlySmall}>
          <div role="group" aria-label={t.lang} className={styles.lang} data-menu-lang>
           <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
@@ -734,9 +753,25 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
      {shell==="workforce"&&helpHref&&(!drawn||drawn.help)&&<div className={styles.sideFoot} data-drawn-foot={drawn?true:undefined} style={gapStyle("--item-gap",drawn?.helpGap)}><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)} title={t.help} aria-current={activeScreenId==="G-S11"?"page":undefined} data-shell-help><CircleHelp size={20} aria-hidden="true"/><span>{t.help}</span></Link></div>}
      {drawn&&drawnAfter.length>0&&<div data-menu-section="after" data-drawn-after><ul>{drawnAfter.map(item=><li key={item.key} style={gapStyle("--item-gap",item.gap)}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul></div>}
     </nav>}
+    {/* Reception on a phone: the drawn navy bar holds only Menu, the logo and the bell, so everything else of the top bar is here, in the opened menu. */}
+    {state.signedIn&&reception&&<div className={styles.phoneTools} data-phone-tools>
+     <p className={styles.phoneWho}><User size={20} aria-hidden="true"/><span><strong>{personName}</strong>{titleLine&&<small>{titleLine}</small>}</span></p>
+     <button type="button" onClick={()=>{setOpen(false);setSearchOpen(true);}} aria-haspopup="dialog"><Search size={20} aria-hidden="true"/>{searchHint}</button>
+     <Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/><span>{t.myProfile}</span></Link>
+     {preferencesHref&&<Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/><span>{t.preferences}</span></Link>}
+     <button type="button" onClick={()=>{setOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button>
+     <div role="group" aria-label={t.lang} className={styles.phoneLang}>
+      <button type="button" lang="en" aria-pressed={lang==="en"} onClick={()=>change("en")}>{t.english}</button>
+      <button type="button" lang="fr" aria-pressed={lang==="fr"} onClick={()=>change("fr")}>{t.french}</button>
+     </div>
+     {offlineHref?<Link href={offlineHref} onClick={event=>navigateIntent(event,offlineHref)}>{connectionIcon}<span>{t.server}{connectionWord}</span></Link>:<p>{connectionIcon}<span>{t.server}{connectionWord}</span></p>}
+     <button type="button" onClick={()=>{setOpen(false);void lockScreen();}}><Lock size={20} aria-hidden="true"/>{t.lock}</button>
+     <button type="button" onClick={()=>{setOpen(false);void signOut();}}><LogOut size={20} aria-hidden="true"/>{t.signOut}</button>
+    </div>}
    </aside>
-   {/* The drawings' phone menu bar (#mbar, 900px and under): My work, the menu's first page, and Menu, which opens the sidebar. */}
-   {state.signedIn&&drawn&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
+   {/* The drawings' phone menu bar (#mbar, 900px and under): My work, the menu's first page, and Menu, which opens the sidebar.
+       Reception's drawing has its phone bar at the top instead (app-shell.module.css, data-drawn-role="reception"). */}
+   {state.signedIn&&drawn&&!reception&&<nav className={styles.mbar} aria-label={lang==="fr"?"Menu du téléphone":"Phone menu"} data-shell-mbar>
     <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={(onHome||!!drawn?.home.href&&linkActive(drawn.home.href))&&!drawnCurrent?"page":undefined}><HomeIcon size={21} aria-hidden="true"/><span>{homeLabel}</span></Link>
     {(()=>{const second=drawnSections.flatMap(section=>section.items)[0];return second?<Link href={second.href} onClick={event=>navigateIntent(event,second.href)} aria-current={second.active?"page":undefined}><second.icon size={21} aria-hidden="true"/><span>{second.label}</span></Link>:null;})()}
     <button ref={barMenuButton} type="button" aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={21} aria-hidden="true"/>:<Menu size={21} aria-hidden="true"/>}<span>{open?t.closeMenu:t.menu}</span></button>
@@ -744,17 +779,18 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
    {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}
    <div className={styles.content}>
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
-    {state.signedIn&&onHome&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
+    {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
+    {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
     {!onHome&&!drawn&&<nav className={styles.crumbs} aria-label={t.crumb}>
      <ol>{trail.map((crumb,i)=><li key={i}>{crumb.href?<Link href={crumb.href} onClick={event=>navigateIntent(event,crumb.href!)}>{crumb.label}</Link>:<span aria-current={crumb.current?"page":undefined}>{crumb.label}</span>}</li>)}</ol>
     </nav>}
     {workspaceTabs.length>0&&(!drawn||accountPage)&&<nav className={styles.workspaceTabs} data-workspace-tabs data-workspace-pages aria-label={workspaceTabsLabel}>
      <ul>{workspaceTabs.map(tab=><li key={tab.id}><Link ref={tab.active?activeTabRef:undefined} href={tab.href} onClick={event=>navigateIntent(event,tab.href)} aria-current={tab.active?"page":undefined}><tab.icon size={16} aria-hidden="true"/><span>{tab.label}</span></Link></li>)}</ul>
     </nav>}
-    <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={!!drawn}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>
+    <SidebarRoutes.Provider value={sidebarRoutes}><DrawnSidebar.Provider value={!!drawn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></SidebarRoutes.Provider>
    </div>
   </div>
-  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang} drawnFind={Boolean(drawnBar)}/>}
+  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang} drawnFind={Boolean(drawnBar)} patientsDesk={reception?"/workforce?desk=patients":null} onNavigate={setCurrentHref}/>}
   {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;
 }

@@ -76,6 +76,53 @@ final class NursingTaskDirectionPgIntegrationTest {
   assertEquals("23514",e.getSQLState());
  }
 
+ /** V1159: reception starts, finishes and reopens its own department tasks, and never a nurse's. */
+ @Test void theReceptionDeskWorksOnItsOwnDepartmentTasksOnly()throws Exception{
+  var f=fixture();var st=f.admitted();var head=f.who(HEAD);
+  var desk=f.who(Set.of("nursing_task:desk_perform"));var colleague=f.who(Set.of("nursing_task:desk_perform"));
+  var withBeds=f.who(Set.of("nursing_task:desk_perform","bed:read"));
+  f.shifts.put(desk.actorId());f.shifts.put(withBeds.actorId());
+  f.activate("DESK-1",0,false,false,null);f.activate("CARE-1",0,false,false,null);f.activate("CARE-V",0,false,true,null);
+  var care=f.tasks(head).create(head,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("DESK-1"),"synthetic care","ROUTINE",f.now.plusSeconds(600)),f.now);
+  var nursing=f.tasks(head).create(head,UUID.randomUUID(),wardTask(f,st,"CARE-1"),f.now);
+  // before the hospital names reception's ward and kind, only a task the receptionist added is theirs
+  var added=f.tasks(withBeds).create(withBeds,UUID.randomUUID(),wardTask(f,st,"DESK-1"),f.now);
+  assertEquals("PLANNED",added.status());
+  refused("not_desk_task",()->f.tasks(desk).accept(desk,UUID.randomUUID(),added.taskId(),1,f.now));
+  refused("not_desk_task",()->f.tasks(withBeds).create(withBeds,UUID.randomUUID(),wardTask(f,st,"CARE-V"),f.now));
+  assertEquals(3L,f.tasks(withBeds).accept(withBeds,UUID.randomUUID(),added.taskId(),1,f.now).version());
+  assertTrue(((List<?>)f.tasks(desk).deskTasks(desk,null,50).get("tasks")).isEmpty());
+  // named: the ward and the kind together are reception's department, and no bed:read is needed for it
+  var admin=f.who(Set.of(org.medicuria.registration.ReceptionSettings.CHANGE));
+  f.execAdmin("INSERT INTO patient_reception_settings(tenant_id,facility_id,version,point_blocks,point_floors,point_departments,default_registration_language,default_task_ward,default_task_kind,command_id,reason_code,changed_by,changed_at)"
+   +" VALUES(?,?,1,'A|A|A','G|Ground|Rez','O|Out|Ext','fr',?,'DESK-1',?,'HOSPITAL_POLICY',?,now())",f.tenant,f.fac,st.ward().toString(),UUID.randomUUID(),admin.actorId());
+  var t=f.tasks(colleague).create(colleague,UUID.randomUUID(),wardTask(f,st,"DESK-1"),f.now);
+  refused("not_desk_task",()->f.tasks(colleague).create(colleague,UUID.randomUUID(),wardTask(f,st,"CARE-1"),f.now));
+  @SuppressWarnings("unchecked") var open=(List<Map<String,Object>>)f.tasks(desk).deskTasks(desk,null,50).get("tasks");
+  assertEquals(List.of(t.taskId().toString()),open.stream().map(r->(String)r.get("taskId")).toList(),"no patient task and no other kind");
+  // never a patient's task, nor a nursing task of the same ward
+  refused("not_desk_task",()->f.tasks(desk).accept(desk,UUID.randomUUID(),care.taskId(),1,f.now));
+  refused("not_desk_task",()->f.tasks(desk).accept(desk,UUID.randomUUID(),nursing.taskId(),1,f.now));
+  // Start needs a published shift, then assigns and accepts in one transaction; a retry is a replay
+  refused("not_on_shift",()->f.tasks(colleague).accept(colleague,UUID.randomUUID(),t.taskId(),1,f.now));
+  UUID start=UUID.randomUUID();
+  assertEquals(3L,f.tasks(desk).accept(desk,start,t.taskId(),1,f.now).version());
+  assertTrue(f.tasks(desk).accept(desk,start,t.taskId(),1,f.now).replayed());
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_task_events WHERE task_id=? AND event_type='ASSIGNED'",t.taskId()));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='nursing_task.accepted'",t.taskId()));
+  f.shifts.put(colleague.actorId());
+  refused("not_assignee",()->f.tasks(colleague).perform(colleague,UUID.randomUUID(),t.taskId(),3,null,f.now));
+  assertEquals("PERFORMED",f.tasks(desk).perform(desk,UUID.randomUUID(),t.taskId(),3,null,f.now).status());
+  refused("not_assignee",()->f.tasks(colleague).reopen(colleague,UUID.randomUUID(),t.taskId(),4,"not mine",f.now));
+  // Reopen: To do again (the acceptance is cleared with the outcome), and it can be started again
+  assertEquals(5L,f.tasks(desk).reopen(desk,UUID.randomUUID(),t.taskId(),4,"ticked by mistake",f.now).version());
+  assertNull(f.str("SELECT accepted_by::text FROM nursing_tasks WHERE task_id=?",t.taskId()));
+  assertEquals(6L,f.tasks(desk).accept(desk,UUID.randomUUID(),t.taskId(),5,f.now).version());
+  // outside a reopen the acceptance still cannot be taken back
+  assertThrows(java.sql.SQLException.class,()->f.execAdmin("UPDATE nursing_tasks SET accepted_by=NULL,accepted_at=NULL,version=version+1 WHERE task_id=?",t.taskId()));
+ }
+ private static NursingTaskJdbc.Create wardTask(NursingFixture f,NursingFixture.Stay st,String kind){return new NursingTaskJdbc.Create(null,null,null,f.cat(kind),"synthetic desk task","ROUTINE",f.now.plusSeconds(600),st.ward(),null,null);}
+
  @Test void acknowledgingAHandoverMovesTheSendersOpenTasksToTheReceiver()throws Exception{
   var f=fixture();var st=f.admitted();var head=f.who(HEAD);var sender=f.who(NURSE);var receiver=f.who(NURSE);var third=f.who(NURSE);
   f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(third.actorId());

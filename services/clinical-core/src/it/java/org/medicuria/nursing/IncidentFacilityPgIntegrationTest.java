@@ -19,6 +19,17 @@ final class IncidentFacilityPgIntegrationTest {
   return ((List<?>)page.get("incidents")).stream().anyMatch(r->id.equals(((Map<?,?>)r).get("incidentId")));
  }
 
+ /** V1158: the drawn IN- number counts per hospital; two hospitals of one tenant both start at 1 and a retry takes no second number. */
+ @Test void reportsAreNumberedPerFacilityByTheDatabase()throws Exception{
+  ready();var f=new NursingFixture();var here=f.who(CAPS);var there=new TrustedAccessContext(f.tenant,f.fac2,here.actorId(),CAPS,Set.of());
+  var in=new IncidentJdbc.ReportInput("NEAR_MISS","NO_HARM","synthetic numbered report",null,"Reception",null,null,null,null,null,null,false);
+  UUID command=UUID.randomUUID();
+  assertEquals(1L,incidents(f).report(here,command,in,f.now).body().get("number"));
+  incidents(f).report(here,command,in,f.now);
+  assertEquals(2L,incidents(f).report(here,UUID.randomUUID(),in,f.now).body().get("number"));
+  assertEquals(1L,incidents(f).report(there,UUID.randomUUID(),in,f.now).body().get("number"),"the other hospital counts for itself");
+ }
+
  @Test void anIncidentIsInvisibleAndUnchangeableFromAnotherFacilityOrTenant()throws Exception{
   ready();var f=new NursingFixture();
   var reporter=f.who(CAPS);

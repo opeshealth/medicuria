@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria patient-safety incident reports (clinical-core, M10 gate)",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Engineering contract for org.medicuria.incidents.IncidentHttpHandler (services/clinical-core). Reports are append-only: a report is never edited or deleted. Tenant, facility and actor come only from the verified bearer. The handler rides the M10 release gate (MEDICURIA_M10_ENABLED=true AND MEDICURIA_M10_AUTHORIZATION_REF configured), like the V507 ward-round incident entries; otherwise every route answers 503 module_not_authorized. Capabilities: incident:report to report, incident:read to list one's own reports, incident:read_unit to list the facility (unit) scope, clinical:workflow_rules to change the incident settings."
   },
   "components": {
@@ -285,7 +285,7 @@
             "description": "Replay of the same commandId with the same content (replay=true)"
           },
           "201": {
-            "description": "Created: {incidentId, category, severity, harm, status, reportedAt, occurredAt, reviewDueAt, immediateAlert, settingsVersion, replay}"
+            "description": "Created: {incidentId, number (V1158: the hospital's own report number 1, 2, 3 ..., assigned by the database, shown as IN-<number>), category, severity, harm, status, reportedAt, occurredAt, reviewDueAt, immediateAlert, settingsVersion, replay}"
           },
           "400": {
             "description": "Malformed request, unknown field or caller-supplied scope header"
@@ -343,7 +343,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{scope, incidents:[{incidentId, category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention}]}"
+            "description": "{scope, incidents:[{incidentId, number (integer, unique in the hospital, shown as IN-<number>), category, severity, harm, description, immediateAction, place, unitId, encounterId, patientId, patientRef, occurredAt, reportedAt, reportedById (null when hidden), reportedByMe, hideReporter, witness, status, reviewDueAt, immediateAlert, settingsVersion, whyItHappened, affectedPerson, sequenceOfEvents, injuryAfter, vitalsAfter, examinedBy, whoWasTold, contributingFactors, prevention}]}"
           },
           "400": {
             "description": "Malformed request or invalid scope/limit"

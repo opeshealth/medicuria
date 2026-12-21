@@ -18,11 +18,15 @@ import static org.medicuria.scheduling.SchedulingApplication.*;
 @Component
 public class SchedulingStore {
  public record Reply(int status,Object body){}
- /** location (V563) is optional: where the clinic, room or provider sits; shown as "Where" on appointment reads. */
- public record Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification,String location){
-  public Resource(String resourceCode,String resourceType){this(resourceCode,resourceType,null,null,null);}
-  public Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification){this(resourceCode,resourceType,rosterRequired,requiredQualification,null);}
+ /** location (V563) is optional: where the clinic, room or provider sits; shown as "Where" on appointment reads.
+  *  nameEn and nameFr (V567) are optional: the name people read instead of the code, one per language. */
+ public record Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification,String location,String nameEn,String nameFr){
+  public Resource(String resourceCode,String resourceType){this(resourceCode,resourceType,null,null,null,null,null);}
+  public Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification){this(resourceCode,resourceType,rosterRequired,requiredQualification,null,null,null);}
+  public Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification,String location){this(resourceCode,resourceType,rosterRequired,requiredQualification,location,null,null);}
  }
+ /** Changes the two names of an existing resource (V567); a blank name is removed and the code is shown again. */
+ public record ResourceNames(long expectedVersion,String nameEn,String nameFr){}
  public record Slot(UUID resourceId,Instant startsAt,Instant endsAt){}
  /** reason (V563) is optional free text told to reception (not a diagnosis); returned only to m02:read_patient holders. */
  public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef,String reason){
@@ -45,6 +49,13 @@ public class SchedulingStore {
   "AND rs.resource_id=p.resource_id AND rs.revoked_at IS NULL AND rs.starts_at<=p.starts_at AND rs.ends_at>=p.ends_at ORDER BY rs.starts_at,rs.staff_ref LIMIT 1),"+
   "(SELECT m.staff_ref FROM medicuria_schedule.staff_resource_map m WHERE m.cell_id=p.cell_id AND m.facility_id=p.facility_id AND m.resource_id=p.resource_id "+
   "AND m.active ORDER BY m.staff_ref LIMIT 1)) AS \"practitionerId\"";
+ /** The resource columns every joined read returns: the code and the two names (V567, null when not named). r is the resource. */
+ static final String RESOURCE_NAMES="r.resource_code,r.name_en AS resource_name_en,r.name_fr AS resource_name_fr";
+ /** The resource of a slot or waitlist row p. */
+ static final String RESOURCE_JOIN=" JOIN medicuria_schedule.resources r ON r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.id=p.resource_id";
+ private static void putNames(Map<String,Object> out,Map<String,Object> row){
+  out.put("resourceNameEn",row.get("resource_name_en"));out.put("resourceNameFr",row.get("resource_name_fr"));
+ }
  public record FacilitySettings(String timeZone,Long expectedVersion){}
  /** Setting m02.reception.mayPublishSlots: mode OFF|ON, reasonCode from the fixed list, expectedVersion 0 (or null) creates it. */
  public record ReceptionPublishSettings(String mode,String reasonCode,Long expectedVersion){}
@@ -64,7 +75,12 @@ public class SchedulingStore {
   public Offer(long expectedVersion,UUID slotId){this(expectedVersion,slotId,null);}
  }
  public record Block(long expectedVersion,String reasonCode){}
- public record Move(long expectedVersion,UUID slotId){}
+ /** reasonCode is optional: the coded reason for moving, kept on the RESCHEDULE audit row (V567). */
+ public record Move(long expectedVersion,UUID slotId,String reasonCode){
+  public Move(long expectedVersion,UUID slotId){this(expectedVersion,slotId,null);}
+ }
+ /** method PHONE: staff reminded the patient by phone and record it. Absent: the request goes to the notification channel. */
+ public record Reminder(String method){}
  public record Version(long expectedVersion){}
  /** Cancel / no-show request: the coded reason is optional and, when given, retained (V010). */
  public record Closure(long expectedVersion,String reasonCode){}
@@ -138,11 +154,13 @@ public class SchedulingStore {
   if(value==null||!value.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_code");
   return value;
  }
- private void audit(Actor a,UUID command,String type,UUID id,String action,long version){
+ private void audit(Actor a,UUID command,String type,UUID id,String action,long version){audit(a,command,type,id,action,version,null);}
+ /** Same audit and outbox pair, with the coded reason kept on the restricted audit row only (V567), never in the event. */
+ private void audit(Actor a,UUID command,String type,UUID id,String action,long version,String reasonCode){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,"+
-   "aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
-   event,a.cell(),a.facility(),type,id,action,version,a.id(),command);
+   "aggregate_id,action,version,actor_id,command_id,reason_code) VALUES(?,?,?,?,?,?,?,?,?,?)",
+   event,a.cell(),a.facility(),type,id,action,version,a.id(),command,reasonCode);
   jdbc.update("INSERT INTO medicuria_schedule.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) "+
    "VALUES(?,?,?,?,?,?::jsonb)",event,a.cell(),a.facility(),id,"m02."+type+"."+action,
    encode(Map.of("id",id.toString(),"version",version,"action",action)));
@@ -264,13 +282,15 @@ public class SchedulingStore {
   a.require("m02:read");
   if(!Set.of("resources","slots","waitlist").contains(table)||id==null)throw new Denied("invalid_collection");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   // A slot and a waitlist entry carry their resource's code and names, as on the pages.
+   var rows=jdbc.queryForList("SELECT "+("resources".equals(table)?"p.* FROM medicuria_schedule.resources p":"p.*,"+RESOURCE_NAMES+" FROM medicuria_schedule."+table+" p"+RESOURCE_JOIN)+
+    " WHERE p.cell_id=? AND p.facility_id=? AND p.id=?",a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Denied("not_found");
    return project(a,rows.get(0));
   });
  }
  /** Appointment rows joined to their slot (starts_at, ends_at) and resource (resource_id, resource_code); same cell and facility on every join. */
- static final String APPOINTMENT_PAGE_FROM="p.*,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code,r.location,"+REMINDER_STATE+" FROM medicuria_schedule.appointments p "+
+ static final String APPOINTMENT_PAGE_FROM="p.*,s.starts_at,s.ends_at,r.id AS resource_id,"+RESOURCE_NAMES+",r.location,"+REMINDER_STATE+" FROM medicuria_schedule.appointments p "+
   "JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
   "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id";
  /** Bind values for page(): cell, facility, then the patient filter pair when present, then the rest. */
@@ -308,7 +328,8 @@ public class SchedulingStore {
   // Appointments carry their slot's start and end and the booked resource (service), so a list can show When and Service without a second read.
   // Slots carry practitionerId (roster shift, else staff-resource map) so the clinic-slots list can show the Doctor.
   final String from=table.equals("appointments")?APPOINTMENT_PAGE_FROM
-   :table.equals("slots")?"p.*,"+SLOT_PRACTITIONER+" FROM medicuria_schedule.slots p"
+   :table.equals("slots")?"p.*,"+RESOURCE_NAMES+","+SLOT_PRACTITIONER+" FROM medicuria_schedule.slots p"+RESOURCE_JOIN
+   :table.equals("waitlist")?"p.*,"+RESOURCE_NAMES+" FROM medicuria_schedule.waitlist p"+RESOURCE_JOIN
    :"* FROM medicuria_schedule."+table+" p";
   // Optional patient filter: a bound parameter, never concatenated; ?::uuid IS NULL keeps one statement for both cases.
   final String who=" AND (?::uuid IS NULL OR p.patient_ref=?::uuid)";
@@ -359,7 +380,7 @@ public class SchedulingStore {
    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
    "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<? "+(patient==null?"":"AND (?::uuid IS NULL OR p.patient_ref=?::uuid) ");
   // Same columns as page(): slot times, resource, location and the derived reminderState.
-  final String cols="SELECT p.*,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code,r.location,"+REMINDER_STATE+" ";
+  final String cols="SELECT p.*,s.starts_at,s.ends_at,r.id AS resource_id,"+RESOURCE_NAMES+",r.location,"+REMINDER_STATE+" ";
   return scoped(a,()->{
    Long total=jdbc.queryForObject("SELECT count(*) "+base,Long.class,rangeArgs(a,f,t,patient));
    List<Map<String,Object>> rows=after==null
@@ -387,7 +408,7 @@ public class SchedulingStore {
  public Map<String,Object> appointment(Actor a,UUID id){
   a.require("m02:read");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,p.reason,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code,r.resource_type,r.location,"+REMINDER_STATE+" "+
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,p.reason,s.starts_at,s.ends_at,r.id AS resource_id,"+RESOURCE_NAMES+",r.resource_type,r.location,"+REMINDER_STATE+" "+
     "FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
     "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
     "WHERE p.cell_id=? AND p.facility_id=? AND p.id=?",a.cell(),a.facility(),id);
@@ -399,6 +420,7 @@ public class SchedulingStore {
    out.put("slotId",str(m.get("slot_id")));
    out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
    out.put("resourceId",str(m.get("resource_id")));out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+   putNames(out,m);
    // Where / Reason / Reminders for the reception panel; reason is patient-told text, so only with m02:read_patient.
    out.put("location",m.get("location")==null?null:str(m.get("location")));
    if(a.grants().contains("m02:read_patient"))out.put("reason",m.get("reason")==null?null:str(m.get("reason")));
@@ -419,7 +441,7 @@ public class SchedulingStore {
   a.require("m02:read_patient");
   if(patientRef==null||limit<1||limit>100)throw new Denied("invalid_request");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,s.starts_at,s.ends_at,r.resource_code,r.resource_type FROM medicuria_schedule.appointments p "+
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,s.starts_at,s.ends_at,"+RESOURCE_NAMES+",r.resource_type FROM medicuria_schedule.appointments p "+
     "JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
     "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
     "WHERE p.cell_id=? AND p.facility_id=? AND p.patient_ref=? ORDER BY s.starts_at DESC,p.id LIMIT ?",
@@ -429,7 +451,7 @@ public class SchedulingStore {
     Map<String,Object> out=new LinkedHashMap<>();
     out.put("appointmentId",str(m.get("id")));out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
     out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
-    out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+    out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));putNames(out,m);
     items.add(out);
    }
    Map<String,Object> out=new LinkedHashMap<>();
@@ -445,7 +467,7 @@ public class SchedulingStore {
    String join=" FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
     "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<?";
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,s.starts_at,s.ends_at,r.resource_code,r.resource_type"+join+" ORDER BY s.starts_at,p.id LIMIT ?",
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.reason,s.starts_at,s.ends_at,"+RESOURCE_NAMES+",r.resource_type"+join+" ORDER BY s.starts_at,p.id LIMIT ?",
     a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),limit+1);
    List<Map<String,Object>> items=new ArrayList<>();
    for(var m:rows.subList(0,Math.min(limit,rows.size()))){
@@ -453,7 +475,9 @@ public class SchedulingStore {
     out.put("appointmentId",str(m.get("id")));out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
     if(patient)out.put("patientRef",str(m.get("patient_ref")));
     out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
-    out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+    out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));putNames(out,m);
+    // What the patient told reception: only to a caller who may read patients, as on the other appointment reads.
+    if(patient)out.put("reason",m.get("reason"));
     items.add(out);
    }
    Map<String,Object> counts=new TreeMap<>();long total=0;
@@ -465,13 +489,18 @@ public class SchedulingStore {
    out.put("total",total);out.put("statusCounts",counts);
    // Bookings by service, all dates from the window start on: open appointments (REQUESTED, CONFIRMED) per resource code. Counts only.
    // Every service with an open booking is returned (no top-N cut, so a report total equals the sum); bookedByServiceLimited says so.
-   Map<String,Object> byService=new TreeMap<>();
-   for(var c:jdbc.queryForList("SELECT r.resource_code,count(*) AS n FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+   Map<String,Object> byService=new TreeMap<>(),serviceNames=new TreeMap<>();
+   for(var c:jdbc.queryForList("SELECT "+RESOURCE_NAMES+",count(*) AS n FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
      "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
-     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND p.status IN ('REQUESTED','CONFIRMED') GROUP BY r.resource_code ORDER BY r.resource_code",
-     a.cell(),a.facility(),Timestamp.from(from)))
-    byService.put(str(c.get("resource_code")),((Number)c.get("n")).longValue());
+     "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND p.status IN ('REQUESTED','CONFIRMED') GROUP BY r.resource_code,r.name_en,r.name_fr ORDER BY r.resource_code",
+     a.cell(),a.facility(),Timestamp.from(from))){
+    String service=str(c.get("resource_code"));
+    byService.put(service,((Number)c.get("n")).longValue());
+    Map<String,Object> named=new LinkedHashMap<>();named.put("en",c.get("resource_name_en"));named.put("fr",c.get("resource_name_fr"));
+    serviceNames.put(service,named);
+   }
    out.put("bookedByService",byService);
+   out.put("bookedByServiceNames",serviceNames);
    out.put("bookedByServiceLimited",false);
    return out;
   });
@@ -499,7 +528,8 @@ public class SchedulingStore {
     extraClause+"ORDER BY s.starts_at,s.id LIMIT ?",args.toArray());
    List<Map<String,Object>> items=new ArrayList<>();
    for(var s:slots){Map<String,Object> m=new LinkedHashMap<>();m.put("slotId",str(s.get("id")));m.put("startsAt",((Timestamp)s.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)s.get("ends_at")).toInstant().toString());items.add(m);}
-   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));out.put("slots",items);
+   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));
+   out.put("resourceNameEn",resource.get("name_en"));out.put("resourceNameFr",resource.get("name_fr"));out.put("slots",items);
    return out;
   });
  }
@@ -542,10 +572,24 @@ public class SchedulingStore {
    if(qualification!=null&&!qualification.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_resource");
    boolean roster=Boolean.TRUE.equals(req.rosterRequired())||qualification!=null;
    String location=optionalText(req.location(),1,120,"invalid_resource");
-   jdbc.update("INSERT INTO medicuria_schedule.resources(id,cell_id,facility_id,resource_code,resource_type,created_by,roster_required,required_qualification,location) "+
-    "VALUES(?,?,?,?,?,?,?,?,?)",uuid,a.cell(),a.facility(),resource,type,a.id(),roster,qualification,location);
+   String nameEn=optionalText(req.nameEn(),1,120,"invalid_resource"),nameFr=optionalText(req.nameFr(),1,120,"invalid_resource");
+   jdbc.update("INSERT INTO medicuria_schedule.resources(id,cell_id,facility_id,resource_code,resource_type,created_by,roster_required,required_qualification,location,name_en,name_fr) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?)",uuid,a.cell(),a.facility(),resource,type,a.id(),roster,qualification,location,nameEn,nameFr);
    audit(a,key,"resource",uuid,"CREATE",1);
    return result(201,uuid,"ACTIVE",1);
+  });
+ }
+ /** Names an existing resource in English and French. Optimistic version and audit in the same transaction; the code never changes. */
+ public Reply nameResource(Actor a,UUID key,UUID id,ResourceNames req){
+  a.require("m02:resource_write");
+  if(req==null)throw new Denied("invalid_resource");
+  return command(a,key,"RESOURCE_NAMES",List.of(id,req),()->{
+   var r=row(a,"resources",id);v(r,req.expectedVersion());
+   String nameEn=optionalText(req.nameEn(),1,120,"invalid_resource"),nameFr=optionalText(req.nameFr(),1,120,"invalid_resource");
+   jdbc.update("UPDATE medicuria_schedule.resources SET name_en=?,name_fr=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    nameEn,nameFr,a.cell(),a.facility(),id);
+   audit(a,key,"resource",id,"RENAME",req.expectedVersion()+1);
+   return result(200,id,str(r.get("status")),req.expectedVersion()+1);
   });
  }
  public Reply slot(Actor a,UUID key,Slot req){
@@ -644,7 +688,7 @@ public class SchedulingStore {
    if(Set.of("CANCELLED","NO_SHOW","FULFILLED").contains(next))
     jdbc.update("UPDATE medicuria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
      a.cell(),a.facility(),id);
-   audit(a,key,"appointment",id,next,request.expectedVersion()+1);
+   audit(a,key,"appointment",id,next,request.expectedVersion()+1,request.reasonCode());
    return result(200,id,next,request.expectedVersion()+1);
   });
  }
@@ -665,6 +709,7 @@ public class SchedulingStore {
  public Reply reschedule(Actor a,UUID key,UUID id,Move move){
   a.require("m02:book");
   if(move==null||move.slotId()==null)throw new Denied("invalid_slot");
+  if(move.reasonCode()!=null)code(move.reasonCode());
   return command(a,key,"RESCHEDULE",List.of(id,move),()->{
    var appt=row(a,"appointments",id);v(appt,move.expectedVersion());
    if(!Set.of("REQUESTED","CONFIRMED").contains(str(appt.get("status"))))
@@ -694,7 +739,7 @@ public class SchedulingStore {
    jdbc.update("UPDATE medicuria_schedule.appointments SET slot_id=?,version=version+1,"+
     "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     move.slotId(),a.id(),a.cell(),a.facility(),id);
-   audit(a,key,"appointment",id,"RESCHEDULE",move.expectedVersion()+1);
+   audit(a,key,"appointment",id,"RESCHEDULE",move.expectedVersion()+1,move.reasonCode());
    return result(200,id,str(appt.get("status")),move.expectedVersion()+1);
   });
  }
@@ -766,20 +811,20 @@ public class SchedulingStore {
   });
  }
 
- /** Returns an offer whose expiry has passed to the queue (WAITING) so the slot can be offered again; refused while the offer is still live. */
+ /**
+  * Ends an open offer as EXPIRED, as drawn: staff press "Offer expired" when the patient will not answer, before or after the answer date.
+  * EXPIRED is final and keeps what was offered (V567); the slot is free again, because only an OFFERED entry holds it.
+  */
  public Reply expireOffer(Actor a,UUID key,UUID id,Version req){
   a.require("m02:offer");
   if(req==null)throw new Denied("invalid_version");
   return command(a,key,"EXPIRE_OFFER",List.of(id,req),()->{
    var w=row(a,"waitlist",id);v(w,req.expectedVersion());
    if(!"OFFERED".equals(w.get("status")))throw new Denied("invalid_transition");
-   if(w.get("offer_expires_at")==null||((Timestamp)w.get("offer_expires_at")).toInstant().isAfter(clock.instant()))
-    throw new Denied("offer_not_expired");
-   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='WAITING',offered_slot_id=NULL,offer_expires_at=NULL,"+
-    "updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='EXPIRED',updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     a.id(),a.cell(),a.facility(),id);
    audit(a,key,"waitlist",id,"OFFER_EXPIRED",req.expectedVersion()+1);
-   return result(200,id,"WAITING",req.expectedVersion()+1);
+   return result(200,id,"EXPIRED",req.expectedVersion()+1);
   });
  }
  /** Takes a patient off the waitlist with a coded reason. A WAITING or OFFERED entry may be cancelled; an open offer is withdrawn with it. */
@@ -797,12 +842,16 @@ public class SchedulingStore {
    return result(200,id,"CANCELLED",req.expectedVersion()+1);
   });
  }
- /** Availability exception: a coded reason blocks an unbooked, unoffered slot; unblock reopens it. */
+ /**
+  * Availability exception: a coded reason blocks an unbooked, unoffered slot; unblock reopens it. Allowed with m02:slot_block, or with
+  * m02:book while the hospital setting m02.reception.mayPublishSlots is ON (the rule publishing follows); the V567 trigger re-checks the stamp.
+  */
  public Reply blockSlot(Actor a,UUID key,UUID id,Block req){
-  a.require("m02:slot_block");
+  requireBlocker(a);
   if(req==null)throw new Denied("invalid_block");
   code(req.reasonCode());
   return command(a,key,"BLOCK_SLOT",List.of(id,req),()->{
+   Long stamp=receptionStamp(a,"m02:slot_block");
    var s=row(a,"slots",id);v(s,req.expectedVersion());
    if(!"OPEN".equals(s.get("status")))throw new Denied("invalid_transition");
    if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
@@ -811,20 +860,21 @@ public class SchedulingStore {
      a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
    if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.waitlist WHERE cell_id=? AND facility_id=? AND offered_slot_id=? AND status='OFFERED'",
      a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
-   jdbc.update("UPDATE medicuria_schedule.slots SET status='BLOCKED',block_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
-    req.reasonCode(),a.cell(),a.facility(),id);
+   jdbc.update("UPDATE medicuria_schedule.slots SET status='BLOCKED',block_reason=?,reception_block_setting_version=?,reception_block_slot_version=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    req.reasonCode(),stamp,stamp==null?null:req.expectedVersion()+1,a.cell(),a.facility(),id);
    audit(a,key,"slot",id,"BLOCK",req.expectedVersion()+1);
    return result(200,id,"BLOCKED",req.expectedVersion()+1);
   });
  }
  public Reply unblockSlot(Actor a,UUID key,UUID id,Version req){
-  a.require("m02:slot_block");
+  requireBlocker(a);
   if(req==null)throw new Denied("invalid_version");
   return command(a,key,"UNBLOCK_SLOT",List.of(id,req),()->{
+   Long stamp=receptionStamp(a,"m02:slot_block");
    var s=row(a,"slots",id);v(s,req.expectedVersion());
    if(!"BLOCKED".equals(s.get("status")))throw new Denied("invalid_transition");
-   jdbc.update("UPDATE medicuria_schedule.slots SET status='OPEN',block_reason=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
-    a.cell(),a.facility(),id);
+   jdbc.update("UPDATE medicuria_schedule.slots SET status='OPEN',block_reason=NULL,reception_block_setting_version=?,reception_block_slot_version=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    stamp,stamp==null?null:req.expectedVersion()+1,a.cell(),a.facility(),id);
    audit(a,key,"slot",id,"UNBLOCK",req.expectedVersion()+1);
    return result(200,id,"OPEN",req.expectedVersion()+1);
   });
@@ -837,7 +887,7 @@ public class SchedulingStore {
    if(jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND id=?",
      a.cell(),a.facility(),id).isEmpty())throw new Denied("not_found");
    boolean identified=a.grants().contains("m02:read_patient");
-   var rows=jdbc.queryForList("SELECT action,version,created_at"+(identified?",actor_id":"")+
+   var rows=jdbc.queryForList("SELECT action,version,created_at,reason_code"+(identified?",actor_id":"")+
     " FROM medicuria_schedule.audit_events WHERE cell_id=? AND facility_id=? AND aggregate_id=? "+
     "ORDER BY created_at,id LIMIT ?",a.cell(),a.facility(),id,limit);
    return Map.<String,Object>of("appointmentId",id.toString(),"events",rows);
@@ -883,34 +933,49 @@ public class SchedulingStore {
  }
  /** Reception booking capability that the setting m02.reception.mayPublishSlots may extend to slot publishing. */
  static final String RECEPTION_BOOK="m02:book";
+ /** Doctors book too (m02:book); only the front desk also marks people Arrived, so both together mean reception for this setting. */
+ static final String RECEPTION_ARRIVE="m02:arrive";
+ private static boolean frontDesk(Actor a){return a.grants().contains(RECEPTION_BOOK)&&a.grants().contains(RECEPTION_ARRIVE);}
+ /** Stamp for a reception publish while the hospital has never set m02.reception.mayPublishSlots (default ON, V566). */
+ private static final Long RECEPTION_DEFAULT_VERSION=0L;
  /** Cheap pre-check outside the transaction: only a scheduler or a reception booker can ever publish; the setting is checked in publishStamp. */
  private static void requirePublisher(Actor a){
-  if(!a.grants().contains("m02:slot_publish")&&!a.grants().contains(RECEPTION_BOOK))throw new Denied("permission_denied");
+  if(!a.grants().contains("m02:slot_publish")&&!frontDesk(a))throw new Denied("permission_denied");
  }
  /**
   * Who may publish (owner decision 20 Dec 2026): a scheduler with m02:slot_publish always (returns null, no stamp);
-  * otherwise a reception user with m02:book only while this hospital's setting is ON (returns the setting version to stamp
-  * on the slot; the V564 trigger re-checks that stamped version, so the database refuses a bypass). Default OFF.
+  * otherwise a reception user with m02:book and m02:arrive only while this hospital's setting is ON (returns the setting version to stamp
+  * on the slot; the V564/V566 trigger re-checks that stamped version, so the database refuses a bypass). Default ON as drawn:
+  * a hospital with no settings row stamps version 0, "installation default".
   * Must run inside the command transaction; FOR SHARE keeps the setting from flipping between the check and the insert.
   */
- private Long publishStamp(Actor a){
-  if(a.grants().contains("m02:slot_publish"))return null;
-  a.require(RECEPTION_BOOK);
+ private Long publishStamp(Actor a){return receptionStamp(a,"m02:slot_publish");}
+ /** Same cheap pre-check for blocking and reopening a slot. */
+ private static void requireBlocker(Actor a){
+  if(!a.grants().contains("m02:slot_block")&&!frontDesk(a))throw new Denied("permission_denied");
+ }
+ /** The rule above for one slot command: null with that command's own permission, else the setting version reception relies on. */
+ private Long receptionStamp(Actor a,String permission){
+  if(a.grants().contains(permission))return null;
+  a.require(RECEPTION_BOOK);a.require(RECEPTION_ARRIVE);
   var rows=jdbc.queryForList("SELECT mode,version FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=? FOR SHARE",a.cell(),a.facility());
-  if(rows.isEmpty()||!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("permission_denied");
+  if(rows.isEmpty())return RECEPTION_DEFAULT_VERSION;
+  if(!"ON".equals(str(rows.get(0).get("mode"))))throw new Denied("permission_denied");
   return ((Number)rows.get(0).get("version")).longValue();
  }
- /** Reads m02.reception.mayPublishSlots (OFF when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
+ /** Reads m02.reception.mayPublishSlots (ON when never set) and whether the viewer may publish slots now (drives the Publish slot button). */
  public Map<String,Object> receptionPublish(Actor a){
   a.require("m02:read");
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT mode,version,reason_code,updated_at FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
-   String mode=rows.isEmpty()?"OFF":str(rows.get(0).get("mode"));
+   String mode=rows.isEmpty()?"ON":str(rows.get(0).get("mode"));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("configured",!rows.isEmpty());out.put("mode",mode);
    out.put("version",rows.isEmpty()?0L:((Number)rows.get(0).get("version")).longValue());
    if(!rows.isEmpty())out.put("reasonCode",str(rows.get(0).get("reason_code")));
-   out.put("viewerMayPublish",a.grants().contains("m02:slot_publish")||("ON".equals(mode)&&a.grants().contains(RECEPTION_BOOK)));
+   boolean reception="ON".equals(mode)&&frontDesk(a);
+   out.put("viewerMayPublish",a.grants().contains("m02:slot_publish")||reception);
+   out.put("viewerMayBlock",a.grants().contains("m02:slot_block")||reception);
    return out;
   });
  }
@@ -1154,19 +1219,30 @@ public class SchedulingStore {
    return result(200,id,str(appt.get("status")),req.expectedVersion());
   });
  }
- /** M37 reminder contract: hands a minimum-necessary request (no patient identity) to the ReminderChannel; refused until a channel is connected. */
- public Reply reminder(Actor a,UUID key,UUID id){
+ public Reply reminder(Actor a,UUID key,UUID id){return reminder(a,key,id,null);}
+ /**
+  * A reminder for a REQUESTED or CONFIRMED appointment; the appointment keeps its state and version.
+  * method PHONE records a reminder staff already gave by phone: nothing is sent, so no channel is needed. Without a method the M37 reminder
+  * contract applies: a minimum-necessary request (no patient identity) goes to the ReminderChannel, refused until a channel is connected.
+  */
+ public Reply reminder(Actor a,UUID key,UUID id,Reminder req){
   a.require("m02:remind");
-  return command(a,key,"REMINDER",id,()->{
+  String method=req==null?null:req.method();
+  if(method!=null&&!"PHONE".equals(method))throw new Denied("invalid_reminder");
+  return command(a,key,"REMINDER",method==null?id:List.of(id,method),()->{
    var appt=row(a,"appointments",id);
-   if(!"CONFIRMED".equals(str(appt.get("status"))))throw new Denied("invalid_transition");
+   if(!Set.of("REQUESTED","CONFIRMED").contains(str(appt.get("status"))))throw new Denied("invalid_transition");
+   String status=str(appt.get("status"));long version=((Number)appt.get("version")).longValue();
+   if(method!=null){
+    audit(a,key,"appointment",id,"REMINDER_REQUESTED",version,method);
+    return result(200,id,status,version);
+   }
    var slot=row(a,"slots",(UUID)appt.get("slot_id"));
    var tz=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    reminders.request(a,new SchedulingPorts.ReminderRequest(id,((Timestamp)slot.get("starts_at")).toInstant(),
     tz.isEmpty()?null:str(tz.get(0).get("time_zone")),a.cell(),a.facility()));
-   long version=((Number)appt.get("version")).longValue();
    audit(a,key,"appointment",id,"REMINDER_REQUESTED",version);
-   return result(200,id,"CONFIRMED",version);
+   return result(200,id,status,version);
   });
  }
 }

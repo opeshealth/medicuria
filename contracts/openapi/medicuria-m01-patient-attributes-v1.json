@@ -17,6 +17,7 @@
   "/api/v1/clinical/patients/search": {
    "post": {
     "operationId": "searchPatientsByNameAndBirthDate",
+    "description": "Needs patient:search. Every mode has the same per-person limit and append-only audit, answers at most 20 non-merged patients of the caller's facility, and never stores the text searched. legalName alone: every word typed is in the name, any order, case or accent; the same name first (basis SAME_NAME, then NAME_CONTAINS). dateOfBirth alone: the patients born that day (BIRTH_DATE). legalName with dateOfBirth: the exact keyed match (EXACT_KEYED_NAME_AND_BIRTH_DATE). phone: the patient's own number, compared by digits, never a next of kin's (PHONE_ATTRIBUTE). recordPrefix: the 8 characters printed on paper (RECORD_REFERENCE_PREFIX).",
     "security": [
      {
       "bearerAuth": []
@@ -55,10 +56,8 @@
        "schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-         "legalName",
-         "dateOfBirth"
-        ],
+        "minProperties": 1,
+        "description": "One search mode per request: legalName, dateOfBirth, legalName with dateOfBirth, phone, or recordPrefix.",
         "properties": {
          "legalName": {
           "type": "string"
@@ -240,6 +239,65 @@
          },
          "issuerRequired": {
           "type": "boolean"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/patients/attribute-codes/defaults": {
+   "post": {
+    "operationId": "proposeDefaultPatientAttributeCodes",
+    "description": "Setting m01.registration.defaultAttributeCodes. Proposes the installation default codes this hospital has never had: ID documents NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, INSURANCE_CARD and contacts PHONE, NEXT_OF_KIN_PHONE. Needs patient:attribute-code-propose. Nothing becomes active here: a different person approves each one with /attribute-codes/{codeId}/decision. A code the hospital already proposed, approved, refused or retired is left alone, so a repeat proposes nothing twice.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "proposed: the codes waiting for approval because of this command (codeId, codeKind, code); empty when the hospital already has them all"
+     },
+     "400": {
+      "description": "Malformed request or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the verified caller scope"
+     },
+     "422": {
+      "description": "Invalid reason"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
          },
          "reasonCode": {
           "type": "string",

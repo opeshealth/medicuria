@@ -37,15 +37,17 @@ class M37OpenApiParity(unittest.TestCase):
         spec = {(m, p) for p, ms in DOC["paths"].items() for m in ms}
         self.assertEqual(java_routes(), spec, {
             "missing_in_contract": sorted(java_routes() - spec), "stale": sorted(spec - java_routes())})
-        self.assertEqual(35, len(spec))  # reception: GET sent (messages sent list); round 2: role-route decisions, told-another-way, emergency alert role and others
+        self.assertEqual(39, len(spec))  # V1278: inbox/read, history, critical-acknowledgement-note GET and PUT; reception: GET sent (messages sent list); round 2: role-route decisions, told-another-way, emergency alert role and others
 
     def test_request_schemas_match_java_records(self):
         recs = records()
-        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest", "ComposeRequest", "TypePreferenceRequest", "TypePreferencesRequest", "EmergencyAlertRoleRequest", "RoleRouteDecisionRequest", "ToldAnotherWayRequest"}, set(recs))
+        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest", "ComposeRequest", "TypePreferenceRequest", "TypePreferencesRequest", "EmergencyAlertRoleRequest", "RoleRouteDecisionRequest", "ToldAnotherWayRequest", "AcknowledgeRequest", "ReadRequest", "CriticalNoteRequest"}, set(recs))
+        # The acknowledgement note is optional: screens without a note field send none and keep working.
+        optional = {"AcknowledgeRequest": {"note"}}
         for name, fields in recs.items():
             schema = DOC["components"]["schemas"][name]
             self.assertEqual(set(fields), set(schema["properties"]), name)
-            self.assertEqual(set(fields), set(schema["required"]), name)
+            self.assertEqual(set(fields) - optional.get(name, set()), set(schema.get("required", [])), name)
             self.assertIs(schema["additionalProperties"], False, name)
 
     def test_staff_routes_are_bearer_only_and_permissions_exist_in_service(self):

@@ -68,6 +68,11 @@ test("those routes stay POST only",async()=>{
 test("the personal M37 inbox reaches the upstream by GET with a complete cursor or an exact item filter",async()=>{
  await reaches("GET","connectors/M37/inbox");
  await refused("POST","connectors/M37/inbox","route_denied");
+ // Mark read is POST only; the history of one message is GET only.
+ await reaches("POST","connectors/M37/inbox/read");
+ await refused("GET","connectors/M37/inbox/read","route_denied");
+ await reaches("GET",`connectors/M37/${uuidA}/history`);
+ await refused("POST",`connectors/M37/${uuidA}/history`,"route_denied");
  const query=async q=>{
   const state=globalThis.__opsProxy={exchanges:0,upstream:[]},original=globalThis.fetch;
   globalThis.fetch=async url=>{state.upstream.push(String(url));return Response.json([],{status:200});};

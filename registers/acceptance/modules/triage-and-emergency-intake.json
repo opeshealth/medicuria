@@ -570,7 +570,23 @@
     },
     {
       "date": "2026-12-20",
+      "note": "Engineering only (tests not run, by owner order; not compiled or browser-checked by the author): the waiting-room display (/queue-display) and the patient's ticket show numbers as G-012 from one shared helper (lib/consultation/ticket-no.ts); the reception poster and door card can be previewed, printed and exported in FR + EN, French or English (PointPosters only=). The spoken and screen-reader call sentence still says the plain number."
+    },
+    {
+      "date": "2026-12-20",
       "note": "Engineering only (unverified in browser): POST /consultation-arrivals/{id}/identify answered 404 to a receptionist because the patient-access proof was always asked for triage:read, although the contract allows triage:intake or patient:register. The proof is now asked for the permission the caller holds (triage:read, else triage:intake, else patient:register); patient scope and the consent or legal-basis decision are unchanged. Unit test linkingAPatientAsksForProofOfThePermissionTheCallerUses."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (tests not run, by owner order; not compiled or browser-checked by the author): V1157 and R1157 add the arrival channel APPOINTMENT (an M02 appointment marked Arrived, read through the M02 API, gets a queue number at the point mapped in m03.reception.appointmentPoints or chosen at the desk, and waits for identity), the append-only arrival settings, the removal reason on the arrivals list, pay later refused by server and database unless the visit is an emergency, the point's doctor and nurse lists limited to staff on duty today when a published M24 roster exists (m03.checkInPoints.staffOnDutyOnly), and block, floor and cashier state on the public ticket status. Identification at another point now queues the patient at the chosen point. Contract medicuria-m03-arrival-identify-v1 1.4.0. Unit and route tests were extended; no PostgreSQL integration test covers V1157 yet."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (read-through correction; not compiled, tests not run by owner order): the registered name and booking reason of an appointment arrival are returned by the arrivals list and Today's queue only when the caller's care scope covers the booked patient."
+    },
+    {
+      "date": "2026-12-20",
+      "note": "Engineering only (tests not run and code not compiled, by owner order; no requirement status changed): V1160 (no R1160: the R484 table grants and policies cover the column) keeps the booking reason of an appointment arrival in consultation_arrivals.booking_reason when the check-in point has no written question; it is returned as bookingReason within the caller's care scope and shown on the reception and gate arrival lists. An appointment arrival now shows the patient's registered phone, read live through org.medicuria.registration.api.PatientPhoneReads for a caller with patient:attribute-read and the patient in scope, never copied to the arrival. Contract medicuria-m03-arrival-identify-v1 1.5.0. Unit tests added for the phone rules; no PostgreSQL integration test covers V1160."
     }
   ]
 }

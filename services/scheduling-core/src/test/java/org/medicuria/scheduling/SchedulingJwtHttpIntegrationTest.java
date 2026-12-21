@@ -184,7 +184,8 @@ class SchedulingJwtHttpIntegrationTest{
   assertEquals(403,call("POST",base+"/appointments/"+a+"/override",good("m02:book"),"{\"reasonCode\":\"CLINICAL_URGENCY\",\"expectedVersion\":1}").statusCode());
   var override=call("POST",base+"/appointments/"+a+"/override",good("m02:override_request"),"{\"reasonCode\":\"CLINICAL_URGENCY\",\"expectedVersion\":1}");
   assertEquals(503,override.statusCode(),override.body());assertTrue(override.body().contains("override_governance_unavailable"));
-  assertEquals(409,call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{}").statusCode(),"not confirmed yet");
+  assertEquals(503,call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{}").statusCode(),"allowed while requested, but no channel is connected");
+  assertEquals(422,call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{\"method\":\"PIGEON\"}").statusCode(),"unknown method");
   assertEquals(200,call("POST",base+"/appointments/"+a+"/confirm",good("m02:confirm"),"{\"expectedVersion\":1}").statusCode());
   var reminder=call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{}");
   assertEquals(503,reminder.statusCode(),reminder.body());assertTrue(reminder.body().contains("reminder_channel_unavailable"));

@@ -98,6 +98,61 @@ final class PatientAttributePgIntegrationTest {
   assertFalse(svc(a).add(a,UUID.randomUUID(),other,"IDENTIFIER","SYN.SYSTEM","SYN ISSUER",v,now).replayed(),"a retired identifier may be recorded again");
  }
 
+ /** Setting m01.registration.defaultAttributeCodes: proposed on request, active only after a different person approves, never twice. */
+ @Test void installationDefaultCodesAreProposedOnceAndNeedAnotherPerson()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Default Codes");UUID command=UUID.randomUUID();
+  var none=who(fac,Set.of(PatientAttributeService.READ));
+  assertEquals("permission_denied",refused(()->svc(none).proposeDefaults(none,UUID.randomUUID(),"HOSPITAL_SETUP",now)));
+  var made=svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now);assertEquals(6,made.size());
+  assertEquals(made,svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now),"a retry after a lost reply answers the same proposals");
+  assertEquals(List.of(),svc(a).proposeDefaults(a,UUID.randomUUID(),"HOSPITAL_SETUP",now),"a second press proposes nothing twice");
+  assertEquals(6L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
+  assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now)));
+  UUID phone=UUID.fromString((String)made.stream().filter(m->"PHONE".equals(m.get("code"))).findFirst().orElseThrow().get("codeId"));
+  assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,true,"TEST_APPROVED",now)));
+  assertEquals("ACTIVE",svc(b).decide(b,UUID.randomUUID(),phone,true,"TEST_APPROVED",now).status());
+  assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed());
+ }
+
+ @Test void nameAloneAndBirthDateAloneFindTheFacilitysPatients()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);UUID p=register(a,"MBARGA \u00c9ric Test"),longer=register(a,"Eric Mbarga Test Junior");register(a,"Other Person");
+  var named=svc(a).searchByName(a,"eric  mbarga-test",now);
+  assertEquals(List.of(p.toString(),longer.toString()),named.stream().map(m->m.get("patientId")).toList(),"same name first, whatever the order, case and accents");
+  assertEquals(List.of("SAME_NAME","NAME_CONTAINS"),named.stream().map(m->m.get("basis")).toList());
+  assertEquals(3,svc(a).searchByBirthDate(a,LocalDate.of(1991,4,3),now).size());
+  assertEquals(List.of(),svc(a).searchByBirthDate(a,LocalDate.of(1991,4,4),now));
+  var far=who(fac2,ALL);
+  assertEquals(List.of(),svc(far).searchByName(far,"Mbarga",now));assertEquals(List.of(),svc(far).searchByBirthDate(far,LocalDate.of(1991,4,3),now));
+  assertEquals("invalid_lookup",refused(()->svc(a).searchByName(a," ",now)));
+  var none=who(fac,Set.of("patient:read"));assertEquals("permission_denied",refused(()->svc(none).searchByName(none,"Mbarga",now)));
+  assertEquals(1L,count("SELECT count(*) FROM patient_search_audit WHERE tenant_id=? AND outcome='DENIED'",tenant));
+ }
+
+ /** The drawn change history: old name, date of birth, sex and phone, and who verified on what evidence; and the possible duplicates. */
+ @Test void changeHistoryGivesTheOldValuesAndDuplicatesGiveTheirBasis()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Old Name"),same=register(a,"Another Name");
+  activate(a,b,"CONTACT_USE","PHONE",false);activate(a,b,"CONTACT_USE","NEXT_OF_KIN_PHONE",false);
+  svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","+237 600 000 001"),now);
+  svc(a).add(a,UUID.randomUUID(),p,"CONTACT","NEXT_OF_KIN_PHONE",null,Map.of("value","600000009"),now);
+  svc(a).add(a,UUID.randomUUID(),same,"CONTACT","PHONE",null,Map.of("value","600000001"),now);
+  var registry=new PatientIdentityJdbc(scoped(a));Instant later=now.plusSeconds(60);
+  registry.changeDemographics(a,UUID.randomUUID(),p,1,new RegistrationDraft("New Name",LocalDate.of(1992,5,4),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,RegistrationDraft.AdministrativeSex.MALE),false,"NAME_UPDATE",later);
+  svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000002"),later.plusSeconds(60));
+  var phones=svc(a).phoneHistory(a,p,now);assertEquals(List.of("+237 600 000 001","600000002"),phones.stream().map(PatientAttributeService.PhoneRecord::value).toList(),"never the next of kin's");
+  var items=registry.changeHistory(a,p,phones,true);assertEquals(List.of("DETAILS_CHANGED","PHONE_CHANGED"),items.stream().map(m->m.get("kind")).toList());
+  var old=items.get(0);assertEquals("Old Name",old.get("legalName"));assertEquals("1991-04-03",old.get("dateOfBirth"));assertEquals("female",old.get("administrativeSex"));
+  assertEquals("+237 600 000 001",old.get("phone"));assertEquals("NAME_UPDATE",old.get("reasonCode"));assertEquals(a.actorId().toString(),old.get("actorId"));
+  assertEquals("+237 600 000 001",items.get(1).get("phone"),"the number that was replaced");
+  assertNull(registry.changeHistory(a,p,null,false).get(0).get("phone"),"not readable is empty, not invented");
+  var far=who(fac2,ALL);assertEquals("not_found",refused(()->new PatientIdentityJdbc(scoped(far)).changeHistory(far,p,null,false)));
+  var none=who(fac,Set.of("patient:search"));assertEquals("permission_denied",refused(()->new PatientIdentityJdbc(scoped(none)).changeHistory(none,p,null,false)));
+  // Duplicates: a new record with the same birth date and sex as `same`, and the same phone.
+  UUID third=register(a,"Third Name");
+  assertEquals(List.of("SAME_BIRTH_DATE_AND_SEX"),registry.possibleDuplicates(a,third,20).stream().filter(m->same.toString().equals(m.get("patientId"))).map(m->m.get("basis")).toList());
+  svc(a).add(a,UUID.randomUUID(),third,"CONTACT","PHONE",null,Map.of("value","237600000001"),now);
+  assertTrue(svc(a).samePhone(a,third,20,now).stream().anyMatch(m->same.toString().equals(m.get("patientId"))&&"SAME_PHONE".equals(m.get("basis"))),"the same number with and without the country code");
+ }
+
  @Test void wrongRoleCrossFacilityAndRetiredCodeAreRefused()throws Exception{
   ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Scope Patient");
   activate(a,b,"CONTACT_USE","syn.use",false);

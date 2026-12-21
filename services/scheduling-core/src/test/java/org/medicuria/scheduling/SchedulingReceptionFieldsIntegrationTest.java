@@ -114,6 +114,49 @@ class SchedulingReceptionFieldsIntegrationTest{
   assertNull(read.get("location"));
  }
 
+ /** V567: a resource is named in both languages when created or later, and every read that shows it carries the names. */
+ @Test void resourceNamesAreReturnedByEveryReadAndEditable(){
+  var writer=actor("m02:resource_write");var reader=actor("m02:read","m02:read_patient");
+  UUID res=id(store.resource(writer,key(),new Resource("GENERAL_MEDICINE","CLINIC",null,null,null,"General medicine"," Médecine générale ")));
+  UUID s=slot(res,3600);UUID appt=book(PATIENT,s,"Cough");
+  UUID w=id(store.waitlist(actor("m02:waitlist"),key(),new Wait(PATIENT,proof(PATIENT),res)));
+  for(var row:List.of(items(store.page(reader,"appointments",25,null)).get(0),items(store.page(reader,"slots",25,null)).get(0),items(store.page(reader,"waitlist",25,null)).get(0),
+    store.record(reader,"slots",s),store.record(reader,"waitlist",w))){
+   assertEquals("GENERAL_MEDICINE",row.get("resource_code"));
+   assertEquals("General medicine",row.get("resource_name_en"));assertEquals("Médecine générale",row.get("resource_name_fr"));
+  }
+  assertEquals("General medicine",store.appointment(reader,appt).get("resourceNameEn"));
+  var from=Instant.now().minusSeconds(60);
+  var day=store.day(reader,from,from.plusSeconds(86400),50);
+  assertEquals("Médecine générale",items(day).get(0).get("resourceNameFr"));assertEquals("Cough",items(day).get(0).get("reason"));
+  assertEquals("General medicine",((Map<?,?>)((Map<?,?>)day.get("bookedByServiceNames")).get("GENERAL_MEDICINE")).get("en"));
+  var plain=items(store.day(actor("m02:read"),from,from.plusSeconds(86400),50)).get(0);
+  assertFalse(plain.containsKey("reason")||plain.containsKey("patientRef"),"the reason needs m02:read_patient");
+  // Renaming: right permission, right version, audited; a blank name is removed.
+  code("permission_denied",()->store.nameResource(reader,key(),res,new ResourceNames(1,"Clinic","Clinique")));
+  code("stale_version",()->store.nameResource(writer,key(),res,new ResourceNames(9,"Clinic","Clinique")));
+  code("invalid_resource",()->store.nameResource(writer,key(),res,new ResourceNames(1,"y".repeat(121),null)));
+  assertEquals(200,store.nameResource(writer,key(),res,new ResourceNames(1,"Clinic","  ")).status());
+  var named=store.record(reader,"resources",res);
+  assertEquals("Clinic",named.get("name_en"));assertNull(named.get("name_fr"));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE aggregate_id=? AND action='RENAME'",Long.class,res));
+ }
+
+ /** V567: a move keeps its coded reason on the audit row, and a phone reminder is recorded without changing the appointment. */
+ @Test void moveReasonAndPhoneReminderAreKeptInTheAudit(){
+  UUID res=resource(null);UUID appt=book(PATIENT,slot(res,3600),null);UUID target=slot(res,7200);
+  code("invalid_code",()->store.reschedule(actor("m02:book"),key(),appt,new Move(1,target,"not a code")));
+  var reminded=store.reminder(actor("m02:remind"),key(),appt,new Reminder("PHONE"));
+  assertEquals("REQUESTED",body(reminded).get("status"),"the real status, not CONFIRMED");assertEquals(1L,((Number)body(reminded).get("version")).longValue());
+  code("invalid_reminder",()->store.reminder(actor("m02:remind"),key(),appt,new Reminder("PIGEON")));
+  code("permission_denied",()->store.reminder(actor("m02:book"),key(),appt,new Reminder("PHONE")));
+  assertEquals(200,store.reschedule(actor("m02:book"),key(),appt,new Move(1,target,"PATIENT_REQUEST")).status());
+  @SuppressWarnings("unchecked") var events=(List<Map<String,Object>>)store.history(actor("m02:read"),appt,50).get("events");
+  assertEquals("PHONE",events.stream().filter(e->"REMINDER_REQUESTED".equals(e.get("action"))).findFirst().orElseThrow().get("reason_code"));
+  assertEquals("PATIENT_REQUEST",events.stream().filter(e->"RESCHEDULE".equals(e.get("action"))).findFirst().orElseThrow().get("reason_code"));
+  assertEquals("REQUESTED",store.appointment(actor("m02:read"),appt).get("reminderState"));
+ }
+
  @Test void slotsPageCarriesPractitionerFromStaffMap(){
   UUID res=resource("Room 9");
   UUID s=slot(res,3600);

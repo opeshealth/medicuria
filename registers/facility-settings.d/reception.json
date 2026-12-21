@@ -15,10 +15,10 @@
     "labelEn": "Buildings or blocks offered for a check-in point (code|English|French per line)",
     "labelFr": "Bâtiments ou blocs proposés pour un point d’enregistrement (code|anglais|français par ligne)",
     "default": [
-      "A|Block A|Bloc A",
-      "B|Block B|Bloc B",
-      "C|Block C|Bloc C",
-      "D|Block D|Bloc D"
+      "A|A|A",
+      "B|B|B",
+      "C|C|C",
+      "D|D|D"
     ],
     "basis": "The reception drawing's four blocks A to D; every hospital has its own buildings, so the list is chosen at installation and changed by administrators."
   },
@@ -195,5 +195,149 @@
     "labelEn": "Date and number format for screens shown in English",
     "labelFr": "Format des dates et des nombres pour les écrans en anglais",
     "basis": "CLDR locale of the hospital's country; Cameroon (en-CM) by default. A hospital in another English-speaking country chooses its own at installation (V1151)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.noAnswerButton", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "HIDDEN",
+    "labelEn": "No answer button on a called person (Arrivals, Today's queue)",
+    "labelFr": "Bouton Pas de réponse pour une personne appelée (Arrivées, File du jour)",
+    "basis": "The reception drawing gives a called row Call again and Gone in only; a hospital that records missed calls at the desk shows the button (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.panelVisitType", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "HIDDEN",
+    "labelEn": "Visit type line in the arrival panel",
+    "labelFr": "Ligne Type de visite dans le panneau d’une arrivée",
+    "basis": "The reception drawing's panel has eight lines without the visit type (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": true,
+    "key": "m01.reception.emergencyMark", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "SHOWN",
+    "labelEn": "Red Emergency mark on emergency arrivals (Arrivals, Today's queue)",
+    "labelFr": "Repère rouge Urgence sur les arrivées en urgence (Arrivées, File du jour)",
+    "basis": "Patient-safety cue: the desk must see at once who came as an emergency. The reception drawing does not show it, but the default stays SHOWN; hiding it is an administrator's versioned decision (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.reviewQuestionRow", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "HIDDEN",
+    "labelEn": "Pregnancy question row on Review of a check-in point",
+    "labelFr": "Ligne Question sur la grossesse à la vérification d’un point d’enregistrement",
+    "basis": "The reception drawing's Review has eight rows, Name in English to Assisting nurse; the question itself is still chosen on the step before (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.phonePointPicker", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "HIDDEN",
+    "labelEn": "Check-in point list above the patient phone",
+    "labelFr": "Liste des points d’enregistrement au-dessus du téléphone du patient",
+    "basis": "The reception drawing shows the first open point without a list; a hospital with several points can show it (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.teamView", "type": "choice", "options": ["DRAWN", "EXTENDED"], "default": "DRAWN",
+    "labelEn": "Reception team page: today only, or with a date and vacant shifts",
+    "labelFr": "Page de l’équipe de l’accueil : aujourd’hui seulement, ou avec une date et les postes vacants",
+    "basis": "The reception drawing lists today's team only; EXTENDED adds the date field and the vacant shifts table (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.consentRemindersOnTasks", "type": "choice", "options": ["SHOWN", "HIDDEN"], "default": "HIDDEN",
+    "labelEn": "Consent reminders on the reception Tasks page",
+    "labelFr": "Rappels de consentement dans la page Tâches de l’accueil",
+    "basis": "The reception drawing does not show them. Hiding them changes only this page: the open follow-ups stay in the privacy service and the Patients list still marks them (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.defaultTaskWard", "type": "text", "default": "", "allowed": "ward id or empty",
+    "labelEn": "Department of a task added at reception",
+    "labelFr": "Service d’une tâche ajoutée à l’accueil",
+    "basis": "The drawn form asks only what, when and priority, but the task service needs a department. Each hospital names its own; until it does, the form asks (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.defaultTaskKind", "type": "text", "default": "", "allowed": "category code of an active nursing task policy, or empty",
+    "labelEn": "Kind of a task added at reception",
+    "labelFr": "Type d’une tâche ajoutée à l’accueil",
+    "basis": "The task service needs an active task kind (nursing task policy); each hospital approves its own. Until one is named, the form asks (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.recordsOfficeRole", "type": "text", "default": "RECORDS_OFFICE", "allowed": "message role key or empty",
+    "labelEn": "Message role that stands for the records office",
+    "labelFr": "Rôle de messagerie qui représente le bureau des dossiers",
+    "basis": "The reception drawing offers Records office in the To list of Messages. The people behind the role are its active M37 role route; without one a message waits, held and audited. Empty takes the choice away (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.appointmentPreparationFr", "type": "text",
+    "default": "Venez 15 minutes avant avec une pièce d’identité et votre carte d’assurance.", "allowed": "1 to 300 characters",
+    "labelEn": "What to do before an appointment, French (appointment slip)",
+    "labelFr": "À faire avant un rendez-vous, en français (convocation)",
+    "basis": "The reception drawing's sentence on the appointment slip (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.appointmentPreparationEn", "type": "text",
+    "default": "Come 15 minutes early with an identity document and your insurance card.", "allowed": "1 to 300 characters",
+    "labelEn": "What to do before an appointment, English (appointment slip)",
+    "labelFr": "À faire avant un rendez-vous, en anglais (convocation)",
+    "basis": "The reception drawing's sentence on the appointment slip (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.dayPlan", "type": "list",
+    "labelEn": "Steps of the reception day on My workday (HH:MM|English|French per line)",
+    "labelFr": "Étapes de la journée de l’accueil dans Ma journée (HH:MM|anglais|français par ligne)",
+    "default": [
+      "07:00|Open the desk and check-in points|Ouvrir le guichet et les points d’enregistrement",
+      "07:05|Read the night handover|Lire la transmission de nuit",
+      "08:00|Arrivals and registration|Arrivées et enregistrement",
+      "12:30|Break|Pause",
+      "14:45|Hand over to the afternoon shift|Transmettre à l’équipe de l’après-midi"
+    ],
+    "basis": "The reception drawing's five steps; each hospital has its own shift times. Each person's Mark done is kept per day (table patient_reception_day_steps, V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.reception.workdayGateScan", "type": "choice", "options": ["ON", "OFF"], "default": "OFF",
+    "labelEn": "Gate QR scan and attendance on the reception My workday page",
+    "labelFr": "Scan du QR code du poste de garde et présence dans Ma journée de l’accueil",
+    "basis": "The reception drawing does not show the gate scan; a hospital that wants it there switches it on (V1156)."
+  },
+  {
+    "module": "M01", "scope": "facility", "ownerService": "clinical-core",
+    "readApi": "GET /api/v1/clinical/patients/reception-settings", "writeApi": "POST /api/v1/clinical/patients/reception-settings",
+    "screenId": "M01-S01", "permission": "m01:configure", "effect": "immediate", "state": "working", "clinical": false,
+    "key": "m01.facility.installationType", "type": "choice", "options": ["ON_PREMISES", "HOSTED"], "default": "ON_PREMISES",
+    "labelEn": "Where the hospital's server runs",
+    "labelFr": "Emplacement du serveur de l’hôpital",
+    "basis": "Medicuria is built for on-premises hospitals, so the drawn top bar says Online (Local). A server reached over the internet is HOSTED and says Online (V1156)."
   }
 ]

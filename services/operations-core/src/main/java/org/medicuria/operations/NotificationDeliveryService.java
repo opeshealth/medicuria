@@ -309,6 +309,32 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return cur.revision()+1;
   });
  }
+ /** V1278: when a critical message needs a note to be acknowledged; FORM until the hospital sets another. */
+ private String criticalNoteRule(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT critical_acknowledgement_note FROM medicuria_operations.notification_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return r.isEmpty()?"FORM":r.getFirst();
+ }
+ public record CriticalNote(String rule,long revision){}
+ public CriticalNote getCriticalNote(OperationWorkflow.Actor a){
+  a.require("m37:deliver");
+  return store.scoped(a,()->new CriticalNote(criticalNoteRule(a),settings(a).revision()));
+ }
+ /** Changes the note rule (m37:approve, optimistic revision; audited by the V194 trigger). A hospital with no settings row gets one with the safe defaults. */
+ public long putCriticalNote(OperationWorkflow.Actor a,String rule,long expectedRevision){
+  a.require("m37:approve");
+  if(rule==null||!Set.of("FORM","ALWAYS","OFF").contains(rule))throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(cur.revision()==0)jdbc.update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,critical_acknowledgement_note,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),cur.internal(),cur.email(),cur.sms(),cur.push(),cur.locale(),cur.ack(),cur.receipt(),rule,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.notification_settings SET critical_acknowledgement_note=?,revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",rule,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
+ }
  public Settings getSettings(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->settings(a));}
  /** Optimistic revision check prevents lost updates between two administrators. */
  public long putSettings(OperationWorkflow.Actor a,boolean internal,boolean email,boolean sms,boolean push,String locale,
@@ -730,7 +756,14 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   return a.actor().toString().equals(recipient)||("staff:"+a.actor()).equals(recipient);
  }
  /** Human acknowledgement is separate from transport delivery; delivery never implies clinical review. m37:inbox reaches own messages only. */
- public void acknowledge(OperationWorkflow.Actor a,UUID item){
+ public void acknowledge(OperationWorkflow.Actor a,UUID item){acknowledge(a,item,null);}
+ /**
+  * The same acknowledgement with what the person wrote. note null means the screen has no note field; a blank note means a form offered it and it was
+  * left empty. For a CRITICAL message the hospital rule (V1278) decides whether a missing note is refused; the rule applied is stamped on the row.
+  */
+ public void acknowledge(OperationWorkflow.Actor a,UUID item,String note){
+  if(note!=null&&note.strip().length()>500)throw new WorkflowViolation("invalid_acknowledgement_note");
+  String kept=note==null||note.isBlank()?null:note.strip();
   boolean accountable=a.permissions().contains("m37:acknowledge");
   if(!accountable)a.require("m37:inbox");
   store.scoped(a,()->{
@@ -743,10 +776,62 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
    if(!local&&"DELIVERED".equals(j.state())&&!mine)
     throw new WorkflowViolation("notification_recipient_mismatch");
-   jdbc.update("UPDATE medicuria_operations.notification_jobs SET acknowledged_by=? WHERE cell_id=? AND facility_id=? AND item_id=?",
-    a.actor(),a.cell(),a.facility(),item);
+   String rule=criticalNoteRule(a);
+   boolean required=critical(a,item)&&("ALWAYS".equals(rule)||("FORM".equals(rule)&&note!=null));
+   if(required&&kept==null)throw new WorkflowViolation("acknowledgement_note_required");
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET acknowledged_by=?,acknowledged_at=clock_timestamp(),acknowledgement_note=?,"+
+    "acknowledgement_note_required=? WHERE cell_id=? AND facility_id=? AND item_id=?",a.actor(),kept,required,a.cell(),a.facility(),item);
    move(a,j,"ACKNOWLEDGED","M37_ACKNOWLEDGED",null,null,null,UUID.randomUUID().toString());
    return Boolean.TRUE;
+  });
+ }
+ private boolean critical(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT upper(btrim(COALESCE(fields->>'severity','')))='CRITICAL' FROM medicuria_operations.items "+
+   "WHERE cell_id=? AND facility_id=? AND id=?",Boolean.class,a.cell(),a.facility(),item));
+ }
+ /**
+  * Marks messages of the caller's own inbox as read by the caller (the drawn "Mark read" and "Mark all read"). The job keeps its state, so nothing
+  * is acknowledged. A message outside the caller's inbox is left out of the answer. Marking again changes and audits nothing.
+  */
+ public List<UUID> markRead(OperationWorkflow.Actor a,List<UUID> items){
+  if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
+  if(items==null||items.isEmpty()||items.size()>100||items.stream().anyMatch(Objects::isNull))throw new WorkflowViolation("invalid_read_request");
+  return store.scoped(a,()->{
+   List<UUID> done=new ArrayList<>();
+   // One order for every caller, so two people marking the same role messages cannot deadlock.
+   for(UUID item:new TreeSet<>(items)){
+    Job j=lockJob(a,item,"");
+    if(j==null||inboxRows(a,null,null,1,item).isEmpty())continue;
+    if(jdbc.update("INSERT INTO medicuria_operations.notification_reads(cell_id,facility_id,item_id,actor_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),item,a.actor())==1)audit(a,item,"M37_READ",j.state(),j.state(),"read",UUID.randomUUID().toString());
+    done.add(item);
+   }
+   return done;
+  });
+ }
+ /**
+  * What happened to one message of the caller's inbox, oldest first: RAISED, DELIVERED, READ, FORWARDED, ESCALATED, ACKNOWLEDGED, each with its time,
+  * the person (actor_ref; null when the system did it), to whom (to_ref: staff or role; a patient reference is never returned) and the note.
+  * An acknowledgement made before V1278 takes its time from the audit record.
+  */
+ public List<Map<String,Object>> history(OperationWorkflow.Actor a,UUID item){
+  if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
+  return store.scoped(a,()->{
+   if(inboxRows(a,null,null,1,item).isEmpty())throw new WorkflowViolation("not_found");
+   return jdbc.queryForList("WITH j AS (SELECT n.*,COALESCE((SELECT f.from_ref FROM medicuria_operations.notification_forwards f WHERE f.cell_id=n.cell_id AND f.facility_id=n.facility_id "+
+    "AND f.item_id=n.item_id ORDER BY f.forwarded_at LIMIT 1),n.recipient_ref) AS first_ref FROM medicuria_operations.notification_jobs n WHERE n.cell_id=? AND n.facility_id=? AND n.item_id=?),"+
+    "h(event,occurred_at,actor_ref,to_ref,note,step) AS ("+
+    "SELECT 'RAISED'::text,i.created_at,i.created_by::text,NULL::text,NULL::text,1 FROM medicuria_operations.items i JOIN j ON i.cell_id=j.cell_id AND i.facility_id=j.facility_id AND i.id=j.item_id "+
+    "UNION ALL SELECT 'DELIVERED',d.delivered_at,NULL,d.staff_ref::text,NULL,2 FROM medicuria_operations.notification_role_deliveries d JOIN j ON d.cell_id=j.cell_id AND d.facility_id=j.facility_id AND d.item_id=j.item_id "+
+    "UNION ALL SELECT 'DELIVERED',j.delivered_at,NULL,CASE WHEN j.first_ref LIKE 'patient:%' THEN NULL ELSE j.first_ref END,NULL,2 FROM j WHERE j.delivered_at IS NOT NULL AND NOT EXISTS("+
+    "SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=j.cell_id AND d.facility_id=j.facility_id AND d.item_id=j.item_id) "+
+    "UNION ALL SELECT 'READ',r.read_at,r.actor_id::text,NULL,NULL,3 FROM medicuria_operations.notification_reads r JOIN j ON r.cell_id=j.cell_id AND r.facility_id=j.facility_id AND r.item_id=j.item_id "+
+    "UNION ALL SELECT 'FORWARDED',f.forwarded_at,f.forwarded_by::text,f.to_ref,f.reason,4 FROM medicuria_operations.notification_forwards f JOIN j ON f.cell_id=j.cell_id AND f.facility_id=j.facility_id AND f.item_id=j.item_id "+
+    "UNION ALL SELECT 'ESCALATED',COALESCE(j.escalated_at,j.local_escalated_at),NULL,NULL,NULL,5 FROM j WHERE COALESCE(j.escalated_at,j.local_escalated_at) IS NOT NULL "+
+    "UNION ALL SELECT 'ACKNOWLEDGED',COALESCE(j.acknowledged_at,(SELECT max(e.occurred_at) FROM medicuria_operations.audit_events e WHERE e.cell_id=j.cell_id AND e.facility_id=j.facility_id "+
+    "AND e.item_id=j.item_id AND e.to_status='ACKNOWLEDGED')),j.acknowledged_by::text,NULL,j.acknowledgement_note,6 FROM j WHERE j.state='ACKNOWLEDGED') "+
+    "SELECT event,occurred_at,actor_ref,CASE WHEN to_ref LIKE 'staff:%' THEN substr(to_ref,7) ELSE to_ref END AS to_ref,note FROM h ORDER BY occurred_at NULLS LAST,step",
+    a.cell(),a.facility(),item);
   });
  }
  /**
@@ -789,9 +874,15 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  public int escalateOverdue(OperationWorkflow.Actor a,int max){
   a.require("m37:escalate");bounded(max);
   return store.scoped(a,()->{
-   List<UUID> due=jdbc.queryForList("SELECT item_id FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? "+
-    "AND ((state='DELIVERED' AND ack_deadline_at<clock_timestamp()) OR (state='DEAD_LETTERED' AND escalated_at IS NULL)) "+
-    "ORDER BY updated_at,item_id LIMIT ? FOR UPDATE SKIP LOCKED",UUID.class,a.cell(),a.facility(),max);
+   // A routine message its recipient has read needs no acknowledgement (V1278, "Mark all read"), so it is not raised to others. An urgent or
+   // critical one is raised until somebody acknowledges it, read or not. A read mark older than the latest forward is the previous recipient's.
+   List<UUID> due=jdbc.queryForList("SELECT n.item_id FROM medicuria_operations.notification_jobs n WHERE n.cell_id=? AND n.facility_id=? "+
+    "AND ((n.state='DELIVERED' AND n.ack_deadline_at<clock_timestamp() AND NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_reads r "+
+    "JOIN medicuria_operations.items i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id "+
+    "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND NOT "+OperationsConnectorService.ESCALATION+
+    " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_forwards f WHERE f.cell_id=n.cell_id AND f.facility_id=n.facility_id "+
+    "AND f.item_id=n.item_id AND f.forwarded_at>r.read_at))) OR (n.state='DEAD_LETTERED' AND n.escalated_at IS NULL)) "+
+    "ORDER BY n.updated_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED",UUID.class,a.cell(),a.facility(),max);
    for(UUID id:due){
     Job j=lockJob(a,id,"");String trace=UUID.randomUUID().toString();
     jdbc.update("UPDATE medicuria_operations.notification_jobs SET escalated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
@@ -846,19 +937,33 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
-  return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
-   "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
+  return store.scoped(a,()->inboxRows(a,before,beforeId,limit,itemId));
+ }
+ /**
+  * The inbox read, inside the caller's scoped transaction. read_at is the caller's own read mark; it is deliberately not called "read", because a
+  * screen that offers Acknowledge only on an unread row must keep offering it after the message was read. actionRequired and noteRequired are the
+  * server's rules, so no screen decides them.
+  */
+ private List<Map<String,Object>> inboxRows(OperationWorkflow.Actor a,Instant before,UUID beforeId,int limit,UUID itemId){
+  return jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
+   "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
+   "(SELECT r.read_at FROM medicuria_operations.notification_reads r WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.item_id=n.item_id AND r.actor_id=?) AS read_at,"+
+   "(n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND n.local_escalated_at IS NOT NULL) OR (n.state='DELIVERED' AND "+OperationsConnectorService.ESCALATION+")) AS \"actionRequired\","+
+   "(n.state<>'ACKNOWLEDGED' AND upper(btrim(COALESCE(i.fields->>'severity','')))='CRITICAL' AND COALESCE((SELECT s.critical_acknowledgement_note FROM medicuria_operations.notification_settings s "+
+   "WHERE s.cell_id=n.cell_id AND s.facility_id=n.facility_id),'FORM')<>'OFF') AS \"noteRequired\","+
+   "n.acknowledged_by,n.acknowledged_at,n.acknowledgement_note FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
    "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
    "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
    "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
    "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
    "AND (?::uuid IS NULL OR n.item_id=?::uuid) AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+   a.actor(),a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),itemId,itemId,before==null?null:ts(before),before==null?null:ts(before),beforeId,limit);
  }
  /**
   * Messages the signed-in person sent (reception "Sent" tab), newest first, with the same cursor rules and item shape as
-  * {@link #inbox}. The only extra column is recipient_ref, because a sender needs to see whom the message went to.
+  * {@link #inbox}. The extra columns are recipient_ref, because a sender needs to see whom the message went to, and held_reason:
+  * why a message to a role is still waiting. A role without an active route is told at once, before the dispatcher has tried.
   * The filter is always the caller's own id (items.created_by): no parameter can name another sender, and FORCE RLS
   * keeps the read inside the caller's cell and facility. Holding m37:create (to send) or m37:inbox (to read) is enough.
   */
@@ -870,7 +975,10 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'description' AS body,i.created_by AS sender_ref,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
-   "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
+   "n.recipient_ref,n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at,"+
+   "CASE WHEN n.recipient_ref LIKE 'role:%' AND n.state IN('QUEUED','FAILED','RETRYING') THEN CASE WHEN NOT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_routes r "+
+   "WHERE r.cell_id=n.cell_id AND r.facility_id=n.facility_id AND r.role_key=substr(n.recipient_ref,6) AND r.status='ACTIVE') THEN 'role_not_addressable' "+
+   "WHEN n.last_error_code IN('nobody_on_duty','roster_unavailable') THEN n.last_error_code END END AS held_reason FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
    "WHERE n.cell_id=? AND n.facility_id=? AND i.module_id='M37' AND i.created_by=? "+
    "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) "+
